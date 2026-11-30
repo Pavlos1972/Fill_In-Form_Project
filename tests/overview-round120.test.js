@@ -189,7 +189,7 @@ test('the file names in a Counter Offer Letter folder: letter, quote, consent fo
 
 test('the folder search: the exact folder name Counter Offer Letter inside each policy folder (capitals and spaces ignored), never in a numbered standard folder; only read', () => {
   const F = require('../app/js/folders.js'); assert.strictEqual(typeof F.counterOfferDocuments, 'function');
-  const src = app('js/folders.js'); assert.ok(/COUNTER_FOLDER = \/\^counter offer letters\?\$\//.test(src) && /if \(isStandard\(k\.name\)\) continue;/.test(src.slice(src.indexOf('async function counterOfferDocuments'))));
+  const src = app('js/folders.js'); assert.ok(/COUNTER_FOLDER = \/\^counter offer letters\?\$\//.test(src) && /if \(isStandard\(k\.name\)(?: \|\| ntuMarked\(k\.name\))? ?\) continue;/.test(src.slice(src.indexOf('async function counterOfferDocuments'))));
   const ui = app('js/folders-ui.js'); assert.ok(/async function counterFiles\(info, opts\)/.test(ui) && /F\.counterOfferDocuments\(f\.clients\[c\]\)/.test(ui) && /counterFiles: counterFiles/.test(ui));
   assert.ok(!/counterOffer/.test(src.slice(src.indexOf('async function clientDocuments'), src.indexOf('var COUNTER_FOLDER'))), 'the ordinary Load never picks the counter offer files up');
 });

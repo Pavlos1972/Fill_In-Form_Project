@@ -2,7 +2,7 @@
    Section 1: the FNA is always the LATEST one: an FNA of an earlier review is still used and says so (an amber note on the card, the menu line, the PDF page and the Presentation, all with Paul's sentence of 13:16: "No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)"), an older one is kept in the file but
    not shown anywhere, and a newer FNA takes over (the note goes). The quote table itself is guarded by t-overview-golden.js. Screenshots (deviceScaleFactor 2): r24-*. */
 const { chromium } = require((process.argv[2]) + '/playwright');
-const fs = require('fs'), cp = require('child_process');
+const fs = require('fs'), cp = require('child_process'), http = require('http'), pathM = require('path');
 const dir = process.argv[3], out = process.argv[4];
 let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sname: { v: 'Test' }, net: { v: 'R 40 000.00' }, gross: { v: '50000' }, ip_age: { v: '65' }, date: { v: '04/01/2027' }, ma: { v: 'Medical aid' } },
@@ -166,6 +166,32 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
   /* the quote table is not touched by any of this: the golden test t-overview-golden.js guards it; the PDF has no such page */
   ok(!(await pdfOf('golden-240f.pdf').then(P => P.ids.some(i => /instal/i.test(i)))), '6. the PDF has no extra page for it');
+  /* ---- 7. Paul's folder rule of 14:06: a policy folder marked NTU / Not Taken Up / Declined / Withdrawn is not live; a sub-folder so marked, anywhere inside a policy folder, is ignored with all its files (a real folder tree in the browser's private file system) ---- */
+  const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); fs.readFile(pathM.join(dir, u === '/' ? 'overview.html' : u), (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': /\.js$/.test(u) ? 'text/javascript' : /\.css$/.test(u) ? 'text/css' : 'text/html' }); r.end(d); }); }).listen(0);
+  await new Promise(r => srv.on('listening', r));
+  const p7 = await ctx.newPage(); await p7.goto('http://localhost:' + srv.address().port + '/overview.html'); await p7.waitForTimeout(400);
+  const r7 = await p7.evaluate(async () => {
+    const root = await navigator.storage.getDirectory(), top = await root.getDirectoryHandle('ntu-' + Date.now(), { create: true });
+    const mk = async (parts) => { let d = top; for (const n of parts) d = await d.getDirectoryHandle(n, { create: true }); return d; };
+    const put = async (parts, name) => { const d = await mk(parts), f = await d.getFileHandle(name, { create: true }), w = await f.createWritable(); await w.write('%PDF-1.4'); await w.close(); };
+    const C = ['Test, Dora'], live = 'BR Personal Covers - 100200300', Q = n => 'BR Quote - ' + n + ' - R800.00 - 06.01.27 - (D Test).pdf';
+    await put(C.concat([live, 'Policy Schedules', '2026']), 'Policy Schedule.pdf');
+    await put(C.concat([live, 'Servicing']), 'BR Serv Increase - 200300400 - R1500.00 - 04.01.27 - (D Test).pdf');
+    await put(C.concat([live, 'Servicing', 'BR Serv - 100200300 (NTU)']), 'BR Serv Increase - 200300401 - R900.00 - 05.01.27 - (D Test).pdf');
+    await put(C.concat([live, 'Comparative Quotes', '2027 - Review']), Q('200300402'));
+    await put(C.concat([live, 'Comparative Quotes', '2027 - Review (Withdrawn)']), Q('200300403'));
+    await put(C.concat(['BR Personal Covers - R 1875.00 (NTU)', 'Comparative Quotes']), Q('200300404'));
+    await put(C.concat(['BR Personal Covers - 100200309 (Not Declined)', 'Comparative Quotes']), Q('200300405'));
+    const cl = { rootKey: 'A', parts: C, handle: await mk(C) }, F = FF.folders;
+    const docs = (await F.clientDocuments(cl)).map(f => f.rel.concat([f.name]).join('/')), scan = await F.policyScan(cl), g = scan.groups.filter(x => x.name === live)[0];
+    return { docs, notLive: scan.notLive.map(x => x.name), groups: scan.groups.map(x => x.name).sort(), gnames: g.files.concat(g.quotes || []).map(f => f.name), view: (await F.viewableFiles(cl)).map(f => f.name) };
+  });
+  srv.close(); await p7.close();
+  const j7 = JSON.stringify(r7);
+  ok(r7.notLive.join('|') === 'BR Personal Covers - R 1875.00 (NTU)' && r7.groups.join('|') === 'BR Personal Covers - 100200300|BR Personal Covers - 100200309 (Not Declined)', '7. the NTU policy folder is named as not live and never read; (Not Declined) is a live folder: ' + j7);
+  ok(/200300400/.test(r7.gnames.join()) && !/200300401/.test(r7.gnames.join()), '7. the live Servicing quote is found and the one in the Servicing sub-folder marked (NTU) is not');
+  ok(r7.docs.some(d => /200300402/.test(d)) && r7.docs.some(d => /200300405/.test(d)) && !r7.docs.some(d => /200300403|200300404/.test(d)), '7. the quote lists hold the live quotes and not those of a review folder marked (Withdrawn) or of the NTU policy folder: ' + r7.docs.join(' | '));
+  ok(!r7.view.some(n => /200300401|200300403|200300404/.test(n)), '7. the View buttons never offer a file from a marked folder');
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
 })();
