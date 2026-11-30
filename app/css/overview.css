@@ -378,3 +378,4 @@ ul.svchg { margin: 4px 0 10px; padding-left: 20px; }
 ul.svchg li { margin: 3px 0; line-height: 1.45; }
 ul.svchg li.added { color: var(--ok, #1e7e34); }
 ul.svchg li.removed { color: #B3261E; }
+.ovt.pols > thead > tr > th:not(:first-child) { text-align: right; }

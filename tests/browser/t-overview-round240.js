@@ -78,6 +78,42 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   await p.evaluate(() => { OV.present.go('reduced'); OV.present.applyMoves([{ sub: 'cmpr' }]); }); await p.waitForTimeout(250);
   ok(/After replacing Other Co 7000123/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '3. the Presentation new business page: the "After replacing" row');
   await p.evaluate(() => OV.present.close());
+
+  /* ---- 4. Current policies: the totals rows sit exactly under their columns; N/A, R0 and blank mean the same thing everywhere ---- */
+  await p.evaluate(() => {
+    const s = OV.app.state, L = (type, life, o) => OV.store.newLine(type, Object.assign({ life: { lump: life, monthly: 0 }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null }, st: 'confirmed' }, o || {}));
+    s.blocks.policies.items.forEach(it => { it.removed = true; });
+    s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 4399.38, wr: true, st: 'confirmed', benefits: {}, lines: [
+      L('household', 500000, { sev: { lump: 0 }, lsd: { lump: 500000, monthly: 0 }, ip: { monthly: 12000 } }), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank', sev: { lump: 0 }, lsd: { lump: 900000, monthly: 9000 }, ip: { monthly: 9000 } }),
+      L('death', 250000, { sev: { lump: 0 } }), L('dread', null, { sev: { lump: 500000 } }), L('household', 100000, { sev: { lump: null } })] });
+    s.blocks.policies.items.push({ id: 'p2', insurer: 'Other Co', product: 'Life', policyNo: '7000123', premium: 1200, wr: false, st: 'confirmed', benefits: {}, lines: [OV.store.newLine('other', { label: 'Cover', life: { lump: 1000000, monthly: null }, sev: { lump: 300000 }, lsd: { lump: 500000, monthly: null }, ip: { monthly: 10000 }, st: 'confirmed' })] });
+    OV.app.setState(OV.store.fromJSON(OV.store.toJSON(s)));          // opening a file settles every line: severe illness R0 on a need that has none becomes N/A
+    OV.app.go('policies'); OV.app.openAll();
+  }); await p.waitForTimeout(300);
+  const lineKinds = await p.evaluate(() => { const ls = OV.app.state.blocks.policies.items[OV.app.state.blocks.policies.items.length - 2].lines; return ls.map(l => [l.type, l.sev === 'N/A' ? 'N/A' : l.sev && l.sev.lump === null ? 'blank' : l.sev && l.sev.lump === 0 ? 'R0' : l.sev && l.sev.lump]); });
+  ok(JSON.stringify(lineKinds) === JSON.stringify([['household', 'N/A'], ['debt', 'N/A'], ['death', 'N/A'], ['dread', 500000], ['household', 'blank']]), '4. severe illness is N/A on a household, debt and death-related need that said R0; a real amount stays; a blank stays blank (not on the document): ' + JSON.stringify(lineKinds));
+  const align = sel => p.evaluate(sel => { const t = document.querySelector(sel); if (!t) return null; const hs = [...t.querySelectorAll(':scope > thead > tr:first-child > th')], rows = [...t.querySelectorAll(':scope > tbody > tr')].filter(r => r.children.length === hs.length), box = el => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }, al = el => getComputedStyle(el).textAlign;
+    return { n: hs.length, rows: rows.length, spans: rows.every(r => [...r.children].every(c => c.colSpan === 1)), cols: hs.map((h, i) => ({ h: box(h), ha: al(h), same: rows.every(r => box(r.children[i]).join() === box(h).join()), ta: [...new Set(rows.map(r => al(r.children[i])))] })), tot: rows.filter(r => r.className.split(' ').some(c => c === 'tot' || c === 'prem')).length }; }, sel);
+  const sa = await align('#main table.pols');
+  ok(sa && sa.n === 9 && sa.spans && sa.cols.every(c => c.same), '4. on the screen every row, and the three totals rows, has the same nine cells in the same columns as the headings: ' + JSON.stringify(sa && [sa.n, sa.rows, sa.spans, sa.cols.map(c => c.same)]));
+  ok(sa.cols.slice(1, 5).concat([sa.cols[8]]).every(c => c.ta.length === 1 && c.ta[0] === c.ha), '4. on the screen a heading is aligned like the figures under it: ' + JSON.stringify(sa.cols.map(c => [c.ha, c.ta])));
+  await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
+  const pa = await align('#pSlide table.ptbl.pols');
+  ok(pa && pa.n === 9 && pa.spans && pa.cols.every(c => c.same) && pa.tot >= 2, '4. in the Presentation every row and the totals rows have the same nine cells in the same columns as the headings: ' + JSON.stringify(pa && [pa.n, pa.rows, pa.spans, pa.cols.map(c => c.same), pa.tot]));
+  ok(pa.cols.slice(1, 5).concat([pa.cols[8]]).every(c => c.ta.length === 1 && c.ta[0] === c.ha), '4. in the Presentation a heading is aligned like the figures under it: ' + JSON.stringify(pa.cols.map(c => [c.ha, c.ta])));
+  await p.screenshot({ path: out + '/r24-present-policies.png' });
+  await p.evaluate(() => OV.present.close());
+  P = await pdfOf('golden-240d.pdf');
+  const bb = cp.execFileSync('pdftotext', ['-f', String(P.ids.indexOf('policies') + 1), '-l', String(P.ids.indexOf('policies') + 1), '-bbox', P.file, '-']).toString();
+  const words = [...bb.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)].map(m => ({ x0: +m[1], y0: +m[2], x1: +m[3], y1: +m[4], w: m[5] }));
+  const colw = [48, 32, 32, 32, 34, 19, 24, 14, 38], left = [12]; colw.forEach((w, i) => left.push(left[i] + w)); const pt = mm => mm * 72 / 25.4;
+  const firstFig = Math.min(...words.filter(w => /^R[\d,.]+$/.test(w.w)).map(w => w.y0));
+  const edge = (i, head) => { const ws = words.filter(w => w.x0 >= pt(left[i]) - 1 && w.x1 <= pt(left[i + 1]) + 1 && (head ? w.y1 < firstFig - 2 && w.y0 > 90 : /^(R[\d,.]+|p\.m\.)$/.test(w.w))); return ws.length ? Math.max(...ws.map(w => w.x1)) : null; };
+  const diffs = [1, 2, 3, 4, 8].map(i => [i, edge(i, true), edge(i, false)]);
+  ok(diffs.every(d => d[1] != null && d[2] != null && Math.abs(d[1] - d[2]) <= 4), '4. in the PDF the right edge of each heading is within 4 pt of the right edge of its figures (rows and totals): ' + JSON.stringify(diffs.map(d => [d[0], d[1] && Math.round(d[1]), d[2] && Math.round(d[2])])));
+  const tText = text(P.file, P.ids.indexOf('policies') + 1);
+  ok(/N\/A/.test(tText), '4. the PDF shows N/A for the severe illness of the needs that have none');
+  ok(await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const lines = [...document.querySelectorAll('#main .qcard table.lines tbody tr.ln')]; return lines.length >= 5 && lines.slice(0, 3).every(r => r.children[3].textContent.trim() === 'N/A') && /R500,000|500000/.test(lines[3].children[3].innerHTML + lines[3].children[3].querySelector('input')?.value) && lines[4].children[3].querySelector('input') && lines[4].children[3].querySelector('input').value === ''; }), '4. on the screen the policy\'s lines say N/A for those needs, the amount for the additional expense need and an empty box for the blank');
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
 })();

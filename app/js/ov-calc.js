@@ -37,9 +37,12 @@
     var v = c[k]; return v === undefined ? null : v;
   }
   function active(list) { return (list || []).filter(function (x) { return x && !x.removed; }); }
-  /* Two rules about a need line that hold whoever wrote it (Paul, 23 November): the additional expense (dread) line has no life cover cell (N/A), and a need whose lump sum is 0 has an income portion of 0. Returns how many things changed. */
+  /* The rules about a need line that hold whoever wrote it (Paul, 23 November; round 2.4, 30 November): the additional expense (dread) line has no life cover cell (N/A), a need whose lump sum is 0 has an income portion of 0, and
+     severe illness is not part of a household, child care, debt or death-related need, so a severe illness cell that holds R0 there is N/A. THE DISPLAY RULE, the same in every table of the screen, the PDF and the Presentation: N/A = the benefit is not part
+     of that need; R0 = it is part of the need and is zero; blank = it is not on the document (to check). A real amount stays whatever the need. Returns how many things changed. */
   function settleLine(l) {
     var n = 0; if (!l || typeof l !== 'object') return 0;
+    if ((l.type === 'household' || l.type === 'child' || l.type === 'debt' || l.type === 'death') && l.sev && typeof l.sev === 'object' && l.sev.lump === 0) { l.sev = 'N/A'; n++; }
     if (l.type === 'dread' && l.life !== 'N/A') { l.life = 'N/A'; n++; }
     if (l.type === 'debt' && l.lsd && typeof l.lsd === 'object' && l.life && typeof l.life === 'object' && isNum(l.life.monthly) && (l.lsd.monthly === null || l.lsd.monthly === undefined || l.lsd.monthly === '' || l.lsd.monthly === 'Not found')) {
       l.lsd.monthly = l.life.monthly; n++;                                                                       // round 4 (23 November): the debt's instalment is one figure; the Lump sum disability box is never left empty beside it

@@ -275,7 +275,8 @@
     var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(A(prem))]; };
     if (pt.count.wr) rows.push(tot('Total: policies where we are the broker', pt.wr, pt.premium.wr, BLUE)); if (pt.count.other) rows.push(tot('Total: other brokers', pt.other, pt.premium.other, BLUE));
     rows.push(tot('Grand total (all policies)', pt.all, pt.premium.all, ORANGE));
-    y = table(doc, y, { head: [['Policy', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector / sickness benefit' + age, 'Waiting period', 'ACI', 'ABI', 'Premium']], colw: [48, 32, 32, 32, 34, 19, 24, 14, 38], align: ['left'], body: rows, draw: drawOv });
+    /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
+    y = table(doc, y, { head: [['Policy', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector / sickness benefit' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h, i) { return i ? { content: h, styles: { halign: 'right' } } : h; })], colw: [48, 32, 32, 32, 34, 19, 24, 14, 38], align: ['left'], body: rows, draw: drawOv });
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length || (lines.length === 1 && lines[0].type === 'other' && !e.item.wr)) return;
       setText(doc, DEEP, FS.sub, true); doc.text(t((e.item.insurer || 'Policy') + (e.item.policyNo ? '   ' + e.item.policyNo : '') + (e.item.product ? '   ' + e.item.product : '')), M, y + 10);

@@ -246,3 +246,5 @@
 .pres ul.psvchg { margin: 4px 4px 0; padding-left: 22px; font-size: 16px; line-height: 1.55; }
 .pres ul.psvchg li.added { color: #1e7e34; }
 .pres ul.psvchg li.removed { color: #B3261E; }
+.pres .ptbl.pols th:not(.l) { text-align: right; }
+.pres .ptbl.pols th .hi { margin: 0 0 3px auto; }

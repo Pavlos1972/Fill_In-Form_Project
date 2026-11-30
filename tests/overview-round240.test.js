@@ -113,3 +113,32 @@ test('the old table of what changes on the current policy is gone from the three
   assert.ok(/function servicingDiff\(/.test(c), 'the matching of needs stays: it feeds the sentences');
   assert.ok(/svChangesHTML\(q\)/.test(ui) && /changesPart\(doc, y \+ 3, state, q\)/.test(pdf) && /svChanges\(q\)/.test(pr));
 });
+
+/* ---------- 4. one set of rules for N/A, R0 and blank ---------- */
+test('N/A = not part of the need; R0 = part of the need and zero; blank = not on the document: severe illness R0 on a household, child care, debt or death-related need is N/A, an amount stays, a blank stays blank', () => {
+  const mk = (type, sev) => store.newLine(type, { life: { lump: 100000, monthly: 0 }, sev: sev, lsd: { lump: 0, monthly: 0 }, ip: { monthly: 0 } });
+  ['household', 'child', 'debt', 'death'].forEach(t => {
+    const a = mk(t, { lump: 0 }), n = calc.settleLine(a); assert.strictEqual(a.sev, 'N/A', t + ': severe illness R0 is not part of this need'); assert.ok(n >= 1);
+    const b = mk(t, { lump: 250000 }); calc.settleLine(b); assert.deepStrictEqual(b.sev, { lump: 250000 }, t + ': a real amount stays');
+    const c = mk(t, { lump: null }); calc.settleLine(c); assert.deepStrictEqual(c.sev, { lump: null }, t + ': blank means not on the document: it stays blank, to check');
+  });
+  const d = mk('dread', { lump: 500000 }); calc.settleLine(d); assert.deepStrictEqual(d.sev, { lump: 500000 }, 'the additional expense need carries severe illness'); assert.strictEqual(d.life, 'N/A');
+  const o = mk('other', { lump: 0 }); calc.settleLine(o); assert.deepStrictEqual(o.sev, { lump: 0 }, 'another insurer\'s one-row benefit: severe illness R0 is a real zero');
+  assert.strictEqual(calc.settleLine(mk('household', 'N/A')), 0, 'already N/A: nothing to do');
+});
+
+test('opening a file settles every line (a current policy that says R0 for severe illness on a household need opens as N/A); the same rule serves the screen, the PDF and the Presentation', () => {
+  const s = fresh();
+  s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 1000, lines: [L('household', 500000, { sev: { lump: 0 } }), L('dread', null, { sev: { lump: 300000 } })], st: 'confirmed', wr: true, benefits: {} });
+  const o = store.fromJSON(store.toJSON(s)), ls = o.blocks.policies.items[0].lines;
+  assert.strictEqual(ls[0].sev, 'N/A'); assert.deepStrictEqual(ls[1].sev, { lump: 300000 });
+  assert.strictEqual(calc.totals(o.blocks.policies.items[0]).sev.lump, 300000, 'a total adds only real amounts');
+  const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
+  assert.ok(/l\[pid\] === 'N\/A'/.test(ui) && /'N\/A'/.test(pdf) && /N\/A/.test(pr), 'each renderer prints N/A for a cell that holds it');
+});
+
+test('the heading of each figure column of the current policies table is aligned like its figures, on the screen, in the PDF and in the Presentation', () => {
+  assert.ok(/\.ovt\.pols > thead > tr > th:not\(:first-child\) \{ text-align: right; \}/.test(app('css/overview.css')), 'screen');
+  assert.ok(/'Premium'\]\.map\(function \(h, i\) \{ return i \? \{ content: h, styles: \{ halign: 'right' \} \} : h; \}\)/.test(app('js/ov-pdf.js')), 'PDF');
+  assert.ok(/\.pres \.ptbl\.pols th:not\(\.l\) \{ text-align: right; \}/.test(app('css/present.css')), 'Presentation');
+});
