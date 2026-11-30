@@ -241,3 +241,4 @@
 .pres .ptbl tr.svr.same td { color: #6b757d; }
 .pres .ptbl td small { display: block; font-size: 12.5px; }
 .pres .svreason { margin: 6px 0 10px; }
+.pres .pearlier { margin: 8px 4px 0; padding: 8px 14px; border-left: 4px solid #F28C28; border-radius: 8px; background: #FFF4E0; color: #7A4B00; font-size: 14px; font-weight: 600; }

@@ -483,8 +483,9 @@
     var p = 'blocks.' + bid + '.quotes.' + i, title = check.qTitle(q) + (q.date ? ' · ' + q.date : '') + (q.rates ? ' · ' + q.rates : ''), open = isOpen(q.id), sv = calc.isServicing(q);
     var head = '<header><span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span><h3 data-titlefor="' + p + '">' + esc(title) + '</h3>' + stb(p) + vb(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
-    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + '</article>';
-    return '<article class="qcard" data-row="' + p + '">' + head +
+    var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
+    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + ern + '</article>';
+    return '<article class="qcard" data-row="' + p + '">' + head + ern +
       '<div class="grid qh">' + lab('Insurer', inp(p + '.insurer', 'text', '', 'e.g. BrightRock')) + lab(/bright/i.test(q.insurer) ? 'CP number' : 'Quote number', inp(p + '.number', 'text')) + lab('Quote date', inp(p + '.date', 'date')) +
       lab('Rates', inp(p + '.rates', 'text')) + (sv && !q.counterOf ? lab('Type of servicing', svTypeSel(q, p)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') +
       lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('ACI in short points', taLines(p + '.aciPoints')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
@@ -493,11 +494,12 @@
       (q.kind === 'comparative' ? '<p class="blue">This is what the other insurer\'s quote prints, read from the document: often one whole-of-life amount for each benefit. The four benefit columns, the totals and the comparison follow it.</p>' : '') + (sv ? '<h4>The quote\'s own lines</h4>' : '') + linesTable(p, q, false) + breBox(q) + quoteStates(q, p) + '<div class="under">' + cmpHTML(q, p) + (sv || (q.counterOf && !calc.activeLines(q).length) ? '' : '<h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div>') + '</div></article>';
   }
   function quotesBlock(b) {
-    var list = (state.blocks[b.id].quotes || []), live = list.filter(function (q) { return !q.removed; }), gone = list.filter(function (q) { return q.removed; });
+    var list = (state.blocks[b.id].quotes || []), live = calc.shownQuotes(state, b.id), gone = list.filter(function (q) { return q.removed; }), hid = calc.hiddenQuotes(state, b.id);
     var note = b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? '<p class="blue">A shortfall quote is only needed when the client has group risk (see Group benefits & personal investments). There is none yet.</p>' : '';
     var cards = live.map(function (q) { var i = list.indexOf(q); return quoteCard(q, i, b.id); }).join('');
     var removed = gone.map(function (q) { var i = list.indexOf(q), path = 'blocks.' + b.id + '.quotes.' + i; return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join('');
-    return note + (cards || '<p class="empty-list">No ' + esc(b.one) + ' yet.</p>') + removed + '<div class="blockacts"><button type="button" class="addrow big" data-upc="' + b.id + '" title="Opens the client\'s own folder (the quotes folder where there is one): pick the document and the page reads the whole quote. If the folder is not found, the normal file window opens.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button></div>';
+    var older = hid.length ? '<p class="foot hiddenfna">' + (hid.length === 1 ? 'An older ' : hid.length + ' older ') + esc(b.one) + (hid.length === 1 ? '' : 's') + ' (' + hid.map(function (q) { return esc(check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : '')); }).join('; ') + ') ' + (hid.length === 1 ? 'is' : 'are') + ' kept in this file but not shown here, in the PDF or in the Presentation: only the latest is used.</p>' : '';
+    return note + (cards || '<p class="empty-list">No ' + esc(b.one) + ' yet.</p>') + older + removed + '<div class="blockacts"><button type="button" class="addrow big" data-upc="' + b.id + '" title="Opens the client\'s own folder (the quotes folder where there is one): pick the document and the page reads the whole quote. If the folder is not found, the normal file window opens.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button></div>';
   }
 
   /* ---------- block 1: current policies ---------- */
@@ -686,7 +688,7 @@
 
   /* ---------- the checklist of the quote lines (round 2.2, Paul 25 November 18:48; round 2.4: no tick boxes any more, what is needed is derived) ---------- */
   /* Each quote line of the menu reads asked for / loaded / outstanding, added, or a faint "Not asked for"; one summary line says how many. */
-  function stateHTML(id) { var bd = schema.blocksById[id]; if (!bd || !bd.need) return ''; var r = calc.checklist(state).rows[id]; return '<small class="navstate ' + r.state + '" data-state="' + id + '"' + (r.text ? '' : ' hidden') + '>' + esc(r.text) + '</small>'; }
+  function stateHTML(id) { var bd = schema.blocksById[id]; if (!bd || !bd.need) return ''; var r = calc.checklist(state).rows[id]; return '<small class="navstate ' + r.state + (r.earlier ? ' earlier' : '') + '" data-state="' + id + '"' + (r.text ? '' : ' hidden') + '>' + esc(r.text) + '</small>'; }
   function sumText() { var c = calc.checklist(state); return c.known ? 'Quotes: asked for ' + c.asked + ' \u00b7 loaded ' + c.loaded + ' \u00b7 outstanding ' + c.outstanding + (c.added ? ' \u00b7 added ' + c.added : '') : ''; }
   function sumHTML() { var t = sumText(); return '<div class="navsum' + (t ? '' : ' none') + '" data-navsum' + (t ? '' : ' hidden') + '>' + esc(t) + '</div>'; }
 
@@ -694,7 +696,7 @@
   function drawNav() {
     var h = '<button type="button" data-block="' + CLIENT + '"' + (cur === CLIENT ? ' aria-current="true"' : '') + '><span>Client details</span></button>';
     h += schema.GROUPS.map(function (g) {                                                                  // round 2.0 (Paul, 25 November): the menu is under four headings
-      return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.quotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.quotes(state, b.id).length + '</small>' : '') + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
+      return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.shownQuotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.shownQuotes(state, b.id).length + '</small>' : '') + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
     }).join('');
     var nc = counterRows().length; if (nc) h += '<button type="button" data-block="' + COUNTERS + '"' + (cur === COUNTERS ? ' aria-current="true"' : '') + ' title="Every counter offer of this client"><span><i class="dot ' + (counterRows().some(function (r) { return calc.termsToCheck(r.c) > 0 || !calc.activeLines(r.c).length || r.c.st !== 'confirmed'; }) ? 'amber' : 'green') + '"></i>Counter offers <small>&nbsp;(' + nc + ')</small></span></button>';
     h += '<div class="legend" id="legend"><div class="sep">The dots</div>' + check.LEGEND.map(function (l) { return '<div><i class="dot ' + l[0] + '"></i>' + (l[0] === 'na' ? 'Dashed: not needed (for example, no shortfall quote without group risk)' : { grey: 'Grey: nothing yet', amber: 'Amber: to check', green: 'Green: checked', red: 'Red: checked, nothing there' }[l[0]]) + '</div>'; }).join('') + '</div>';
@@ -930,7 +932,7 @@
       if (el) { el.hidden = !n; el.className = 'navnote' + (n ? ' ' + n.kind : ''); el.textContent = n ? n.text : ''; }
       if (b.need) {                                                                                       // round 2.4: the checklist line follows what the Fact Find asked for and what is loaded
         var st = document.querySelector('[data-state="' + b.id + '"]'), r = calc.checklist(state).rows[b.id];
-        if (st) { st.hidden = !r.text; st.className = 'navstate ' + r.state; st.textContent = r.text; }
+        if (st) { st.hidden = !r.text; st.className = 'navstate ' + r.state + (r.earlier ? ' earlier' : ''); st.textContent = r.text; }
       }
     });
     var sm = document.querySelector('[data-navsum]'); if (sm) { var t = sumText(); sm.hidden = !t; sm.textContent = t; }

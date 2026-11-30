@@ -101,6 +101,28 @@
   }
   function isCounter(state, q) { return !!parentOf(state, q); }
   function mainQuotes(state, blockId) { return (blockId ? quotes(state, blockId) : allQuotes(state)).filter(function (q) { return !parentOf(state, q); }); }
+  /* Round 2.4 (Paul, 30 November 12:47): each section shows ONLY its own quote, and the FNA is always the LATEST one. When a block of FNA quotes (the new business FNA, or the servicing FNA) holds more than one, only the newest main quote by its date is shown,
+     with its counter offers (an undated one loses to a dated one; on the same date the one added last wins); for a servicing FNA the newest of EACH policy it is tied to. The older ones stay in the file (nothing is deleted) but are not shown, not printed and not
+     counted: this ONE function is what the screen, the PDF, the Presentation, the shortfall and the checklist all ask. */
+  function quoteKey(q) { var d = schema.parseDMY(q && q.date); return d ? d.y * 10000 + d.m * 100 + d.d : 0; }
+  function shownQuotes(state, id) {
+    var all = quotes(state, id);
+    if (id !== 'fna' && id !== 'svFna') return all;
+    var mains = all.filter(function (q) { return !parentOf(state, q); });
+    if (mains.length < 2) return all;
+    var best = {};
+    mains.forEach(function (q) { var g = id === 'svFna' ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g]; if (!b || quoteKey(q) >= quoteKey(b)) best[g] = q; });
+    var keep = Object.keys(best).map(function (g) { return best[g]; });
+    return all.filter(function (q) { return keep.indexOf(parentOf(state, q) || q) >= 0; });
+  }
+  function hiddenQuotes(state, id) { var sh = shownQuotes(state, id); return quotes(state, id).filter(function (q) { return sh.indexOf(q) < 0 && !parentOf(state, q); }); }
+  /* An FNA of an earlier review: the FNA that is shown is dated in a year before this overview's. It is still used, and says so ("2025 FNA, from an earlier review - not redone in 2026"). */
+  function earlierOf(state, q) {
+    if (!q || (q.kind !== 'fna' && q.kind !== 'svfna')) return null;
+    var d = schema.parseDMY(q.date); if (!d) return null;
+    var yr = +schema.yearOf(state); return d.y < yr ? { year: d.y, thisYear: yr, text: d.y + ' FNA, from an earlier review - not redone in ' + yr, short: d.y + ' \u00b7 earlier review' } : null;
+  }
+  function earlierFna(state, id) { var r = null; shownQuotes(state, id).forEach(function (q) { if (!r && !parentOf(state, q)) r = earlierOf(state, q); }); return r; }
   /* The counter offers of a quote, oldest first (the order of the block's list); the last one is the live one. */
   function counterOffers(state, root) { return !root ? [] : allQuotes(state).filter(function (x) { return x !== root && parentOf(state, x) === root; }); }
   function liveCounter(state, root) { var c = counterOffers(state, root); return c.length ? c[c.length - 1] : null; }
@@ -345,7 +367,7 @@
   }
   /* Block 4, the shortfall: the FNA less what the client already has. Personal investments reduce the life pillar only (Paul's worked example). Never below nothing. */
   function shortfall(state) {
-    var f = quotes(state, 'fna').filter(function (x) { return !x.counterOf; })[0];                            // never a counter offer (even one whose quote was removed): the need is the quote the client was first given
+    var f = shownQuotes(state, 'fna').filter(function (x) { return !x.counterOf; })[0];                            // never a counter offer (even one whose quote was removed): the need is the quote the client was first given
     if (!f) return { has: false, fna: null, group: groupTotals(state), pi: personalInvestments(state), short: null };
     var t = totals(f), g = groupTotals(state), pi = personalInvestments(state), floor = function (n) { return Math.max(0, r2(n)); };
     var fna = { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly };
@@ -476,7 +498,7 @@
   /* Round 2.4 (Paul, 30 November 12:47): the "needed" tick boxes are GONE, so "needed" is DERIVED and never stored. A quote block is needed when the Fact Find asks for it (factFind.facts.asked.blocks, written when the Fact Find is read)
      OR it holds a quote: one the adviser added with + Add quote, or one that Load found without being asked and that he chose with Add it (shown as "Added"). Where the Fact Find asked for nothing (its request boxes are blank, or no Fact Find has
      been read: asked.blocks is missing or holds no true) nothing is known: on is null and Load looks for every quote, as before 2.2. */
-  function holds(state, id) { return id === 'proposed' ? proposalsLoaded(state).length : quotes(state, id).length; }
+  function holds(state, id) { return id === 'proposed' ? proposalsLoaded(state).length : shownQuotes(state, id).length; }
   function askedBlocks(state) { var ab = asked(state).blocks; return ab && typeof ab === 'object' && Object.keys(ab).some(function (k) { return ab[k] === true; }) ? ab : null; }
   function needed(state, id) {
     var ab = askedBlocks(state);
@@ -496,14 +518,15 @@
       else if (nd.by === 'added') { addedN++; st = 'added'; text = 'Added \u00b7 loaded (' + n + ')'; }
       else if (nd.on === false) { st = 'notasked'; text = 'Not asked for'; }
       else if (n) { st = 'loaded'; text = 'Loaded (' + n + ')'; } else { st = 'unknown'; text = ''; }
-      rows[id] = { id: id, on: nd.on, by: nd.by, n: n, state: st, text: text };
+      var er = n ? earlierFna(state, id) : null; if (er) text = er.short;                                     // round 2.4: an FNA of an earlier review says so on the menu line
+      rows[id] = { id: id, on: nd.on, by: nd.by, n: n, state: st, text: text, earlier: !!er };
     });
     return { rows: rows, asked: askedN, loaded: loadedN, outstanding: outN, added: addedN, known: known };
   }
   var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
-  return { needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, earlierOf: earlierOf, earlierFna: earlierFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

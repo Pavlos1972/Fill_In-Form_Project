@@ -59,6 +59,7 @@
   /* The number a page carries in its title: its place among the pages that are there (round 2.0: a page with nothing in it is left out, so the numbers follow what is printed). */
   function pn(state, b) { return schema.BLOCKS.filter(function (x) { return calc.pageShown(state, x.id); }).indexOf(b) + 1; }
   function pageTitle(doc, text) { setText(doc, DEEP, FS.h1, true); doc.text(t(text), M, TOP + 6); return TOP + 14; }
+  var AMBERTXT = [179, 107, 0];
   function note(doc, y, text, color) {
     setText(doc, color || MUTED, 8.5, false);
     var lines = doc.splitTextToSize ? doc.splitTextToSize(t(text), CW) : [t(text)];
@@ -241,11 +242,12 @@
     return table(doc, y + 1, { head: [['Need', 'Life cover\nnow to new', 'Severe illness\nnow to new', 'Lump sum disability\nnow to new', 'Income protector\nnow to new', 'Change']], body: body, colw: [46, 43, 35, 45, 43, 61], align: ['left', 'right', 'right', 'right', 'right', 'left'] }) + 3;
   }
   function quotesPage(doc, state, b) {
-    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), qs = calc.quotes(state, b.id);
+    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), qs = calc.shownQuotes(state, b.id);
     if (!qs.length) return empty(doc, y, b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
     qs.forEach(function (q, i) {
       if (i) y += 6;
       y = quoteHeader(doc, y, q, state);
+      var er = calc.earlierOf(state, q); if (er) y = note(doc, y, er.text, AMBERTXT);                              // round 2.4: an FNA of an earlier review says so
       var sv = calc.isServicing(q);
       if (sv) y = servicingPart(doc, y, state, q);
       y = linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3;

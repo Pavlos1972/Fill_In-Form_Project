@@ -369,3 +369,8 @@ label.chk input { margin-top: 3px; flex: none; }
 .fdlg .flist label.pkadd span { flex: 1 1 auto; min-width: 0; }
 .fdlg .flist button.addit { flex: 0 0 auto; margin-left: auto; }
 .fdlg .flist button.addit.on { background: var(--accent, #27A8E0); border-color: var(--accent, #27A8E0); color: #fff; }
+.earlierfna { margin: 6px 0 10px; padding: 6px 12px; border-left: 4px solid #F28C28; border-radius: 6px; background: #FFF4E0; color: #7A4B00; font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .earlierfna { background: #3a2a10; color: #f6cf8a; } }
+:root[data-theme="dark"] .earlierfna { background: #3a2a10; color: #f6cf8a; }
+.hiddenfna { color: var(--muted); }
+.nav button small.navstate.earlier { color: #B36B00; font-weight: 600; }
