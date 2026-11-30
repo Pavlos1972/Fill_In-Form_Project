@@ -86,7 +86,7 @@
     /* The Instalment Protector slide (Paul, 30 November 13:20; BrightRock's brief \"Debt instalment protector for individual life\" v1.0, July 2021): a short summary in plain words, shown only when the overview holds a BrightRock policy or quote with an Instalment Protector on a debt line. */
     instalment: {
       title: 'Instalment Protector',
-      what: ['Covers your monthly debt instalment if you are retrenched.', 'It is part of BrightRock’s temporary expenses cover.', 'BrightRock pays the instalment straight to your bank or lender, so you don’t have to worry about it.'],
+      what: ['Covers your monthly debt instalment if you are retrenched.', 'It is part of BrightRock’s temporary expenses cover.', 'BrightRock pays the instalment straight to your bank or lender.'],
       when: ['The debt need has temporary expenses, permanent expenses and death cover on the same debt.', 'The debt is ceded to the lender that gave you the loan: a pay-out always goes to the lender, never to you.'],
       how: ['It starts after the waiting period chosen on the debt need (at least 1 month).', 'It pays for as long as you are unemployed but actively looking for work.', 'Up to 12 months per retrenchment, and up to 36 payments in total over separate retrenchments.'],
       not: ['You were not employed continuously for 24 months before, or for 12 months with the same employer right before.', 'You are self-employed, a director, a business owner, or a contract, part-time, seasonal or casual worker.', 'You are retired, a home executive, a student or not working.', 'Dismissal, resignation, voluntary retrenchment or an unprotected strike.', 'You knew of the retrenchment within 3 months of the cover or cession starting.', 'A family business, or an employer outside South Africa.', 'You are retrenched again from an employer BrightRock has already paid a claim for.'],
@@ -240,14 +240,14 @@
       main(id).forEach(function (q) {
         var pol = calc.servicingPolicy(state, q), ref = pol ? [pol.insurer, pol.policyNo].filter(Boolean).join(' ') || 'The policy' : 'The policy', pr = calc.servicingDiff(state, q).premium, reason = String(q.reason || '').trim().replace(/[.\s]+$/, '');
         if (pol) { svIds[pol.id || pol.policyNo || ref] = 1; if (pol.insurer) svPol.push(pol.insurer); }
-        var t = (reason ? reason + ': ' : '') + ref + (calc.isNum(pr.now) && calc.isNum(pr.next) ? ' goes from ' + calc.fmtR(pr.now) + ' to ' + calc.fmtR(pr.next) + ' a month (' + calc.fmtDiff(pr.diff) + ').' : ' is being changed.');
+        var t = (reason ? reason + ': ' : '') + ref + (calc.isNum(pr.now) && calc.isNum(pr.next) ? ' goes from ' + calc.fmtR(pr.now) + ' to ' + calc.fmtR(pr.next) + ' a month (' + calc.fmtDiff(pr.diff) + ').' : ' is being changed.'), ef = id === 'svFna' ? calc.earlierOf(state, q) : null;
+        if (ef) t += ' ' + ef.text + '.';                                                               // Paul (13:16): the same sentence on the front page for a servicing FNA of an earlier year
         rv.push(card(id + ':' + q.id, schema.blocksById[id].title, 'policies', t, 'servicing', yearChip(state, q.date)));
       });
     });
     var fq = main('fna')[0], er = fq ? calc.earlierOf(state, fq) : null, noFnaCard = null;
     if (fq) { var fd = decisionState(state, 'fna'); rv.push(card('fna', 'Life cover: FNA quote', 'fna', er ? er.text + '.' : (W.fna[fd] || W.fna.some), 'fna', yearChip(state, fq.date))); }
-    else if (!calc.anyFna(state)) { noFnaCard = card('fna', 'Life cover: FNA quote', 'fna', 'No FNA on file.', null); rv.push(noFnaCard); }
-    else left.push('Life cover: FNA quote');                                   // Paul: with no FNA at all the page says so (never "not discussed"); on a file that holds nothing else it is dropped at the end (no story to tell)
+    else if (!calc.anyFna(state)) { noFnaCard = card('fna', 'Life cover: FNA quote', 'fna', 'No FNA on file.', null); rv.push(noFnaCard); }          // a servicing FNA has its own card in the servicing section: the new business FNA is then not named as left off                                   // Paul: with no FNA at all the page says so (never "not discussed"); on a file that holds nothing else it is dropped at the end (no story to tell)
     var sq = main('shortfallQuote')[0];
     if (sq) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall', yearChip(state, sq.date)));
     else if (er) rv.push(card('shortfall', 'Shortfall', 'shortfall', 'No shortfall quote this year, because no new FNA was done.', 'shortfall'));

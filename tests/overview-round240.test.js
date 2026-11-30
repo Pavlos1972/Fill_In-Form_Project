@@ -18,7 +18,7 @@ const nums = qs => qs.map(q => q.number).join();
 
 /* ---------- 1. the latest FNA ---------- */
 test('only the latest FNA is shown: by its date; where nothing can be compared (one has no date) or the dates are the same, the one added last wins', () => {
-  const s = fresh(); const a = fna(s, '100770001', '12/12/2025'), b = fna(s, '100770002', '03/02/2026'), c = fna(s, '100770003', '20/11/2024');
+  const s = fresh(); const a = fna(s, '100770001', '14/10/2025'), b = fna(s, '100770002', '03/02/2026'), c = fna(s, '100770003', '20/11/2024');
   assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770002', 'the newest date');
   assert.strictEqual(nums(calc.hiddenQuotes(s, 'fna')), '100770001,100770003', 'the others stay in the file but are not shown'); assert.strictEqual(calc.quotes(s, 'fna').length, 1, 'and `quotes`, which every consumer asks, does not list them');
   const u = fna(s, '100770004', null); assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770004', 'an FNA read with no date cannot be compared: the one added last is the latest, so it never vanishes on load');
@@ -29,9 +29,9 @@ test('only the latest FNA is shown: by its date; where nothing can be compared (
 });
 
 test('a counter offer goes with its quote; the shortfall, the checklist and the menu count follow what is shown', () => {
-  const s = fresh(); const old = fna(s, '100770011', '12/12/2025'), cur = fna(s, '100770012', '04/01/2027');
+  const s = fresh(); const old = fna(s, '100770011', '14/10/2025'), cur = fna(s, '100770012', '04/01/2027');
   const co = store.addQuote(s, 'fna'); co.number = '100770013'; co.counterOf = cur.id; co.date = '04/01/2027';
-  const oc = store.addQuote(s, 'fna'); oc.number = '100770014'; oc.counterOf = old.id; oc.date = '12/12/2025';
+  const oc = store.addQuote(s, 'fna'); oc.number = '100770014'; oc.counterOf = old.id; oc.date = '14/10/2025';
   assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770012,100770013', 'the latest quote and its counter offer; the older quote and ITS counter offer are not shown');
   assert.strictEqual(calc.checklist(s).rows.fna.n, 2, 'the checklist counts what is shown');
   const line = q => { const l = q.lines.filter(x => x.type === 'household')[0]; l.life.lump = 900000; return q; };
@@ -51,15 +51,15 @@ test('a servicing FNA: the latest of EACH policy it is tied to; the other blocks
 
 /* ---------- 2. an FNA of an earlier review ---------- */
 test('an FNA dated in an earlier year than the overview is still used, says so, and the sentence is "No <review year> FNA on file - the latest FNA is from <year> (<date>)" (Paul, 13:16)', () => {
-  const s = fresh('05/01/2027'); const q = fna(s, '100770031', '12/12/2025');
+  const s = fresh('05/01/2027'); const q = fna(s, '100770031', '14/10/2025');
   const e = calc.earlierOf(s, q); assert.deepStrictEqual([e.year, e.thisYear], [2025, 2027]);
-  assert.strictEqual(e.text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)'); assert.strictEqual(e.short, e.text, 'the same sentence on the menu');
-  const row = calc.checklist(s).rows.fna; assert.strictEqual(row.n, 1, 'it still counts as loaded'); assert.strictEqual(row.text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)'); assert.strictEqual(row.earlier, true);
+  assert.strictEqual(e.text, 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)'); assert.strictEqual(e.short, e.text, 'the same sentence on the menu');
+  const row = calc.checklist(s).rows.fna; assert.strictEqual(row.n, 1, 'it still counts as loaded'); assert.strictEqual(row.text, 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)'); assert.strictEqual(row.earlier, true);
   const u = fresh('05/01/2031'); const qu = fna(u, '100770035', '03/03/2029'); assert.strictEqual(calc.earlierOf(u, qu).text, 'No 2031 FNA on file - the latest FNA is from 2029 (03/03/2029)', 'the years come from the review year and the FNA, never typed in');
   assert.strictEqual(calc.earlierFna(s, 'fna').year, 2025);
   const t = fresh('05/01/2027'); const q2 = fna(t, '100770032', '04/01/2027'); assert.strictEqual(calc.earlierOf(t, q2), null, 'an FNA of this year says nothing'); assert.strictEqual(calc.checklist(t).rows.fna.earlier, false);
   assert.strictEqual(calc.earlierOf(t, fna(t, '100770033', null)), null, 'an undated FNA makes no claim');
-  const rd = fna(fresh(), '100770034', '12/12/2025', 'reduced'); assert.strictEqual(calc.earlierOf(fresh(), rd), null, 'only an FNA carries the note');
+  const rd = fna(fresh(), '100770034', '14/10/2025', 'reduced'); assert.strictEqual(calc.earlierOf(fresh(), rd), null, 'only an FNA carries the note');
 });
 
 test('the screen, the PDF and the Presentation all ask the one function; the note is drawn in all three', () => {
@@ -156,7 +156,7 @@ function storyState() {
   s.blocks.policies.items.forEach(it => { it.removed = true; });
   s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 4399.38, lines: [L('household', 500000)], st: 'confirmed', wr: true, benefits: {} });
   const sv = store.addQuote(s, 'svincrease'); sv.number = '300000881'; sv.premium = 5956.47; sv.date = '04/01/2027'; sv.reason = 'A new bond was added to the policy'; sv.lines = [L('household', 700000)]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1');
-  const fq = store.addQuote(s, 'fna'); fq.number = '100770201'; fq.date = '12/12/2025'; fq.premium = 2900;
+  const fq = store.addQuote(s, 'fna'); fq.number = '100770201'; fq.date = '14/10/2025'; fq.premium = 2900;
   s.blocks.group.items.forEach(g => { g.removed = true; });
   s.blocks.group.items.push({ id: 'g1', kind: 'risk', provider: 'Test Group', statementDate: '28/09/2025', life: { amount: 800000 }, st: 'verify', removed: false });
   s.blocks.investments.items.forEach(i => { i.removed = true; });
@@ -170,7 +170,7 @@ test('the front page has three sections: where you are now, this review (the cha
   const c = id => st.sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === id || x.id.indexOf(id + ':') === 0)[0];
   assert.strictEqual(c('policies').text, 'One policy: BrightRock 900100200, R4,399.38 a month.');
   const sv = c('svIncrease'); assert.strictEqual(sv.head, 'Straight increase'); assert.strictEqual(sv.text, 'A new bond was added to the policy: BrightRock 900100200 goes from R4,399.38 to R5,956.47 a month (+R1,557.09).'); assert.deepStrictEqual(sv.chip, { text: 'NEW · 2027', kind: 'new' });
-  assert.strictEqual(c('fna').text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025).'); assert.deepStrictEqual(c('fna').chip, { text: '2025', kind: 'old' });
+  assert.strictEqual(c('fna').text, 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025).'); assert.deepStrictEqual(c('fna').chip, { text: '2025', kind: 'old' });
   assert.strictEqual(c('shortfall').text, 'No shortfall quote this year, because no new FNA was done.');
   assert.ok(/\(statement from 2025\)$/.test(c('group').text) && c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
   assert.ok(!c('reduced') && !c('comparative') && !c('goals'), 'a quote or report nobody has is left off');
@@ -212,7 +212,7 @@ function hiddenState() {
   const s = fresh('05/01/2027'); s.header.fname = 'Gita'; s.header.sname = 'Test';
   const cur = store.addQuote(s, 'fna'); cur.number = '100770301'; cur.date = '04/01/2027'; cur.premium = 2900; cur.cmp = { number: '100770301', rows: [{ key: 'total', today: 1, projected: 2, payoutDate: null }] };
   calc.activeLines(cur).forEach(l => { l.st = 'confirmed'; l.by = 'person'; }); cur.st = 'confirmed';
-  const old = store.addQuote(s, 'fna'); old.number = '100770302'; old.date = '12/12/2025'; old.premium = 2500;                    // lines from the Fact Find (st ff), no pay-out guide: a quote that would hold the dot amber and add rows to check
+  const old = store.addQuote(s, 'fna'); old.number = '100770302'; old.date = '14/10/2025'; old.premium = 2500;                    // lines from the Fact Find (st ff), no pay-out guide: a quote that would hold the dot amber and add rows to check
   return { s, old };
 }
 test('an older FNA that is not shown holds no dot amber, adds no check, no document line and no row to the counts or to the click-through', () => {
@@ -240,14 +240,14 @@ test('the review\'s year is the overview\'s date (Paul: "the review year (the ov
   assert.deepStrictEqual(pres.yearChip(s, '19/11/2026'), { text: '2026', kind: 'old' }); assert.deepStrictEqual(pres.yearChip(s, '04/01/2027'), { text: 'NEW \u00b7 2027', kind: 'new' });
 });
 test('"on file" is a claim about the CLIENT: it is said only of the latest FNA of either kind, only when every FNA can be dated, never on a counter offer, and an empty block says it only when the client has no FNA at all', () => {
-  const s = fresh('05/01/2027'); const sv = fna(s, '100770321', '12/12/2025', 'svfna'); sv.onPolicy = { id: 'p1', number: '900100200' };
-  assert.strictEqual(calc.earlierOf(s, sv).text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)', 'a servicing FNA alone, from an earlier year');
+  const s = fresh('05/01/2027'); const sv = fna(s, '100770321', '14/10/2025', 'svfna'); sv.onPolicy = { id: 'p1', number: '900100200' };
+  assert.strictEqual(calc.earlierOf(s, sv).text, 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)', 'a servicing FNA alone, from an earlier year');
   const nb = fna(s, '100770322', '04/01/2027'); assert.strictEqual(calc.earlierOf(s, sv), null, 'a 2027 new business FNA exists: nothing is "not on file", so the older servicing FNA says nothing');
   assert.strictEqual(calc.earlierOf(s, nb), null); assert.strictEqual(calc.anyFna(s), true);
   nb.date = '03/03/2025'; assert.strictEqual(calc.earlierOf(s, nb), null, 'the 2025 new business FNA is older than the servicing FNA of December: only the latest says it'); assert.ok(calc.earlierOf(s, sv), 'the latest one does');
   const u = fna(s, '100770323', null); assert.strictEqual(calc.earlierOf(s, sv), null, 'an FNA with no date might be this year\'s: no claim at all');
   u.removed = true; assert.ok(calc.earlierOf(s, sv));
-  const co = store.addQuote(s, 'svfna'); co.number = '100770324'; co.date = '12/12/2025'; co.counterOf = sv.id; assert.strictEqual(calc.earlierOf(s, co), null, 'no note on a counter offer');
+  const co = store.addQuote(s, 'svfna'); co.number = '100770324'; co.date = '14/10/2025'; co.counterOf = sv.id; assert.strictEqual(calc.earlierOf(s, co), null, 'no note on a counter offer');
   const none = fresh(); assert.strictEqual(calc.anyFna(none), false);
   const ui = app('js/ov-ui.js'); assert.ok(/b\.id === 'fna' && !calc\.anyFna\(state\) \? 'No FNA on file\.' : 'No ' \+ esc\(b\.one\) \+ ' yet\.'/.test(ui), 'the empty new business FNA page says it only with no FNA at all; the servicing FNA page keeps its own words');
 });
@@ -308,4 +308,12 @@ test('the Instalment Protector slide: the wording is one table in plain words, t
   assert.ok(/\.pres \.ipgrid/.test(css) && /\.pres \.ipc\.not/.test(css) && /\.pres \.ipyours/.test(css) && /\.pres \.ipfoot/.test(css));
   assert.ok(!/ipc|ipgrid|instalmentView/.test(app('js/ov-pdf.js')), 'the slide is a Presentation page only: the PDF is not changed');
   assert.ok(/!t\.group && !t\.tail/.test(pv), 'the slide is not on the front row of tabs when there is nothing to show');
+});
+
+test('a client whose only FNA is a servicing FNA of an earlier year: the sentence is on the front page, on the servicing card, and the new business FNA is not named as left off', () => {
+  const s = fresh('05/01/2027'); s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 4000, lines: [L('household', 500000)], st: 'confirmed', wr: true, benefits: {} });
+  const q = store.addQuote(s, 'svfna'); q.number = '300000771'; q.date = '14/10/2025'; q.premium = 4600; q.lines = [L('household', 600000)]; store.setOnPolicy(s, 'blocks.svFna.quotes.0', 'p1');
+  const st = pres.story(s), cards = st.sections.reduce((a, x) => a.concat(x.cards), []), c = cards.filter(x => x.id.indexOf('svFna:') === 0)[0];
+  assert.ok(c && /No 2027 FNA on file - the latest FNA is from 2025 \(14\/10\/2025\)\.$/.test(c.text), c && c.text);
+  assert.ok(!/Life cover: FNA quote/.test(st.left), 'the new business FNA is not "not part of this review" while a servicing FNA has its card: ' + st.left); assert.ok(!cards.some(x => x.id === 'fna'), 'and there is no "No FNA on file" card either');
 });

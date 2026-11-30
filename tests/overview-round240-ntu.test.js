@@ -29,7 +29,9 @@ function tree() {
   const live = 'BR Personal Covers - 100200300';
   c.add(live, 'Policy Schedules', '2026').file('Policy Schedule.pdf');
   c.add(live, 'Servicing').file('BR Serv Increase - 200300400 - R1500.00 - 04.01.27 - (D Test).pdf');
-  c.add(live, 'Servicing', 'BR Serv - 100200300 (NTU)').file('BR Serv Increase - 200300401 - R900.00 - 05.01.27 - (D Test).pdf');
+  c.add(live, 'Servicing', 'BR Serv - 100200300 (NTU)').file('BR Serv Increase - 200300401 - R900.00 - 05.01.27 - (D Test).pdf');          // Paul's shape: today the page does not enter a named sub-folder like this at all (marked or not): see the report
+  c.add(live, 'Servicing', '2027 Servicing').file('BR Serv Increase - 200300413 - R700.00 - 05.01.27 - (D Test).pdf');
+  c.add(live, 'Servicing', '2027 Servicing (NTU)').file('BR Serv Increase - 200300414 - R950.00 - 05.01.27 - (D Test).pdf');
   c.add(live, 'Comparative Quotes', '2027 - Review').file(Q('200300402', '800.00', '06.01.27'));
   c.add(live, 'Comparative Quotes', '2027 - Review (Withdrawn)').file(Q('200300403', '810.00', '06.01.27'));
   c.add(live, 'Comparative Quotes', '2026 - Review (Not Declined)').file(Q('200300407', '820.00', '07.12.26'));
@@ -62,7 +64,7 @@ test('policyScan: a policy folder marked NTU, Declined or Withdrawn is named as 
   const g = scan.groups.filter(x => x.name === 'BR Personal Covers - 100200300')[0], all = g.files.concat(g.quotes || []);
   const names = flat(all).join('|');
   assert.ok(/200300400/.test(names), 'the live Servicing quote is found: ' + names); assert.ok(/200300411/.test(names), 'the live review folder\'s quote is found');
-  assert.ok(!/200300401/.test(names), 'the quote inside the Servicing sub-folder marked (NTU) is never read'); assert.ok(!/200300412/.test(names), 'nor the one inside the review folder marked (Withdrawn)');
+  assert.ok(/200300413/.test(names), 'a Servicing sub-folder the page enters (a year-style name) is read'); assert.ok(!/200300414/.test(names), 'and its twin marked (NTU) is not'); assert.ok(!/200300401/.test(names), 'the quote inside the Servicing sub-folder marked (NTU) is never read'); assert.ok(!/200300412/.test(names), 'nor the one inside the review folder marked (Withdrawn)');
   assert.strictEqual(calls.write, 0, 'read only');
 });
 
@@ -79,7 +81,7 @@ test('counterOfferDocuments: a Counter Offer Letter folder of an NTU policy fold
 
 test('viewableFiles and clientSubfolder: a folder marked NTU is ignored with all its files, and is never the Comparative Quotes folder the file window opens in', async () => {
   const c = tree(); const v = flat(await F.viewableFiles(client(c))).join('|');
-  assert.ok(/200300402/.test(v) && /200300400/.test(v), 'the live files can be opened'); assert.ok(!/200300401|200300403|200300404|200300406|200300412/.test(v), 'no marked folder is walked: ' + v);
+  assert.ok(/200300402/.test(v) && /200300400/.test(v), 'the live files can be opened'); assert.ok(!/200300401|200300403|200300404|200300406|200300412|200300414/.test(v), 'no marked folder is walked: ' + v); assert.ok(/200300413/.test(v), 'the unmarked twin is');
   const only = new Dir('Test, Dora'); only.add('BR Personal Covers - R 1875.00 (NTU)', 'Comparative Quotes').file(Q('200300404', '1875.00', '08.01.27')); only.add('BR Personal Covers - 100200300', 'Comparative Quotes');
   const sub = await F.clientSubfolder(client(only), 'comparative'); assert.deepStrictEqual(sub.parts.slice(-2), ['BR Personal Covers - 100200300', 'Comparative Quotes'], 'the file window opens in the live policy folder, not the NTU one');
 });
