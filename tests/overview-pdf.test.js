@@ -187,13 +187,15 @@ test('what is for Sitamah and Paul only is never printed: the checks, the amber 
   ['from Fact Find', 'waiting for document', 'to check', 'protects R', 'net income', 'Fact Find changed', 'is not in the Fact Find', 'your standard is', 'POI needed'.replace('POI needed', 'the age the benefit ends is not filled'), 'checked', 'amber'].forEach(x => assert.ok(!t.includes(x), 'not printed: ' + x));
 });
 
-test('a removed quote is not printed; a second quote of the same kind gets its own table, status and comparison', () => {
-  const s = filled(); const q2 = store.addQuote(s, 'fna'); q2.number = '100000002'; q2.status = 'accepted'; q2.uw = 'declinedOther'; q2.premium = 3100;
+test('a removed quote is not printed; a second quote of the same kind gets its own table, status and comparison (round 2.4: not an FNA, of which only the latest is shown)', () => {
+  const s = filled(); const q2 = store.addQuote(s, 'reduced'); q2.number = '100000002'; q2.status = 'accepted'; q2.uw = 'declinedOther'; q2.premium = 3100;
   PDF.build(s);
-  const t = page(FNA);
+  const RED = POS.reduced, t = page(RED);
   assert.ok(t.includes('CP 100000002') && t.includes('Declined') && (t.match(/Compared with what you have now/g) || []).length === 2 && (t.match(/Total lump sum/g) || []).length === 2);
-  store.setRemoved(s, 'blocks.fna.quotes.1', true); PDF.build(s);
-  assert.ok(!page(FNA).includes('CP 100000002') && (page(FNA).match(/Total lump sum/g) || []).length === 1);
+  store.setRemoved(s, 'blocks.reduced.quotes.1', true); PDF.build(s);
+  assert.ok(!page(RED).includes('CP 100000002') && (page(RED).match(/Total lump sum/g) || []).length === 1);
+  const f = filled(), o = store.addQuote(f, 'fna'); o.number = '100000009'; o.premium = 3100; o.date = '01/01/2020'; PDF.build(f);
+  assert.ok(!page(FNA).includes('100000009') && (page(FNA).match(/Total lump sum/g) || []).length === 1, 'a second FNA, older than the first, is not printed: only the latest FNA is');
 });
 
 test('an issued quote is printed in block 1 as a policy of ours, not in its quote block', () => {
