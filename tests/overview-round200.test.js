@@ -204,7 +204,7 @@ test('the PDF and the Presentation put the pages and tabs under the same four he
   assert.ok(/schema\.groupsById\[g\]\.pdf/.test(pdf) && /pages\.tabs/.test(pdf), 'headings over the tabs of the PDF');
   assert.ok(/function svIntro\(q\)/.test(pr) && /function svChanges\(q\)/.test(pr) && /calc\.servicingChanges\(state\(\), q\)/.test(pr) && !/What changes on your policy|svView/.test(pr) && /schema\.GROUPS\.map\(function \(g\)/.test(pr) && /class=\"ptg\"/.test(pr), 'the Presentation draws the headings and, for a servicing quote, the comparison and what changed need by need');
   assert.deepStrictEqual(pres.TABS.filter(t => t.group).map(t => t.group).filter((g, i, a) => a.indexOf(g) === i), ['now', 'servicing', 'newbiz', 'inv'], 'the tabs follow the four headings in order');
-  pres.TABS.forEach(t => t.blocks.forEach(b => { if (b !== 'map') assert.strictEqual(schema.blocksById[b].group, t.group, b + ' sits in the tab\'s own group'); }));
+  pres.TABS.forEach(t => t.blocks.forEach(b => { if (b !== 'map' && b !== 'instalment') assert.strictEqual(schema.blocksById[b].group, t.group, b + ' sits in the tab\'s own group'); }));
   const s = fresh(), p = withPolicy(s), q = store.addQuote(s, 'svincrease'); q.lines = [store.newLine('household', { life: { lump: 1, monthly: 0 } })];
   assert.strictEqual(pres.hasContent(s, 'svIncrease'), true); assert.strictEqual(pres.hasContent(s, 'svFna'), false); assert.strictEqual(pres.tabOn(s, 'servicing'), true); assert.strictEqual(pres.firstBlock(s, 'servicing'), 'svIncrease');
   const q2 = store.addQuote(s, 'svreduction'); q2.lines = q.lines.slice(); assert.deepStrictEqual(pres.tabBlocks(s, 'svIncrease'), ['svIncrease', 'svReduction'], 'two servicing blocks, one tab, a button for each');

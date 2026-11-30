@@ -20,6 +20,7 @@
 
   /* ---------- the little icons (plain line drawings, the colour of the text around them) ---------- */
   var IC = {
+    instalment: 'M3 7h18v10H3z M12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z M6 10v.01 M18 14v.01',
     policies: 'M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z M9 12l2 2 4-4',
     fna: 'M7 4h10a1 1 0 011 1v15a1 1 0 01-1 1H7a1 1 0 01-1-1V5a1 1 0 011-1z M9 9h6 M9 13h6 M9 17h4',
     group: 'M9 11a3 3 0 100-6 3 3 0 000 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 11a2.5 2.5 0 100-5 M17 14.2c2.3.5 4 2.6 4 5.8',
@@ -303,7 +304,15 @@
     }).join('');
     return head(b) + '<div class="ocards">' + cards + '</div>';
   }
-  var VIEWS = { policies: policiesView, fna: quotesView, group: groupView, shortfall: shortfallView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
+  /* The Instalment Protector slide: what it is, when it applies, how it pays, when it does not (BrightRock's own brief, in plain words: one wording table, WORDING.instalment), then the client's own debts that carry it. */
+  function instalmentView() {
+    var w = P.WORDING.instalment, ls = P.instalmentLines(state());
+    var card = function (cls, title, items) { return '<section class="ipc ' + cls + '"><h3>' + esc(title) + '</h3><ul>' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></section>'; };
+    return '<div class="phead"><span class="pico">' + ico('instalment') + '</span><h2 class="ptitle">' + esc(w.title) + '</h2><span class="sp"></span></div>' +
+      '<div class="ipgrid">' + card('what', 'What it is', w.what) + card('when', 'When it applies', w.when) + card('how', 'How it pays', w.how) + card('not', 'When it does not pay', w.not) + '</div>' +
+      '<section class="ipyours"><h3>' + esc(w.yours) + '</h3><ul>' + ls.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul></section><p class="pnote ipfoot">' + esc(w.footer) + '</p>';
+  }
+  var VIEWS = { instalment: instalmentView, policies: policiesView, fna: quotesView, group: groupView, shortfall: shortfallView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
     svFna: quotesView, svShortfall: quotesView, svReduced: quotesView, svIncrease: quotesView, svReduction: quotesView };
 
   /* ---------- the Overview page: the client's name in a blue band, and one card for each area with ONE factual sentence (the wording table in js/ov-pres.js); no figures ---------- */
@@ -330,10 +339,10 @@
       var on = P.tabOn(st, t.id), cur = P.TAB_OF[ps.tab] === t.id || (t.id === 'map' && ps.tab === 'map');
       return '<button type="button" class="ptab' + (cur ? ' on' : '') + (on ? '' : ' off') + '"' + (on ? ' data-act="tab" data-tab="' + t.id + '"' : ' disabled title="Nothing to show here for this client."') + '>' + esc(t.l) + '</button>';
     };
-    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group; }).map(tabBtn).join('') + schema.GROUPS.map(function (g) {          // round 2.0: the tabs under the four headings; a heading none of whose tabs has anything is not shown
+    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group && !t.tail; }).map(tabBtn).join('') + schema.GROUPS.map(function (g) {          // round 2.0: the tabs under the four headings; a heading none of whose tabs has anything is not shown
       var ts = P.TABS.filter(function (t) { return t.group === g.id; }); if (!ts.some(function (t) { return P.tabOn(st, t.id); })) return '';
       return '<span class="ptg" data-group="' + g.id + '"><small class="ptgh">' + esc(g.pdf) + '</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>';
-    }).join('');
+    }).join('') + (function () { var ts = P.TABS.filter(function (t) { return t.tail && P.tabOn(st, t.id); }); return ts.length ? '<span class="ptg" data-group="extra"><small class="ptgh">Good to know</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>' : ''; })();          // the Instalment Protector tab is there only when the overview holds one, under a small heading of its own so it is not taken for part of the quote group beside it
     $('#pWho').innerHTML = '<b>' + esc(schema.clientFull(st) || 'New client') + '</b><small>Client Overview \u00b7 Presentation \u00b7 ' + esc(st.header.overviewDate || schema.todayDMY()) + '</small>';
     syncButtons(); paintHL(); paintPanel(); paintState(); if (OV.view) OV.view.paint(); fit();
   }
@@ -433,7 +442,7 @@
 
   /* ---------- moving ---------- */
   function go(tab, qi, pol) {
-    if (!schema.blocksById[tab] && tab !== 'map') return;
+    if (!schema.blocksById[tab] && tab !== 'map' && tab !== 'instalment') return;
     if (tab !== 'map' && !P.blockOn(state(), tab)) return;                                         // a page with nothing to show cannot be opened (its tab is greyed)
     if (tab === ps.tab && qi === undefined && pol === undefined) return;
     var same = tab === ps.tab;

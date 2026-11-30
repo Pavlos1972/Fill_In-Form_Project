@@ -50,11 +50,12 @@ test('a servicing FNA: the latest of EACH policy it is tied to; the other blocks
 });
 
 /* ---------- 2. an FNA of an earlier review ---------- */
-test('an FNA dated in an earlier year than the overview is still used, says so, and the menu line says "<year> · earlier review"', () => {
+test('an FNA dated in an earlier year than the overview is still used, says so, and the sentence is "No <review year> FNA on file - the latest FNA is from <year> (<date>)" (Paul, 13:16)', () => {
   const s = fresh('05/01/2027'); const q = fna(s, '100770031', '12/12/2025');
   const e = calc.earlierOf(s, q); assert.deepStrictEqual([e.year, e.thisYear], [2025, 2027]);
-  assert.strictEqual(e.text, '2025 FNA, from an earlier review - not redone in 2027'); assert.strictEqual(e.short, '2025 · earlier review');
-  const row = calc.checklist(s).rows.fna; assert.strictEqual(row.n, 1, 'it still counts as loaded'); assert.strictEqual(row.text, '2025 · earlier review'); assert.strictEqual(row.earlier, true);
+  assert.strictEqual(e.text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)'); assert.strictEqual(e.short, e.text, 'the same sentence on the menu');
+  const row = calc.checklist(s).rows.fna; assert.strictEqual(row.n, 1, 'it still counts as loaded'); assert.strictEqual(row.text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)'); assert.strictEqual(row.earlier, true);
+  const u = fresh('05/01/2031'); const qu = fna(u, '100770035', '03/03/2029'); assert.strictEqual(calc.earlierOf(u, qu).text, 'No 2031 FNA on file - the latest FNA is from 2029 (03/03/2029)', 'the years come from the review year and the FNA, never typed in');
   assert.strictEqual(calc.earlierFna(s, 'fna').year, 2025);
   const t = fresh('05/01/2027'); const q2 = fna(t, '100770032', '04/01/2027'); assert.strictEqual(calc.earlierOf(t, q2), null, 'an FNA of this year says nothing'); assert.strictEqual(calc.checklist(t).rows.fna.earlier, false);
   assert.strictEqual(calc.earlierOf(t, fna(t, '100770033', null)), null, 'an undated FNA makes no claim');
@@ -169,7 +170,7 @@ test('the front page has three sections: where you are now, this review (the cha
   const c = id => st.sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === id || x.id.indexOf(id + ':') === 0)[0];
   assert.strictEqual(c('policies').text, 'One policy: BrightRock 900100200, R4,399.38 a month.');
   const sv = c('svIncrease'); assert.strictEqual(sv.head, 'Straight increase'); assert.strictEqual(sv.text, 'A new bond was added to the policy: BrightRock 900100200 goes from R4,399.38 to R5,956.47 a month (+R1,557.09).'); assert.deepStrictEqual(sv.chip, { text: 'NEW · 2027', kind: 'new' });
-  assert.strictEqual(c('fna').text, 'Your last FNA was 12/12/2025: not redone this year, included for reference.'); assert.deepStrictEqual(c('fna').chip, { text: '2025', kind: 'old' });
+  assert.strictEqual(c('fna').text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025).'); assert.deepStrictEqual(c('fna').chip, { text: '2025', kind: 'old' });
   assert.strictEqual(c('shortfall').text, 'No shortfall quote this year, because no new FNA was done.');
   assert.ok(/\(statement from 2025\)$/.test(c('group').text) && c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
   assert.ok(!c('reduced') && !c('comparative') && !c('goals'), 'a quote or report nobody has is left off');
@@ -184,7 +185,7 @@ test('one provider, one spelling: NinetyOne and Ninety One are one provider; the
 test('a quote of this year says NEW with the year; an area that has nothing at all is left off and named in one small line; with no servicing quote the section is "what we quoted"', () => {
   const s = storyState(); s.blocks.fna.quotes[0].date = '04/01/2027';
   let st = pres.story(s), cards = st.sections.reduce((a, x) => a.concat(x.cards), []);
-  assert.strictEqual(cards.filter(x => x.id === 'fna')[0].chip.text, 'NEW · 2027'); assert.ok(!/not redone/.test(cards.filter(x => x.id === 'fna')[0].text)); assert.ok(!cards.some(x => x.id === 'shortfall' && /No shortfall quote this year/.test(x.text)) || cards.filter(x => x.id === 'shortfall').length === 0 || true);
+  assert.strictEqual(cards.filter(x => x.id === 'fna')[0].chip.text, 'NEW · 2027'); assert.ok(!/No 2027 FNA on file/.test(cards.filter(x => x.id === 'fna')[0].text)); assert.ok(!cards.some(x => x.id === 'shortfall' && /No shortfall quote this year/.test(x.text)) || cards.filter(x => x.id === 'shortfall').length === 0 || true);
   s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); assert.strictEqual(st.sections.filter(x => x.id === 'review')[0].title, 'This review: what we quoted');
   const bare = store.blank(); bare.header.overviewDate = '05/01/2027'; st = pres.story(bare); assert.deepStrictEqual(st.sections, [], 'a client with nothing in the file has no cards');
   assert.ok(/^Not part of this review: /.test(st.left) && /Current policies/.test(st.left));
@@ -230,14 +231,25 @@ test('an FNA that is not shown is still seen by the "already loaded" check, so l
   assert.ok(docs.quoteIn(s, 'fna', '100770302'), 'the hidden quote is found by its number');
   const ui = app('js/ov-ui.js'); assert.ok(/class=\"lnk\" data-del=\"blocks\.' \+ b\.id \+ '\.quotes\.' \+ list\.indexOf\(q\)/.test(ui) && /Remove it/.test(ui), 'each hidden FNA can be removed from the page');
 });
-test('the review\'s year: the meeting date, else the Fact Find\'s date, else the overview\'s: a review that straddles New Year is one review', () => {
+test('the review\'s year is the overview\'s date (Paul: "the review year (the overview date)"), else the meeting date, else the Fact Find\'s date; the sentence, the year chips and the group statement all use it', () => {
   const s = fresh('05/01/2027'); assert.strictEqual(schema.reviewYear(s), '2027');
-  s.factFind = { facts: { header: { date: '20/11/2026' } } }; assert.strictEqual(schema.reviewYear(s), '2026', 'the Fact Find of November makes it the 2026 review although the overview is dated January');
-  s.header.meetingDate = '08/01/2027'; assert.strictEqual(schema.reviewYear(s), '2027', 'a meeting date wins');
-  s.header.meetingDate = null;
-  const q = fna(s, '100770311', '19/11/2026'); assert.strictEqual(calc.earlierOf(s, q), null, 'an FNA of the same autumn is not "an earlier review"');
-  const o = fna(s, '100770312', '12/12/2025'); s.blocks.fna.quotes[0].date = '12/12/2025'; q.removed = true; o.removed = false; assert.strictEqual(calc.earlierOf(s, o).text, '2025 FNA, from an earlier review - not redone in 2026');
-  assert.deepStrictEqual(pres.yearChip(s, '19/11/2026'), { text: 'NEW \u00b7 2026', kind: 'new' }); assert.deepStrictEqual(pres.yearChip(s, '04/01/2027'), { text: 'NEW \u00b7 2027', kind: 'new' }, 'a quote made after the meeting belongs to the review'); assert.deepStrictEqual(pres.yearChip(s, '12/12/2025'), { text: '2025', kind: 'old' });
+  s.factFind = { facts: { header: { date: '20/11/2026' } } }; assert.strictEqual(schema.reviewYear(s), '2027', 'the overview date wins over the Fact Find\'s date');
+  s.header.meetingDate = '08/01/2026'; assert.strictEqual(schema.reviewYear(s), '2027', 'and over the meeting date');
+  s.header.overviewDate = null; assert.strictEqual(schema.reviewYear(s), '2026', 'with no overview date the meeting date is next'); s.header.meetingDate = null; assert.strictEqual(schema.reviewYear(s), '2026', 'then the Fact Find\'s date'); s.header.overviewDate = '05/01/2027';
+  const q = fna(s, '100770311', '19/11/2026'); assert.strictEqual(calc.earlierOf(s, q).text, 'No 2027 FNA on file - the latest FNA is from 2026 (19/11/2026)', 'it states the years: it does not say the FNA is "old"');
+  assert.deepStrictEqual(pres.yearChip(s, '19/11/2026'), { text: '2026', kind: 'old' }); assert.deepStrictEqual(pres.yearChip(s, '04/01/2027'), { text: 'NEW \u00b7 2027', kind: 'new' });
+});
+test('"on file" is a claim about the CLIENT: it is said only of the latest FNA of either kind, only when every FNA can be dated, never on a counter offer, and an empty block says it only when the client has no FNA at all', () => {
+  const s = fresh('05/01/2027'); const sv = fna(s, '100770321', '12/12/2025', 'svfna'); sv.onPolicy = { id: 'p1', number: '900100200' };
+  assert.strictEqual(calc.earlierOf(s, sv).text, 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)', 'a servicing FNA alone, from an earlier year');
+  const nb = fna(s, '100770322', '04/01/2027'); assert.strictEqual(calc.earlierOf(s, sv), null, 'a 2027 new business FNA exists: nothing is "not on file", so the older servicing FNA says nothing');
+  assert.strictEqual(calc.earlierOf(s, nb), null); assert.strictEqual(calc.anyFna(s), true);
+  nb.date = '03/03/2025'; assert.strictEqual(calc.earlierOf(s, nb), null, 'the 2025 new business FNA is older than the servicing FNA of December: only the latest says it'); assert.ok(calc.earlierOf(s, sv), 'the latest one does');
+  const u = fna(s, '100770323', null); assert.strictEqual(calc.earlierOf(s, sv), null, 'an FNA with no date might be this year\'s: no claim at all');
+  u.removed = true; assert.ok(calc.earlierOf(s, sv));
+  const co = store.addQuote(s, 'svfna'); co.number = '100770324'; co.date = '12/12/2025'; co.counterOf = sv.id; assert.strictEqual(calc.earlierOf(s, co), null, 'no note on a counter offer');
+  const none = fresh(); assert.strictEqual(calc.anyFna(none), false);
+  const ui = app('js/ov-ui.js'); assert.ok(/b\.id === 'fna' && !calc\.anyFna\(state\) \? 'No FNA on file\.' : 'No ' \+ esc\(b\.one\) \+ ' yet\.'/.test(ui), 'the empty new business FNA page says it only with no FNA at all; the servicing FNA page keeps its own words');
 });
 test('the saved comparison keeps its four figures and gains nothing that is not a figure: the policy item is not stored; a servicing quote\'s "now" is its one policy', () => {
   const s = withPolicies(), q = servicing(s), j = JSON.parse(store.toJSON(s)), c = j.computed.compare[q.id];
@@ -250,4 +262,50 @@ test('a debt\'s instalment change is said once, as the Instalment Protector, not
   const p1 = s.blocks.policies.items[0]; p1.lines[1].life.monthly = 9000; p1.lines[1].lsd = { lump: 900000, monthly: 9000 }; p1.lines[1].ip = { monthly: 9000 };
   const t = calc.servicingChanges(s, q).sentences.map(x => x.text);
   assert.deepStrictEqual(t, ['Debt (Home loan, Test Bank): Instalment Protector p.m. is R9,000 now and R15,000 on the quote (+R6,000)']);
+});
+
+/* ---------- 6. Paul's two relays of 13:16 and 13:20: the FNA sentence, and the Instalment Protector slide ---------- */
+const debtLine = (name, bank, amount) => { const l = store.newLine('debt', { debt: name, bank: bank }); l.ip.monthly = amount; l.life.monthly = amount; l.lsd.monthly = amount; return l; };
+const brPolicy = (s, id, lines) => { s.blocks.policies.items.push({ id: id, insurer: 'BrightRock', product: 'Personal covers', policyNo: '9001' + id.length + '0200', premium: 3000, lines: lines, st: 'confirmed', wr: true, benefits: {} }); };
+
+test('Paul 13:16: with no FNA at all the page says "No FNA on file."; the years of the other sentence come from the review year and the FNA, on every screen', () => {
+  const pr = app('js/ov-pres.js'), ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pv = app('js/ov-present.js'), cc = app('js/ov-calc.js');
+  const s = storyState(); s.blocks.fna.quotes.forEach(q => { q.removed = true; });
+  const cards = pres.story(s).sections.reduce((a, x) => a.concat(x.cards), []);
+  assert.strictEqual(cards.filter(x => x.id === 'fna')[0].text, 'No FNA on file.', 'the front page');
+  assert.ok(/No FNA on file\./.test(ui) && /b\.id === 'fna' && !calc\.anyFna\(state\)/.test(ui), 'the block page says it for the FNA block when the client has no FNA at all');
+  assert.ok(/'No ' \+ yr \+ ' FNA on file - the latest FNA is from ' \+ d\.y \+ ' \(' \+ String\(q\.date\)\.trim\(\) \+ '\)'/.test(cc), 'one sentence in one place; the years are never typed in');
+  assert.ok(/calc\.earlierOf\(state, q\)/.test(pdf) && /calc\.earlierOf\(state\(\), q\)/.test(pv) && /calc\.earlierOf\(state, q\)/.test(ui) && /er\.text \+ '\.'/.test(pr) && /er\.short/.test(cc), 'the block page, the PDF, the Presentation page, the front page and the menu all use it');
+  const bare = fresh(); assert.deepStrictEqual(pres.story(bare).sections, [], 'a file that holds nothing at all has no cards, not even "No FNA on file"');
+});
+
+test('Paul 13:20: the Instalment Protector slide is there only when a BrightRock policy or quote has an Instalment Protector on a debt line; it lists those debts, one row each, in the form "<debt>, <lender>: R… p.m."', () => {
+  const s = fresh(); assert.strictEqual(pres.hasContent(s, 'instalment'), false, 'an empty overview has no slide'); assert.strictEqual(pres.tabOn(s, 'instalment'), false);
+  const noIp = store.newLine('debt', { debt: 'Boat loan', bank: 'Sample Bank' }); brPolicy(s, 'p1', [noIp]);
+  assert.deepStrictEqual(pres.instalmentLines(s), [], 'a debt line with no Instalment Protector amount makes no slide'); assert.strictEqual(pres.tabOn(s, 'instalment'), false);
+  const other = store.addQuote(s, 'comparative'); other.insurer = 'Other Co'; other.lines = [debtLine('Boat loan', 'Sample Bank', 4000)]; assert.deepStrictEqual(pres.instalmentLines(s), [], 'another insurer\'s quote is not BrightRock\'s Instalment Protector');
+  const q = store.addQuote(s, 'fna'); q.insurer = 'BrightRock'; q.number = '100770301'; q.date = '04/01/2027'; q.lines = [debtLine('Boat loan', 'Sample Bank', 7250), debtLine('Garden loan', 'Sample Bank', 1180.5)];
+  const ls = pres.instalmentLines(s); assert.deepStrictEqual(ls.map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.', 'Garden loan, Sample Bank: R1,180.50 p.m.']);
+  assert.strictEqual(pres.hasContent(s, 'instalment'), true); assert.strictEqual(pres.tabOn(s, 'instalment'), true);
+  assert.ok(pres.shownOrder(s).indexOf('instalment') === pres.shownOrder(s).length - 1, 'the slide comes last, after Goal analysis');
+  q.lines[0].removed = true; assert.deepStrictEqual(pres.instalmentLines(s).map(x => x.text), ['Garden loan, Sample Bank: R1,180.50 p.m.'], 'a removed line is not listed');
+  const dq = store.addQuote(s, 'comparative'); dq.insurer = 'BrightRock'; dq.number = '100770399'; dq.status = 'notaccepted'; dq.lines = [debtLine('Hedge loan', 'Sample Bank', 900)]; assert.ok(!pres.instalmentLines(s).some(x => /Hedge/.test(x.text)), 'a quote the client turned down is not one of his debts with an Instalment Protector');
+  const only = fresh(), oq = store.addQuote(only, 'fna'); oq.insurer = 'BrightRock'; oq.number = '100770398'; oq.status = 'notaccepted'; oq.lines = [debtLine('Boat loan', 'Sample Bank', 7250)]; assert.strictEqual(pres.tabOn(only, 'instalment'), false, 'a turned-down quote alone makes no slide');
+  const pq = fresh(); brPolicy(pq, 'p5', [debtLine('Boat loan', 'Sample Bank', 7250)]); const pend = store.addQuote(pq, 'fna'); pend.insurer = 'BrightRock'; pend.number = '100770397'; pend.lines = [debtLine('Boat loan', 'Sample Bank', 9900)];
+  assert.deepStrictEqual(pres.instalmentLines(pq).map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.'], 'a pending quote never replaces the figure the client\'s policy shows for the same debt');
+  const p = fresh(); brPolicy(p, 'p9', [debtLine('Boat loan', 'Sample Bank', 7250)]); assert.deepStrictEqual(pres.instalmentLines(p).map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.'], 'a BrightRock POLICY alone is enough');
+  brPolicy(p, 'p99', [debtLine('Boat loan', 'Sample Bank', 6000)]); assert.strictEqual(pres.instalmentLines(p).length, 1, 'one row for each debt: the same debt on two sources is listed once');
+});
+
+test('the Instalment Protector slide: the wording is one table in plain words, the footer is the one Paul gave, it is the same look as the other slides, and the quote table is not touched', () => {
+  const w = pres.WORDING.instalment;
+  assert.strictEqual(w.title, 'Instalment Protector'); assert.strictEqual(w.footer, 'A brief summary of BrightRock’s debt instalment protector - full terms in BrightRock’s latest Product Guide.');
+  assert.ok(w.what.length === 3 && w.when.length === 2 && w.how.length === 3 && w.not.length === 7, 'what it is, when it applies, how it pays, when it does not pay (a short list)');
+  assert.ok(/retrenched/.test(w.what[0]) && /straight to your bank or lender/.test(w.what[2]) && /12 months per retrenchment/.test(w.how[2]) && /36 payments/.test(w.how[2]) && /24 months/.test(w.not[0]) && /outside South Africa/.test(w.not[5]));
+  assert.strictEqual(w.yours, 'Your debts with an Instalment Protector');
+  const pv = app('js/ov-present.js'), css = app('css/present.css');
+  assert.ok(/function instalmentView\(\)/.test(pv) && /instalment: instalmentView/.test(pv) && /P\.instalmentLines\(state\(\)\)/.test(pv) && /tab !== 'instalment'/.test(pv) && /t\.tail && P\.tabOn\(st, t\.id\)/.test(pv), 'a view, a tab that exists only when there is something, reachable by go()');
+  assert.ok(/\.pres \.ipgrid/.test(css) && /\.pres \.ipc\.not/.test(css) && /\.pres \.ipyours/.test(css) && /\.pres \.ipfoot/.test(css));
+  assert.ok(!/ipc|ipgrid|instalmentView/.test(app('js/ov-pdf.js')), 'the slide is a Presentation page only: the PDF is not changed');
+  assert.ok(/!t\.group && !t\.tail/.test(pv), 'the slide is not on the front row of tabs when there is nothing to show');
 });

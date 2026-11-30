@@ -165,10 +165,10 @@
     return 'WR Overview - ' + two(d.d) + '.' + two(d.m) + '.' + two(d.y % 100) + ' - (' + (clientName(state) || 'New client') + ')';
   }
   /* The year folder the overview goes in (the year of its date). */
-  /* The year of THIS review (round 2.4): the meeting date if the page has one, else the date of the Fact Find (its Date completed), else the overview's own date. A review that straddles New Year (Fact Find in November, overview in January) is one review: it is
-     the year of its meeting that counts, so a quote of the same autumn is not "an earlier review". */
+  /* The year of THIS review (round 2.4): the overview's own date (Paul, 30 November 13:16: "the review year (the overview date)"), else the meeting date, else the date of the Fact Find (its Date completed), else today. The sentence about an
+     FNA, the year chips and the group statement all use it, so they agree with each other. (A review whose Fact Find was in November and whose overview is dated in January is therefore the January year: the sentence only states the years, it does not call the quote old.) */
   function reviewYear(state) {
-    var h = state && state.header, f = state && state.factFind && state.factFind.facts && state.factFind.facts.header, d = parseDMY(h && h.meetingDate) || parseDMY(f && f.date) || parseDMY(h && h.overviewDate) || parseDMY(todayDMY());
+    var h = state && state.header, f = state && state.factFind && state.factFind.facts && state.factFind.facts.header, d = parseDMY(h && h.overviewDate) || parseDMY(h && h.meetingDate) || parseDMY(f && f.date) || parseDMY(todayDMY());
     return String(d.y);
   }
   function yearOf(state) { var d = parseDMY(state && state.header && state.header.overviewDate) || parseDMY(todayDMY()); return String(d.y); }

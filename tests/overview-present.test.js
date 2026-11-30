@@ -40,15 +40,15 @@ const say = (s, id) => pres.cover(s).filter(c => c.id === id)[0].text;
 const W = pres.WORDING;
 
 test('the nine tabs, which page each holds, and a tab with nothing to show is greyed', () => {
-  assert.deepStrictEqual(pres.TABS.map(t => t.l), ['Overview', 'Current policies', 'Group benefits', 'Investments', 'Other', 'Shortfall', 'Servicing quotes', 'FNA quote', 'Reduced quotes', 'Proposed investments', 'Goal analysis']);          // round 2.0: under four headings
-  assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall', 'servicing', 'fna', 'reduced', 'proposed', 'goals']);
-  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'now', 'servicing', 'newbiz', 'newbiz', 'inv', 'inv'], 'every tab sits under one of the four headings (Overview under none)');
+  assert.deepStrictEqual(pres.TABS.map(t => t.l), ['Overview', 'Current policies', 'Group benefits', 'Investments', 'Other', 'Shortfall', 'Servicing quotes', 'FNA quote', 'Reduced quotes', 'Proposed investments', 'Goal analysis', 'Instalment Protector']);          // round 2.0: under four headings; round 2.4: a tab of its own for the Instalment Protector slide, there only when the overview holds one
+  assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall', 'servicing', 'fna', 'reduced', 'proposed', 'goals', 'instalment']);
+  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'now', 'servicing', 'newbiz', 'newbiz', 'inv', 'inv', null], 'every tab sits under one of the four headings (Overview and the Instalment Protector slide under none)');
   assert.ok(pres.TABS.every(t => !/\d/.test(t.l)), 'no number on any tab');
   assert.deepStrictEqual(pres.TABS.filter(t => t.blocks.length > 1).map(t => t.blocks), [['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'], ['fna', 'shortfallQuote'], ['reduced', 'comparative']], 'three tabs hold several blocks each, so no block of the Studio is lost');
-  assert.deepStrictEqual(pres.ORDER, ['map'].concat(schema.BLOCKS.map(b => b.id)));
+  assert.deepStrictEqual(pres.ORDER, ['map'].concat(schema.BLOCKS.map(b => b.id)).concat(['instalment']), 'the Instalment Protector slide comes last');
   schema.BLOCKS.forEach(b => assert.ok(pres.TAB_OF[b.id], b.id + ' has a tab'));
   const full = sample();
-  assert.ok(pres.TABS.every(t => t.id === 'goals' || t.id === 'servicing' || t.id === 'proposed' || pres.tabOn(full, t.id) || t.id === 'other' || t.id === 'investments'), 'sample: ' + pres.TABS.filter(t => !pres.tabOn(full, t.id)).map(t => t.id));
+  assert.ok(pres.TABS.every(t => t.id === 'goals' || t.id === 'servicing' || t.id === 'proposed' || pres.tabOn(full, t.id) || t.id === 'other' || t.id === 'investments' || t.id === 'instalment'), 'sample: ' + pres.TABS.filter(t => !pres.tabOn(full, t.id)).map(t => t.id));
   const b = store.blank();
   assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall'], 'an empty overview (round 2.1): the Overview and the five tabs of Where the client is now can be opened; every quote and investment tab is greyed');
   assert.strictEqual(pres.firstBlock(b, 'fna'), null); assert.strictEqual(pres.firstBlock(b, 'map'), 'map');

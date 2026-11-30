@@ -1,5 +1,5 @@
 /* Client Overview Studio 2.4 (30 November, Paul's changes relayed at 12:47, approved on mock-ups): the real page, with an invented client ("Test, Gita"), checks what each part of the round does on the screen, in the PDF and in the Presentation.
-   Section 1: the FNA is always the LATEST one: an FNA of an earlier review is still used and says so (an amber note on the card, the menu line "2025 · earlier review", the PDF page and the Presentation), an older one is kept in the file but
+   Section 1: the FNA is always the LATEST one: an FNA of an earlier review is still used and says so (an amber note on the card, the menu line, the PDF page and the Presentation, all with Paul's sentence of 13:16: "No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)"), an older one is kept in the file but
    not shown anywhere, and a newer FNA takes over (the note goes). The quote table itself is guarded by t-overview-golden.js. Screenshots (deviceScaleFactor 2): r24-*. */
 const { chromium } = require((process.argv[2]) + '/playwright');
 const fs = require('fs'), cp = require('child_process');
@@ -22,29 +22,29 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   /* ---- 1. the latest FNA is from an earlier review: used, labelled; the older one is not shown ---- */
   const scr = await p.evaluate(() => ({ cards: document.querySelectorAll('#main article.qcard').length, titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: [...document.querySelectorAll('#main .earlierfna')].map(e => e.textContent), hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: (e => e ? e.textContent : '')(document.querySelector('[data-state=fna]')), cls: (e => e ? e.className : '')(document.querySelector('[data-state=fna]')), cnt: (e => e ? e.textContent : '')(document.querySelector('[data-block=fna] .cnt')) }));
   ok(scr.cards === 1 && /100770101/.test(scr.titles[0]) && !scr.titles.some(t => /100770102/.test(t)), '1. the FNA page shows ONE quote card, the latest by its date (12/12/2025), never the 2024 one: ' + JSON.stringify(scr.titles));
-  ok(scr.earlier.length === 1 && scr.earlier[0] === '2025 FNA, from an earlier review - not redone in 2027', '1. an amber note on the card says it: ' + JSON.stringify(scr.earlier));
+  ok(scr.earlier.length === 1 && scr.earlier[0] === 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)', '1. an amber note on the card says it (Paul 13:16): ' + JSON.stringify(scr.earlier));
   ok(/older FNA quote/i.test(scr.hidden) && /100770102/.test(scr.hidden) && /kept in this file but not shown here, in the PDF or in the Presentation/.test(scr.hidden), '1. one line says an older FNA is kept in the file and not shown, printed or presented: ' + scr.hidden);
-  ok(scr.menu === '2025 · earlier review' && /earlier/.test(scr.cls) && scr.cnt === '1', '1. the menu line says "2025 · earlier review" and the count is 1: ' + JSON.stringify([scr.menu, scr.cnt]));
+  ok(scr.menu === 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)' && /earlier/.test(scr.cls) && scr.cnt === '1', '1. the menu line says the same sentence and the count is 1: ' + JSON.stringify([scr.menu, scr.cnt]));
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('#main .earlierfna')).backgroundColor) !== 'rgba(0, 0, 0, 0)', '1. the note is drawn as an amber box');
   await p.screenshot({ path: out + '/r24-fna-earlier.png', clip: { x: 0, y: 0, width: 1440, height: 520 } });
   /* the shortfall follows the latest FNA */
   ok(await p.evaluate(() => { const s = OV.calc.shortfall(OV.app.state); return s.has && s.quote.number === '100770101'; }), '1. the shortfall is worked out from the latest FNA');
   /* ---- the PDF ---- */
   let P = await pdfOf('golden-240.pdf'), pg = text(P.file, P.ids.indexOf('fna') + 1);
-  ok(/2025 FNA, from an earlier review - not redone in 2027/.test(pg) && /100770101/.test(pg) && !/100770102/.test(pg), '1. the PDF page says it too and carries only the 2025 quote');
+  ok(/No 2027 FNA on file - the latest FNA is from\s+2025\s+\(12\/12\/2025\)/.test(pg.replace(/\s+/g, ' ')) && /100770101/.test(pg) && !/100770102/.test(pg), '1. the PDF page says it too and carries only the 2025 quote');
   /* ---- the Presentation ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(200);
   const pv = await p.evaluate(() => ({ note: (e => e ? e.textContent : '')(document.querySelector('#pSlide .pearlier')), chips: document.querySelectorAll('#pSlide .pchip').length, all: document.querySelector('#pSlide').innerText }));
-  ok(pv.note === '2025 FNA, from an earlier review - not redone in 2027' && pv.chips === 0 && /100770101/.test(pv.all) && !/100770102/.test(pv.all), '1. the Presentation shows the note, one quote and no chip for the older one: ' + JSON.stringify([pv.note, pv.chips]));
+  ok(pv.note === 'No 2027 FNA on file - the latest FNA is from 2025 (12/12/2025)' && pv.chips === 0 && /100770101/.test(pv.all) && !/100770102/.test(pv.all), '1. the Presentation shows the note, one quote and no chip for the older one: ' + JSON.stringify([pv.note, pv.chips]));
   await p.screenshot({ path: out + '/r24-present-fna-earlier.png' });
   await p.evaluate(() => OV.present.close());
   /* ---- a newer FNA takes over: the note goes, the 2025 one is hidden in its turn ---- */
   await addFna('fna', '100770103', '04/01/2027', 3100, 900000);
   await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
   const s2 = await p.evaluate(() => ({ titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: document.querySelectorAll('#main .earlierfna').length, hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: document.querySelector('[data-state=fna]').textContent }));
-  ok(s2.titles.length === 1 && /100770103/.test(s2.titles[0]) && !s2.earlier && /2 older FNA quotes/.test(s2.hidden) && s2.menu !== '2025 · earlier review', '2. a 2027 FNA takes over: one card, no earlier-review note, the two older ones are kept and named: ' + JSON.stringify(s2));
+  ok(s2.titles.length === 1 && /100770103/.test(s2.titles[0]) && !s2.earlier && /2 older FNA quotes/.test(s2.hidden) && !/FNA on file/.test(s2.menu), '2. a 2027 FNA takes over: one card, no earlier-review note, the two older ones are kept and named: ' + JSON.stringify(s2));
   P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('fna') + 1);
-  ok(/100770103/.test(pg) && !/100770101|100770102|earlier review/.test(pg), '2. the PDF page carries only the 2027 FNA and no note');
+  ok(/100770103/.test(pg) && !/100770101|100770102|FNA on file/.test(pg), '2. the PDF page carries only the 2027 FNA and no note');
 
   /* ---- 3. every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need ---- */
   await p.evaluate(() => {
@@ -127,6 +127,45 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   /* a click on the file's NAME in the Found, not asked for group does what the button does */
   await p.evaluate(ff => { const st = OV.store.blank(); OV.store.fillFromFactFind(st, JSON.stringify(ff), 'ff.json'); OV.app.setState(st); }, JSON.parse(JSON.stringify(FFJ)));
   ok(/if \(ad\) \{ e\.preventDefault\(\); var cb = ad\.closest\('label'\)\.querySelector\('input\[type=checkbox\]'\); cb\.checked = !cb\.checked; cb\.dispatchEvent\(new Event\('change'/.test(fs.readFileSync(dir + '/js/ov-ui.js', 'utf8')) && /dlg\.addEventListener\('change'/.test(fs.readFileSync(dir + '/js/ov-ui.js', 'utf8')), '5. the button and the file\'s own check box go through one change handler, so a click on the name and a click on the button say the same thing');
+  /* ---- 6. Paul's relays of 13:16 and 13:20: "No FNA on file." with no FNA at all, and the Instalment Protector slide ---- */
+  await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => (document.querySelector('#main .empty-list') || {}).textContent) === 'No FNA on file.', '6. with no FNA at all the block page says "No FNA on file."');
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('map')); await p.waitForTimeout(1300);
+  ok(await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].some(c => /No FNA on file\./.test(c.textContent))), '6. the front page has a card that says "No FNA on file."');
+  ok(await p.evaluate(() => { const h = [...document.querySelectorAll('#pSlide .pst')].map(e => e.textContent); return h.indexOf('This review') >= 0 && h.indexOf('This review: what we quoted') < 0; }), '6. with policies and no quote at all the section is called This review, not what we quoted');
+  await p.screenshot({ path: out + '/r24-present-front-nofna.png' });
+  ok(await p.evaluate(() => ![...document.querySelectorAll('#pTabs .ptab')].some(t => /Instalment Protector/.test(t.textContent))), '6. with no Instalment Protector in the overview the Presentation has no such tab');
+  await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
+  /* a BrightRock quote with an Instalment Protector on two debts, and a BrightRock policy with the same debt */
+  await p.evaluate(() => {
+    const st = OV.app.state, q = OV.store.addQuote(st, 'fna'); q.insurer = 'BrightRock'; q.number = '100770401'; q.date = '04/01/2027'; q.premium = 3100; q.aci = 10;
+    q.lines = [OV.store.newLine('household'), OV.store.newLine('debt', { debt: 'Boat loan', bank: 'Sample Bank' }), OV.store.newLine('debt', { debt: 'Garden loan', bank: 'Sample Bank' })];
+    q.lines[0].life.lump = 900000; q.lines[0].life.monthly = 0; q.lines[0].st = 'confirmed';
+    [[1, 7250], [2, 1180.5]].forEach(a => { const l = q.lines[a[0]]; l.life.lump = 100000; l.life.monthly = a[1]; l.lsd.lump = 100000; l.lsd.monthly = a[1]; l.ip.monthly = a[1]; l.accelerated = true; l.st = 'confirmed'; });
+    OV.app.redraw();
+  });
+  await p.evaluate(() => { OV.app.go('svFna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  const svT = await p.evaluate(() => (document.querySelector('#main .empty-list') || {}).textContent || '');
+  ok(/^No .+ yet\.$/.test(svT) && !/FNA on file/.test(svT), '6. an empty Servicing FNA page does not claim "No FNA on file" while the client has an FNA: ' + svT);
+  await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(150);
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300);
+  const tabs = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent.trim()));
+  ok(tabs[tabs.length - 1] === 'Instalment Protector' && tabs.filter(t => /Instalment/.test(t)).length === 1, '6. the Instalment Protector tab is there, last, once: ' + tabs.join(' | '));
+  ok(await p.evaluate(() => { const g = document.querySelector('#pTabs .ptg[data-group=extra]'); return !!g && /Good to know/.test(g.querySelector('.ptgh').textContent) && g.querySelectorAll('.ptab').length === 1; }), '6. the tab sits under a small heading of its own, apart from the quote tabs'); 
+  await p.evaluate(() => OV.present.go('instalment')); await p.waitForTimeout(500);
+  const ip = await p.evaluate(() => { const sl = document.querySelector('#pSlide'); return { title: (sl.querySelector('.ptitle') || {}).textContent, heads: [...sl.querySelectorAll('.ipc h3')].map(h => h.textContent), yoursH: (sl.querySelector('.ipyours h3') || {}).textContent, yours: [...sl.querySelectorAll('.ipyours li')].map(li => li.textContent), foot: (sl.querySelector('.ipfoot') || {}).textContent, all: sl.innerText, scale: (m => m ? +m[1] : 0)(/scale\(([\d.]+)\)/.exec(sl.style.transform)), fits: (sl.scrollHeight <= sl.clientHeight + 1 && sl.scrollWidth <= sl.clientWidth + 1) }; });
+  ok(ip.title === 'Instalment Protector' && ip.heads.join('|') === 'What it is|When it applies|How it pays|When it does not pay', '6. the slide has the four cards: ' + ip.title + ' / ' + ip.heads.join('|'));
+  ok(ip.yoursH === 'Your debts with an Instalment Protector' && ip.yours.join('|') === 'Boat loan, Sample Bank: R7,250 p.m.|Garden loan, Sample Bank: R1,180.50 p.m.', '6. the client\'s own debts are listed in the form "<debt>, <lender>: R… p.m.": ' + ip.yours.join('|'));
+  ok(ip.foot === 'A brief summary of BrightRock’s debt instalment protector - full terms in BrightRock’s latest Product Guide.', '6. the footer is the one Paul gave: ' + ip.foot);
+  ok(/retrenched/.test(ip.all) && /36 payments/.test(ip.all) && /outside South Africa/.test(ip.all), '6. the plain-words content is there');
+  ok(ip.scale >= 0.55 && ip.fits, '6. at 1280x720 the slide is drawn at ' + ip.scale + ' of its design size and fits the screen');
+  await p.screenshot({ path: out + '/r24-present-instalment.png' });
+  /* next and back reach it, and the old order is kept */
+  const ipOrder = await p.evaluate(() => OV.pres.shownOrder(OV.app.state).slice(-3).join());
+  ok(/instalment$/.test(ipOrder), '6. next and back reach the slide, last in the running order: ' + ipOrder);
+  await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
+  /* the quote table is not touched by any of this: the golden test t-overview-golden.js guards it; the PDF has no such page */
+  ok(!(await pdfOf('golden-240f.pdf').then(P => P.ids.some(i => /instal/i.test(i)))), '6. the PDF has no extra page for it');
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
 })();
