@@ -116,32 +116,67 @@
       ' characters, the file name ' + chk.fileLen + (chk.longest ? ', and the longest folder name is ' + chk.longest.len + ' ("' + chk.longest.name + '")' : '') + '. Nothing was written there. Shorten a folder name by at least ' + chk.over + ' characters, or save somewhere with a shorter path.';
   }
 
+  /* ---------- a step that failed, in plain words (Client Overview Studio 2.3) ---------- */
+  /* One folder or file that cannot be opened must never stop the rest (a real client's Load was thrown away because one ticked file raised NotFoundError). What a failed step means, with a code the page can test:
+     missing (the browser can no longer find it), denied, locked, slow, other. The NotFoundError wording never blames OneDrive (the 5.0 rule): it names what is known and what is not. */
+  function failWhy(e) {
+    var name = (e && e.name) || '', msg = (e && e.message) || (typeof e === 'string' ? e : '');
+    if (e && e.slow) return { code: 'slow', name: name || 'TimeoutError', text: 'it did not open in time (OneDrive may still be fetching it)' };
+    if (name === 'NotFoundError') return { code: 'missing', name: name, text: 'the browser can no longer find it (it, or a folder above it, was renamed, moved or replaced after the list was made, or its full path is too long for Windows)' };
+    if (name === 'NotAllowedError' || name === 'SecurityError') return { code: 'denied', name: name, text: 'Chrome no longer lets this page read it' };
+    if (name === 'NotReadableError') return { code: 'locked', name: name, text: 'it could not be read (another program may have it open, or OneDrive is still fetching it)' };
+    return { code: 'other', name: name || 'Error', text: (name || 'Error') + (msg ? ': ' + msg : '') };
+  }
+  /* A file's full Windows path, when the adviser typed the connected folder's path in Folders…: f.rootKey, f.base (the folders from that root down to the client's folder), f.rel and f.name. A sentence about it only when it is long
+     (Windows allows 259 characters in all); '' when the path is not known or is comfortably short. paths: getPaths() (a stand-in in tests). */
+  function pathSentence(f, paths) {
+    if (!f || !f.rootKey || !f.base || !paths) return '';
+    var chk = pathCheck(paths[f.rootKey], (f.base || []).concat(f.rel || []), String(f.name || ''));
+    if (!chk.known) return '';
+    if (chk.length > MAX_PATH) return 'Its full path is about ' + chk.length + ' characters, over the ' + MAX_PATH + ' Windows allows: that may well be why. Shorten a folder name or the file name.';
+    if (chk.length > MAX_PATH - 30) return 'Its full path is about ' + chk.length + ' characters (Windows allows ' + MAX_PATH + ').';
+    return '';
+  }
+
   /* ---------- walking the folders (handles from the File System Access API) ---------- */
   async function listDirs(dir) {
     var out = [];
     for await (var e of dir.entries()) if (e[1].kind === 'directory') out.push({ name: e[0], handle: e[1] });
     return out;
   }
+  var rawListDirs = listDirs;          // the walks of the Overview shadow listDirs with one that names a folder it cannot read and goes on (round 2.3)
   /* roots: { A: { handle, path }, B: { handle, path } } (either may be missing). Every folder that matches the client, in every place, with where it was found. */
-  async function findClients(roots, sname, fname) {
+  async function findClients(roots, sname, fname, bad) {
     var found = [];
     function scanInto(rootKey, kids, parts) {
       kids.forEach(function (k) { if (clientMatches(k.name, sname, fname)) found.push({ rootKey: rootKey, parts: parts.concat([k.name]), handle: k.handle }); });
     }
+    /* Round 2.3: with a bad list (the Load of the Client Overview, never Save) a folder that cannot be listed (a connected folder that was moved or renamed, say) is recorded { rootKey, top, path, why } and the search goes on in the
+       other folders; without one the error is thrown as before, so Save behaves exactly as it did. */
+    async function listed(rootKey, dir, parts, top) {
+      try { return await listDirs(dir); }
+      catch (e) { if (!bad) throw e; bad.push({ rootKey: rootKey, top: !!top, path: parts.join(' \\ '), why: failWhy(e) }); return null; }
+    }
     if (roots.A) {
-      var top = await listDirs(roots.A.handle); scanInto('A', top, []);
-      for (var i = 0; i < RULES.holdA.length; i++) {
-        var h = top.filter(function (k) { return RULES.holdA[i].test(norm(k.name)); })[0];
-        if (h) scanInto('A', await listDirs(h.handle), [h.name]);
+      var top = await listed('A', roots.A.handle, [], true);
+      if (top) {
+        scanInto('A', top, []);
+        for (var i = 0; i < RULES.holdA.length; i++) {
+          var h = top.filter(function (k) { return RULES.holdA[i].test(norm(k.name)); })[0];
+          if (h) { var hk = await listed('A', h.handle, [h.name]); if (hk) scanInto('A', hk, [h.name]); }
+        }
       }
     }
     if (roots.B) {
-      var topB = await listDirs(roots.B.handle); scanInto('B', topB, []);
-      var want = norm(letterFolder(sname)), lf = topB.filter(function (k) { return norm(k.name) === want; })[0];
-      if (lf) scanInto('B', await listDirs(lf.handle), [lf.name]);
-      if (!found.some(function (f) { return f.rootKey === 'B'; })) {                      // last resort: the other letter folders
-        var others = topB.filter(function (k) { return isLetterFolder(k.name) && k !== lf; });
-        for (var j = 0; j < others.length; j++) scanInto('B', await listDirs(others[j].handle), [others[j].name]);
+      var topB = await listed('B', roots.B.handle, [], true);
+      if (topB) {
+        scanInto('B', topB, []);
+        var want = norm(letterFolder(sname)), lf = topB.filter(function (k) { return norm(k.name) === want; })[0];
+        if (lf) { var lk = await listed('B', lf.handle, [lf.name]); if (lk) scanInto('B', lk, [lf.name]); }
+        if (!found.some(function (f) { return f.rootKey === 'B'; })) {                      // last resort: the other letter folders
+          var others = topB.filter(function (k) { return isLetterFolder(k.name) && k !== lf; });
+          for (var j = 0; j < others.length; j++) { var ok = await listed('B', others[j].handle, [others[j].name]); if (ok) scanInto('B', ok, [others[j].name]); }
+        }
       }
     }
     return found;
@@ -279,9 +314,10 @@
   /* The documents the Client Overview can use, found in a client's folder (stage 4): the files of `6. Policy Schedules`, of `5. Astute` (and of its latest year folder) and of any `Comparative Quotes` folder one level down
      (the quote folders). Only reads. Returns [{ name, rel: [folder names], handle }]. */
   async function clientDocuments(client, lim) {
-    var out = (lim && lim.sink) || [], isMail = function (n) { return /\.(eml|msg)$/i.test(n) || (/\.txt$/i.test(n) && /e-?mail|brightrock|\d{6,}/i.test(n)); }, isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n) || isMail(n); };                      // e-mails (BrightRock's, with the figures a quote does not print) are listed too
-    for await (var re of client.handle.entries()) if (re[1].kind === 'file' && isMail(re[0])) out.push({ name: re[0], rel: [], handle: re[1] });          // an e-mail saved in the client's own folder
-    async function files(dir, rel) { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); }
+    var out = (lim && lim.sink) || [], bad = out.unreadable = out.unreadable || [], skip = function (label, e) { bad.push({ path: label, why: failWhy(e) }); }, isMail = function (n) { return /\.(eml|msg)$/i.test(n) || (/\.txt$/i.test(n) && /e-?mail|brightrock|\d{6,}/i.test(n)); }, isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n) || isMail(n); };                      // e-mails (BrightRock's, with the figures a quote does not print) are listed too
+    async function listDirs(dir) { try { return await rawListDirs(dir); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3: a folder that cannot be read is named and skipped, the others are still listed
+    try { for await (var re of client.handle.entries()) if (re[1].kind === 'file' && isMail(re[0])) out.push({ name: re[0], rel: [], handle: re[1] }); } catch (e) { skip(client.parts[client.parts.length - 1] || '', e); }          // an e-mail saved in the client's own folder
+    async function files(dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
     var kids = await listDirs(client.handle);
     for (var i = 0; i < kids.length; i++) {
       var k = kids[i], nk = norm(k.name);
@@ -295,7 +331,7 @@
         var years = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; });
         if (years.length) await files(years[0].handle, [k.name, years[0].name]);
       } else if (/^\d+\.\s*fact find/.test(nk)) {                                                      // the Follow-Up Appointment Summary Notes of the later meetings (never the Fact Find itself, nor the transcripts)
-        var fu = async function (dir, rel) { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0]) && /follow[ _-]?up|summary[ _-]?notes/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); };
+        var fu = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0]) && /follow[ _-]?up|summary[ _-]?notes/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } };
         await fu(k.handle, [k.name]);
         var fyears = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); });
         for (var fy = 0; fy < fyears.length; fy++) await fu(fyears[fy].handle, [k.name, fyears[fy].name]);
@@ -325,8 +361,9 @@
      Returns [{ name, rel: [folder names], handle }] of every file in them (the page sorts them by their names); the numbered standard folders are not looked into. */
   var COUNTER_FOLDER = /^counter offer letters?$/;
   async function counterOfferDocuments(client) {
-    var out = [], isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n); };
-    async function files(dir, rel) { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); }
+    var out = [], bad = out.unreadable = [], skip = function (label, e) { bad.push({ path: label, why: failWhy(e) }); }, isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n); };
+    async function listDirs(dir) { try { return await rawListDirs(dir); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3
+    async function files(dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
     var kids = await listDirs(client.handle);
     for (var i = 0; i < kids.length; i++) {
       var k = kids[i];
@@ -535,7 +572,8 @@
   /* One live policy folder, read for its schedules and statements: loose files whose names say so, `Policy Schedules` and every year folder (also inside it), `Servicing` (only files whose names say schedule, summary or statement), no deeper than three folders down.
      Acceptance Letter, Applications, Cancellations, Claims, Medical Reports, ROA, RAR, Questionnaires, Notes & Emails, Comparative Quotes and Quotes are not entered. st: { stop, cap, seen, partial } is shared by the whole scan. Fills g.files and sets g.done. */
   async function walkPolicy(g, st) {
-    g.quotes = g.quotes || [];
+    g.quotes = g.quotes || []; g.unreadable = g.unreadable || [];
+    async function safely(rel, fn) { try { await fn(); } catch (e) { g.unreadable.push({ path: rel.join(' \\ '), why: failWhy(e) }); } }          // round 2.3: a subfolder that cannot be read is named and skipped, the rest of this policy folder is still read
     /* A folder named Review ("2026 - Review") inside a policy folder holds the review's documents (1.6, Paul 25 November: "the latest review documents"): every PDF in it, and in the year folders inside it, is listed in g.quotes
        (the page puts them among the other documents, where only the newest year's are ticked) EXCEPT (1.8, Paul: "1 yes") a PDF whose name says schedule, statement, IS or PS, which is the policy's own schedule candidate (g.files): a "Review Summary" is not a policy summary schedule and stays a review document. */
     async function lookQ(dir, rel, depth) {
@@ -550,7 +588,7 @@
           if (REVIEW_SCHEDULE.test(low) && !NOT_SCHEDULE.test(low) && !/signed/.test(low) && !isManual(e[0]) && !(other && other.c !== g.p.insurer)) g.files.push({ name: e[0], rel: rel, handle: e[1], role: 'schedule', key: dateKey(e[0], rel) });
           else if (!isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) });
         }
-        else if (e[1].kind === 'directory' && depth < 3) await lookQ(e[1], rel.concat([e[0]]), depth + 1);
+        else if (e[1].kind === 'directory' && depth < 3) await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
     async function look(dir, rel, depth, strict) {
@@ -569,22 +607,22 @@
           if ((strict || depth === 0) && !SCHEDULE_NAME.test(low) && !isManual(e[0])) { toQ(); continue; }      // a loose file of the policy folder, or one in Servicing: a schedule candidate only when its name says what it is (the owner's manual is kept, as the last resort); in Servicing the rest is listed (g.quotes)
           g.files.push({ name: e[0], rel: rel, handle: e[1], role: isManual(e[0]) ? 'manual' : 'schedule', key: dateKey(e[0], rel) });
         } else if (e[1].kind === 'directory' && depth < 3) {
-          if (REVIEW_DIR.test(low) && !/schedule|statement|valuation/.test(low)) { await lookQ(e[1], rel.concat([e[0]]), depth + 1); continue; }              // a Review folder is read by its folder: its files are review documents (g.quotes), except a schedule or statement by name (lookQ: the policy's own candidate, 1.8)
+          if (REVIEW_DIR.test(low) && !/schedule|statement|valuation/.test(low)) { await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); }); continue; }              // a Review folder is read by its folder: its files are review documents (g.quotes), except a schedule or statement by name (lookQ: the policy's own candidate, 1.8)
           if (SKIP_DIR.test(low) && !/schedule/.test(low)) continue;                              // "Acceptance Letter & Policy Schedules" holds schedules: it is entered
-          if (/servic/.test(low)) await look(e[1], rel.concat([e[0]]), depth + 1, true);
-          else if (YEAR_DIR.test(low) || ENTER_DIR.test(low)) await look(e[1], rel.concat([e[0]]), depth + 1, strict);
+          if (/servic/.test(low)) await safely(rel.concat([e[0]]), function () { return look(e[1], rel.concat([e[0]]), depth + 1, true); });
+          else if (YEAR_DIR.test(low) || ENTER_DIR.test(low)) await safely(rel.concat([e[0]]), function () { return look(e[1], rel.concat([e[0]]), depth + 1, strict); });
         }
       }
     }
-    await look(g.handle, [g.name], 0, false);
-    g.done = !st.partial;
+    await safely([g.name], function () { return look(g.handle, [g.name], 0, false); });
+    g.done = !st.partial && !g.unreadable.length;                                                         // a folder with a part that could not be read is not "fully read": its chip says so
   }
   /* The whole policy-folder reading of a client: policyFolders, then each live one walked (one after the other, within the shared limit). lim: { ms (default 15000), cap (default 2500), sink (an object the result is built in as it goes, so a caller that gives up still has what was found) }.
      Result: { groups: [{ name, rel, handle, p, files, done }], notLive: [{ name, p }], other: [name], partial, unfinished: [names not (fully) read] }. Never writes. */
   async function policyScan(client, lim) {
     lim = lim || {}; var out = lim.sink || {}, st = { stop: Date.now() + (lim.ms || 15000), cap: lim.cap || 2500, seen: 0, partial: false };
     out.groups = []; out.notLive = []; out.other = []; out.partial = false; out.unfinished = [];
-    var pf = await policyFolders(client);
+    var pf; try { pf = await policyFolders(client); } catch (e) { out.error = failWhy(e); out.partial = true; return out; }          // round 2.3: the client's own folder cannot be read: said, not thrown
     out.notLive = pf.notLive.map(function (x) { return { name: x.name, p: x.p }; }); out.other = pf.other.map(function (x) { return x.name; });
     pf.live.forEach(function (x) { out.groups.push({ name: x.name, rel: [x.name], handle: x.handle, p: x.p, files: [], foreign: [], quotes: [], done: false }); });          // every live folder is named first, so one that is never reached (the limit, a folder that does not answer) is still named
     for (var i = 0; i < out.groups.length; i++) {
@@ -592,6 +630,7 @@
       var ok = await within(walkPolicy(out.groups[i], st), Math.min(lim.perFolder || 5000, st.stop - Date.now()));          // a folder that never answers costs its own slice of the time, not the folders after it
       if (!ok) out.groups[i].done = false;
     }
+    out.unreadable = []; out.groups.forEach(function (g) { (g.unreadable || []).forEach(function (x) { out.unreadable.push(x); }); });
     out.partial = st.partial || out.groups.some(function (g) { return !g.done; }); out.unfinished = out.groups.filter(function (g) { return !g.done; }).map(function (g) { return g.name; });
     return out;
   }
@@ -668,7 +707,7 @@
   /* The lists of several client folders (the same client in New Business and in Client Files) as ONE: a policy folder of the same name is kept once (the first: New Business is searched first), its files with it; not-live and other folders likewise.
      parts: [{ files, groups, notLive, other, partial, docsPartial, unfinished, overview }]. Every file that belongs to a group has its group index moved to the merged list. */
   function mergeClientLists(parts) {
-    var out = { files: [], groups: [], notLive: [], other: [], partial: false, docsPartial: false, unfinished: [], overview: null }, seen = {}, nl = {}, ot = {}, un = {};
+    var out = { files: [], groups: [], notLive: [], other: [], partial: false, docsPartial: false, unfinished: [], overview: null, unreadable: [] }, seen = {}, nl = {}, ot = {}, un = {}, ur = {};
     (parts || []).forEach(function (one) {
       var map = {};
       (one.groups || []).forEach(function (g, i) { var k = norm(g.name); if (seen[k]) map[i] = -1; else { seen[k] = 1; map[i] = out.groups.length; out.groups.push(g); } });
@@ -676,6 +715,7 @@
       (one.notLive || []).forEach(function (x) { var k = norm(x.name); if (!nl[k]) { nl[k] = 1; out.notLive.push(x); } });
       (one.other || []).forEach(function (n) { var k = norm(n); if (!ot[k]) { ot[k] = 1; out.other.push(n); } });
       (one.unfinished || []).forEach(function (n) { var k = norm(n); if (!un[k]) { un[k] = 1; out.unfinished.push(n); } });
+      (one.unreadable || []).forEach(function (x) { var k = norm(x.path) + '|' + (x.why && x.why.code); if (!ur[k]) { ur[k] = 1; out.unreadable.push(x); } });          // round 2.3: the folders that could not be read, each once
       out.partial = out.partial || !!one.partial; out.docsPartial = out.docsPartial || !!one.docsPartial; out.overview = out.overview || one.overview || null;
     });
     return out;
@@ -776,7 +816,7 @@
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, tooLongText: tooLongText,
     signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
-    listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
+    listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };
 });

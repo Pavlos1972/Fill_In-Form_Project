@@ -176,9 +176,17 @@
   function failed(folder) { if (!folder) return Promise.resolve(false); delete cache[folder.key]; delete cache[folder.key + '|ok']; return folder.created ? F.discardEmpty(folder.apps, folder.name) : Promise.resolve(false); }
   /* How long each step of a folder search may take before the page says so instead of waiting for ever (milliseconds; Client Overview Studio 0.96: the search had no limit, and a permission question Chrome was still waiting on, or a slow OneDrive
      folder, left "Looking for the client's folder..." on the screen for good). The tests make them short. */
-  var TIMEOUTS = { permission: 45000, find: 45000, list: 60000, walk: 15000, stopLink: 8000, askAgain: 4000, askNext: 3000, queryWait: 1200, probe: 2500, saveQuery: 3000, saveAsk: 15000, policyFolder: 5000 };
+  var TIMEOUTS = { permission: 45000, find: 45000, list: 60000, walk: 15000, stopLink: 8000, askAgain: 4000, askNext: 3000, queryWait: 1200, probe: 2500, saveQuery: 3000, saveAsk: 15000, policyFolder: 5000, openFile: 20000 };
   var SLOW = { slow: true };
   function race(p, ms) { return new Promise(function (resolve, reject) { var t = setTimeout(function () { resolve(SLOW); }, ms); Promise.resolve(p).then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); }); }); }
+  /* Round 2.3 (Client Overview Studio 2.3): ONE listed file opened on its own, within TIMEOUTS.openFile. It rejects with the browser's own error (NotFoundError when the file was renamed, moved or replaced after the list was made),
+     or with an error that has slow: true when OneDrive did not hand it over in time, so a caller can skip that file and go on with the others. */
+  function openFile(handle) {
+    return race(handle.getFile(), TIMEOUTS.openFile).then(function (f) {
+      if (f === SLOW) { var e = new Error('It did not open within ' + Math.round(TIMEOUTS.openFile / 1000) + ' seconds.'); e.name = 'TimeoutError'; e.slow = true; throw e; }
+      return f;
+    });
+  }
   /* One connected folder's state, asked for NOW (in the click's own turn): 'granted', 'prompt' or 'denied'; fail(text) hears why Chrome refused (Client Overview Studio 0.97). */
   function whyText(e) { return ((e && e.name) || 'Error') + (e && e.message ? ': ' + e.message : ''); }
   function queryRoot(h, fail) {
@@ -228,7 +236,8 @@
      Resolves { clients, skipped } (skipped: the folders that were not open, by name) or { slow: true }. */
   async function findInOpen(r, info, say) {
     var T = TIMEOUTS; say('find');
-    var clients = await race(F.findClients(r.live, info.sname, info.fname), T.find);
+    var broken = [];                                                                                         // round 2.3: a connected folder (or a folder in it) that cannot be listed is named here; the other connected folder is still searched
+    var clients = await race(F.findClients(r.live, info.sname, info.fname, broken), T.find);
     if (clients === SLOW) return { slow: true };
     var final = r.live;
     if (!clients.length && r.rest) {
@@ -236,10 +245,10 @@
       if (fin !== SLOW) {
         final = fin; var more = {};
         Object.keys(fin).forEach(function (k) { if (!r.live[k]) more[k] = fin[k]; });
-        if (Object.keys(more).length) { say('find'); var extra = await race(F.findClients(more, info.sname, info.fname), T.find); if (extra === SLOW) return { slow: true }; clients = extra; }
+        if (Object.keys(more).length) { say('find'); var extra = await race(F.findClients(more, info.sname, info.fname, broken), T.find); if (extra === SLOW) return { slow: true }; clients = extra; }
       }
     }
-    return { clients: clients, skipped: Object.keys(withPaths()).filter(function (k) { return !final[k]; }).map(function (k) { return LABEL[k]; }) };
+    return { clients: clients, skipped: Object.keys(withPaths()).filter(function (k) { return !final[k]; }).map(function (k) { return LABEL[k]; }), broken: broken.map(function (b) { return { name: LABEL[b.rootKey] || b.rootKey, top: b.top, path: b.path, why: b.why }; }) };
   }
   /* The documents of the client's folder for the Client Overview's "Load from client folder": the connected folders are searched for the client, as for a Save, and the files that can be read are listed. Reads only.
      opts.onStage(stage) hears 'permission', 'find' and 'list' as the search goes on; opts.onPerm(states, why) hears what Chrome says about each folder. The list opens as soon as ONE connected folder is open (0.97).
@@ -249,7 +258,8 @@
      Every file of a policy folder carries group (the index of its policy folder in groups) so the list can show one heading per policy. Resolves { files, groups, notLive, other, partial, unfinished, overview } or { slow: true }. */
   async function listClient(client, T) {
     var docSink = [], sink = {}, ovn = Promise.resolve().then(function () { return F.latestOverview(client); }).catch(function () { return null; });
-    var both = await Promise.all([race(F.clientDocuments(client, { sink: docSink, perFolder: T.policyFolder }), T.list), race(F.policyScan(client, { sink: sink, ms: T.walk, perFolder: T.policyFolder }), T.walk + 2000), race(ovn, T.walk)]);          // the three searches run together, each within its limit: one folder that never answers costs its own limit, not three in a row
+    var failed = [], failWhole = function (e) { failed.push({ path: client.parts[client.parts.length - 1] || '', why: F.failWhy(e) }); };          // round 2.3: a part that cannot be read is said, it does not take the whole listing with it
+    var both = await Promise.all([race(F.clientDocuments(client, { sink: docSink, perFolder: T.policyFolder }).catch(function (e) { failWhole(e); return docSink; }), T.list), race(F.policyScan(client, { sink: sink, ms: T.walk, perFolder: T.policyFolder }).catch(function (e) { failWhole(e); return sink; }), T.walk + 2000), race(ovn, T.walk)]);          // the three searches run together, each within its limit: one folder that never answers costs its own limit, not three in a row
     var fs = both[0] === SLOW ? docSink : both[0], one = both[1], scan = one === SLOW ? sink : one, docsPartial = both[0] === SLOW;
     scan.groups = scan.groups || []; scan.notLive = scan.notLive || []; scan.other = scan.other || [];
     if (one === SLOW) { scan.partial = true; scan.unfinished = scan.groups.filter(function (g) { return !g.done; }).map(function (g) { return g.name; }); }
@@ -260,7 +270,10 @@
     scan.groups.forEach(function (g) { (g.quotes || []).forEach(function (f) { flat.push(f); }); });                                                  // the review documents found inside a policy folder (1.6): among the other documents, in no group (a review file is never a schedule)
     scan.groups.forEach(function (g, i) { g.files.forEach(function (f) { if (f.group == null) { f.group = i; flat.push(f); } }); g.special = g.p.special || ''; g.block = g.special === 'group' ? 'group' : g.special === 'legacy' ? 'other' : g.p.kind === 'investments' ? 'investments' : g.p.kind === 'policies' ? 'policies' : ''; g.pick = F.newestOf(g.files); });
     var ov = both[2] === SLOW ? null : both[2];
-    return { files: flat, groups: scan.groups, notLive: scan.notLive, other: scan.other, partial: !!scan.partial, docsPartial: docsPartial, unfinished: scan.unfinished || [], overview: ov };
+    var unreadable = (fs.unreadable || []).concat(scan.unreadable || [], failed);
+    if (scan.error) unreadable.push({ path: client.parts[client.parts.length - 1] || '', why: scan.error });
+    flat.forEach(function (f) { if (f && !f.base) { f.base = client.parts; f.rootKey = client.rootKey; } });          // where the file was found, so a failure can say how long its full path is
+    return { unreadable: unreadable, files: flat, groups: scan.groups, notLive: scan.notLive, other: scan.other, partial: !!scan.partial, docsPartial: docsPartial, unfinished: scan.unfinished || [], overview: ov };
   }
   /* The documents of the client's folder for the Client Overview's "Load from client folder": the connected folders are searched for the client, as for a Save, and the files that can be read are listed (the standard folders' and every live policy folder's). Reads only.
      opts.onStage(stage) hears 'permission', 'find' and 'list' as the search goes on; opts.onPerm(states, why) hears what Chrome says about each folder. The list opens as soon as ONE connected folder is open (0.97).
@@ -272,10 +285,11 @@
     var f = await findInOpen(r, info, say);
     if (f.slow) return { reason: 'slow-find' };
     var clients = f.clients;
-    if (!clients.length) return { reason: 'client', skipped: f.skipped };
+    if (!clients.length) return { reason: f.broken.some(function (b) { return b.top; }) ? 'stale' : 'client', skipped: f.skipped, broken: f.broken };
     say('list'); var parts = [];
     for (var c = 0; c < clients.length; c++) { var one = await listClient(clients[c], T); if (one.slow) return { reason: 'slow-list' }; parts.push(one); }
-    var out = F.mergeClientLists(parts); out.label = clients[0].parts.join(' \\ '); out.skipped = f.skipped;                    // the same client in both places: a policy folder of the same name is listed once
+    var out = F.mergeClientLists(parts); out.label = clients[0].parts.join(' \\ '); out.skipped = f.skipped; out.broken = f.broken;
+    if (!out.files.length && !out.groups.length && out.unreadable.length) return { reason: 'stale', broken: out.unreadable.map(function (x) { return { name: x.path, top: true, path: '', why: x.why }; }), skipped: f.skipped };          // the client's own folder could not be read at all: its saved link may be out of date                    // the same client in both places: a policy folder of the same name is listed once
     return out;
   }
   /* The counter offer files of the client (round 1.2): found like clientFiles (the same early start, the same limits), but the list is what is in the policy folders' "Counter Offer Letter" subfolders. Reads only. */
@@ -285,10 +299,10 @@
     if (F.norm(info.sname) === '') return { reason: 'names' };
     var f = await findInOpen(r, info, say);
     if (f.slow) return { reason: 'slow-find' };
-    if (!f.clients.length) return { reason: 'client', skipped: f.skipped };
-    say('list'); var files = [];
-    for (var c = 0; c < f.clients.length; c++) { var fs = await race(F.counterOfferDocuments(f.clients[c]), T.list); if (fs === SLOW) return { reason: 'slow-list' }; files = files.concat(fs); }
-    return { label: f.clients[0].parts.join(' \\ '), files: files, skipped: f.skipped };
+    if (!f.clients.length) return { reason: f.broken.some(function (b) { return b.top; }) ? 'stale' : 'client', skipped: f.skipped, broken: f.broken };
+    say('list'); var files = [], unreadable = [];
+    for (var c = 0; c < f.clients.length; c++) { var fs = await race(F.counterOfferDocuments(f.clients[c]), T.list); if (fs === SLOW) return { reason: 'slow-list' }; (fs.unreadable || []).forEach(function (x) { unreadable.push(x); }); fs.forEach(function (x) { x.base = f.clients[c].parts; x.rootKey = f.clients[c].rootKey; }); files = files.concat(fs); }
+    return { label: f.clients[0].parts.join(' \\ '), files: files, skipped: f.skipped, broken: f.broken, unreadable: unreadable };
   }
   /* The adviser picks the client's OWN folder in the browser's folder window (a click behind it, a button the adviser presses: 0.99 never opens it by itself): choosing it is the permission, so Chrome asks nothing else. For when Chrome will not ask about the connected folders. No starting folder is passed (a stored folder is the thing Chrome may not be answering about): Chrome opens the window where it was last used. Resolves { label, files, picked: true } or { reason: 'cancelled' | 'unsupported' | 'error' | 'slow-list', why }. */
   async function pickClientFolder() {
@@ -308,7 +322,7 @@
     var f = await findInOpen(r, info, say);
     if (f.slow) return { reason: 'slow-find' };
     var clients = f.clients;
-    if (!clients.length) return { reason: 'client', skipped: f.skipped };
+    if (!clients.length) return { reason: f.broken.some(function (b) { return b.top; }) ? 'stale' : 'client', skipped: f.skipped, broken: f.broken };
     say('list'); var sub = await race(F.clientSubfolder(clients[0], kind), T.list);
     if (sub === SLOW) return { reason: 'slow-list' };
     return { handle: sub.handle, label: sub.parts.join(' \\ '), several: clients.length > 1 };
@@ -355,5 +369,5 @@
     return (lastFolder ? '<div>Saved in <b>' + esc(lastFolder) + '</b></div>' : '') + (line ? '<div class="fnote">' + line + '</div>' : '');
   }
 
-  FF.foldersUI = { init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

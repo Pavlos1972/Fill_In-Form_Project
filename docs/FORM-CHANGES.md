@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 2.3: 30 November 2026 (Client Overview Studio 2.2 to 2.3; Fact Find 5.5, Risk Application 1.6 and Investment Application 1.5 keep their numbers; NO key added: contract revision q unchanged)
+
+- Display and folder reading only. One file that cannot be opened (the browser's NotFoundError) no longer stops *Load from client folder*: each ticked file is opened on its own, a failed one is skipped and named with its folder, a plain reason and, when the Windows path was typed in Folders…, its full path length; the block that asked for it says *Found, but could not be opened* in amber, never red *none found*. A folder that cannot be read is named and skipped. A connected folder that is gone (or a client folder that cannot be read) is named with *Reconnect my folders*. *Add counter offer…* the same. Save unchanged.
+- Skills: nothing to change (no key, no box, no list). PAGE_VERSION 2.3, `?v=` tags `20261130a`.
+
 ## Client Overview Studio 2.2: 25 November 2026 (Client Overview Studio 2.1 to 2.2; Fact Find 5.5, Risk Application 1.6 and Investment Application 1.5 keep their numbers; contract revision q: TWO optional keys)
 
 **New optional keys in the Overview's saved file (layout `0.1`):** `blocks.<id>.needed` (`true` / `false`: the adviser's tick of the "needed" box, on the ten quote blocks `svFna`, `svShortfall`, `svReduced`, `svIncrease`, `svReduction`, `fna`, `shortfallQuote`, `reduced`, `comparative`, `proposed`) and `factFind.facts.asked.blocks` (`{ "<block id>": true }`, the quote blocks the Fact Find asks for).
