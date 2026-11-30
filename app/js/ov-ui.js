@@ -269,7 +269,7 @@
     var q;
     if (name === 'qtot') { q = store.findQuote(state, id); return q ? totRows(calc.totals(q), q.premium, q.rates, q) : ''; }
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
-    if (name === 'svdiff') { q = store.findQuote(state, id); return q ? svDiffHTML(q) : ''; }
+    if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
     if (name === 'poltot') return policyTots();
     if (name === 'invrow') { var ie = calc.investments(state)[+id]; return ie ? invRow(ie, +id) : ''; }
@@ -280,12 +280,12 @@
     return '';
   }
   function compareHTML(q) {
-    var c = calc.compare(state, q), rows = [['What you have now', c.now, false], ['This quote', c.quote, false], ['Difference', c.diff, true]];
+    var c = calc.compare(state, q), rows = [['What you have now', c.now, false], ['This quote', c.quote, false], ['Difference', c.diff, true]].concat(c.after ? [[esc(c.after.label), c.after, false]] : []);
     return '<div class="ovw"><table class="ovt cmp"><thead><tr><th></th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability</th><th>Income protector <small>p.m.</small></th><th>Monthly premium</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var f = function (v) { return r[2] ? '<span class="a ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : '') + '">' + calc.fmtDiff(v) + '</span>' : amt(v); };
         return '<tr class="' + (r[2] ? 'diff' : '') + '"><td>' + r[0] + '</td><td class="c">' + f(r[1].life) + '</td><td class="c">' + f(r[1].sev) + '</td><td class="c">' + f(r[1].lsd) + '</td><td class="c">' + f(r[1].ip) + '</td><td class="c">' + f(r[1].premium) + '</td></tr>';
-      }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">There are no current policies yet, so "what you have now" is nothing.</p>');
+      }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">' + (c.servicing ? 'This quote is not tied to a policy yet, so "what you have now" is nothing: choose the policy above.' : 'There are no current policies yet, so "what you have now" is nothing.') + '</p>');
   }
   function cmpHTML(o, p) {
     var m = o.cmp, bright = /bright/i.test(o.insurer || '');
@@ -449,34 +449,14 @@
     return '<select data-svpol="' + p + '"' + (state.newer ? ' disabled' : '') + '><option value="">Choose the policy&hellip;</option>' + opts.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.l) + '</option>'; }).join('') + '</select>';
   }
   function svTypeSel(q, p) { return '<select data-svtype="' + p + '"' + (state.newer ? ' disabled' : '') + '>' + schema.SV_KINDS.map(function (k) { return '<option value="' + k + '"' + (k === q.kind ? ' selected' : '') + '>' + esc(schema.blocksById[schema.blockOfQuote[k]].title) + '</option>'; }).join('') + '</select>'; }
-  function svCell(row, pid) {
-    var key = pid === 'ip' ? 'monthly' : 'lump', c = row.cells.filter(function (x) { return x.pillar === pid && x.key === key; })[0], f = key === 'monthly' ? pm : amt;
-    if (!c || (!calc.isNum(c.now) && !calc.isNum(c.next))) return '<td class="c">' + (c && (c.now === 'N/A' || c.next === 'N/A') ? '<span class="na">N/A</span>' : '') + '</td>';
-    var same = calc.isNum(c.now) && calc.isNum(c.next) && Math.abs(c.delta) < 0.005;
-    return '<td class="c ' + (same ? 'same' : 'chg') + '">' + (same ? f(c.next) : '<small class="was">' + (calc.isNum(c.now) ? f(c.now) : '&ndash;') + '</small> &rarr; ' + (calc.isNum(c.next) ? f(c.next) : '<span class="none">&ndash;</span>')) + '</td>';
-  }
-  function svTot(label, now, next, pillars) {
-    return '<tr class="tot"><td>' + label + '</td>' + pillars.map(function (x) {
-      if (x === 'na') return '<td class="c"><span class="na">N/A</span></td>'; if (x === '') return '<td class="c"></td>';
-      var a = now[x[0]][x[1]], b = next[x[0]][x[1]], f = x[1] === 'monthly' ? pm : amt;
-      return '<td class="c">' + (Math.abs(b - a) < 0.005 ? f(b) : '<small class="was">' + f(a) + '</small> &rarr; ' + f(b)) + '</td>';
-    }).join('') + '<td></td></tr>';
-  }
-  function svDiffHTML(q) {
-    var d = calc.servicingDiff(state, q), sym = { added: 'New', removed: 'Removed', changed: 'Changed', same: '' };
-    var rows = d.rows.map(function (r) {
-      var nm = esc(r.label || r.type) + (r.debt || r.name ? '<small class="d">' + esc(r.debt || r.name) + (r.bank ? ' \u00b7 ' + esc(r.bank) : '') + '</small>' : '');
-      return '<tr class="svr ' + r.status + '"><td class="need">' + nm + '</td>' + svCell(r, 'life') + svCell(r, 'sev') + svCell(r, 'lsd') + svCell(r, 'ip') + '<td class="chgtxt">' + (r.status === 'same' ? '<span class="muted">' + esc(r.text) + '</span>' : '<b>' + esc(sym[r.status]) + '</b> ' + (r.status === 'changed' ? esc(r.text) : '')) + '</td></tr>';
-    }).join('') || '<tr><td colspan="6" class="empty">' + (d.policy ? 'The quote has no lines yet.' : 'Choose the policy to see what changes.') + '</td></tr>';
-    var pr = d.premium, pt = d.totals;
-    var prem = '<tr class="tot prem"><td>Monthly premium</td><td colspan="4" class="c">' + (calc.isNum(pr.now) || calc.isNum(pr.next) ? (calc.isNum(pr.now) ? '<span class="a">' + R(pr.now) + '</span>' : '<span class="none">&ndash;</span>') + ' &rarr; ' + (calc.isNum(pr.next) ? '<span class="a">' + R(pr.next) + '</span>' : '<span class="none">&ndash;</span>') : '<span class="none">&ndash;</span>') + '</td><td class="chgtxt">' + (calc.isNum(pr.diff) ? '<b>' + esc(calc.fmtDiff(pr.diff)) + ' a month</b>' + (calc.isNum(pr.pct) ? ' (' + (pr.pct > 0 ? '+' : '') + pr.pct + '%)' : '') : '') + '</td></tr>';
-    return '<div class="ovw"><table class="ovt svt"><colgroup><col class="c-need"><col><col><col><col><col class="c-chg"></colgroup><thead><tr><th class="need">Need</th><th>Life cover<small>now &rarr; new</small></th><th>Severe illness<small>now &rarr; new</small></th><th>Lump sum disability<small>now &rarr; new</small></th><th>Income protector<small>now &rarr; new</small></th><th>Change</th></tr></thead><tbody>' + rows +
-      svTot('Total lump sum', pt.now, pt.next, [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], '']) + svTot('Total income protected', pt.now, pt.next, [['life', 'monthly'], 'na', ['lsd', 'monthly'], ['ip', 'monthly']]) + prem + '</tbody></table></div>';
+  /* What changed, need by need (round 2.4): one plain sentence for each need that changed, for a servicing quote where both sides are BrightRock (calc.servicingChanges: the same sentences in the PDF and the Presentation). */
+  function svChangesHTML(q) {
+    var c = calc.servicingChanges(state, q); if (!c.bright) return '';
+    return '<h4>What changed, need by need</h4>' + (c.sentences.length ? '<ul class="svchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '<p class="foot">Nothing changed on any need.</p>');
   }
   function svTop(q, p) {
     var d = calc.servicingPolicy(state, q), ref = d ? [d.insurer || 'Policy', d.policyNo].filter(Boolean).join(' ') : '';
     return '<p class="blue svnote">' + esc(schema.SV_MEANING[q.kind] || '') + (d ? ' <b>On ' + esc(ref) + '</b>' + (d.product ? ' (' + esc(d.product) + ')' : '') + '.' : ' <b>Not tied to a policy yet: choose the policy above.</b>') + '</p>' +
-      '<h4>What changes on the current policy</h4><div data-comp="svdiff|' + q.id + '">' + svDiffHTML(q) + '</div>' +
       '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>';
   }
   function quoteCard(q, i, bid) {
@@ -491,7 +471,7 @@
       lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('ACI in short points', taLines(p + '.aciPoints')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) : '') + '</div>' +
       (sv ? svTop(q, p) : issuedNotes(q)) +
-      (q.kind === 'comparative' ? '<p class="blue">This is what the other insurer\'s quote prints, read from the document: often one whole-of-life amount for each benefit. The four benefit columns, the totals and the comparison follow it.</p>' : '') + (sv ? '<h4>The quote\'s own lines</h4>' : '') + linesTable(p, q, false) + breBox(q) + quoteStates(q, p) + '<div class="under">' + cmpHTML(q, p) + (sv || (q.counterOf && !calc.activeLines(q).length) ? '' : '<h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div>') + '</div></article>';
+      (q.kind === 'comparative' ? '<p class="blue">This is what the other insurer\'s quote prints, read from the document: often one whole-of-life amount for each benefit. The four benefit columns, the totals and the comparison follow it.</p>' : '') + (sv ? '<h4>The quote\'s own lines</h4>' : '') + linesTable(p, q, false) + breBox(q) + quoteStates(q, p) + '<div class="under">' + cmpHTML(q, p) + (q.counterOf && !calc.activeLines(q).length ? '' : '<h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div>') + (sv ? '<div data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') + '</div></article>';          // round 2.4: every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need
   }
   function quotesBlock(b) {
     var list = (state.blocks[b.id].quotes || []), live = calc.shownQuotes(state, b.id), gone = list.filter(function (q) { return q.removed; }), hid = calc.hiddenQuotes(state, b.id);

@@ -374,3 +374,7 @@ label.chk input { margin-top: 3px; flex: none; }
 :root[data-theme="dark"] .earlierfna { background: #3a2a10; color: #f6cf8a; }
 .hiddenfna { color: var(--muted); }
 .nav button small.navstate.earlier { color: #B36B00; font-weight: 600; }
+ul.svchg { margin: 4px 0 10px; padding-left: 20px; }
+ul.svchg li { margin: 3px 0; line-height: 1.45; }
+ul.svchg li.added { color: var(--ok, #1e7e34); }
+ul.svchg li.removed { color: #B3261E; }

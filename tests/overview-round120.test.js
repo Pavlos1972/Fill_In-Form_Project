@@ -353,7 +353,7 @@ test('review findings: the replacement note names a number even when the live co
   docs.applyCounterLetter(s, q, Object.assign({}, LETTER, { revisedNumber: null }), 'letter.pdf');
   assert.strictEqual(calc.policyNote(s, calc.policies(s).filter(e => e.item === bud)[0]).text, 'Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500600');
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/\(sv \|\| \(q\.counterOf && !calc\.activeLines\(q\)\.length\) \? '' : '<h4>Compared with what you have now/.test(ui) && /!sv && !\(q\.counterOf && !calc\.activeLines\(q\)\.length\)\) y = compareTable/.test(pdf) && /q\.counterOf && !calc\.activeLines\(q\)\.length \? \[\] : \[\['cmpr'/.test(pr));
+  assert.ok(/\(q\.counterOf && !calc\.activeLines\(q\)\.length \? '' : '<h4>Compared with what you have now/.test(ui) && /if \(!\(q\.counterOf && !calc\.activeLines\(q\)\.length\)\) y = compareTable/.test(pdf) && /q\.counterOf && !calc\.activeLines\(q\)\.length \? \[\] : \[\['cmpr'/.test(pr));
 });
 
 test('review findings: a hand-edited file cannot crash the page (a loop of counter offers, a benefit named "constructor", a term row that is not an object)', () => {

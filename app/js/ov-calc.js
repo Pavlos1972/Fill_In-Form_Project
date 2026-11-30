@@ -373,13 +373,25 @@
     var fna = { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly };
     return { has: true, quote: f, fna: fna, group: g, pi: pi, short: { life: floor(fna.life - (g.life + pi.gross)), sev: floor(fna.sev - g.sev), lsd: floor(fna.lsd - g.lsd), ip: floor(fna.ip - g.ip) } };
   }
-  /* "Compared with what you have now": three rows (what you have now = the grand totals of block 1; this quote; the difference) for the lump sums, the income protector (R p.m.) and the monthly premium. */
+  /* "Compared with what you have now": three rows (what you have now; this quote; the difference) for the lump sums, the income protector (R p.m.) and the monthly premium, for EVERY quote (round 2.4, Paul 30 November 12:47).
+     A servicing quote is compared with the ONE policy it is on; a new business quote with all of the client's current personal cover (block 1) and, when its Replacing existing policies question names policies, a fourth row
+     "After replacing <those policies>" = what the client has now, less the replaced policies, plus this quote. The screen, the PDF and the Presentation all draw this one result. */
   function compare(state, q) {
-    var pt = policyTotals(state), qt = totals(q), pick = function (t) { return { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly }; };
-    var now = pick(pt.all); now.premium = pt.premium.all;
+    var sv = isServicing(q), pol = sv ? servicingPolicy(state, q) : null, pt = policyTotals(state), qt = totals(q), pick = function (t) { return { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly }; };
+    var nowT = sv ? (pol ? totals(pol) : emptyTotals()) : pt.all, nowPrem = sv ? (pol && isNum(pol.premium) ? pol.premium : 0) : pt.premium.all;
+    var now = pick(nowT); now.premium = nowPrem;
     var me = pick(qt); me.premium = isNum(q && q.premium) ? q.premium : 0;
     var diff = {}; ['life', 'sev', 'lsd', 'ip', 'premium'].forEach(function (k) { diff[k] = r2(me[k] - now[k]); });
-    return { now: now, quote: me, diff: diff, nowCount: pt.count.all };
+    var after = null;
+    if (!sv) {
+      var rp = replOf(q), gone = rp.answer === 'yes' && rp.policies.length ? replaceable(state, q).filter(function (e) { return rp.policies.indexOf(e.item.id) >= 0; }) : [];
+      if (gone.length) {
+        var af = { label: 'After replacing ' + gone.map(function (e) { return policyRef(e.item); }).join(' and ') };
+        ['life', 'sev', 'lsd', 'ip', 'premium'].forEach(function (k) { var lost = 0; gone.forEach(function (e) { var v = k === 'premium' ? (isNum(e.item.premium) ? e.item.premium : 0) : pick(totals(e.item))[k]; lost = r2(lost + (isNum(v) ? v : 0)); }); af[k] = r2(now[k] - lost + me[k]); });
+        after = af;
+      }
+    }
+    return { now: now, quote: me, diff: diff, nowCount: sv ? (pol ? 1 : 0) : pt.count.all, servicing: sv, policy: pol, after: after };
   }
 
   /* ---------- servicing quotes (round 2.0, Paul 25 November) ---------- */
@@ -437,6 +449,41 @@
     P.forEach(function (p) { p.keys.forEach(function (k) { dl[p.id][k] = r2(tx[p.id][k] - tn[p.id][k]); }); });
     var before = pol && isNum(pol.premium) ? pol.premium : null, after = isNum(q && q.premium) ? q.premium : null, diff = isNum(before) && isNum(after) ? r2(after - before) : null;
     return { policy: pol, rows: rows, totals: { now: tn, next: tx, delta: dl }, premium: { now: before, next: after, diff: diff, pct: isNum(diff) && before > 0 ? Math.round(diff / before * 10000) / 100 : null }, changed: rows.filter(function (r) { return r.status !== 'same'; }).length };
+  }
+  /* "What changed, need by need" (round 2.4, Paul 30 November 12:47): for a servicing quote where both sides are BrightRock, one plain sentence for each need that changed or is new or removed (a need that is the same is not listed).
+     One function: the screen, the PDF and the Presentation all print these sentences. */
+  function servicingChanges(state, q) {
+    var d = servicingDiff(state, q), pol = d.policy, bright = !!pol && /bright/i.test(pol.insurer || '') && /bright/i.test(q.insurer || ''), out = [];
+    if (!bright) return { policy: pol, bright: false, sentences: [] };
+    var NAME = { life: 'life cover', sev: 'severe illness', lsd: 'lump sum disability', ip: 'income protector' };
+    function needName(r) {
+      var t = (r.next || r.now).type;
+      if (t === 'household') return 'Household needs';
+      if (t === 'child') return 'Child care' + (r.name ? ' (' + r.name + ')' : '');
+      if (t === 'debt') return 'Debt' + (r.debt || r.bank ? ' (' + [r.debt, r.bank].filter(Boolean).join(', ') + ')' : '');
+      if (t === 'death') return 'Death-related needs';
+      if (t === 'dread') return 'Additional expense needs';
+      return r.label || t;
+    }
+    function what(r, c) {
+      if (c.pillar === 'ip') return r.type === 'debt' ? 'Instalment Protector' : NAME.ip;
+      return NAME[c.pillar] + (c.key === 'monthly' ? ' income portion' : '');
+    }
+    d.rows.forEach(function (r) {
+      if (r.status === 'same') return;
+      var nm = needName(r), n = function (v) { return isNum(v) ? v : 0; };
+      if (r.status === 'added' || r.status === 'removed') {
+        var side = r.status === 'added' ? 'next' : 'now', parts = [];
+        r.cells.forEach(function (c) { var v = c[side]; if (!isNum(v) || v <= 0) return; if (c.key === 'monthly' && c.pillar !== 'ip') return; parts.push(what(r, c) + ' ' + fmtR(v) + (c.key === 'monthly' ? ' p.m.' : '')); });
+        out.push({ status: r.status, need: nm, text: nm + (r.status === 'added' ? ' (new)' : ' (removed)') + (parts.length ? ': ' + parts.join(', ') : '') });
+      } else {
+        var ch = r.cells.filter(function (c) { return isNum(c.delta) && Math.abs(c.delta) >= 0.005; }).map(function (c) {
+          return what(r, c) + (c.key === 'monthly' ? ' p.m.' : '') + ' is ' + fmtR(n(c.now)) + ' now and ' + fmtR(n(c.next)) + ' on the quote (' + fmtDiff(c.delta) + ')';
+        });
+        if (ch.length) out.push({ status: 'changed', need: nm, text: nm + ': ' + ch.join('; ') });
+      }
+    });
+    return { policy: pol, bright: true, sentences: out };
   }
   /* A "+R1,234" or "−R1,234" for a difference; "R0" when there is none. */
   function fmtDiff(n) { if (!isNum(n)) return ''; if (Math.abs(n) < 0.005) return 'R0'; return (n > 0 ? '+' : '−') + fmtR(Math.abs(n)); }
@@ -527,6 +574,6 @@
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
   return { shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, earlierOf: earlierOf, earlierFna: earlierFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
-    isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
+    isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

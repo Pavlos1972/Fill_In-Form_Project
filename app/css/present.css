@@ -241,4 +241,8 @@
 .pres .ptbl tr.svr.same td { color: #6b757d; }
 .pres .ptbl td small { display: block; font-size: 12.5px; }
 .pres .svreason { margin: 6px 0 10px; }
-.pres .pearlier { margin: 8px 4px 0; padding: 8px 14px; border-left: 4px solid #F28C28; border-radius: 8px; background: #FFF4E0; color: #7A4B00; font-size: 14px; font-weight: 600; }
+.pres .pearlier { margin-left: 12px; padding: 3px 12px; border-left: 4px solid #F28C28; border-radius: 6px; background: #FFF4E0; color: #7A4B00; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.pres h3.psvh { margin: 18px 4px 6px; font-size: 18px; }
+.pres ul.psvchg { margin: 4px 4px 0; padding-left: 22px; font-size: 16px; line-height: 1.55; }
+.pres ul.psvchg li.added { color: #1e7e34; }
+.pres ul.psvchg li.removed { color: #B3261E; }

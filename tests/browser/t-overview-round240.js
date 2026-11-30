@@ -45,6 +45,39 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   ok(s2.titles.length === 1 && /100770103/.test(s2.titles[0]) && !s2.earlier && /2 older FNA quotes/.test(s2.hidden) && s2.menu !== '2025 · earlier review', '2. a 2027 FNA takes over: one card, no earlier-review note, the two older ones are kept and named: ' + JSON.stringify(s2));
   P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('fna') + 1);
   ok(/100770103/.test(pg) && !/100770101|100770102|earlier review/.test(pg), '2. the PDF page carries only the 2027 FNA and no note');
+
+  /* ---- 3. every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need ---- */
+  await p.evaluate(() => {
+    const A = OV.app, s = A.state, L = (type, life, o) => OV.store.newLine(type, Object.assign({ life: { lump: life, monthly: 0 }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null }, st: 'confirmed' }, o || {}));
+    s.blocks.policies.items.forEach(it => { it.removed = true; });
+    s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 1000, lines: [L('household', 500000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' })], st: 'confirmed', wr: true, benefits: {} });
+    s.blocks.policies.items.push({ id: 'p2', insurer: 'Other Co', product: 'Life', policyNo: '7000123', premium: 1200, lines: [OV.store.newLine('other', { label: 'Cover', life: { lump: 1000000, monthly: null }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null }, st: 'confirmed' })], st: 'confirmed', wr: false, benefits: {} });
+    const sq = OV.store.addQuote(s, 'svincrease'); sq.number = '300000771'; sq.premium = 1450; sq.date = '17/10/2026'; sq.reason = 'A car loan added to the policy';
+    sq.lines = [L('household', 700000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' }), L('debt', 300000, { debt: 'Car finance', bank: 'Test Bank' })]; OV.store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1');
+    sq.cmp = { number: '300000771', activationDate: '01/01/2027', reason: null, rows: [{ key: 'total', today: 30000, projected: 80000, payoutDate: null }] };
+    const rq = OV.store.addQuote(s, 'reduced'); rq.number = '100770041'; rq.premium = 800; rq.date = '04/01/2027'; rq.lines.filter(l => l.type === 'household')[0].life.lump = 600000; rq.repl = { answer: 'yes', policies: ['p2'] };
+    rq.cmp = { number: '100770041', activationDate: '01/01/2027', reason: null, rows: [{ key: 'total', today: 20000, projected: 60000, payoutDate: null }] };
+    A.redraw(); A.go('svIncrease'); A.openAll();
+  }); await p.waitForTimeout(250);
+  const order = await p.evaluate(() => { const c = document.querySelector('#main .qcard'), pos = el => el ? [...c.querySelectorAll('*')].indexOf(el) : -1; return { lines: pos(c.querySelector('table.qlines')), payout: pos(c.querySelector('table.payout')), cmp: pos(c.querySelector('table.cmp:not(.payout)')), chg: pos(c.querySelector('ul.svchg')), oldTable: !!c.querySelector('table.svt'), cmpRows: [...c.querySelectorAll('table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), sentences: [...c.querySelectorAll('ul.svchg li')].map(l => l.textContent) }; });
+  ok(order.lines > 0 && order.lines < order.payout && order.payout < order.cmp && order.cmp < order.chg && !order.oldTable, '3. the servicing quote page, in order: the quote table, the pay-out, compared with what you have now, what changed need by need; no old table: ' + JSON.stringify([order.lines, order.payout, order.cmp, order.chg]));
+  ok(order.cmpRows.length === 3 && /What you have now/.test(order.cmpRows[0]) && /R1,400,000/.test(order.cmpRows[0]) && /R1,000/.test(order.cmpRows[0]) && !/R2,400,000/.test(order.cmpRows[0]) && /R1,900,000/.test(order.cmpRows[1]) && /\+R500,000/.test(order.cmpRows[2]) && /\+R450/.test(order.cmpRows[2]), '3. compared with the ONE policy it is on (R1,400,000 now, not the other insurer\'s R1,000,000 too): ' + order.cmpRows.join(' || '));
+  ok(order.sentences.join('|') === 'Household needs: life cover is R500,000 now and R700,000 on the quote (+R200,000)|Debt (Car finance, Test Bank) (new): life cover R300,000', '3. one sentence for each need that changed or is new, the home loan (unchanged) not listed: ' + order.sentences.join(' | '));
+  await p.screenshot({ path: out + '/r24-servicing.png', fullPage: true });
+  await p.evaluate(() => { OV.app.go('reduced'); OV.app.openAll(); }); await p.waitForTimeout(200);
+  const nb = await p.evaluate(() => [...document.querySelectorAll('#main .qcard table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+  ok(nb.length === 4 && /What you have now/.test(nb[0]) && /R2,400,000/.test(nb[0]) && /After replacing Other Co 7000123/.test(nb[3]) && /R2,000,000/.test(nb[3]) && /R1,800/.test(nb[3]), '3. a new business quote is compared with ALL the cover, and a fourth row says what is left after replacing the named policy: ' + nb.join(' || '));
+  P = await pdfOf('golden-240c.pdf'); let t1 = text(P.file, P.ids.indexOf('svIncrease') + 1), t2 = text(P.file, P.ids.indexOf('reduced') + 1);
+  ok(/Compared with what you have now/.test(t1) && /What changed, need by need/.test(t1) && /Household needs: life cover is R500,000 now and R700,000 on the quote/.test(t1) && !/now to new/.test(t1) && t1.indexOf('Compared with what you have now') < t1.indexOf('What changed, need by need') && /R1,400,000/.test(t1), '3. the PDF servicing page: the comparison with that one policy, then what changed');
+  ok(/After replacing Other Co 7000123/.test(t2) && /R2,000,000/.test(t2), '3. the PDF new business page: the "After replacing" row');
+  await p.click('#btnPresent'); await p.waitForTimeout(300);
+  await p.evaluate(() => { OV.present.go('svIncrease'); OV.present.applyMoves([{ sub: 'cmpr' }]); }); await p.waitForTimeout(250);
+  const ps = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
+  ok(/Compared with what you have now|What you have now/.test(ps) && /R1,400,000/.test(ps) && /What changed, need by need/.test(ps) && /Debt \(Car finance, Test Bank\) \(new\): life cover R300,000/.test(ps) && !/now → new/.test(ps), '3. the Presentation servicing page: the comparison with that policy and what changed: ' + ps.slice(0, 160));
+  await p.screenshot({ path: out + '/r24-present-servicing.png' });
+  await p.evaluate(() => { OV.present.go('reduced'); OV.present.applyMoves([{ sub: 'cmpr' }]); }); await p.waitForTimeout(250);
+  ok(/After replacing Other Co 7000123/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '3. the Presentation new business page: the "After replacing" row');
+  await p.evaluate(() => OV.present.close());
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
 })();

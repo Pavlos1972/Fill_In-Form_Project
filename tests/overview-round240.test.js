@@ -66,3 +66,50 @@ test('the screen, the PDF and the Presentation all ask the one function; the not
   assert.ok(/var qs = calc\.shownQuotes\(state\(\), b\.id\)/.test(pr) && /calc\.earlierOf\(state\(\), q\)/.test(pr), 'the Presentation');
   assert.ok(/shownQuotes\(state, 'fna'\)\.filter/.test(c), 'the shortfall');
 });
+
+/* ---------- 3. every quote is compared with what the client has now; a servicing quote with its one policy, and says what changed need by need ---------- */
+const L = (type, life, o) => store.newLine(type, Object.assign({ life: { lump: life, monthly: 0 }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null } }, o || {}));
+const withPolicies = () => {
+  const s = fresh();
+  s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 1000, lines: [L('household', 500000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' })], st: 'confirmed', wr: true, benefits: {} });
+  s.blocks.policies.items.push({ id: 'p2', insurer: 'Other Co', product: 'Life', policyNo: '7000123', premium: 1200, lines: [store.newLine('other', { label: 'Cover', life: { lump: 1000000, monthly: null }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null } })], st: 'confirmed', wr: false, benefits: {} });
+  return s;
+};
+const servicing = s => { const q = store.addQuote(s, 'svincrease'); q.number = '300000771'; q.premium = 1450; q.date = '17/10/2026'; q.lines = [L('household', 700000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' }), L('debt', 300000, { debt: 'Car finance', bank: 'Test Bank' })]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1'); return q; };
+
+test('a servicing quote is compared with the ONE policy it is on, not with everything the client has', () => {
+  const s = withPolicies(), q = servicing(s), c = calc.compare(s, q);
+  assert.strictEqual(c.servicing, true); assert.strictEqual(c.policy.id, 'p1'); assert.strictEqual(c.nowCount, 1);
+  assert.deepStrictEqual([c.now.life, c.quote.life, c.diff.life], [1400000, 1900000, 500000], 'the other insurer\'s policy is not counted');
+  assert.deepStrictEqual([c.now.premium, c.quote.premium, c.diff.premium], [1000, 1450, 450]); assert.strictEqual(c.after, null);
+  q.onPolicy = null; const n = calc.compare(s, q); assert.strictEqual(n.nowCount, 0); assert.deepStrictEqual([n.now.life, n.now.premium], [0, 0], 'not tied to a policy: what you have now is nothing');
+});
+
+test('a new business quote is compared with ALL the current cover, and with a fourth row "After replacing" when it names the policies it replaces', () => {
+  const s = withPolicies(), q = store.addQuote(s, 'reduced'); q.number = '100770041'; q.premium = 800; q.lines.filter(l => l.type === 'household')[0].life.lump = 600000;
+  let c = calc.compare(s, q); assert.strictEqual(c.servicing, false); assert.strictEqual(c.nowCount, 2); assert.deepStrictEqual([c.now.life, c.now.premium], [2400000, 2200], 'all current personal cover');
+  assert.strictEqual(c.after, null, 'no replacement named: no fourth row');
+  q.repl = { answer: 'yes', policies: ['p2'] }; c = calc.compare(s, q);
+  assert.strictEqual(c.after.label, 'After replacing Other Co 7000123'); assert.deepStrictEqual([c.after.life, c.after.premium], [1400000 + 600000, 1000 + 800], 'what the client has now, less the replaced policy, plus this quote');
+  q.repl = { answer: 'no', policies: ['p2'] }; assert.strictEqual(calc.compare(s, q).after, null, 'a "no" names nothing');
+});
+
+test('what changed, need by need: one plain sentence for each need that changed, new or removed; unchanged needs are not listed; only where both sides are BrightRock', () => {
+  const s = withPolicies(), q = servicing(s), r = calc.servicingChanges(s, q);
+  assert.strictEqual(r.bright, true);
+  assert.deepStrictEqual(r.sentences.map(x => x.text), ['Household needs: life cover is R500,000 now and R700,000 on the quote (+R200,000)', 'Debt (Car finance, Test Bank) (new): life cover R300,000']);
+  assert.deepStrictEqual(r.sentences.map(x => x.status), ['changed', 'added']);
+  q.lines.push(L('child', 400000, { name: 'Amy', sname: 'Test' })); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.text === 'Child care (Amy Test) (new): life cover R400,000'));
+  const p1 = s.blocks.policies.items[0]; p1.lines.push(L('death', 250000)); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.status === 'removed' && x.text === 'Death-related needs (removed): life cover R250,000'));
+  const t = withPolicies(), q2 = store.addQuote(t, 'svincrease'); q2.lines = [L('household', 1)]; store.setOnPolicy(t, 'blocks.svIncrease.quotes.0', 'p2');
+  assert.deepStrictEqual(calc.servicingChanges(t, q2).sentences, [], 'the policy is another insurer\'s: there are no needs to compare'); assert.strictEqual(calc.servicingChanges(t, q2).bright, false);
+  const same = withPolicies(), q3 = store.addQuote(same, 'svincrease'); q3.lines = same.blocks.policies.items[0].lines.map(l => JSON.parse(JSON.stringify(l))); store.setOnPolicy(same, 'blocks.svIncrease.quotes.0', 'p1');
+  assert.deepStrictEqual(calc.servicingChanges(same, q3).sentences, [], 'nothing changed: nothing is listed');
+});
+
+test('the old table of what changes on the current policy is gone from the three renderers; every quote page ends: pay-out, compared with what you have now, and what changed', () => {
+  const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js'), c = app('js/ov-calc.js');
+  [ui, pdf, pr].forEach(x => assert.ok(!/What changes on the current policy|What changes on your policy|svDiffHTML|svView|servicingPart/.test(x.replace(/\/\*[\s\S]*?\*\//g, ''))));
+  assert.ok(/function servicingDiff\(/.test(c), 'the matching of needs stays: it feeds the sentences');
+  assert.ok(/svChangesHTML\(q\)/.test(ui) && /changesPart\(doc, y \+ 3, state, q\)/.test(pdf) && /svChanges\(q\)/.test(pr));
+});

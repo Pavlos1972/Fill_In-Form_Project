@@ -61,20 +61,22 @@ test('with no servicing quote the PDF has no servicing page, no servicing headin
   pages.forEach((p, i) => assert.ok(p.includes('New business quotes'), 'the New business quotes heading is drawn once a page sits under it: page ' + (i + 1)));
 });
 
-test('the servicing page: the policy, the reason, every line old to new, the totals, the premium before and after and the difference; no comparison and no replacement lines', () => {
+test('the servicing page (round 2.4): the policy, the reason, the quote table, the comparison with that one policy, and what changed need by need; no table of what changes, no replacement lines', () => {
   const s = filled(); withServicing(s); PDF.build(s);
   const t = page(PDF.pagesOf(s).ids.indexOf('svIncrease'));
   ['6. Straight increase', 'Straight increase', 'CP 300000001', 'One line added or raised: no FNA and no shortfall.', 'On: BrightRock 900100200 (Personal covers).', 'Reason: A car loan added to the policy',
-    'Need', 'Life cover\nnow to new', 'Household needs', 'R500,000 to R700,000', 'Changed: Life cover +R200,000', 'Debt\nHome loan', 'No change', 'Debt\nCar finance', 'New',
-    'Total lump sum', 'R1,400,000 to R1,900,000', 'Monthly premium', 'R1,000 to R1,450', '+R450 a month (+45%)'].forEach(x => assert.ok(t.includes(x), 'the servicing page has: ' + x));
-  assert.ok(!t.includes('Compared with what you have now') && !t.includes('Replacing your existing policies'), 'a servicing quote compares nothing with the whole of what the client has and replaces nothing');
-  assert.ok(t.includes('Total income protected'), 'the quote\'s own table follows');
+    'Need', 'Household needs', 'Total lump sum', 'Total income protected', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', 'Monthly premium', 'R1,000', 'R1,450', '+R450',
+    'What changed, need by need', 'Household needs: life cover is R500,000 now and R700,000 on the quote (+R200,000)', 'Debt (Car finance, Test Bank) (new): life cover R300,000'].forEach(x => assert.ok(t.includes(x), 'the servicing page has: ' + x));
+  assert.ok(!t.includes('now to new') && !t.includes('Changed: Life cover') && !t.includes('What changes on the current policy'), 'the table of what changes on the policy is gone');
+  assert.ok(!t.includes('Replacing your existing policies'), 'a servicing quote replaces nothing');
+  assert.ok(!/Home loan[^\n]*(is R|\(new\))/.test(t.split('What changed, need by need')[1] || ''), 'a need that did not change is not listed');
+  assert.ok(t.indexOf('Total income protected') < t.indexOf('Compared with what you have now') && t.indexOf('Compared with what you have now') < t.indexOf('What changed, need by need'), 'the order: the quote table, the comparison, what changed');
 });
 
-test('a servicing quote that is not tied to a policy says so and shows every line as new; the page numbers in the titles follow the pages that are there', () => {
+test('a servicing quote that is not tied to a policy says so and compares with nothing; the page numbers in the titles follow the pages that are there', () => {
   const s = filled(), q = withServicing(s); q.onPolicy = null; PDF.build(s);
   const t = page(PDF.pagesOf(s).ids.indexOf('svIncrease'));
-  assert.ok(t.includes('On: No current policy chosen.') && (t.match(/\nNew\b|New \n/g) || []).length >= 1, t.slice(0, 400));
+  assert.ok(t.includes('On: No current policy chosen.') && t.includes('Compared with what you have now') && !t.includes('What changed, need by need'), 'not tied: it says so, compares with nothing and lists no changes: ' + t.slice(0, 400));
   const s2 = filled(); store.addQuote(s2, 'svreduction').lines = [store.newLine('household', { life: { lump: 1, monthly: 0 } })]; PDF.build(s2);
   assert.ok(page(PDF.pagesOf(s2).ids.indexOf('svReduction')).includes('6. Straight reduction'), 'numbered 6: the first page after the five of "where you are now"');
 });
