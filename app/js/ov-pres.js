@@ -90,7 +90,15 @@
   function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); }
   function words(n) { return n >= 0 && n < NUMBER_WORDS.length ? NUMBER_WORDS[n] : String(n); }
   function listOf(a) { a = a.filter(Boolean); return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
-  function unique(a) { var seen = {}, out = []; a.forEach(function (x) { var k = calc.norm(x); if (x && !seen[k]) { seen[k] = 1; out.push(String(x).trim()); } }); return out; }
+  /* One provider, one spelling (round 2.4, Paul 30 November): "NinetyOne" and "Ninety One" are one provider: names are compared by their letters and digits only, and the spelling with the spaces is the one shown. */
+  function unique(a) {
+    var by = {}, order = [];
+    a.forEach(function (x) {
+      var t = String(x == null ? '' : x).trim(), k = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); if (!k) return;
+      if (!by[k]) { by[k] = t; order.push(k); } else if ((t.match(/ /g) || []).length > (by[k].match(/ /g) || []).length) by[k] = t;
+    });
+    return order.map(function (k) { return by[k]; });
+  }
 
   /* The eleven cards: a card with a page behind it (opens) is bright and opens that tab; the others show their sentence only. */
   var AREAS = [
@@ -178,6 +186,58 @@
       var opens = ar.opens && tabOn(state, ar.opens) ? ar.opens : null;
       return { id: ar.id, head: ar.head, icon: ar.icon, text: sentenceFor(state, ar.id), opens: opens, bright: !!opens };
     });
+  }
+  /* Round 2.4 (Paul, 30 November 12:47): the front page tells THIS review's story, with the years. Three sections: Where you are now; This review (the servicing changes, each with its premium before and after, then the FNA, the shortfall, the reduced and comparative quotes
+     and the goal analysis that are in the overview); Also in place (group benefits, investments, retirement, medical aid, will, short-term). A card says what is in the overview and carries a year chip: NEW \u00b7 <this year> for something dated in this review's
+     year, the year itself for something older (an FNA that was not redone says so). Nothing is ever "not discussed": an area with nothing to say is left off and named in one small line. */
+  var SV_IDS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'];
+  function yearChip(state, date) { var d = schema.parseDMY(date), yr = +schema.yearOf(state); return !d ? null : d.y === yr ? { text: 'NEW \u00b7 ' + d.y, kind: 'new' } : d.y < yr ? { text: String(d.y), kind: 'old' } : null; }
+  function capital(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function story(state) {
+    var yr = +schema.yearOf(state), left = [], main = function (id) { return calc.shownQuotes(state, id).filter(function (q) { return !calc.parentOf(state, q); }); };
+    var card = function (id, head, icon, text, opens, chip) { var o = opens && tabOn(state, opens) ? opens : null; return { id: id, head: head, icon: icon, text: text, opens: o, bright: !!o, chip: chip || null }; };
+    var area = function (id) { return AREAS.filter(function (a) { return a.id === id; })[0]; };
+    var viaFF = function (id, suffix, chip) { var ar = area(id), t = sentenceFor(state, id); if (t === W.notDiscussed) { left.push(ar.head); return null; } return card(id, ar.head, ar.icon, t + (suffix || ''), ar.opens, chip); };
+    var sections = [];
+    /* A. where you are now */
+    var now = [], ps = calc.policies(state);
+    if (ps.length) {
+      var pt = calc.policyTotals(state), ins = unique(ps.map(function (e) { return e.item.insurer; })), prem = pt.premium.all > 0 ? ', ' + calc.fmtR(pt.premium.all) + ' a month' : '';
+      now.push(card('policies', 'Current policies', 'policies', ps.length === 1 ? 'One policy: ' + ([ps[0].item.insurer, ps[0].item.policyNo].filter(Boolean).join(' ') || 'details to come') + prem + '.' : capital(words(ps.length)) + ' policies' + (ins.length ? ' with ' + listOf(ins) : '') + prem + '.', 'policies'));
+    } else { var pn = viaFF('policies'); if (pn) now.push(pn); }
+    if (now.length) sections.push({ id: 'now', title: 'Where you are now', cards: now });
+    /* B. this review */
+    var rv = [], svPol = [], svIds = {};
+    SV_IDS.forEach(function (id) {
+      main(id).forEach(function (q) {
+        var pol = calc.servicingPolicy(state, q), ref = pol ? [pol.insurer, pol.policyNo].filter(Boolean).join(' ') || 'The policy' : 'The policy', pr = calc.servicingDiff(state, q).premium, reason = String(q.reason || '').trim().replace(/[.\s]+$/, '');
+        if (pol) { svIds[pol.id || pol.policyNo || ref] = 1; if (pol.insurer) svPol.push(pol.insurer); }
+        var t = (reason ? reason + ': ' : '') + ref + (calc.isNum(pr.now) && calc.isNum(pr.next) ? ' goes from ' + calc.fmtR(pr.now) + ' to ' + calc.fmtR(pr.next) + ' a month (' + calc.fmtDiff(pr.diff) + ').' : ' is being changed.');
+        rv.push(card(id + ':' + q.id, schema.blocksById[id].title, 'policies', t, 'servicing', yearChip(state, q.date)));
+      });
+    });
+    var fq = main('fna')[0], er = fq ? calc.earlierOf(state, fq) : null;
+    if (fq) { var fd = decisionState(state, 'fna'); rv.push(card('fna', 'Life cover: FNA quote', 'fna', er ? 'Your last FNA was ' + fq.date + ': not redone this year, included for reference.' : (W.fna[fd] || W.fna.some), 'fna', yearChip(state, fq.date))); }
+    else left.push('Life cover: FNA quote');
+    var sq = main('shortfallQuote')[0];
+    if (sq) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall', yearChip(state, sq.date)));
+    else if (er) rv.push(card('shortfall', 'Shortfall', 'shortfall', 'No shortfall quote this year, because no new FNA was done.', 'shortfall'));
+    else if (calc.shortfall(state).has) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall'));
+    else left.push('Shortfall');
+    var rq = main('reduced')[0];
+    if (rq) rv.push(card('reduced', 'Reduced quote', 'reduced', W.reduced[decisionState(state, 'reduced')] || W.reduced.some, 'reduced', yearChip(state, rq.date))); else left.push('Reduced quote');
+    var cqs = main('comparative');
+    if (cqs.length) rv.push(card('comparative', 'New business quote', 'fna', 'A quote from ' + (listOf(unique(cqs.map(function (q) { return q.insurer; }))) || 'another insurer') + ' to set beside what you have now.', 'reduced', yearChip(state, cqs[0].date))); else left.push('New business quote');
+    var gt = sentenceFor(state, 'goals'); if (gt === W.notDiscussed || gt === W.goals.none) left.push('Goal analysis'); else rv.push(card('goals', 'Goal analysis', 'goals', gt, null));          // a goal analysis nobody asked for is left off, not described
+    if (rv.length) {
+      var svI = unique(svPol), many = Object.keys(svIds).length > 1;
+      sections.push({ id: 'review', title: SV_IDS.some(function (id) { return main(id).length; }) ? 'This review: changes to your ' + (svI.length ? listOf(svI) + ' ' : '') + (many ? 'policies' : 'policy') : 'This review: what we quoted', cards: rv });
+    }
+    /* C. also in place */
+    var also = [], grpDates = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y * 10000 + b.m * 100 + b.d - (a.y * 10000 + a.m * 100 + a.d); }), gy = grpDates[0] && grpDates[0].y < yr ? grpDates[0].y : null;
+    [['group', gy ? ' (statement from ' + gy + ')' : '', gy ? { text: String(gy), kind: 'old' } : null], ['investments'], ['retirement'], ['medical'], ['will'], ['shortterm']].forEach(function (x) { var c = viaFF(x[0], x[1], x[2]); if (c) also.push(c); });
+    if (also.length) sections.push({ id: 'also', title: 'Also in place', cards: also });
+    return { heading: heading(state), sections: sections, left: left.length ? 'Not part of this review: ' + listOf(left) + '.' : '' };
   }
   function heading(state) {
     var n = String((state && state.header && state.header.fname) || '').trim();
@@ -303,6 +363,6 @@
   }
 
   return { TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
-    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, placeholdersFor: placeholdersFor, keyCards: keyCards,
+    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, placeholdersFor: placeholdersFor, keyCards: keyCards,
     KP_BENEFITS: KP_BENEFITS, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });

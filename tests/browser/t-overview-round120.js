@@ -191,7 +191,7 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => OV.calc.policies(OV.app.state).filter(e => e.derived).length === 1 && OV.calc.policies(OV.app.state).filter(e => e.derived)[0].item.id === OV.app.state.blocks.fna.quotes[1].id), '5. it is the counter offer, once (the quote it came from is no policy)');
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(400);
   S = await st(); ok(await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna') === OV.pres.WORDING.fna.counteraccepted), '5. the Overview card says what was decided: "' + await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna')) + '"');
-  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(500); const cardOv = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.ct').textContent + ' | ' + c.querySelector('.cs').textContent));
+  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(500); const cardOv = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + ' | ' + c.querySelector('.cs').textContent));
   ok(cardOv.some(t => /^Life cover: FNA quote \| You accepted the insurer.s counter offer for this cover\.$/.test(t)), '5. the Presentation\u2019s Overview page says it on the card: ' + cardOv.filter(t => /FNA/.test(t)).join(''));
   await p.screenshot({ path: out + '/r15-pres-overview.png' });
   await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(500);

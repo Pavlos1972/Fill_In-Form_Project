@@ -140,12 +140,12 @@ srv.listen(0, async () => {
   });
   ok(pr.bg === 'rgb(255, 255, 255)', '8. the Presentation has a white background: ' + pr.bg);
   ok(pr.logo, '8. the Wealth Revolution logo is in the bar');
-  ok(pr.tabs === 'Overview,Current policies,Group benefits,Investments,Other,Shortfall' && pr.off === 0 && pr.cards === 11, '8. with nothing in the overview the Overview tab and the five tabs of Where the client is now are there and open (round 2.1; the quote and investment headings are not shown), and the Overview still shows its eleven cards: ' + JSON.stringify(pr));
+  ok(pr.tabs === 'Overview,Current policies,Group benefits,Investments,Other,Shortfall' && pr.off === 0 && pr.cards === 0, '8. with nothing in the overview the Overview tab and the five tabs of Where the client is now are there and open (round 2.1; the quote and investment headings are not shown), and (round 2.4) the Overview shows no card, only its heading and one small line naming what is left off: ' + JSON.stringify(pr));
   await pg.screenshot({ path: out + '/seemore-present-map.png' });
   await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(150);
   ok(await pg.evaluate(() => OV.present.ps.tab === 'policies'), '8. next goes to Current policies: the five pages of Where the client is now are always open (round 2.1)');
   await pg.keyboard.press('ArrowLeft'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => OV.present.ps.tab === 'map' && document.querySelectorAll('.pcard.bright').length === 2), '8. back returns to the Overview, where only the two cards of pages that can be opened (Current policies and Shortfall) are bright: no quote, no card for a quote');
+  ok(await pg.evaluate(() => OV.present.ps.tab === 'map' && document.querySelectorAll('.pcard').length === 0 && /^Not part of this review: /.test((document.querySelector('.pleft') || {}).textContent || '')), '8. back returns to the Overview, which (round 2.4) has no card for what is not in the file and says so in one small line: no quote, no card for a quote');
   await pg.keyboard.press('Escape');
   await pg.evaluate(ff => { const S = OV.store, D = OV.docs, st = S.blank(); S.fillFromFactFind(st, JSON.stringify(ff), 'ff.json');
     D.applyQuote(st, 'fna', { insurer: 'BrightRock', number: '100000001', aci: 7.5, aciText: '7.5% + age rater', premium: 2900, lines: [{ type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 }, { type: 'child', name: 'Amy', sname: 'See', life: { lump: 500000, monthly: 5000 }, abi: 5 }] }, 'fna.pdf'); OV.app.setState(st); }, FFJ);

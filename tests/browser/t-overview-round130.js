@@ -59,7 +59,7 @@ srv.listen(0, async () => {
 
   /* ---- the Presentation ---- */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(700);
-  const card = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.ct').textContent + ' | ' + c.querySelector('.cs').textContent).filter(t => /FNA/.test(t))[0] || '');
+  const card = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + ' | ' + c.querySelector('.cs').textContent).filter(t => /FNA/.test(t))[0] || '');
   ok(/The insurer has sent a counter offer for this cover, and we.ll go through it with you\./.test(card), '4b. the Overview page\u2019s FNA card says what stands: "' + card + '"');
   await p.screenshot({ path: out + '/r16-overview-cards.png' });
   await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(500);

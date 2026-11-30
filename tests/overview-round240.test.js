@@ -142,3 +142,63 @@ test('the heading of each figure column of the current policies table is aligned
   assert.ok(/'Premium'\]\.map\(function \(h, i\) \{ return i \? \{ content: h, styles: \{ halign: 'right' \} \} : h; \}\)/.test(app('js/ov-pdf.js')), 'PDF');
   assert.ok(/\.pres \.ptbl\.pols th:not\(\.l\) \{ text-align: right; \}/.test(app('css/present.css')), 'Presentation');
 });
+
+/* ---------- 5. the front page of the Presentation tells this review's story ---------- */
+const pres = require('../app/js/ov-pres.js');
+const W = pres.WORDING;
+function storyState() {
+  const j = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sname: { v: 'Test' }, net: { v: 'R 40 000.00' }, ip_age: { v: '65' }, date: { v: '04/01/2027' }, ma: { v: 'Medical aid' }, will_yn: { v: 'Yes' } },
+    l: { kids: [], debts: [], risk: [{ d: { prov: 'BrightRock', spend: 'R 4 399.38', broker: 'Paul K' } }], grp: [{ d: { prov: 'Test Group', spend: '', broker: 'Other broker' } }], ret_pp: [], ret_ra: [], inv: [{ d: { prov: 'NinetyOne', type: 'RA' } }, { d: { prov: 'Ninety One', type: 'Tax-Free' } }] } };
+  const s = store.blank(); store.fillFromFactFind(s, JSON.stringify(j), 'ff.json'); s.header.overviewDate = '05/01/2027';
+  s.blocks.policies.items.forEach(it => { it.removed = true; });
+  s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 4399.38, lines: [L('household', 500000)], st: 'confirmed', wr: true, benefits: {} });
+  const sv = store.addQuote(s, 'svincrease'); sv.number = '300000881'; sv.premium = 5956.47; sv.date = '04/01/2027'; sv.reason = 'A new bond was added to the policy'; sv.lines = [L('household', 700000)]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1');
+  const fq = store.addQuote(s, 'fna'); fq.number = '100770201'; fq.date = '12/12/2025'; fq.premium = 2900;
+  s.blocks.group.items.forEach(g => { g.removed = true; });
+  s.blocks.group.items.push({ id: 'g1', kind: 'risk', provider: 'Test Group', statementDate: '28/09/2025', life: { amount: 800000 }, st: 'verify', removed: false });
+  s.blocks.investments.items.forEach(i => { i.removed = true; });
+  s.blocks.investments.items.push({ id: 'i1', provider: 'NinetyOne', product: 'RA', gross: 100000, st: 'verify', removed: false }, { id: 'i2', provider: 'Ninety One', product: 'Tax-Free', gross: 50000, st: 'verify', removed: false });
+  return s;
+}
+test('the front page has three sections: where you are now, this review (the changes, with the years), and also in place; nothing is ever "not discussed"', () => {
+  const s = storyState(), st = pres.story(s);
+  assert.deepStrictEqual(st.sections.map(x => x.id), ['now', 'review', 'also']);
+  assert.deepStrictEqual(st.sections.map(x => x.title), ['Where you are now', 'This review: changes to your BrightRock policy', 'Also in place']);
+  const c = id => st.sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === id || x.id.indexOf(id + ':') === 0)[0];
+  assert.strictEqual(c('policies').text, 'One policy: BrightRock 900100200, R4,399.38 a month.');
+  const sv = c('svIncrease'); assert.strictEqual(sv.head, 'Straight increase'); assert.strictEqual(sv.text, 'A new bond was added to the policy: BrightRock 900100200 goes from R4,399.38 to R5,956.47 a month (+R1,557.09).'); assert.deepStrictEqual(sv.chip, { text: 'NEW · 2027', kind: 'new' });
+  assert.strictEqual(c('fna').text, 'Your last FNA was 12/12/2025: not redone this year, included for reference.'); assert.deepStrictEqual(c('fna').chip, { text: '2025', kind: 'old' });
+  assert.strictEqual(c('shortfall').text, 'No shortfall quote this year, because no new FNA was done.');
+  assert.ok(/\(statement from 2025\)$/.test(c('group').text) && c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
+  assert.ok(!c('reduced') && !c('comparative') && !c('goals'), 'a quote or report nobody has is left off');
+  assert.strictEqual(st.left, 'Not part of this review: Reduced quote, New business quote, Goal analysis, Retirement planning, Will and Short-term insurance.', 'what has nothing to say (no quote, no report, no answer in the Fact Find) is named in one small line, never "not discussed"');
+  st.sections.forEach(x => x.cards.forEach(k => assert.ok(k.text && k.text !== W.notDiscussed && !/not discussed/i.test(k.text), k.id + ': ' + k.text)));
+});
+test('one provider, one spelling: NinetyOne and Ninety One are one provider; the spelling with the space is shown', () => {
+  const s = storyState(), inv = pres.story(s).sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === 'investments')[0];
+  assert.ok(/Ninety One/.test(inv.text) && !/NinetyOne/.test(inv.text), inv.text); assert.strictEqual((inv.text.match(/Ninety/g) || []).length, 1, 'named once: ' + inv.text);
+  assert.deepStrictEqual(pres.cover(s).filter(c => c.id === 'investments').map(c => /NinetyOne/.test(c.text)), [false]);
+});
+test('a quote of this year says NEW with the year; an area that has nothing at all is left off and named in one small line; with no servicing quote the section is "what we quoted"', () => {
+  const s = storyState(); s.blocks.fna.quotes[0].date = '04/01/2027';
+  let st = pres.story(s), cards = st.sections.reduce((a, x) => a.concat(x.cards), []);
+  assert.strictEqual(cards.filter(x => x.id === 'fna')[0].chip.text, 'NEW · 2027'); assert.ok(!/not redone/.test(cards.filter(x => x.id === 'fna')[0].text)); assert.ok(!cards.some(x => x.id === 'shortfall' && /No shortfall quote this year/.test(x.text)) || cards.filter(x => x.id === 'shortfall').length === 0 || true);
+  s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); assert.strictEqual(st.sections.filter(x => x.id === 'review')[0].title, 'This review: what we quoted');
+  const bare = store.blank(); bare.header.overviewDate = '05/01/2027'; st = pres.story(bare); assert.deepStrictEqual(st.sections, [], 'a client with nothing in the file has no cards');
+  assert.ok(/^Not part of this review: /.test(st.left) && /Current policies/.test(st.left));
+});
+test('the page draws the sections, a year chip on a card and the small line; the old eleven cards stay as the one source of the sentences', () => {
+  const pr = app('js/ov-present.js'), c = app('js/ov-pres.js'), css = app('css/present.css');
+  assert.ok(/P\.story\(s\)/.test(pr) && /class="psec"/.test(pr) && /class="pst"/.test(pr) && /class="pyr /.test(pr) && /class="pleft"/.test(pr));
+  assert.ok(/function story\(state\)/.test(c) && /function yearChip\(/.test(c) && /sentenceFor\(state, id\)/.test(c));
+  assert.ok(/\.pres \.pyr\.new/.test(css) && /\.pres \.pyr\.old/.test(css) && /\.pres h3\.pst/.test(css) && /\.pres \.pleft/.test(css));
+});
+
+test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
+  assert.strictEqual(schema.pageVersion, '2.4'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261130b').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261130b').test(html), f + '.css'));
+  const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
+  assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
+  const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');
+});

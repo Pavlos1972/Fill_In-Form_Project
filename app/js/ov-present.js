@@ -308,12 +308,16 @@
 
   /* ---------- the Overview page: the client's name in a blue band, and one card for each area with ONE factual sentence (the wording table in js/ov-pres.js); no figures ---------- */
   function mapView() {
-    var s = state(), cards = P.cover(s).map(function (c, n) {
-      var inner = '<span class="pico">' + ico(c.icon) + '</span><span class="ct">' + esc(c.head) + '</span><span class="cs">' + esc(c.text) + '</span>', st = ' style="--i:' + n + '"';
-      return c.opens ? '<button type="button" class="pcard bright" data-act="tab" data-tab="' + c.opens + '"' + st + '>' + inner + '</button>' : '<div class="pcard soft"' + st + '>' + inner + '</div>';
+    var s = state(), st = P.story(s), n = 0;
+    var secs = st.sections.map(function (sc) {
+      return '<section class="psec" data-sec="' + sc.id + '"><h3 class="pst">' + esc(sc.title) + '</h3><div class="pcards">' + sc.cards.map(function (c) {
+        var chip = c.chip ? '<span class="pyr ' + c.chip.kind + '">' + esc(c.chip.text) + '</span>' : '', stl = ' style="--i:' + (n++) + '"';
+        var inner = '<span class="pico">' + ico(c.icon) + '</span><span class="ct"><span class="cth">' + esc(c.head) + '</span>' + chip + '</span><span class="cs">' + esc(c.text) + '</span>';
+        return c.opens ? '<button type="button" class="pcard bright" data-act="tab" data-tab="' + c.opens + '"' + stl + '>' + inner + '</button>' : '<div class="pcard soft"' + stl + '>' + inner + '</div>';
+      }).join('') + '</div></section>';
     }).join('');
     return '<div class="phero"><div class="hn"><div class="ov">CLIENT OVERVIEW</div><div class="nm">' + esc(schema.clientFull(s) || 'New client') + '</div></div><div class="dt">' + esc(s.header.overviewDate || schema.todayDMY()) + '</div></div>' +
-      '<h2 class="pwelcome">' + esc(P.heading(s)) + '</h2><div class="pcards">' + cards + '</div>';
+      '<h2 class="pwelcome">' + esc(st.heading) + '</h2>' + secs + (st.left ? '<p class="pleft">' + esc(st.left) + '</p>' : '');
   }
 
   /* ---------- drawing ---------- */
