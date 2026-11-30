@@ -133,6 +133,9 @@ srv.listen(0, async () => {
   ok(red2 && red2.on && red2.btn === 'Added', '3. Add it ticks the file and the button then says Added: ' + JSON.stringify(red2 && [red2.on, red2.btn]));
   ok(cmpo2 && !cmpo2.on, '3. the pay-out guide has its own Add it (it is not added by the quote\'s button)');
   await clickAdd('BR Reduced - 100000402'); L1 = await pick(); ok(!row(/BR Reduced - 100000402/).on && row(/BR Reduced - 100000402/).btn === 'Add it', '3. a second click takes it back: Add it again');
+  const clickName = re => p.evaluate(re => { const l = [...document.querySelectorAll('dialog.fdlg[open] .flist label')].filter(x => new RegExp(re).test(x.textContent))[0]; l.querySelector('span').click(); }, re);
+  await clickName('BR Quote - 100000403'); L1 = await pick(); ok(row(/BR Quote - 100000403/).on && row(/BR Quote - 100000403/).btn === 'Added', '3. a click on the file\'s NAME ticks it and the button says Added too: ' + JSON.stringify(row(/BR Quote - 100000403/)));
+  await clickName('BR Quote - 100000403'); L1 = await pick(); ok(!row(/BR Quote - 100000403/).on && row(/BR Quote - 100000403/).btn === 'Add it', '3. and a second click on the name takes it back: Add it');
   await clickAdd('BR Reduced - 100000402'); await clickAdd('BR CMPO - 100000402'); await clickAdd('BR Serv Quote - 100000406');
   await p.screenshot({ path: out + '/r22-list-added.png' });
   await p.click('dialog.fdlg [data-yes]'); await waitDone(p); await p.waitForTimeout(900);

@@ -191,10 +191,10 @@
      and the goal analysis that are in the overview); Also in place (group benefits, investments, retirement, medical aid, will, short-term). A card says what is in the overview and carries a year chip: NEW \u00b7 <this year> for something dated in this review's
      year, the year itself for something older (an FNA that was not redone says so). Nothing is ever "not discussed": an area with nothing to say is left off and named in one small line. */
   var SV_IDS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'];
-  function yearChip(state, date) { var d = schema.parseDMY(date), yr = +schema.yearOf(state); return !d ? null : d.y === yr ? { text: 'NEW \u00b7 ' + d.y, kind: 'new' } : d.y < yr ? { text: String(d.y), kind: 'old' } : null; }
+  function yearChip(state, date) { var d = schema.parseDMY(date), yr = +schema.reviewYear(state); return !d ? null : d.y >= yr ? { text: 'NEW \u00b7 ' + d.y, kind: 'new' } : { text: String(d.y), kind: 'old' }; }          // the year of THIS review (its meeting, else the Fact Find's date, else the overview's): a quote of that year or later belongs to it
   function capital(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
   function story(state) {
-    var yr = +schema.yearOf(state), left = [], main = function (id) { return calc.shownQuotes(state, id).filter(function (q) { return !calc.parentOf(state, q); }); };
+    var yr = +schema.reviewYear(state), left = [], main = function (id) { return calc.shownQuotes(state, id).filter(function (q) { return !calc.parentOf(state, q); }); };
     var card = function (id, head, icon, text, opens, chip) { var o = opens && tabOn(state, opens) ? opens : null; return { id: id, head: head, icon: icon, text: text, opens: o, bright: !!o, chip: chip || null }; };
     var area = function (id) { return AREAS.filter(function (a) { return a.id === id; })[0]; };
     var viaFF = function (id, suffix, chip) { var ar = area(id), t = sentenceFor(state, id); if (t === W.notDiscussed) { left.push(ar.head); return null; } return card(id, ar.head, ar.icon, t + (suffix || ''), ar.opens, chip); };

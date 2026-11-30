@@ -451,7 +451,7 @@
   /* The figures written into the saved file for readers (never read back). */
   function computed(state) {
     var c = { totals: {}, compare: {}, policies: calc.policyTotals(state), personalInvestments: calc.personalInvestments(state), shortfall: null };
-    calc.allQuotes(state).forEach(function (q) { c.totals[q.id] = calc.totals(q); c.compare[q.id] = calc.compare(state, q); });
+    calc.allQuotes(state).forEach(function (q) { c.totals[q.id] = calc.totals(q); var cm = calc.compare(state, q); c.compare[q.id] = { now: cm.now, quote: cm.quote, diff: cm.diff, nowCount: cm.nowCount }; if (cm.after) c.compare[q.id].after = cm.after; });          // round 2.4: a servicing quote's "now" is its one policy; only figures are stored
     var sf = calc.shortfall(state); if (sf.has) c.shortfall = { fna: sf.fna, group: sf.group, personalInvestments: sf.pi.gross, shortfall: sf.short };
     return c;
   }
@@ -546,9 +546,10 @@
   /* The rows of the screen in its order (the items, then the quotes, of each block, each followed by its lines). A removed item or quote takes its lines with it. fn(row, blockId, path, owner): the owner is the item or quote that holds the row (the one to open). */
   function walkVisible(state, fn) {
     Object.keys(state.blocks).forEach(function (b) {
-      var blk = state.blocks[b];
+      var blk = state.blocks[b], gone = blk.quotes && (b === 'fna' || b === 'svFna') ? calc.supersededQuotes(state, b) : [];                  // round 2.4: an older FNA that is not shown is not a row of the screen, so it is not counted and no click can be sent to it
       [['items', blk.items], ['quotes', blk.quotes]].forEach(function (g) {
         (g[1] || []).forEach(function (o, i) {
+          if (g[0] === 'quotes' && gone.indexOf(o) >= 0) return;
           var p = 'blocks.' + b + '.' + g[0] + '.' + i; fn(o, b, p, o);
           if (!o.removed) (o.lines || []).forEach(function (l, j) { fn(l, b, p + '.lines.' + j, o); });
         });

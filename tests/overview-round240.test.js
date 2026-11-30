@@ -9,6 +9,7 @@ global.FF = { util: require('../app/js/util.js') };
 const schema = require('../app/js/ov-schema.js');
 const calc = require('../app/js/ov-calc.js');
 const store = require('../app/js/ov-store.js');
+const check = require('../app/js/ov-check.js');
 const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
 
 const fresh = date => { const s = store.blank(); s.header.overviewDate = date || '05/01/2027'; return s; };
@@ -16,13 +17,14 @@ const fna = (s, no, date, kind) => { const q = store.addQuote(s, kind || 'fna');
 const nums = qs => qs.map(q => q.number).join();
 
 /* ---------- 1. the latest FNA ---------- */
-test('only the latest FNA is shown: by its date; an undated one loses to a dated one; on the same date the one added last wins', () => {
+test('only the latest FNA is shown: by its date; where nothing can be compared (one has no date) or the dates are the same, the one added last wins', () => {
   const s = fresh(); const a = fna(s, '100770001', '12/12/2025'), b = fna(s, '100770002', '03/02/2026'), c = fna(s, '100770003', '20/11/2024');
   assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770002', 'the newest date');
-  assert.strictEqual(nums(calc.hiddenQuotes(s, 'fna')), '100770001,100770003', 'the others stay in the file but are not shown');
-  const u = fna(s, '100770004', null); assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770002', 'an undated FNA loses to a dated one');
-  const d = fna(s, '100770005', '03/02/2026'); assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770005', 'the same date: the one added last');
-  assert.strictEqual(calc.quotes(s, 'fna').length, 5, 'nothing is deleted'); assert.strictEqual(JSON.parse(store.toJSON(s)).blocks.fna.quotes.length, 5, 'and all five are saved');
+  assert.strictEqual(nums(calc.hiddenQuotes(s, 'fna')), '100770001,100770003', 'the others stay in the file but are not shown'); assert.strictEqual(calc.quotes(s, 'fna').length, 1, 'and `quotes`, which every consumer asks, does not list them');
+  const u = fna(s, '100770004', null); assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770004', 'an FNA read with no date cannot be compared: the one added last is the latest, so it never vanishes on load');
+  const d = fna(s, '100770005', '03/02/2026'); assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770005', 'a dated FNA added after an undated one is the latest');
+  const e = fna(s, '100770007', '03/02/2026'); assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770007', 'the same date: the one added last'); e.removed = true;
+  assert.strictEqual(calc.rawQuotes(s, 'fna').length, 5, 'nothing is deleted'); assert.strictEqual(JSON.parse(store.toJSON(s)).blocks.fna.quotes.length, 6, 'and all of them are saved (the removed one too)');
   const only = fresh(); fna(only, '100770006', null); assert.strictEqual(nums(calc.shownQuotes(only, 'fna')), '100770006', 'a lone undated FNA is shown');
 });
 
@@ -201,4 +203,51 @@ test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');
+});
+
+/* ---------- 6. what the advisor review found: a quote that is not shown must influence nothing ---------- */
+const clone = o => JSON.parse(JSON.stringify(o));
+function hiddenState() {
+  const s = fresh('05/01/2027'); s.header.fname = 'Gita'; s.header.sname = 'Test';
+  const cur = store.addQuote(s, 'fna'); cur.number = '100770301'; cur.date = '04/01/2027'; cur.premium = 2900; cur.cmp = { number: '100770301', rows: [{ key: 'total', today: 1, projected: 2, payoutDate: null }] };
+  calc.activeLines(cur).forEach(l => { l.st = 'confirmed'; l.by = 'person'; }); cur.st = 'confirmed';
+  const old = store.addQuote(s, 'fna'); old.number = '100770302'; old.date = '12/12/2025'; old.premium = 2500;                    // lines from the Fact Find (st ff), no pay-out guide: a quote that would hold the dot amber and add rows to check
+  return { s, old };
+}
+test('an older FNA that is not shown holds no dot amber, adds no check, no document line and no row to the counts or to the click-through', () => {
+  const { s, old } = hiddenState(), t = clone(s); t.blocks.fna.quotes = t.blocks.fna.quotes.filter(q => q.number !== '100770302');
+  assert.strictEqual(nums(calc.shownQuotes(s, 'fna')), '100770301');
+  const a = check.run(s, { ran: true, done: { fna: true } }), b = check.run(t, { ran: true, done: { fna: true } });
+  assert.deepStrictEqual(a.dots, b.dots, 'the dots are those of the same overview without it'); assert.strictEqual(a.problems.length, b.problems.length, 'no check about it');
+  assert.deepStrictEqual(check.docLines(s, a.problems).map(x => x.title), check.docLines(t, b.problems).map(x => x.title), 'no document line');
+  assert.deepStrictEqual(store.counts(s), store.counts(t), 'the Progress numbers are the same'); assert.strictEqual(store.pendingRows(s).length, store.pendingRows(t).length, 'and so is the list the click-through walks');
+  assert.strictEqual(calc.checklist(s).rows.fna.n, 1);
+  assert.strictEqual(pres.decisionState(s, 'fna'), pres.decisionState(t, 'fna'), 'the card\'s wording is decided by the shown FNA only');
+  old.status = 'accepted'; old.uw = 'pending'; assert.deepStrictEqual(calc.acceptanceConflicts(s), calc.acceptanceConflicts(t), 'an accepted FNA that is not shown makes no one-acceptance warning');
+});
+test('an FNA that is not shown is still seen by the "already loaded" check, so loading its file again does not add a copy; Remove it is on the screen for each one', () => {
+  const { s, old } = hiddenState(), docs = require('../app/js/ov-docs.js');
+  assert.ok(docs.quoteIn(s, 'fna', '100770302'), 'the hidden quote is found by its number');
+  const ui = app('js/ov-ui.js'); assert.ok(/class=\"lnk\" data-del=\"blocks\.' \+ b\.id \+ '\.quotes\.' \+ list\.indexOf\(q\)/.test(ui) && /Remove it/.test(ui), 'each hidden FNA can be removed from the page');
+});
+test('the review\'s year: the meeting date, else the Fact Find\'s date, else the overview\'s: a review that straddles New Year is one review', () => {
+  const s = fresh('05/01/2027'); assert.strictEqual(schema.reviewYear(s), '2027');
+  s.factFind = { facts: { header: { date: '20/11/2026' } } }; assert.strictEqual(schema.reviewYear(s), '2026', 'the Fact Find of November makes it the 2026 review although the overview is dated January');
+  s.header.meetingDate = '08/01/2027'; assert.strictEqual(schema.reviewYear(s), '2027', 'a meeting date wins');
+  s.header.meetingDate = null;
+  const q = fna(s, '100770311', '19/11/2026'); assert.strictEqual(calc.earlierOf(s, q), null, 'an FNA of the same autumn is not "an earlier review"');
+  const o = fna(s, '100770312', '12/12/2025'); s.blocks.fna.quotes[0].date = '12/12/2025'; q.removed = true; o.removed = false; assert.strictEqual(calc.earlierOf(s, o).text, '2025 FNA, from an earlier review - not redone in 2026');
+  assert.deepStrictEqual(pres.yearChip(s, '19/11/2026'), { text: 'NEW \u00b7 2026', kind: 'new' }); assert.deepStrictEqual(pres.yearChip(s, '04/01/2027'), { text: 'NEW \u00b7 2027', kind: 'new' }, 'a quote made after the meeting belongs to the review'); assert.deepStrictEqual(pres.yearChip(s, '12/12/2025'), { text: '2025', kind: 'old' });
+});
+test('the saved comparison keeps its four figures and gains nothing that is not a figure: the policy item is not stored; a servicing quote\'s "now" is its one policy', () => {
+  const s = withPolicies(), q = servicing(s), j = JSON.parse(store.toJSON(s)), c = j.computed.compare[q.id];
+  assert.deepStrictEqual(Object.keys(c).sort(), ['diff', 'now', 'nowCount', 'quote']); assert.strictEqual(c.nowCount, 1); assert.strictEqual(c.now.life, 1400000, 'the one policy, not everything the client has');
+  const r = store.addQuote(s, 'reduced'); r.lines.filter(l => l.type === 'household')[0].life.lump = 1; r.repl = { answer: 'yes', policies: ['p2'] };
+  const k = JSON.parse(store.toJSON(s)).computed.compare[r.id]; assert.ok(k.after && /After replacing/.test(k.after.label), 'a new business quote that replaces a policy keeps its After replacing figures'); assert.ok(!('policy' in k) && !('servicing' in k));
+});
+test('a debt\'s instalment change is said once, as the Instalment Protector, not three times', () => {
+  const s = withPolicies(), q = store.addQuote(s, 'svincrease'); q.lines = [L('household', 500000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank', life: { lump: 900000, monthly: 15000 }, lsd: { lump: 900000, monthly: 15000 }, ip: { monthly: 15000 } })]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1');
+  const p1 = s.blocks.policies.items[0]; p1.lines[1].life.monthly = 9000; p1.lines[1].lsd = { lump: 900000, monthly: 9000 }; p1.lines[1].ip = { monthly: 9000 };
+  const t = calc.servicingChanges(s, q).sentences.map(x => x.text);
+  assert.deepStrictEqual(t, ['Debt (Home loan, Test Bank): Instalment Protector p.m. is R9,000 now and R15,000 on the quote (+R6,000)']);
 });

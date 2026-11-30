@@ -250,13 +250,13 @@
   function quoteIn(state, block, num) {
     var k = qkey(num); if (!k) return null;
     var bd = schema.blocksById[block], blocks = bd && bd.servicing ? schema.SV_KINDS.map(function (x) { return schema.blockOfQuote[x]; }) : [block], hit = null;          // a servicing quote is one quote wherever it landed (a bare Serv quote is placed by its premium)
-    blocks.forEach(function (b) { if (!hit) hit = calc.quotes(state, b).filter(function (x) { return qkey(x.number) === k; })[0] || null; });
+    blocks.forEach(function (b) { if (!hit) hit = calc.rawQuotes(state, b).filter(function (x) { return qkey(x.number) === k; })[0] || null; });          // round 2.4: raw: an older FNA that is not shown is still loaded
     return hit;
   }
   function quoteRead(q) { return calc.activeLines(q).some(function (l) { return l.st === 'verify' || l.st === 'confirmed'; }); }
   function findQuoteByNumber(state, num) {
     var k = qkey(num), hit = null; if (!k) return null;
-    calc.allQuotes(state).forEach(function (q) { if (qkey(q.number) === k) hit = q; });
+    schema.QUOTE_KINDS.forEach(function (kd) { calc.rawQuotes(state, schema.blockOfQuote[kd]).forEach(function (q) { if (qkey(q.number) === k) hit = q; }); });
     return hit;
   }
 

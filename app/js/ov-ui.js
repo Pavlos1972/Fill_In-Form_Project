@@ -478,7 +478,7 @@
     var note = b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? '<p class="blue">A shortfall quote is only needed when the client has group risk (see Group benefits & personal investments). There is none yet.</p>' : '';
     var cards = live.map(function (q) { var i = list.indexOf(q); return quoteCard(q, i, b.id); }).join('');
     var removed = gone.map(function (q) { var i = list.indexOf(q), path = 'blocks.' + b.id + '.quotes.' + i; return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join('');
-    var older = hid.length ? '<p class="foot hiddenfna">' + (hid.length === 1 ? 'An older ' : hid.length + ' older ') + esc(b.one) + (hid.length === 1 ? '' : 's') + ' (' + hid.map(function (q) { return esc(check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : '')); }).join('; ') + ') ' + (hid.length === 1 ? 'is' : 'are') + ' kept in this file but not shown here, in the PDF or in the Presentation: only the latest is used.</p>' : '';
+    var older = hid.length ? '<p class="foot hiddenfna">' + (hid.length === 1 ? 'An older ' : hid.length + ' older ') + esc(b.one) + (hid.length === 1 ? '' : 's') + ' ' + (hid.length === 1 ? 'is' : 'are') + ' kept in this file but not shown here, in the PDF or in the Presentation: only the latest is used (the latest is the newest by its date; an FNA with no date, or two on one date, count as latest when added last). ' + hid.map(function (q) { return esc(check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : ' \u00b7 no date')) + ' <button type="button" class="lnk" data-del="blocks.' + b.id + '.quotes.' + list.indexOf(q) + '">Remove it</button>'; }).join('; ') + '</p>' : '';
     return note + (cards || '<p class="empty-list">No ' + esc(b.one) + ' yet.</p>') + older + removed + '<div class="blockacts"><button type="button" class="addrow big" data-upc="' + b.id + '" title="Opens the client\'s own folder (the quotes folder where there is one): pick the document and the page reads the whole quote. If the folder is not found, the normal file window opens.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button></div>';
   }
 
@@ -1422,9 +1422,13 @@
       function end(v) { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); }
       dlg.addEventListener('click', function (e) {
         var ad = e.target.closest('[data-add]');
-        if (ad) { e.preventDefault(); var cb = ad.closest('label').querySelector('input[type=checkbox]'); cb.checked = !cb.checked; ad.textContent = cb.checked ? 'Added' : 'Add it'; ad.classList.toggle('on', cb.checked); ad.setAttribute('aria-pressed', String(cb.checked)); return; }          // round 2.4: Add it ticks the file, Added shows it will be loaded
+        if (ad) { e.preventDefault(); var cb = ad.closest('label').querySelector('input[type=checkbox]'); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); return; }          // round 2.4: Add it ticks the file, Added shows it will be loaded
         if (e.target.closest('[data-yes]')) end([].filter.call(dlg.querySelectorAll('input[type=checkbox]'), function (c) { return c.checked; }).map(function (c) { return res.files[+c.getAttribute('data-i')]; }));
         if (e.target.closest('[data-no]')) end([]);
+      });
+      dlg.addEventListener('change', function (e) {                                                         // the file's own check box (a click on its name) and the button say the same thing
+        var cb = e.target; if (!cb || !cb.closest || cb.type !== 'checkbox') return; var lab = cb.closest('label.pkadd'), ad = lab && lab.querySelector('button.addit'); if (!ad) return;
+        ad.textContent = cb.checked ? 'Added' : 'Add it'; ad.classList.toggle('on', cb.checked); ad.setAttribute('aria-pressed', String(cb.checked));
       });
       dlg.addEventListener('cancel', function (e) { e.preventDefault(); end([]); });
       dlg.showModal();

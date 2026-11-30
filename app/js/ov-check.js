@@ -296,7 +296,7 @@
     var d = {}, bad = byBlock(realOnes(problems));
     notes = notes || {};
     schema.BLOCKS.forEach(function (b) {
-      var blk = state.blocks[b.id] || {}, list = ((blk.items || []).concat(blk.quotes || [])).filter(function (r) { return !r.removed; }), amber = !!(bad[b.id] || []).length;
+      var blk = state.blocks[b.id] || {}, list = ((blk.items || []).filter(function (r) { return !r.removed; })).concat(blk.quotes ? calc.quotes(state, b.id) : []), amber = !!(bad[b.id] || []).length;          // round 2.4: the quotes a section shows (an older FNA that is not shown holds no dot)
       if (b.id === 'shortfall') { var sfq = calc.shortfall(state); d[b.id] = sfq.has && hasFigures(sfq.quote) ? (amber ? 'amber' : 'green') : 'grey'; return; }          // green only when the FNA has figures, so the result has been worked out
       if (b.id === 'shortfallQuote' && !list.length && !calc.hasGroupRisk(state)) { d[b.id] = 'na'; return; }
       if (!list.length && notes[b.id] && notes[b.id].unopened) { d[b.id] = 'amber'; return; }                         // round 2.3: found, but the file could not be opened: to look at, not red
