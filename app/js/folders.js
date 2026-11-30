@@ -315,7 +315,7 @@
      (the quote folders). Only reads. Returns [{ name, rel: [folder names], handle }]. */
   async function clientDocuments(client, lim) {
     var out = (lim && lim.sink) || [], bad = out.unreadable = out.unreadable || [], skip = function (label, e) { bad.push({ path: label, why: failWhy(e) }); }, isMail = function (n) { return /\.(eml|msg)$/i.test(n) || (/\.txt$/i.test(n) && /e-?mail|brightrock|\d{6,}/i.test(n)); }, isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n) || isMail(n); };                      // e-mails (BrightRock's, with the figures a quote does not print) are listed too
-    async function listDirs(dir) { try { return (await rawListDirs(dir)).filter(function (d) { return dir === client.handle || !ntuMarked(d.name); }); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3: a folder that cannot be read is named and skipped, the others are still listed; round 2.4: a sub-folder marked (NTU), (Not Taken Up), (Declined) or (Withdrawn) is ignored with all its files
+    async function listDirs(dir) { try { return (await rawListDirs(dir)).filter(function (d) { return dir === client.handle || !deadMarked(d.name); }); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3: a folder that cannot be read is named and skipped, the others are still listed; round 2.4: a sub-folder marked (Transferred), (Cancelled), (Lapsed), (NTU), (Not Taken Up), (Declined) or (Withdrawn) is ignored with all its files
     try { for await (var re of client.handle.entries()) if (re[1].kind === 'file' && isMail(re[0])) out.push({ name: re[0], rel: [], handle: re[1] }); } catch (e) { skip(client.parts[client.parts.length - 1] || '', e); }          // an e-mail saved in the client's own folder
     async function files(dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
     var kids = await listDirs(client.handle);
@@ -342,7 +342,7 @@
           for (var qr = 0; qr < qrevs.length; qr++) await files(qrevs[qr].handle, [k.name, qrevs[qr].name]);
         }
       }          // the quotes (and their change moment pay-out guides), the goal analysis reports and the proposals
-      else if (!isStandard(k.name) && !ntuMarked(k.name)) {                                            // a policy folder's Comparative Quotes (never one marked NTU, Not Taken Up, Declined or Withdrawn, round 2.4): a folder that never answers costs its own slice of the time (1.5), not the listing
+      else if (!isStandard(k.name) && !deadMarked(k.name)) {                                            // a policy folder's Comparative Quotes (never a dead policy folder's, round 2.4: Transferred, Cancelled, Lapsed, NTU, Not Taken Up, Declined or Withdrawn): a folder that never answers costs its own slice of the time (1.5), not the listing
         var cq = (function (kk) { return (async function () {
           var inner = await listDirs(kk.handle);
           for (var j = 0; j < inner.length; j++) if (/comparative quotes/.test(norm(inner[j].name))) {
@@ -362,13 +362,13 @@
   var COUNTER_FOLDER = /^counter offer letters?$/;
   async function counterOfferDocuments(client) {
     var out = [], bad = out.unreadable = [], skip = function (label, e) { bad.push({ path: label, why: failWhy(e) }); }, isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n); };
-    async function listDirs(dir) { try { return (await rawListDirs(dir)).filter(function (d) { return dir === client.handle || !ntuMarked(d.name); }); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3; round 2.4: a marked sub-folder is ignored
+    async function listDirs(dir) { try { return (await rawListDirs(dir)).filter(function (d) { return dir === client.handle || !deadMarked(d.name); }); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3; round 2.4: a marked sub-folder is ignored
     async function files(dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
     var kids = await listDirs(client.handle);
     for (var i = 0; i < kids.length; i++) {
       var k = kids[i];
       if (COUNTER_FOLDER.test(norm(k.name))) { await files(k.handle, [k.name]); continue; }
-      if (isStandard(k.name) || ntuMarked(k.name)) continue;
+      if (isStandard(k.name) || deadMarked(k.name)) continue;
       var inner = await listDirs(k.handle);
       for (var j = 0; j < inner.length; j++) if (COUNTER_FOLDER.test(norm(inner[j].name))) await files(inner[j].handle, [k.name, inner[j].name]);
     }
@@ -412,11 +412,12 @@
     while ((m = re.exec(n))) { if (!m[2]) return 1; seen = -1; }
     return seen;
   }
-  /* Round 2.4 (Paul, 30 November 14:06): a folder marked "(NTU)", "(Not Taken Up)", "(Declined)" or "(Withdrawn)" did not come about: a POLICY folder so marked is NOT live (like Transferred, Cancelled and Lapsed), and a SUB-folder so marked, anywhere inside a policy folder
-     ("Servicing\<Serv quote folder> (NTU)"), is ignored with all its files, so its quotes never load. The negated-word rule of 1.9 still applies: "(Not Declined)" is a live folder. */
-  var NTU_WORDS = ['ntu', 'not[\\s-]+taken[\\s-]+up', 'declined', 'withdrawn'];
+  /* Round 2.4 (Paul, 30 November 14:06 and 14:50): a folder marked "(Transferred)", "(Cancelled)", "(Lapsed)", "(NTU)", "(Not Taken Up)", "(Declined)" or "(Withdrawn)" is DEAD, and a quote in a dead policy's folder is history: a POLICY folder so marked is NOT live (it is still
+     named as a former policy where it was before, and the Fact Find's comparison still knows it) and none of its quotes load, and a SUB-folder so marked, anywhere inside a policy folder (a review folder, a Comparative Quotes folder, a Counter Offer Letter folder),
+     is ignored with all its files. The negated-word rule of 1.9 still applies: "(Not Declined)" and "(Not Transferred)" are live folders. */
+  var DEAD_WORDS = ['transfer+ed', 'cancel+ed', 'lapsed', 'ntu', 'not[\\s-]+taken[\\s-]+up', 'declined', 'withdrawn'];
   var STATUS_RE = [['transferred', 'transfer+ed'], ['cancelled', 'cancel+ed'], ['lapsed', 'lapsed'], ['ntu', 'ntu'], ['ntu', 'not[\\s-]+taken[\\s-]+up'], ['declined', 'declined'], ['withdrawn', 'withdrawn']];
-  function ntuMarked(name) { for (var i = 0; i < NTU_WORDS.length; i++) if (wordIn(name, NTU_WORDS[i]) > 0) return true; return false; }
+  function deadMarked(name) { for (var i = 0; i < DEAD_WORDS.length; i++) if (wordIn(name, DEAD_WORDS[i]) > 0) return true; return false; }
   function statusOf(text) { for (var i = 0; i < STATUS_RE.length; i++) if (wordIn(text, STATUS_RE[i][1]) > 0) return STATUS_RE[i][0]; return ''; }
   var INV_RE = /(^|[^a-z0-9])(ra|retirement annuity|invest(ment)?s?|tfsa|tf|tax[ -]?free|endowment|living annuity|la|annuity|provident|pension|preservation|unit trusts?|ut|flexi|savings|discretionary|offshore|etf)(?![a-z0-9])/;
   var POL_RE = /(^|[^a-z0-9])(personal covers?|personal|life|legacy|covers?|protector|protection|risk|funeral|disability|income|severe|critical|dread|term|whole of life)(?![a-z0-9])/;
@@ -592,7 +593,7 @@
           if (REVIEW_SCHEDULE.test(low) && !NOT_SCHEDULE.test(low) && !/signed/.test(low) && !isManual(e[0]) && !(other && other.c !== g.p.insurer)) g.files.push({ name: e[0], rel: rel, handle: e[1], role: 'schedule', key: dateKey(e[0], rel) });
           else if (!isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) });
         }
-        else if (e[1].kind === 'directory' && depth < 3 && !ntuMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); });
+        else if (e[1].kind === 'directory' && depth < 3 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
     async function look(dir, rel, depth, strict) {
@@ -611,7 +612,7 @@
           if ((strict || depth === 0) && !SCHEDULE_NAME.test(low) && !isManual(e[0])) { toQ(); continue; }      // a loose file of the policy folder, or one in Servicing: a schedule candidate only when its name says what it is (the owner's manual is kept, as the last resort); in Servicing the rest is listed (g.quotes)
           g.files.push({ name: e[0], rel: rel, handle: e[1], role: isManual(e[0]) ? 'manual' : 'schedule', key: dateKey(e[0], rel) });
         } else if (e[1].kind === 'directory' && depth < 3) {
-          if (ntuMarked(e[0])) continue;                                                           // round 2.4 (Paul, 14:06): a sub-folder marked (NTU), (Not Taken Up), (Declined) or (Withdrawn) is ignored with all its files
+          if (deadMarked(e[0])) continue;                                                           // round 2.4 (Paul, 14:06 and 14:50): a sub-folder marked Transferred, Cancelled, Lapsed, NTU, Not Taken Up, Declined or Withdrawn is ignored with all its files
           if (REVIEW_DIR.test(low) && !/schedule|statement|valuation/.test(low)) { await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); }); continue; }              // a Review folder is read by its folder: its files are review documents (g.quotes), except a schedule or statement by name (lookQ: the policy's own candidate, 1.8)
           if (SKIP_DIR.test(low) && !/schedule/.test(low)) continue;                              // "Acceptance Letter & Policy Schedules" holds schedules: it is entered
           if (/servic/.test(low)) await safely(rel.concat([e[0]]), function () { return look(e[1], rel.concat([e[0]]), depth + 1, true); });
@@ -748,8 +749,8 @@
     var kids = await listDirs(client.handle), parts = client.parts;
     async function comparative() {
       for (var i = 0; i < kids.length; i++) {
-        if (isStandard(kids[i].name) || ntuMarked(kids[i].name)) continue;
-        var q = (await listDirs(kids[i].handle)).filter(function (d) { return /comparative quotes/.test(norm(d.name)) && !ntuMarked(d.name); })[0];
+        if (isStandard(kids[i].name) || deadMarked(kids[i].name)) continue;
+        var q = (await listDirs(kids[i].handle)).filter(function (d) { return /comparative quotes/.test(norm(d.name)) && !deadMarked(d.name); })[0];
         if (q) return { handle: q.handle, parts: parts.concat([kids[i].name, q.name]) };
       }
       return null;
@@ -783,7 +784,7 @@
         if (out.partial) return;
         if (++seen > cap || Date.now() > stop) { out.partial = true; return; }
         if (e[1].kind === 'file') { if (/\.(pdf|png|jpe?g)$/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); }
-        else if (e[1].kind === 'directory' && depth < maxDepth && !ntuMarked(e[0])) await look(e[1], rel.concat([e[0]]), depth + 1);          // round 2.4: a folder marked (NTU), (Not Taken Up), (Declined) or (Withdrawn) is ignored with all its files
+        else if (e[1].kind === 'directory' && depth < maxDepth && !deadMarked(e[0])) await look(e[1], rel.concat([e[0]]), depth + 1);          // round 2.4: a folder marked Transferred, Cancelled, Lapsed, NTU, Not Taken Up, Declined or Withdrawn is ignored with all its files
       }
     }
     await look(client.handle, [], 0); return out;
@@ -820,7 +821,7 @@
   return {
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, tooLongText: tooLongText,
-    signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, ntuMarked: ntuMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
+    signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
     listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };
