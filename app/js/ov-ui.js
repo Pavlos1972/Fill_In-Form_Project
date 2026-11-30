@@ -832,13 +832,45 @@
   var REASONS = { connect: 'Your client folders are not connected yet (More, then Folders…).', access: 'Chrome has not given this page access to your client folders (More, then Folders…, then choose them again and Allow).', names: 'Fill in the client’s names first, so the folder can be found.', client: 'No folder for this client was found in your connected folders.',
     'slow-permission': 'Chrome did not get an answer to its permission question in time (look next to the address bar for “Edit files?” and click Allow).',
     'slow-find': 'Looking through your client folders took too long (OneDrive may still be fetching the folder lists).',
-    'slow-list': 'Reading the client’s folders took too long (OneDrive may still be fetching them).' };
+    'slow-list': 'Reading the client’s folders took too long (OneDrive may still be fetching them).',
+    stale: 'A connected folder could not be opened, so its saved link is out of date (the folder may have been moved, renamed or replaced since it was connected). Press Reconnect my folders and choose it again.' };
   /* The sentence for a failed search: the reason, which connected folder Chrome did not open, and what Chrome itself said (Client Overview Studio 0.97). */
   function reasonText(res) {
     var t = REASONS[res.reason] || 'The folder could not be read.', why = res.why && Object.keys(res.why).map(function (k) { return res.why[k]; }).filter(Boolean)[0];
     if (res.reason === 'client' && res.skipped && res.skipped.length) t += ' (' + res.skipped.join(' and ') + (res.skipped.length > 1 ? ' were' : ' was') + ' not open to this page, so not searched.)';
     if ((res.reason === 'access' || res.reason === 'slow-permission') && why) t += ' Chrome said: ' + why + '.';
+    if (res.reason === 'stale' && res.broken && res.broken.length) t = res.broken.map(function (b) { return (b.name || 'A folder') + (b.path ? ' (' + b.path + ')' : '') + ' could not be opened: ' + (b.why && b.why.text ? b.why.text : 'the browser could not find it') + '.'; }).join(' ') + ' ' + t;
     return t;
+  }
+  /* ---------- a file or folder that cannot be opened never stops the rest (Client Overview Studio 2.3) ---------- */
+  /* Every ticked file is opened on its own, within a limit; one that fails (NotFoundError: renamed, moved or replaced after the list was made, or a path too long for Windows) is skipped and named, the others go on.
+     Resolves { files: [File], failed: [{ f: the listed file, why: { code, text } }] }. decorate(file, f) may add what the page keeps about where the file was found. */
+  function openPicked(picked, decorate) {
+    var FU = window.FF && FF.foldersUI, Fo = window.FF && FF.folders, failed = [];
+    var open = FU && FU.openFile ? FU.openFile : function (h) { return h.getFile(); };
+    return Promise.all(picked.map(function (f) {
+      var p; try { p = Promise.resolve(open(f.handle)); } catch (e) { p = Promise.reject(e); }
+      return p.then(function (file) { return decorate ? decorate(file, f) : file; }).then(null, function (e) { failed.push({ f: f, why: Fo && Fo.failWhy ? Fo.failWhy(e) : { code: 'other', text: (e && e.message) || 'it could not be opened' } }); return null; });
+    })).then(function (fs) { return { files: fs.filter(Boolean), failed: failed }; });
+  }
+  /* The sentence for a file that could not be opened: which file, in which folder, why, and (when the connected folder's Windows path was typed in Folders…) how long its full path is. */
+  function openFailNote(f, why) {
+    var where = f.rel && f.rel.length ? ' in ' + f.rel.join(' \\ ') : '', hint = '';
+    try { var Fo = window.FF && FF.folders; hint = Fo && Fo.pathSentence ? Fo.pathSentence(f, Fo.getPaths()) : ''; } catch (e) { hint = ''; }
+    return 'Could not open ' + f.name + where + ': ' + ((why && why.text) || 'it could not be opened') + '.' + (hint ? ' ' + hint : '') + ' It was skipped.';
+  }
+  /* The block a listed file belongs to (its policy folder says, else its name), so a failed file can be told on the block that asked for it. */
+  function blockOfListed(f, res) {
+    var g = f.group != null ? (res.groups || [])[f.group] : null, b = g && g.block && f.role !== 'manual' ? g.block : null;
+    if (!b) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); b = c && c.block; }
+    return b ? navBlockOf(b, null) : null;
+  }
+  /* What could not be read while the list was made: a folder that was skipped, a connected folder that was not searched. */
+  function folderNotes(res) {
+    var out = [];
+    (res.unreadable || []).forEach(function (x) { out.push('Could not read the folder ' + (x.path || 'of the client') + ': ' + (x.why && x.why.text ? x.why.text : 'the browser could not open it') + '. Its documents are not in the list.'); });
+    (res.broken || []).forEach(function (b) { out.push((b.name || 'A connected folder') + (b.path ? ' (' + b.path + ')' : '') + ' could not be opened (' + (b.why && b.why.text ? b.why.text : 'the browser could not find it') + '), so it was not searched. Press More, then Folders…, and choose it again.'); });
+    return out;
   }
   function aiOn() { try { return localStorage.getItem(AI_KEY) !== '0'; } catch (e) { return true; } }          // ON unless the adviser switched it off (Paul, 22 November: reading is the default); the switch is in Settings
   function aiSet(v) { try { localStorage.setItem(AI_KEY, v ? '1' : '0'); } catch (e) { /* kept for this visit only */ } }
@@ -878,11 +910,12 @@
     p.pct = 100; p.st = p.errs ? 'error' : p.recorded ? 'recorded' : 'done'; p.title = p.errs ? (p.err || '') : '';
     p.text = p.errs ? (p.err || 'Could not read it: see the Checks panel') : p.recorded ? 'Recorded, not read (add your key in Settings)' : (p.ok || 'Downloaded and populated'); paintProg(id);
   }
-  function progClear() { prog = {}; ran = false; finished = {}; loading = 0; deferred = false; searchedAll = false; checkTimers.forEach(clearTimeout); checkTimers = []; if (progT) { clearInterval(progT); progT = null; } document.querySelectorAll('[data-prog]').forEach(function (el) { el.hidden = true; }); }
+  function progClear() { prog = {}; unopened = {}; ran = false; finished = {}; loading = 0; deferred = false; searchedAll = false; checkTimers.forEach(clearTimeout); checkTimers = []; if (progT) { clearInterval(progT); progT = null; } document.querySelectorAll('[data-prog]').forEach(function (el) { el.hidden = true; }); }
 
   /* ---------- what a block says when it was checked and nothing is there, and the check that runs on EVERY block (Paul, 23 November) ---------- */
+  var unopened = {};                                                                                     // round 2.3: block id -> names of files that were found but could not be opened (this Load only, never saved)
   var ran = false, finished = {}, loading = 0, deferred = false, searchedAll = false, checkTimers = [], STAGGER = 110;         // ran: the page has looked through a folder or a document, or run its checks, in this visit; finished: the blocks whose search or check is over (a block says "nothing found" only then); loading: folder searches and document readings in progress
-  function runOpts() { return { ran: ran, done: finished }; }
+  function runOpts() { return { ran: ran, done: finished, unopened: unopened }; }
   function noteOf(id) { return ((last && last.notes) || {})[id] || null; }
   function busy(id) { var p = prog[id]; return !!p && (p.st === 'reading' || p.st === 'checking' || p.st === 'waiting' || p.st === 'searching'); }
   /* The search of the client's folder (round 2, 23 November): until a block's search has finished it says nothing about what it found. Every block shows a neutral bar, "Waiting to search the client folder", then
@@ -1415,6 +1448,7 @@
     if (res.overview && !res.overview.json && res.overview.pdf) notes.push({ cls: '', text: 'The last overview (' + res.overview.pdf.name + ') was found as a PDF only, so it was not compared.' });
     groups.forEach(function (g) { if (g.foreign && g.foreign.length) notes.push({ cls: '', text: 'Left out of ' + g.name + ' because their names are another insurer’s, not this policy’s: ' + g.foreign.join('; ') + '.' }); });
     if (res.docsPartial) notes.push({ cls: 'warn', text: 'The search of the client’s other folders stopped at its time limit, so some documents may be missing from this list.' });
+    folderNotes(res).forEach(function (t) { notes.push({ cls: 'warn', text: t }); });                    // round 2.3: a folder that could not be read is named here, before anything is ticked
     if (res.partial) notes.push({ cls: 'warn', text: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ': not (fully) read: ' + res.unfinished.join('; ') : '') + '. Load what is here and use the buttons on each block for the rest.' });
     if (tp.tied.length) notes.push({ cls: 'warn', text: 'Some files are as recent as each other, so none of them is ticked: ' + tp.tied.map(function (l) { return l.map(function (f) { return f.name; }).join(' and '); }).join('; ') + '.' });
     return new Promise(function (resolve) {
@@ -1512,7 +1546,7 @@
     if (state.newer) return;
     var FU = window.FF && FF.foldersUI;
     if (!FU || !FU.clientFiles) { $('#docIn').click(); return; }
-    beginSearch();                                                                                       // every block waits: none says "nothing found" before its search is over
+    unopened = {}; beginSearch();                                                                         // every block waits: none says "nothing found" before its search is over
     var w = null;
     /* The normal file window opens at once when a click is still fresh; after a long wait the browser would refuse it, so the message carries a button for the click that is needed. click false: never (the folder window just used the click). */
     function normal(why, click) {
@@ -1534,14 +1568,15 @@
       }).then(function (pp) {
         var picked = pp.picked, plan = pp.plan;
         if (!picked.length) { abandonSearch(); return; }
-        Promise.all(picked.map(function (f) {
-          return f.handle.getFile().then(function (file) {                                                  // the file carries where it was found and the block its policy folder says, so two files with one name are never mixed up
+        openPicked(picked, function (file, f) {                                                  // the file carries where it was found and the block its policy folder says, so two files with one name are never mixed up
             file.wrDir = (f.rel || []).join(' \\ '); if (f.group != null) { file.wrGroup = f.group; var g = (res.groups || [])[f.group]; if (g && g.block && f.role !== 'manual') { file.wrBlock = g.block; if (g.special === 'legacy') file.wrTarget = state.blocks.other.items.filter(function (i) { return i.key === 'legacy'; })[0] || null; } }
             return file;
-          });
-        })).then(function (fs) {
+        }).then(function (op) {
+          var fs = op.files, opened = op.failed.map(function (x) { return { msg: openFailNote(x.f, x.why), warn: true }; });
+          unopened = {}; op.failed.forEach(function (x) { var b = blockOfListed(x.f, res); if (b) (unopened[b] = unopened[b] || []).push(x.f.name); });          // the block that asked for it says "found, could not be opened", never "none found"
+          if (!fs.length) { lastLog = opened.concat(folderNotes(res).map(function (t) { return { msg: t, warn: true }; })); abandonSearch(); toast('None of the ' + op.failed.length + ' ticked ' + (op.failed.length === 1 ? 'file' : 'files') + ' could be opened. ' + opened[0].msg, 20000); return; }
           var dirs = {}; res.files.forEach(function (f) { if (f.group == null) dirs[String(f.name).toLowerCase()] = (f.rel || []).join(' \\ '); });
-          var notes = [];
+          var notes = opened.slice(); folderNotes(res).forEach(function (t) { notes.push({ msg: t, warn: true }); });
           if (plan) {
             plan.ffOnly.forEach(function (it) { notes.push({ msg: 'In the Fact Find, but no policy folder was found: ' + [it.who, it.product].filter(Boolean).join(' ') + '.', warn: true }); });
             plan.ffNotLive.forEach(function (x) { notes.push({ msg: 'The Fact Find lists ' + [x.item.who, x.item.product].filter(Boolean).join(' ') + ', but its policy folder (' + x.folder.name + ') is not live.', warn: true }); });
@@ -1552,7 +1587,7 @@
           if (res.docsPartial) notes.push({ msg: 'The search of the client’s other folders stopped at its time limit, so some documents may be missing.', warn: true });
           if (res.partial) notes.push({ msg: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ' (not fully read: ' + res.unfinished.join('; ') + ')' : '') + '.', warn: true });
           ingest(fs, { pool: res.files, counted: true, dirs: dirs, notes: notes });
-        }, function (e) { abandonSearch(); toast('Could not open a file: ' + (e && e.message), 8000); });
+        }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });
       }).catch(function (e) { abandonSearch(); toast('Something went wrong while listing the documents (' + ((e && e.message) || e) + ').', 8000); });
     }
     /* Chrome would not say yes to the connected folders (or the adviser would rather not wait): the client's own folder is chosen in the browser's folder window (only when the adviser presses the button), which is the permission,
@@ -1584,6 +1619,7 @@
       w = me;
       FU.clientFiles({ sname: state.header.sname, fname: state.header.fname }, { onStage: me.stage, onPerm: me.perm }).then(function (res) {
         if (me.stale()) return; me.end();
+        if (res.reason === 'stale') { searchTok++; abandonSearch(); toastLinks(reasonText(res) + ' Nothing was loaded.', [{ text: 'Reconnect my folders', fn: reconnect }, { text: 'Open the normal file window', fn: function () { $('#docIn').click(); } }], 60000); return; }          // round 2.3: said once, with the button, instead of failing
         if (res.reason) { normal(reasonText(res)); return; }
         showList(res);
       }).catch(function (e) { if (me.stale()) return; normal('Something went wrong while looking for the client’s folder (' + ((e && e.message) || e) + ').'); });
@@ -1619,9 +1655,10 @@
     });
   }
   /* The letters are read first (they make the counter offer and its terms), then the revised proposals (read like any quote, into the counter offer with the same number). pool: every file of the folder (a signed copy is only noticed). */
-  function ingestCounter(files, root, pool) {
+  function ingestCounter(files, root, pool, notes) {
     files = uniqueFiles([].slice.call(files)); unmatchedGuides = {};
     var bid = schema.blockOfQuote[root.kind], log = [], count = 0, warns = 0, same = 0; lastLog = log;
+    (notes || []).forEach(function (n) { log.push(n); if (n.warn) warns++; });                              // round 2.3: what could not be opened or read while the list was made
     var signed = {}; (pool || files).forEach(function (f) { if (D.counterRole(f.name).role === 'signed') signed[baseOf(f.name)] = f.name; });
     var opts = { root: root, quote: root, pool: pool || files, signedFor: function (n) { return signed[baseOf(n)] || null; } };
     beginSearch([bid], 'Waiting for the counter offer files');
@@ -1655,12 +1692,17 @@
     function counterGiveUp(why) { w.end(); searchTok++; toastLink((why ? why + ' ' : '') + 'Nothing was loaded.', 'Open the normal file window', normalWindow, 60000); }
     FU.counterFiles({ sname: state.header.sname, fname: state.header.fname }, { onStage: w.stage, onPerm: w.perm }).then(function (res) {
       if (w.stale()) return; w.end();
+      if (res.reason === 'stale') { searchTok++; toastLinks(reasonText(res) + ' Nothing was loaded.', [{ text: 'Reconnect my folders', fn: function () { FU.connect().then(function (r) { drawMeta(); if (OV.view) OV.view.forget(); if (r && r.chosen && r.chosen.length) addCounter(qpath); else toast('No folder was chosen again, so nothing was loaded.', 6000); }); } }, { text: 'Open the normal file window', fn: normalWindow }], 60000); return; }
       if (res.reason) { counterGiveUp(reasonText(res)); return; }
       $('#toast').hidden = true;
       if (!res.files.length) { toastLink('No counter offer files were found for this client (they are in a folder named Counter Offer Letter inside the policy folder).', 'Open the normal file window', normalWindow, 60000); return; }
       pickCounter(res, root).then(function (picked) {
         if (!picked.length) return;
-        Promise.all(picked.map(function (f) { return f.handle.getFile(); })).then(function (fs) { ingestCounter(fs, root, res.files); }, function (e) { toast('Could not open a file: ' + ((e && e.message) || e), 8000); });
+        openPicked(picked).then(function (op) {
+          var nts = op.failed.map(function (x) { return { msg: openFailNote(x.f, x.why), warn: true }; }).concat(folderNotes(res).map(function (t) { return { msg: t, warn: true }; }));
+          if (!op.files.length) { lastLog = nts; toast('None of the ' + op.failed.length + ' ticked counter offer ' + (op.failed.length === 1 ? 'file' : 'files') + ' could be opened. ' + nts[0].msg, 20000); return; }
+          ingestCounter(op.files, root, res.files, nts);
+        }).catch(function (e) { toast('Something went wrong while opening the counter offer files (' + ((e && e.message) || e) + ').', 8000); });
       });
     }).catch(function (e) { if (w.stale()) return; counterGiveUp('Could not look through the folders (' + ((e && e.message) || e) + ').'); });
   }

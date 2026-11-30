@@ -192,6 +192,11 @@
       if (pn === false) { if (!pLoaded) notAsked('proposed'); } else if (pn === true) { if (!pLoaded) { if (ran) say('proposed', 'Asked for: no proposal found', true); else notYet('proposed'); } } else if (!pAny) say('proposed', 'No proposed investments', true);
     }
     if (ff && !calc.pageShown(state, 'goals')) say('goals', 'No goal analysis requested', true);
+    var un = (opts && opts.unopened) || {};                                                                  // round 2.3: a file that was FOUND but could not be opened must not make its block say "none found"
+    Object.keys(un).forEach(function (id) {
+      var cur = n[id]; if (!un[id] || !un[id].length || !cur || cur.kind === 'na') return;                   // nothing to correct: the block holds something, or nobody asked for it
+      n[id] = { text: 'Found, but could not be opened: ' + un[id].join(', '), all: false, kind: 'part', unopened: true };
+    });
     var holds = function (it) { return ['company', 'product', 'policyNo', 'note'].some(function (k) { return String(it[k] == null ? '' : it[k]).trim() !== ''; }) || calc.isNum(it.premium); };            // an item the Fact Find only marked "not ours" holds nothing
     if (ff && calc.active((B.other || {}).items).length && !calc.active((B.other || {}).items).some(holds)) say('other', 'No medical aid, gap cover, will or short-term recorded', true);
     return n;
@@ -294,6 +299,7 @@
       var blk = state.blocks[b.id] || {}, list = ((blk.items || []).concat(blk.quotes || [])).filter(function (r) { return !r.removed; }), amber = !!(bad[b.id] || []).length;
       if (b.id === 'shortfall') { var sfq = calc.shortfall(state); d[b.id] = sfq.has && hasFigures(sfq.quote) ? (amber ? 'amber' : 'green') : 'grey'; return; }          // green only when the FNA has figures, so the result has been worked out
       if (b.id === 'shortfallQuote' && !list.length && !calc.hasGroupRisk(state)) { d[b.id] = 'na'; return; }
+      if (!list.length && notes[b.id] && notes[b.id].unopened) { d[b.id] = 'amber'; return; }                         // round 2.3: found, but the file could not be opened: to look at, not red
       if (b.need && !list.length && notes[b.id] && notes[b.id].kind === 'na') { d[b.id] = 'na'; return; }                  // round 2.2: a quote block nobody asked for is dashed (not needed), never grey and never red
       if (notes[b.id] && notes[b.id].all) { d[b.id] = 'red'; return; }                        // checked, and nothing is there
       if (b.id === 'group' && !list.length) { d[b.id] = notes.group && notes.group.text === 'No group benefits' ? 'green' : 'grey'; return; }          // no group benefits but personal investments: nothing here to wait for
@@ -316,6 +322,7 @@
     if (dot === 'red') return 'Checked, nothing there: ' + ((note && note.text) || 'nothing was found for this block') + '.';
     if (dot === 'na') return 'Not needed: a shortfall quote is only needed when the client has group risk, and there is none.';
     if (dot === 'green') return 'Checked: every row here has been checked and nothing is flagged.';
+    if (dot === 'amber' && note && note.unopened) return 'To check: ' + note.text + '.';
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
