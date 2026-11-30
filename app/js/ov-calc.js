@@ -473,29 +473,32 @@
     if (id === 'goals') return active(B.goals && B.goals.items).some(function (g) { return g.requested === true || ['currentValuePm', 'futureValuePm', 'aci', 'premium'].some(function (k) { return isNum(g[k]); }); });
     return true;
   }
-  /* Round 2.2 (Paul, 25 November 18:48): is a quote block NEEDED? The adviser's own tick wins (blocks.<id>.needed, true or false, written only when he ticks or unticks); else what the Fact Find asked for (factFind.facts.asked.blocks, written when the Fact Find is read);
-     else nothing is known (no Fact Find read yet): on is null and Load looks for everything, as before. */
+  /* Round 2.4 (Paul, 30 November 12:47): the "needed" tick boxes are GONE, so "needed" is DERIVED and never stored. A quote block is needed when the Fact Find asks for it (factFind.facts.asked.blocks, written when the Fact Find is read)
+     OR it holds a quote: one the adviser added with + Add quote, or one that Load found without being asked and that he chose with Add it (shown as "Added"). Where the Fact Find asked for nothing (its request boxes are blank, or no Fact Find has
+     been read: asked.blocks is missing or holds no true) nothing is known: on is null and Load looks for every quote, as before 2.2. */
+  function holds(state, id) { return id === 'proposed' ? proposalsLoaded(state).length : quotes(state, id).length; }
+  function askedBlocks(state) { var ab = asked(state).blocks; return ab && typeof ab === 'object' && Object.keys(ab).some(function (k) { return ab[k] === true; }) ? ab : null; }
   function needed(state, id) {
-    var B = state && state.blocks, o = B && B[id] && B[id].needed;
-    if (o === true || o === false) return { on: o, by: 'person' };
-    var ab = asked(state).blocks;
-    if (ab && typeof ab === 'object') return { on: ab[id] === true, by: 'factfind' };
+    var ab = askedBlocks(state);
+    if (ab && ab[id] === true) return { on: true, by: 'factfind' };
+    if (ab) return holds(state, id) ? { on: true, by: 'added' } : { on: false, by: 'factfind' };
     return { on: null, by: 'none' };
   }
-  /* The checklist: for each block with a tick box its state (outstanding: asked for and nothing loaded; loaded; extra: loaded but not asked for; notasked; unknown: no Fact Find read and nothing loaded), its quote count and its words. */
   /* A proposed investment counts as LOADED only when a document or the adviser filled it: the Fact Find's own skeleton row (st ff) is only the request. */
   function proposalsLoaded(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { return it.st !== 'ff' && it.st !== 'empty'; }); }
+  /* The checklist: for each quote line of the menu its state (outstanding: asked for and nothing loaded; loaded: asked for and loaded; added: not asked for but a quote was added or loaded; notasked; unknown: no request known and nothing loaded), its quote count and its words. */
   function checklist(state) {
-    var rows = {}, askedN = 0, loadedN = 0, outN = 0;
+    var rows = {}, askedN = 0, loadedN = 0, outN = 0, addedN = 0, known = !!askedBlocks(state);
     schema.NEED_BLOCKS.forEach(function (id) {
-      var nd = needed(state, id), n = id === 'proposed' ? proposalsLoaded(state).length : quotes(state, id).length, st, text;
+      var nd = needed(state, id), n = holds(state, id), st, text;
       if (id === 'shortfallQuote' && !n && !hasGroupRisk(state)) { rows[id] = { id: id, on: nd.on, by: nd.by, n: 0, state: 'nogroup', text: '' }; return; }          // no group risk: the menu says "Not needed: no group risk" itself, and the line is neither asked for nor outstanding
-      if (nd.on === true) { askedN++; if (n) { loadedN++; st = 'loaded'; text = 'Asked for \u00b7 loaded (' + n + ')'; } else { outN++; st = 'outstanding'; text = 'Asked for \u00b7 outstanding'; } }
-      else if (nd.on === false) { if (n) { st = 'extra'; text = 'Loaded (' + n + ') \u00b7 not asked for'; } else { st = 'notasked'; text = 'Not asked for'; } }
+      if (nd.by === 'factfind' && nd.on) { askedN++; if (n) { loadedN++; st = 'loaded'; text = 'Asked for \u00b7 loaded (' + n + ')'; } else { outN++; st = 'outstanding'; text = 'Asked for \u00b7 outstanding'; } }
+      else if (nd.by === 'added') { addedN++; st = 'added'; text = 'Added \u00b7 loaded (' + n + ')'; }
+      else if (nd.on === false) { st = 'notasked'; text = 'Not asked for'; }
       else if (n) { st = 'loaded'; text = 'Loaded (' + n + ')'; } else { st = 'unknown'; text = ''; }
       rows[id] = { id: id, on: nd.on, by: nd.by, n: n, state: st, text: text };
     });
-    return { rows: rows, asked: askedN, loaded: loadedN, outstanding: outN, known: schema.NEED_BLOCKS.some(function (id) { return rows[id].on !== null; }) };
+    return { rows: rows, asked: askedN, loaded: loadedN, outstanding: outN, added: addedN, known: known };
   }
   var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
   function pageWhy(id) { return PAGE_WHY[id] || ''; }

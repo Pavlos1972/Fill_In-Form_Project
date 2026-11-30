@@ -79,7 +79,7 @@ srv.listen(0, async () => {
 
   /* ---- 1. Fill from the Fact Find alone: the document blocks say nothing about the folder ---- */
   await p.evaluate(t => OV.app.fillFactFindText(t, 'ff.json'), JSON.stringify(FFJ));
-  await p.evaluate(() => { ['fna', 'reduced'].forEach(id => OV.store.setNeeded(OV.app.state, id, true)); OV.app.setState(OV.app.state); });          // round 2.2: only a quote that is needed can be outstanding (red once the folder was searched)
+  await p.evaluate(() => { OV.app.state.factFind.facts.asked.blocks = { fna: true, reduced: true }; OV.app.setState(OV.app.state); });          // round 2.4: only a quote the Fact Find asks for can be outstanding (red once the folder was searched): it asks for the FNA and the reduced quotes here
   await p.evaluate(() => OV.app.checkPass());
   ok(await dot('fna') === 'grey' && /outstanding/.test(await note('fna')) && !/none found|No FNA/.test(await note('fna')) && await dot('reduced') === 'grey' && /outstanding/.test(await note('reduced')), '1. after Fill from Fact Find alone, the FNA and the reduced quotes (needed) are waiting: they do not say "none found", the folder was not searched');
   ok(await dot('group') === 'red' && /No group benefits/.test(await note('group')), '1. group benefits (a statement about the Fact Find) is checked: red');

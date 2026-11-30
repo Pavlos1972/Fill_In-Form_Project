@@ -144,11 +144,6 @@
     return q;
   }
   function setUw(state, path, value) { var q = quoteAt(state, path); if (!q || q.counterOf || (value !== null && !schema.uwLabel[value])) return null; q.uw = value; return q; }
-  /* Round 2.2: the adviser ticks or unticks "needed" on a quote line of the menu: his choice is kept (blocks.<id>.needed) and wins over the Fact Find from then on. */
-  function setNeeded(state, id, on) {
-    if (!schema.blocksById[id] || !schema.blocksById[id].need || !state.blocks || !state.blocks[id]) return null;
-    state.blocks[id].needed = !!on; return state.blocks[id].needed;
-  }
   function setSecond(state, path, yes) { var q = quoteAt(state, path); if (!q) return null; q.second = !!yes; return q; }
   function termList(q, kind) { if (!q.terms || typeof q.terms !== 'object') q.terms = { loadings: [], exclusions: [] }; if (!Array.isArray(q.terms[kind])) q.terms[kind] = []; return q.terms[kind]; }
   function addTerm(state, path, kind) {
@@ -492,7 +487,7 @@
       if (s.blocks[b].quotes) s.blocks[b].quotes = (src.quotes || []).map(function (q) { q = normRow(q); q.kind = q.kind || schema.QUOTE_KINDS.filter(function (k) { return schema.blockOfQuote[k] === b; })[0]; calc.settleQuote(q); q.lines = q.lines || []; return q; });
       else if (b === 'other') { (src.items || []).forEach(function (it) { it = normRow(it); var k = it.key; s.blocks.other.items = s.blocks.other.items.filter(function (x) { return x.key !== k; }); s.blocks.other.items.push(it); }); }
       else s.blocks[b].items = (src.items || []).map(normRow);
-      if (schema.blocksById[b] && schema.blocksById[b].need && (src.needed === true || src.needed === false)) s.blocks[b].needed = src.needed;          // round 2.2: the adviser's own "needed" tick is kept when a file opens
+      /* round 2.4: a file saved by 2.2 or 2.3 may hold blocks.<id>.needed (the adviser's tick box). The tick boxes are gone and "needed" is derived, so the key is simply not read, and the next Save leaves it out. */
     });
     var order = schema.OTHER_KEYS.map(function (k) { return k.key; }); s.blocks.other.items.sort(function (a, b) { return order.indexOf(a.key) - order.indexOf(b.key); });
     s.dups = dedupeQuotes(s);                                                                                  // not saved: how many extra copies of a quote were dropped on opening (the screen says so)
@@ -577,7 +572,7 @@
     return out;
   }
 
-  return { setNeeded: setNeeded, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

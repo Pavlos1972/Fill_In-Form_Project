@@ -89,7 +89,7 @@ srv.listen(0, async () => {
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); await wireOn(p); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-test-key', model: 'claude-test' }));
-  await p.evaluate(ff => { const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); ['svFna', 'svIncrease', 'svReduction', 'fna', 'comparative'].forEach(id => OV.store.setNeeded(s, id, true)); OV.app.setState(s); OV.app.openAll(); window.__tracking = true; window.__writes = 0; }, FFJ);
+  await p.evaluate(ff => { const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); delete s.factFind.facts.asked.blocks; OV.app.setState(s); OV.app.openAll(); window.__tracking = true; window.__writes = 0; }, FFJ);
   const waitDone = pg => pg.waitForFunction(() => !document.querySelector('#nav .prog:not([hidden]).reading, #nav .prog:not([hidden]).searching, #nav .prog:not([hidden]).waiting, #nav .prog:not([hidden]).checking'), null, { timeout: 60000 });
 
   /* ---- 1. Load from client folder: the pick list ---- */
@@ -133,7 +133,7 @@ srv.listen(0, async () => {
   ok((await pager('shortfall'))[1] === 'Next: Servicing FNA quote \u203a' && (await pager('svFna'))[1] === 'Next: Straight increase \u203a' && (await pager('svIncrease'))[1] === 'Next: Straight reduction \u203a' && (await pager('svReduction'))[1] === 'Next: FNA quote \u203a', '3. Next passes the two empty servicing pages by (Servicing shortfall, Servicing reduced) and goes on through the three that hold a quote');
   ok((await pager('fna'))[0] === '\u2039 Back: Straight reduction' && (await pager('svFna'))[0] === '\u2039 Back: Shortfall (needs calculation)', '3. and Back does the same');
   const nt = await p.evaluate(() => ({ s: document.querySelector('[data-state=svShortfall]').textContent, r: document.querySelector('[data-state=svReduced]').textContent, inc: (document.querySelector('[data-block=svIncrease] .cnt') || {}).textContent, dec: (document.querySelector('[data-block=svReduction] .cnt') || {}).textContent, none: !document.querySelector('[data-block=svShortfall] .cnt') }));
-  ok(nt.s === 'Not asked for' && nt.r === 'Not asked for' && nt.inc === '1' && nt.dec === '3' && nt.none, '3. an empty servicing block nobody asked for says Not asked for (never red; round 2.2) and a block with quotes shows how many: ' + JSON.stringify(nt));
+  ok(nt.s === '' && nt.r === '' && nt.inc === '1' && nt.dec === '3' && nt.none, '3. an empty servicing block says nothing red (round 2.4: the Fact Find asks for nothing here, so nothing is known) and a block with quotes shows how many: ' + JSON.stringify(nt));
   await p.screenshot({ path: out + '/r20-menu.png', clip: { x: 0, y: 0, width: 330, height: 1100 } });
 
   /* ---- 4. the servicing card ---- */

@@ -684,34 +684,17 @@
     return draw ? draw() : quotesBlock(b);
   }
 
-  /* ---------- the "needed" checklist (round 2.2, Paul 25 November 18:48) ---------- */
-  /* A small tick box on every quote line of the menu (also a real check box at the top of the block's own page): pre-ticked from what the Fact Find asks for, the adviser's own tick wins. The line then reads asked for / loaded / outstanding. */
-  function needSpanHTML(b) {
-    if (!b.need) return '';
-    var nd = calc.needed(state, b.id), tip = nd.on === true ? 'Needed: ticked' + (nd.by === 'person' ? ' by you' : ' because the Fact Find asks for it') + '. Click to untick.' : nd.on === false ? 'Not needed' + (nd.by === 'person' ? ': unticked by you' : ': the Fact Find does not ask for it') + '. Click to tick: Load from client folder will look for it.' : 'No Fact Find has been read yet, so every quote is looked for. Click to tick.';
-    return '<i class="need ' + (nd.on === true ? 'on' : nd.on === false ? 'off' : 'unk') + '" role="checkbox" aria-checked="' + (nd.on === true) + '" data-need="' + b.id + '" title="' + esc(tip) + '"></i>';
-  }
+  /* ---------- the checklist of the quote lines (round 2.2, Paul 25 November 18:48; round 2.4: no tick boxes any more, what is needed is derived) ---------- */
+  /* Each quote line of the menu reads asked for / loaded / outstanding, added, or a faint "Not asked for"; one summary line says how many. */
   function stateHTML(id) { var bd = schema.blocksById[id]; if (!bd || !bd.need) return ''; var r = calc.checklist(state).rows[id]; return '<small class="navstate ' + r.state + '" data-state="' + id + '"' + (r.text ? '' : ' hidden') + '>' + esc(r.text) + '</small>'; }
-  function sumText() { var c = calc.checklist(state); return c.known ? 'Quotes: asked for ' + c.asked + ' \u00b7 loaded ' + c.loaded + ' \u00b7 outstanding ' + c.outstanding : ''; }
+  function sumText() { var c = calc.checklist(state); return c.known ? 'Quotes: asked for ' + c.asked + ' \u00b7 loaded ' + c.loaded + ' \u00b7 outstanding ' + c.outstanding + (c.added ? ' \u00b7 added ' + c.added : '') : ''; }
   function sumHTML() { var t = sumText(); return '<div class="navsum' + (t ? '' : ' none') + '" data-navsum' + (t ? '' : ' hidden') + '>' + esc(t) + '</div>'; }
-  function needBoxHTML(id) {
-    var bd = schema.blocksById[id]; if (!bd || !bd.need) return '';
-    var nd = calc.needed(state, id), r = calc.checklist(state).rows[id], why = nd.by === 'person' ? 'your choice' : nd.by === 'factfind' ? (nd.on ? 'the Fact Find asks for it' : 'the Fact Find does not ask for it') : 'no Fact Find has been read yet, so every quote is looked for';
-    return '<div class="needbox"><label><input type="checkbox" data-needblock="' + id + '"' + (nd.on === true ? ' checked' : '') + '> Needed</label> <small>' + esc(why) + (r.text ? ' \u00b7 ' + esc(r.text) : '') + '</small></div>';
-  }
-  /* The adviser ticks or unticks a line: his choice is kept in the file and wins over the Fact Find from then on. */
-  function toggleNeed(id, on) {
-    if (state.newer) return;
-    var now = calc.needed(state, id).on; if (on === undefined) on = now !== true;
-    if (store.setNeeded(state, id, on) === null) return;
-    dirty = true; onDisk = false; last = check.run(state, runOpts()); paintDots(); touch(); if (cur === id) drawMain(false);
-  }
 
   /* ---------- the screen ---------- */
   function drawNav() {
     var h = '<button type="button" data-block="' + CLIENT + '"' + (cur === CLIENT ? ' aria-current="true"' : '') + '><span>Client details</span></button>';
     h += schema.GROUPS.map(function (g) {                                                                  // round 2.0 (Paul, 25 November): the menu is under four headings
-      return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.quotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.quotes(state, b.id).length + '</small>' : '') + needSpanHTML(b) + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
+      return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.quotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.quotes(state, b.id).length + '</small>' : '') + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
     }).join('');
     var nc = counterRows().length; if (nc) h += '<button type="button" data-block="' + COUNTERS + '"' + (cur === COUNTERS ? ' aria-current="true"' : '') + ' title="Every counter offer of this client"><span><i class="dot ' + (counterRows().some(function (r) { return calc.termsToCheck(r.c) > 0 || !calc.activeLines(r.c).length || r.c.st !== 'confirmed'; }) ? 'amber' : 'green') + '"></i>Counter offers <small>&nbsp;(' + nc + ')</small></span></button>';
     h += '<div class="legend" id="legend"><div class="sep">The dots</div>' + check.LEGEND.map(function (l) { return '<div><i class="dot ' + l[0] + '"></i>' + (l[0] === 'na' ? 'Dashed: not needed (for example, no shortfall quote without group risk)' : { grey: 'Grey: nothing yet', amber: 'Amber: to check', green: 'Green: checked', red: 'Red: checked, nothing there' }[l[0]]) + '</div>'; }).join('') + '</div>';
@@ -728,7 +711,7 @@
   function drawMain(toTop) {
     var keepTop = $('#main').scrollTop, keepY = window.scrollY, title = pageName(cur);
     $('#main').innerHTML = (state.newer ? '<p class="bad-note">This file was made by a newer version of the Overview, so it is open read-only: nothing can be changed or saved here.</p>' : '') +
-      '<header><h2>' + esc(title) + '</h2></header>' + needBoxHTML(cur) + blockHTML(cur) + pagerHTML();
+      '<header><h2>' + esc(title) + '</h2></header>' + blockHTML(cur) + pagerHTML();
     paintStatuses(); fitTables(); paintView();
     if (toTop) $('#main').scrollTop = 0; else { $('#main').scrollTop = keepTop; window.scrollTo(0, keepY); }
   }
@@ -945,9 +928,8 @@
       if (d) d.className = 'dot ' + (last.dots[b.id] || 'grey');
       if (btn) btn.title = check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, noteOf(b.id));
       if (el) { el.hidden = !n; el.className = 'navnote' + (n ? ' ' + n.kind : ''); el.textContent = n ? n.text : ''; }
-      if (b.need) {                                                                                       // round 2.2: the tick box and the checklist line follow what the adviser or the Fact Find says
-        var nd = calc.needed(state, b.id), ck = document.querySelector('[data-need="' + b.id + '"]'), st = document.querySelector('[data-state="' + b.id + '"]'), r = calc.checklist(state).rows[b.id];
-        if (ck) { ck.className = 'need ' + (nd.on === true ? 'on' : nd.on === false ? 'off' : 'unk'); ck.setAttribute('aria-checked', String(nd.on === true)); }
+      if (b.need) {                                                                                       // round 2.4: the checklist line follows what the Fact Find asked for and what is loaded
+        var st = document.querySelector('[data-state="' + b.id + '"]'), r = calc.checklist(state).rows[b.id];
         if (st) { st.hidden = !r.text; st.className = 'navstate ' + r.state; st.textContent = r.text; }
       }
     });
@@ -1027,7 +1009,6 @@
       if (data && !cr.loadings && !cr.exclusions) { res.msg += ' The letter shows no loading or exclusion.'; res.warn = true; }
     } else if (D.QUOTE_OF[block]) {
       var r = D.applyQuote(state, block, data || { number: cls.number, date: cls.date }, name, { replaces: o.replaces, nameOnly: !data, counterOf: o.counterOf, onPolicy: schema.blocksById[block] && schema.blocksById[block].servicing ? policyOfFile(file, o) : null, bare: !o.block && !!cls.bare && block === cls.block });
-      if (r.quote && schema.blockOfQuote[r.quote.kind] && calc.needed(state, schema.blockOfQuote[r.quote.kind]).on === false) store.setNeeded(state, schema.blockOfQuote[r.quote.kind], true);          // round 2.2: loading a quote into a block ticks its "needed" box (the adviser ticked the file); a bare servicing quote ticks the block its premium put it in
       if (r.quote && schema.blocksById[block] && schema.blocksById[block].servicing) lower = (D.BLOCK_LABEL[schema.blockOfQuote[r.quote.kind]] || lower).toLowerCase();
       if (o.replaces) { var oq = store.findQuote(state, o.replaces), ol = state.blocks[block].quotes; if (oq && ol.indexOf(oq) >= 0) markRemoved('blocks.' + block + '.quotes.' + ol.indexOf(oq)); }          // the quote that was replaced can be brought back for a few seconds
       res.msg = name + ': ' + (data ? 'read into a new ' + lower + '.' : 'a new ' + lower + ' was started from the number and date in the file name; type the figures from the document.');
@@ -1052,7 +1033,7 @@
       } else res.msg = name + ': recorded. Its table is filled in when reading is on.';
     } else if (block === 'proposed') {
       if (!data) res.msg = name + ': recorded. Use “type in by hand” and type it from the document (or switch reading on in Settings).';
-      else { var pr = D.applyProposed(state, data, name); openSet[pr.item.id] = true; if (calc.needed(state, 'proposed').on === false) store.setNeeded(state, 'proposed', true); res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
+      else { var pr = D.applyProposed(state, data, name); openSet[pr.item.id] = true; res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
     } else if (block === 'goals') {
       if (!data) res.msg = name + ': recorded. Type the figures from the report (or switch reading on in Settings).';
       else { var gl = D.applyGoal(state, data, name); openSet[gl.item.id] = true; res.msg = name + ': the ' + (gl.item.kind === 'rgar' ? 'RGAR' : 'EGAR') + ' is filled in; amber until it is checked.' + (gl.wasRequested ? '' : ' The Fact Find said it was not requested: it is now marked requested.'); if (!gl.wasRequested) res.warn = true; }
@@ -1403,9 +1384,10 @@
   }
   function pickList(res, plan) {
     var F = window.FF && FF.folders, groups = res.groups || [], tp = tickPlan(res, plan), tick = tp.tick, prior = res.priorRead, rowOf = function (i) { return plan && plan.live ? plan.live[i] : null; };
-    var fileRow = function (f, i, label, cls, warn) {
+    var fileRow = function (f, i, label, cls, warn, add) {
       var shown = f.group != null ? (f.rel || []).slice(1).concat([f.name]).join(' \\ ') : (f.rel || []).concat([f.name]).join(' \\ ');
-      return '<label' + (cls ? ' class="' + cls + '"' : '') + '><input type="checkbox" data-i="' + i + '"' + (tick[i] ? ' checked' : '') + '><span>' + esc(shown) + (label ? ' <i>(' + esc(label) + ')</i>' : '') + (warn ? ' <em class="pkw">' + esc(warn) + '</em>' : '') + '</span></label>';
+      return '<label' + (cls || add ? ' class="' + ((cls || '') + (add ? ' pkadd' : '')).trim() + '"' : '') + '><input type="checkbox" data-i="' + i + '"' + (tick[i] ? ' checked' : '') + '><span>' + esc(shown) + (label ? ' <i>(' + esc(label) + ')</i>' : '') + (warn ? ' <em class="pkw">' + esc(warn) + '</em>' : '') + '</span>' +
+        (add ? '<button type="button" class="btn ghost small addit" data-add aria-pressed="false">Add it</button>' : '') + '</label>';          // round 2.4: a quote that was found but not asked for is added with a button, then it says Added
     };
     var html = '', idx = function (f) { return res.files.indexOf(f); };
     groups.forEach(function (g, gi) {
@@ -1434,11 +1416,11 @@
     var restNot = rest.filter(function (x) { return tp.notAsked && tp.notAsked.has(x.f); }), restAsked = rest.filter(function (x) { return !(tp.notAsked && tp.notAsked.has(x.f)); });          // round 2.2
     var rowOf2 = function (x) {
       var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ '));
-      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; not asked for (' + schema.blocksById[tp.notAsked.get(x.f)].title + ' is not ticked as needed): tick this one to load it and the block becomes needed' : ''), '', '');
+      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; found, not asked for (the Fact Find does not ask for ' + schema.blocksById[tp.notAsked.get(x.f)].title.toLowerCase() + '): click Add it to load it with the others' : ''), '', '', !!(tp.notAsked && tp.notAsked.has(x.f)));
     };
     restAsked.forEach(rowOf2);
     var anyAsked = restAsked.some(function (x) { var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ ')); return c && schema.blocksById[c.block] && schema.blocksById[c.block].need; });
-    if (restNot.length) { html += '<details class="pknot"' + (anyAsked ? '' : ' open') + '><summary>Found but not asked for (' + restNot.length + ')</summary>' + (anyAsked ? '' : '<p class="sub">No quote line is ticked as needed (the Fact Find asks for none), so every quote found is listed here, unticked: tick the ones you want to load.</p>'); restNot.forEach(rowOf2); html += '</details>'; }          // round 2.2: listed once, collapsed, unticked: nothing is silently missed
+    if (restNot.length) { html += '<details class="pknot"' + (anyAsked ? '' : ' open') + '><summary>Found, not asked for (' + restNot.length + ')</summary>' + (anyAsked ? '' : '<p class="sub">Nothing the Fact Find asks for was found in the folder. These quotes were found, but not asked for: click Add it on the ones you want.</p>'); restNot.forEach(rowOf2); html += '</details>'; }          // round 2.4: listed once, unticked, each with an Add it button: nothing is silently missed
     var notes = [];
     if (plan && plan.ffOnly && plan.ffOnly.length) notes.push({ cls: 'warn', text: 'In the Fact Find, but no policy folder was found for: ' + plan.ffOnly.map(function (it) { return [it.who, it.product].filter(Boolean).join(' '); }).join('; ') + '.' });
     if (plan && plan.ffNotLive && plan.ffNotLive.length) notes.push({ cls: 'warn', text: 'The Fact Find lists ' + plan.ffNotLive.map(function (x) { return [x.item.who, x.item.product].filter(Boolean).join(' ') + ' (its folder “' + x.folder.name + '” is not live)'; }).join('; ') + '.' });
@@ -1457,6 +1439,8 @@
       document.body.appendChild(dlg);
       function end(v) { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); }
       dlg.addEventListener('click', function (e) {
+        var ad = e.target.closest('[data-add]');
+        if (ad) { e.preventDefault(); var cb = ad.closest('label').querySelector('input[type=checkbox]'); cb.checked = !cb.checked; ad.textContent = cb.checked ? 'Added' : 'Add it'; ad.classList.toggle('on', cb.checked); ad.setAttribute('aria-pressed', String(cb.checked)); return; }          // round 2.4: Add it ticks the file, Added shows it will be loaded
         if (e.target.closest('[data-yes]')) end([].filter.call(dlg.querySelectorAll('input[type=checkbox]'), function (c) { return c.checked; }).map(function (c) { return res.files[+c.getAttribute('data-i')]; }));
         if (e.target.closest('[data-no]')) end([]);
       });
@@ -1776,7 +1760,6 @@
   function refreshChromeSoft() { clearTimeout(softT); softT = setTimeout(refreshChrome, 250); }
   $('#main').addEventListener('change', function (e) {
     var el = e.target;
-    var nbk = el.getAttribute && el.getAttribute('data-needblock'); if (nbk) { toggleNeed(nbk, el.checked); return; }          // round 2.2: the check box at the top of a quote block
     var svt = el.getAttribute && el.getAttribute('data-svtype');
     if (svt) { if (state.newer) return; var mq = store.setServicingType(state, svt, el.value); if (mq) { cur = schema.blockOfQuote[mq.kind]; openSet[mq.id] = true; check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); toast('Moved to ' + schema.blocksById[cur].title + '.', 3000); } return; }          // round 2.0: the type of servicing decides the block (a bare Serv quote's direction is the adviser's to correct)
     var svp = el.getAttribute && el.getAttribute('data-svpol');
@@ -1831,7 +1814,7 @@
     }
     if (t.hasAttribute('data-undo')) { var up = t.getAttribute('data-undo'); store.setRemoved(state, up, false); delete recent[up]; touch(); drawMain(); }
   });
-  $('#nav').addEventListener('click', function (e) { var nk = e.target.closest('[data-need]'); if (nk) { e.stopPropagation(); e.preventDefault(); toggleNeed(nk.getAttribute('data-need')); return; } var b = e.target.closest('[data-block]'); if (b) { cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('toggle', function (e) { if (e.target && e.target.matches && e.target.matches('details')) { if (e.target.matches('.chkall')) checksOpen = e.target.open; else if (e.target.matches('details.allchecks')) checksInner = e.target.open; } }, true);
   $('#btnAgree').addEventListener('click', function () { var n = store.acceptAll(state); touch(); redraw(); toast(n + (n === 1 ? ' row' : ' rows') + ' marked as checked.'); });

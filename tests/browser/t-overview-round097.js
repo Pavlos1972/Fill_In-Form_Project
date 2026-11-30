@@ -75,7 +75,7 @@ srv.listen(0, async () => {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); await wireOn(p); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(({ ff, perm, limits }) => {
       Object.assign(FF.foldersUI.timeouts, limits || {}); window.__perm = perm || {};
-      const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); OV.schema.NEED_BLOCKS.forEach(id => OV.store.setNeeded(s, id, true));
+      const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json');
       OV.app.setState(s); OV.app.openAll(); OV.app.go('policies');
     }, { ff: FFJ, perm, limits });
     await p.waitForTimeout(500);

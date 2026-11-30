@@ -139,7 +139,7 @@ test('mergeClientLists carries the folders that could not be read, each once', (
 
 /* ---------- 4. a file that was found but not opened never makes its block say "none found" ---------- */
 test('a block whose only file could not be opened says "found, could not be opened" in amber, never red "none found"', () => {
-  const s = store.blank(); store.setNeeded(s, 'svIncrease', true);
+  const s = store.blank(); s.factFind = { facts: { asked: { blocks: { svIncrease: true } } } };           // round 2.4: asked for (a Fact Find that asks for this line), nothing loaded
   const base = check.emptyNotes(s, { ran: true, done: { svIncrease: true } });
   assert.strictEqual(base.svIncrease.all, true, 'without the unopened list it is red, as before');
   const n = check.emptyNotes(s, { ran: true, done: { svIncrease: true }, unopened: { svIncrease: ['BR Serv Increase - 100200305.pdf'] } });
@@ -148,12 +148,15 @@ test('a block whose only file could not be opened says "found, could not be open
   assert.strictEqual(check.dots(s, [], n).svIncrease, 'amber', 'the dot is amber (to look at), not red');
   assert.ok(/To check: Found, but could not be opened/.test(check.dotText(s, 'svIncrease', 'amber', [], n.svIncrease)));
 });
-test('a block nobody asked for, or one that holds something, is left alone by the unopened list', () => {
-  const s = store.blank(); store.setNeeded(s, 'svIncrease', false);
+test('a quote the adviser ADDED (a block nobody asked for) that could not be opened still says so; a block that holds something or whose search has not finished is left alone', () => {
+  const s = store.blank(); s.factFind = { facts: { asked: { blocks: { fna: true } } } };                  // the Fact Find asks for the FNA only
+  assert.strictEqual(check.emptyNotes(s, { ran: true, done: { svIncrease: true } }).svIncrease.kind, 'na', 'a straight increase nobody asked for stays dashed');
   const n = check.emptyNotes(s, { ran: true, done: { svIncrease: true }, unopened: { svIncrease: ['x.pdf'] } });
-  assert.strictEqual(n.svIncrease.kind, 'na', 'Not asked for stays dashed');
-  const t = store.blank(); store.setNeeded(t, 'fna', true);
+  assert.strictEqual(n.svIncrease.kind, 'part'); assert.strictEqual(n.svIncrease.unopened, true); assert.ok(/Found, but could not be opened: x\.pdf/.test(n.svIncrease.text), 'it was ticked with Add it: the file is named, the block is not "not asked for"');
+  assert.strictEqual(check.dots(s, [], n).svIncrease, 'amber');
+  const t = store.blank(); t.factFind = { facts: { asked: { blocks: { fna: true } } } };
   assert.ok(!check.emptyNotes(t, { done: {}, unopened: { fna: ['y.pdf'] } }).fna, 'a block whose search has not finished says nothing yet');
+  const q = store.addQuote(t, 'fna'); q.number = '100880099'; assert.ok(!check.emptyNotes(t, { ran: true, done: { fna: true }, unopened: { fna: ['y.pdf'] } }).fna, 'a block that holds a quote is left alone');
 });
 
 /* ---------- 5. the wiring: no single step opens every file at once any more ---------- */

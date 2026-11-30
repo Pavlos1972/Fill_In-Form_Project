@@ -158,7 +158,7 @@
     var n = {}, ff = state.factFind && state.factFind.facts, ran = !!(opts && opts.ran), B = state.blocks || {}, asked = (ff && ff.asked) || {};
     var done = opts && opts.done, say = function (id, text, all, kind) { if (done && !done[id]) return; n[id] = { text: text, all: !!all, kind: kind || (all ? 'red' : 'part') }; };
     if (ff && !calc.policies(state).length) say('policies', 'No current policies', true);
-    /* Round 2.2 (Paul, 25 November 18:48): a quote block that is not NEEDED (calc.needed: the adviser's tick, else what the Fact Find asked for) says "Not asked for" and is never red; a needed one that is still empty is outstanding (red once the folder was searched and nothing was found);
+    /* Round 2.2 (Paul, 25 November 18:48): a quote block that is not NEEDED (calc.needed, round 2.4: what the Fact Find asked for, or a block that holds a quote; derived, never ticked) says "Not asked for" and is never red; a needed one that is still empty is outstanding (red once the folder was searched and nothing was found);
        when nothing is known (no Fact Find read yet: needed.on is null) the earlier messages stand. */
     var nd = function (id) { return calc.needed(state, id).on; }, notAsked = function (id) { say(id, 'Not asked for', false, 'na'); }, notYet = function (id) { say(id, 'Asked for: not loaded yet', false, 'part'); };
     if (!calc.quotes(state, 'fna').length) { if (nd('fna') === false) notAsked('fna'); else if (ran) say('fna', 'No FNA quote found', true); else if (nd('fna') === true) notYet('fna'); }
@@ -194,7 +194,7 @@
     if (ff && !calc.pageShown(state, 'goals')) say('goals', 'No goal analysis requested', true);
     var un = (opts && opts.unopened) || {};                                                                  // round 2.3: a file that was FOUND but could not be opened must not make its block say "none found"
     Object.keys(un).forEach(function (id) {
-      var cur = n[id]; if (!un[id] || !un[id].length || !cur || cur.kind === 'na') return;                   // nothing to correct: the block holds something, or nobody asked for it
+      var cur = n[id]; if (!un[id] || !un[id].length || !cur) return;                                          // nothing to correct: the block holds something (round 2.4: a file in the list was ticked, so a block nobody asked for was ADDED by the adviser and still says it could not be opened)
       n[id] = { text: 'Found, but could not be opened: ' + un[id].join(', '), all: false, kind: 'part', unopened: true };
     });
     var holds = function (it) { return ['company', 'product', 'policyNo', 'note'].some(function (k) { return String(it[k] == null ? '' : it[k]).trim() !== ''; }) || calc.isNum(it.premium); };            // an item the Fact Find only marked "not ours" holds nothing

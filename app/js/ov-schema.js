@@ -47,7 +47,7 @@
     { id: 'goals', n: 16, group: 'inv', title: 'Goal analysis reports', kind: 'goals', add: 'Add goal report' }
   ];
   var blocksById = {}; BLOCKS.forEach(function (b) { blocksById[b.id] = b; });
-  /* Round 2.2 (Paul, 25 November 18:48): every QUOTE line of the menu has a "needed" tick box: the five servicing blocks, the four new business blocks and Proposed investments (the investment quote requests of the Fact Find). The checklist reads: asked for / loaded / still outstanding. */
+  /* Round 2.2 (Paul, 25 November 18:48): every QUOTE line of the menu has a checklist line (round 2.4: no tick box: what is needed is derived, see calc.needed): the five servicing blocks, the four new business blocks and Proposed investments (the investment quote requests of the Fact Find). The checklist reads: asked for / loaded / still outstanding. */
   var NEED_BLOCKS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed'];
   NEED_BLOCKS.forEach(function (id) { blocksById[id].need = true; });
   var blockOfQuote = { fna: 'fna', shortfall: 'shortfallQuote', reduced: 'reduced', comparative: 'comparative', svfna: 'svFna', svshortfall: 'svShortfall', svreduced: 'svReduced', svincrease: 'svIncrease', svreduction: 'svReduction' };
