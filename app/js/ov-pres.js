@@ -23,9 +23,10 @@
     { id: 'fna', l: 'FNA quote', group: 'newbiz', blocks: ['fna', 'shortfallQuote'] },
     { id: 'reduced', l: 'Reduced quotes', group: 'newbiz', blocks: ['reduced', 'comparative'] },
     { id: 'proposed', l: 'Proposed investments', group: 'inv', blocks: ['proposed'] },
-    { id: 'goals', l: 'Goal analysis', group: 'inv', blocks: ['goals'] }
+    { id: 'goals', l: 'Goal analysis', group: 'inv', blocks: ['goals'] },
+    { id: 'instalment', l: 'Instalment Protector', tail: true, blocks: ['instalment'] }          // round 2.4 (Paul, 13:20): a slide, not a Studio block: it has a tab only when the overview holds an Instalment Protector
   ];
-  var ORDER = ['map'].concat(schema.BLOCKS.map(function (b) { return b.id; }));
+  var ORDER = ['map'].concat(schema.BLOCKS.map(function (b) { return b.id; })).concat(['instalment']);
   var TAB_OF = {}; TABS.forEach(function (t) { t.blocks.forEach(function (b) { TAB_OF[b] = t.id; }); });
   var KP_FILE = 'wr-keypoints.json', KP_MAX = 8, KP_LONG = 200, KP_SOURCE_LONG = 120;
 
@@ -37,12 +38,29 @@
     return keys;
   }
 
+  /* The debts of the client that carry an Instalment Protector: a debt line of a BrightRock policy or of a BrightRock quote the page shows (one the client has not turned down and the insurer has not declined) whose Instalment Protector is more than nothing; one row for each debt (its name and lender): the client's policy first (a pending quote never replaces what a policy already shows for the same debt), then the quotes; "<debt>, <lender>: R… p.m.". */
+  function instalmentLines(state) {
+    var by = {}, order = [];
+    var add = function (it, from) {
+      if (!it || !/bright/i.test(it.insurer || '')) return;
+      calc.activeLines(it).forEach(function (l) {
+        if (l.type !== 'debt' || !l.ip || typeof l.ip !== 'object' || !calc.isNum(l.ip.monthly) || !(l.ip.monthly > 0)) return;
+        var name = [String(l.debt || '').trim(), String(l.bank || '').trim()].filter(Boolean).join(', ') || 'Debt', k = calc.norm(l.debt || '') + '|' + calc.norm(l.bank || '');
+        if (by[k]) return; order.push(k); by[k] = { debt: String(l.debt || ''), bank: String(l.bank || ''), amount: l.ip.monthly, text: name + ': ' + calc.fmtR(l.ip.monthly) + ' p.m.', from: from };
+      });
+    };
+    calc.policies(state).forEach(function (e) { add(e.item, 'policy'); });
+    calc.allQuotes(state).forEach(function (q) { if (!calc.dead(q)) add(q, 'quote'); });
+    return order.map(function (k) { return by[k]; });
+  }
+
   /* ---------- which pages have something to show: a tab with nothing to show is greyed and cannot be clicked ---------- */
   function facts(state) { return (state && state.factFind && state.factFind.facts) || null; }
   function answers(state) { var f = facts(state); return (f && f.answers) || {}; }
   function hasContent(state, id) {
     var B = (state && state.blocks) || {};
     if (id === 'map') return true;
+    if (id === 'instalment') return instalmentLines(state).length > 0;
     if (id === 'policies') return calc.policies(state).length > 0;
     if (id === 'fna' || id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
     if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.quotes(state, id).length > 0;
@@ -65,6 +83,16 @@
 
   /* ---------- the Overview page: ONE wording table (Paul, 22 November) so he can approve and change the sentences once ---------- */
   var WORDING = {
+    /* The Instalment Protector slide (Paul, 30 November 13:20; BrightRock's brief \"Debt instalment protector for individual life\" v1.0, July 2021): a short summary in plain words, shown only when the overview holds a BrightRock policy or quote with an Instalment Protector on a debt line. */
+    instalment: {
+      title: 'Instalment Protector',
+      what: ['Covers your monthly debt instalment if you are retrenched.', 'It is part of BrightRock’s temporary expenses cover.', 'BrightRock pays the instalment straight to your bank or lender.'],
+      when: ['The debt need has temporary expenses, permanent expenses and death cover on the same debt.', 'The debt is ceded to the lender that gave you the loan: a pay-out always goes to the lender, never to you.'],
+      how: ['It starts after the waiting period chosen on the debt need (at least 1 month).', 'It pays for as long as you are unemployed but actively looking for work.', 'Up to 12 months per retrenchment, and up to 36 payments in total over separate retrenchments.'],
+      not: ['You were not employed continuously for 24 months before, or for 12 months with the same employer right before.', 'You are self-employed, a director, a business owner, or a contract, part-time, seasonal or casual worker.', 'You are retired, a home executive, a student or not working.', 'Dismissal, resignation, voluntary retrenchment or an unprotected strike.', 'You knew of the retrenchment within 3 months of the cover or cession starting.', 'A family business, or an employer outside South Africa.', 'You are retrenched again from an employer BrightRock has already paid a claim for.'],
+      yours: 'Your debts with an Instalment Protector',
+      footer: 'A brief summary of BrightRock’s debt instalment protector - full terms in BrightRock’s latest Product Guide.'
+    },
     notDiscussed: 'This was not discussed in our last meeting.',
     heading: '{name}, here’s what we’ll cover today',
     headingNoName: 'Here’s what we’ll cover today',
@@ -90,7 +118,15 @@
   function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); }
   function words(n) { return n >= 0 && n < NUMBER_WORDS.length ? NUMBER_WORDS[n] : String(n); }
   function listOf(a) { a = a.filter(Boolean); return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
-  function unique(a) { var seen = {}, out = []; a.forEach(function (x) { var k = calc.norm(x); if (x && !seen[k]) { seen[k] = 1; out.push(String(x).trim()); } }); return out; }
+  /* One provider, one spelling (round 2.4, Paul 30 November): "NinetyOne" and "Ninety One" are one provider: names are compared by their letters and digits only, and the spelling with the spaces is the one shown. */
+  function unique(a) {
+    var by = {}, order = [];
+    a.forEach(function (x) {
+      var t = String(x == null ? '' : x).trim(), k = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); if (!k) return;
+      if (!by[k]) { by[k] = t; order.push(k); } else if ((t.match(/ /g) || []).length > (by[k].match(/ /g) || []).length) by[k] = t;
+    });
+    return order.map(function (k) { return by[k]; });
+  }
 
   /* The eleven cards: a card with a page behind it (opens) is bright and opens that tab; the others show their sentence only. */
   var AREAS = [
@@ -178,6 +214,60 @@
       var opens = ar.opens && tabOn(state, ar.opens) ? ar.opens : null;
       return { id: ar.id, head: ar.head, icon: ar.icon, text: sentenceFor(state, ar.id), opens: opens, bright: !!opens };
     });
+  }
+  /* Round 2.4 (Paul, 30 November 12:47): the front page tells THIS review's story, with the years. Three sections: Where you are now; This review (the servicing changes, each with its premium before and after, then the FNA, the shortfall, the reduced and comparative quotes
+     and the goal analysis that are in the overview); Also in place (group benefits, investments, retirement, medical aid, will, short-term). A card says what is in the overview and carries a year chip: NEW \u00b7 <this year> for something dated in this review's
+     year, the year itself for something older (an FNA that was not redone says so). Nothing is ever "not discussed": an area with nothing to say is left off and named in one small line. */
+  var SV_IDS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'];
+  function yearChip(state, date) { var d = schema.parseDMY(date), yr = +schema.reviewYear(state); return !d ? null : d.y >= yr ? { text: 'NEW \u00b7 ' + d.y, kind: 'new' } : { text: String(d.y), kind: 'old' }; }          // the year of THIS review (its meeting, else the Fact Find's date, else the overview's): a quote of that year or later belongs to it
+  function capital(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function story(state) {
+    var yr = +schema.reviewYear(state), left = [], main = function (id) { return calc.shownQuotes(state, id).filter(function (q) { return !calc.parentOf(state, q); }); };
+    var card = function (id, head, icon, text, opens, chip) { var o = opens && tabOn(state, opens) ? opens : null; return { id: id, head: head, icon: icon, text: text, opens: o, bright: !!o, chip: chip || null }; };
+    var area = function (id) { return AREAS.filter(function (a) { return a.id === id; })[0]; };
+    var viaFF = function (id, suffix, chip) { var ar = area(id), t = sentenceFor(state, id); if (t === W.notDiscussed) { left.push(ar.head); return null; } return card(id, ar.head, ar.icon, t + (suffix || ''), ar.opens, chip); };
+    var sections = [];
+    /* A. where you are now */
+    var now = [], ps = calc.policies(state);
+    if (ps.length) {
+      var pt = calc.policyTotals(state), ins = unique(ps.map(function (e) { return e.item.insurer; })), prem = pt.premium.all > 0 ? ', ' + calc.fmtR(pt.premium.all) + ' a month' : '';
+      now.push(card('policies', 'Current policies', 'policies', ps.length === 1 ? 'One policy: ' + ([ps[0].item.insurer, ps[0].item.policyNo].filter(Boolean).join(' ') || 'details to come') + prem + '.' : capital(words(ps.length)) + ' policies' + (ins.length ? ' with ' + listOf(ins) : '') + prem + '.', 'policies'));
+    } else { var pn = viaFF('policies'); if (pn) now.push(pn); }
+    if (now.length) sections.push({ id: 'now', title: 'Where you are now', cards: now });
+    /* B. this review */
+    var rv = [], svPol = [], svIds = {};
+    SV_IDS.forEach(function (id) {
+      main(id).forEach(function (q) {
+        var pol = calc.servicingPolicy(state, q), ref = pol ? [pol.insurer, pol.policyNo].filter(Boolean).join(' ') || 'The policy' : 'The policy', pr = calc.servicingDiff(state, q).premium, reason = String(q.reason || '').trim().replace(/[.\s]+$/, '');
+        if (pol) { svIds[pol.id || pol.policyNo || ref] = 1; if (pol.insurer) svPol.push(pol.insurer); }
+        var t = (reason ? reason + ': ' : '') + ref + (calc.isNum(pr.now) && calc.isNum(pr.next) ? ' goes from ' + calc.fmtR(pr.now) + ' to ' + calc.fmtR(pr.next) + ' a month (' + calc.fmtDiff(pr.diff) + ').' : ' is being changed.'), ef = id === 'svFna' ? calc.earlierOf(state, q) : null;
+        if (ef) t += ' ' + ef.text + '.';                                                               // Paul (13:16): the same sentence on the front page for a servicing FNA of an earlier year
+        rv.push(card(id + ':' + q.id, schema.blocksById[id].title, 'policies', t, 'servicing', yearChip(state, q.date)));
+      });
+    });
+    var fq = main('fna')[0], er = fq ? calc.earlierOf(state, fq) : null, noFnaCard = null;
+    if (fq) { var fd = decisionState(state, 'fna'); rv.push(card('fna', 'Life cover: FNA quote', 'fna', er ? er.text + '.' : (W.fna[fd] || W.fna.some), 'fna', yearChip(state, fq.date))); }
+    else if (!calc.anyFna(state)) { noFnaCard = card('fna', 'Life cover: FNA quote', 'fna', 'No FNA on file.', null); rv.push(noFnaCard); }          // a servicing FNA has its own card in the servicing section: the new business FNA is then not named as left off                                   // Paul: with no FNA at all the page says so (never "not discussed"); on a file that holds nothing else it is dropped at the end (no story to tell)
+    var sq = main('shortfallQuote')[0];
+    if (sq) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall', yearChip(state, sq.date)));
+    else if (er) rv.push(card('shortfall', 'Shortfall', 'shortfall', 'No shortfall quote this year, because no new FNA was done.', 'shortfall'));
+    else if (calc.shortfall(state).has) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall'));
+    else left.push('Shortfall');
+    var rq = main('reduced')[0];
+    if (rq) rv.push(card('reduced', 'Reduced quote', 'reduced', W.reduced[decisionState(state, 'reduced')] || W.reduced.some, 'reduced', yearChip(state, rq.date))); else left.push('Reduced quote');
+    var cqs = main('comparative');
+    if (cqs.length) rv.push(card('comparative', 'New business quote', 'fna', 'A quote from ' + (listOf(unique(cqs.map(function (q) { return q.insurer; }))) || 'another insurer') + ' to set beside what you have now.', 'reduced', yearChip(state, cqs[0].date))); else left.push('New business quote');
+    var gt = sentenceFor(state, 'goals'); if (gt === W.notDiscussed || gt === W.goals.none) left.push('Goal analysis'); else rv.push(card('goals', 'Goal analysis', 'goals', gt, null));          // a goal analysis nobody asked for is left off, not described
+    if (rv.length) {
+      var svI = unique(svPol), many = Object.keys(svIds).length > 1;
+      sections.push({ id: 'review', title: SV_IDS.some(function (id) { return main(id).length; }) ? 'This review: changes to your ' + (svI.length ? listOf(svI) + ' ' : '') + (many ? 'policies' : 'policy') : (noFnaCard && rv.length === 1 ? 'This review' : 'This review: what we quoted'), cards: rv });
+    }
+    /* C. also in place */
+    var also = [], grpDates = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y * 10000 + b.m * 100 + b.d - (a.y * 10000 + a.m * 100 + a.d); }), gy = grpDates[0] && grpDates[0].y < yr ? grpDates[0].y : null;
+    [['group', gy ? ' (statement from ' + gy + ')' : '', gy ? { text: String(gy), kind: 'old' } : null], ['investments'], ['retirement'], ['medical'], ['will'], ['shortterm']].forEach(function (x) { var c = viaFF(x[0], x[1], x[2]); if (c) also.push(c); });
+    if (also.length) sections.push({ id: 'also', title: 'Also in place', cards: also });
+    if (noFnaCard && sections.length === 1 && sections[0].cards.length === 1) sections = [];          // a file that holds nothing at all has no cards, not even "No FNA on file"
+    return { heading: heading(state), sections: sections, left: left.length ? 'Not part of this review: ' + listOf(left) + '.' : '' };
   }
   function heading(state) {
     var n = String((state && state.header && state.header.fname) || '').trim();
@@ -303,6 +393,6 @@
   }
 
   return { TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
-    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, placeholdersFor: placeholdersFor, keyCards: keyCards,
+    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, placeholdersFor: placeholdersFor, keyCards: keyCards,
     KP_BENEFITS: KP_BENEFITS, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });

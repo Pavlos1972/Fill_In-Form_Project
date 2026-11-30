@@ -55,43 +55,46 @@ test('the page keeps the answer in the saved file (factFind.facts.asked.blocks) 
 });
 
 /* ---------- 2. needed ---------- */
-test('calc.needed: the adviser\'s own tick wins; else what the Fact Find asked for; else nothing is known (null)', () => {
+test('calc.needed is DERIVED (round 2.4): what the Fact Find asked for, or a block that holds a quote; when the Fact Find asks for nothing, nothing is known (null)', () => {
   const blank = store.blank();
   schema.NEED_BLOCKS.forEach(id => assert.deepStrictEqual(calc.needed(blank, id), { on: null, by: 'none' }, id + ': no Fact Find read, nothing known'));
+  const none = filled({}); schema.NEED_BLOCKS.forEach(id => assert.deepStrictEqual(calc.needed(none, id), { on: null, by: 'none' }, id + ': a Fact Find whose request boxes are blank asks for nothing: nothing is known, every quote is looked for (as before 2.2)'));
   const s = filled({ bf_fna_req: REQ, bf_fna_type: 'Servicing' });
   assert.deepStrictEqual(calc.needed(s, 'svFna'), { on: true, by: 'factfind' }); assert.deepStrictEqual(calc.needed(s, 'fna'), { on: false, by: 'factfind' }); assert.deepStrictEqual(calc.needed(s, 'svIncrease'), { on: false, by: 'factfind' });
-  assert.strictEqual(store.setNeeded(s, 'svIncrease', true), true); assert.deepStrictEqual(calc.needed(s, 'svIncrease'), { on: true, by: 'person' }, 'a straight increase that came up after the Fact Find');
-  assert.strictEqual(store.setNeeded(s, 'svFna', false), false); assert.deepStrictEqual(calc.needed(s, 'svFna'), { on: false, by: 'person' });
-  assert.strictEqual(s.blocks.svIncrease.needed, true); assert.strictEqual(s.blocks.fna.needed, undefined, 'a block nobody touched stores nothing: it follows the Fact Find');
+  const x = store.addQuote(s, 'svincrease'); x.number = '100880021';
+  assert.deepStrictEqual(calc.needed(s, 'svIncrease'), { on: true, by: 'added' }, 'a straight increase that came up after the Fact Find: a quote added to the block makes it needed');
+  x.removed = true; assert.deepStrictEqual(calc.needed(s, 'svIncrease'), { on: false, by: 'factfind' }, 'and when the quote is removed it is not asked for again');
+  assert.strictEqual(s.blocks.svIncrease.needed, undefined, 'nothing is stored: there is no tick');
 });
 
-test('only the ten quote blocks have a tick box; a block with no tick box refuses one', () => {
+test('only the ten quote blocks have a checklist line; no tick box and no setter are left', () => {
   assert.deepStrictEqual(schema.NEED_BLOCKS, ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed']);
   assert.deepStrictEqual(schema.BLOCKS.filter(b => b.need).map(b => b.id), schema.NEED_BLOCKS);
-  const s = store.blank(); ['policies', 'group', 'investments', 'other', 'shortfall', 'goals', 'nope'].forEach(id => assert.strictEqual(store.setNeeded(s, id, true), null, id));
+  assert.strictEqual(store.setNeeded, undefined, 'the setter is gone');
+  const ui = app('js/ov-ui.js'); assert.ok(!/data-need|needSpanHTML|needBoxHTML|toggleNeed|setNeeded/.test(ui), 'the page draws and handles no tick box');
 });
 
-test('the adviser\'s tick is kept when the Fact Find is read again, and the Fact Find\'s answer is brought up to date', () => {
-  const s = filled({ bf_fna_req: REQ }); store.setNeeded(s, 'fna', false); store.setNeeded(s, 'comparative', true);
+test('a file saved by 2.2 or 2.3 with the adviser\'s tick opens without it and Save leaves it out; the Fact Find\'s answer is brought up to date when it is read again', () => {
+  const s = filled({ bf_fna_req: REQ }); const j = JSON.parse(store.toJSON(s)); j.blocks.fna.needed = false; j.blocks.comparative.needed = true;
+  const o = store.fromJSON(JSON.stringify(j)); assert.strictEqual(o.blocks.fna.needed, undefined); assert.strictEqual(o.blocks.comparative.needed, undefined, 'the key is not read');
+  assert.deepStrictEqual(calc.needed(o, 'fna'), { on: true, by: 'factfind' }, 'what the Fact Find asked for decides');
+  assert.ok(!/"needed"/.test(store.toJSON(o)), 'and the next Save leaves the key out');
   store.fillFromFactFind(s, ffOf({ bf_sf_req: REQ }), 'ff.json');
-  assert.deepStrictEqual(calc.needed(s, 'fna'), { on: false, by: 'person' }, 'his unticked FNA stays unticked although the Fact Find still asks for it');
-  assert.deepStrictEqual(calc.needed(s, 'comparative'), { on: true, by: 'person' });
-  assert.deepStrictEqual(calc.needed(s, 'shortfallQuote'), { on: true, by: 'factfind' }, 'a new request in the Fact Find ticks its line');
-  const back = store.fromJSON(store.toJSON(s)); assert.strictEqual(back.blocks.fna.needed, false); assert.strictEqual(back.blocks.comparative.needed, true, 'and the choice survives Save and Open');
+  assert.deepStrictEqual(calc.needed(s, 'shortfallQuote'), { on: true, by: 'factfind' }, 'a new request in the Fact Find asks for its line'); assert.deepStrictEqual(calc.needed(s, 'fna'), { on: false, by: 'factfind' });
 });
 
 /* ---------- 3. the checklist ---------- */
-test('the checklist: asked for and nothing loaded is outstanding; asked for and loaded is loaded; loaded but not asked for says so; not asked for is not asked for', () => {
+test('the checklist: asked for and nothing loaded is outstanding; asked for and loaded is loaded; a quote nobody asked for is Added; not asked for is not asked for', () => {
   const s = filled({ bf_fna_req: REQ, bf_sf_req: REQ, bf_sf_type: 'Servicing', fna_req: REQ }), q = store.addQuote(s, 'fna'); q.number = '100880001';
   const x = store.addQuote(s, 'svreduction'); x.number = '100880002';
   let c = calc.checklist(s), r = c.rows;
-  assert.deepStrictEqual([r.fna.state, r.fna.text], ['loaded', 'Asked for · loaded (1)']); assert.deepStrictEqual([r.svShortfall.state, r.svShortfall.text], ['outstanding', 'Asked for · outstanding']);
-  assert.deepStrictEqual([r.comparative.state, r.comparative.text], ['outstanding', 'Asked for · outstanding']);
-  assert.deepStrictEqual([r.svReduction.state, r.svReduction.text], ['extra', 'Loaded (1) · not asked for']); assert.deepStrictEqual([r.reduced.state, r.reduced.text], ['notasked', 'Not asked for']);
-  assert.deepStrictEqual([c.asked, c.loaded, c.outstanding, c.known], [3, 1, 2, true]);
-  store.setNeeded(s, 'svReduction', true); c = calc.checklist(s); assert.deepStrictEqual([c.asked, c.loaded, c.outstanding], [4, 2, 2], 'ticking a loaded line makes it asked for and loaded');
+  assert.deepStrictEqual([r.fna.state, r.fna.text], ['loaded', 'Asked for \u00b7 loaded (1)']); assert.deepStrictEqual([r.svShortfall.state, r.svShortfall.text], ['outstanding', 'Asked for \u00b7 outstanding']);
+  assert.deepStrictEqual([r.comparative.state, r.comparative.text], ['outstanding', 'Asked for \u00b7 outstanding']);
+  assert.deepStrictEqual([r.svReduction.state, r.svReduction.text], ['added', 'Added \u00b7 loaded (1)']); assert.deepStrictEqual([r.reduced.state, r.reduced.text], ['notasked', 'Not asked for']);
+  assert.deepStrictEqual([c.asked, c.loaded, c.outstanding, c.added, c.known], [3, 1, 2, 1, true]);
   const blank = store.blank(); store.addQuote(blank, 'fna').number = '100880003'; c = calc.checklist(blank);
   assert.deepStrictEqual([c.rows.fna.state, c.rows.fna.text, c.rows.reduced.state, c.rows.reduced.text, c.known], ['loaded', 'Loaded (1)', 'unknown', '', false], 'no Fact Find read: nothing is said about what is asked for');
+  const none = filled({}); c = calc.checklist(none); assert.strictEqual(c.known, false, 'a Fact Find that asks for nothing: nothing is known'); assert.ok(schema.NEED_BLOCKS.every(id => ['unknown', 'nogroup'].includes(c.rows[id].state) && c.rows[id].text === ''), 'every line is silent (a shortfall line with no group risk says so itself)');
 });
 
 test('a proposed investment counts as loaded only once a document or the adviser filled it: the Fact Find\'s own skeleton row is only the request', () => {
@@ -114,12 +117,11 @@ test('a shortfall line asked for with no group risk is "Not needed: no group ris
 });
 
 test('a new review year does not carry last year\'s requests: the lines are asked for again only when this year\'s Fact Find is read', () => {
-  const old = filled({ bf_fna_req: REQ, fna_req: REQ }); store.setNeeded(old, 'svIncrease', true);
+  const old = filled({ bf_fna_req: REQ, fna_req: REQ });
   assert.deepStrictEqual(old.factFind.facts.asked.blocks, { fna: true, comparative: true });
   const s = store.startReview(old, '01/01/2027').state;
   assert.strictEqual(s.factFind.facts.asked.blocks, undefined, 'last year\'s asked-for blocks are not carried');
   schema.NEED_BLOCKS.forEach(id => assert.strictEqual(calc.needed(s, id).on, null, id + ': nothing is known until this year\'s Fact Find is read'));
-  assert.strictEqual(s.blocks.svIncrease.needed, undefined, 'and the adviser\'s tick of last year is not carried either');
   store.fillFromFactFind(s, ffOf({ bf_sf_req: REQ }), 'ff2.json'); assert.deepStrictEqual(s.factFind.facts.asked.blocks, { shortfallQuote: true });
 });
 
@@ -135,16 +137,19 @@ test('a quote block that is not needed says "Not asked for" and is dashed, never
   const o = check.emptyNotes(old, { ran: true }); assert.strictEqual(o.fna.text, 'No FNA quote found'); assert.strictEqual(o.comparative.text, 'No comparative quotes'); assert.strictEqual(o.svFna.text, 'Not requested', 'an overview with no record of what was asked for: the earlier words');
 });
 
-test('a block the adviser ticked is needed whatever the Fact Find says, and one he unticked is not', () => {
-  const s = filled({ bf_fna_req: REQ }); store.setNeeded(s, 'fna', false); store.setNeeded(s, 'svIncrease', true);
-  const n = check.emptyNotes(s, { ran: true });
-  assert.strictEqual(n.fna.kind, 'na'); assert.strictEqual(n.svIncrease.all, true); assert.strictEqual(n.svIncrease.text, 'Asked for: none found in the folder');
-  const q = store.addQuote(s, 'fna'); q.number = '100880004'; assert.ok(!check.emptyNotes(s, { ran: true }).fna, 'a loaded block has no "nothing there" note, ticked or not');
+test('a block that holds a quote is needed (Added), is never red, and a block the Fact Find did not ask for stays dashed', () => {
+  const s = filled({ bf_fna_req: REQ });
+  let n = check.emptyNotes(s, { ran: true });
+  assert.strictEqual(n.svIncrease.kind, 'na'); assert.strictEqual(n.svIncrease.text, 'Not asked for'); assert.strictEqual(n.fna.all, true, 'asked for and none found: outstanding, red once the folder was searched');
+  const x = store.addQuote(s, 'svincrease'); x.number = '100880005'; n = check.emptyNotes(s, { ran: true });
+  assert.ok(!n.svIncrease, 'a block that holds a quote has no "nothing there" note: it was added');
+  const q = store.addQuote(s, 'fna'); q.number = '100880004'; assert.ok(!check.emptyNotes(s, { ran: true }).fna, 'a loaded block has no "nothing there" note');
 });
 
 test('proposed investments: not asked for is dashed; asked for and none is outstanding', () => {
-  let s = filled({}); assert.deepStrictEqual(check.emptyNotes(s, {}).proposed, { text: 'Not asked for', all: false, kind: 'na' });
-  s = filled({ bf_fna_req: REQ }); store.setNeeded(s, 'proposed', true); assert.deepStrictEqual(check.emptyNotes(s, {}).proposed, { text: 'Asked for: not loaded yet', all: false, kind: 'part' });
+  let s = filled({}); assert.deepStrictEqual(check.emptyNotes(s, {}).proposed, { text: 'No proposed investments', all: true, kind: 'red' }, 'a Fact Find that asks for nothing: nothing is known, the earlier words stand');
+  s = filled({ bf_fna_req: REQ }); assert.deepStrictEqual(check.emptyNotes(s, {}).proposed, { text: 'Not asked for', all: false, kind: 'na' });
+  s = filled({}, { raq: [{ d: { req: REQ, ins: 'Old Mutual', monthly: 'R 2 000.00' } }] }); assert.deepStrictEqual(check.emptyNotes(s, {}).proposed, { text: 'Asked for: not loaded yet', all: false, kind: 'part' });
   assert.deepStrictEqual(check.emptyNotes(s, { ran: true }).proposed, { text: 'Asked for: no proposal found', all: true, kind: 'red' });
 });
 
@@ -157,19 +162,18 @@ test('an overview read before the asked-for blocks were kept does not say the Fa
 });
 
 /* ---------- 6. Load and the screen ---------- */
-test('Load ticks only the needed quotes, lists the others once and collapsed, and ticking one ticks its block; the menu has the box, the line and the summary', () => {
+test('Load ticks only the needed quotes and lists the others once, each with an Add it button; there is no tick box, only the checklist line and the summary', () => {
   const ui = app('js/ov-ui.js'), css = app('css/overview.css');
   assert.ok(/notAsked\.has\(f\)\) return false/.test(ui) && /calc\.needed\(state, blk\)\.on === false/.test(ui), 'tickPlan leaves a quote of a block that is not needed unticked (and nothing is known: nothing is held back)');
-  assert.ok(/<details class="pknot"' \+ \(anyAsked \? '' : ' open'\) \+ '><summary>Found but not asked for \(/.test(ui) && /No quote line is ticked as needed \(the Fact Find asks for none\)/.test(ui), 'the others are listed once, collapsed (open, with a sentence, when no line is needed at all)');
-  assert.ok(/c\.bare && blk === 'svIncrease'/.test(ui) && /schema\.blockOfQuote\[r\.quote\.kind\]/.test(ui), 'a bare Serv quote is asked for when either straight line is, and ticks the block its premium put it in');
-  assert.ok(/calc\.needed\(state, schema\.blockOfQuote\[r\.quote\.kind\]\)\.on === false\) store\.setNeeded\(state, schema\.blockOfQuote\[r\.quote\.kind\], true\)/.test(ui) && /calc\.needed\(state, 'proposed'\)\.on === false\) store\.setNeeded\(state, 'proposed', true\)/.test(ui), 'a quote read into a block that was not needed ticks it');
-  assert.ok(/needSpanHTML\(b\)/.test(ui) && /stateHTML\(b\.id\)/.test(ui) && /data-needblock/.test(ui) && /data-navsum/.test(ui) && /toggleNeed\(/.test(ui), 'the menu: the tick box, the checklist line, the summary, and the real check box on the block\'s own page');
-  assert.ok(/\.need\.on/.test(css) && /\.navstate/.test(css) && /\.needbox/.test(css) && /details\.pknot/.test(css), 'the styles');
+  assert.ok(/<details class="pknot"' \+ \(anyAsked \? '' : ' open'\) \+ '><summary>Found, not asked for \(/.test(ui) && /data-add/.test(ui) && /'Added' : 'Add it'/.test(ui), 'the others are listed once, each with an Add it button that says Added');
+  assert.ok(/c\.bare && blk === 'svIncrease'/.test(ui), 'a bare Serv quote is asked for when either straight line is');
+  assert.ok(/stateHTML\(b\.id\)/.test(ui) && /data-navsum/.test(ui) && !/data-needblock/.test(ui), 'the menu: the checklist line and the summary, and no check box on the block\'s own page');
+  assert.ok(/\.navstate/.test(css) && /details\.pknot/.test(css) && /button\.addit/.test(css) && !/\.need\.on|\.needbox/.test(css), 'the styles');
 });
 
 test('the page is 2.2 (the decimal after 2.1), the layout stays 0.1, and the saved file gains the optional keys of revision q', () => {
-  assert.ok(/^2\.[23]$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130a)').test(html), f)); assert.ok(/css\/overview\.css\?v=20261125c/.test(html), 'overview.css');
+  assert.ok(/^2\.[234]$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130[ab])').test(html), f)); assert.ok(/css\/overview\.css\?v=(?:20261125c|20261130b)/.test(html), 'overview.css');
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
-  assert.ok(/Revision q/.test(contract) && /blocks\.<id>\.needed|`needed`/.test(contract) && /asked\.blocks/.test(contract), 'the contract says revision q and lists the two keys');
+  assert.ok(/Revision q/.test(contract) && /Revision r/.test(contract) && /blocks\.<id>\.needed|`needed`/.test(contract) && /asked\.blocks/.test(contract), 'the contract says revision q and lists the two keys; revision r (2.4) takes the first one away');
 });

@@ -37,9 +37,12 @@
     var v = c[k]; return v === undefined ? null : v;
   }
   function active(list) { return (list || []).filter(function (x) { return x && !x.removed; }); }
-  /* Two rules about a need line that hold whoever wrote it (Paul, 23 November): the additional expense (dread) line has no life cover cell (N/A), and a need whose lump sum is 0 has an income portion of 0. Returns how many things changed. */
+  /* The rules about a need line that hold whoever wrote it (Paul, 23 November; round 2.4, 30 November): the additional expense (dread) line has no life cover cell (N/A), a need whose lump sum is 0 has an income portion of 0, and
+     severe illness is not part of a household, child care, debt or death-related need, so a severe illness cell that holds R0 there is N/A. THE DISPLAY RULE, the same in every table of the screen, the PDF and the Presentation: N/A = the benefit is not part
+     of that need; R0 = it is part of the need and is zero; blank = it is not on the document (to check). A real amount stays whatever the need. Returns how many things changed. */
   function settleLine(l) {
     var n = 0; if (!l || typeof l !== 'object') return 0;
+    if ((l.type === 'household' || l.type === 'child' || l.type === 'debt' || l.type === 'death') && l.sev && typeof l.sev === 'object' && l.sev.lump === 0) { l.sev = 'N/A'; n++; }
     if (l.type === 'dread' && l.life !== 'N/A') { l.life = 'N/A'; n++; }
     if (l.type === 'debt' && l.lsd && typeof l.lsd === 'object' && l.life && typeof l.life === 'object' && isNum(l.life.monthly) && (l.lsd.monthly === null || l.lsd.monthly === undefined || l.lsd.monthly === '' || l.lsd.monthly === 'Not found')) {
       l.lsd.monthly = l.life.monthly; n++;                                                                       // round 4 (23 November): the debt's instalment is one figure; the Lump sum disability box is never left empty beside it
@@ -84,7 +87,11 @@
   }
   /* Total lump sum and total income protected of a quote or a policy, from the lines that are not removed (never from the totals a document printed). */
   function totals(x) { return sumLines(activeLines(x)); }
-  function quotes(state, blockId) { return active(state && state.blocks && state.blocks[blockId] && state.blocks[blockId].quotes); }
+  /* Every quote of a block that is not removed, whether or not it is shown (round 2.4: an older FNA is kept in the file and never shown). `quotes` below is what EVERY consumer asks (the screen, the PDF, the Presentation, the checks, the counts, the acceptance rule,
+     the replacements): the quotes a section SHOWS, so a quote that is not shown can hold no dot amber, add no "to check" row and decide no card's wording. */
+  function rawQuotes(state, blockId) { return active(state && state.blocks && state.blocks[blockId] && state.blocks[blockId].quotes); }
+  function rawAll(state) { return schema.QUOTE_KINDS.reduce(function (a, k) { return a.concat(rawQuotes(state, schema.blockOfQuote[k])); }, []); }
+  function quotes(state, blockId) { return shownQuotes(state, blockId); }
   function allQuotes(state) { return schema.QUOTE_KINDS.reduce(function (a, k) { return a.concat(quotes(state, schema.blockOfQuote[k])); }, []); }
 
   /* ---------- counter offers (round 1.2, 24 November) ---------- */
@@ -92,7 +99,7 @@
   function parentOf(state, q) {
     var cur = q, seen = {}, n = 0;
     while (cur && cur.counterOf && !seen[cur.id] && n++ < 20) {                                                // a counter offer of a counter offer belongs to the root; a loop (a hand-edited file) belongs to nobody
-      seen[cur.id] = 1; var hit = null; allQuotes(state).forEach(function (x) { if (x.id === cur.counterOf && x !== cur) hit = x; });
+      seen[cur.id] = 1; var hit = null; rawAll(state).forEach(function (x) { if (x.id === cur.counterOf && x !== cur) hit = x; });
       if (!hit) return null;                                                                                   // a counter offer whose quote is gone is an ordinary quote again
       if (!hit.counterOf) return hit;
       cur = hit;
@@ -101,6 +108,38 @@
   }
   function isCounter(state, q) { return !!parentOf(state, q); }
   function mainQuotes(state, blockId) { return (blockId ? quotes(state, blockId) : allQuotes(state)).filter(function (q) { return !parentOf(state, q); }); }
+  /* Round 2.4 (Paul, 30 November 12:47): each section shows ONLY its own quote, and the FNA is always the LATEST one. When a block of FNA quotes (the new business FNA, or the servicing FNA) holds more than one, only the newest main quote is shown, with its
+     counter offers: by its date; two dated ones on the same date, or any pair where one has no date (nothing can be compared), the one ADDED LAST; for a servicing FNA the newest of EACH policy it is tied to. The older ones stay in the file (nothing is deleted) but are not
+     shown, not printed and not counted: this ONE function is what `quotes`, and so the screen, the PDF, the Presentation, the shortfall, the checks, the counts and the checklist, all go through. */
+  function quoteKey(q) { var d = schema.parseDMY(q && q.date); return d ? d.y * 10000 + d.m * 100 + d.d : 0; }
+  function shownQuotes(state, id) {
+    var all = rawQuotes(state, id);
+    if (id !== 'fna' && id !== 'svFna') return all;
+    var mains = all.filter(function (q) { return !parentOf(state, q); });
+    if (mains.length < 2) return all;
+    var best = {};
+    mains.forEach(function (q) { var g = id === 'svFna' ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
+    var keep = Object.keys(best).map(function (g) { return best[g]; });
+    return all.filter(function (q) { return keep.indexOf(parentOf(state, q) || q) >= 0; });
+  }
+  /* The quotes kept in the file but not shown (the older FNAs): all of them, and only the main ones. */
+  function supersededQuotes(state, id) { var sh = shownQuotes(state, id); return rawQuotes(state, id).filter(function (q) { return sh.indexOf(q) < 0; }); }
+  function hiddenQuotes(state, id) { return supersededQuotes(state, id).filter(function (q) { return !parentOf(state, q); }); }
+  /* Every FNA the client has that the page shows, of EITHER kind (the new business FNA and the servicing FNA), main quotes only: "on file" is a claim about the client, not about one block. */
+  function fnaAll(state) { return shownQuotes(state, 'fna').concat(shownQuotes(state, 'svFna')).filter(function (q) { return !parentOf(state, q); }); }
+  function anyFna(state) { return fnaAll(state).length > 0; }
+  /* The latest FNA the client has, when it is older than the year of this review (Paul's rule of 30 November 13:16): it is still the one used, and the page says plainly "No <review year> FNA on file - the latest FNA is from <year> (<date>)" on
+     the menu, the block page, the PDF and the front page. The years come from the review year and the FNA's own date. The sentence is said only of the client's LATEST FNA of either kind (a servicing FNA of an earlier year does not say it while a
+     newer new business FNA exists, and the other way round), only when every FNA shown can be dated (an undated one might be this year's), and never on a counter offer. */
+  function earlierOf(state, q) {
+    if (!q || (q.kind !== 'fna' && q.kind !== 'svfna') || parentOf(state, q)) return null;
+    var d = schema.parseDMY(q.date); if (!d) return null;
+    var top = 0, undated = false; fnaAll(state).forEach(function (x) { var kx = quoteKey(x); if (!kx) undated = true; else if (kx > top) top = kx; });
+    if (undated || quoteKey(q) < top) return null;
+    var yr = +schema.reviewYear(state), t = 'No ' + yr + ' FNA on file - the latest FNA is from ' + d.y + ' (' + String(q.date).trim() + ')';
+    return d.y < yr ? { year: d.y, thisYear: yr, text: t, short: t } : null;
+  }
+  function earlierFna(state, id) { var r = null; shownQuotes(state, id).forEach(function (q) { if (!r && !parentOf(state, q)) r = earlierOf(state, q); }); return r; }
   /* The counter offers of a quote, oldest first (the order of the block's list); the last one is the live one. */
   function counterOffers(state, root) { return !root ? [] : allQuotes(state).filter(function (x) { return x !== root && parentOf(state, x) === root; }); }
   function liveCounter(state, root) { var c = counterOffers(state, root); return c.length ? c[c.length - 1] : null; }
@@ -345,19 +384,31 @@
   }
   /* Block 4, the shortfall: the FNA less what the client already has. Personal investments reduce the life pillar only (Paul's worked example). Never below nothing. */
   function shortfall(state) {
-    var f = quotes(state, 'fna').filter(function (x) { return !x.counterOf; })[0];                            // never a counter offer (even one whose quote was removed): the need is the quote the client was first given
+    var f = shownQuotes(state, 'fna').filter(function (x) { return !x.counterOf; })[0];                            // never a counter offer (even one whose quote was removed): the need is the quote the client was first given
     if (!f) return { has: false, fna: null, group: groupTotals(state), pi: personalInvestments(state), short: null };
     var t = totals(f), g = groupTotals(state), pi = personalInvestments(state), floor = function (n) { return Math.max(0, r2(n)); };
     var fna = { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly };
     return { has: true, quote: f, fna: fna, group: g, pi: pi, short: { life: floor(fna.life - (g.life + pi.gross)), sev: floor(fna.sev - g.sev), lsd: floor(fna.lsd - g.lsd), ip: floor(fna.ip - g.ip) } };
   }
-  /* "Compared with what you have now": three rows (what you have now = the grand totals of block 1; this quote; the difference) for the lump sums, the income protector (R p.m.) and the monthly premium. */
+  /* "Compared with what you have now": three rows (what you have now; this quote; the difference) for the lump sums, the income protector (R p.m.) and the monthly premium, for EVERY quote (round 2.4, Paul 30 November 12:47).
+     A servicing quote is compared with the ONE policy it is on; a new business quote with all of the client's current personal cover (block 1) and, when its Replacing existing policies question names policies, a fourth row
+     "After replacing <those policies>" = what the client has now, less the replaced policies, plus this quote. The screen, the PDF and the Presentation all draw this one result. */
   function compare(state, q) {
-    var pt = policyTotals(state), qt = totals(q), pick = function (t) { return { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly }; };
-    var now = pick(pt.all); now.premium = pt.premium.all;
+    var sv = isServicing(q), pol = sv ? servicingPolicy(state, q) : null, pt = policyTotals(state), qt = totals(q), pick = function (t) { return { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly }; };
+    var nowT = sv ? (pol ? totals(pol) : emptyTotals()) : pt.all, nowPrem = sv ? (pol && isNum(pol.premium) ? pol.premium : 0) : pt.premium.all;
+    var now = pick(nowT); now.premium = nowPrem;
     var me = pick(qt); me.premium = isNum(q && q.premium) ? q.premium : 0;
     var diff = {}; ['life', 'sev', 'lsd', 'ip', 'premium'].forEach(function (k) { diff[k] = r2(me[k] - now[k]); });
-    return { now: now, quote: me, diff: diff, nowCount: pt.count.all };
+    var after = null;
+    if (!sv) {
+      var rp = replOf(q), gone = rp.answer === 'yes' && rp.policies.length ? replaceable(state, q).filter(function (e) { return rp.policies.indexOf(e.item.id) >= 0; }) : [];
+      if (gone.length) {
+        var af = { label: 'After replacing ' + gone.map(function (e) { return policyRef(e.item); }).join(' and ') };
+        ['life', 'sev', 'lsd', 'ip', 'premium'].forEach(function (k) { var lost = 0; gone.forEach(function (e) { var v = k === 'premium' ? (isNum(e.item.premium) ? e.item.premium : 0) : pick(totals(e.item))[k]; lost = r2(lost + (isNum(v) ? v : 0)); }); af[k] = r2(now[k] - lost + me[k]); });
+        after = af;
+      }
+    }
+    return { now: now, quote: me, diff: diff, nowCount: sv ? (pol ? 1 : 0) : pt.count.all, servicing: sv, policy: pol, after: after };
   }
 
   /* ---------- servicing quotes (round 2.0, Paul 25 November) ---------- */
@@ -416,6 +467,41 @@
     var before = pol && isNum(pol.premium) ? pol.premium : null, after = isNum(q && q.premium) ? q.premium : null, diff = isNum(before) && isNum(after) ? r2(after - before) : null;
     return { policy: pol, rows: rows, totals: { now: tn, next: tx, delta: dl }, premium: { now: before, next: after, diff: diff, pct: isNum(diff) && before > 0 ? Math.round(diff / before * 10000) / 100 : null }, changed: rows.filter(function (r) { return r.status !== 'same'; }).length };
   }
+  /* "What changed, need by need" (round 2.4, Paul 30 November 12:47): for a servicing quote where both sides are BrightRock, one plain sentence for each need that changed or is new or removed (a need that is the same is not listed).
+     One function: the screen, the PDF and the Presentation all print these sentences. */
+  function servicingChanges(state, q) {
+    var d = servicingDiff(state, q), pol = d.policy, bright = !!pol && /bright/i.test(pol.insurer || '') && /bright/i.test(q.insurer || ''), out = [];
+    if (!bright) return { policy: pol, bright: false, sentences: [] };
+    var NAME = { life: 'life cover', sev: 'severe illness', lsd: 'lump sum disability', ip: 'income protector' };
+    function needName(r) {
+      var t = (r.next || r.now).type;
+      if (t === 'household') return 'Household needs';
+      if (t === 'child') return 'Child care' + (r.name ? ' (' + r.name + ')' : '');
+      if (t === 'debt') return 'Debt' + (r.debt || r.bank ? ' (' + [r.debt, r.bank].filter(Boolean).join(', ') + ')' : '');
+      if (t === 'death') return 'Death-related needs';
+      if (t === 'dread') return 'Additional expense needs';
+      return r.label || t;
+    }
+    function what(r, c) {
+      if (c.pillar === 'ip') return r.type === 'debt' ? 'Instalment Protector' : NAME.ip;
+      return NAME[c.pillar] + (c.key === 'monthly' ? ' income portion' : '');
+    }
+    d.rows.forEach(function (r) {
+      if (r.status === 'same') return;
+      var nm = needName(r), n = function (v) { return isNum(v) ? v : 0; };
+      if (r.status === 'added' || r.status === 'removed') {
+        var side = r.status === 'added' ? 'next' : 'now', parts = [];
+        r.cells.forEach(function (c) { var v = c[side]; if (!isNum(v) || v <= 0) return; if (c.key === 'monthly' && c.pillar !== 'ip') return; parts.push(what(r, c) + ' ' + fmtR(v) + (c.key === 'monthly' ? ' p.m.' : '')); });
+        out.push({ status: r.status, need: nm, text: nm + (r.status === 'added' ? ' (new)' : ' (removed)') + (parts.length ? ': ' + parts.join(', ') : '') });
+      } else {
+        var ch = r.cells.filter(function (c) { return isNum(c.delta) && Math.abs(c.delta) >= 0.005 && !(r.type === 'debt' && c.key === 'monthly' && c.pillar !== 'ip'); }).map(function (c) {          // a debt's instalment is in three boxes: it is said once, as the Instalment Protector
+          return what(r, c) + (c.key === 'monthly' ? ' p.m.' : '') + ' is ' + fmtR(n(c.now)) + ' now and ' + fmtR(n(c.next)) + ' on the quote (' + fmtDiff(c.delta) + ')';
+        });
+        if (ch.length) out.push({ status: 'changed', need: nm, text: nm + ': ' + ch.join('; ') });
+      }
+    });
+    return { policy: pol, bright: true, sentences: out };
+  }
   /* A "+R1,234" or "−R1,234" for a difference; "R0" when there is none. */
   function fmtDiff(n) { if (!isNum(n)) return ''; if (Math.abs(n) < 0.005) return 'R0'; return (n > 0 ? '+' : '−') + fmtR(Math.abs(n)); }
   function pillarOfBlock() { return P; }
@@ -473,34 +559,38 @@
     if (id === 'goals') return active(B.goals && B.goals.items).some(function (g) { return g.requested === true || ['currentValuePm', 'futureValuePm', 'aci', 'premium'].some(function (k) { return isNum(g[k]); }); });
     return true;
   }
-  /* Round 2.2 (Paul, 25 November 18:48): is a quote block NEEDED? The adviser's own tick wins (blocks.<id>.needed, true or false, written only when he ticks or unticks); else what the Fact Find asked for (factFind.facts.asked.blocks, written when the Fact Find is read);
-     else nothing is known (no Fact Find read yet): on is null and Load looks for everything, as before. */
+  /* Round 2.4 (Paul, 30 November 12:47): the "needed" tick boxes are GONE, so "needed" is DERIVED and never stored. A quote block is needed when the Fact Find asks for it (factFind.facts.asked.blocks, written when the Fact Find is read)
+     OR it holds a quote: one the adviser added with + Add quote, or one that Load found without being asked and that he chose with Add it (shown as "Added"). Where the Fact Find asked for nothing (its request boxes are blank, or no Fact Find has
+     been read: asked.blocks is missing or holds no true) nothing is known: on is null and Load looks for every quote, as before 2.2. */
+  function holds(state, id) { return id === 'proposed' ? proposalsLoaded(state).length : shownQuotes(state, id).length; }
+  function askedBlocks(state) { var ab = asked(state).blocks; return ab && typeof ab === 'object' && Object.keys(ab).some(function (k) { return ab[k] === true; }) ? ab : null; }
   function needed(state, id) {
-    var B = state && state.blocks, o = B && B[id] && B[id].needed;
-    if (o === true || o === false) return { on: o, by: 'person' };
-    var ab = asked(state).blocks;
-    if (ab && typeof ab === 'object') return { on: ab[id] === true, by: 'factfind' };
+    var ab = askedBlocks(state);
+    if (ab && ab[id] === true) return { on: true, by: 'factfind' };
+    if (ab) return holds(state, id) ? { on: true, by: 'added' } : { on: false, by: 'factfind' };
     return { on: null, by: 'none' };
   }
-  /* The checklist: for each block with a tick box its state (outstanding: asked for and nothing loaded; loaded; extra: loaded but not asked for; notasked; unknown: no Fact Find read and nothing loaded), its quote count and its words. */
   /* A proposed investment counts as LOADED only when a document or the adviser filled it: the Fact Find's own skeleton row (st ff) is only the request. */
   function proposalsLoaded(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { return it.st !== 'ff' && it.st !== 'empty'; }); }
+  /* The checklist: for each quote line of the menu its state (outstanding: asked for and nothing loaded; loaded: asked for and loaded; added: not asked for but a quote was added or loaded; notasked; unknown: no request known and nothing loaded), its quote count and its words. */
   function checklist(state) {
-    var rows = {}, askedN = 0, loadedN = 0, outN = 0;
+    var rows = {}, askedN = 0, loadedN = 0, outN = 0, addedN = 0, known = !!askedBlocks(state);
     schema.NEED_BLOCKS.forEach(function (id) {
-      var nd = needed(state, id), n = id === 'proposed' ? proposalsLoaded(state).length : quotes(state, id).length, st, text;
+      var nd = needed(state, id), n = holds(state, id), st, text;
       if (id === 'shortfallQuote' && !n && !hasGroupRisk(state)) { rows[id] = { id: id, on: nd.on, by: nd.by, n: 0, state: 'nogroup', text: '' }; return; }          // no group risk: the menu says "Not needed: no group risk" itself, and the line is neither asked for nor outstanding
-      if (nd.on === true) { askedN++; if (n) { loadedN++; st = 'loaded'; text = 'Asked for \u00b7 loaded (' + n + ')'; } else { outN++; st = 'outstanding'; text = 'Asked for \u00b7 outstanding'; } }
-      else if (nd.on === false) { if (n) { st = 'extra'; text = 'Loaded (' + n + ') \u00b7 not asked for'; } else { st = 'notasked'; text = 'Not asked for'; } }
+      if (nd.by === 'factfind' && nd.on) { askedN++; if (n) { loadedN++; st = 'loaded'; text = 'Asked for \u00b7 loaded (' + n + ')'; } else { outN++; st = 'outstanding'; text = 'Asked for \u00b7 outstanding'; } }
+      else if (nd.by === 'added') { addedN++; st = 'added'; text = 'Added \u00b7 loaded (' + n + ')'; }
+      else if (nd.on === false) { st = 'notasked'; text = 'Not asked for'; }
       else if (n) { st = 'loaded'; text = 'Loaded (' + n + ')'; } else { st = 'unknown'; text = ''; }
-      rows[id] = { id: id, on: nd.on, by: nd.by, n: n, state: st, text: text };
+      var er = n ? earlierFna(state, id) : null; if (er) text = er.short;                                     // round 2.4: an FNA of an earlier review says so on the menu line
+      rows[id] = { id: id, on: nd.on, by: nd.by, n: n, state: st, text: text, earlier: !!er };
     });
-    return { rows: rows, asked: askedN, loaded: loadedN, outstanding: outN, known: schema.NEED_BLOCKS.some(function (id) { return rows[id].on !== null; }) };
+    return { rows: rows, asked: askedN, loaded: loadedN, outstanding: outN, added: addedN, known: known };
   }
   var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
-  return { needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
-    isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
+  return { rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+    isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

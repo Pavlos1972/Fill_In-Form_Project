@@ -20,6 +20,7 @@
 
   /* ---------- the little icons (plain line drawings, the colour of the text around them) ---------- */
   var IC = {
+    instalment: 'M3 7h18v10H3z M12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z M6 10v.01 M18 14v.01',
     policies: 'M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z M9 12l2 2 4-4',
     fna: 'M7 4h10a1 1 0 011 1v15a1 1 0 01-1 1H7a1 1 0 01-1-1V5a1 1 0 011-1z M9 9h6 M9 13h6 M9 17h4',
     group: 'M9 11a3 3 0 100-6 3 3 0 000 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 11a2.5 2.5 0 100-5 M17 14.2c2.3.5 4 2.6 4 5.8',
@@ -125,7 +126,7 @@
   var KIND = { fna: 'FNA', shortfall: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', svfna: 'Servicing FNA quote', svshortfall: 'Servicing shortfall quote', svreduced: 'Servicing reduced quote', svincrease: 'Straight increase', svreduction: 'Straight reduction' };
   function quoteHead(q, right) {
     var n = q.number ? (/bright/i.test(q.insurer) ? 'CP ' : 'Quote ') + q.number : '';
-    return '<div class="qhead"><span class="badge ' + esc(calc.statusClass(q, state())) + '">' + esc(calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q)) + '</span><span class="qinfo">' + esc([q.insurer, q.counterOf ? 'Counter offer' : KIND[q.kind], n, q.date, q.rates, q.servicing && !calc.isServicing(q) ? 'Servicing quote' : '', (function () { var g = calc.liveCounter(state(), q); return g && g.status !== 'notaccepted' ? (g.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received') : ''; })()].filter(Boolean).join('   |   ')) + '</span>' + (right || '') + '</div>';
+    return '<div class="qhead"><span class="badge ' + esc(calc.statusClass(q, state())) + '">' + esc(calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q)) + '</span><span class="qinfo">' + esc([q.insurer, q.counterOf ? 'Counter offer' : KIND[q.kind], n, q.date, q.rates, q.servicing && !calc.isServicing(q) ? 'Servicing quote' : '', (function () { var g = calc.liveCounter(state(), q); return g && g.status !== 'notaccepted' ? (g.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received') : ''; })()].filter(Boolean).join('   |   ')) + '</span>' + (calc.earlierOf(state(), q) ? '<span class="pearlier">' + esc(calc.earlierOf(state(), q).text) + '</span>' : '') + (right || '') + '</div>';          // round 2.4: an FNA of an earlier review says so, in the header row
   }
   function cmpView(q) {
     var m = q.cmp; if (!m) return '';
@@ -141,44 +142,28 @@
       return '<tr' + (d ? ' class="diff"' : '') + '>' + td('<b>' + label + '</b>', 'l') + f(r.life, false, 'life') + f(r.sev, false, 'sev') + f(r.lsd, false, 'lsd') + f(r.ip, true, 'ip') + f(r.premium) + '</tr>';
     };
     return tbl([22, 16, 16, 16, 16, 14], th('', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector p.m.', 'ip') + th('Monthly premium'),
-      row('What you have now', c.now) + row('This quote', c.quote) + row('Difference', c.diff, true));
+      row('What you have now', c.now) + row('This quote', c.quote) + row('Difference', c.diff, true) + (c.after ? row(esc(c.after.label), c.after) : ''));
   }
   function currentQuote(b) { var qs = calc.quotes(state(), b.id); return qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; }
-  /* A servicing quote (round 2.0): the ONE policy it is about and what changes on it, line by line, then the premium before and after (the same figures as the screen and the PDF: calc.servicingDiff). */
-  function svView(q) {
-    var d = calc.servicingDiff(state(), q), pol = d.policy, ref = pol ? [pol.insurer || 'Policy', pol.policyNo].filter(Boolean).join(' ') + (pol.product ? ' (' + pol.product + ')' : '') : '';
-    var cell = function (r, pid) {
-      var key = pid === 'ip' ? 'monthly' : 'lump', c = r.cells.filter(function (x) { return x.pillar === pid && x.key === key; })[0], f = key === 'monthly' ? PM : A;
-      if (!c || (!calc.isNum(c.now) && !calc.isNum(c.next))) return td(c && (c.now === 'N/A' || c.next === 'N/A') ? '<span class="na">N/A</span>' : '', '', pid);
-      var same = calc.isNum(c.now) && calc.isNum(c.next) && Math.abs(c.delta) < 0.005;
-      return td(same ? f(c.next) : '<span class="was">' + (calc.isNum(c.now) ? f(c.now) : '&ndash;') + '</span> &rarr; ' + f(c.next), same ? 'same' : 'chg', pid);
-    };
-    var rows = d.rows.map(function (r) {
-      var nm = esc(r.label || r.type) + (r.debt || r.name ? '<small>' + esc(r.debt || r.name) + '</small>' : '');
-      return '<tr class="svr ' + r.status + '">' + td('<b>' + nm + '</b>', 'l') + cell(r, 'life') + cell(r, 'sev') + cell(r, 'lsd') + cell(r, 'ip') + td(r.status === 'same' ? '<span class="muted">' + esc(r.text) + '</span>' : '<b>' + esc({ added: 'New', removed: 'Removed', changed: 'Changed' }[r.status]) + '</b>' + (r.status === 'changed' ? '<small>' + esc(r.text) + '</small>' : ''), 'l') + '</tr>';
-    }).join('');
-    var pt = d.totals, tot = function (label, picks) {
-      return '<tr class="diff">' + td('<b>' + label + '</b>', 'l') + picks.map(function (x) {
-        if (x === 'na') return td('<span class="na">N/A</span>'); if (x === '') return td('');
-        var a = pt.now[x[0]][x[1]], b = pt.next[x[0]][x[1]], f = x[1] === 'monthly' ? PM : A;
-        return td(Math.abs(b - a) < 0.005 ? f(b) : '<span class="was">' + f(a) + '</span> &rarr; ' + f(b), '', x[0]);
-      }).join('') + td('') + '</tr>';
-    };
-    var pr = d.premium, prem = '<tr class="diff prem">' + td('<b>Monthly premium</b>', 'l') + '<td colspan="4">' + (calc.isNum(pr.now) ? A(pr.now) : '<span class="none">&ndash;</span>') + ' &rarr; ' + (calc.isNum(pr.next) ? A(pr.next) : '<span class="none">&ndash;</span>') + '</td>' + td(calc.isNum(pr.diff) ? '<b>' + esc(calc.fmtDiff(pr.diff)) + ' a month</b>' + (calc.isNum(pr.pct) ? '<small>' + (pr.pct > 0 ? '+' : '') + pr.pct + '%</small>' : '') : '', 'l') + '</tr>';
-    return note(schema.SV_MEANING[q.kind] + (ref ? '   On ' + ref + '.' : '')) + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '') +
-      tbl([17, 17, 15, 17, 17, 17], th('Need', '', 'l') + th('Life cover\nnow \u2192 new', 'life') + th('Severe illness\nnow \u2192 new', 'sev') + th('Lump sum disability\nnow \u2192 new', 'lsd') + th('Income protector\nnow \u2192 new', 'ip') + th('Change', '', 'l'),
-        rows + tot('Total lump sum', [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], '']) + tot('Total income protected', [['life', 'monthly'], 'na', ['lsd', 'monthly'], ['ip', 'monthly']]) + prem, 'svt');
+  /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
+  function svIntro(q) {
+    var pol = calc.servicingPolicy(state(), q), ref = pol ? [pol.insurer || 'Policy', pol.policyNo].filter(Boolean).join(' ') + (pol.product ? ' (' + pol.product + ')' : '') : '';
+    return note(schema.SV_MEANING[q.kind] + (ref ? '   On ' + ref + '.' : '')) + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '');
+  }
+  function svChanges(q) {
+    var c = calc.servicingChanges(state(), q); if (!c.bright) return '';
+    return '<h3 class="psvh">What changed, need by need</h3>' + (c.sentences.length ? '<ul class="psvchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : note('Nothing changed on any need.'));
   }
   function quotesView(b) {
-    var qs = calc.quotes(state(), b.id);
+    var qs = calc.shownQuotes(state(), b.id);
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
     var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!q.cmp, sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) ? 'quote' : ps.sub;
     var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '')) + '</button>'; }).join('') + '</span>' : '';
-    var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (sv ? [['cmpr', 'What changes on your policy']] : q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
+    var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
     var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteHead(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath)) + chips);
     out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</span>');
     if (sub === 'cmp') return out + cmpView(q);
-    if (sub === 'cmpr') return out + (sv ? svView(q) : compareView(q));
+    if (sub === 'cmpr') return out + (sv ? svIntro(q) : '') + compareView(q) + (sv ? svChanges(q) : '');
     if (sub === 'uw') return out + extra;
     out += linesTable(q, false, q.disabilityAge || state().header.disabilityAge);
     if (q.counterOf) out += counterPrem(q);
@@ -319,17 +304,29 @@
     }).join('');
     return head(b) + '<div class="ocards">' + cards + '</div>';
   }
-  var VIEWS = { policies: policiesView, fna: quotesView, group: groupView, shortfall: shortfallView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
+  /* The Instalment Protector slide: what it is, when it applies, how it pays, when it does not (BrightRock's own brief, in plain words: one wording table, WORDING.instalment), then the client's own debts that carry it. */
+  function instalmentView() {
+    var w = P.WORDING.instalment, ls = P.instalmentLines(state());
+    var card = function (cls, title, items) { return '<section class="ipc ' + cls + '"><h3>' + esc(title) + '</h3><ul>' + items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></section>'; };
+    return '<div class="phead"><span class="pico">' + ico('instalment') + '</span><h2 class="ptitle">' + esc(w.title) + '</h2><span class="sp"></span></div>' +
+      '<div class="ipgrid">' + card('what', 'What it is', w.what) + card('when', 'When it applies', w.when) + card('how', 'How it pays', w.how) + card('not', 'When it does not pay', w.not) + '</div>' +
+      '<section class="ipyours"><h3>' + esc(w.yours) + '</h3><ul>' + ls.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul></section><p class="pnote ipfoot">' + esc(w.footer) + '</p>';
+  }
+  var VIEWS = { instalment: instalmentView, policies: policiesView, fna: quotesView, group: groupView, shortfall: shortfallView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
     svFna: quotesView, svShortfall: quotesView, svReduced: quotesView, svIncrease: quotesView, svReduction: quotesView };
 
   /* ---------- the Overview page: the client's name in a blue band, and one card for each area with ONE factual sentence (the wording table in js/ov-pres.js); no figures ---------- */
   function mapView() {
-    var s = state(), cards = P.cover(s).map(function (c, n) {
-      var inner = '<span class="pico">' + ico(c.icon) + '</span><span class="ct">' + esc(c.head) + '</span><span class="cs">' + esc(c.text) + '</span>', st = ' style="--i:' + n + '"';
-      return c.opens ? '<button type="button" class="pcard bright" data-act="tab" data-tab="' + c.opens + '"' + st + '>' + inner + '</button>' : '<div class="pcard soft"' + st + '>' + inner + '</div>';
+    var s = state(), st = P.story(s), n = 0;
+    var secs = st.sections.map(function (sc) {
+      return '<section class="psec" data-sec="' + sc.id + '"><h3 class="pst">' + esc(sc.title) + '</h3><div class="pcards">' + sc.cards.map(function (c) {
+        var chip = c.chip ? '<span class="pyr ' + c.chip.kind + '">' + esc(c.chip.text) + '</span>' : '', stl = ' style="--i:' + (n++) + '"';
+        var inner = '<span class="pico">' + ico(c.icon) + '</span><span class="ct"><span class="cth">' + esc(c.head) + '</span>' + chip + '</span><span class="cs">' + esc(c.text) + '</span>';
+        return c.opens ? '<button type="button" class="pcard bright" data-act="tab" data-tab="' + c.opens + '"' + stl + '>' + inner + '</button>' : '<div class="pcard soft"' + stl + '>' + inner + '</div>';
+      }).join('') + '</div></section>';
     }).join('');
     return '<div class="phero"><div class="hn"><div class="ov">CLIENT OVERVIEW</div><div class="nm">' + esc(schema.clientFull(s) || 'New client') + '</div></div><div class="dt">' + esc(s.header.overviewDate || schema.todayDMY()) + '</div></div>' +
-      '<h2 class="pwelcome">' + esc(P.heading(s)) + '</h2><div class="pcards">' + cards + '</div>';
+      '<h2 class="pwelcome">' + esc(st.heading) + '</h2>' + secs + (st.left ? '<p class="pleft">' + esc(st.left) + '</p>' : '');
   }
 
   /* ---------- drawing ---------- */
@@ -342,10 +339,10 @@
       var on = P.tabOn(st, t.id), cur = P.TAB_OF[ps.tab] === t.id || (t.id === 'map' && ps.tab === 'map');
       return '<button type="button" class="ptab' + (cur ? ' on' : '') + (on ? '' : ' off') + '"' + (on ? ' data-act="tab" data-tab="' + t.id + '"' : ' disabled title="Nothing to show here for this client."') + '>' + esc(t.l) + '</button>';
     };
-    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group; }).map(tabBtn).join('') + schema.GROUPS.map(function (g) {          // round 2.0: the tabs under the four headings; a heading none of whose tabs has anything is not shown
+    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group && !t.tail; }).map(tabBtn).join('') + schema.GROUPS.map(function (g) {          // round 2.0: the tabs under the four headings; a heading none of whose tabs has anything is not shown
       var ts = P.TABS.filter(function (t) { return t.group === g.id; }); if (!ts.some(function (t) { return P.tabOn(st, t.id); })) return '';
       return '<span class="ptg" data-group="' + g.id + '"><small class="ptgh">' + esc(g.pdf) + '</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>';
-    }).join('');
+    }).join('') + (function () { var ts = P.TABS.filter(function (t) { return t.tail && P.tabOn(st, t.id); }); return ts.length ? '<span class="ptg" data-group="extra"><small class="ptgh">Good to know</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>' : ''; })();          // the Instalment Protector tab is there only when the overview holds one, under a small heading of its own so it is not taken for part of the quote group beside it
     $('#pWho').innerHTML = '<b>' + esc(schema.clientFull(st) || 'New client') + '</b><small>Client Overview \u00b7 Presentation \u00b7 ' + esc(st.header.overviewDate || schema.todayDMY()) + '</small>';
     syncButtons(); paintHL(); paintPanel(); paintState(); if (OV.view) OV.view.paint(); fit();
   }
@@ -445,7 +442,7 @@
 
   /* ---------- moving ---------- */
   function go(tab, qi, pol) {
-    if (!schema.blocksById[tab] && tab !== 'map') return;
+    if (!schema.blocksById[tab] && tab !== 'map' && tab !== 'instalment') return;
     if (tab !== 'map' && !P.blockOn(state(), tab)) return;                                         // a page with nothing to show cannot be opened (its tab is greyed)
     if (tab === ps.tab && qi === undefined && pol === undefined) return;
     var same = tab === ps.tab;

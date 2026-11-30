@@ -166,7 +166,7 @@ test('the Type of servicing moves a quote (and its counter offers) to the block 
   assert.strictEqual(store.setServicingType(s, 'blocks.svReduction.quotes.1', 'svfna'), null, 'a counter offer follows its quote'); assert.strictEqual(store.setServicingType(s, 'blocks.svReduction.quotes.0', 'fna'), null, 'only the five servicing types'); assert.strictEqual(store.setServicingType(s, 'blocks.svReduction.quotes.0', 'svreduction'), q);
   assert.strictEqual(store.setServicingType(s, 'blocks.policies.items.0', 'svfna'), null);
   const n = check.emptyNotes(s, { ran: true, done: { svFna: true, svIncrease: true, svReduction: true } });
-  assert.deepStrictEqual(n.svFna, { text: 'Not asked for', all: false, kind: 'na' }); assert.deepStrictEqual(n.svIncrease, { text: 'Not asked for', all: false, kind: 'na' }); assert.strictEqual(n.svReduction, undefined);          // round 2.2: "Not requested" became "Not asked for"
+  assert.deepStrictEqual(n.svFna, { text: 'Not requested', all: false, kind: 'na' }); assert.deepStrictEqual(n.svIncrease, { text: 'Not requested', all: false, kind: 'na' }); assert.strictEqual(n.svReduction, undefined);          // round 2.4: this Fact Find asks for nothing, so nothing is known: the 2.0 words stand ("Not asked for" is for a Fact Find that asks for other quotes)
   assert.strictEqual(check.run(s, { ran: true, done: { svFna: true } }).dots.svFna, 'na', 'an empty servicing block nobody asked for is dashed (round 2.2), never red');
   const ui = app('js/ov-ui.js');
   assert.ok(/function svTypeSel\(/.test(ui) && /data-svtype=/.test(ui) && /store\.setServicingType\(state, svt, el\.value\)/.test(ui) && /class="cnt"/.test(ui) && /Lines come from the document only: to change a line, replace the document\./.test(ui), 'the screen: the Type of servicing box, the quote count in the menu, the note under the lines');
@@ -184,13 +184,13 @@ test('a schedule the Fact Find does not list is added and marked; when the Fact 
   assert.strictEqual(s.blocks.policies.items.length, before, 'the Fact Find added nothing');
 });
 
-test('the screen: four headings in the menu, a servicing card with the policy box and the old-and-new table, no line buttons and no x on a line, "+ Add ..." at the bottom of every block', () => {
+test('the screen: four headings in the menu, a servicing card with the policy box and what changed need by need, no line buttons and no x on a line, "+ Add ..." at the bottom of every block', () => {
   const ui = app('js/ov-ui.js'), css = app('css/overview.css');
   assert.ok(/schema\.GROUPS\.map\(function \(g\)/.test(ui) && /class="sep grp" data-group=/.test(ui), 'the menu is drawn group by group');
   assert.ok(!/data-addl|class="xbtn"|c-x"|\+ A benefit|type in by hand<\/button> <button/.test(ui.replace(/\/\*[\s\S]*?\*\//g, '')), 'no add-line button, no x on a line');
   assert.ok(!/Kind of quote/.test(ui), 'the Servicing / New business selector is gone: the block says it');
   assert.ok(/data-svpol=/.test(ui) && /store\.setOnPolicy\(state, svp, el\.value\)/.test(ui) && /function svPolicySel\(/.test(ui), 'the policy box');
-  assert.ok(/function svDiffHTML\(/.test(ui) && /data-comp="svdiff\|/.test(ui) && /name === 'svdiff'/.test(ui), 'the table is drawn from calc.servicingDiff and redrawn as figures are typed');
+  assert.ok(/function svChangesHTML\(/.test(ui) && /data-comp="svchg\|/.test(ui) && /name === 'svchg'/.test(ui) && !/svDiffHTML|svdiff/.test(ui), 'round 2.4: what changed need by need is drawn from calc.servicingChanges and redrawn as figures are typed; the old table is gone');
   assert.ok(/>\+ ' \+ esc\(b\.add \|\| 'Add quote'\)/.test(ui) && /\+ Add policy schedule&hellip;/.test(ui) && /\+ Add proposal&hellip;/.test(ui) && /\+ Add goal report&hellip;/.test(ui), 'the buttons at the bottom of the blocks');
   assert.ok(/if \(calc\.isServicing\(q\)\) return q\.counterOf \? counterBlock\(q, p\) \+ termsBlock\(q, p\) : termsBlock\(q, p\) \+ counterList\(q, p\)/.test(ui), 'no replacement question and no one-acceptance warning on a servicing quote');
   assert.ok(/CLIENT_KIND = \{[^}]*policies: 'schedule'[^}]*svIncrease: 'comparative'/.test(ui), 'the file window opens in the right folder');
@@ -200,11 +200,11 @@ test('the screen: four headings in the menu, a servicing card with the policy bo
 
 test('the PDF and the Presentation put the pages and tabs under the same four headings, in the same order, and carry the servicing quote', () => {
   const pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/function servicingPart\(doc, y, state, q\)/.test(pdf) && /calc\.servicingDiff\(state, q\)/.test(pdf) && /if \(sv\) y = servicingPart\(doc, y, state, q\)/.test(pdf) && /if \(!sv\) y = replLines/.test(pdf));
+  assert.ok(/function servicingIntro\(doc, y, state, q\)/.test(pdf) && /calc\.servicingChanges\(state, q\)/.test(pdf) && /if \(sv\) y = servicingIntro\(doc, y, state, q\)/.test(pdf) && /if \(sv\) y = changesPart\(doc, y \+ 3, state, q\)/.test(pdf) && /if \(!sv\) y = replLines/.test(pdf) && !/servicingPart/.test(pdf));
   assert.ok(/schema\.groupsById\[g\]\.pdf/.test(pdf) && /pages\.tabs/.test(pdf), 'headings over the tabs of the PDF');
-  assert.ok(/function svView\(q\)/.test(pr) && /calc\.servicingDiff\(state\(\), q\)/.test(pr) && /What changes on your policy/.test(pr) && /schema\.GROUPS\.map\(function \(g\)/.test(pr) && /class=\"ptg\"/.test(pr), 'the Presentation draws the headings and the servicing table');
+  assert.ok(/function svIntro\(q\)/.test(pr) && /function svChanges\(q\)/.test(pr) && /calc\.servicingChanges\(state\(\), q\)/.test(pr) && !/What changes on your policy|svView/.test(pr) && /schema\.GROUPS\.map\(function \(g\)/.test(pr) && /class=\"ptg\"/.test(pr), 'the Presentation draws the headings and, for a servicing quote, the comparison and what changed need by need');
   assert.deepStrictEqual(pres.TABS.filter(t => t.group).map(t => t.group).filter((g, i, a) => a.indexOf(g) === i), ['now', 'servicing', 'newbiz', 'inv'], 'the tabs follow the four headings in order');
-  pres.TABS.forEach(t => t.blocks.forEach(b => { if (b !== 'map') assert.strictEqual(schema.blocksById[b].group, t.group, b + ' sits in the tab\'s own group'); }));
+  pres.TABS.forEach(t => t.blocks.forEach(b => { if (b !== 'map' && b !== 'instalment') assert.strictEqual(schema.blocksById[b].group, t.group, b + ' sits in the tab\'s own group'); }));
   const s = fresh(), p = withPolicy(s), q = store.addQuote(s, 'svincrease'); q.lines = [store.newLine('household', { life: { lump: 1, monthly: 0 } })];
   assert.strictEqual(pres.hasContent(s, 'svIncrease'), true); assert.strictEqual(pres.hasContent(s, 'svFna'), false); assert.strictEqual(pres.tabOn(s, 'servicing'), true); assert.strictEqual(pres.firstBlock(s, 'servicing'), 'svIncrease');
   const q2 = store.addQuote(s, 'svreduction'); q2.lines = q.lines.slice(); assert.deepStrictEqual(pres.tabBlocks(s, 'svIncrease'), ['svIncrease', 'svReduction'], 'two servicing blocks, one tab, a button for each');
@@ -213,7 +213,7 @@ test('the PDF and the Presentation put the pages and tabs under the same four he
 });
 
 test('the page is 2.0 or later (the layout stays 0.1), the contract says revision p with the new keys, the changed scripts carry new tags', () => {
-  assert.ok(/^2\.[0123]$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
+  assert.ok(/^2\.[01234]$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
   const html = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130)[a-z]').test(html), f));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130)[a-z]').test(html), f + '.css'));

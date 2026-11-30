@@ -89,7 +89,7 @@ srv.listen(0, async () => {
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); await wireOn(p); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-test-key', model: 'claude-test' }));
-  await p.evaluate(ff => { const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); ['svFna', 'svIncrease', 'svReduction', 'fna', 'comparative'].forEach(id => OV.store.setNeeded(s, id, true)); OV.app.setState(s); OV.app.openAll(); window.__tracking = true; window.__writes = 0; }, FFJ);
+  await p.evaluate(ff => { const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); delete s.factFind.facts.asked.blocks; OV.app.setState(s); OV.app.openAll(); window.__tracking = true; window.__writes = 0; }, FFJ);
   const waitDone = pg => pg.waitForFunction(() => !document.querySelector('#nav .prog:not([hidden]).reading, #nav .prog:not([hidden]).searching, #nav .prog:not([hidden]).waiting, #nav .prog:not([hidden]).checking'), null, { timeout: 60000 });
 
   /* ---- 1. Load from client folder: the pick list ---- */
@@ -133,19 +133,20 @@ srv.listen(0, async () => {
   ok((await pager('shortfall'))[1] === 'Next: Servicing FNA quote \u203a' && (await pager('svFna'))[1] === 'Next: Straight increase \u203a' && (await pager('svIncrease'))[1] === 'Next: Straight reduction \u203a' && (await pager('svReduction'))[1] === 'Next: FNA quote \u203a', '3. Next passes the two empty servicing pages by (Servicing shortfall, Servicing reduced) and goes on through the three that hold a quote');
   ok((await pager('fna'))[0] === '\u2039 Back: Straight reduction' && (await pager('svFna'))[0] === '\u2039 Back: Shortfall (needs calculation)', '3. and Back does the same');
   const nt = await p.evaluate(() => ({ s: document.querySelector('[data-state=svShortfall]').textContent, r: document.querySelector('[data-state=svReduced]').textContent, inc: (document.querySelector('[data-block=svIncrease] .cnt') || {}).textContent, dec: (document.querySelector('[data-block=svReduction] .cnt') || {}).textContent, none: !document.querySelector('[data-block=svShortfall] .cnt') }));
-  ok(nt.s === 'Not asked for' && nt.r === 'Not asked for' && nt.inc === '1' && nt.dec === '3' && nt.none, '3. an empty servicing block nobody asked for says Not asked for (never red; round 2.2) and a block with quotes shows how many: ' + JSON.stringify(nt));
+  ok(nt.s === '' && nt.r === '' && nt.inc === '1' && nt.dec === '3' && nt.none, '3. an empty servicing block says nothing red (round 2.4: the Fact Find asks for nothing here, so nothing is known) and a block with quotes shows how many: ' + JSON.stringify(nt));
   await p.screenshot({ path: out + '/r20-menu.png', clip: { x: 0, y: 0, width: 330, height: 1100 } });
 
   /* ---- 4. the servicing card ---- */
   await p.evaluate(() => { OV.app.go('svIncrease'); OV.app.openAll(); }); await p.waitForTimeout(150);
   const C = await p.evaluate(() => {
-    const c = document.querySelector('#main .qcard'), rows = [...c.querySelectorAll('table.svt tbody tr.svr')].map(r => r.className.replace('svr ', '') + ':' + r.querySelector('td.need').textContent.replace(/\s+/g, ' ').trim() + ':' + r.querySelector('td.chgtxt').textContent.replace(/\s+/g, ' ').trim());
-    return { title: c.querySelector('h3').textContent, payout: !!c.querySelector('table.payout'), typeSel: c.querySelector('select[data-svtype]').selectedOptions[0].textContent, sel: c.querySelector('select[data-svpol]').selectedOptions[0].textContent, rows, prem: c.querySelector('table.svt tr.prem').textContent.replace(/\s+/g, ' ').trim(), note: c.querySelector('.svnote').textContent.replace(/\s+/g, ' ').trim(),
+    const c = document.querySelector('#main .qcard'), rows = [...c.querySelectorAll('ul.svchg li')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), oldTable = !!c.querySelector('table.svt'), cmpRows = [...c.querySelectorAll('table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim());
+    return { title: c.querySelector('h3').textContent, payout: !!c.querySelector('table.payout'), typeSel: c.querySelector('select[data-svtype]').selectedOptions[0].textContent, sel: c.querySelector('select[data-svpol]').selectedOptions[0].textContent, rows, oldTable, cmpRows, note: c.querySelector('.svnote').textContent.replace(/\s+/g, ' ').trim(),
       addl: c.querySelectorAll('[data-addl]').length, x: c.querySelectorAll('.xbtn').length, kindSel: [...c.querySelectorAll('.f .l')].some(e => /Kind of quote/.test(e.textContent)), repl: c.querySelectorAll('[data-replans], [data-replpick]').length, replace: !!c.querySelector('[data-replace]'), btn: [...document.querySelectorAll('#main [data-upc]')].map(x => x.textContent).join('|') };
   });
   ok(/Straight Increase CP 123456789/.test(C.title) && /BrightRock/.test(C.sel) && /900100200/.test(C.sel), '4. the card is headed "Straight Increase CP 123456789" and names the ONE policy it is about: ' + C.title + ' / ' + C.sel);
-  ok(C.rows.length === 3 && /^changed:Household needs:Changed Life cover \+R200,000$/.test(C.rows[0]) && /^same:DebtHome loan/.test(C.rows[1]) && /No change/.test(C.rows[1]) && /^added:DebtCar finance/.test(C.rows[2]) && /New/.test(C.rows[2]), '4. old and new line by line: household raised, the home loan unchanged, the car finance added: ' + C.rows.join(' || '));
-  ok(/R1,000/.test(C.prem) && /R1,450/.test(C.prem) && /\+R450 a month/.test(C.prem) && /\+45%/.test(C.prem), '4. the premium before, after and the difference: ' + C.prem);
+  ok(C.rows.length === 2 && /^Household needs: life cover is R500,000 now and R700,000 on the quote \(\+R200,000\)/.test(C.rows[0]) && /^Debt \(Car finance.*\) \(new\): life cover R300,000/.test(C.rows[1]) && !C.rows.some(r => /Home loan/.test(r)), '4. round 2.4: what changed, need by need: one sentence for the household raised and one for the car finance added; the home loan, which did not change, is not listed: ' + C.rows.join(' || '));
+  ok(!C.oldTable, '4. the table of what changes on the current policy (now to new, struck-through figures) is gone');
+  ok(C.cmpRows.length === 3 && /What you have now/.test(C.cmpRows[0]) && /R1,000/.test(C.cmpRows[0]) && /This quote/.test(C.cmpRows[1]) && /R1,450/.test(C.cmpRows[1]) && /Difference/.test(C.cmpRows[2]) && /\+R450/.test(C.cmpRows[2]), '4. "Compared with what you have now" is there for the servicing quote too: the ONE policy now (R1,000), the quote (R1,450), the difference: ' + C.cmpRows.join(' || '));
   ok(/One line added or raised: no FNA and no shortfall\./.test(C.note) && /On BrightRock 900100200/.test(C.note), '4. the note says what a straight increase is and names the policy: ' + C.note);
   ok(C.addl === 0 && C.x === 0 && !C.kindSel && C.repl === 0 && C.replace, '4. no add-line button, no x on a line, no Servicing / New business selector, no replacement question; Replace quote… is there: ' + JSON.stringify({ addl: C.addl, x: C.x, kindSel: C.kindSel, repl: C.repl, replace: C.replace }));
   ok(C.payout && C.typeSel === 'Straight increase', '4. the pay-out guide that sits beside the quote is under it, and the Type of servicing box says Straight increase: ' + JSON.stringify({ payout: C.payout, type: C.typeSel }));
@@ -153,14 +154,14 @@ srv.listen(0, async () => {
   await p.fill('#main .qcard textarea[data-p$=".reason"]', 'A car loan added to the policy'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => OV.app.state.blocks.svIncrease.quotes[0].reason === 'A car loan added to the policy'), '4. the reason is typed and kept');
   await p.fill('#main .qcard input[data-p$=".premium"]', '1500'); await p.waitForTimeout(250);
-  ok(/R1,500/.test(await p.evaluate(() => document.querySelector('#main .qcard table.svt tr.prem').textContent)) && /\+R500 a month/.test(await p.evaluate(() => document.querySelector('#main .qcard table.svt tr.prem').textContent)), '4. the table follows what is typed (premium R1,500: +R500 a month)'); await p.fill('#main .qcard input[data-p$=".premium"]', '1450'); await p.waitForTimeout(150);
+  ok((t => /R1,500/.test(t) && /\+R500/.test(t))(await p.evaluate(() => [...document.querySelectorAll('#main .qcard table.cmp:not(.payout) tbody tr')].map(r => r.textContent).join(' '))), '4. the comparison follows what is typed (premium R1,500: +R500)'); await p.fill('#main .qcard input[data-p$=".premium"]', '1450'); await p.waitForTimeout(150);
   await p.screenshot({ path: out + '/r20-servicing.png', fullPage: true });
   await p.selectOption('#main .qcard select[data-svpol]', ''); await p.waitForTimeout(200);
   ok(await p.evaluate(() => OV.app.state.blocks.svIncrease.quotes[0].onPolicy === null) && /ONE current policy/.test(await p.evaluate(() => document.querySelector('#checks').textContent)) && /Not tied to a policy yet/.test(await p.evaluate(() => document.querySelector('#main .svnote').textContent)), '4. with no policy chosen every line is new, the note and the Checks say to choose the ONE policy');
   await p.selectOption('#main .qcard select[data-svpol]', { index: 1 }); await p.waitForTimeout(200);
   ok(await p.evaluate(() => OV.app.state.blocks.svIncrease.quotes[0].onPolicy && OV.app.state.blocks.svIncrease.quotes[0].onPolicy.number === '900100200'), '4. choosing the policy ties the quote to it again');
   await p.evaluate(() => { OV.app.go('svFna'); }); await p.waitForTimeout(100);
-  ok(await p.evaluate(() => /Servicing FNA/.test(document.querySelector('#main h2').textContent) && document.querySelectorAll('#main table.svt').length === 1 && /The current policy re-quoted to full needs\./.test(document.querySelector('#main .svnote').textContent)), '4. the servicing FNA block draws the same card with its own meaning');
+  ok(await p.evaluate(() => /Servicing FNA/.test(document.querySelector('#main h2').textContent) && document.querySelectorAll('#main table.cmp:not(.payout)').length === 1 && /The current policy re-quoted to full needs\./.test(document.querySelector('#main .svnote').textContent)), '4. the servicing FNA block draws the same card with its own meaning');
 
   await p.evaluate(() => { OV.app.go('svIncrease'); OV.app.openAll(); }); await p.waitForTimeout(100);
   await p.selectOption('#main .qcard select[data-svtype]', 'svreduction'); await p.waitForTimeout(300);
@@ -186,7 +187,7 @@ srv.listen(0, async () => {
   ok(['svFna', 'svIncrease', 'svReduction'].every(i => ids.includes(i)) && !ids.includes('svShortfall') && !ids.includes('svReduced') && ids.indexOf('shortfall') < ids.indexOf('svFna') && ids.indexOf('svReduction') < ids.indexOf('fna'), '6. the PDF has a page for each servicing block that holds a quote, none for the empty ones, between the shortfall and the new business pages: ' + ids.join(','));
   const t1 = text(pg('svIncrease'));
   ok(/Servicing your current policies/.test(t1) && /Where you are now/.test(t1) && /New business quotes/.test(t1), '6. every page carries the headings over its tabs');
-  ok(/Straight increase/.test(t1) && /On: BrightRock 900100200/.test(t1) && /Reason: A car loan added to the policy/.test(t1) && /R1,000/.test(t1) && /R1,450/.test(t1) && /\+R450 a month \(\+45%\)/.test(t1) && !/Compared with what you have now/.test(t1), '6. the servicing page names the policy and the reason and prints the premium before and after');
+  ok(/Straight increase/.test(t1) && /On: BrightRock 900100200/.test(t1) && /Reason: A car loan added to the policy/.test(t1) && /R1,000/.test(t1) && /R1,450/.test(t1) && /\+R450/.test(t1) && /Compared with what you have now/.test(t1) && /What changed, need by need/.test(t1) && !/now to new/.test(t1), '6. the servicing page names the policy and the reason, compares with that policy (R1,000, R1,450, +R450) and says what changed need by need');
   cp.execFileSync('pdftoppm', ['-r', '70', '-f', String(pg('svIncrease')), '-l', String(pg('svIncrease')), '-png', file, out + '/r20-pdf-servicing']);
 
   /* ---- 7. the Presentation ---- */
@@ -196,10 +197,10 @@ srv.listen(0, async () => {
   await p.evaluate(() => OV.present.go('svIncrease')); await p.waitForTimeout(200);
   const V = await p.evaluate(() => ({ title: document.querySelector('#pSlide h2.ptitle').textContent, chips: [...document.querySelectorAll('#pSlide .pchips.blk .pchip')].map(x => x.textContent), tab: document.querySelector('#pTabs .ptab.on').textContent, subs: [...document.querySelectorAll('#pSlide .psub')].map(x => x.textContent), repl: !!document.querySelector('#pSlide .replv, #pSlide [data-act=repl]') }));
   ok(V.title === 'Straight increase' && V.tab === 'Servicing quotes' && V.chips.join('|') === 'Servicing FNA|Straight increase|Straight reduction', '7. the Presentation shows the straight increase under the Servicing tab, with a small button for each servicing page that holds a quote: ' + JSON.stringify(V));
-  ok(V.subs.join('|') === 'The quote|What changes on your policy|Underwriting and replacements'.replace('|Underwriting and replacements', '') || /What changes on your policy/.test(V.subs.join('|')), '7. its sub-tabs: ' + V.subs.join(' | '));
+  ok(V.subs.includes('The quote') && V.subs.includes('Compared with what you have now') && !V.subs.some(x => /What changes on your policy/.test(x)), '7. its sub-tabs (the old "What changes on your policy" is now "Compared with what you have now"): ' + V.subs.join(' | '));
   await p.evaluate(() => OV.present.applyMoves([{ sub: 'cmpr' }])); await p.waitForTimeout(200);
   const T = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-  ok(/On BrightRock 900100200/.test(T) && /Why: A car loan added to the policy/.test(T) && /R1,000/.test(T) && /R1,450/.test(T) && /\+R450 a month/.test(T) && /New/.test(T) && !/will be replaced/.test(T), '7. "What changes on your policy": the policy, the reason, the old and the new, the premium: ' + T.slice(0, 200));
+  ok(/On BrightRock 900100200/.test(T) && /Why: A car loan added to the policy/.test(T) && /R1,000/.test(T) && /R1,450/.test(T) && /\+R450/.test(T) && /What changed, need by need/.test(T) && /Household needs: life cover is R500,000 now and R700,000 on the quote/.test(T) && /Debt \(Car finance[^)]*\) \(new\)/.test(T) && !/will be replaced/.test(T), '7. "Compared with what you have now": the policy, the reason, the comparison with it, and what changed need by need: ' + T.slice(0, 300));
   await p.screenshot({ path: out + '/r20-present.png' });
   await p.setViewportSize({ width: 1280, height: 720 }); await p.waitForTimeout(250);
   const sc = await p.evaluate(() => { const m = /scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform); return m ? +m[1] : 0; });

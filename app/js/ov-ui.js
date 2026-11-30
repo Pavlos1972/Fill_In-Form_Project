@@ -269,7 +269,7 @@
     var q;
     if (name === 'qtot') { q = store.findQuote(state, id); return q ? totRows(calc.totals(q), q.premium, q.rates, q) : ''; }
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
-    if (name === 'svdiff') { q = store.findQuote(state, id); return q ? svDiffHTML(q) : ''; }
+    if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
     if (name === 'poltot') return policyTots();
     if (name === 'invrow') { var ie = calc.investments(state)[+id]; return ie ? invRow(ie, +id) : ''; }
@@ -280,12 +280,12 @@
     return '';
   }
   function compareHTML(q) {
-    var c = calc.compare(state, q), rows = [['What you have now', c.now, false], ['This quote', c.quote, false], ['Difference', c.diff, true]];
+    var c = calc.compare(state, q), rows = [['What you have now', c.now, false], ['This quote', c.quote, false], ['Difference', c.diff, true]].concat(c.after ? [[esc(c.after.label), c.after, false]] : []);
     return '<div class="ovw"><table class="ovt cmp"><thead><tr><th></th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability</th><th>Income protector <small>p.m.</small></th><th>Monthly premium</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var f = function (v) { return r[2] ? '<span class="a ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : '') + '">' + calc.fmtDiff(v) + '</span>' : amt(v); };
         return '<tr class="' + (r[2] ? 'diff' : '') + '"><td>' + r[0] + '</td><td class="c">' + f(r[1].life) + '</td><td class="c">' + f(r[1].sev) + '</td><td class="c">' + f(r[1].lsd) + '</td><td class="c">' + f(r[1].ip) + '</td><td class="c">' + f(r[1].premium) + '</td></tr>';
-      }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">There are no current policies yet, so "what you have now" is nothing.</p>');
+      }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">' + (c.servicing ? 'This quote is not tied to a policy yet, so "what you have now" is nothing: choose the policy above.' : 'There are no current policies yet, so "what you have now" is nothing.') + '</p>');
   }
   function cmpHTML(o, p) {
     var m = o.cmp, bright = /bright/i.test(o.insurer || '');
@@ -449,55 +449,37 @@
     return '<select data-svpol="' + p + '"' + (state.newer ? ' disabled' : '') + '><option value="">Choose the policy&hellip;</option>' + opts.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.l) + '</option>'; }).join('') + '</select>';
   }
   function svTypeSel(q, p) { return '<select data-svtype="' + p + '"' + (state.newer ? ' disabled' : '') + '>' + schema.SV_KINDS.map(function (k) { return '<option value="' + k + '"' + (k === q.kind ? ' selected' : '') + '>' + esc(schema.blocksById[schema.blockOfQuote[k]].title) + '</option>'; }).join('') + '</select>'; }
-  function svCell(row, pid) {
-    var key = pid === 'ip' ? 'monthly' : 'lump', c = row.cells.filter(function (x) { return x.pillar === pid && x.key === key; })[0], f = key === 'monthly' ? pm : amt;
-    if (!c || (!calc.isNum(c.now) && !calc.isNum(c.next))) return '<td class="c">' + (c && (c.now === 'N/A' || c.next === 'N/A') ? '<span class="na">N/A</span>' : '') + '</td>';
-    var same = calc.isNum(c.now) && calc.isNum(c.next) && Math.abs(c.delta) < 0.005;
-    return '<td class="c ' + (same ? 'same' : 'chg') + '">' + (same ? f(c.next) : '<small class="was">' + (calc.isNum(c.now) ? f(c.now) : '&ndash;') + '</small> &rarr; ' + (calc.isNum(c.next) ? f(c.next) : '<span class="none">&ndash;</span>')) + '</td>';
-  }
-  function svTot(label, now, next, pillars) {
-    return '<tr class="tot"><td>' + label + '</td>' + pillars.map(function (x) {
-      if (x === 'na') return '<td class="c"><span class="na">N/A</span></td>'; if (x === '') return '<td class="c"></td>';
-      var a = now[x[0]][x[1]], b = next[x[0]][x[1]], f = x[1] === 'monthly' ? pm : amt;
-      return '<td class="c">' + (Math.abs(b - a) < 0.005 ? f(b) : '<small class="was">' + f(a) + '</small> &rarr; ' + f(b)) + '</td>';
-    }).join('') + '<td></td></tr>';
-  }
-  function svDiffHTML(q) {
-    var d = calc.servicingDiff(state, q), sym = { added: 'New', removed: 'Removed', changed: 'Changed', same: '' };
-    var rows = d.rows.map(function (r) {
-      var nm = esc(r.label || r.type) + (r.debt || r.name ? '<small class="d">' + esc(r.debt || r.name) + (r.bank ? ' \u00b7 ' + esc(r.bank) : '') + '</small>' : '');
-      return '<tr class="svr ' + r.status + '"><td class="need">' + nm + '</td>' + svCell(r, 'life') + svCell(r, 'sev') + svCell(r, 'lsd') + svCell(r, 'ip') + '<td class="chgtxt">' + (r.status === 'same' ? '<span class="muted">' + esc(r.text) + '</span>' : '<b>' + esc(sym[r.status]) + '</b> ' + (r.status === 'changed' ? esc(r.text) : '')) + '</td></tr>';
-    }).join('') || '<tr><td colspan="6" class="empty">' + (d.policy ? 'The quote has no lines yet.' : 'Choose the policy to see what changes.') + '</td></tr>';
-    var pr = d.premium, pt = d.totals;
-    var prem = '<tr class="tot prem"><td>Monthly premium</td><td colspan="4" class="c">' + (calc.isNum(pr.now) || calc.isNum(pr.next) ? (calc.isNum(pr.now) ? '<span class="a">' + R(pr.now) + '</span>' : '<span class="none">&ndash;</span>') + ' &rarr; ' + (calc.isNum(pr.next) ? '<span class="a">' + R(pr.next) + '</span>' : '<span class="none">&ndash;</span>') : '<span class="none">&ndash;</span>') + '</td><td class="chgtxt">' + (calc.isNum(pr.diff) ? '<b>' + esc(calc.fmtDiff(pr.diff)) + ' a month</b>' + (calc.isNum(pr.pct) ? ' (' + (pr.pct > 0 ? '+' : '') + pr.pct + '%)' : '') : '') + '</td></tr>';
-    return '<div class="ovw"><table class="ovt svt"><colgroup><col class="c-need"><col><col><col><col><col class="c-chg"></colgroup><thead><tr><th class="need">Need</th><th>Life cover<small>now &rarr; new</small></th><th>Severe illness<small>now &rarr; new</small></th><th>Lump sum disability<small>now &rarr; new</small></th><th>Income protector<small>now &rarr; new</small></th><th>Change</th></tr></thead><tbody>' + rows +
-      svTot('Total lump sum', pt.now, pt.next, [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], '']) + svTot('Total income protected', pt.now, pt.next, [['life', 'monthly'], 'na', ['lsd', 'monthly'], ['ip', 'monthly']]) + prem + '</tbody></table></div>';
+  /* What changed, need by need (round 2.4): one plain sentence for each need that changed, for a servicing quote where both sides are BrightRock (calc.servicingChanges: the same sentences in the PDF and the Presentation). */
+  function svChangesHTML(q) {
+    var c = calc.servicingChanges(state, q); if (!c.bright) return '';
+    return '<h4>What changed, need by need</h4>' + (c.sentences.length ? '<ul class="svchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '<p class="foot">Nothing changed on any need.</p>');
   }
   function svTop(q, p) {
     var d = calc.servicingPolicy(state, q), ref = d ? [d.insurer || 'Policy', d.policyNo].filter(Boolean).join(' ') : '';
     return '<p class="blue svnote">' + esc(schema.SV_MEANING[q.kind] || '') + (d ? ' <b>On ' + esc(ref) + '</b>' + (d.product ? ' (' + esc(d.product) + ')' : '') + '.' : ' <b>Not tied to a policy yet: choose the policy above.</b>') + '</p>' +
-      '<h4>What changes on the current policy</h4><div data-comp="svdiff|' + q.id + '">' + svDiffHTML(q) + '</div>' +
       '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>';
   }
   function quoteCard(q, i, bid) {
     var p = 'blocks.' + bid + '.quotes.' + i, title = check.qTitle(q) + (q.date ? ' · ' + q.date : '') + (q.rates ? ' · ' + q.rates : ''), open = isOpen(q.id), sv = calc.isServicing(q);
     var head = '<header><span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span><h3 data-titlefor="' + p + '">' + esc(title) + '</h3>' + stb(p) + vb(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
-    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + '</article>';
-    return '<article class="qcard" data-row="' + p + '">' + head +
+    var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
+    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + ern + '</article>';
+    return '<article class="qcard" data-row="' + p + '">' + head + ern +
       '<div class="grid qh">' + lab('Insurer', inp(p + '.insurer', 'text', '', 'e.g. BrightRock')) + lab(/bright/i.test(q.insurer) ? 'CP number' : 'Quote number', inp(p + '.number', 'text')) + lab('Quote date', inp(p + '.date', 'date')) +
       lab('Rates', inp(p + '.rates', 'text')) + (sv && !q.counterOf ? lab('Type of servicing', svTypeSel(q, p)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') +
       lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('ACI in short points', taLines(p + '.aciPoints')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) : '') + '</div>' +
       (sv ? svTop(q, p) : issuedNotes(q)) +
-      (q.kind === 'comparative' ? '<p class="blue">This is what the other insurer\'s quote prints, read from the document: often one whole-of-life amount for each benefit. The four benefit columns, the totals and the comparison follow it.</p>' : '') + (sv ? '<h4>The quote\'s own lines</h4>' : '') + linesTable(p, q, false) + breBox(q) + quoteStates(q, p) + '<div class="under">' + cmpHTML(q, p) + (sv || (q.counterOf && !calc.activeLines(q).length) ? '' : '<h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div>') + '</div></article>';
+      (q.kind === 'comparative' ? '<p class="blue">This is what the other insurer\'s quote prints, read from the document: often one whole-of-life amount for each benefit. The four benefit columns, the totals and the comparison follow it.</p>' : '') + (sv ? '<h4>The quote\'s own lines</h4>' : '') + linesTable(p, q, false) + breBox(q) + quoteStates(q, p) + '<div class="under">' + cmpHTML(q, p) + (q.counterOf && !calc.activeLines(q).length ? '' : '<h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div>') + (sv ? '<div data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') + '</div></article>';          // round 2.4: every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need
   }
   function quotesBlock(b) {
-    var list = (state.blocks[b.id].quotes || []), live = list.filter(function (q) { return !q.removed; }), gone = list.filter(function (q) { return q.removed; });
+    var list = (state.blocks[b.id].quotes || []), live = calc.shownQuotes(state, b.id), gone = list.filter(function (q) { return q.removed; }), hid = calc.hiddenQuotes(state, b.id);
     var note = b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? '<p class="blue">A shortfall quote is only needed when the client has group risk (see Group benefits & personal investments). There is none yet.</p>' : '';
     var cards = live.map(function (q) { var i = list.indexOf(q); return quoteCard(q, i, b.id); }).join('');
     var removed = gone.map(function (q) { var i = list.indexOf(q), path = 'blocks.' + b.id + '.quotes.' + i; return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join('');
-    return note + (cards || '<p class="empty-list">No ' + esc(b.one) + ' yet.</p>') + removed + '<div class="blockacts"><button type="button" class="addrow big" data-upc="' + b.id + '" title="Opens the client\'s own folder (the quotes folder where there is one): pick the document and the page reads the whole quote. If the folder is not found, the normal file window opens.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button></div>';
+    var older = hid.length ? '<p class="foot hiddenfna">' + (hid.length === 1 ? 'An older ' : hid.length + ' older ') + esc(b.one) + (hid.length === 1 ? '' : 's') + ' ' + (hid.length === 1 ? 'is' : 'are') + ' kept in this file but not shown here, in the PDF or in the Presentation: only the latest is used (the latest is the newest by its date; an FNA with no date, or two on one date, count as latest when added last). ' + hid.map(function (q) { return esc(check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : ' \u00b7 no date')) + ' <button type="button" class="lnk" data-del="blocks.' + b.id + '.quotes.' + list.indexOf(q) + '">Remove it</button>'; }).join('; ') + '</p>' : '';
+    return note + (cards || '<p class="empty-list">' + (b.id === 'fna' && !calc.anyFna(state) ? 'No FNA on file.' : 'No ' + esc(b.one) + ' yet.') + '</p>') + older + removed + '<div class="blockacts"><button type="button" class="addrow big" data-upc="' + b.id + '" title="Opens the client\'s own folder (the quotes folder where there is one): pick the document and the page reads the whole quote. If the folder is not found, the normal file window opens.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button></div>';
   }
 
   /* ---------- block 1: current policies ---------- */
@@ -684,34 +666,17 @@
     return draw ? draw() : quotesBlock(b);
   }
 
-  /* ---------- the "needed" checklist (round 2.2, Paul 25 November 18:48) ---------- */
-  /* A small tick box on every quote line of the menu (also a real check box at the top of the block's own page): pre-ticked from what the Fact Find asks for, the adviser's own tick wins. The line then reads asked for / loaded / outstanding. */
-  function needSpanHTML(b) {
-    if (!b.need) return '';
-    var nd = calc.needed(state, b.id), tip = nd.on === true ? 'Needed: ticked' + (nd.by === 'person' ? ' by you' : ' because the Fact Find asks for it') + '. Click to untick.' : nd.on === false ? 'Not needed' + (nd.by === 'person' ? ': unticked by you' : ': the Fact Find does not ask for it') + '. Click to tick: Load from client folder will look for it.' : 'No Fact Find has been read yet, so every quote is looked for. Click to tick.';
-    return '<i class="need ' + (nd.on === true ? 'on' : nd.on === false ? 'off' : 'unk') + '" role="checkbox" aria-checked="' + (nd.on === true) + '" data-need="' + b.id + '" title="' + esc(tip) + '"></i>';
-  }
-  function stateHTML(id) { var bd = schema.blocksById[id]; if (!bd || !bd.need) return ''; var r = calc.checklist(state).rows[id]; return '<small class="navstate ' + r.state + '" data-state="' + id + '"' + (r.text ? '' : ' hidden') + '>' + esc(r.text) + '</small>'; }
-  function sumText() { var c = calc.checklist(state); return c.known ? 'Quotes: asked for ' + c.asked + ' \u00b7 loaded ' + c.loaded + ' \u00b7 outstanding ' + c.outstanding : ''; }
+  /* ---------- the checklist of the quote lines (round 2.2, Paul 25 November 18:48; round 2.4: no tick boxes any more, what is needed is derived) ---------- */
+  /* Each quote line of the menu reads asked for / loaded / outstanding, added, or a faint "Not asked for"; one summary line says how many. */
+  function stateHTML(id) { var bd = schema.blocksById[id]; if (!bd || !bd.need) return ''; var r = calc.checklist(state).rows[id]; return '<small class="navstate ' + r.state + (r.earlier ? ' earlier' : '') + '" data-state="' + id + '"' + (r.text ? '' : ' hidden') + '>' + esc(r.text) + '</small>'; }
+  function sumText() { var c = calc.checklist(state); return c.known ? 'Quotes: asked for ' + c.asked + ' \u00b7 loaded ' + c.loaded + ' \u00b7 outstanding ' + c.outstanding + (c.added ? ' \u00b7 added ' + c.added : '') : ''; }
   function sumHTML() { var t = sumText(); return '<div class="navsum' + (t ? '' : ' none') + '" data-navsum' + (t ? '' : ' hidden') + '>' + esc(t) + '</div>'; }
-  function needBoxHTML(id) {
-    var bd = schema.blocksById[id]; if (!bd || !bd.need) return '';
-    var nd = calc.needed(state, id), r = calc.checklist(state).rows[id], why = nd.by === 'person' ? 'your choice' : nd.by === 'factfind' ? (nd.on ? 'the Fact Find asks for it' : 'the Fact Find does not ask for it') : 'no Fact Find has been read yet, so every quote is looked for';
-    return '<div class="needbox"><label><input type="checkbox" data-needblock="' + id + '"' + (nd.on === true ? ' checked' : '') + '> Needed</label> <small>' + esc(why) + (r.text ? ' \u00b7 ' + esc(r.text) : '') + '</small></div>';
-  }
-  /* The adviser ticks or unticks a line: his choice is kept in the file and wins over the Fact Find from then on. */
-  function toggleNeed(id, on) {
-    if (state.newer) return;
-    var now = calc.needed(state, id).on; if (on === undefined) on = now !== true;
-    if (store.setNeeded(state, id, on) === null) return;
-    dirty = true; onDisk = false; last = check.run(state, runOpts()); paintDots(); touch(); if (cur === id) drawMain(false);
-  }
 
   /* ---------- the screen ---------- */
   function drawNav() {
     var h = '<button type="button" data-block="' + CLIENT + '"' + (cur === CLIENT ? ' aria-current="true"' : '') + '><span>Client details</span></button>';
     h += schema.GROUPS.map(function (g) {                                                                  // round 2.0 (Paul, 25 November): the menu is under four headings
-      return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.quotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.quotes(state, b.id).length + '</small>' : '') + needSpanHTML(b) + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
+      return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.shownQuotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.shownQuotes(state, b.id).length + '</small>' : '') + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
     }).join('');
     var nc = counterRows().length; if (nc) h += '<button type="button" data-block="' + COUNTERS + '"' + (cur === COUNTERS ? ' aria-current="true"' : '') + ' title="Every counter offer of this client"><span><i class="dot ' + (counterRows().some(function (r) { return calc.termsToCheck(r.c) > 0 || !calc.activeLines(r.c).length || r.c.st !== 'confirmed'; }) ? 'amber' : 'green') + '"></i>Counter offers <small>&nbsp;(' + nc + ')</small></span></button>';
     h += '<div class="legend" id="legend"><div class="sep">The dots</div>' + check.LEGEND.map(function (l) { return '<div><i class="dot ' + l[0] + '"></i>' + (l[0] === 'na' ? 'Dashed: not needed (for example, no shortfall quote without group risk)' : { grey: 'Grey: nothing yet', amber: 'Amber: to check', green: 'Green: checked', red: 'Red: checked, nothing there' }[l[0]]) + '</div>'; }).join('') + '</div>';
@@ -728,7 +693,7 @@
   function drawMain(toTop) {
     var keepTop = $('#main').scrollTop, keepY = window.scrollY, title = pageName(cur);
     $('#main').innerHTML = (state.newer ? '<p class="bad-note">This file was made by a newer version of the Overview, so it is open read-only: nothing can be changed or saved here.</p>' : '') +
-      '<header><h2>' + esc(title) + '</h2></header>' + needBoxHTML(cur) + blockHTML(cur) + pagerHTML();
+      '<header><h2>' + esc(title) + '</h2></header>' + blockHTML(cur) + pagerHTML();
     paintStatuses(); fitTables(); paintView();
     if (toTop) $('#main').scrollTop = 0; else { $('#main').scrollTop = keepTop; window.scrollTo(0, keepY); }
   }
@@ -945,10 +910,9 @@
       if (d) d.className = 'dot ' + (last.dots[b.id] || 'grey');
       if (btn) btn.title = check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, noteOf(b.id));
       if (el) { el.hidden = !n; el.className = 'navnote' + (n ? ' ' + n.kind : ''); el.textContent = n ? n.text : ''; }
-      if (b.need) {                                                                                       // round 2.2: the tick box and the checklist line follow what the adviser or the Fact Find says
-        var nd = calc.needed(state, b.id), ck = document.querySelector('[data-need="' + b.id + '"]'), st = document.querySelector('[data-state="' + b.id + '"]'), r = calc.checklist(state).rows[b.id];
-        if (ck) { ck.className = 'need ' + (nd.on === true ? 'on' : nd.on === false ? 'off' : 'unk'); ck.setAttribute('aria-checked', String(nd.on === true)); }
-        if (st) { st.hidden = !r.text; st.className = 'navstate ' + r.state; st.textContent = r.text; }
+      if (b.need) {                                                                                       // round 2.4: the checklist line follows what the Fact Find asked for and what is loaded
+        var st = document.querySelector('[data-state="' + b.id + '"]'), r = calc.checklist(state).rows[b.id];
+        if (st) { st.hidden = !r.text; st.className = 'navstate ' + r.state + (r.earlier ? ' earlier' : ''); st.textContent = r.text; }
       }
     });
     var sm = document.querySelector('[data-navsum]'); if (sm) { var t = sumText(); sm.hidden = !t; sm.textContent = t; }
@@ -1027,7 +991,6 @@
       if (data && !cr.loadings && !cr.exclusions) { res.msg += ' The letter shows no loading or exclusion.'; res.warn = true; }
     } else if (D.QUOTE_OF[block]) {
       var r = D.applyQuote(state, block, data || { number: cls.number, date: cls.date }, name, { replaces: o.replaces, nameOnly: !data, counterOf: o.counterOf, onPolicy: schema.blocksById[block] && schema.blocksById[block].servicing ? policyOfFile(file, o) : null, bare: !o.block && !!cls.bare && block === cls.block });
-      if (r.quote && schema.blockOfQuote[r.quote.kind] && calc.needed(state, schema.blockOfQuote[r.quote.kind]).on === false) store.setNeeded(state, schema.blockOfQuote[r.quote.kind], true);          // round 2.2: loading a quote into a block ticks its "needed" box (the adviser ticked the file); a bare servicing quote ticks the block its premium put it in
       if (r.quote && schema.blocksById[block] && schema.blocksById[block].servicing) lower = (D.BLOCK_LABEL[schema.blockOfQuote[r.quote.kind]] || lower).toLowerCase();
       if (o.replaces) { var oq = store.findQuote(state, o.replaces), ol = state.blocks[block].quotes; if (oq && ol.indexOf(oq) >= 0) markRemoved('blocks.' + block + '.quotes.' + ol.indexOf(oq)); }          // the quote that was replaced can be brought back for a few seconds
       res.msg = name + ': ' + (data ? 'read into a new ' + lower + '.' : 'a new ' + lower + ' was started from the number and date in the file name; type the figures from the document.');
@@ -1052,7 +1015,7 @@
       } else res.msg = name + ': recorded. Its table is filled in when reading is on.';
     } else if (block === 'proposed') {
       if (!data) res.msg = name + ': recorded. Use “type in by hand” and type it from the document (or switch reading on in Settings).';
-      else { var pr = D.applyProposed(state, data, name); openSet[pr.item.id] = true; if (calc.needed(state, 'proposed').on === false) store.setNeeded(state, 'proposed', true); res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
+      else { var pr = D.applyProposed(state, data, name); openSet[pr.item.id] = true; res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
     } else if (block === 'goals') {
       if (!data) res.msg = name + ': recorded. Type the figures from the report (or switch reading on in Settings).';
       else { var gl = D.applyGoal(state, data, name); openSet[gl.item.id] = true; res.msg = name + ': the ' + (gl.item.kind === 'rgar' ? 'RGAR' : 'EGAR') + ' is filled in; amber until it is checked.' + (gl.wasRequested ? '' : ' The Fact Find said it was not requested: it is now marked requested.'); if (!gl.wasRequested) res.warn = true; }
@@ -1403,9 +1366,10 @@
   }
   function pickList(res, plan) {
     var F = window.FF && FF.folders, groups = res.groups || [], tp = tickPlan(res, plan), tick = tp.tick, prior = res.priorRead, rowOf = function (i) { return plan && plan.live ? plan.live[i] : null; };
-    var fileRow = function (f, i, label, cls, warn) {
+    var fileRow = function (f, i, label, cls, warn, add) {
       var shown = f.group != null ? (f.rel || []).slice(1).concat([f.name]).join(' \\ ') : (f.rel || []).concat([f.name]).join(' \\ ');
-      return '<label' + (cls ? ' class="' + cls + '"' : '') + '><input type="checkbox" data-i="' + i + '"' + (tick[i] ? ' checked' : '') + '><span>' + esc(shown) + (label ? ' <i>(' + esc(label) + ')</i>' : '') + (warn ? ' <em class="pkw">' + esc(warn) + '</em>' : '') + '</span></label>';
+      return '<label' + (cls || add ? ' class="' + ((cls || '') + (add ? ' pkadd' : '')).trim() + '"' : '') + '><input type="checkbox" data-i="' + i + '"' + (tick[i] ? ' checked' : '') + '><span>' + esc(shown) + (label ? ' <i>(' + esc(label) + ')</i>' : '') + (warn ? ' <em class="pkw">' + esc(warn) + '</em>' : '') + '</span>' +
+        (add ? '<button type="button" class="btn ghost small addit" data-add aria-pressed="false">Add it</button>' : '') + '</label>';          // round 2.4: a quote that was found but not asked for is added with a button, then it says Added
     };
     var html = '', idx = function (f) { return res.files.indexOf(f); };
     groups.forEach(function (g, gi) {
@@ -1434,11 +1398,11 @@
     var restNot = rest.filter(function (x) { return tp.notAsked && tp.notAsked.has(x.f); }), restAsked = rest.filter(function (x) { return !(tp.notAsked && tp.notAsked.has(x.f)); });          // round 2.2
     var rowOf2 = function (x) {
       var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ '));
-      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; not asked for (' + schema.blocksById[tp.notAsked.get(x.f)].title + ' is not ticked as needed): tick this one to load it and the block becomes needed' : ''), '', '');
+      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; found, not asked for (the Fact Find does not ask for ' + schema.blocksById[tp.notAsked.get(x.f)].title.toLowerCase() + '): click Add it to load it with the others' : ''), '', '', !!(tp.notAsked && tp.notAsked.has(x.f)));
     };
     restAsked.forEach(rowOf2);
     var anyAsked = restAsked.some(function (x) { var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ ')); return c && schema.blocksById[c.block] && schema.blocksById[c.block].need; });
-    if (restNot.length) { html += '<details class="pknot"' + (anyAsked ? '' : ' open') + '><summary>Found but not asked for (' + restNot.length + ')</summary>' + (anyAsked ? '' : '<p class="sub">No quote line is ticked as needed (the Fact Find asks for none), so every quote found is listed here, unticked: tick the ones you want to load.</p>'); restNot.forEach(rowOf2); html += '</details>'; }          // round 2.2: listed once, collapsed, unticked: nothing is silently missed
+    if (restNot.length) { html += '<details class="pknot"' + (anyAsked ? '' : ' open') + '><summary>Found, not asked for (' + restNot.length + ')</summary>' + (anyAsked ? '' : '<p class="sub">Nothing the Fact Find asks for was found in the folder. These quotes were found, but not asked for: click Add it on the ones you want.</p>'); restNot.forEach(rowOf2); html += '</details>'; }          // round 2.4: listed once, unticked, each with an Add it button: nothing is silently missed
     var notes = [];
     if (plan && plan.ffOnly && plan.ffOnly.length) notes.push({ cls: 'warn', text: 'In the Fact Find, but no policy folder was found for: ' + plan.ffOnly.map(function (it) { return [it.who, it.product].filter(Boolean).join(' '); }).join('; ') + '.' });
     if (plan && plan.ffNotLive && plan.ffNotLive.length) notes.push({ cls: 'warn', text: 'The Fact Find lists ' + plan.ffNotLive.map(function (x) { return [x.item.who, x.item.product].filter(Boolean).join(' ') + ' (its folder “' + x.folder.name + '” is not live)'; }).join('; ') + '.' });
@@ -1457,8 +1421,14 @@
       document.body.appendChild(dlg);
       function end(v) { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); }
       dlg.addEventListener('click', function (e) {
+        var ad = e.target.closest('[data-add]');
+        if (ad) { e.preventDefault(); var cb = ad.closest('label').querySelector('input[type=checkbox]'); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); return; }          // round 2.4: Add it ticks the file, Added shows it will be loaded
         if (e.target.closest('[data-yes]')) end([].filter.call(dlg.querySelectorAll('input[type=checkbox]'), function (c) { return c.checked; }).map(function (c) { return res.files[+c.getAttribute('data-i')]; }));
         if (e.target.closest('[data-no]')) end([]);
+      });
+      dlg.addEventListener('change', function (e) {                                                         // the file's own check box (a click on its name) and the button say the same thing
+        var cb = e.target; if (!cb || !cb.closest || cb.type !== 'checkbox') return; var lab = cb.closest('label.pkadd'), ad = lab && lab.querySelector('button.addit'); if (!ad) return;
+        ad.textContent = cb.checked ? 'Added' : 'Add it'; ad.classList.toggle('on', cb.checked); ad.setAttribute('aria-pressed', String(cb.checked));
       });
       dlg.addEventListener('cancel', function (e) { e.preventDefault(); end([]); });
       dlg.showModal();
@@ -1776,7 +1746,6 @@
   function refreshChromeSoft() { clearTimeout(softT); softT = setTimeout(refreshChrome, 250); }
   $('#main').addEventListener('change', function (e) {
     var el = e.target;
-    var nbk = el.getAttribute && el.getAttribute('data-needblock'); if (nbk) { toggleNeed(nbk, el.checked); return; }          // round 2.2: the check box at the top of a quote block
     var svt = el.getAttribute && el.getAttribute('data-svtype');
     if (svt) { if (state.newer) return; var mq = store.setServicingType(state, svt, el.value); if (mq) { cur = schema.blockOfQuote[mq.kind]; openSet[mq.id] = true; check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); toast('Moved to ' + schema.blocksById[cur].title + '.', 3000); } return; }          // round 2.0: the type of servicing decides the block (a bare Serv quote's direction is the adviser's to correct)
     var svp = el.getAttribute && el.getAttribute('data-svpol');
@@ -1831,7 +1800,7 @@
     }
     if (t.hasAttribute('data-undo')) { var up = t.getAttribute('data-undo'); store.setRemoved(state, up, false); delete recent[up]; touch(); drawMain(); }
   });
-  $('#nav').addEventListener('click', function (e) { var nk = e.target.closest('[data-need]'); if (nk) { e.stopPropagation(); e.preventDefault(); toggleNeed(nk.getAttribute('data-need')); return; } var b = e.target.closest('[data-block]'); if (b) { cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('toggle', function (e) { if (e.target && e.target.matches && e.target.matches('details')) { if (e.target.matches('.chkall')) checksOpen = e.target.open; else if (e.target.matches('details.allchecks')) checksInner = e.target.open; } }, true);
   $('#btnAgree').addEventListener('click', function () { var n = store.acceptAll(state); touch(); redraw(); toast(n + (n === 1 ? ' row' : ' rows') + ' marked as checked.'); });

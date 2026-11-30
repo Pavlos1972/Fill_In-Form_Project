@@ -59,12 +59,12 @@ srv.listen(0, async () => {
   ok(mid.bars >= 1 && /Checking/.test(mid.txt), '2. a bar "Checking…" runs under the name of the blocks while it looks: ' + mid.bars + ' at 230 ms');
   await p.evaluate(() => OV.app.checkPass()); await p.waitForTimeout(120);
   ok(await dot('group') === 'red' && /No group benefits and no personal investments/.test(await note('group')), '2. group benefits and personal investments: red, "No group benefits and no personal investments"');
-  ok(await dot('comparative') === 'na' && /Not asked for/.test(await note('comparative')), '2. comparative quotes: the Fact Find asks for none, so dashed, "Not asked for" (round 2.2; red "No comparative quotes" before)');
-  ok(await dot('proposed') === 'na' && /Not asked for/.test(await note('proposed')), '2. proposed investments: none asked for, dashed (round 2.2)');
+  ok(await dot('comparative') === 'red' && /No comparative quotes/.test(await note('comparative')), '2. comparative quotes: the Fact Find asks for nothing, so nothing is known and every quote is looked for: red "No comparative quotes" (round 2.4, as before 2.2)');
+  ok(await dot('proposed') === 'red' && /No proposed investments/.test(await note('proposed')), '2. proposed investments: the Fact Find asks for nothing, so red "No proposed investments" (round 2.4)');
   ok(await dot('goals') === 'red' && /No goal analysis requested/.test(await note('goals')), '2. goal analysis reports: red, "No goal analysis requested"');
   ok(await dot('investments') === 'red' && /No current investments/.test(await note('investments')), '2. current investments: red');
   ok(await dot('other') === 'red' && /No medical aid/.test(await note('other')), '2. medical aid, will & short-term: red');
-  ok(await dot('fna') === 'na' && /Not asked for/.test(await note('fna')) && await dot('reduced') === 'na', '2. the FNA and the reduced quotes (documents only) are not asked for, so even after the check they are dashed, never red (round 2.2)');
+  ok(await dot('fna') === 'red' && /No FNA quote found/.test(await note('fna')) && await dot('reduced') === 'red', '2. the FNA and the reduced quotes (documents only): the Fact Find asks for nothing, so every quote is looked for and, after the check, a missing one is red (round 2.4, as before 2.2)');
   ok(await dot('shortfallQuote') === 'na' && /Not needed: no group risk/.test(await note('shortfallQuote')), '2. the shortfall quote without group risk is dashed and says why');
   ok(await dot('policies') !== 'red' && !(await note('policies')), '2. the policies are there: no red, no comment');
   const title = await p.evaluate(() => document.querySelector('[data-block="group"]').title);

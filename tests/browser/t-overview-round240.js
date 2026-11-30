@@ -1,0 +1,201 @@
+/* Client Overview Studio 2.4 (30 November, Paul's changes relayed at 12:47, approved on mock-ups): the real page, with an invented client ("Test, Gita"), checks what each part of the round does on the screen, in the PDF and in the Presentation.
+   Section 1: the FNA is always the LATEST one: an FNA of an earlier review is still used and says so (an amber note on the card, the menu line, the PDF page and the Presentation, all with Paul's sentence of 13:16: "No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)"), an older one is kept in the file but
+   not shown anywhere, and a newer FNA takes over (the note goes). The quote table itself is guarded by t-overview-golden.js. Screenshots (deviceScaleFactor 2): r24-*. */
+const { chromium } = require((process.argv[2]) + '/playwright');
+const fs = require('fs'), cp = require('child_process'), http = require('http'), pathM = require('path');
+const dir = process.argv[3], out = process.argv[4];
+let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
+const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sname: { v: 'Test' }, net: { v: 'R 40 000.00' }, gross: { v: '50000' }, ip_age: { v: '65' }, date: { v: '04/01/2027' }, ma: { v: 'Medical aid' } },
+  l: { kids: [{ d: { name: 'Amy', sname: 'Test', cost: 'R 5 000.00' }}], debts: [{ d: { type: 'Home loan', prov: 'Test Bank', desc: 'Home loan', inst: 'R 12 000.00', bal: 'R 1 200 000.00', term: '180' } }],
+    risk: [{ d: { prov: 'BrightRock', spend: 'R 900.00', broker: 'Paul K' } }], grp: [], ret_pp: [], ret_ra: [], inv: [] } };
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
+  const text = (file, n) => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', file, '-']).toString();
+  const pdfOf = async name => { const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/' + name; fs.writeFileSync(file, Buffer.from(bytes)); const ids = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids); return { file, ids }; };
+  const addFna = (kind, no, date, prem, life) => p.evaluate(a => { const q = OV.store.addQuote(OV.app.state, a[0]); q.number = a[1]; q.date = a[2]; q.premium = a[3]; q.aci = 10; const h = q.lines.filter(l => l.type === 'household')[0]; if (h) { h.life.lump = a[4]; h.life.monthly = 0; h.st = 'confirmed'; } return q.id; }, [kind, no, date, prem, life]);
+  await p.evaluate(t => { OV.app.fillFactFindText(t, 'ff.json'); OV.app.state.header.overviewDate = '05/01/2027'; }, JSON.stringify(FFJ));
+  const oldId = await addFna('fna', '100770101', '14/10/2025', 2900, 800000), olderId = await addFna('fna', '100770102', '20/11/2024', 2500, 700000);
+  await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+
+  /* ---- 1. the latest FNA is from an earlier review: used, labelled; the older one is not shown ---- */
+  const scr = await p.evaluate(() => ({ cards: document.querySelectorAll('#main article.qcard').length, titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: [...document.querySelectorAll('#main .earlierfna')].map(e => e.textContent), hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: (e => e ? e.textContent : '')(document.querySelector('[data-state=fna]')), cls: (e => e ? e.className : '')(document.querySelector('[data-state=fna]')), cnt: (e => e ? e.textContent : '')(document.querySelector('[data-block=fna] .cnt')) }));
+  ok(scr.cards === 1 && /100770101/.test(scr.titles[0]) && !scr.titles.some(t => /100770102/.test(t)), '1. the FNA page shows ONE quote card, the latest by its date (14/10/2025), never the 2024 one: ' + JSON.stringify(scr.titles));
+  ok(scr.earlier.length === 1 && scr.earlier[0] === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)', '1. an amber note on the card says it (Paul 13:16): ' + JSON.stringify(scr.earlier));
+  ok(/older FNA quote/i.test(scr.hidden) && /100770102/.test(scr.hidden) && /kept in this file but not shown here, in the PDF or in the Presentation/.test(scr.hidden), '1. one line says an older FNA is kept in the file and not shown, printed or presented: ' + scr.hidden);
+  ok(scr.menu === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)' && /earlier/.test(scr.cls) && scr.cnt === '1', '1. the menu line says the same sentence and the count is 1: ' + JSON.stringify([scr.menu, scr.cnt]));
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('#main .earlierfna')).backgroundColor) !== 'rgba(0, 0, 0, 0)', '1. the note is drawn as an amber box');
+  await p.screenshot({ path: out + '/r24-fna-earlier.png', clip: { x: 0, y: 0, width: 1440, height: 520 } });
+  /* the shortfall follows the latest FNA */
+  ok(await p.evaluate(() => { const s = OV.calc.shortfall(OV.app.state); return s.has && s.quote.number === '100770101'; }), '1. the shortfall is worked out from the latest FNA');
+  /* ---- the PDF ---- */
+  let P = await pdfOf('golden-240.pdf'), pg = text(P.file, P.ids.indexOf('fna') + 1);
+  ok(/No 2027 FNA on file - the latest FNA is from\s+2025\s+\(14\/10\/2025\)/.test(pg.replace(/\s+/g, ' ')) && /100770101/.test(pg) && !/100770102/.test(pg), '1. the PDF page says it too and carries only the 2025 quote');
+  /* ---- the Presentation ---- */
+  await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(200);
+  const pv = await p.evaluate(() => ({ note: (e => e ? e.textContent : '')(document.querySelector('#pSlide .pearlier')), chips: document.querySelectorAll('#pSlide .pchip').length, all: document.querySelector('#pSlide').innerText }));
+  ok(pv.note === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)' && pv.chips === 0 && /100770101/.test(pv.all) && !/100770102/.test(pv.all), '1. the Presentation shows the note, one quote and no chip for the older one: ' + JSON.stringify([pv.note, pv.chips]));
+  await p.screenshot({ path: out + '/r24-present-fna-earlier.png' });
+  await p.evaluate(() => OV.present.close());
+  /* ---- a newer FNA takes over: the note goes, the 2025 one is hidden in its turn ---- */
+  await addFna('fna', '100770103', '04/01/2027', 3100, 900000);
+  await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  const s2 = await p.evaluate(() => ({ titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: document.querySelectorAll('#main .earlierfna').length, hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: document.querySelector('[data-state=fna]').textContent }));
+  ok(s2.titles.length === 1 && /100770103/.test(s2.titles[0]) && !s2.earlier && /2 older FNA quotes/.test(s2.hidden) && !/FNA on file/.test(s2.menu), '2. a 2027 FNA takes over: one card, no earlier-review note, the two older ones are kept and named: ' + JSON.stringify(s2));
+  P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('fna') + 1);
+  ok(/100770103/.test(pg) && !/100770101|100770102|FNA on file/.test(pg), '2. the PDF page carries only the 2027 FNA and no note');
+
+  /* ---- 3. every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need ---- */
+  await p.evaluate(() => {
+    const A = OV.app, s = A.state, L = (type, life, o) => OV.store.newLine(type, Object.assign({ life: { lump: life, monthly: 0 }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null }, st: 'confirmed' }, o || {}));
+    s.blocks.policies.items.forEach(it => { it.removed = true; });
+    s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 1000, lines: [L('household', 500000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' })], st: 'confirmed', wr: true, benefits: {} });
+    s.blocks.policies.items.push({ id: 'p2', insurer: 'Other Co', product: 'Life', policyNo: '7000123', premium: 1200, lines: [OV.store.newLine('other', { label: 'Cover', life: { lump: 1000000, monthly: null }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null }, st: 'confirmed' })], st: 'confirmed', wr: false, benefits: {} });
+    const sq = OV.store.addQuote(s, 'svincrease'); sq.number = '300000771'; sq.premium = 1450; sq.date = '17/10/2026'; sq.reason = 'A car loan added to the policy';
+    sq.lines = [L('household', 700000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' }), L('debt', 300000, { debt: 'Car finance', bank: 'Test Bank' })]; OV.store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1');
+    sq.cmp = { number: '300000771', activationDate: '01/01/2027', reason: null, rows: [{ key: 'total', today: 30000, projected: 80000, payoutDate: null }] };
+    const rq = OV.store.addQuote(s, 'reduced'); rq.number = '100770041'; rq.premium = 800; rq.date = '04/01/2027'; rq.lines.filter(l => l.type === 'household')[0].life.lump = 600000; rq.repl = { answer: 'yes', policies: ['p2'] };
+    rq.cmp = { number: '100770041', activationDate: '01/01/2027', reason: null, rows: [{ key: 'total', today: 20000, projected: 60000, payoutDate: null }] };
+    A.redraw(); A.go('svIncrease'); A.openAll();
+  }); await p.waitForTimeout(250);
+  const order = await p.evaluate(() => { const c = document.querySelector('#main .qcard'), pos = el => el ? [...c.querySelectorAll('*')].indexOf(el) : -1; return { lines: pos(c.querySelector('table.qlines')), payout: pos(c.querySelector('table.payout')), cmp: pos(c.querySelector('table.cmp:not(.payout)')), chg: pos(c.querySelector('ul.svchg')), oldTable: !!c.querySelector('table.svt'), cmpRows: [...c.querySelectorAll('table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), sentences: [...c.querySelectorAll('ul.svchg li')].map(l => l.textContent) }; });
+  ok(order.lines > 0 && order.lines < order.payout && order.payout < order.cmp && order.cmp < order.chg && !order.oldTable, '3. the servicing quote page, in order: the quote table, the pay-out, compared with what you have now, what changed need by need; no old table: ' + JSON.stringify([order.lines, order.payout, order.cmp, order.chg]));
+  ok(order.cmpRows.length === 3 && /What you have now/.test(order.cmpRows[0]) && /R1,400,000/.test(order.cmpRows[0]) && /R1,000/.test(order.cmpRows[0]) && !/R2,400,000/.test(order.cmpRows[0]) && /R1,900,000/.test(order.cmpRows[1]) && /\+R500,000/.test(order.cmpRows[2]) && /\+R450/.test(order.cmpRows[2]), '3. compared with the ONE policy it is on (R1,400,000 now, not the other insurer\'s R1,000,000 too): ' + order.cmpRows.join(' || '));
+  ok(order.sentences.join('|') === 'Household needs: life cover is R500,000 now and R700,000 on the quote (+R200,000)|Debt (Car finance, Test Bank) (new): life cover R300,000', '3. one sentence for each need that changed or is new, the home loan (unchanged) not listed: ' + order.sentences.join(' | '));
+  await p.screenshot({ path: out + '/r24-servicing.png', fullPage: true });
+  await p.evaluate(() => { OV.app.go('reduced'); OV.app.openAll(); }); await p.waitForTimeout(200);
+  const nb = await p.evaluate(() => [...document.querySelectorAll('#main .qcard table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+  ok(nb.length === 4 && /What you have now/.test(nb[0]) && /R2,400,000/.test(nb[0]) && /After replacing Other Co 7000123/.test(nb[3]) && /R2,000,000/.test(nb[3]) && /R1,800/.test(nb[3]), '3. a new business quote is compared with ALL the cover, and a fourth row says what is left after replacing the named policy: ' + nb.join(' || '));
+  P = await pdfOf('golden-240c.pdf'); let t1 = text(P.file, P.ids.indexOf('svIncrease') + 1), t2 = text(P.file, P.ids.indexOf('reduced') + 1);
+  ok(/Compared with what you have now/.test(t1) && /What changed, need by need/.test(t1) && /Household needs: life cover is R500,000 now and R700,000 on the quote/.test(t1) && !/now to new/.test(t1) && t1.indexOf('Compared with what you have now') < t1.indexOf('What changed, need by need') && /R1,400,000/.test(t1), '3. the PDF servicing page: the comparison with that one policy, then what changed');
+  ok(/After replacing Other Co 7000123/.test(t2) && /R2,000,000/.test(t2), '3. the PDF new business page: the "After replacing" row');
+  await p.click('#btnPresent'); await p.waitForTimeout(300);
+  await p.evaluate(() => { OV.present.go('svIncrease'); OV.present.applyMoves([{ sub: 'cmpr' }]); }); await p.waitForTimeout(250);
+  const ps = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
+  ok(/Compared with what you have now|What you have now/.test(ps) && /R1,400,000/.test(ps) && /What changed, need by need/.test(ps) && /Debt \(Car finance, Test Bank\) \(new\): life cover R300,000/.test(ps) && !/now → new/.test(ps), '3. the Presentation servicing page: the comparison with that policy and what changed: ' + ps.slice(0, 160));
+  await p.screenshot({ path: out + '/r24-present-servicing.png' });
+  await p.evaluate(() => { OV.present.go('reduced'); OV.present.applyMoves([{ sub: 'cmpr' }]); }); await p.waitForTimeout(250);
+  ok(/After replacing Other Co 7000123/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '3. the Presentation new business page: the "After replacing" row');
+  await p.evaluate(() => OV.present.close());
+
+  /* ---- 4. Current policies: the totals rows sit exactly under their columns; N/A, R0 and blank mean the same thing everywhere ---- */
+  await p.evaluate(() => {
+    const s = OV.app.state, L = (type, life, o) => OV.store.newLine(type, Object.assign({ life: { lump: life, monthly: 0 }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null }, st: 'confirmed' }, o || {}));
+    s.blocks.policies.items.forEach(it => { it.removed = true; });
+    s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 4399.38, wr: true, st: 'confirmed', benefits: {}, lines: [
+      L('household', 500000, { sev: { lump: 0 }, lsd: { lump: 500000, monthly: 0 }, ip: { monthly: 12000 } }), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank', sev: { lump: 0 }, lsd: { lump: 900000, monthly: 9000 }, ip: { monthly: 9000 } }),
+      L('death', 250000, { sev: { lump: 0 } }), L('dread', null, { sev: { lump: 500000 } }), L('household', 100000, { sev: { lump: null } })] });
+    s.blocks.policies.items.push({ id: 'p2', insurer: 'Other Co', product: 'Life', policyNo: '7000123', premium: 1200, wr: false, st: 'confirmed', benefits: {}, lines: [OV.store.newLine('other', { label: 'Cover', life: { lump: 1000000, monthly: null }, sev: { lump: 300000 }, lsd: { lump: 500000, monthly: null }, ip: { monthly: 10000 }, st: 'confirmed' })] });
+    OV.app.setState(OV.store.fromJSON(OV.store.toJSON(s)));          // opening a file settles every line: severe illness R0 on a need that has none becomes N/A
+    OV.app.go('policies'); OV.app.openAll();
+  }); await p.waitForTimeout(300);
+  const lineKinds = await p.evaluate(() => { const ls = OV.app.state.blocks.policies.items[OV.app.state.blocks.policies.items.length - 2].lines; return ls.map(l => [l.type, l.sev === 'N/A' ? 'N/A' : l.sev && l.sev.lump === null ? 'blank' : l.sev && l.sev.lump === 0 ? 'R0' : l.sev && l.sev.lump]); });
+  ok(JSON.stringify(lineKinds) === JSON.stringify([['household', 'N/A'], ['debt', 'N/A'], ['death', 'N/A'], ['dread', 500000], ['household', 'blank']]), '4. severe illness is N/A on a household, debt and death-related need that said R0; a real amount stays; a blank stays blank (not on the document): ' + JSON.stringify(lineKinds));
+  const align = sel => p.evaluate(sel => { const t = document.querySelector(sel); if (!t) return null; const hs = [...t.querySelectorAll(':scope > thead > tr:first-child > th')], rows = [...t.querySelectorAll(':scope > tbody > tr')].filter(r => r.children.length === hs.length), box = el => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }, al = el => getComputedStyle(el).textAlign;
+    return { n: hs.length, rows: rows.length, spans: rows.every(r => [...r.children].every(c => c.colSpan === 1)), cols: hs.map((h, i) => ({ h: box(h), ha: al(h), same: rows.every(r => box(r.children[i]).join() === box(h).join()), ta: [...new Set(rows.map(r => al(r.children[i])))] })), tot: rows.filter(r => r.className.split(' ').some(c => c === 'tot' || c === 'prem')).length }; }, sel);
+  const sa = await align('#main table.pols');
+  ok(sa && sa.n === 9 && sa.spans && sa.cols.every(c => c.same), '4. on the screen every row, and the three totals rows, has the same nine cells in the same columns as the headings: ' + JSON.stringify(sa && [sa.n, sa.rows, sa.spans, sa.cols.map(c => c.same)]));
+  ok(sa.cols.slice(1, 5).concat([sa.cols[8]]).every(c => c.ta.length === 1 && c.ta[0] === c.ha), '4. on the screen a heading is aligned like the figures under it: ' + JSON.stringify(sa.cols.map(c => [c.ha, c.ta])));
+  await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
+  const pa = await align('#pSlide table.ptbl.pols');
+  ok(pa && pa.n === 9 && pa.spans && pa.cols.every(c => c.same) && pa.tot >= 2, '4. in the Presentation every row and the totals rows have the same nine cells in the same columns as the headings: ' + JSON.stringify(pa && [pa.n, pa.rows, pa.spans, pa.cols.map(c => c.same), pa.tot]));
+  ok(pa.cols.slice(1, 5).concat([pa.cols[8]]).every(c => c.ta.length === 1 && c.ta[0] === c.ha), '4. in the Presentation a heading is aligned like the figures under it: ' + JSON.stringify(pa.cols.map(c => [c.ha, c.ta])));
+  await p.screenshot({ path: out + '/r24-present-policies.png' });
+  await p.evaluate(() => OV.present.close());
+  P = await pdfOf('golden-240d.pdf');
+  const bb = cp.execFileSync('pdftotext', ['-f', String(P.ids.indexOf('policies') + 1), '-l', String(P.ids.indexOf('policies') + 1), '-bbox', P.file, '-']).toString();
+  const words = [...bb.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)].map(m => ({ x0: +m[1], y0: +m[2], x1: +m[3], y1: +m[4], w: m[5] }));
+  const colw = [48, 32, 32, 32, 34, 19, 24, 14, 38], left = [12]; colw.forEach((w, i) => left.push(left[i] + w)); const pt = mm => mm * 72 / 25.4;
+  const firstFig = Math.min(...words.filter(w => /^R[\d,.]+$/.test(w.w)).map(w => w.y0));
+  const edge = (i, head) => { const ws = words.filter(w => w.x0 >= pt(left[i]) - 1 && w.x1 <= pt(left[i + 1]) + 1 && (head ? w.y1 < firstFig - 2 && w.y0 > 90 : /^(R[\d,.]+|p\.m\.)$/.test(w.w))); return ws.length ? Math.max(...ws.map(w => w.x1)) : null; };
+  const diffs = [1, 2, 3, 4, 8].map(i => [i, edge(i, true), edge(i, false)]);
+  ok(diffs.every(d => d[1] != null && d[2] != null && Math.abs(d[1] - d[2]) <= 4), '4. in the PDF the right edge of each heading is within 4 pt of the right edge of its figures (rows and totals): ' + JSON.stringify(diffs.map(d => [d[0], d[1] && Math.round(d[1]), d[2] && Math.round(d[2])])));
+  const tText = text(P.file, P.ids.indexOf('policies') + 1);
+  ok(/N\/A/.test(tText), '4. the PDF shows N/A for the severe illness of the needs that have none');
+  ok(await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const lines = [...document.querySelectorAll('#main .qcard table.lines tbody tr.ln')]; return lines.length >= 5 && lines.slice(0, 3).every(r => r.children[3].textContent.trim() === 'N/A') && /R500,000|500000/.test(lines[3].children[3].innerHTML + lines[3].children[3].querySelector('input')?.value) && lines[4].children[3].querySelector('input') && lines[4].children[3].querySelector('input').value === ''; }), '4. on the screen the policy\'s lines say N/A for those needs, the amount for the additional expense need and an empty box for the blank');
+
+  /* ---- 5. the front page with a servicing section; the servicing PDF page as a picture; a quote is added with a click on its name too ---- */
+  await p.evaluate(() => { const s = OV.app.state; s.blocks.policies.items.forEach(it => { it.removed = false; }); OV.app.redraw(); });
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('map')); await p.waitForTimeout(1300);
+  const fp = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#pSlide .psec')].map(e => e.querySelector('.pst').textContent + ':' + e.querySelectorAll('.pcard').length).join('|'), sv: [...document.querySelectorAll('#pSlide .pcard')].filter(c => /Straight increase/.test(c.textContent)).map(c => c.querySelector('.cs').textContent + ' [' + ((c.querySelector('.pyr') || {}).textContent || '') + ']')[0], left: (document.querySelector('.pleft') || {}).textContent || '', scale: (m => m ? +m[1] : 0)(/scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform)), fits: (e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1)(document.querySelector('#pSlide')) }));
+  ok(/^Where you are now:1\|This review: changes to your BrightRock policy:\d\|Also in place:\d/.test(fp.secs) && /A car loan added to the policy: BrightRock 900100200 goes from R1,000 to R1,450 a month \(\+R450\)\. \[\d{4}\]$/.test(fp.sv || ''), '5. the front page with a servicing quote: the section is named after the policy and its card says before to after with a year chip: ' + fp.secs + ' / ' + fp.sv);
+  ok(fp.scale >= 0.45 && fp.fits, '5. at 1280x720 the front page is drawn at ' + fp.scale + ' of its design size and fits the screen (the floor of the plain page is 0.55; a servicing section makes it taller)');
+  await p.screenshot({ path: out + '/r24-present-front-servicing.png' });
+  await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
+  P = await pdfOf('golden-240e.pdf'); const svn = P.ids.indexOf('svIncrease') + 1; cp.execFileSync('pdftoppm', ['-r', '70', '-f', String(svn), '-l', String(svn), '-png', P.file, out + '/r24-pdf-servicing']);
+  /* a click on the file's NAME in the Found, not asked for group does what the button does */
+  await p.evaluate(ff => { const st = OV.store.blank(); OV.store.fillFromFactFind(st, JSON.stringify(ff), 'ff.json'); OV.app.setState(st); }, JSON.parse(JSON.stringify(FFJ)));
+  ok(/if \(ad\) \{ e\.preventDefault\(\); var cb = ad\.closest\('label'\)\.querySelector\('input\[type=checkbox\]'\); cb\.checked = !cb\.checked; cb\.dispatchEvent\(new Event\('change'/.test(fs.readFileSync(dir + '/js/ov-ui.js', 'utf8')) && /dlg\.addEventListener\('change'/.test(fs.readFileSync(dir + '/js/ov-ui.js', 'utf8')), '5. the button and the file\'s own check box go through one change handler, so a click on the name and a click on the button say the same thing');
+  /* ---- 6. Paul's relays of 13:16 and 13:20: "No FNA on file." with no FNA at all, and the Instalment Protector slide ---- */
+  await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => (document.querySelector('#main .empty-list') || {}).textContent) === 'No FNA on file.', '6. with no FNA at all the block page says "No FNA on file."');
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('map')); await p.waitForTimeout(1300);
+  ok(await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].some(c => /No FNA on file\./.test(c.textContent))), '6. the front page has a card that says "No FNA on file."');
+  ok(await p.evaluate(() => { const h = [...document.querySelectorAll('#pSlide .pst')].map(e => e.textContent); return h.indexOf('This review') >= 0 && h.indexOf('This review: what we quoted') < 0; }), '6. with policies and no quote at all the section is called This review, not what we quoted');
+  await p.screenshot({ path: out + '/r24-present-front-nofna.png' });
+  ok(await p.evaluate(() => ![...document.querySelectorAll('#pTabs .ptab')].some(t => /Instalment Protector/.test(t.textContent))), '6. with no Instalment Protector in the overview the Presentation has no such tab');
+  await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
+  /* a BrightRock quote with an Instalment Protector on two debts, and a BrightRock policy with the same debt */
+  await p.evaluate(() => {
+    const st = OV.app.state, q = OV.store.addQuote(st, 'fna'); q.insurer = 'BrightRock'; q.number = '100770401'; q.date = '04/01/2027'; q.premium = 3100; q.aci = 10;
+    q.lines = [OV.store.newLine('household'), OV.store.newLine('debt', { debt: 'Boat loan', bank: 'Sample Bank' }), OV.store.newLine('debt', { debt: 'Garden loan', bank: 'Sample Bank' })];
+    q.lines[0].life.lump = 900000; q.lines[0].life.monthly = 0; q.lines[0].st = 'confirmed';
+    [[1, 7250], [2, 1180.5]].forEach(a => { const l = q.lines[a[0]]; l.life.lump = 100000; l.life.monthly = a[1]; l.lsd.lump = 100000; l.lsd.monthly = a[1]; l.ip.monthly = a[1]; l.accelerated = true; l.st = 'confirmed'; });
+    OV.app.redraw();
+  });
+  await p.evaluate(() => { OV.app.go('svFna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  const svT = await p.evaluate(() => (document.querySelector('#main .empty-list') || {}).textContent || '');
+  ok(/^No .+ yet\.$/.test(svT) && !/FNA on file/.test(svT), '6. an empty Servicing FNA page does not claim "No FNA on file" while the client has an FNA: ' + svT);
+  await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(150);
+  await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300);
+  const tabs = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent.trim()));
+  ok(tabs[tabs.length - 1] === 'Instalment Protector' && tabs.filter(t => /Instalment/.test(t)).length === 1, '6. the Instalment Protector tab is there, last, once: ' + tabs.join(' | '));
+  ok(await p.evaluate(() => { const g = document.querySelector('#pTabs .ptg[data-group=extra]'); return !!g && /Good to know/.test(g.querySelector('.ptgh').textContent) && g.querySelectorAll('.ptab').length === 1; }), '6. the tab sits under a small heading of its own, apart from the quote tabs'); 
+  await p.evaluate(() => OV.present.go('instalment')); await p.waitForTimeout(500);
+  const ip = await p.evaluate(() => { const sl = document.querySelector('#pSlide'); return { title: (sl.querySelector('.ptitle') || {}).textContent, heads: [...sl.querySelectorAll('.ipc h3')].map(h => h.textContent), yoursH: (sl.querySelector('.ipyours h3') || {}).textContent, yours: [...sl.querySelectorAll('.ipyours li')].map(li => li.textContent), foot: (sl.querySelector('.ipfoot') || {}).textContent, all: sl.innerText, scale: (m => m ? +m[1] : 0)(/scale\(([\d.]+)\)/.exec(sl.style.transform)), fits: (sl.scrollHeight <= sl.clientHeight + 1 && sl.scrollWidth <= sl.clientWidth + 1) }; });
+  ok(ip.title === 'Instalment Protector' && ip.heads.join('|') === 'What it is|When it applies|How it pays|When it does not pay', '6. the slide has the four cards: ' + ip.title + ' / ' + ip.heads.join('|'));
+  ok(ip.yoursH === 'Your debts with an Instalment Protector' && ip.yours.join('|') === 'Boat loan, Sample Bank: R7,250 p.m.|Garden loan, Sample Bank: R1,180.50 p.m.', '6. the client\'s own debts are listed in the form "<debt>, <lender>: R… p.m.": ' + ip.yours.join('|'));
+  ok(ip.foot === 'A brief summary of BrightRock’s debt instalment protector - full terms in BrightRock’s latest Product Guide.', '6. the footer is the one Paul gave: ' + ip.foot);
+  ok(/retrenched/.test(ip.all) && /36 payments/.test(ip.all) && /outside South Africa/.test(ip.all), '6. the plain-words content is there');
+  ok(ip.scale >= 0.55 && ip.fits, '6. at 1280x720 the slide is drawn at ' + ip.scale + ' of its design size and fits the screen');
+  await p.screenshot({ path: out + '/r24-present-instalment.png' });
+  /* next and back reach it, and the old order is kept */
+  const ipOrder = await p.evaluate(() => OV.pres.shownOrder(OV.app.state).slice(-3).join());
+  ok(/instalment$/.test(ipOrder), '6. next and back reach the slide, last in the running order: ' + ipOrder);
+  await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
+  /* the quote table is not touched by any of this: the golden test t-overview-golden.js guards it; the PDF has no such page */
+  ok(!(await pdfOf('golden-240f.pdf').then(P => P.ids.some(i => /instal/i.test(i)))), '6. the PDF has no extra page for it');
+  /* ---- 7. Paul's folder rule of 14:06: a policy folder marked NTU / Not Taken Up / Declined / Withdrawn is not live; a sub-folder so marked, anywhere inside a policy folder, is ignored with all its files (a real folder tree in the browser's private file system) ---- */
+  const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); fs.readFile(pathM.join(dir, u === '/' ? 'overview.html' : u), (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': /\.js$/.test(u) ? 'text/javascript' : /\.css$/.test(u) ? 'text/css' : 'text/html' }); r.end(d); }); }).listen(0);
+  await new Promise(r => srv.on('listening', r));
+  const p7 = await ctx.newPage(); await p7.goto('http://localhost:' + srv.address().port + '/overview.html'); await p7.waitForTimeout(400);
+  const r7 = await p7.evaluate(async () => {
+    const root = await navigator.storage.getDirectory(), top = await root.getDirectoryHandle('ntu-' + Date.now(), { create: true });
+    const mk = async (parts) => { let d = top; for (const n of parts) d = await d.getDirectoryHandle(n, { create: true }); return d; };
+    const put = async (parts, name) => { const d = await mk(parts), f = await d.getFileHandle(name, { create: true }), w = await f.createWritable(); await w.write('%PDF-1.4'); await w.close(); };
+    const C = ['Test, Dora'], live = 'BR Personal Covers - 100200300', Q = n => 'BR Quote - ' + n + ' - R800.00 - 06.01.27 - (D Test).pdf';
+    await put(C.concat([live, 'Policy Schedules', '2026']), 'Policy Schedule.pdf');
+    await put(C.concat([live, 'Servicing']), 'BR Serv Increase - 200300400 - R1500.00 - 04.01.27 - (D Test).pdf');
+    await put(C.concat([live, 'Servicing', 'BR Serv - 100200300 (NTU)']), 'BR Serv Increase - 200300401 - R900.00 - 05.01.27 - (D Test).pdf');
+    await put(C.concat([live, 'Servicing', '2027 Servicing']), 'BR Serv Increase - 200300413 - R700.00 - 05.01.27 - (D Test).pdf');
+    await put(C.concat([live, 'Servicing', '2027 Servicing (NTU)']), 'BR Serv Increase - 200300414 - R950.00 - 05.01.27 - (D Test).pdf');
+    await put(C.concat([live, 'Comparative Quotes', '2027 - Review']), Q('200300402'));
+    await put(C.concat([live, 'Comparative Quotes', '2027 - Review (Withdrawn)']), Q('200300403'));
+    await put(C.concat(['BR Personal Covers - R 1875.00 (NTU)', 'Comparative Quotes']), Q('200300404'));
+    await put(C.concat(['BR Personal Covers - 100200309 (Not Declined)', 'Comparative Quotes']), Q('200300405'));
+    await put(C.concat(['BR Personal Covers - 100200310 (Lapsed)', 'Comparative Quotes']), Q('200300420'));
+    await put(C.concat(['BR Personal Covers - 100200312 (Transfered)', 'Comparative Quotes', '2026 - Review']), Q('200300422'));
+    const cl = { rootKey: 'A', parts: C, handle: await mk(C) }, F = FF.folders;
+    const docs = (await F.clientDocuments(cl)).map(f => f.rel.concat([f.name]).join('/')), scan = await F.policyScan(cl), g = scan.groups.filter(x => x.name === live)[0];
+    return { docs, notLive: scan.notLive.map(x => x.name), groups: scan.groups.map(x => x.name).sort(), gnames: g.files.concat(g.quotes || []).map(f => f.name), view: (await F.viewableFiles(cl)).map(f => f.name) };
+  });
+  srv.close(); await p7.close();
+  const j7 = JSON.stringify(r7);
+  ok(r7.notLive.slice().sort().join('|') === 'BR Personal Covers - 100200310 (Lapsed)|BR Personal Covers - 100200312 (Transfered)|BR Personal Covers - R 1875.00 (NTU)' && r7.groups.join('|') === 'BR Personal Covers - 100200300|BR Personal Covers - 100200309 (Not Declined)', '7. the NTU, Lapsed and Transferred policy folders are named as not live (former policies) and never read; (Not Declined) is a live folder: ' + j7);
+  ok(/200300400/.test(r7.gnames.join()) && /200300413/.test(r7.gnames.join()) && !/200300401|200300414/.test(r7.gnames.join()), '7. the live Servicing quotes are found and the one in the Servicing sub-folder marked (NTU) is not');
+  ok(r7.docs.some(d => /200300402/.test(d)) && r7.docs.some(d => /200300405/.test(d)) && !r7.docs.some(d => /200300403|200300404|200300420|200300422/.test(d)), '7. the quote lists hold the live quotes and not those of a review folder marked (Withdrawn), of the NTU policy folder or of a Lapsed or Transferred one (a quote in a dead policy\'s folder is history): ' + r7.docs.join(' | '));
+  ok(!r7.view.some(n => /200300401|200300403|200300404|200300414/.test(n)), '7. the View buttons never offer a file from a marked folder');
+  ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await b.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
+})();

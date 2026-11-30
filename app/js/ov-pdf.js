@@ -59,6 +59,7 @@
   /* The number a page carries in its title: its place among the pages that are there (round 2.0: a page with nothing in it is left out, so the numbers follow what is printed). */
   function pn(state, b) { return schema.BLOCKS.filter(function (x) { return calc.pageShown(state, x.id); }).indexOf(b) + 1; }
   function pageTitle(doc, text) { setText(doc, DEEP, FS.h1, true); doc.text(t(text), M, TOP + 6); return TOP + 14; }
+  var AMBERTXT = [179, 107, 0];
   function note(doc, y, text, color) {
     setText(doc, color || MUTED, 8.5, false);
     var lines = doc.splitTextToSize ? doc.splitTextToSize(t(text), CW) : [t(text)];
@@ -159,7 +160,7 @@
     var c = calc.compare(state, q); setText(doc, DEEP, FS.sub, true); doc.text('Compared with what you have now', M, y + 5); y += 8;
     var row = function (label, r, d) { var f = function (v) { return right(d ? calc.fmtDiff(v) : A(v), d ? { fontStyle: 'bold', fillColor: PALE } : {}); }; return [{ content: label, styles: { halign: 'left', fontStyle: d ? 'bold' : 'normal', fillColor: d ? PALE : [255, 255, 255] } }, f(r.life), f(r.sev), f(r.lsd), f(r.ip), f(r.premium)]; };
     return table(doc, y, { head: [['', 'Life cover', 'Severe illness', 'Lump sum disability', 'Income protector p.m.', 'Monthly premium']], colw: [63, 42, 42, 42, 42, 42], align: ['left', 'right', 'right', 'right', 'right', 'right'],
-      body: [row('What you have now', c.now), row('This quote', c.quote), row('Difference', c.diff, true)] });
+      body: [row('What you have now', c.now), row('This quote', c.quote), row('Difference', c.diff, true)].concat(c.after ? [row(c.after.label, c.after)] : []) });
   }
   /* The underwriting decision of a counter offer (round 1.3, Paul 25 November): the decision and ONE plain summary, "Underwriting terms of the counter offer letter": the loadings of the pillars that carry one, the ONE reason for them, and every exclusion
      once with the pillars it covers and the insurer's own wording. The same words as the screen and the Presentation (calc.termsSummary). A reason read from the e-mail and not yet checked prints too, as an amber term does. */
@@ -211,48 +212,35 @@
     picks.forEach(function (e) { y = note(doc, y, calc.policyRef(e.item) + ' will be replaced by ' + calc.quoteRef(live), RED); });
     return y;
   }
-  /* A servicing quote (round 2.0): the ONE policy it is about, what changes line by line (the policy's own lines against the quote's), the premium before and after, and the reason. Worked out by calc.servicingDiff, like the screen. */
-  function servicingPart(doc, y, state, q) {
-    var d = calc.servicingDiff(state, q), pol = d.policy, ref = pol ? [pol.insurer || 'Policy', pol.policyNo].filter(Boolean).join(' ') + (pol.product ? ' (' + pol.product + ')' : '') : 'No current policy chosen';
+  /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: the table of what changes on the policy is gone, the page ends with the comparison and "What changed, need by need" (calc.servicingChanges). */
+  function servicingIntro(doc, y, state, q) {
+    var pol = calc.servicingPolicy(state, q), ref = pol ? [pol.insurer || 'Policy', pol.policyNo].filter(Boolean).join(' ') + (pol.product ? ' (' + pol.product + ')' : '') : 'No current policy chosen';
     y = note(doc, y, schema.SV_MEANING[q.kind] + '   On: ' + ref + '.', DEEP);
     if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK);
-    var fill = { added: [223, 240, 227], removed: [251, 227, 224], changed: [253, 239, 207], same: [255, 255, 255] };
-    var cell = function (r, pid) {
-      var key = pid === 'ip' ? 'monthly' : 'lump', c = r.cells.filter(function (x) { return x.pillar === pid && x.key === key; })[0], f = key === 'monthly' ? PM : A;
-      if (!c || (!calc.isNum(c.now) && !calc.isNum(c.next))) return right(c && (c.now === 'N/A' || c.next === 'N/A') ? 'N/A' : '', { fillColor: fill[r.status] });
-      var same = calc.isNum(c.now) && calc.isNum(c.next) && Math.abs(c.delta) < 0.005;
-      return right(same ? f(c.next) : (calc.isNum(c.now) ? f(c.now) : '-') + ' to ' + (calc.isNum(c.next) ? f(c.next) : '-'), { fillColor: fill[r.status], fontStyle: same ? 'normal' : 'bold' });
-    };
-    var body = d.rows.map(function (r) {
-      var nm = (r.label || r.type) + (r.debt || r.name ? '\n' + (r.debt || r.name) : '');
-      return [{ content: t(nm), styles: { halign: 'left', fontStyle: 'bold', fillColor: fill[r.status] } }, cell(r, 'life'), cell(r, 'sev'), cell(r, 'lsd'), cell(r, 'ip'), { content: t(r.status === 'same' ? r.text : ({ added: 'New', removed: 'Removed', changed: 'Changed: ' + r.text }[r.status])), styles: { halign: 'left', fillColor: fill[r.status] } }];
-    });
-    var pt = d.totals, tot = function (label, now, next, picks) {
-      return [{ content: t(label), styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }].concat(picks.map(function (x) {
-        if (x === 'na') return right('N/A', { fontStyle: 'bold', fillColor: ORANGE }); if (x === '') return right('', { fillColor: ORANGE });
-        var a = now[x[0]][x[1]], b = next[x[0]][x[1]], f = x[1] === 'monthly' ? PM : A;
-        return right(Math.abs(b - a) < 0.005 ? f(b) : f(a) + ' to ' + f(b), { fontStyle: 'bold', fillColor: ORANGE });
-      }), [{ content: '', styles: { fillColor: ORANGE } }]);
-    };
-    body.push(tot('Total lump sum', pt.now, pt.next, [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], '']), tot('Total income protected', pt.now, pt.next, [['life', 'monthly'], 'na', ['lsd', 'monthly'], ['ip', 'monthly']]));
-    var pr = d.premium;
-    body.push([{ content: t('Monthly premium'), styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t((calc.isNum(pr.now) ? A(pr.now) : '-') + ' to ' + (calc.isNum(pr.next) ? A(pr.next) : '-')), colSpan: 4, styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } },
-      { content: t(calc.isNum(pr.diff) ? calc.fmtDiff(pr.diff) + ' a month' + (calc.isNum(pr.pct) ? ' (' + (pr.pct > 0 ? '+' : '') + pr.pct + '%)' : '') : ''), styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }]);
-    return table(doc, y + 1, { head: [['Need', 'Life cover\nnow to new', 'Severe illness\nnow to new', 'Lump sum disability\nnow to new', 'Income protector\nnow to new', 'Change']], body: body, colw: [46, 43, 35, 45, 43, 61], align: ['left', 'right', 'right', 'right', 'right', 'left'] }) + 3;
+    return y;
+  }
+  function changesPart(doc, y, state, q) {
+    var c = calc.servicingChanges(state, q); if (!c.bright) return y;
+    setText(doc, DEEP, FS.sub, true); doc.text('What changed, need by need', M, y + 5); y += 8;
+    if (!c.sentences.length) return note(doc, y, 'Nothing changed on any need.', INK);
+    c.sentences.forEach(function (x) { y = note(doc, y, '\u2022 ' + x.text, INK); });
+    return y;
   }
   function quotesPage(doc, state, b) {
-    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), qs = calc.quotes(state, b.id);
+    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), qs = calc.shownQuotes(state, b.id);
     if (!qs.length) return empty(doc, y, b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
     qs.forEach(function (q, i) {
       if (i) y += 6;
       y = quoteHeader(doc, y, q, state);
+      var er = calc.earlierOf(state, q); if (er) y = note(doc, y, er.text, AMBERTXT);                              // round 2.4: an FNA of an earlier review says so
       var sv = calc.isServicing(q);
-      if (sv) y = servicingPart(doc, y, state, q);
+      if (sv) y = servicingIntro(doc, y, state, q);
       y = linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3;
       if (calc.activeLines(q).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; })) y = note(doc, y, 'Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.') + 1;
       if (q.counterOf) y = counterHead(doc, y + 2, state, q);                                                    // the premium before and after sits UNDER the quote's own table, like the terms
       y = cmpTable(doc, y + 2, q);
-      if (!sv && !(q.counterOf && !calc.activeLines(q).length)) y = compareTable(doc, y + 3, state, q);          // a counter offer known only from its letter compares nothing; a servicing quote has its own table above
+      if (!(q.counterOf && !calc.activeLines(q).length)) y = compareTable(doc, y + 3, state, q);          // a counter offer known only from its letter compares nothing
+      if (sv) y = changesPart(doc, y + 3, state, q);                                                          // round 2.4: what changed, need by need, right after the comparison
       y = uwBlock(doc, y + 3, q);
       if (!sv) y = replLines(doc, y + 2, state, q);
     });
@@ -287,7 +275,8 @@
     var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(A(prem))]; };
     if (pt.count.wr) rows.push(tot('Total: policies where we are the broker', pt.wr, pt.premium.wr, BLUE)); if (pt.count.other) rows.push(tot('Total: other brokers', pt.other, pt.premium.other, BLUE));
     rows.push(tot('Grand total (all policies)', pt.all, pt.premium.all, ORANGE));
-    y = table(doc, y, { head: [['Policy', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector / sickness benefit' + age, 'Waiting period', 'ACI', 'ABI', 'Premium']], colw: [48, 32, 32, 32, 34, 19, 24, 14, 38], align: ['left'], body: rows, draw: drawOv });
+    /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
+    y = table(doc, y, { head: [['Policy', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector / sickness benefit' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h, i) { return i ? { content: h, styles: { halign: 'right' } } : h; })], colw: [48, 32, 32, 32, 34, 19, 24, 14, 38], align: ['left'], body: rows, draw: drawOv });
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length || (lines.length === 1 && lines[0].type === 'other' && !e.item.wr)) return;
       setText(doc, DEEP, FS.sub, true); doc.text(t((e.item.insurer || 'Policy') + (e.item.policyNo ? '   ' + e.item.policyNo : '') + (e.item.product ? '   ' + e.item.product : '')), M, y + 10);
