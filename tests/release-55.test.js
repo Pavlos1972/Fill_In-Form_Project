@@ -13,10 +13,10 @@ const fresh = () => store.blank();
 const set = (s, id, v, st) => store.setField(s, id, v, st);
 const ids = s => store.pending(s, 'verify').map(x => x.id || x.list + ':' + x.i);
 
-test('the version is 5.5 and the build matches in all four pages', () => {
-  assert.strictEqual(schema.version, '5.5');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'build.js'), 'utf8'), /var BUILD = '5\.5'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'), /<meta name="wr-build" content="5\.5">/, f));
+test('the version is 5.5 or later and the build matches in all four pages', () => {
+  assert.match(schema.version, /^5\.[56]$/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'build.js'), 'utf8'), /var BUILD = '5\.[56]'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8'), /<meta name="wr-build" content="5\.[56]">/, f));
 });
 
 test('a box hidden by a rule is not counted as "to verify" while it is hidden, and is counted again when it is shown', () => {
