@@ -818,9 +818,20 @@
   var CHATTER = /^(?:(?:okay|ok|great|perfect|lovely|thanks|thank you|alright|right|good|sure|cool|nice|wonderful|excellent|fine|super|got it|i see|understood|noted|mm+|hm+|uh huh|yes|yeah|yep|no|sorry|pardon|and|so|well|um+|uh+|that is|that's|that is fine|that is great|very much|so much|very helpful|helpful|all right|fantastic|brilliant|awesome|then|lekker|hello|hi|bye|goodbye)[,.!\s]*)+$/i;
   /* A line that must not be put in a notes box (3.8): small talk ("All right then, fantastic") or a sentence that broke off ("Alex, when can you", "Above and beyond it, I want to know"). */
   var NOTE_DANGLE = /(?:\b(?:and|but|the|a|an|to|of|with|that|if|when|because|than|or|for|at|in|on|my|your|his|her|their|can|could|would|will)|\bwhen can you|\bcan you|\bcould you|\bwould you|\bi (?:want|need|would like|wanna) to know|\bto know)[\s,;:]*$/i;
+  /* 5.6: words that are no note on their own, in English and Afrikaans ("Ja, den", "Let's say", "Ja, ja"): a real meeting's Client info notes held "Ja, den" twice and "Let's say". Used for notes only: "ja" still means yes to the form. */
+  var NOTE_NOISE = /^(?:(?:ja|jy|nee|den|dan|ag|ja-nee|let'?s say|let'?s call it|let us say|you know|i mean|sort of|kind of|basically|like|ek|dis|nou|so|um+|uh+|ok|okay|yes|no)[,.!\s]*)+$/i;
+  /* 5.6: is a line Afrikaans? What is written into the Fact Find is always English (the speech service now detects the language, and Claude translates); a line that is still Afrikaans after that is never written
+     as it was heard. Scored on words that are Afrikaans and not English (a name particle such as "van" or a word such as "die" or "my" is no evidence): at least two of them, and at least a quarter of the line. */
+  var AFR_WORD = /^(?:ek|jy|jou|julle|hulle|ons|nie|nog|dis|dit|het|hy|ook|maar|baie|asseblief|dankie|nee|wat|waar|hoe|kan|sal|moet|wil|gaan|daar|hier|vir|uit|nou|miskien|eintlik|lekker|weet|dink|bietjie|ongeveer|altyd|nooit|alles|iets|niks|almal|mense|werk|jaar|maand|huis|kar|vrou|man|kinders|dankie|seker|goed|reg|net|dan|toe|sê|se|n)$/;
+  var AFR_WEAK = { man: 1, werk: 1, net: 1, dan: 1, toe: 1, kan: 1, wil: 1, hoe: 1, kar: 1, goed: 1, reg: 1, se: 1, n: 1, sal: 1, wat: 1 };
+  function looksAfrikaans(text) {
+    var w = String(text || '').toLowerCase().replace(/[\u2019\u2018`]/g, "'").replace(/'n\b/g, ' n ').replace(/[^a-z\u00e0-\u00ff' ]+/g, ' ').split(/\s+/).filter(Boolean), strong = 0, any = 0;
+    w.forEach(function (x) { if (AFR_WORD.test(x)) { any++; if (!AFR_WEAK[x]) strong++; } });
+    return strong >= 2 && any >= 2 && any * 4 >= w.length;
+  }
   function isNoteJunk(line) {
     var s = String(line == null ? '' : line).replace(/^[\s\-\u2022*]+/, '').trim();
-    if (!s || isChatter(s)) return true;
+    if (!s || isChatter(s) || NOTE_NOISE.test(s)) return true;
     return !/[.?!]["')]*$/.test(s) && NOTE_DANGLE.test(s);
   }
   /* Life cover said while the notes of the Medical, Will or Short-term part are open belongs with the notes of Client priorities and quotes needed (3.8): the Will notes once held "client will reply by email when the two life insurance quotes are sent". */
@@ -1278,6 +1289,8 @@
     inv: [['prem', /\b(?:month|premium|invest)\b/], ['val', /\b(?:worth|value|balance)\b/]], kids: [['cost', /\b(?:cost|costs|childcare|creche|aftercare|nanny)\b/]]
   };
   var GENERIC_WORD = { bank: 1, finance: 1, loan: 1, loans: 1, card: 1, account: 1, policy: 1, policies: 1, fund: 1, funds: 1, limited: 1, ltd: 1, group: 1, life: 1, cover: 1, insurance: 1, with: 1, invest: 1, investment: 1, investments: 1, named: 1, called: 1, born: 1, month: 1, months: 1, per: 1, paying: 1, pay: 1, rand: 1, r: 1 };
+  /* A first word taken for a choice ("credit" for Credit card, "home" for Home loan, "personal" for Personal loan) says which debt only when it stands for the debt ("the home one"): "credit life", "your personal name", "from home" and "your home account" are not a debt (5.6: a question about credit life pointed the talk at the credit card row). The whole phrase ("credit card", "home loan") is matched before this. */
+  var FIRST_WORD_ONLY = { credit: /\bcredit\s+(?:one|ones|debt)\b/, personal: /\bpersonal\s+(?:one|ones|debt)\b/, home: /\bhome\s+(?:one|ones|debt)\b/ };
   function rowFacts(idx, key, core) {
     var tn = norm(core), vals = {}, used = {}, toks = tn.split(' ');
     function use(phrase) { norm(phrase).split(' ').forEach(function (w) { used[w] = 1; }); }
@@ -1289,7 +1302,7 @@
         [o].concat((ROW_SYN[e.id] && ROW_SYN[e.id][o]) || []).forEach(function (ph) {
           var n = norm(ph), t0 = n.split(' ')[0], sc = 0, matched = n;
           if (has(tn, n)) sc = n.split(' ').length * 2;
-          else if (t0.length >= 4 && !GENERIC_WORD[t0] && toks.indexOf(t0) >= 0) { sc = 1.5; matched = t0; }
+          else if (t0.length >= 4 && !GENERIC_WORD[t0] && toks.indexOf(t0) >= 0 && (!FIRST_WORD_ONLY[t0] || FIRST_WORD_ONLY[t0].test(tn))) { sc = 1.5; matched = t0; }
           if (sc && (!best || sc > best.sc)) best = { sc: sc, value: o, phrase: matched };
         });
       });
@@ -1355,6 +1368,12 @@
   var ORD_IDX = { first: 0, '1st': 0, second: 1, '2nd': 1, third: 2, '3rd': 2, fourth: 3, '4th': 3, fifth: 4, '5th': 4 };
   var NO_WORDS = /^(?:no|none|nope|nah|nothing|not any|zero|we don'?t|i don'?t|don'?t have any)\b/i;
   function rowName(d) { return d ? String(d.name || d.desc || '') : ''; }
+  /* The words of a row's name that can point at THAT row. Kinds of debt, cover and bank are in every row's description ("Credit card Nedbank") and in what the adviser asks ("any credit life with the bank?"): they say nothing about which row is meant (5.6: a question about credit life moved the pointer to the credit card row). */
+  var ROW_GENERIC = { credit: 1, card: 1, cards: 1, loan: 1, loans: 1, bank: 1, banks: 1, finance: 1, vehicle: 1, home: 1, bond: 1, mortgage: 1, personal: 1, account: 1, accounts: 1, life: 1, cover: 1, insurance: 1, debt: 1, debts: 1, instalment: 1, with: 1, and: 1, the: 1, for: 1, that: 1 };
+  function rowWords(d) { return norm(rowName(d)).split(' ').filter(function (w) { return w.length > 2 && !ROW_GENERIC[w]; }); }
+  function ownWords(rows, r) {                                              // a word two rows share (two debts with one bank) does not tell them apart either
+    return rowWords(rows[r]).filter(function (w) { return !rows.some(function (o, k) { return k !== r && rowWords(o).indexOf(w) >= 0; }); });
+  }
   function plan(text, idx, st) {
     st = st || {};
     var actions = [], sure = true, target = st.target || null, answered = !!st.answered, noting = !!st.noting, selfAsk = false;   // selfAsk: the page itself moved to the next box, nobody asked it
@@ -1374,7 +1393,7 @@
       var out = null, t = ' ' + norm(core) + ' ';
       Object.keys(idx.lists).forEach(function (key) {
         (st.rows ? st.rows(key) : []).forEach(function (d) {
-          var nm = norm(rowName(d)).split(' ').filter(function (w) { return w.length > 2; });
+          var nm = rowWords(d);
           if (nm.some(function (w) { return t.indexOf(' ' + w + ' ') >= 0; })) { out = out || {}; out[key] = 1; }
         });
       });
@@ -1390,8 +1409,8 @@
       if (/\bnext\b/.test(t)) return l.cur + 1 < l.n ? l.cur + 1 : l.n;
       var tf = ROW_COLS[key] ? rowFacts(idx, key, text).vals.type : null;
       if (tf) for (r = 0; r < l.rows.length; r++) if (l.rows[r].type === tf.value) return r;     // "the home loan"
-      for (r = 0; r < l.rows.length; r++) {                              // a name already in the list
-        var nm = norm(rowName(l.rows[r])).split(' ').filter(function (w) { return w.length > 2; });
+      for (r = 0; r < l.rows.length; r++) {                              // a name already in the list (only a word that tells this row from the others)
+        var nm = ownWords(l.rows, r);
         if (nm.length && nm.some(function (w) { return (' ' + t + ' ').indexOf(' ' + w + ' ') >= 0; })) return r;
       }
       return l.cur >= 0 ? l.cur : (l.n ? l.n - 1 : 0);
@@ -1783,7 +1802,7 @@
 
   return {
     norm: norm, wordsToNumber: wordsToNumber, spokenDigits: spokenDigits, spokenDate: spokenDate, yearlessDate: yearlessDate, setMeetingSource: setMeetingSource, setTermSource: setTermSource, setLineSource: setLineSource, termFromLine: termFromLine, spokenTime: spokenTime, spokenEmail: spokenEmail, yesNo: yesNo,
-    buildIndex: buildIndex, parseCommand: parseCommand, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
+    buildIndex: buildIndex, parseCommand: parseCommand, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
     isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
   };
 });

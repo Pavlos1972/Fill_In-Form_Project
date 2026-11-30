@@ -520,7 +520,7 @@
       var secs = u.length / RATE, t0 = Date.now(), pk = peakOf(u), form = new FormData(), hint = '', req;
       try { hint = o.prompt ? String(o.prompt(last) || '') : ''; } catch (e) { hint = ''; }
       form.append('file', wavBlob(normalize(u), RATE), 'speech.wav');
-      form.append('model', o.openaiModel || 'gpt-4o-transcribe'); form.append('language', 'en'); form.append('response_format', 'json'); form.append('temperature', '0');
+      form.append('model', o.openaiModel || 'gpt-4o-transcribe'); form.append('response_format', 'json'); form.append('temperature', '0');
       if (hint) form.append('prompt', hint.slice(0, 1200));
       if (h.reading) h.reading(secs);
       req = f('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + o.openaiKey }, body: form }).then(function (res) {
@@ -555,7 +555,7 @@
       if (o.openaiWarm === false) return;
       try {
         var form = new FormData(), quiet = new Float32Array(Math.round(RATE * 0.6));
-        form.append('file', wavBlob(quiet, RATE), 'speech.wav'); form.append('model', o.openaiModel || 'gpt-4o-transcribe'); form.append('language', 'en'); form.append('response_format', 'json'); form.append('temperature', '0');
+        form.append('file', wavBlob(quiet, RATE), 'speech.wav'); form.append('model', o.openaiModel || 'gpt-4o-transcribe'); form.append('response_format', 'json'); form.append('temperature', '0');
         f('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + o.openaiKey }, body: form }).then(function (res) {
           if (res.ok && o.usage) { try { o.usage(0.6, o.openaiModel || 'gpt-4o-transcribe'); } catch (e) { /* the meter must never stop a line */ } }
         }, function () { /* a failed warm-up costs nothing and says nothing */ });

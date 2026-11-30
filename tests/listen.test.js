@@ -326,7 +326,7 @@ test('OpenAI transcription: a spoken line is sent as a WAV with the names to lis
   assert.strictEqual(init.method, 'POST');
   assert.strictEqual(init.headers.Authorization, 'Bearer sk-test');
   assert.strictEqual(form.get('model'), 'gpt-4o-transcribe');
-  assert.strictEqual(form.get('language'), 'en');
+  assert.strictEqual(form.get('language'), null, 'no language is sent: the speech service detects it (Afrikaans is not forced into English words)');
   assert.match(form.get('prompt'), /Paul Kafentzis, Vera Zeller/);
   const wav = Buffer.from(await form.get('file').arrayBuffer());
   assert.strictEqual(wav.toString('latin1', 0, 4), 'RIFF');

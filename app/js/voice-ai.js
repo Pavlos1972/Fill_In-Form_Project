@@ -22,7 +22,10 @@
   function setShare(on) { share = !!on; }
   function sharing() { return share; }
 
+  /* 5.6: the conversation may be in Afrikaans (the speech service now detects the language); what is WRITTEN into the Fact Find is always English. */
+  var ENGLISH_ONLY = 'LANGUAGE: the conversation may be in English, in Afrikaans or in a mix of the two, and the words reach you as they were heard (a word or a name may be misheard). EVERYTHING you write into the form (a value, a note, a point, a summary, an action point, the text of "unplaced") must be in ENGLISH: where the client or the adviser spoke Afrikaans, translate what was meant into plain English; never copy Afrikaans words, never quote them and never write "said in Afrikaans". Names of people, places, companies and products stay as they are, and a box with options still takes exactly one of its English options. The one exception is a "said" field (the exact words copied from the conversation as the evidence for a value): copy those exactly as they were heard, in whatever language, because the page only looks them up and never writes them into the form.';
   var SYSTEM = [
+    ENGLISH_ONLY,
     'You are the listening brain of a Fact Find form. A financial adviser is on a call with a client and the form fills in live while they talk.',
     'You receive JSON: "position" (where the adviser is on the form now), "sections", "fields" (every box of the whole form, with its section), "filled" (what is already in the boxes of the form),',
     '"lists" (every list of rows in the form, with its section, its columns and the rows already there), "recent" (the last few lines) and "newest" (the line just heard).',
@@ -66,6 +69,7 @@
     '- An amount in the past tense is not what the box holds now: "I used to put about 2000 a month" is the old figure, so fill nothing for the current monthly amount until the client says what it is now (0 if he says he has stopped).',
     '- "heard_alternatives" (when present) are other wordings the speech recogniser considered for the newest line; "newest" is its best guess and the right words are often in one of them ("broken record" or "Brokers on record"). Use them to work out what was really said, but fill nothing that only an alternative says unless it fits the question being asked.',
     '- Speech recognition garbles names and South African terms: "pt1 limited" is (Pty) Ltd, "chair holding" is shareholding, "University" is annuity, "text number" is tax number, "cold well" is wealth. When the line holds a word that sounds like a name already in "filled" (for example "confesses" or "offenses" for Kafentzis), use the spelling in "filled".',
+    '- Personal risk covers (the list "risk", Existing personal risk policies) hold only life cover, disability, dread disease and income protection policies. An endowment, a unit trust, a tax-free savings plan, a living annuity, an offshore plan or a share portfolio is NEVER a personal risk cover: it is a row of the list "inv" (Investments, with its Type). A retirement annuity (RA), a retirement optimizer or a retirement plan is a row of "ret_ra" (Retirement annuities) and a pension, provident or preservation fund a row of "ret_pp". Business assurance (key man, buy and sell) is "bizpol". Never put such a policy in "risk", not even in its notes.',
     '- A box of a list ("debts", "kids", "risk" and so on, position.field such as "debts.prov") is only ever filled with a "cell" action (or a new row with "row"), never with "fill" and never with a field id like "debts.prov".',
     '- The form works out "Direct Net Income" (dnet) and "Disposable income" (disp) itself. When the adviser reads such a figure out ("according to the SARS calculator your direct net income is 291 757") it is not something the client said and it is not the take-home pay: give {"actions": []}. Take-home pay (net) is only what the client says they actually receive.',
     '- Disposable income said (3.6): when the client states what is left over each month ("I have about R2 500 left over", "my disposable income is 2 500"), or agrees to the adviser\'s figure for it, fill the expenses (exp) with the total income minus that amount: the take-home pay (net) plus any rent, spmaint, spinc and maint in "filled", less the amount said, as digits. When net is not in "filled", give nothing and put the figure in "unplaced". Never fill disp itself.',
@@ -78,6 +82,7 @@
     '- Take-home pay (net) is what the client receives each month, so it is never more than the gross income (gross) when that is on the form: a figure above it is not take-home pay (it may be the total income, the expenses or the disposable income): fill nothing for net and put it in "unplaced". "Overheads", "obligations", "commitments", "what goes out" and "living costs" are the expenses (exp), never the take-home pay.',
     '- An exact figure that is already agreed in "filled" is never replaced by a rounder version of it: "about 33,000 odd" or "around 33 thousand" does not change an agreed R 33 288.36. Only a figure the client or the adviser gives as the right one ("no, it is 31 000") replaces it, as a correction.',
     '- A bank, insurer or other provider is filled only when the newest line (or the answer to the question just asked) names it or a word that sounds like it ("Nedbank", "Absa", "absent", "Old Mutual"): "that is with me", "with them" and "the same one" name nobody, so leave the provider empty. Never carry a name over from an earlier line.',
+    '- What the adviser repeats while summing up an earlier answer is not a new value: "so with Nedbank there is no credit life" or "so that is 350" repeats a name or a figure the talk may have moved on from. When the box already holds a value that was said LATER than the one being repeated (the client\'s own correction: see "recent" and "filled"), leave that box alone and act only on what is really new in the line (here: credit life is No, the provider stays as it is).',
     '- Amounts in an "unplaced" point are figures that were actually said, as said: never work out, guess or round one ("about even a month" has no figure, so write no amount).',
     '- Two people can be on the client\'s side of the call: the client and the client\'s spouse or partner, and nothing in the lines tells them apart (both come as "client" or "unclear"). When the adviser says who is on the call ("this is your wife Mariette", "is your husband there?"), fill "on_call" with the name and the relation ("Mariette (the client\'s spouse)"). Work out who is speaking and who is being spoken to from the names the adviser uses and from what is said. Facts a person gives about THEMSELVES belong to them, not to the client: what the spouse earns, her own medical aid or her own policies are not the client\'s. In a note, say who an instruction was for ("for the client\'s spouse Mariette: set up a separate meeting about the Liberty policy").',
     '- Medical aid (ma) is about the client. When the client is covered on the SPOUSE\'s medical aid (the spouse pays it or it is in the spouse\'s name) fill ma with "Medical aid" (or "Hospital plan" when that is what it is) and add a note saying it is the spouse\'s: never "None", because the client does have cover. When only the spouse has a medical aid and the client is not on it, the client\'s box is "None" and a note says the spouse has one.',
@@ -544,6 +549,7 @@
   /* The catch-up check: the whole conversation (or the part since a section was entered) read again against the form as it is now, to find what was said and never reached a box.
      Only boxes that are empty are ever filled from it; anything else it finds is handed back as "unplaced" for the adviser. */
   var SWEEP_SYSTEM = [
+    ENGLISH_ONLY,
     'The JSON has "today": today\'s date, to use whenever the date matters.',
     'You check a Fact Find form against the conversation it was filled from. A financial adviser spoke with a client; the form was filled live while they talked, and some of what was said never reached a box.',
     'You receive JSON: "sections", "fields" (every box of the form with its section; boxes with "options" take exactly one of them), "filled" (what is in the boxes now), "lists" (every list of rows, with its columns and the rows there now),',
@@ -618,7 +624,9 @@
     return out;
   }
   /* An amount in a "heard but not placed" note that nobody said: "about even a month" has no figure, so "R 6 000" in its note was made up. Figures under 100 (ages, years, counts) are not checked. -> true when one is not in the talk. */
+  var AFR_NUM = /\b(?:duisend|honderd|miljoen|sewe|agt|nege|vyftig|sestig|sewentig|tagtig|negentig|twintig|dertig|veertig|vyf|ses|drie)\b/i;
   function ungroundedAmount(itemText, saidText) {
+    if (AFR_NUM.test(String(saidText == null ? '' : saidText))) return false;          // 5.6: amounts said in Afrikaans words cannot be read here, so they are not called made up
     var said = numbersSaid(saidText), found = [], re = /R\s?\d[\d\s,.]*(?:\s?(?:k|m|million))?|\b\d{1,3}(?:[ ,]\d{3})+(?:\.\d+)?\b|\b\d{3,}(?:\.\d+)?(?:\s?(?:k|m|million))?\b/gi, m;
     while ((m = re.exec(String(itemText == null ? '' : itemText)))) found.push(m[0]);
     return found.some(function (x) {
@@ -656,6 +664,7 @@
 
   /* File notes in point form. opts: { apiKey | ask, model, text, topic, fetchImpl } -> Promise of an array of short points (maybe empty). */
   var POINTS_SYSTEM = [
+    ENGLISH_ONLY,
     'You help a financial adviser keep file notes while on a call with a client. The JSON has "today": today\'s date, to use whenever the date matters.',
     'Turn what was said into short point-form notes: one brief point per fact, not full sentences, no "he said that" or "she mentioned".',
     'Keep names, amounts, dates and numbers exactly as said, but write spoken numbers as figures ("60", "R1.2 million", "R250 000"), and add nothing that was not said.',
@@ -672,6 +681,7 @@
   /* The summaries on the Client priorities page. Claude is given, for each area, only what the form holds about that one area, and writes a few short points about what the client HAS there.
      opts: { apiKey | ask, model, areas: { id: { area, data: { facts, lists } } }, fetchImpl } -> Promise of { id: [points] } for the areas asked about (an area it did not answer is left out). */
   var SUMMARY_SYSTEM = [
+    ENGLISH_ONLY,
     'You help a financial adviser who is meeting a client. The Fact Find form has a page of areas (Personal Risk Covers, which is life cover, disability, dread disease and income protection; Retirement Planning, which is retirement annuities; RGAR; Investment Planning, which is investments; EGAR; Medical Aid; Will; Short Term) where the adviser recommends what the client should do.',
     'For each area you receive JSON "areas": { "<id>": { "area": "<name>", "data": { "facts": { "<box>": "<value>" }, "lists": { "<list>": [ { "<column>": "<value>" } ] } } } }. The areas are Personal Risk Covers, Retirement Planning, RGAR, Investment Planning, EGAR, Medical Aid, Will, Short Term and Business assurance (for a business owner).',
     'The JSON has "today": today\'s date, to use whenever the date matters (a will last updated years ago, an age).',
@@ -711,6 +721,7 @@
   /* The action points for the personal assistant (Admin page). Claude is given only what the form holds for them (actions.js, facts) and writes short points for Sitamah Nathoo, the adviser's personal assistant.
      opts: { apiKey | ask, model, facts, fetchImpl } -> Promise of an array of points (maybe empty). */
   var ACTIONS_SYSTEM = [
+    ENGLISH_ONLY,
     'You help a financial adviser, Paul Kafentzis. After a meeting with a client you write the action points for his personal assistant, Sitamah Nathoo, who does what is needed next.',
     'The JSON has "today": today\'s date, to use whenever the date matters.',
     'Sitamah reads the list and carries out each point herself, so every point is an instruction TO her: something for her to do, never a report to the adviser and never something about her.',
@@ -741,6 +752,7 @@
   ].join('\n');
   /* The "Priorities to be Focused on" box (top of Client priorities and quotes needed): for each green priority, what is needed, in point form. The form puts the headings (number and area) in itself: Claude gives only the points. */
   var FOCUS_SYSTEM = [
+    ENGLISH_ONLY,
     'You help a financial adviser, Paul Kafentzis, during and after a meeting with a client. The Fact Find form has eight priority areas, numbered 1 to 8. When the client agrees to an area it turns green. You write the box "Priorities to be Focused on": for each GREEN area, three short parts.',
     'You receive JSON with "today" (today\'s date, to use whenever the date matters) and "facts": "client" (first name) and "areas", only the green ones, each with "number", "area", "about" and what the form holds for it: "comment" (Paul\'s own note for the area: the reason, or his instructions, usually what the client said), "notes" (what Paul noted on the pages of that area, written live in the meeting: read them and let them change what is needed), "quotes_to_request" (quotes and analyses to ask for, already worded), "schedules" (current policy schedules still to get, for context only), "preferred_monthly_spend", "referral" (who is to contact the client about what; an entry with "takeover": true is cover now with another broker: say "currently with another broker: an opportunity to quote; the client will decide", never "a take-over") and "on_the_form" (what the client already has in that area, for context only).',
     'For each area give: "recommend": ONE line, what Paul recommends (the quote or analysis to be done, with the amounts as given, or the referral); "client": ONE line, how the client responded (agreed, what the client wants or said, taken from "comment" and "notes"); "back": at most THREE short lines, only when there is something Paul must come back to the client with (the quotes and analyses to bring, a policy he will review once its schedule is in). Leave "back" empty when there is nothing more. Never repeat the same thing in two parts. Credit life and who sends which schedule belong to the action points for the assistant, not here.',
@@ -766,8 +778,10 @@
   function directToSitamah(point, client) {
     var p = String(point == null ? '' : point), name = client && client !== 'the client' ? String(client) : '';
     if (!/^sitamah$/i.test(name)) p = p.replace(/^\s*Sitamah\s*[,:\-\u2013]?\s*(?:please\s+|to\s+)?/i, function () { return ''; });
+    /* 5.6: "the client " in front of the name is found with either capital ("The client Thandi agreed ..." at the start of a line), so the name is never given the role twice ("The client the client Thandi": seen in a real meeting); the line is capitalised AFTER the name is changed (a line that began with the name began with a small "the client"); a doubled role Claude wrote itself is made one. */
+    if (name) p = p.replace(new RegExp('([Tt]he client\\s+)?(?<![A-Za-z])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z])', 'g'), function (m, role) { return role ? m : 'the client ' + name; });
+    p = p.replace(/\b([Tt]he client)\s+(?=the client\b)/gi, '');
     p = p.replace(/^[a-z]/, function (c) { return c.toUpperCase(); });
-    if (name) p = p.replace(new RegExp('(?<!the client )(?<![A-Za-z])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z])', 'g'), 'the client ' + name);
     return p;
   }
   /* The same point in other words is not a second point: compared on its letters and numbers only. */
@@ -834,6 +848,15 @@
       if (!missing.length) return null;
       return ask({ still_to_judge: missing, points_already_written: points.slice() }).catch(function () { return null; });      // a second look at the notes it skipped; if that fails the first answer stands
     }).then(function () {
+      /* 5.6: the follow-up appointment the form holds is always in the list. A real meeting agreed a follow-up appointment and the final list had no appointment at all: Claude's point for it had been thrown away once already because
+         it held a time the form did not hold yet ("it holds an amount that is not in the form"), and the list was not asked again. When Claude gave points but none of them is the appointment, the form adds its own plain one, made from
+         what the form holds (so it can never hold anything the form does not). */
+      var appt = String(opts.facts && opts.facts.appointment || '').trim(), apptDate = (/\d{1,2}\/\d{1,2}\/\d{4}/.exec(appt) || [])[0] || '';
+      function isApptPoint(x) { x = String(x); return /\b(?:set ?up|book|schedule|arrange|diarise|diarize|make|confirm)\b[^.]{0,60}\bappointment\b/i.test(x) || (!!apptDate && x.indexOf(apptDate) >= 0); }
+      if (appt && points.length && !sources.some(function (x) { return /^appointment/i.test(String(x.from)); }) && !points.some(isApptPoint)) {   // Claude's own point may be the booking under another kind; an appointment named in passing ("before the appointment") is not
+        var who = client && client !== 'the client' ? 'the client ' + client : 'the client', plain = 'Set up a follow-up appointment with ' + who + (/^at /.test(appt) ? ' ' : ' for ') + appt + '.';
+        points.push(plain); sources.push({ text: plain, from: 'appointment', said: '' });
+      }
       return { points: points.slice(0, 40), notes: verdict, unchecked: ids.filter(function (id) { return !verdict[id]; }), sources: sources.slice(0, 40), dropped: dropped };
     });
   }

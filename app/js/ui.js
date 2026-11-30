@@ -1821,6 +1821,7 @@
     var local = ready ? String(text).split(/\n+/).map(function (x) { return x.replace(/^[\s\-•*]+/, '').trim(); }).filter(Boolean) : V.pointForm(text);     // ready: Claude already wrote the points
     if (!local.length) return null;
     var set = FF.lookup.getSettings(), secret = !VAI || VAI.scrub(text) !== text;
+    if (!ready && V.looksAfrikaans(text) && !(vmAIReady() && !secret)) { vmLog('not noted: it is in Afrikaans and cannot be translated here (the Fact Find is always in English): ' + text); return null; }          // 5.6
     var pts = Promise.resolve(local);
     if (!ready && vmAIReady() && !secret) {
       vm.busy++; vmRender();
@@ -1828,7 +1829,7 @@
         .then(function (r) { vm.busy--; vmRender(); return r.length ? r : local; }, function () { vm.busy--; vmRender(); return local; });
     }
     return pts.then(function (list) {
-      list = list.filter(function (x) { if (V.isNoteJunk(x)) { vmLog('not noted (small talk or a sentence that broke off): ' + x); return false; } return true; });       // 3.8
+      list = list.filter(function (x) { if (V.isNoteJunk(x)) { vmLog('not noted (small talk or a sentence that broke off): ' + x); return false; } if (V.looksAfrikaans(x)) { vmLog('not noted (it is in Afrikaans and was not translated): ' + x); return false; } return true; });       // 3.8, 5.6
       if (!list.length) return;
       var groups = {}, order = [];
       list.forEach(function (x) { var b = V.noteBoxFor(x, id); if (!state.f[b]) b = id; if (b !== id) vmLog('noted in the notes of Client priorities and quotes needed instead (it is about life cover): ' + x); if (!groups[b]) { groups[b] = []; order.push(b); } groups[b].push(x); });
@@ -1882,7 +1883,37 @@
     return true;
   }
   /* Add a row, with the values Claude heard for it (a child: name and date of birth). A row that is still empty is filled before a new one is added. */
+  /* 5.6: an endowment, a retirement annuity (or retirement optimizer), a pension or provident fund and the like are never personal risk cover (a real meeting put a client's endowment and retirement optimizer into the
+     list of Existing personal risk policies, as the notes of two rows). They go to the list they belong to; when that list already holds a row of the same provider (and the same type) nothing is added. */
+  function vmNotRisk(list, values) {
+    if (list !== 'risk' || !values) return null;
+    var t = [values.notes, values.prov].filter(Boolean).join(' '), m, ty = null, to = null;
+    if (/\b(?:life cover|life plan|disability|dread|critical illness|income protect(?:ion|or)|severe illness|funeral|accident)\b/i.test(t)) return null;          // a row that also names a risk benefit ("life cover plus an endowment") stays: the adviser splits it
+    if ((m = /\b(endowment|unit trusts?|tax[- ]?free|living annuity|offshore|share portfolio)\b/i.exec(t))) {
+      to = 'inv'; ty = /endowment/i.test(m[1]) ? 'Endowment' : /unit trust/i.test(m[1]) ? 'Unit trust' : /tax/i.test(m[1]) ? 'Tax-free savings' : /living/i.test(m[1]) ? 'Living annuity' : /offshore/i.test(m[1]) ? 'Offshore' : 'Share portfolio';
+    } else if ((m = /\b(retirement annuit(?:y|ies)|retirement optimi[sz]er|retirement plan)\b/i.exec(t)) || (m = /\bRAs?\b/.exec(t))) to = 'ret_ra';
+    else if ((m = /\b(provident|pension|preservation) funds?\b/i.exec(t))) { to = 'ret_pp'; ty = /provident/i.test(m[1]) ? 'Provident fund' : /pension/i.test(m[1]) ? 'Pension fund' : null; }
+    if (!to) return null;
+    var v = {}; if (values.prov) v.prov = values.prov; if (values.broker) v.broker = values.broker; if (ty) v.type = ty;
+    if (values.spend) { if (to === 'inv') v.prem = values.spend; else v.contrib = values.spend; }
+    return { list: to, values: v, what: m[0] };
+  }
+  function vmRowLike(list, values) {
+    var word = function (x) { return String(x || '').toLowerCase().replace(/[^a-z ]/g, ' ').trim().split(/\s+/)[0] || ''; }, p = word(values.prov), rows = state.l[list] || [], i;
+    if (!p) return -1;
+    for (i = 0; i < rows.length; i++) if (word(rows[i].d.prov) === p && (!values.type || !rows[i].d.type || rows[i].d.type === values.type)) return i;
+    return -1;
+  }
+  function vmRerouteRisk(values) {
+    var nr = vmNotRisk('risk', values);
+    if (!nr) return false;
+    var at = vmRowLike(nr.list, nr.values);
+    if (at >= 0) vmLog('not added to personal risk: the ' + nr.what + ' is already under ' + vidx.lists[nr.list].title);
+    else { vmLog('not personal risk cover: the ' + nr.what + ' goes under ' + vidx.lists[nr.list].title + ' instead'); vmAddRow(nr.list, nr.values); }
+    return true;
+  }
   function vmAddRow(list, values) {
+    if (vmRerouteRisk(list === 'risk' ? values : null)) return -1;
     var L = vidx.lists[list];
     if (L && !vmVisible(L) && values) { var shown = Object.keys(values).filter(function (k) { return !vmPrivate(list + '.' + k); }).map(function (k) { return values[k]; }).join(', '); if (shown) vmUnplace({ text: L.title + ': ' + shown, why: 'that list is not shown for this client', sec: L.sec }); }
     if (!L || !vmVisible(L)) return -1;
@@ -1935,6 +1966,7 @@
     return m[a.length][b.length];
   }
   function vmApply(id, res) {
+    if (res.kind === 'fill' && typeof res.value === 'string' && res.value.trim().split(/\s+/).length >= 5 && V.looksAfrikaans(res.value)) { vmLog('not written (it is a sentence in Afrikaans; the Fact Find is always in English): ' + res.value); return false; }          // 5.6: a sentence only, never a name or a short answer (an employer called Laerskool Ons Kinders is written as it is)
     var cr = vmCellRef(id);
     if (cr) return vmApplyCell(cr, id, res);
     if (res.kind === 'fill' && res.value != null) res = Object.assign({}, res, { value: vmOwnSpelling(id, res.value) });
@@ -2230,6 +2262,7 @@
       case 'cell':                                                              // Claude: a value for a box of a row that is there
         var rn = state.l[a.list].length, ri = a.row === 'last' ? Math.max(rn - 1, 0) : a.row - 1;
         if (a.row !== 'last' && ri >= rn) { vmLog('left alone: a box of ' + vidx.lists[a.list].title.toLowerCase() + ' row ' + a.row + ', which is not there (a new row is only started when a new one is introduced)'); return null; }       // "No" said twice must not open a Debt 3 with only a "No" in it
+        if (a.list === 'risk' && a.col === 'notes' && state.l.risk[ri] && vmRerouteRisk({ prov: state.l.risk[ri].d.prov, spend: state.l.risk[ri].d.spend, broker: state.l.risk[ri].d.broker, notes: a.value })) return null;          // 5.6
         var said = vmCur ? String(vmCur.shown || vmCur.text || '') : '';
         if (a.list === 'kids' && a.col === 'sname' && state.l.kids[ri] && state.l.kids[ri].d.name && /\b(?:second|middle) names?\b/i.test(said) && !/\b(?:surname|last name|family name)\b/i.test(said)) {          // "his second name is Dorian" is a middle name: it follows the first name, it is not the surname
           var kr = state.l.kids[ri], prevName = kr.d.name, middle = String(a.value == null ? '' : a.value).trim();
@@ -2833,6 +2866,7 @@
      the conversation read again against the form, when the talk leaves a section and when voice is switched off. The check fills only boxes that are empty, as amber "to verify", and never a box that was emptied on purpose. */
   function vmFreshForm() { vm.done = {}; vm.unplacedSeen = {}; vm.noSweep = {}; vm.secAt = {}; vm.sweptAll = cv.all.length; clearTimeout(vm.sweepT); vm.sweepSecs = {}; }
   function vmUnplace(item) {
+    if (item && item.text && V.looksAfrikaans(item.text)) { vmLog('not placed (it is in Afrikaans and was not translated): ' + item.text); return null; }          // 5.6
     var it = store.addUnplaced(state, Object.assign({ sec: cur }, item), vm.unplacedSeen);
     if (!it) return null;
     vmLog('not placed: ' + it.text);

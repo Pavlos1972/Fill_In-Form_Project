@@ -104,6 +104,11 @@ test('small talk and a sentence that broke off are not noted', () => {
   ['All right then, fantastic', 'All right then, fantastic.', 'Okay, perfect', 'Alex, when can you', 'Above and beyond it, I want to know', 'Client asked about the', '- Fantastic', ''].forEach(t => assert.ok(V.isNoteJunk(t), t));
   ['Client unsure of a comfortable monthly premium spend for life cover', 'Paul to email Cameron and CC the client', 'Wants to know the cost.', 'Client will check with his bank'].forEach(t => assert.ok(!V.isNoteJunk(t), t));
 });
+test('5.6: filler words, in English and Afrikaans, are not noted (a real meeting noted "Ja, den" twice and "Let\'s say")', () => {
+  ['Ja, den', 'Ja, den.', "Let's say", 'Let us say', 'Ja, ja', 'Nee, nee', 'Ja-nee', 'Okay, let\'s call it', 'So, ja, dan', '- Ja, den'].forEach(t => assert.ok(V.isNoteJunk(t), t));
+  ['Ja, ek kan die policies stuur', 'Has small savings plan', 'Has overdraft', 'Let\'s say about R10 000 a month', 'Dan het ek ook endowment'].forEach(t => assert.ok(!V.isNoteJunk(t), t));
+  assert.ok(!V.isChatter('Ja'), 'Ja still means yes to the form: only the notes use the filler list');
+});
 test('life cover said in the Will, Medical aid, Gap cover or Short-term notes is filed with the notes of Client priorities', () => {
   const line = 'Client will reply by email when the two life insurance quotes are sent';
   ['n_will', 'n_ma', 'n_gap', 'n_sti'].forEach(b => assert.strictEqual(V.noteBoxFor(line, b), 'n_prio', b));

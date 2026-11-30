@@ -48,6 +48,48 @@ test('Claude is told the points are orders to Sitamah, to name the client with t
   assert.match(AI.ACTIONS_SYSTEM, /do not write one/, 'the line that addresses her is added by the form');
 });
 
+test('the client is never given the role twice, whatever capital Claude used (a real meeting wrote "The client the client Thandi")', async () => {
+  const d = (p, c) => AI.directToSitamah(p, c);
+  assert.strictEqual(d('The client Thandi agreed to look at her covers.', 'Thandi'), 'The client Thandi agreed to look at her covers.', 'a line that already begins with the role (capital T) is left alone');
+  assert.strictEqual(d('the client Thandi agreed to look at her covers.', 'Thandi'), 'The client Thandi agreed to look at her covers.', 'the first letter is made a capital');
+  assert.strictEqual(d('The client the client Thandi wants this sorted.', 'Thandi'), 'The client Thandi wants this sorted.', 'a role Claude doubled itself is made one');
+  assert.strictEqual(d('Thandi wants this sorted.', 'Thandi'), 'The client Thandi wants this sorted.', 'a line that begins with the name begins with a capital after the role is added');
+  assert.strictEqual(d('Ask Thandi and The client Thandi about it', 'Thandi'), 'Ask the client Thandi and The client Thandi about it');
+  assert.strictEqual(d('The will is held with Liberty', 'Will'), 'The will is held with Liberty', 'a name that is also a word is changed only where it is written as the name');
+  assert.strictEqual(d('Will agreed to the quote', 'Will'), 'The client Will agreed to the quote');
+  const f = { client: 'Thandi', areas: [{ number: 1 }] };
+  const by = await AI.focusPoints({ ask: () => Promise.resolve('{"areas": {"1": {"recommend": "Request a quote", "client": "The client Thandi agreed to look at her personal risk covers.", "back": ["The client Thandi will send the schedules"]}}}'), model: 'm', facts: f });
+  assert.strictEqual(by[1].client, 'The client Thandi agreed to look at her personal risk covers.');
+  assert.strictEqual(by[1].back[0], 'The client Thandi will send the schedules');
+});
+
+test('the follow-up appointment the form holds is always in the list, even when Claude\'s own point for it was thrown away (a real meeting lost it)', async () => {
+  const facts = { client: 'Thandi', appointment: 'Wednesday 09/12/2026 at 09:00', letter_of_authority: 'Yes', schedules: [], credit_life: [], quotes: [], referrals: [], undecided: [], instructions: [], notes: [] };
+  const ask = text => () => Promise.resolve(text);
+  // Claude's appointment point holds a time that is not in the facts as Claude was given them: it is dropped as made up
+  let r = await AI.actionPointsFull({ ask: ask('{"points": [{"text": "Send Thandi the LOA to sign.", "from": "loa"}, {"text": "Set up a follow-up appointment with Thandi for Wednesday 09/12/2026 at 09:00 sharp, 10:30 latest.", "from": "appointment"}]}'), model: 'm', facts: Object.assign({}, facts, { appointment: 'Wednesday 09/12/2026 (time to be agreed)' }) });
+  assert.ok(r.dropped.some(d => /appointment/i.test(d.text)), 'the made-up time is still thrown away');
+  assert.strictEqual(r.points[r.points.length - 1], 'Set up a follow-up appointment with the client Thandi for Wednesday 09/12/2026 (time to be agreed).', 'the form\'s own point, from what it holds, is put in its place');
+  // Claude wrote its own appointment point: no second one
+  r = await AI.actionPointsFull({ ask: ask('{"points": [{"text": "Send Thandi the LOA to sign.", "from": "loa"}, {"text": "Set up a follow-up appointment with Thandi for Wednesday 09/12/2026 at 09:00.", "from": "appointment"}]}'), model: 'm', facts });
+  assert.strictEqual(r.points.filter(p => /follow-up appointment/.test(p)).length, 1);
+  // no appointment on the form: nothing is added; no points from Claude: nothing is added (the page keeps its plain list)
+  r = await AI.actionPointsFull({ ask: ask('{"points": [{"text": "Send Thandi the LOA to sign.", "from": "loa"}]}'), model: 'm', facts: Object.assign({}, facts, { appointment: '' }) });
+  assert.deepStrictEqual(r.points, ['Send the client Thandi the LOA to sign.']);
+  r = await AI.actionPointsFull({ ask: ask('not json at all'), model: 'm', facts });
+  assert.deepStrictEqual(r.points, []);
+  // Claude names the appointment under another (grounded) kind: its point is kept and the form adds no second one
+  r = await AI.actionPointsFull({ ask: ask('{"points": [{"text": "Send Thandi the LOA to sign.", "from": "loa"}, {"text": "Book the follow-up appointment with Thandi.", "from": "loa"}]}'), model: 'm', facts });
+  assert.strictEqual(r.points.filter(p => /appointment/i.test(p)).length, 1, JSON.stringify(r.points));
+  // an appointment named in passing is not the booking: the form's own point is still added
+  r = await AI.actionPointsFull({ ask: ask('{"points": [{"text": "Send Thandi the LOA to sign before the appointment.", "from": "loa"}]}'), model: 'm', facts });
+  assert.strictEqual(r.points.length, 2, JSON.stringify(r.points));
+  assert.match(r.points[1], /^Set up a follow-up appointment with the client Thandi for Wednesday 09\/12\/2026 at 09:00\.$/);
+  // a time said as "at 09:00" only (no date yet) reads as a sentence
+  r = await AI.actionPointsFull({ ask: ask('{"points": [{"text": "Send Thandi the LOA to sign.", "from": "loa"}]}'), model: 'm', facts: Object.assign({}, facts, { appointment: 'at 09:00 (date to be agreed)' }) });
+  assert.strictEqual(r.points[1], 'Set up a follow-up appointment with the client Thandi at 09:00 (date to be agreed).');
+});
+
 test('whatever Claude writes is straightened: no point addressed to Sitamah, and the client always with the role', async () => {
   const d = (p, c) => AI.directToSitamah(p, c);
   assert.strictEqual(d('Follow up with Thandi for the schedules: await client response.', 'Thandi'), 'Follow up with the client Thandi for the schedules: await client response.');
