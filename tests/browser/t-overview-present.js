@@ -32,7 +32,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     const d = OV.store.addQuote(s, 'reduced'); d.insurer = 'Discovery'; d.number = '77'; d.premium = 1900; d.lines[1].life.lump = 400000;
     const c = OV.store.addQuote(s, 'comparative'); c.insurer = 'Old Mutual'; c.number = '555'; c.premium = 1700; c.lines.push(OV.store.newLine('household', { life: { lump: 450000, monthly: 4000 } }));
     const sq = OV.store.addQuote(s, 'shortfall'); sq.insurer = 'BrightRock'; sq.number = '300000009'; sq.premium = 2100; if (sq.lines[1]) { sq.lines[1].life.lump = 300000; sq.lines[1].life.monthly = 3000; } else sq.lines.push(OV.store.newLine('household', { life: { lump: 300000, monthly: 3000 } }));
-    const g0 = s.blocks.goals.items[0]; g0.currentValuePm = 31000; g0.futureValuePm = 52000; g0.aci = 10; g0.premium = 1200;
+    const g0 = s.blocks.goals.items[0]; g0.requested = true; g0.currentValuePm = 31000; g0.futureValuePm = 52000; g0.aci = 10; g0.premium = 1200;
     const o0 = s.blocks.other.items[0]; o0.premium = 1479; o0.company = 'Test Medical'; const pr = s.blocks.proposed.items[0]; if (pr) { pr.boostPct = 4; pr.netInvested = 4800; pr.aci = 10; }
     A.redraw();
   }, JSON.stringify(FFJ));
@@ -77,41 +77,41 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(await p.evaluate(() => document.querySelector('.pwelcome').textContent) === 'Test, here’s what we’ll cover today', '1. the welcome line uses the first name');
   const cardTxt = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => ({ head: c.querySelector('.cth').textContent, chip: (e => e ? e.textContent : '')(c.querySelector('.pyr')), text: c.querySelector('.cs').textContent, tag: c.tagName, cls: c.className })));
   const secs = await p.evaluate(() => [...document.querySelectorAll('#pSlide .psec')].map(e => e.querySelector('.pst').textContent + ':' + e.querySelectorAll('.pcard').length).join('|'));
-  ok(cardTxt.length === 12 && cardTxt.map(c => c.head).join('|') === 'Current personal risk policies|Your last needs analysis|Group benefits|Investments|Retirement planning|Shortfall|Reduced quote|New business quote|Goal analysis|Medical aid|Will|Short-term insurance', '2.4 / 1. twelve cards, each with a heading: ' + cardTxt.map(c => c.head).join(' | '));
-  ok(secs === 'Where you are now:5|This review: what we quoted:4|Also in place:3', '2.4 / 1. three sections with their headings (no servicing quote here, so "This review: what we quoted"): ' + secs);
+  /* Studio 3.0 (spec 10, Paul's answer j): the front page tells the true story in plain sentences, no figures; every card sits under the heading of its menu group and opens its tab */
+  ok(cardTxt.length === 13 && cardTxt.map(c => c.head).join('|') === 'Your risk policy|Group benefits|Investments|Retirement funds|Needs & shortfall|New policy: shortfall quote|New policy: reduced quote|New policy: comparative quote|Investments & goals|Goal analysis|Medical aid|Will|Short-term insurance', '3.0 / 1. the front page cards, in the menu\'s order: ' + cardTxt.map(c => c.head).join(' | '));
+  ok(secs === 'Where you are now:5|This review:5|Also in place:3', '3.0 / 1. three sections with their headings: ' + secs);
   ok(cardTxt.every(c => c.text.length > 10 && !/not discussed/i.test(c.text)), '2.4 / 1. each card has a sentence, and none says "not discussed"');
+  ok(cardTxt.every(c => !/R\s?\d/.test(c.text)) && !/R\s?\d/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '3.0 / j. no figures on the front page');
   const byHead = h => cardTxt.filter(c => c.head === h)[0].text, chipOf = h => cardTxt.filter(c => c.head === h)[0].chip;
-  ok(byHead('Current personal risk policies') === 'Two policies with Other Insurer and Our Insurer, R2,100 a month.' && byHead('Your last needs analysis') === 'No 2027 FNA on file - the latest FNA is from 2026 (19/11/2026).' && chipOf('Your last needs analysis') === '2026' && byHead('Reduced quote') === 'You accepted this more affordable cover. The insurer is now assessing your application.', '2.4 / 1. the cards say what is in the overview, with the year: ' + byHead('Current personal risk policies') + ' / ' + byHead('Your last needs analysis') + ' [' + chipOf('Your last needs analysis') + ']');
-  ok(cardTxt.filter(c => /bright/.test(c.cls)).map(c => c.head).join('|') === 'Current personal risk policies|Your last needs analysis|Shortfall|Reduced quote|New business quote' && cardTxt.filter(c => /bright/.test(c.cls)).every(c => c.tag === 'BUTTON') && cardTxt.filter(c => /soft/.test(c.cls)).every(c => c.tag === 'DIV'), '2.4 / 1. the cards that have a page behind them are bright buttons; the others are soft grey and not clickable');
-  const lift = await p.evaluate(() => { const b = document.querySelector('.pcard.bright'), s = document.querySelector('.pcard.soft'); return { bCursor: getComputedStyle(b).cursor, sCursor: getComputedStyle(s).cursor, sBg: getComputedStyle(s).backgroundColor, bBg: getComputedStyle(b).backgroundColor, radius: getComputedStyle(b).borderRadius }; });
-  ok(lift.bCursor === 'pointer' && lift.sCursor === 'default' && lift.bBg === 'rgb(255, 255, 255)' && lift.sBg === 'rgb(243, 245, 247)' && lift.radius === '16px', '1. bright cards are white with a pointer, statement cards soft grey with none, both rounded 16px: ' + JSON.stringify(lift));
+  ok(/two policies with Other Insurer and Our Insurer/.test(byHead('Your risk policy')) && byHead('Needs & shortfall') === 'Your last needs analysis is from 2026; none was done in 2027.' && chipOf('Needs & shortfall') === '2026' && byHead('New policy: reduced quote') === 'You accepted this more affordable cover. The insurer is now assessing your application.', '3.0 / 1. the cards say what is in the overview, with the year: ' + byHead('Your risk policy') + ' / ' + byHead('Needs & shortfall') + ' [' + chipOf('Needs & shortfall') + ']');
+  const tabIds = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.dataset.tab)), cardTabs = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.getAttribute('data-tab')));
+  ok(cardTxt.every(c => /bright/.test(c.cls) && c.tag === 'BUTTON') && cardTabs.every(t => t && tabIds.indexOf(t) > 0), '3.0 / 1. every card is a bright button that opens a tab of the row (each area on the front page has its tab; a card with no tab would be a soft grey div): ' + cardTabs.join(','));
+  const lift = await p.evaluate(() => { const b = document.querySelector('.pcard.bright'); return { bCursor: getComputedStyle(b).cursor, bBg: getComputedStyle(b).backgroundColor, radius: getComputedStyle(b).borderRadius }; });
+  ok(lift.bCursor === 'pointer' && lift.bBg === 'rgb(255, 255, 255)' && lift.radius === '16px', '1. bright cards are white with a pointer, rounded 16px: ' + JSON.stringify(lift));
   await p.hover('.pcard.bright'); await p.waitForTimeout(350);
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('.pcard.bright')).transform !== 'none'), '1. a bright card lifts on hover');
-  await p.waitForTimeout(1000); await p.hover('.pcard.soft'); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(document.querySelector('.pcard.soft')).transform)), '1. a statement card does not');
   const delays = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => parseFloat(getComputedStyle(c).animationDelay)));
   ok(delays.every((d, i) => i === 0 || d > delays[i - 1]) && /card-in/.test(await p.evaluate(() => getComputedStyle(document.querySelector('.pcard')).animationName)), '1. the cards fade in one after another: ' + delays.map(d => d.toFixed(2)).join(' '));
-  await p.click('.pcard.soft'); ok(await tab() === 'map', '1. a click on a statement card does nothing');
   ok(await p.evaluate(() => !document.querySelector('#pres').querySelector('#pBtnVoice, #pVoiceText, #pBtnKp, #pKpIn, #pChoose, input') && !/Voice|Highlight|microphone|Listening/i.test(document.querySelector('#pres').innerText)), '1. no voice button, no listening line, no Key points button, no file chooser, no word Highlight');
   await p.waitForTimeout(1200); await p.screenshot({ path: out + '/present-overview.png' });
-  await p.click('.pcard.bright[data-tab=lastfna]'); await p.waitForTimeout(80); ok(await tab() === 'lastfna', '1. a click on a bright card opens its page (round 2.9: the Background FNA is Your last needs analysis)');
+  await p.click('.pcard.bright[data-tab=needs]'); await p.waitForTimeout(80); ok(await tab() === 'needs', '1. a click on a bright card opens its page (Studio 3.0: the last FNA is on Needs & shortfall)');
   await p.evaluate(() => OV.present.go('map'));
 
   /* ---- 2. the tabs, one page for each ---- */
   const tabs = await texts('#pTabs .ptab');
-  ok(tabs.join() === 'Overview,Current personal risk policies,Your last needs analysis,Group benefits,Investments,Shortfall,FNA quote,Reduced quotes,Proposed investments,Goal analysis,Instalment Protector,Medical aid, will & short-term', '2. eleven pill tabs (round 2.4: the Instalment Protector slide has a tab because the sample holds one) under three headings (round 2.0: no servicing quote, so no servicing heading): ' + tabs.join(' | '));
-  ok(await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptgh')].map(e => e.textContent).join('|')) === 'Where you are now|New business quotes|Investments & goals|Good to know|Also in place', '2. the headings over the tabs: only those with something under them (and the small one over the Instalment Protector tab)');
+  ok(tabs.join() === 'Front page,Your risk policy,Group benefits,Investments,Retirement funds,Needs & shortfall,New policies,Investments & goals,Also in place', '2. Studio 3.0: the tabs are real buttons in the menu\'s order, a tab with nothing left off (no servicing quote, no business; the Instalment Protector tab is gone: its note stays under the quote tables): ' + tabs.join(' | '));
+  ok(await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptgh')].map(e => e.textContent.trim()).filter(Boolean).join('|')) === 'Where you are now|This review', '2. the headings over the tabs: the menu\'s groups that have something under them (Also in place has no heading of its own)');
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('#pTabs .ptab')).borderRadius !== '0px' && !document.querySelector('#pTabs .ptab:disabled, #pTabs .ptab.off') && getComputedStyle(document.querySelector('#pTabs')).borderRadius === '16px' && getComputedStyle(document.querySelector('.pbar')).borderRadius === '16px'), '2. the tabs are rounded pills in a rounded bar under a rounded top bar, and none is greyed here (every page has something to show)');
-  const TITLE = { policies: 'Current personal risk policies', fna: 'Your last needs analysis', group: 'Group benefits & personal investments', shortfall: 'Shortfall (needs calculation)', shortfallQuote: 'Shortfall quote', reduced: 'Reduced quotes', comparative: 'Comparative quotes', investments: 'Current investments', proposed: 'Proposed investments', goals: 'Goal analysis reports', other: 'Medical aid, will & short-term' };
-  const TABOF = { policies: 'policies', fna: 'lastfna', group: 'group', shortfall: 'shortfall', shortfallQuote: 'fna', reduced: 'reduced', comparative: 'reduced', investments: 'investments', proposed: 'proposed', goals: 'goals', other: 'other' };
+  const TITLE = { policies: 'Personal risk policies', fna: 'Needs & shortfall', group: 'Group benefits', shortfall: 'Needs & shortfall', shortfallQuote: 'Shortfall quote', reduced: 'Reduced quotes', comparative: 'Comparative quotes', investments: 'Investments', proposed: 'Proposed investments', goals: 'Goal analysis reports', other: 'Medical aid, will & short-term' };
+  const TABOF = { policies: 'policies', fna: 'needs', group: 'group', shortfall: 'needs', shortfallQuote: 'newq', reduced: 'newq', comparative: 'newq', investments: 'investments', proposed: 'invgoals', goals: 'invgoals', other: 'other', needs: 'needs' };          // Studio 3.0: the last FNA and the shortfall are on Needs & shortfall; the new business quotes share New policies
   for (const id of IDS) {
     await p.evaluate(i => OV.present.go(i), id); await p.waitForTimeout(30);
     const t = await p.evaluate(() => document.querySelector('#pSlide h2.ptitle').textContent), on = await p.evaluate(() => document.querySelector('#pTabs .ptab.on').getAttribute('data-tab'));
     ok(on === TABOF[id] && t === TITLE[id], '2. ' + id + ' shows "' + t + '" under the tab ' + on + ', no number in the title');
   }
-  for (const tb of ['reduced']) {          // round 2.9: the sample's FNA is Background (Your last needs analysis), so the FNA tab holds only the shortfall quote
+  for (const tb of ['newq']) {          // round 2.9: the sample's FNA is Background (Your last needs analysis), so the FNA tab holds only the shortfall quote
     await p.click('#pTabs .ptab[data-tab=' + tb + ']');
-    const chips = await texts('#pSlide .pchips.blk .pchip'); ok(chips.length === 2, '2. the ' + tb + ' tab holds two pages, a small button for each: ' + chips.join(' | '));
+    const chips = await texts('#pSlide .pchips.blk .pchip'); ok(chips.length === 3, '2. the ' + tb + ' tab holds three pages (shortfall, reduced, comparative), a small button for each: ' + chips.join(' | '));
     await p.click('#pSlide .pchips.blk .pchip:not(.on)'); const other = await tab(); ok(TABOF[other] === tb && other !== tb, '2. the other button opens the other page of the tab (' + other + ')');
   }
   const underline = await p.evaluate(() => getComputedStyle(document.querySelector('#pTabs .ptab.on')).boxShadow + '|' + getComputedStyle(document.querySelector('#pTabs .ptab.on')).backgroundColor);
@@ -137,6 +137,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await p.setViewportSize({ width: 1600, height: 900 }); await p.waitForTimeout(120);
 
   /* ---- 4. a quote: like the PDF ---- */
+  /* Studio 3.0: the sample's FNA (19/11/2026) under a 2027 overview is the last FNA, on Needs & shortfall. Sections 4 to 7 test a quote of THIS review, so the overview is dated in 2026 (the review year is the overview date's, Paul 13:16); section 8 puts 2027 back. */
+  await p.evaluate(() => { OV.present.close(); OV.app.state.header.overviewDate = '05/12/2026'; OV.app.redraw(); }); await p.click('#btnPresent'); await p.waitForTimeout(300);
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('fna'); }); await p.waitForTimeout(60);
   ok(await p.evaluate(() => [...document.querySelectorAll('.psub')].map(x => x.textContent).join('|')) === 'The quote|Your change moment pay-out|Compared with what you have now', '4. a quote has three small tabs');
   const fna = await view();
@@ -282,6 +284,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(await p.evaluate(() => document.querySelectorAll('#pres input, #pres select, #pres textarea, #pres [contenteditable]').length === 0), '7. nothing in the Presentation can be typed into, and there is no file chooser');
 
   /* ---- 8. keys, closing, the red lines of no group benefits, and a tab with nothing to show is greyed ---- */
+  await p.evaluate(() => { OV.present.close(); OV.app.state.header.overviewDate = '05/01/2027'; OV.app.redraw(); }); await p.click('#btnPresent'); await p.waitForTimeout(300);          // back to 2027: the FNA is the last FNA again
   await p.evaluate(() => OV.present.go('map')); await p.keyboard.press('ArrowRight'); ok(await tab() === 'policies', '8. the right arrow goes to the next page');
   await p.keyboard.press('ArrowLeft'); ok(await tab() === 'map', '8. the left arrow goes back');
   await p.keyboard.press('Escape'); await p.waitForTimeout(80);

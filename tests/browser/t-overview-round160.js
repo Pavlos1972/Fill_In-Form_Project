@@ -89,7 +89,8 @@ srv.listen(0, async () => {
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist .pkh');
   const L = await p.evaluate(() => {
     const d = document.querySelector('dialog.fdlg[open]'), out = { heads: [], rows: [] };
-    [...d.querySelectorAll('.flist > *')].forEach(e => { if (e.classList.contains('pkh')) { out.cur = e.querySelector('b').textContent; out.heads.push(out.cur); } else if (e.tagName === 'LABEL') out.rows.push({ g: out.cur || '', t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked }); });
+    [...d.querySelectorAll('.flist > *')].forEach(e => { if (e.classList.contains('pkh')) { out.cur = e.querySelector('b').textContent; out.heads.push(out.cur); } else if (e.tagName === 'LABEL') out.rows.push({ g: out.cur || '', t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked });
+      else if (e.matches('details.pknotused')) e.querySelectorAll('label').forEach(l => out.rows.push({ g: out.cur || '', t: l.textContent.replace(/\s+/g, ' ').trim(), on: l.querySelector('input').checked, notUsed: true })); });          // Studio 3.0 (spec 14, Paul's answer i): an earlier year's document is listed in the folded "Not used (earlier years)" list
     return out;
   });
   const oth = L.rows.filter(r => r.g === 'Other documents'), grp = n => L.rows.filter(r => r.g.indexOf(n) === 0), find = (rows, re) => rows.filter(r => re.test(r.t));

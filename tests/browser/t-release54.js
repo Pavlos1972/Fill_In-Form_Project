@@ -20,9 +20,10 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await ov.goto('file://' + dir + '/overview.html'); await ov.waitForTimeout(400); await ov.evaluate(() => OV.app.openAll());          // the page starts folded (See more); this test is about what is inside
   ok(!(await ov.$('#buildBanner')), '1. no "Mixed versions" bar');
   ok(await ov.evaluate(() => document.title) === 'Client Overview Studio' && /Version (0\.9|1\.[0123456789]|2\.[0123456789]|3\.0)/.test(await ov.evaluate(() => document.querySelector('#verLine').textContent)), '1. the page says it is the Client Overview Studio, version 0.9');
-  const nav = await ov.evaluate(() => [...document.querySelectorAll('#nav button:not(.entry):not([data-block^="review:"]):not(#navhist button)')].filter(x => !x.closest('#navhist')).map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok(nav.length === 17 && nav[0] === 'Client details' && nav[1] === 'Current personal risk policies' && nav[5] === 'Shortfall (needs calculation)' && nav.includes('Straight increase') && nav.includes('FNA quote') && nav.includes('Reduced quotes') && nav[16] === 'Goal analysis reports', '1. the menu: Client details and the sixteen blocks in order, under four headings (round 2.0): ' + nav.join(' | '));
-  ok(await ov.evaluate(() => document.querySelectorAll('.dot[data-dot]').length === 16 && document.querySelectorAll('#legend .dot').length === 5 && [...document.querySelectorAll('#nav .sep.grp')].map(e => e.textContent).join('|') === 'Where you are now|This review|Investments & goals'), '1. a dot beside each of the sixteen blocks, the rulebook\'s three headings (Studio 2.6), and five in the legend under the menu (grey, amber, green, red, dashed)');
+  /* Studio 3.0 (spec section 2): Client details, then the menu pages (no quote-kind sub-lists), under the spec's headings; Business only for a business owner */
+  const nav = await ov.evaluate(() => [...document.querySelectorAll('#nav > button')].map(x => (x.querySelector('.lbl') || x).textContent.replace(/\s+/g, ' ').trim()));
+  ok(nav.join('|') === 'Client details|Personal risk policies|Group benefits|Investments|Retirement funds|Medical aid, will & short-term|Needs & shortfall|Servicing quotes|New policy quotes|Investments & goals', '1. the menu: Client details and the pages of spec section 2, in order (Studio 3.0): ' + nav.join(' | '));
+  ok(await ov.evaluate(() => document.querySelectorAll('#nav [data-edot]').length === 9 && !document.querySelector('#legend .dot, #nav .legend') && [...document.querySelectorAll('#nav .sep.grp')].map(e => e.textContent).join('|') === 'Where the client is now|This review'), '1. a dot beside each of the nine pages, the spec\'s headings, and no legend (Studio 3.0)');
   await ov.screenshot({ path: out + '/release54-client.png' });
 
   /* ---- 2. from the Fact Find ---- */
@@ -62,8 +63,9 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await p.evaluate(() => { OV.app.go('fna'); OV.store.addQuote(OV.app.state, 'fna'); OV.app.redraw(); OV.app.openAll(); }); await p.waitForTimeout(150);          // round 2.0: a quote is added whole, from its document; the test starts one in the page's own store
   ok(await p.evaluate(() => OV.app.state.blocks.fna.quotes[0].lines.map(l => l.type).join(',')) === 'household,child,child,debt,debt,debt,death,dread', '3. a new FNA starts with the household, each child, each debt, death-related needs and dread');
   ok(/Pending client decision/.test(await p.evaluate(() => document.querySelector('.statusbadge').textContent)), '3. a new quote is "Pending client decision"');
-  ok(await p.evaluate(() => [...document.querySelectorAll('tr.ln')].filter(r => /N\/A/.test(r.textContent)).length) === 4, '3. death-related needs and dread show N/A in the cells that do not apply, and so do the two child care lines (their waiting period is always N/A)');
-  const set = async (path, v) => { const s = '[data-p="' + path + '"]'; await p.fill(s, v); await p.press(s, 'Tab'); };
+  ok(await p.evaluate(() => [...document.querySelectorAll('tr.ln')].filter(r => /N\/A/.test(r.textContent)).length) === 8, '3. every need line shows N/A in the cells that are not part of its need (Studio 3.0, spec 4.1: household, child, debt, death-related, dread)');
+  /* Studio 3.0: an empty cell that is not part of its need is N/A, not a box (lines come from the document only), so such a figure is put in through the page's own store, as a document would */
+  const set = async (path, v) => { const s = '[data-p="' + path + '"]'; if (await p.$(s)) { await p.fill(s, v); await p.press(s, 'Tab'); } else await p.evaluate(([pa, va]) => { OV.store.setPath(OV.app.state, pa, va, 'money'); OV.app.redraw(); OV.app.openAll(); }, [path, v]); };
   const q0 = 'blocks.fna.quotes.0.';
   await set(q0 + 'number', '100000001'); await set(q0 + 'aci', '10'); await set(q0 + 'premium', '2900');
   const money = { 1: [[500000, 5000], [450000, 5000], 0], 2: [[550000, 5000], [480000, 5000], 0], 3: [[1200000, 12000], [1200000, 12000], 12000], 4: [[200000, 4000], [200000, 4000], 4000], 5: [[50000, 1500], [50000, 1500], 1500] };
@@ -74,7 +76,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/Total lump sum R3,900,000 R500,000 R3,280,000/.test(tot), '3. total lump sum is worked out by the page: ' + tot.slice(0, 80));
   ok(/Total income protected R40,000\s?p\.m\. N\/A R40,000\s?p\.m\. R40,000\s?p\.m\./.test(tot), '3. total income protected: R40,000 p.m. in each income-linked pillar, N/A for severe illness: ' + tot.slice(60, 160));
   ok(/Monthly premium.*R2,900/.test(tot), '3. the monthly premium is the bottom row');
-  ok(await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent) === 'BrightRock FNA CP 100000001 · Non-smoker rates', '3. the title follows the CP number: ' + await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent));
+  ok(await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent) === 'BrightRock FNA 100000001 · R2,900.00 p.m.', '3. the title follows the CP number (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.; no date typed here): ' + await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent));
   ok(await p.evaluate(() => /debt/i.test(document.body.textContent) && [...document.querySelectorAll('[data-aci]')].every(e => e.textContent === '10% fixed')), '3. the ACI shows on every line (a figure alone reads "10% fixed")');
   ok(!(await p.evaluate(() => document.querySelector('#checks').textContent.includes('net income'))), '3. a right FNA: no net-income check');
   await set(q0 + 'lines.1.life.monthly', '4000');
@@ -84,7 +86,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const cmp = await p.evaluate(() => document.querySelector('[data-comp^="cmp"]').innerText.replace(/\s+/g, ' '));
   ok(/What you have now/.test(cmp) && /This quote R3,900,000/.test(cmp) && /Difference \+R3,900,000/.test(cmp), '3. "compared with what you have now": three rows: ' + cmp.slice(0, 160));
   await p.evaluate(() => OV.app.go('shortfall'));
-  ok(/Life cover R3,900,000 none R50,000 R3,850,000/.test(await p.evaluate(() => document.querySelector('[data-comp="sf|"]').innerText.replace(/\s+/g, ' '))), '3. the shortfall is worked out: the personal investment (the retirement annuity) is taken off the life cover only');
+  const sfT = await p.evaluate(() => { const e = document.querySelector('[data-comp="sf|"]') || document.querySelector('#main table.sf') || document.querySelector('#main'); return e.innerText.replace(/\s+/g, ' '); });
+  ok(/Life cover R3,900,000 – – R50,000 R50,000 R3,850,000 Severe illness R500,000 – – – R0 R500,000/.test(sfT), '3. the shortfall is worked out: the retirement annuity (a retirement fund since Studio 3.0) is taken off the life cover only: ' + sfT.slice(0, 200));
   const dots = await p.evaluate(() => ['policies', 'group', 'investments', 'other', 'shortfall', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna'].map(id => document.querySelector('.dot[data-dot="' + id + '"]').className.replace('dot ', '')));
   ok(dots[10] === 'amber' && dots[4] === 'green' && dots[0] === 'grey' && dots.slice(5, 10).every(d => d === 'na'), '3. the dots (round 2.0 order: policies, group, investments, other, shortfall, the five servicing blocks, FNA ...): policies grey, FNA amber, shortfall green, the five servicing blocks dashed (nobody asked for them: round 2.2): ' + dots.join(','));
   await p.screenshot({ path: out + '/release54-shortfall.png', fullPage: true });

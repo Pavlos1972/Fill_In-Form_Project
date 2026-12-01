@@ -17,34 +17,36 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   const addFna = (kind, no, date, prem, life) => p.evaluate(a => { const q = OV.store.addQuote(OV.app.state, a[0]); q.number = a[1]; q.date = a[2]; q.premium = a[3]; q.aci = 10; const h = q.lines.filter(l => l.type === 'household')[0]; if (h) { h.life.lump = a[4]; h.life.monthly = 0; h.st = 'confirmed'; } return q.id; }, [kind, no, date, prem, life]);
   await p.evaluate(t => { OV.app.fillFactFindText(t, 'ff.json'); OV.app.state.header.overviewDate = '05/01/2027'; OV.app.state.header.meetingDate = '20/11/2026'; }, JSON.stringify(FFJ));
   const oldId = await addFna('fna', '100770101', '14/10/2025', 2900, 800000), olderId = await addFna('fna', '100770102', '20/11/2024', 2500, 700000);
-  await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  await p.evaluate(() => { OV.app.redraw(); OV.app.go('now:needs'); OV.app.openAll(); }); await p.waitForTimeout(250);
 
-  /* ---- 1. the latest FNA is from an earlier review: used, labelled; the older one is not shown ---- */
-  const scr = await p.evaluate(() => ({ cards: document.querySelectorAll('#main article.qcard').length, titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: [...document.querySelectorAll('#main .earlierfna')].map(e => e.textContent), hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: (e => e ? e.textContent : '')(document.querySelector('[data-state=fna]')), cls: (e => e ? e.className : '')(document.querySelector('[data-state=fna]')), cnt: (e => e ? e.textContent : '')(document.querySelector('[data-block=fna] .cnt')) }));
-  ok(scr.cards === 1 && /100770101/.test(scr.titles[0]) && !scr.titles.some(t => /100770102/.test(t)), '1. the FNA page shows ONE quote card, the latest by its date (14/10/2025), never the 2024 one: ' + JSON.stringify(scr.titles));
-  ok(scr.earlier.length === 1 && scr.earlier[0] === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)', '1. an amber note on the card says it (Paul 13:16): ' + JSON.stringify(scr.earlier));
-  ok(/One FNA quote is kept/i.test(scr.hidden) && /Replaced by a newer FNA quote/.test(scr.hidden) && /100770102/.test(scr.hidden) && /kept in this file but not shown here, in the PDF or in the Presentation/.test(scr.hidden), '1. one line says an older FNA is kept in the file and not shown, printed or presented: ' + scr.hidden);
-  ok(scr.menu === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)' && /earlier/.test(scr.cls) && scr.cnt === '1', '1. the menu line says the same sentence and the count is 1: ' + JSON.stringify([scr.menu, scr.cnt]));
-  ok(await p.evaluate(() => getComputedStyle(document.querySelector('#main .earlierfna')).backgroundColor) !== 'rgba(0, 0, 0, 0)', '1. the note is drawn as an amber box');
+  /* ---- 1. the latest FNA is from an earlier review: used, labelled; the older one is History (Studio 3.0: the last FNA is on Needs & shortfall, spec 7.6) ---- */
+  const scr = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#main section.needfna')].map(e => e.innerText.replace(/\s+/g, ' ')), earlier: [...document.querySelectorAll('#main .needfna h3[data-earlier]')].map(e => e.textContent), all: document.querySelector('#main').innerText, menu: document.querySelector('[data-esub="now:needs"]').textContent, hist: OV.calc.historyList(OV.app.state).map(x => x.q.number + ': ' + x.why) }));
+  ok(scr.secs.length === 1 && /100770101/.test(scr.secs[0]) && !/100770102/.test(scr.all), '1. Needs & shortfall shows ONE FNA, the latest by its date (14/10/2025), never the 2024 one: ' + JSON.stringify(scr.secs.map(x => x.slice(0, 120))));
+  ok(scr.earlier.length === 1 && scr.earlier[0] === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)', '1. Paul\'s sentence of 13:16 heads it: ' + JSON.stringify(scr.earlier));
+  ok(scr.hist.join('|') === '100770102: Replaced by a newer FNA quote' && !/kept in this file/.test(scr.all), '1. the older FNA is History with its reason, kept in the file and not on the page (Studio 3.0: History is listed only in the Load window): ' + JSON.stringify(scr.hist));
+  ok(scr.menu === '2025 FNA (no 2027 FNA)', '1. the menu\'s grey line says it: ' + scr.menu);
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('#main .needfna h3[data-earlier]')).color === getComputedStyle(document.documentElement).getPropertyValue('--warn').trim() || getComputedStyle(document.querySelector('#main .needfna h3[data-earlier]')).color !== getComputedStyle(document.querySelector('#main h2')).color), '1. the sentence is drawn in the amber warning colour');
   await p.screenshot({ path: out + '/r24-fna-earlier.png', clip: { x: 0, y: 0, width: 1440, height: 520 } });
   /* the shortfall follows the latest FNA */
   ok(await p.evaluate(() => { const s = OV.calc.shortfall(OV.app.state); return s.has && s.quote.number === '100770101'; }), '1. the shortfall is worked out from the latest FNA');
   /* ---- the PDF ---- */
-  let P = await pdfOf('golden-240.pdf'), pg = text(P.file, P.ids.indexOf('fna') + 1);
-  ok(/No 2027 FNA on file - the latest FNA is from\s+2025\s+\(14\/10\/2025\)/.test(pg.replace(/\s+/g, ' ')) && /100770101/.test(pg) && !/100770102/.test(pg), '1. the PDF page says it too and carries only the 2025 quote');
+  let P = await pdfOf('golden-240.pdf'), pg = text(P.file, P.ids.indexOf('needs') + 1);
+  ok(/No 2027 FNA on file - the latest FNA is from\s+2025\s+\(14\/10\/2025\)/.test(pg.replace(/\s+/g, ' ')) && /100770101/.test(pg) && !/100770102/.test(pg), '1. the PDF\'s Needs & shortfall page says it too and carries only the 2025 quote');
   /* ---- the Presentation ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(200);
-  const pv = await p.evaluate(() => ({ note: (e => e ? e.textContent : '')(document.querySelector('#pSlide .pearlier')), chips: document.querySelectorAll('#pSlide .pchip').length, all: document.querySelector('#pSlide').innerText }));
-  ok(pv.note === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)' && pv.chips === 0 && /100770101/.test(pv.all) && !/100770102/.test(pv.all), '1. the Presentation shows the note, one quote and no chip for the older one: ' + JSON.stringify([pv.note, pv.chips]));
+  const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText);
+  ok(/Needs & shortfall/.test(pv) && /Your last needs analysis is from 2025 \(14\/10\/2025\); none was done in 2027\./.test(pv) && !/100770102/.test(pv), '1. the Presentation opens Needs & shortfall with the last FNA\'s line (Studio 3.0 wording) and nothing of the older one');
   await p.screenshot({ path: out + '/r24-present-fna-earlier.png' });
   await p.evaluate(() => OV.present.close());
-  /* ---- a newer FNA takes over: the note goes, the 2025 one is hidden in its turn ---- */
+  /* ---- a newer FNA takes over: the note goes, the 2025 one is History in its turn ---- */
   await addFna('fna', '100770103', '04/01/2027', 3100, 900000);
-  await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
-  const s2 = await p.evaluate(() => ({ titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: document.querySelectorAll('#main .earlierfna').length, hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: document.querySelector('[data-state=fna]').textContent }));
-  ok(s2.titles.length === 1 && /100770103/.test(s2.titles[0]) && !s2.earlier && /2 FNA quotes are kept/.test(s2.hidden) && !/FNA on file/.test(s2.menu), '2. a 2027 FNA takes over: one card, no earlier-review note, the two older ones are kept and named: ' + JSON.stringify(s2));
-  P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('fna') + 1);
-  ok(/100770103/.test(pg) && !/100770101|100770102|FNA on file/.test(pg), '2. the PDF page carries only the 2027 FNA and no note');
+  await p.evaluate(() => { OV.app.redraw(); OV.app.go('now:needs'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  const s2 = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#main section.needfna')].map(e => e.innerText.replace(/\s+/g, ' ')), earlier: [...document.querySelectorAll('#main .needfna h3')].filter(h => /FNA on file/.test(h.textContent)).length, hist: OV.calc.historyList(OV.app.state).map(x => x.q.number).sort().join(','), menu: document.querySelector('[data-esub="now:needs"]').textContent }));
+  ok(s2.secs.length === 1 && /100770103/.test(s2.secs[0]) && !s2.earlier && s2.hist === '100770101,100770102' && !/no 2027/.test(s2.menu), '2. a 2027 FNA takes over: one FNA on Needs & shortfall, no earlier-review sentence, the two older ones are History: ' + JSON.stringify([s2.earlier, s2.hist, s2.menu]));
+  await p.evaluate(() => OV.app.go('review:new')); await p.waitForTimeout(200);
+  ok(/FNA 100770103/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '2. this review\'s FNA is also a quote on New policy quotes');
+  P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('needs') + 1);
+  ok(/100770103/.test(pg) && !/100770101|100770102|FNA on file/.test(pg), '2. the PDF\'s Needs & shortfall page carries only the 2027 FNA and no note');
 
   /* ---- 3. every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need ---- */
   await p.evaluate(() => {
@@ -62,18 +64,18 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   const order = await p.evaluate(() => { const c = document.querySelector('#main .qcard'), pos = el => el ? [...c.querySelectorAll('*')].indexOf(el) : -1; return { lines: pos(c.querySelector('table.qlines')), payout: pos(c.querySelector('table.payout')), cmp: pos(c.querySelector('table.cmp:not(.payout)')), chg: pos(c.querySelector('ul.svchg')), oldTable: !!c.querySelector('table.svt'), cmpRows: [...c.querySelectorAll('table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), sentences: [...c.querySelectorAll('ul.svchg li')].map(l => l.textContent) }; });
   ok(order.lines > 0 && order.lines < order.payout && order.payout < order.cmp && order.cmp < order.chg && !order.oldTable, '3. the servicing quote page, in order: the quote table, the pay-out, compared with what you have now, what changed need by need; no old table: ' + JSON.stringify([order.lines, order.payout, order.cmp, order.chg]));
   ok(order.cmpRows.length === 3 && /What you have now/.test(order.cmpRows[0]) && /R1,400,000/.test(order.cmpRows[0]) && /R1,000/.test(order.cmpRows[0]) && !/R2,400,000/.test(order.cmpRows[0]) && /R1,900,000/.test(order.cmpRows[1]) && /\+R500,000/.test(order.cmpRows[2]) && /\+R450/.test(order.cmpRows[2]), '3. compared with the ONE policy it is on (R1,400,000 now, not the other insurer\'s R1,000,000 too): ' + order.cmpRows.join(' || '));
-  ok(order.sentences.join('|') === 'Household needs: life cover is R500,000 now and R700,000 on the quote (+R200,000)|Debt (Car finance, Test Bank) (new): life cover R300,000', '3. one sentence for each need that changed or is new, the home loan (unchanged) not listed: ' + order.sentences.join(' | '));
+  ok(order.sentences.join('|') === 'Changes household needs: life cover from R500,000 to R700,000.|Adds debt Car finance R300,000.', '3. one sentence for each need that changed or is new (Studio 3.0 wording, spec 9: What changes), the home loan (unchanged) not listed: ' + order.sentences.join(' | '));
   await p.screenshot({ path: out + '/r24-servicing.png', fullPage: true });
   await p.evaluate(() => { OV.app.go('reduced'); OV.app.openAll(); }); await p.waitForTimeout(200);
-  const nb = await p.evaluate(() => [...document.querySelectorAll('#main .qcard table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+  const nb = await p.evaluate(() => [...[...document.querySelectorAll('#main .qcard')].filter(c => /100770041/.test(c.querySelector('h3').textContent))[0].querySelectorAll('table.cmp:not(.payout) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()));
   ok(nb.length === 4 && /What you have now/.test(nb[0]) && /R2,400,000/.test(nb[0]) && /After replacing Other Co 7000123/.test(nb[3]) && /R2,000,000/.test(nb[3]) && /R1,800/.test(nb[3]), '3. a new business quote is compared with ALL the cover, and a fourth row says what is left after replacing the named policy: ' + nb.join(' || '));
-  P = await pdfOf('golden-240c.pdf'); let t1 = text(P.file, P.ids.indexOf('svIncrease') + 1), t2 = text(P.file, P.ids.indexOf('reduced') + 1);
-  ok(/Compared with what you have now/.test(t1) && /What changed, need by need/.test(t1) && /Household needs: life cover is R500,000 now and R700,000 on the quote/.test(t1) && !/now to new/.test(t1) && t1.indexOf('Compared with what you have now') < t1.indexOf('What changed, need by need') && /R1,400,000/.test(t1), '3. the PDF servicing page: the comparison with that one policy, then what changed');
+  P = await pdfOf('golden-240c.pdf'); let t1 = text(P.file, P.ids.indexOf('servicing') + 1), t2 = text(P.file, P.ids.indexOf('newq') + 1);          // Studio 3.0: one Servicing quotes page and one New policy quotes page
+  ok(/Compared with what you have now/.test(t1) && /What changes/.test(t1) && /Changes household needs: life cover from R500,000 to R700,000\./.test(t1.replace(/\s+/g, ' ')) && !/now to new/.test(t1) && t1.indexOf('Compared with what you have now') < t1.indexOf('What changes') && /R1,400,000/.test(t1), '3. the PDF servicing page: the comparison with that one policy, then What changes');
   ok(/After replacing Other Co 7000123/.test(t2) && /R2,000,000/.test(t2), '3. the PDF new business page: the "After replacing" row');
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   await p.evaluate(() => { OV.present.go('svIncrease'); OV.present.applyMoves([{ sub: 'cmpr' }]); }); await p.waitForTimeout(250);
   const ps = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-  ok(/Compared with what you have now|What you have now/.test(ps) && /R1,400,000/.test(ps) && /What changed, need by need/.test(ps) && /Debt \(Car finance, Test Bank\) \(new\): life cover R300,000/.test(ps) && !/now → new/.test(ps), '3. the Presentation servicing page: the comparison with that policy and what changed: ' + ps.slice(0, 160));
+  ok(/Compared with what you have now|What you have now/.test(ps) && /R1,400,000/.test(ps) && /What changes/.test(ps) && /Adds debt Car finance R300,000\./.test(ps) && !/now → new/.test(ps), '3. the Presentation servicing page: the comparison with that policy and What changes: ' + ps.slice(0, 160));
   await p.screenshot({ path: out + '/r24-present-servicing.png' });
   await p.evaluate(() => { OV.present.go('reduced'); OV.present.applyMoves([{ sub: 'cmpr' }]); }); await p.waitForTimeout(250);
   ok(/After replacing Other Co 7000123/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '3. the Presentation new business page: the "After replacing" row');

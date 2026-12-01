@@ -26,18 +26,18 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* investments */
   await p.evaluate(() => OV.app.go('investments')); await p.waitForTimeout(200);
   const inv = await p.evaluate(() => ({ head: [...document.querySelectorAll('#main table.inv thead th')].map(t => t.textContent).join('|'), body: document.querySelector('#main table.inv tbody').innerText }));
-  ok(/^Investment\|Start date\|Values at\|/.test(inv.head) && /02\/02\/2021/.test(inv.body) && /p\.a\. \(IRR to 30\/09\/2026\)/.test(inv.body) && /Policy 500003/.test(inv.body), '2. investments show the Start date, the policy number and the stated rate with its basis');
+  ok(/^Investment\|Policy number\|Start date\|Value\|Value date and source\|/.test(inv.head) && /02\/02\/2021/.test(inv.body) && /p\.a\. \(IRR to 30\/09\/2026\)/.test(inv.body) && /500003/.test(inv.body), '2. investments show the Start date, the policy number (a column of its own since Studio 3.0) and the stated rate with its basis');
   await p.screenshot({ path: out + '/r27-investments.png', clip: { x: 0, y: 0, width: 1440, height: 700 } });
   /* retirement funds: a menu entry of its own */
   const nav = await p.evaluate(() => [...document.querySelectorAll('#nav [data-block]')].map(x => x.dataset.block).join(','));
   ok(/investments,now:retire,other/.test(nav), '3. Retirement funds sits after Investments in the menu: ' + nav.slice(0, 120));
   await p.click('#nav [data-block="now:retire"]'); await p.waitForTimeout(200);
   const ret = await p.evaluate(() => ({ t: (document.querySelector('#main table.ret') || {}).innerText || '', chip: (document.querySelector('#main table.ret .ychip') || {}).textContent }));
-  ok(/Northwind Provident Fund/.test(ret.t) && /01\/07\/2020/.test(ret.t) && ret.chip === '2025' && /R2,000/.test(ret.t), '3. the Retirement funds page lists the fund with its start date, a 2025 chip and its contributions');
+  ok(/Northwind Provident Fund/.test(ret.t) && /01\/07\/2020/.test(ret.t) && ret.chip === '2025' && /R800\s*p\.m\./.test(ret.t) && /R1,200\s*p\.m\./.test(ret.t), '3. the Retirement funds page lists the fund with its start date, a 2025 chip and its contributions (employee and employer in columns of their own since Studio 3.0)');
   await p.screenshot({ path: out + '/r27-retirement.png', clip: { x: 0, y: 0, width: 1440, height: 700 } });
   /* group: the R0 note */
   await p.evaluate(() => OV.app.go('group')); await p.waitForTimeout(200);
-  const gz = await p.evaluate(() => ({ note: (document.querySelector('#main .zeronote') || {}).innerText || '', cell: document.querySelector('#main table.grp').innerText }));
+  const gz = await p.evaluate(() => ({ note: [...document.querySelectorAll('#main .zeronote')].map(e => e.innerText).join(' | '), cell: document.querySelector('#main table.grp').innerText }));
   ok(/group life cover is the latest amount we have \(statement 30\/06\/2024\)\. Astute 15\/10\/2026 lists it with R0\. Ask the employer \/ insurer for a current statement\./.test(gz.note), '4. the group page says the life amount is the latest we have and Astute lists R0');
   ok(/Astute 15\/10\/2026/.test(gz.cell), '4. the income protector figure from the newer report says where it came from');
   await p.screenshot({ path: out + '/r27-group.png', clip: { x: 0, y: 0, width: 1440, height: 800 } });

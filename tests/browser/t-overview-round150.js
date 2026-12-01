@@ -108,7 +108,8 @@ srv.listen(0, async () => {
   const dialog = p => p.evaluate(() => {
     const d = document.querySelector('dialog.fdlg[open]'), out = { heads: [], rows: [], notes: [], chips: {} };
     [...d.querySelectorAll('.flist > *')].forEach(e => { if (e.classList.contains('pkh')) { out.heads.push(e.querySelector('b').textContent); out.chips[e.querySelector('b').textContent] = [...e.querySelectorAll('.pkc')].map(c => c.textContent); out.cur = e.querySelector('b').textContent; }
-      else if (e.tagName === 'LABEL') out.rows.push({ g: out.cur || '', t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked, i: e.querySelector('input').getAttribute('data-i') }); });
+      else if (e.tagName === 'LABEL') out.rows.push({ g: out.cur || '', t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked, i: e.querySelector('input').getAttribute('data-i') });
+      else if (e.matches('details.pknotused')) e.querySelectorAll('label').forEach(l => out.rows.push({ g: out.cur || '', t: l.textContent.replace(/\s+/g, ' ').trim(), on: l.querySelector('input').checked, i: l.querySelector('input').getAttribute('data-i'), notUsed: true })); });          // Studio 3.0 (spec 14, Paul's answer i): an earlier year's document is listed in the folded "Not used (earlier years)" list
     out.notes = [...d.querySelectorAll('.pknotes p')].map(x => x.textContent); out.intro = d.querySelector('p').textContent; return out;
   });
 
