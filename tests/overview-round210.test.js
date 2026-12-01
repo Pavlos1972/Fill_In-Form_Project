@@ -140,7 +140,7 @@ test('the pick list asks signedTwins, groups a quote with no policy folder by it
 });
 
 test('the page is 2.1 (the decimal after 2.0), the layout stays 0.1, no key is added (contract revision p), and the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[123456789]|3\.0)$/.test(schema.pageVersion), 'the page is 2.1 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.0'), 'compared as decimals');
+  assert.ok(/^(2\.[123456789]|3\.[01])$/.test(schema.pageVersion), 'the page is 2.1 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.0'), 'compared as decimals');
   const html = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125[bc]|20261130[a-z]|20261201[a-z])').test(html), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125b|20261130[a-z]|20261201[a-z])/.test(app(f)), f));

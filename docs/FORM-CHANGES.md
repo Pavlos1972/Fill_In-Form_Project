@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.1: 1 December 2026 (Client Overview Studio 3.0 to 3.1; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
+
+- **Overview (contract revision w):** ONE optional key, `printedTotals` on a policy item (as on a quote). Display only otherwise: the 13 faults of the audit of 3.0 (totals rows under every policy table, one count of *to check*, no menu bars or stray lines, trade name and number, *Not on document*, two decimals on premiums and monthly amounts, the ABI list, *POI needed*, nothing cut at 1440 px, the legacy plan in the Will row and *Another broker*, the Presentation's row and note, household IP R0 shown N/A, the schedule's own date).
+- **The quote table's golden** was rewritten for fault 7 only: the premium figures gain their cents (R2,900 to R2,900.00); nothing else in the table changed.
+
 ## Client Overview Studio 3.0 and Fact Find 6.1: 1 December 2026 (Client Overview Studio 2.9 to 3.0; Fact Find 6.0 to 6.1; Risk Application 1.6 and Investment Application 1.5 keep their numbers; NO Fact Find id, list or column added; Overview contract revision v: optional keys and one new block)
 
 - **Fact Find 6.1:** opened from the Studio's **Other forms** link (`?from=studio`) it opens the Studio's client's whole Fact Find file (`FF.handover.sendFull` / `peekFull`, localStorage key `wr-handover-ff`); another client's unsaved draft is asked about and saved first. **Update Fact Find** in the Studio writes only boxes that exist (`ps_risk`, `ret_ra` row value, `inv` row value and premium, the notes boxes `n_cover`, `n_retire`, `n_inv` get a dated line *From Overview dd/mm/yyyy: <item> - ...*); no id added. `schema.js` version 6.1, `build.js` BUILD 6.1.
