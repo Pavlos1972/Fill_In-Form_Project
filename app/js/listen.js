@@ -50,24 +50,41 @@
     return o;
   }
   /* Cuts a stream of sound into spoken lines: a line starts when the sound rises clearly above the room's noise and ends after a pause (0.6 s),
-     or after 14 s so a long speech is still handled. push() takes sound and returns the finished lines; flush() returns what is being said now. */
+     or after 14 s so a long speech is still handled. push() takes sound and returns the finished lines; flush() returns what is being said now.
+     5.8: o.note(kind, info), when given, is told what the segmenter did NOT turn into a line, for the saved log and nothing else (it changes nothing that is cut or sent): 'blip' (sound that rose above the
+     room but was shorter than a word, so it was thrown away: secs, spoken, peak, at) and 'gap' (no line began for at least o.gapMs, 8 s: from, to, peak (the loudest frame, as a level between 0 and 1),
+     need (the level speech has to reach), floor (the room's own level)): that one summary tells a microphone that delivered nothing from speech too quiet to be noticed from a room that grew noisy.
+     end() says the gap that is still open. */
   function segmenter(o) {
     o = o || {};
-    var FR = Math.round(RATE * 0.03), END = Math.round((o.endMs || 600) / 30), MIN = Math.round((o.minMs || 240) / 30), MAX = Math.round((o.maxMs || 14000) / 30), PRE = Math.round((o.preMs || 300) / 30);
+    var FR = Math.round(RATE * 0.03), END = Math.round((o.endMs || 600) / 30), MIN = Math.round((o.minMs || 240) / 30), MAX = Math.round((o.maxMs || 14000) / 30), PRE = Math.round((o.preMs || 300) / 30), GAP = Math.round((o.gapMs || 8000) / 30);
     var rest = new Float32Array(0), pre = [], cur = null, quiet = 0, run = 0, spoken = 0, floor = 0.003, last = 0, now = o.now || Date.now, curSince = 0;
+    var gapSince = 0, idleN = 0, idleMax = 0, calm = 0, curMax = 0;
+    function say(kind, info) { if (o.note) { try { o.note(kind, info); } catch (e) { /* the log must never stop the cutting of speech */ } } }
+    function gapOver(to, peak) { if (idleN >= GAP && gapSince) say('gap', { from: gapSince, to: to, peak: peak, need: Math.max(0.008, floor * 3.5), floor: floor }); idleN = 0; idleMax = 0; calm = 0; gapSince = 0; }
     function line() { return cur && spoken >= MIN ? join(cur.slice(0, Math.min(cur.length, cur.length - quiet + 7))) : null; }   // the speech, with 0.2 s of the pause; a blip shorter than a short word is not a line
     function frame(fr) {
       var r = rms(fr), speech = r > Math.max(0.008, floor * 3.5), done = null;
       last = r;
       if (!cur) {
-        if (speech) run++; else { run = 0; floor = Math.max(0.002, floor * 0.95 + r * 0.05); }
+        if (!gapSince) gapSince = now();
+        idleN++; if (speech) { if (run === 0) calm = idleMax; run++; } else { run = 0; floor = Math.max(0.002, floor * 0.95 + r * 0.05); }
+        if (r > idleMax) idleMax = r;
         pre.push(fr); if (pre.length > PRE + 2) pre.shift();
-        if (run >= 2) { curSince = now() - pre.length * 30; cur = pre.slice(); pre = []; quiet = 0; spoken = run; run = 0; }                  // when this speech began, for putting two speakers' lines in the order they began
+        if (run >= 2) {
+          curSince = now() - pre.length * 30; cur = pre.slice(); pre = []; quiet = 0; spoken = run; curMax = r;                               // when this speech began, for putting two speakers' lines in the order they began
+          idleN -= run; gapOver(curSince, calm); run = 0;
+        }
       } else {
         cur.push(fr);
+        if (r > curMax) curMax = r;
         if (speech) spoken++;
         quiet = speech ? 0 : quiet + 1;
-        if (quiet >= END || cur.length >= MAX) { done = line(); cur = null; quiet = 0; pre = []; }
+        if (quiet >= END || cur.length >= MAX) {
+          done = line();
+          if (!done) say('blip', { secs: cur.length * 0.03, spoken: spoken * 0.03, peak: curMax, at: curSince });
+          cur = null; quiet = 0; pre = [];
+        }
       }
       return done;
     }
@@ -79,8 +96,21 @@
         return out;
       },
       flush: function () { var d = line(); cur = null; quiet = 0; pre = []; return d; },
+      end: function () { if (!cur) gapOver(now(), idleMax); },                           // the listening stopped: the gap that is still open is told
       level: function () { return last; },
       since: function () { return cur ? curSince : 0; }                                  // when the speech being heard now began (0: nobody is speaking)
+    };
+  }
+  /* 5.8: what the saved log says about sound that was heard and not turned into a line, and about each clip. Times are UTC like the log's own lines (a Z on the end). */
+  function stamp(ms) { return new Date(ms).toISOString().slice(11, 19) + 'Z'; }
+  function lvl(x) { return (Math.round((x || 0) * 10000) / 10000).toFixed(4); }
+  function tenths(x) { return (Math.round((x || 0) * 10) / 10).toFixed(1); }
+  function segNote(h, src) {
+    return function (kind, i) {
+      if (!h.event) return;
+      if (kind === 'blip') h.event('sound too short to send', src + ': ' + tenths(i.secs) + ' s of sound rose above the room, only ' + tenths(i.spoken) + ' s of it loud enough to count as speech (a word needs 0.2 s), loudest level ' + lvl(i.peak) + ', at ' + stamp(i.at), false);
+      else h.event('no clip cut', src + ': ' + stamp(i.from) + ' to ' + stamp(i.to) + ' (' + Math.round((i.to - i.from) / 1000) + ' s with no speech cut out): loudest level ' + lvl(i.peak) + ', speech needs ' + lvl(i.need) + ', the room itself ' + lvl(i.floor)
+        + (i.peak < 0.0008 ? ' (nothing came in)' : i.peak >= i.need ? ' (loud, but never for long enough to be speech)' : i.peak > i.floor * 1.6 ? ' (sound above the room, below the level of speech)' : ' (no louder than the room itself)'), false);
     };
   }
   /* When Whisper is given noise it can get stuck repeating itself ("more, get, more, get, ..."): a few words said over and over is not speech. */
@@ -349,7 +379,7 @@
   function label(id) { return (MODELS[id] || MODELS[DEFAULT_MODEL]).label; }
   /* The speech model on this computer. h: { text(line, meta), level(0..1), note(message), error(message), progress(percent), on(info) } */
   function whisperEngine(o, h) {
-    var mic = null, seg = segmenter(), queue = [], busy = false, alive = false, tr = null, noGpu = false, load = o.loader || loadSpeech, peak = 0, watch = null;
+    var mic = null, seg = segmenter({ note: segNote(h, 'microphone') }), queue = [], busy = false, alive = false, tr = null, noGpu = false, load = o.loader || loadSpeech, peak = 0, watch = null;
     function pump() {
       if (busy || !queue.length || !tr) return;
       busy = true;
@@ -359,7 +389,8 @@
         if (!alive) return;
         var raw = out && out.text, text = cleanTranscript(raw);
         if (text) h.text(text, { audio: secs, took: (Date.now() - t0) / 1000, waiting: queue.length, where: cur.where, peak: pk });
-        else if (isLoop(raw) && h.note) h.note('That sounded like noise, not speech, so it was ignored (the loudest sound was ' + Math.round(pk * 100) + '% of full level' + (pk < 0.05 ? ': the microphone is very quiet, so turn its input volume up in Windows, Settings, System, Sound, Input, or move closer' : '') + ').');
+        else if (h.event) h.event(String(raw == null ? '' : raw).trim() ? 'dropped as noise' : 'no text from the speech model', tenths(secs) + ' s of sound, peak ' + lvl(pk) + (String(raw == null ? '' : raw).trim() ? ': ' + String(raw).slice(0, 200) : ''), false);
+        if (!text && isLoop(raw) && h.note) h.note('That sounded like noise, not speech, so it was ignored (the loudest sound was ' + Math.round(pk * 100) + '% of full level' + (pk < 0.05 ? ': the microphone is very quiet, so turn its input volume up in Windows, Settings, System, Sound, Input, or move closer' : '') + ').');
       }, function (err) {
         if (cur.where === 'graphics chip' && !noGpu && alive) {                                  // the graphics chip did not cope: carry on with the processor
           noGpu = true; blockGpu((MODELS[o.model] || MODELS[DEFAULT_MODEL]).kind); queue.unshift(u); h.progress(null);
@@ -385,7 +416,7 @@
           });
         });
       },
-      stop: function () { alive = false; clearTimeout(watch); queue = []; seg = segmenter(); peak = 0; if (mic) mic.close(); mic = null; },
+      stop: function () { alive = false; clearTimeout(watch); queue = []; seg.end(); seg = segmenter({ note: segNote(h, 'microphone') }); peak = 0; if (mic) mic.close(); mic = null; },
       feed: function (x) { if (tr && alive) { seg.push(x).forEach(function (u) { queue.push(u); }); h.level(meter(seg.level())); pump(); } }       // used by the tests
     };
   }
@@ -520,21 +551,26 @@
      said even when one takes longer to come back. The sound leaves this computer for OpenAI (never for Anthropic). h: as for the other engines. */
   function openaiEngine(o, h) {
     var clock = o.now || Date.now, held = [], holdT = null;
-    var mic = null, seg = segmenter({ now: clock }), call = null, callNote = '', segC = segmenter({ now: clock }), callOn = false, peakC = 0, watchC = null, said = [], alive = false, chain = Promise.resolve(), fails = 0, peak = 0, watch = null, last = '', f = o.fetchImpl || (typeof fetch !== 'undefined' ? fetch.bind(typeof window !== 'undefined' ? window : globalThis) : null);
+    var mic = null, seg = segmenter({ now: clock, note: segNote(h, 'microphone') }), call = null, callNote = '', segC = segmenter({ now: clock, note: segNote(h, 'the call') }), callOn = false, peakC = 0, watchC = null, said = [], alive = false, chain = Promise.resolve(), fails = 0, peak = 0, watch = null, last = '', f = o.fetchImpl || (typeof fetch !== 'undefined' ? fetch.bind(typeof window !== 'undefined' ? window : globalThis) : null);
     /* Two speakers talking at once: the line of the one who began first goes first, even when the other, shorter, line is finished first ("Mm-hmm" said over the client's answer is not read before the answer). A finished line waits
        while the other source is in the middle of speech that began before it did (at most holdMs, 5 seconds): then both go, the earlier one first. Nothing waits when only one person talks. */
     function give(u, who, other) {
       var start = clock() - u.length / RATE * 1000, since = callOn && other ? other.since() : 0;
-      if (since && since < start) { held.push({ u: u, who: who, other: other }); clearTimeout(holdT); holdT = setTimeout(function () { release(true); }, o.holdMs || 5000); return; }
-      send(u, who);
+      if (since && since < start) {
+        held.push({ u: u, who: who, other: other, began: start }); clearTimeout(holdT); holdT = setTimeout(function () { release(true); }, o.holdMs || 5000);
+        if (h.event) h.event('clip held', (who === 'client' ? 'the call' : 'the microphone') + ': ' + tenths(u.length / RATE) + ' s began after the other speaker, which is still talking; sent when that speech ends, or after ' + Math.round((o.holdMs || 5000) / 1000) + ' s', false);
+        return;
+      }
+      send(u, who, start);
     }
     function release(force) {
       var keep = [];
-      held.forEach(function (x) { if (force || !x.other.since()) send(x.u, x.who); else keep.push(x); });
+      held.forEach(function (x) { if (force || !x.other.since()) send(x.u, x.who, x.began); else keep.push(x); });
       held = keep; if (!held.length) clearTimeout(holdT);
     }
-    function send(u, who) {
-      var secs = u.length / RATE, t0 = Date.now(), pk = peakOf(u), form = new FormData(), hint = '', req, lastSent = last;
+    function send(u, who, began) {
+      var secs = u.length / RATE, t0 = Date.now(), pk = peakOf(u), form = new FormData(), hint = '', req, lastSent = last, src = who === 'client' ? 'the call' : 'the microphone';
+      if (h.event) h.event('clip sent', src + ': ' + tenths(secs) + ' s of sound, peak ' + lvl(pk) + ', began ' + stamp(began == null ? t0 - secs * 1000 : began), false);
       try { hint = o.prompt ? String(o.prompt(last) || '') : ''; } catch (e) { hint = ''; }
       form.append('file', wavBlob(normalize(u), RATE), 'speech.wav');
       form.append('model', o.openaiModel || 'gpt-4o-transcribe'); form.append('response_format', 'json'); form.append('temperature', '0');
@@ -547,7 +583,7 @@
         });
       }, function () { return { error: 'Could not reach OpenAI. Check the internet connection.' }; });
       chain = chain.then(function () { return req; }).then(function (r) {
-        if (!alive) return;
+        if (!alive) { if (h.event) h.event('answer after stop', src + ': ' + tenths(secs) + ' s of sound began ' + stamp(began == null ? t0 - secs * 1000 : began) + '; the answer came after listening was stopped and was thrown away' + (r.text ? ': ' + String(r.text).slice(0, 200) : ''), false); return; }
         if (r.error) {
           fails++; if (h.event) h.event('line lost', r.error, true);
           if (r.status === 401 || r.status === 403 || r.status === 404 || fails >= 3) h.error(r.error); else if (h.note) h.note(r.error + ' That line was lost.');
@@ -556,7 +592,10 @@
         fails = 0;
         var text = cleanTranscript(r.text), now = Date.now();
         if ((now - t0) / 1000 > 8 && h.event) h.event('slow answer from OpenAI', Math.round((now - t0) / 1000) + ' s for ' + Math.round(secs * 10) / 10 + ' s of sound', false);
-        if (!text) return;
+        if (!text) {                                                                                  // 5.8: a clip that came to nothing leaves a line in the log that says which way
+          if (h.event) h.event(String(r.text || '').trim() ? 'dropped as noise' : 'no text from OpenAI', src + ': ' + tenths(secs) + ' s of sound began ' + stamp(began == null ? t0 - secs * 1000 : began) + ', peak ' + lvl(pk) + ', answered in ' + tenths((now - t0) / 1000) + ' s' + (String(r.text || '').trim() ? '; cleaned away as noise, a loop or a filler word: ' + String(r.text).slice(0, 200) : '; the service gave back an empty answer'), false);
+          return;
+        }
         if (isHintEcho(text, lastSent)) { if (h.event) h.event('hint echoed back', 'the speech service sent back its own hint, not speech: ' + text, false); return; }          // 5.7
         said = said.filter(function (x) { return now - x.t < 10000; });
         if (who === 'me' && said.some(function (x) { return x.who === 'client' && overlap(text, x.text) >= 0.7; })) {      // the microphone heard the loudspeakers: the client's line is already in
@@ -605,12 +644,15 @@
         }).then(function (m) {
           mic = m;
           watch = setTimeout(function () { if (alive && mic && peak < 0.0008 && h.note) h.note('No sound is reaching Chrome from "' + (m.label || 'the microphone') + '". Check that it is not muted and that it is the microphone you are using (Windows: Settings, System, Sound, Input).'); }, 7000);
-          if (h.event) h.event('listening on', 'OpenAI, microphone' + (callOn ? ' and the call' : ''), false);
+          if (h.event) h.event('listening on', 'OpenAI (' + (o.openaiModel || 'gpt-4o-transcribe') + '; no language is sent, so the service decides which one it hears), microphone' + (callOn ? ' and the call' : ''), false);
           h.on({ mic: m.label, where: 'OpenAI', model: o.openaiModel || 'gpt-4o-transcribe', call: callOn ? (call && call.label || 'the call') : '' });
           if (callNote && h.note) h.note(callNote);                                                // after the status line, which would otherwise replace it
         });
       },
-      stop: function () { if (alive && h.event) h.event('listening stopped', 'by the page or by you', false); alive = false; clearTimeout(watch); clearTimeout(watchC); clearTimeout(holdT); held = []; seg = segmenter({ now: clock }); segC = segmenter({ now: clock }); peak = peakC = 0; said = []; callOn = false; if (mic) mic.close(); mic = null; if (call) call.close(); call = null; },
+      stop: function () {
+        if (alive && h.event) { seg.end(); segC.end(); if (held.length) h.event('clips thrown away', held.length + ' clip(s) were still waiting for the other speaker when listening was stopped', false); h.event('listening stopped', 'by the page or by you', false); }
+        alive = false; clearTimeout(watch); clearTimeout(watchC); clearTimeout(holdT); held = []; seg = segmenter({ now: clock, note: segNote(h, 'microphone') }); segC = segmenter({ now: clock, note: segNote(h, 'the call') }); peak = peakC = 0; said = []; callOn = false; if (mic) mic.close(); mic = null; if (call) call.close(); call = null;
+      },
       feed: function (x) { if (alive) { seg.push(x).forEach(function (u) { give(u, callOn ? 'me' : undefined, segC); }); release(false); h.level(meter(seg.level())); } }       // used by the tests
     };
   }
@@ -621,7 +663,7 @@
     function set(s, d) { st = s; if (o.state) o.state(s, d || {}); }
     function fail(msg) { if (eng) eng.stop(); eng = null; set('error', { message: msg }); }
     var h = {
-      text: function (t, meta) { if (t && st === 'on') o.text(t, meta || {}); },
+      text: function (t, meta) { if (t && st === 'on') o.text(t, meta || {}); else if (t && o.event) o.event('line dropped', 'listening was ' + st + ' when it arrived: ' + t, false); },
       interim: function (t) { if (o.interim && st === 'on') o.interim(t); },
       level: function (v) { if (o.level) o.level(v); },
       callLevel: function (v) { if (o.callLevel) o.callLevel(v); },

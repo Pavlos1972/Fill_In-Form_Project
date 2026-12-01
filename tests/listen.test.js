@@ -479,8 +479,9 @@ test('OpenAI transcription: starting, a lost line and stopping are written to th
   r.talk([noise(0.5), speech(1.5), noise(1.2)]);
   await new Promise(x => setTimeout(x, 50));
   r.lsn.stop();
-  assert.deepStrictEqual(events.map(e => e[0]), ['listening on', 'line lost', 'listening stopped']);
-  assert.strictEqual(events[1][2], true, 'a lost line is not shown');
+  assert.deepStrictEqual(events.map(e => e[0]), ['listening on', 'clip sent', 'line lost', 'listening stopped']);      // 5.8: the clip sent is in the log too
+  assert.strictEqual(events[2][2], true, 'a lost line is not shown');
+  assert.strictEqual(events[1][2], false, 'the clip sent is for the saved log only');
 });
 
 test('OpenAI transcription: each answered line reports the seconds of sound it sent and the model, and a failed line does not', async () => {

@@ -1347,7 +1347,7 @@
       app: { version: schema.version, released: schema.released },
       meeting: meeting.snapshot(),
       not_placed_open: (state.unplaced || []).map(function (u) { return { text: hide(u.text), why: u.why, section: u.sec }; }),
-      settings: { claude_model: set.voiceModel, fill_at_once: vmQuickOn(), claude_sees_numbers: vmShareOn(), speech: speechPrefs() }
+      settings: { claude_model: set.voiceModel, fill_at_once: vmQuickOn(), claude_sees_numbers: vmShareOn(), speech: speechSettings(set) }
     };
   }
   function convoLog() {
@@ -3123,7 +3123,8 @@
   }
   function vmHear(text, who, meta) {
     text = String(text == null ? '' : text).trim();
-    if (!vm.on || !text) return Promise.resolve();
+    if (!text) return Promise.resolve();
+    if (!vm.on) { vmEngineLog('line not read', 'voice was off when it arrived: ' + text, false); return Promise.resolve(); }          // 5.8: it used to be dropped without a word
     if (vm.paused) return vmKeepLine(text, who, meta, 'paused: not read');
     if (vmOwnNameOnly(text)) return vmKeepLine(text, who, meta, 'ignored: only the adviser\'s own name, which the speech service repeats when it hears no clear words');
     var shown = text, run = vmEmailRun(text, who) || vmNumberRun(text);
@@ -3175,6 +3176,16 @@
   }
   /* ---------- listening: the microphone as the source of the words (js/listen.js) ---------- */
   var SPEECH_KEY = 'wr-fact-find-speech-2', lsn = null, lsnState = 'off';
+  /* 5.8: what the saved log says about the speech side. `model` has always been the preference for the speech models that run on this computer and means nothing while the engine is openai (a test log said moonshine-base
+     beside lines that all came from OpenAI): `openai_model` is the transcription model in Settings when the log is saved (the model a session really used is in its 'listening on' line), and `language` says what the
+     engine was told. */
+  function speechSettings(set) {
+    var p = speechPrefs();
+    if (p.engine === 'openai') { p.openai_model = set.openaiModel; p.language = 'none sent: the speech service decides which language it hears'; p.model_in_use = 'openai: ' + set.openaiModel; }
+    else if (p.engine === 'chrome') { p.language = 'en-ZA'; p.model_in_use = "Chrome's own speech recognition"; }
+    else p.model_in_use = 'on this computer: ' + p.model;
+    return p;
+  }
   function speechPrefs() {
     var p = { engine: 'whisper', model: FF.listen ? FF.listen.DEFAULT_MODEL : 'moonshine-tiny', call: false };
     try { var sv = JSON.parse(localStorage.getItem(SPEECH_KEY) || '{}'); if (sv.engine) p.engine = sv.engine; if (sv.model) p.model = sv.model; p.call = sv.call === true; } catch (e) { /* the defaults */ }
