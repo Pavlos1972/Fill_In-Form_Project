@@ -81,6 +81,13 @@ srv.listen(0, async () => {
   ok(await badge('fna') === 'Accepted at standard rates', '2. the badge follows: "' + await badge('fna') + '"');
   for (const [uw, label, cls] of [['declinedHealth', 'Declined (health)', 'medical'], ['declinedOther', 'Declined (other)', 'declined'], ['pending', 'Accepted · Pending underwriting', 'underwriting']]) {
     await p.selectOption(Q('fna', 0, 'uw'), uw); await p.waitForTimeout(200);
+    if (uw !== 'pending') {          // Studio 2.5 (the Overview framework rulebook): a declined quote goes to History: its card leaves the page, a message says where it went and offers it back
+      const gone = await p.evaluate(() => ({ card: !!document.querySelector('#main [data-statusfor="blocks.fna.quotes.0"]'), toast: document.querySelector('#toast').textContent, st: OV.app.state.blocks.fna.quotes[0].uw }));
+      ok(!gone.card && /went to History \(not shown\): Declined by the insurer/.test(gone.toast) && /Back to this review/.test(gone.toast) && gone.st === uw, '2. ' + label + ': the quote goes to History (no card) and the message offers it back: "' + gone.toast.slice(0, 90) + '"');
+      await p.click('#toast [data-toastlink="0"]'); await p.waitForTimeout(200);
+      await p.selectOption(Q('fna', 0, 'status'), 'accepted'); await p.waitForTimeout(200);
+      continue;
+    }
     const o = await p.evaluate(() => ({ b: document.querySelector('#main [data-statusfor="blocks.fna.quotes.0"]'), terms: !!document.querySelector('#main .uwblock') }));
     const bc = await p.$eval('#main [data-statusfor="blocks.fna.quotes.0"]', e => ({ t: e.textContent.trim(), c: e.className }));
     ok(bc.t === label && new RegExp('s-' + cls + '\\b').test(bc.c) && !o.terms, '2. ' + label + ': badge "' + bc.t + '" (' + bc.c + '), no terms block');
@@ -129,7 +136,7 @@ srv.listen(0, async () => {
   ok(!(await p.$('#main .acceptbox.bad')) && (await p.$('#main .acceptbox input[data-second]:checked')) && (await p.evaluate(() => OV.app.state.blocks.reduced.quotes[0].second === true)), '4. ticking "Second policy alongside the first" removes the red warning and keeps the box');
   ok(!(await p.evaluate(() => (document.querySelector('#checks') || {}).textContent || '').then(t => /Another quote is also accepted/.test(t))), '4. and the Checks panel no longer lists it');
   await p.selectOption(Q('reduced', 0, 'status'), 'notaccepted'); await p.waitForTimeout(250);
-  ok(!(await p.$('#main .acceptbox')) || true, '4. (not accepted)'); await p.selectOption(Q('reduced', 0, 'status'), 'pending');
+  ok(!(await p.$(Q('reduced', 0, 'status'))), '4. not accepted: the quote goes to History (Studio 2.5)'); await p.click('#toast [data-toastlink="0"]'); await p.waitForTimeout(250);
 
   /* ---- 5. replacements ---- */
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(300);

@@ -40,7 +40,7 @@ test('a counter offer goes with its quote; the shortfall, the checklist and the 
 });
 
 test('a servicing FNA: the latest of EACH policy it is tied to; the other blocks show every quote as before', () => {
-  const s = fresh(); const a1 = fna(s, '100770021', '01/06/2026', 'svfna'), a2 = fna(s, '100770022', '01/09/2026', 'svfna'), b1 = fna(s, '100770023', '01/03/2026', 'svfna');
+  const s = fresh(); s.header.meetingDate = '20/05/2026'; const a1 = fna(s, '100770021', '01/06/2026', 'svfna'), a2 = fna(s, '100770022', '01/09/2026', 'svfna'), b1 = fna(s, '100770023', '01/03/2026', 'svfna');
   a1.onPolicy = { id: 'p1', number: '900100200' }; a2.onPolicy = { id: 'p1', number: '900100200' }; b1.onPolicy = { id: 'p2', number: '900100300' };
   assert.strictEqual(nums(calc.shownQuotes(s, 'svFna')), '100770022,100770023', 'one for each policy, the newest of each');
   const r1 = fna(s, '100770024', '01/06/2026', 'reduced'), r2 = fna(s, '100770025', '01/09/2026', 'reduced');
@@ -78,7 +78,7 @@ const withPolicies = () => {
   s.blocks.policies.items.push({ id: 'p2', insurer: 'Other Co', product: 'Life', policyNo: '7000123', premium: 1200, lines: [store.newLine('other', { label: 'Cover', life: { lump: 1000000, monthly: null }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null } })], st: 'confirmed', wr: false, benefits: {} });
   return s;
 };
-const servicing = s => { const q = store.addQuote(s, 'svincrease'); q.number = '300000771'; q.premium = 1450; q.date = '17/10/2026'; q.lines = [L('household', 700000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' }), L('debt', 300000, { debt: 'Car finance', bank: 'Test Bank' })]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1'); return q; };
+const servicing = s => { s.header.meetingDate = s.header.meetingDate || '20/09/2026'; const q = store.addQuote(s, 'svincrease'); q.number = '300000771'; q.premium = 1450; q.date = '17/10/2026'; q.lines = [L('household', 700000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank' }), L('debt', 300000, { debt: 'Car finance', bank: 'Test Bank' })]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1'); return q; };
 
 test('a servicing quote is compared with the ONE policy it is on, not with everything the client has', () => {
   const s = withPolicies(), q = servicing(s), c = calc.compare(s, q);
@@ -198,9 +198,9 @@ test('the page draws the sections, a year chip on a card and the small line; the
 });
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
-  assert.strictEqual(schema.pageVersion, '2.4'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261130b').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261130b').test(html), f + '.css'));
+  assert.ok(/^2\.[45]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d)').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d)').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');

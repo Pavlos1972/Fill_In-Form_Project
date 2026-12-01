@@ -112,18 +112,73 @@
      counter offers: by its date; two dated ones on the same date, or any pair where one has no date (nothing can be compared), the one ADDED LAST; for a servicing FNA the newest of EACH policy it is tied to. The older ones stay in the file (nothing is deleted) but are not
      shown, not printed and not counted: this ONE function is what `quotes`, and so the screen, the PDF, the Presentation, the shortfall, the checks, the counts and the checklist, all go through. */
   function quoteKey(q) { var d = schema.parseDMY(q && q.date); return d ? d.y * 10000 + d.m * 100 + d.d : 0; }
+  /* ---------- roles (Studio 2.5, the Overview framework rulebook approved by Paul on 1 December, sections 1 to 3) ----------
+     Every quote has ONE role: current (it became a policy), pending (accepted, not in force yet), proposal (this review, not decided), background (the latest FNA when there is none this review) or history (superseded, declined, not
+     taken up, or from an earlier review). History is never shown, printed, presented or counted: it is listed, folded, under "History (not shown)". The role is worked out, never stored. This is the ONE place: `shownQuotes` keeps the rest. */
+  function rawCounters(state, root) { return rawAll(state).filter(function (x) { return x !== root && parentOf(state, x) === root; }); }
+  function rawLive(state, root) { var c = rawCounters(state, root); return c.length ? c[c.length - 1] : root; }
+  function isFnaKind(q) { return !!q && (q.kind === 'fna' || q.kind === 'svfna'); }
+  function overviewKey(state) { var h = state && state.header, d = schema.parseDMY(h && h.overviewDate) || schema.parseDMY(h && h.meetingDate); return d ? d.y * 10000 + d.m * 100 + d.d : 0; }
+  /* The year THIS review started: the earliest of the meeting, the Fact Find's Date completed and the overview date (a review whose Fact Find was in November and whose overview is dated in January started in November: its quotes of that
+     autumn are this review's, not an earlier one's; the lesson of 30 November). A quote is from an earlier review only when it is older than that year. */
+  function startYear(state) {
+    var h = state && state.header, f = state && state.factFind && state.factFind.facts && state.factFind.facts.header, ys = [h && h.meetingDate, f && f.date, h && h.overviewDate].map(function (x) { var d = schema.parseDMY(x); return d ? d.y : 0; }).filter(Boolean);
+    return ys.length ? Math.min.apply(null, ys) : +schema.reviewYear(state);
+  }
+  /* The year of a figure that is not from this review (a group statement of an earlier year gets a small year chip, rulebook section 3): its year, else null. */
+  function olderYear(state, date) { var d = schema.parseDMY(date); return d && d.y < startYear(state) ? d.y : null; }
+  function thisYearFna(state) {
+    var yr = startYear(state);
+    return ['fna', 'svFna'].some(function (b) { return rawQuotes(state, b).some(function (q) { var d = schema.parseDMY(q.date); return !parentOf(state, q) && !dead(q) && d && d.y === yr; }); });
+  }
+  /* Why a main quote is history, or null when it is not (counter offers follow the quote they belong to). */
+  function historyWhy(state, q) {
+    if (!q || q.removed) return null;
+    if (q.status === 'notaccepted') return 'The client did not take it up';
+    if (declined(q)) return 'Declined by the insurer';
+    var live = rawLive(state, q);
+    if (live !== q && dead(live)) return 'The client turned down the counter offer';
+    var d = schema.parseDMY(q.date), yr = startYear(state);
+    if (!d || d.y >= yr) return null;                                                                     // a quote with no date cannot be told apart from this review's: it stays
+    if (accepted(q) && issued(live) && !isServicing(q)) return null;                                     // it became a policy: it is current (block 1), whatever its year
+    if (accepted(q)) { var s = schema.parseDMY(live.startDate), sk = s ? s.y * 10000 + s.m * 100 + s.d : 0, ok = overviewKey(state); if (sk && (!ok || sk >= ok)) return null; }   // accepted and not in force yet: pending
+    if (isFnaKind(q)) return thisYearFna(state) ? 'An older FNA: there is a ' + yr + ' FNA' : null;      // the latest FNA of an earlier review stays as Background while there is none this review
+    return 'From ' + d.y + ', an earlier review';
+  }
   function shownQuotes(state, id) {
-    var all = rawQuotes(state, id);
-    if (id !== 'fna' && id !== 'svFna') return all;
-    var mains = all.filter(function (q) { return !parentOf(state, q); });
-    if (mains.length < 2) return all;
-    var best = {};
-    mains.forEach(function (q) { var g = id === 'svFna' ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
-    var keep = Object.keys(best).map(function (g) { return best[g]; });
+    var all = rawQuotes(state, id), mains = all.filter(function (q) { return !parentOf(state, q) && !historyWhy(state, q); });
+    var newestOnly = id === 'fna' || id === 'svFna' || !!(schema.blocksById[id] && schema.blocksById[id].servicing);
+    var keep = mains;
+    if (newestOnly && mains.length > 1) {                                                                 // the latest FNA; for a servicing quote, the newest of each kind on each policy (a newer quote of the same kind on the same policy replaces the older one)
+      var best = {};
+      mains.forEach(function (q) { var sv = !!(schema.blocksById[id] && schema.blocksById[id].servicing), g = sv ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
+      keep = Object.keys(best).map(function (g) { return best[g]; });
+    }
     return all.filter(function (q) { return keep.indexOf(parentOf(state, q) || q) >= 0; });
   }
-  /* The quotes kept in the file but not shown (the older FNAs): all of them, and only the main ones. */
+  /* The quotes kept in the file but not shown: all of them, and only the main ones. */
   function supersededQuotes(state, id) { var sh = shownQuotes(state, id); return rawQuotes(state, id).filter(function (q) { return sh.indexOf(q) < 0; }); }
+  /* The role of a quote and, for history, the reason (one line). */
+  function quoteRole(state, q) {
+    if (!q || q.removed) return { role: 'history', why: 'Removed' };
+    var root = parentOf(state, q) || q, b = schema.blockOfQuote[root.kind], why = historyWhy(state, root);
+    if (why) return { role: 'history', why: why };
+    if (b && shownQuotes(state, b).indexOf(root) < 0) return { role: 'history', why: 'Replaced by a newer ' + ((schema.blocksById[b] && schema.blocksById[b].one) || 'quote') };
+    var live = rawLive(state, root);
+    if (accepted(root) && !dead(live)) return { role: issued(live) && !isServicing(root) ? 'current' : 'pending', why: '' };
+    if (isFnaKind(root) && earlierOf(state, root)) return { role: 'background', why: '' };
+    return { role: 'proposal', why: '' };
+  }
+  /* Everything the page keeps but does not show (the "History (not shown)" list), newest first: { q, block, why, path }. */
+  function historyList(state) {
+    var out = [];
+    schema.QUOTE_KINDS.forEach(function (k) {
+      var b = schema.blockOfQuote[k], list = (state && state.blocks && state.blocks[b] && state.blocks[b].quotes) || [];
+      if (out.some(function (o) { return o.block === b; })) return;
+      list.forEach(function (q, i) { if (q.removed || parentOf(state, q)) return; var r = quoteRole(state, q); if (r.role === 'history') out.push({ q: q, block: b, why: r.why, path: 'blocks.' + b + '.quotes.' + i }); });
+    });
+    return out.sort(function (a, b) { return quoteKey(b.q) - quoteKey(a.q); });
+  }
   function hiddenQuotes(state, id) { return supersededQuotes(state, id).filter(function (q) { return !parentOf(state, q); }); }
   /* Every FNA the client has that the page shows, of EITHER kind (the new business FNA and the servicing FNA), main quotes only: "on file" is a claim about the client, not about one block. */
   function fnaAll(state) { return shownQuotes(state, 'fna').concat(shownQuotes(state, 'svFna')).filter(function (q) { return !parentOf(state, q); }); }
@@ -141,7 +196,7 @@
   }
   function earlierFna(state, id) { var r = null; shownQuotes(state, id).forEach(function (q) { if (!r && !parentOf(state, q)) r = earlierOf(state, q); }); return r; }
   /* The counter offers of a quote, oldest first (the order of the block's list); the last one is the live one. */
-  function counterOffers(state, root) { return !root ? [] : allQuotes(state).filter(function (x) { return x !== root && parentOf(state, x) === root; }); }
+  function counterOffers(state, root) { return !root ? [] : rawCounters(state, root); }          // Studio 2.5: from every quote, so a quote in History keeps its counter offers and its words
   function liveCounter(state, root) { var c = counterOffers(state, root); return c.length ? c[c.length - 1] : null; }
   function effectiveQuote(state, root) { return liveCounter(state, root) || root; }                            // the quote that will become the policy: the newest counter offer, else the quote itself
   function counterDead(state, root) { var c = liveCounter(state, root); return !!c && dead(c); }               // the client did not accept the counter offer: nothing comes of the quote
@@ -590,7 +645,7 @@
   var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
-  return { rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

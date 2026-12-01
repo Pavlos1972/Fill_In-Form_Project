@@ -15,7 +15,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   const text = (file, n) => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', file, '-']).toString();
   const pdfOf = async name => { const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/' + name; fs.writeFileSync(file, Buffer.from(bytes)); const ids = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids); return { file, ids }; };
   const addFna = (kind, no, date, prem, life) => p.evaluate(a => { const q = OV.store.addQuote(OV.app.state, a[0]); q.number = a[1]; q.date = a[2]; q.premium = a[3]; q.aci = 10; const h = q.lines.filter(l => l.type === 'household')[0]; if (h) { h.life.lump = a[4]; h.life.monthly = 0; h.st = 'confirmed'; } return q.id; }, [kind, no, date, prem, life]);
-  await p.evaluate(t => { OV.app.fillFactFindText(t, 'ff.json'); OV.app.state.header.overviewDate = '05/01/2027'; }, JSON.stringify(FFJ));
+  await p.evaluate(t => { OV.app.fillFactFindText(t, 'ff.json'); OV.app.state.header.overviewDate = '05/01/2027'; OV.app.state.header.meetingDate = '20/11/2026'; }, JSON.stringify(FFJ));
   const oldId = await addFna('fna', '100770101', '14/10/2025', 2900, 800000), olderId = await addFna('fna', '100770102', '20/11/2024', 2500, 700000);
   await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
 
@@ -23,7 +23,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   const scr = await p.evaluate(() => ({ cards: document.querySelectorAll('#main article.qcard').length, titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: [...document.querySelectorAll('#main .earlierfna')].map(e => e.textContent), hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: (e => e ? e.textContent : '')(document.querySelector('[data-state=fna]')), cls: (e => e ? e.className : '')(document.querySelector('[data-state=fna]')), cnt: (e => e ? e.textContent : '')(document.querySelector('[data-block=fna] .cnt')) }));
   ok(scr.cards === 1 && /100770101/.test(scr.titles[0]) && !scr.titles.some(t => /100770102/.test(t)), '1. the FNA page shows ONE quote card, the latest by its date (14/10/2025), never the 2024 one: ' + JSON.stringify(scr.titles));
   ok(scr.earlier.length === 1 && scr.earlier[0] === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)', '1. an amber note on the card says it (Paul 13:16): ' + JSON.stringify(scr.earlier));
-  ok(/older FNA quote/i.test(scr.hidden) && /100770102/.test(scr.hidden) && /kept in this file but not shown here, in the PDF or in the Presentation/.test(scr.hidden), '1. one line says an older FNA is kept in the file and not shown, printed or presented: ' + scr.hidden);
+  ok(/One FNA quote is kept/i.test(scr.hidden) && /Replaced by a newer FNA quote/.test(scr.hidden) && /100770102/.test(scr.hidden) && /kept in this file but not shown here, in the PDF or in the Presentation/.test(scr.hidden), '1. one line says an older FNA is kept in the file and not shown, printed or presented: ' + scr.hidden);
   ok(scr.menu === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)' && /earlier/.test(scr.cls) && scr.cnt === '1', '1. the menu line says the same sentence and the count is 1: ' + JSON.stringify([scr.menu, scr.cnt]));
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('#main .earlierfna')).backgroundColor) !== 'rgba(0, 0, 0, 0)', '1. the note is drawn as an amber box');
   await p.screenshot({ path: out + '/r24-fna-earlier.png', clip: { x: 0, y: 0, width: 1440, height: 520 } });
@@ -42,7 +42,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   await addFna('fna', '100770103', '04/01/2027', 3100, 900000);
   await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
   const s2 = await p.evaluate(() => ({ titles: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent), earlier: document.querySelectorAll('#main .earlierfna').length, hidden: (e => e ? e.textContent : '')(document.querySelector('#main .hiddenfna')), menu: document.querySelector('[data-state=fna]').textContent }));
-  ok(s2.titles.length === 1 && /100770103/.test(s2.titles[0]) && !s2.earlier && /2 older FNA quotes/.test(s2.hidden) && !/FNA on file/.test(s2.menu), '2. a 2027 FNA takes over: one card, no earlier-review note, the two older ones are kept and named: ' + JSON.stringify(s2));
+  ok(s2.titles.length === 1 && /100770103/.test(s2.titles[0]) && !s2.earlier && /2 FNA quotes are kept/.test(s2.hidden) && !/FNA on file/.test(s2.menu), '2. a 2027 FNA takes over: one card, no earlier-review note, the two older ones are kept and named: ' + JSON.stringify(s2));
   P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('fna') + 1);
   ok(/100770103/.test(pg) && !/100770101|100770102|FNA on file/.test(pg), '2. the PDF page carries only the 2027 FNA and no note');
 
