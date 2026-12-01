@@ -286,6 +286,10 @@
   /* Round 2.9: Retirement funds (rulebook section 5): Fund / Start date / Value / Date (year in brackets when older) / Contributions / Rate of return, with a total. */
   /* Round 2.9: the Business (rulebook section 9), from the Fact Find: the business, its partners, its policies and this review's business quotes (what is still needed is for the adviser: not printed). */
   /* ---------- Studio 3.0: every quote in the nine parts of spec section 8 (the amber notes and checks are never printed) ---------- */
+  /* the Instalment Protector note is part of the quote table (golden): every page that prints a quote's lines prints it */
+  function ipNote(doc, y, q) {
+    return calc.activeLines(q).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; }) ? note(doc, y, 'Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.') : y;
+  }
   function quoteBlock(doc, y, state, q) {
     y = quoteHeader(doc, y, q, state);
     var er = calc.earlierOf(state, q); if (er) y = note(doc, y, er.text, AMBERTXT);
@@ -294,7 +298,7 @@
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : '', calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;
-    if (calc.activeLines(q).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; })) y = note(doc, y, 'Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.');
+    y = ipNote(doc, y, q);
     if (q.counterOf) y = counterHead(doc, y + 2, state, q);
     y = cmpTable(doc, y + 2, q);
     if (!(q.counterOf && !calc.activeLines(q).length)) y = compareTable(doc, y + 3, state, q);
@@ -386,7 +390,7 @@
     setText(doc, fs.last ? AMBERTXT : DEEP, FS.sub + 1, true);
     doc.text(t(fs.last ? 'No ' + ry + ' FNA on file - the latest FNA is from ' + (d ? d.y : 'an earlier year') + (q.date ? ' (' + q.date + ')' : '') : (d ? d.y : ry) + ' FNA' + (q.date ? ' (' + q.date + ')' : '')), M, y + 5); y += 8;
     y = note(doc, y, [calc.tradeName(q.insurer), 'FNA', q.number].filter(Boolean).join(' ') + (calc.isNum(q.premium) ? '   |   ' + calc.fmtPrem(q.premium) + ' p.m.' : ''), INK);
-    y = linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 4;
+    y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;
     setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); y += 8;
     var rows = [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector (R p.m.)']].map(function (r) {
       var k = r[0], life = k === 'life', v = function (n) { return k === 'ip' ? PM(n) : A(n); };
@@ -415,7 +419,7 @@
     return y;
   }
   function businessPage(doc, state, b) {
-    var bz = calc.business(state), y = pageTitle(doc, pn(state, b) + '. ' + (bz.name || 'Business'));
+    var bz = calc.business(state), y = pageTitle(doc, pn(state, b) + '. Business cover' + (bz.name ? ' - ' + bz.name : ''));   /* the menu's name first */
     var facts = [['Type of ownership', bz.structure], ['What it does', bz.does], ['Your shareholding', bz.share ? (/%/.test(bz.share) ? bz.share : bz.share + '%') : ''], ['Business loans / surety signed', bz.loans]].filter(function (x) { return x[1]; });
     if (facts.length) y = table(doc, y, { head: [['The business', '']], colw: [80, 193], align: ['left', 'left'], body: facts.map(function (x) { return [{ content: t(x[0]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(x[1]), styles: { halign: 'left' } }]; }) }) + 4;
     if (bz.partners.length) y = table(doc, y, { head: [['Partners and shareholders', 'Shareholding']], colw: [193, 80], align: ['left'], body: bz.partners.map(function (p) { return [{ content: t(p.name), styles: { halign: 'left' } }, right(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '-')]; }) }) + 4;
