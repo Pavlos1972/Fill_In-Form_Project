@@ -290,6 +290,14 @@
       other: { ma: { value: f('ma'), provider: f('ma_prov'), plan: f('ma_plan'), broker: f('ma_broker') }, gap: { value: f('gap'), provider: f('gap_prov'), broker: f('gap_broker') },
         will: { value: f('will'), where: f('will_where') === 'Other' ? f('will_where_other') : f('will_where'), up: f('will_up'), broker: f('will_broker'), date: f('will_date') },
         shortterm: { value: f('sti'), broker: f('sti_broker'), personal: money(f('sti_personal')) } },
+      business: (function () {          // round 2.8 (rulebook section 9): the business, from the Fact Find's Occupation page and its Business Assurance priority (no ID or cell number of a partner is copied)
+        var q = function (type, req, o) { return Object.assign({ type: type, req: f(req) }, o); };
+        return { owner: f('bizowner'), name: f('biz_name'), structure: f('biz_struct') === 'Other' ? f('biz_struct_other') : f('biz_struct'), does: f('biz_does'), hasPartners: f('biz_partners'), share: f('biz_pct'), loans: f('biz_loans'), assurance: f('biz_assur'),
+          partners: rows('shares').filter(function (d) { return str(d.name); }).map(function (d) { return { name: str(d.name), pct: str(d.pct) }; }),
+          policies: rows('bizpol').filter(any).map(function (d) { return { type: str(d.type), insurer: str(d.prov), cover: money(d.cover), premium: money(d.prem), paid: str(d.paid), broker: str(d.broker), notes: str(d.notes) }; }),
+          quotes: [q('Buy & sell', 'bs_req', { insurer: f('bs_ins'), amount: money(f('bs_value')), basis: f('bs_basis') }), q('Contingent liability', 'cl_req', { lender: f('cl_lender'), amount: money(f('cl_bal')), life: f('cl_life') }), q('Keyman', 'km_req', { keyman: f('km_name'), role: f('km_role'), amount: money(f('km_amt')), basis: f('km_basis') })].filter(function (x) { return !!x.req; }),
+          priority: f('pr_biz') };
+      })(),
       otherDetail: { ma: { note: f('n_ma') }, gap: { note: f('n_gap') }, will: { note: f('n_will'), ref: f('ref_will') }, shortterm: { note: f('n_sti'), car: f('sti_car'), house: f('sti_house'), struct: f('sti_struct'), biz: f('sti_biz'), bizSpend: money(f('sti_biz_spend')), ref: f('ref_sti') } }          // round 2: what the Fact Find's notes and answers say about each cover of block 11
     };
   }
@@ -305,7 +313,7 @@
   }
   /* How many items of the Fact Find differ between two readings of it. */
   function diffFacts(a, b) {
-    ['asked', 'answers', 'otherDetail'].forEach(function (k) {                                                   // a key an older reading did not have is not a change in the Fact Find
+    ['asked', 'answers', 'otherDetail', 'business'].forEach(function (k) {                                                   // a key an older reading did not have is not a change in the Fact Find
       var oldHad = a && a[k] !== undefined, newHad = b && b[k] !== undefined;
       if (oldHad !== newHad) { a = Object.assign({}, a); b = Object.assign({}, b); delete a[k]; delete b[k]; }
     });

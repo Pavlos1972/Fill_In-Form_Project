@@ -1,0 +1,66 @@
+'use strict';
+/* Client Overview Studio 2.8 (the Overview framework rulebook, step 4: section 9, the Business section; and the Funeral line of the approved boards), with the rulebook's INVENTED client Daniel Marsh. */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const schema = require('../app/js/ov-schema.js');
+const calc = require('../app/js/ov-calc.js');
+const store = require('../app/js/ov-store.js');
+const docs = require('../app/js/ov-docs.js');
+
+const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
+const marsh = () => { const s = store.blank(); s.header.fname = 'Daniel'; s.header.sname = 'Marsh'; s.header.meetingDate = '20/11/2026'; s.header.overviewDate = '25/11/2026'; return s; };
+/* a Fact Find, as the page reads it: f boxes and l lists */
+const ff = (f, l) => { const F = {}; Object.keys(f).forEach(k => { F[k] = { v: f[k], st: 'confirmed' }; }); const L = {}; Object.keys(l || {}).forEach(k => { L[k] = l[k].map(d => ({ d, st: 'confirmed' })); }); return { app: 'wr-fact-find', schema: '5.9', f: F, l: L }; };
+const facts = j => store.factsFrom(j);
+
+test('the business is read from the Fact Find: name, ownership, shareholding, partners (no ID or cell number), policies and the quotes asked for', () => {
+  const j = ff({ bizowner: 'Yes', biz_name: 'Marsh Agri (Pty) Ltd', biz_struct: 'Private company (Pty) Ltd', biz_pct: '100', biz_partners: 'No', biz_loans: 'Yes', biz_assur: 'Yes', km_req: 'Request a quote', km_name: 'Daniel Marsh', pr_biz: 'Priority' },
+    { bizpol: [{ type: 'Keyman', prov: 'Discovery', cover: '8000000', prem: '950', paid: 'The business' }], shares: [{ name: 'Invented Partner', id: '8001015009087', cell: '0820000000', pct: '40' }] });
+  const b = facts(j).business;
+  assert.strictEqual(b.name, 'Marsh Agri (Pty) Ltd'); assert.strictEqual(b.structure, 'Private company (Pty) Ltd'); assert.strictEqual(b.share, '100');
+  assert.deepStrictEqual(b.partners, [{ name: 'Invented Partner', pct: '40' }], 'no ID or cell number is copied');
+  assert.deepStrictEqual([b.policies[0].type, b.policies[0].insurer, b.policies[0].cover], ['Keyman', 'Discovery', 8000000]);
+  assert.deepStrictEqual(b.quotes.map(q => q.type + ':' + q.req), ['Keyman:Request a quote']);
+});
+
+test('the Business section shows only for a business owner or business cover, and every quote asked for says what is still needed', () => {
+  const s = marsh();
+  assert.strictEqual(calc.business(s).shown, false, 'no Fact Find: nothing');
+  s.factFind = { facts: { business: { owner: 'No', assurance: 'No', policies: [], quotes: [], partners: [] } } };
+  assert.strictEqual(calc.business(s).shown, false, 'not a business owner, no business cover');
+  s.factFind.facts.business = { owner: 'Yes', name: 'Marsh Agri (Pty) Ltd', assurance: 'Yes', partners: [], policies: [{ type: 'Keyman', insurer: 'Discovery', cover: 8000000 }], quotes: [{ type: 'Keyman', req: 'Request a quote', keyman: 'Daniel Marsh', amount: null, basis: '' }, { type: 'Buy & sell', req: 'Not required' }] };
+  const b = calc.business(s);
+  assert.strictEqual(b.shown, true);
+  assert.deepStrictEqual(b.quotes.map(q => q.type), ['Keyman'], 'a quote not required is not this review\'s');
+  assert.deepStrictEqual(b.quotes[0].still, ['the cover amount', 'the basis of the cover amount']);
+  assert.deepStrictEqual(b.schedules, ['Discovery Keyman'], 'the existing policy\'s schedule is asked for');
+  const t = marsh(); t.factFind = { facts: { business: { owner: 'No', assurance: 'No', policies: [], partners: [], quotes: [{ type: 'Contingent liability', req: 'Request a quote' }] } } };
+  assert.strictEqual(calc.business(t).shown, true, 'a business quote asked for shows the section');
+});
+
+test('the Studio has a Business heading and page, after Investments & goals; Back and Next reach it', () => {
+  const ui = app('js/ov-ui.js');
+  assert.match(ui, /BIZ = 'biz:main'/); assert.ok(ui.includes('data-group="biz">Business</div>'));
+  assert.match(ui, /\[REVIEW_NEW, 'proposed', 'goals'\]\)\.concat\(calc\.business\(state\)\.shown \? \[BIZ\] : \[\]\)/);
+  assert.match(ui, /This review\\'s business quotes/);
+});
+
+test('a group risk item\'s member funeral cover is a line of its own: amount, the age it ends, its source and a year chip; read from statements and Astute', () => {
+  const s = marsh(); s.blocks.group.items.push({ id: 'g1', kind: 'risk', provider: 'Northwind Ltd scheme', statementDate: '30/06/2024', life: { amount: 5800000 }, removed: false, st: 'verify', src: { kind: 'group' } });
+  const g = s.blocks.group.items[0];
+  assert.strictEqual(calc.funeralLine(s, g), null, 'no funeral cover: no line');
+  docs.applyGroup(s, g, { statementDate: '30/06/2024', funeral: { amount: 20000, endAge: '65' } }, 'statement.pdf');
+  const fl = calc.funeralLine(s, g);
+  assert.strictEqual(fl.text, 'Funeral (member): R20,000 · to age 65 · statement 30/06/2024'); assert.strictEqual(fl.year, 2024);
+  docs.applyAstuteGroup(s, { reportDate: '15/10/2026', policies: [], investments: [], group: [{ provider: 'Northwind Ltd scheme', kind: 'risk', funeral: { amount: 0 } }] }, 'astute.pdf', '15/10/2026');
+  assert.strictEqual(g.funeral.amount, 20000, 'Astute R0 for the funeral cover is "not supplied" too');
+  assert.ok(g.astuteZero.list.includes('funeral'));
+  assert.ok(/calc\.funeralLine\(state, g\)/.test(app('js/ov-ui.js')) && /calc\.funeralLine\(state, g\)/.test(app('js/ov-pdf.js')) && /calc\.funeralLine\(s, g\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print it');
+});
+
+test('the page is 2.8 (the decimal after 2.7), the layout stays 0.1', () => {
+  assert.strictEqual(schema.pageVersion, '2.8'); assert.strictEqual(schema.version, '0.1');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261201g').test(html), f));
+});
