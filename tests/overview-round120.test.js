@@ -244,7 +244,8 @@ test('the screen, the PDF and the Presentation use the one set of functions: ref
   assert.ok(!/refsAt|refsOf/.test(pdf) && /calc\.refsTotal\(q, p\)/.test(pdf) && /function counterHead\(/.test(pdf) && /calc\.counterPremium\(state, q\)/.test(pdf), 'the PDF');
   assert.ok(!/refsAt|cellRefs/.test(pr) && /calc\.refsTotal\(c, pid\)/.test(pr) && /function counterView\(/.test(pr) && /calc\.counterPremium\(state\(\), q\)/.test(pr), 'the Presentation');
   assert.ok(!/ calc\.statusText\(q\)/.test(ui), 'every badge on the screen asks statusText with the state');
-  [pdf, pr].forEach(src => assert.ok(/'Counter offer received'/.test(src), 'the PDF and the Presentation keep the badge short and say "Counter offer received" in the line beside it'));
+  assert.ok(/'Counter offer received'/.test(pdf), 'the PDF says "Counter offer received" in the line beside the badge');
+  assert.ok(/calc\.statusText\(q, state\(\)\)/.test(pr) && /' · Counter offer received'/.test(app('js/ov-calc.js')), 'Studio 3.0: the Presentation\'s badge says the counter offer state through calc.statusText with the state (spec 8 part 9)');
 });
 
 test('no name is defined twice in the scripts of the page (a doubled name silently replaces the first)', () => {

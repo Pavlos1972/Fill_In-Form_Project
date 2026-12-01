@@ -35,7 +35,7 @@ test('a need whose lump sum is 0 has an income portion of 0 (household, child, d
 });
 
 test('a figure the reading did not find says "Not found" in its box (never an empty box); the death-related income portion says it is in the BrightRock email; a debt names the Fact Find\'s instalment', () => {
-  const s = withFF(), q = readFna(s, [{ type: 'household', life: { lump: 800000 }, abi: 5 }, { type: 'debt', debt: 'Home loan', life: { lump: 1000000 }, abi: 0 }, { type: 'death', life: { lump: 500000 }, abi: 3 }, { type: 'dread', abi: 3 }]);
+  const s = withFF(), q = readFna(s, [{ type: 'household', lsd: { lump: 800000 }, abi: 5 }, { type: 'debt', debt: 'Home loan', life: { lump: 1000000 }, abi: 0 }, { type: 'death', life: { lump: 500000 }, abi: 3 }, { type: 'dread', abi: 3 }]);
   const by = t => q.lines.filter(l => l.type === t)[0];
   assert.strictEqual(by('household').lsd.monthly, 'Not found', 'Studio 3.0 (spec 4.1): the household figures are lump sum disability'); assert.strictEqual(by('debt').life.monthly, 'Not found'); assert.strictEqual(by('death').life.monthly, 'Not found'); assert.strictEqual(by('dread').sev.lump, 'Not found', 'the additional expense amount is required');
   const r = check.run(s), fig = id => r.problems.filter(p => p.id === 'figures' && p.line === id)[0];

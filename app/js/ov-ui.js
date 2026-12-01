@@ -899,24 +899,24 @@
   var BIZ = 'biz:main', RETIRE = 'now:retire', NEEDS = 'now:needs', SVQ = 'review:servicing', NBQ = 'review:new', GOALS = 'review:goals', REVIEW_SV = 'review:sv:', NB_IDS = ['fna', 'shortfallQuote', 'reduced', 'comparative'], SV_IDS = schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; });
   var polFilter = null, want = null;
   function polKey(q) { var o = q && q.onPolicy; return o && (o.id || o.number) ? String(o.id || o.number) : 'none'; }
-  function fnaBackground() { var fs = calc.fnaShown(state); return !!fs && fs.last && fs.quote.kind === 'fna'; }
+  function fnaBackground(id) { var fs = calc.fnaShown(state); return !!fs && fs.last && schema.blockOfQuote[fs.quote.kind] === (id || 'fna'); }          // the block whose last FNA of an earlier year is on Needs & shortfall (fna or svFna)
   /* The page an id is drawn on: a page id is itself; a block is drawn on its page (the last FNA of an earlier year on Needs & shortfall). */
   function pageOf(id) {
     if (!id || id === CLIENT) return CLIENT;
     if (id.indexOf(REVIEW_SV) === 0) return SVQ;
     if (id === 'counters' || id === 'review:newpolicies') return NBQ;
-    if (id === 'fna' && fnaBackground()) return NEEDS;
+    if ((id === 'fna' || id === 'svFna') && fnaBackground(id) && !calc.reviewQuotes(state, id).length) return NEEDS;
     var p = schema.pageOfBlock(id); return schema.pagesById[p] ? p : CLIENT;
   }
   function menuPages() { return schema.PAGES.filter(function (p) { return p.id !== BIZ || calc.business(state).shown; }); }
   /* The servicing quotes, one group per current policy (spec 9). */
   function svPolicies() {
     var out = [], byKey = {};
-    SV_IDS.forEach(function (id) { calc.mainQuotes(state, id).forEach(function (q) { var k = polKey(q); if (!byKey[k]) { byKey[k] = { key: k, blocks: [], n: 0, q: q, quotes: [] }; out.push(byKey[k]); } if (byKey[k].blocks.indexOf(id) < 0) byKey[k].blocks.push(id); byKey[k].n++; byKey[k].quotes.push({ q: q, block: id }); }); });
+    SV_IDS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { var k = polKey(q); if (!byKey[k]) { byKey[k] = { key: k, blocks: [], n: 0, q: q, quotes: [] }; out.push(byKey[k]); } if (byKey[k].blocks.indexOf(id) < 0) byKey[k].blocks.push(id); byKey[k].n++; byKey[k].quotes.push({ q: q, block: id }); }); });
     out.forEach(function (e) { var it = calc.servicingPolicy ? calc.servicingPolicy(state, e.q) : null, o = e.q.onPolicy || {}, ins = (it && it.insurer) || o.insurer || '', no = (it && it.policyNo) || o.number || ''; e.label = e.key === 'none' ? 'Servicing quote, no policy chosen' : (calc.nameNo(ins, no) || 'A current policy'); });
     return out;
   }
-  function nbQuotes() { var out = []; NB_IDS.forEach(function (id) { if (id === 'fna' && fnaBackground()) return; calc.mainQuotes(state, id).forEach(function (q) { out.push({ q: q, block: id }); }); }); return out; }
+  function nbQuotes() { var out = []; NB_IDS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { out.push({ q: q, block: id }); }); }); return out; }
   function holdsOther(it) { return ['company', 'product', 'policyNo'].some(function (k) { return String(it[k] == null ? '' : it[k]).trim() !== ''; }) || calc.isNum(it.premium); }
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); };
   /* The one grey line under a menu entry: what is there. */
@@ -939,8 +939,8 @@
     var pr = check.realOnes ? check.realOnes(last.problems) : last.problems, blocks = (schema.pagesById[pid] || { blocks: [] }).blocks;
     var funds = calc.retirementFunds(state).map(function (f) { return calc.norm(calc.nameNo(f.provider, f.policyNo) || f.provider); }), isFund = function (p) { var w = calc.norm(p.where || ''); return funds.some(function (f) { return f && (w.indexOf(f) >= 0 || f.indexOf(w) >= 0); }); };
     return pr.filter(function (p) {
-      if (pid === NEEDS) return p.block === 'shortfall' || (p.block === 'fna' && fnaBackground());
-      if (pid === NBQ && p.block === 'fna' && fnaBackground()) return false;
+      if (pid === NEEDS) return p.block === 'shortfall' || ((p.block === 'fna' || p.block === 'svFna') && fnaBackground(p.block));
+      if ((pid === NBQ || pid === SVQ) && (p.block === 'fna' || p.block === 'svFna') && fnaBackground(p.block)) return false;
       if (pid === RETIRE) return (p.block === 'investments' || p.block === 'group') && isFund(p);
       if ((pid === 'investments' || pid === 'group') && isFund(p)) return false;
       return blocks.indexOf(p.block) >= 0;
@@ -948,7 +948,7 @@
   }
   /* The dot of a menu entry: amber with a count when something is to check; green when what is there is checked; grey when nothing is there yet; dashed when not needed. */
   function pageDot(pid) {
-    var blocks = (schema.pagesById[pid] || { blocks: [] }).blocks.slice(); if (pid === NEEDS && fnaBackground()) blocks.push('fna'); if (pid === NBQ && fnaBackground()) blocks = blocks.filter(function (b) { return b !== 'fna'; });
+    var blocks = (schema.pagesById[pid] || { blocks: [] }).blocks.slice(); ['fna', 'svFna'].forEach(function (f) { if (!fnaBackground(f)) return; if (pid === NEEDS) blocks.push(f); if (pid === NBQ || pid === SVQ) blocks = blocks.filter(function (x) { return x !== f; }); });
     var probs = pageProblems(pid), ds = blocks.map(function (b) { return last.dots[b] || 'grey'; }).filter(function (d) { return d !== 'na'; });
     if (probs.length || ds.indexOf('amber') >= 0) return { dot: 'amber', n: probs.length };
     if (pid === BIZ) return { dot: 'green', n: 0 };

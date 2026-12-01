@@ -65,7 +65,7 @@ test('an FNA dated in an earlier year than the overview is still used, says so, 
 test('the screen, the PDF and the Presentation all ask the one function; the note is drawn in all three', () => {
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js'), c = app('js/ov-calc.js');
   assert.ok(/live = calc\.shownQuotes\(state, b\.id\)/.test(ui) && /calc\.hiddenQuotes\(state, b\.id\)/.test(ui) && /calc\.earlierOf\(state, q\)/.test(ui), 'the screen');
-  assert.ok(/calc\.mainQuotes\(state, b\.id\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(pdf), 'the PDF (Studio 3.0: through calc.mainQuotes, which asks calc.quotes)');
+  assert.ok(/calc\.(mainQuotes|reviewQuotes)\(state, b\.id\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(pdf), 'the PDF (Studio 3.0: through calc.mainQuotes, which asks calc.quotes)');
   assert.ok(/var qs = calc\.shownQuotes\(state\(\), b\.id\)/.test(pr), 'the Presentation');          // Studio 3.0 (spec 7.6): an earlier FNA is the last FNA on Needs & shortfall, with its own sentence there
   assert.ok(/mainQuotes\(state, 'fna'\)\.concat\(mainQuotes\(state, 'svFna'\)\)/.test(c) && /fs = fnaShown\(state\)/.test(c), 'the shortfall (Studio 3.0: the FNA shown, through calc.quotes)');
 });
@@ -200,8 +200,8 @@ test('the page draws the sections, a year chip on a card and the small line; the
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
   assert.ok(/^(2\.[456789]|3\.0)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i)').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i)').test(html), f + '.css'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j)').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j)').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');
@@ -262,7 +262,7 @@ test('a debt\'s instalment change is said once, as the Instalment Protector, not
   const s = withPolicies(), q = store.addQuote(s, 'svincrease'); q.lines = [L('household', 500000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank', life: { lump: 900000, monthly: 15000 }, lsd: { lump: 900000, monthly: 15000 }, ip: { monthly: 15000 } })]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1');
   const p1 = s.blocks.policies.items[0]; p1.lines[1].life.monthly = 9000; p1.lines[1].lsd = { lump: 900000, monthly: 9000 }; p1.lines[1].ip = { monthly: 9000 };
   const t = calc.servicingChanges(s, q).sentences.map(x => x.text);
-  assert.deepStrictEqual(t, ['Debt (Home loan, Test Bank): Instalment Protector p.m. is R9,000 now and R15,000 on the quote (+R6,000)']);
+  assert.deepStrictEqual(t, ['Changes debt Home loan: Instalment Protector from R9,000 p.m. to R15,000 p.m.'], 'Studio 3.0 (spec 8, part 8): one plain sentence, ending with one full stop');
 });
 
 /* ---------- 6. Paul's two relays of 13:16 and 13:20: the FNA sentence, and the Instalment Protector slide ---------- */
@@ -273,25 +273,23 @@ test('Paul 13:16: with no FNA at all the page says "No FNA on file."; the years 
   const pr = app('js/ov-pres.js'), ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pv = app('js/ov-present.js'), cc = app('js/ov-calc.js');
   const s = storyState(); s.blocks.fna.quotes.forEach(q => { q.removed = true; });
   const cards = pres.story(s).sections.reduce((a, x) => a.concat(x.cards), []);
-  assert.strictEqual(cards.filter(x => x.id === 'fna')[0].text, 'No FNA on file.', 'the front page');
+  assert.strictEqual(cards.filter(x => x.id === 'needs')[0].text, 'No needs analysis is on file yet.', 'Studio 3.0 (spec 15): the front page, in plain words');
   assert.ok(/No FNA on file\./.test(ui) && /b\.id === 'fna' && !calc\.anyFna\(state\)/.test(ui), 'the block page says it for the FNA block when the client has no FNA at all');
   assert.ok(/'No ' \+ yr \+ ' FNA on file - the latest FNA is from ' \+ d\.y \+ ' \(' \+ String\(q\.date\)\.trim\(\) \+ '\)'/.test(cc), 'one sentence in one place; the years are never typed in');
-  assert.ok(/calc\.earlierOf\(state, q\)/.test(pdf) && /calc\.earlierOf\(state\(\), q\)/.test(pv) && /calc\.earlierOf\(state, q\)/.test(ui) && /er\.text \+ '\.'/.test(pr) && /er\.short/.test(cc), 'the block page, the PDF, the Presentation page, the front page and the menu all use it');
-  const bare = fresh(); assert.deepStrictEqual(pres.story(bare).sections, [], 'a file that holds nothing at all has no cards, not even "No FNA on file"');
+  assert.ok(/calc\.earlierOf\(state, q\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(ui) && /er\.short/.test(cc), 'the block page, the PDF and the menu use it (Studio 3.0 spec 7.6, 15: the Presentation says it on Needs & shortfall and the front page in plain words)');
+  const bare = fresh(); assert.deepStrictEqual(pres.story(bare).sections.map(x => x.id), ['now'], 'Studio 3.0 (spec 15): a file that holds nothing has only Where you are now');
 });
 
 test('Paul 13:20: the Instalment Protector slide is there only when a BrightRock policy or quote has an Instalment Protector on a debt line; it lists those debts, one row each, in the form "<debt>, <lender>: R… p.m."', () => {
-  const s = fresh(); assert.strictEqual(pres.hasContent(s, 'instalment'), false, 'an empty overview has no slide'); assert.strictEqual(pres.tabOn(s, 'instalment'), false);
+  const s = fresh(); assert.ok(!pres.TABS.some(t => t.id === 'instalment'), 'Studio 3.0 (spec 15): the tabs follow the menu, so the slide is no longer a tab; the list of debts below stays');
   const noIp = store.newLine('debt', { debt: 'Boat loan', bank: 'Sample Bank' }); brPolicy(s, 'p1', [noIp]);
-  assert.deepStrictEqual(pres.instalmentLines(s), [], 'a debt line with no Instalment Protector amount makes no slide'); assert.strictEqual(pres.tabOn(s, 'instalment'), false);
+  assert.deepStrictEqual(pres.instalmentLines(s), [], 'a debt line with no Instalment Protector amount is not listed');
   const other = store.addQuote(s, 'comparative'); other.insurer = 'Other Co'; other.lines = [debtLine('Boat loan', 'Sample Bank', 4000)]; assert.deepStrictEqual(pres.instalmentLines(s), [], 'another insurer\'s quote is not BrightRock\'s Instalment Protector');
   const q = store.addQuote(s, 'fna'); q.insurer = 'BrightRock'; q.number = '100770301'; q.date = '04/01/2027'; q.lines = [debtLine('Boat loan', 'Sample Bank', 7250), debtLine('Garden loan', 'Sample Bank', 1180.5)];
   const ls = pres.instalmentLines(s); assert.deepStrictEqual(ls.map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.', 'Garden loan, Sample Bank: R1,180.50 p.m.']);
-  assert.strictEqual(pres.hasContent(s, 'instalment'), true); assert.strictEqual(pres.tabOn(s, 'instalment'), true);
-  assert.ok(pres.shownOrder(s).indexOf('instalment') === pres.shownOrder(s).indexOf('other') - 1, 'the slide comes after the review (Good to know), just before Also in place (round 2.9)');
   q.lines[0].removed = true; assert.deepStrictEqual(pres.instalmentLines(s).map(x => x.text), ['Garden loan, Sample Bank: R1,180.50 p.m.'], 'a removed line is not listed');
   const dq = store.addQuote(s, 'comparative'); dq.insurer = 'BrightRock'; dq.number = '100770399'; dq.status = 'notaccepted'; dq.lines = [debtLine('Hedge loan', 'Sample Bank', 900)]; assert.ok(!pres.instalmentLines(s).some(x => /Hedge/.test(x.text)), 'a quote the client turned down is not one of his debts with an Instalment Protector');
-  const only = fresh(), oq = store.addQuote(only, 'fna'); oq.insurer = 'BrightRock'; oq.number = '100770398'; oq.status = 'notaccepted'; oq.lines = [debtLine('Boat loan', 'Sample Bank', 7250)]; assert.strictEqual(pres.tabOn(only, 'instalment'), false, 'a turned-down quote alone makes no slide');
+  const only = fresh(), oq = store.addQuote(only, 'fna'); oq.insurer = 'BrightRock'; oq.number = '100770398'; oq.status = 'notaccepted'; oq.lines = [debtLine('Boat loan', 'Sample Bank', 7250)]; assert.deepStrictEqual(pres.instalmentLines(only), [], 'a turned-down quote alone lists nothing');
   const pq = fresh(); brPolicy(pq, 'p5', [debtLine('Boat loan', 'Sample Bank', 7250)]); const pend = store.addQuote(pq, 'fna'); pend.insurer = 'BrightRock'; pend.number = '100770397'; pend.lines = [debtLine('Boat loan', 'Sample Bank', 9900)];
   assert.deepStrictEqual(pres.instalmentLines(pq).map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.'], 'a pending quote never replaces the figure the client\'s policy shows for the same debt');
   const p = fresh(); brPolicy(p, 'p9', [debtLine('Boat loan', 'Sample Bank', 7250)]); assert.deepStrictEqual(pres.instalmentLines(p).map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.'], 'a BrightRock POLICY alone is enough');
@@ -305,16 +303,16 @@ test('the Instalment Protector slide: the wording is one table in plain words, t
   assert.ok(/retrenched/.test(w.what[0]) && /straight to your bank or lender/.test(w.what[2]) && /12 months per retrenchment/.test(w.how[2]) && /36 payments/.test(w.how[2]) && /24 months/.test(w.not[0]) && /outside South Africa/.test(w.not[5]));
   assert.strictEqual(w.yours, 'Your debts with an Instalment Protector');
   const pv = app('js/ov-present.js'), css = app('css/present.css');
-  assert.ok(/function instalmentView\(\)/.test(pv) && /instalment: instalmentView/.test(pv) && /P\.instalmentLines\(state\(\)\)/.test(pv) && /!VIEWS\[tab\]/.test(pv) && /t\.tail && P\.tabOn\(st, t\.id\)/.test(pv), 'a view, a tab that exists only when there is something, reachable by go()');
+  assert.ok(/function instalmentView\(\)/.test(pv) && /instalment: instalmentView/.test(pv) && /P\.instalmentLines\(state\(\)\)/.test(pv) && /!VIEWS\[tab\]/.test(pv), 'the view is kept and reachable by go()');
+  assert.ok(!pres.TABS.some(t => t.id === 'instalment'), 'Studio 3.0 (spec 15): the tabs follow the menu, so the slide is no longer a tab of its own');
   assert.ok(/\.pres \.ipgrid/.test(css) && /\.pres \.ipc\.not/.test(css) && /\.pres \.ipyours/.test(css) && /\.pres \.ipfoot/.test(css));
   assert.ok(!/ipc|ipgrid|instalmentView/.test(app('js/ov-pdf.js')), 'the slide is a Presentation page only: the PDF is not changed');
-  assert.ok(/!t\.group && !t\.tail/.test(pv), 'the slide is not on the front row of tabs when there is nothing to show');
 });
 
-test('a client whose only FNA is a servicing FNA of an earlier year: the sentence is on the front page, on the servicing card, and the new business FNA is not named as left off', () => {
+test('a client whose only FNA is a servicing FNA of an earlier year: the sentence is on the Needs & shortfall card, and it is not a change of this review (Studio 3.0 spec 6, 7.6)', () => {
   const s = fresh('05/01/2027'); s.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', product: 'Personal covers', policyNo: '900100200', premium: 4000, lines: [L('household', 500000)], st: 'confirmed', wr: true, benefits: {} });
   const q = store.addQuote(s, 'svfna'); q.number = '300000771'; q.date = '14/10/2025'; q.premium = 4600; q.lines = [L('household', 600000)]; store.setOnPolicy(s, 'blocks.svFna.quotes.0', 'p1');
-  const st = pres.story(s), cards = st.sections.reduce((a, x) => a.concat(x.cards), []), c = cards.filter(x => x.id.indexOf('svFna:') === 0)[0];
-  assert.ok(c && /No 2027 FNA on file - the latest FNA is from 2025 \(14\/10\/2025\)\.$/.test(c.text), c && c.text);
-  assert.ok(!/Life cover: FNA quote/.test(st.left), 'the new business FNA is not "not part of this review" while a servicing FNA has its card: ' + st.left); assert.ok(!cards.some(x => x.id === 'fna'), 'and there is no "No FNA on file" card either');
+  const st = pres.story(s), cards = st.sections.reduce((a, x) => a.concat(x.cards), []), c = cards.filter(x => x.id === 'needs')[0];
+  assert.strictEqual(c.text, 'Your last needs analysis is from 2025; none was done in 2027.', 'Studio 3.0 (spec 7.6, 15): the last FNA is told on Needs & shortfall'); assert.ok(!cards.some(x => x.id === 'fna'), 'and there is no "No FNA on file" card');
+  assert.ok(!cards.some(x => /^sv:/.test(x.id)), 'Studio 3.0 (spec 6, 9): the 2025 servicing FNA is the last FNA (background), not a change of this review: ' + JSON.stringify(cards.map(x => x.id + ' ' + x.text)));
 });

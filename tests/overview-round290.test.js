@@ -22,11 +22,11 @@ function marsh() {
 }
 const cards = st => st.sections.reduce((a, x) => a.concat(x.cards.map(c => Object.assign({ sec: x.id }, c))), []);
 
-test('the front page: the Background FNA is "Your last needs analysis" under Where you are now, with no premium, and not a quote of this review', () => {
-  const st = pres.story(marsh()), c = cards(st), last = c.find(x => x.id === 'lastfna');
+test('Studio 3.0 (spec 7.6, 15): the front page: the last FNA is told on the Needs & shortfall card under Where the client is now, with no premium, and is not a quote of this review', () => {
+  const st = pres.story(marsh()), c = cards(st), last = c.find(x => x.id === 'needs');
   assert.ok(last && last.sec === 'now', 'under Where you are now');
-  assert.strictEqual(last.text, 'No 2026 FNA on file - the latest FNA is from 2025 (10/12/2025).');
-  assert.doesNotMatch(last.text, /R\d/, 'no premium for a Background FNA');
+  assert.strictEqual(last.text, 'Your last needs analysis is from 2025; none was done in 2026.', 'the spec\'s own sentence');
+  assert.doesNotMatch(last.text, /R\d/, 'no premium for the last FNA');
   assert.ok(!c.some(x => x.id === 'fna'), 'not a quote of this review');
 });
 
@@ -36,18 +36,18 @@ test('the front page follows the rulebook\'s order: Where you are now, This revi
   assert.deepStrictEqual(ids.filter(x => x !== 'review'), ['now', 'business'].concat(ids.includes('also') ? ['also'] : []));
   assert.ok(ids.indexOf('business') > ids.indexOf('now') && (ids.indexOf('also') < 0 || ids.indexOf('also') > ids.indexOf('business')));
   const b = cards(st).find(x => x.id === 'business');
-  assert.strictEqual(b.head, 'Marsh Agri (Pty) Ltd'); assert.match(b.text, /One business policy in place; this review looks at keyman cover\./);
+  assert.strictEqual(b.head, 'Marsh Agri (Pty) Ltd'); assert.match(b.text, /^One business policy in place; one business quote asked for this review\.$/, 'Studio 3.0 (spec 15): a plain sentence, no figures');
   cards(st).filter(x => x.sec === 'also').forEach(x => assert.ok(['medical', 'will', 'shortterm'].includes(x.id), x.id + ' in Also in place'));
 });
 
-test('the tabs: Your last needs analysis and Retirement funds under Where you are now; Business and then Medical aid, will & short-term last', () => {
+test('Studio 3.0 (spec 2, 15): the tabs follow the menu: Retirement funds and Needs & shortfall under Where the client is now; Business and then Also in place last', () => {
   const s = marsh();
-  assert.ok(pres.tabOn(s, 'lastfna') && !pres.blockOn(s, 'fna'), 'the Background FNA opens as Your last needs analysis, not as an FNA quote');
+  assert.ok(pres.tabOn(s, 'needs') && !pres.blockOn(s, 'fna'), 'the last FNA opens on Needs & shortfall, not as an FNA quote');
   assert.ok(pres.tabOn(s, 'retirement') && pres.tabOn(s, 'business'));
   const o = pres.shownOrder(s);
-  assert.deepStrictEqual(o.slice(0, 7), ['map', 'policies', 'lastfna', 'group', 'investments', 'retire', 'shortfall']);
+  assert.deepStrictEqual(o.slice(0, 6), ['map', 'policies', 'group', 'investments', 'retire', 'needs']);
   assert.deepStrictEqual(o.slice(-2), ['business', 'other'], 'Business, then Also in place, last');
-  const n = store.blank(); assert.ok(!pres.tabOn(n, 'lastfna') && !pres.tabOn(n, 'retirement') && !pres.tabOn(n, 'business'), 'nothing to show: greyed');
+  const n = store.blank(); assert.ok(!pres.tabOn(n, 'business') && pres.tabOn(n, 'retirement') && pres.tabOn(n, 'needs'), 'no business: left off; the pages of Where the client is now are always there (spec 15)');
 });
 
 test('History never reaches the Presentation: a quote the client turned down is not a slide', () => {
@@ -55,10 +55,10 @@ test('History never reaches the Presentation: a quote the client turned down is 
   assert.strictEqual(pres.blockOn(s, 'reduced'), false);
 });
 
-test('the Presentation and the PDF draw Retirement funds and the Business; the page is 2.9', () => {
+test('the Presentation and the PDF draw Retirement funds and the Business; the page is 2.9 or later', () => {
   const pr = app('js/ov-present.js'), pdf = app('js/ov-pdf.js');
-  assert.match(pr, /function retireView\(\)/); assert.match(pr, /function businessView\(\)/); assert.match(pr, /function lastFnaView\(\)/);
+  assert.match(pr, /function retireView\(\)/); assert.match(pr, /function businessView\(\)/); assert.match(pr, /function needsView\(\)/);          // Studio 3.0 (spec 7.6): the last FNA is on Needs & shortfall
   assert.match(pdf, /function retirePage\(doc, state, b\)/); assert.match(pdf, /function businessPage\(doc, state, b\)/); assert.match(pdf, /function seqOf\(state\)/);
-  assert.strictEqual(schema.pageVersion, '2.9'); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-pres', 'ov-pdf', 'ov-present'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=20261201i'), f));
+  assert.ok(/^(2\.9|3\.0)$/.test(schema.pageVersion), 'the page is 2.9, or 3.0 which followed it'); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-pres', 'ov-pdf', 'ov-present'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=20261201[ij]'), f));
 });

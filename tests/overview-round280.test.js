@@ -42,8 +42,9 @@ test('the Business section shows only for a business owner or business cover, an
 
 test('the Studio has a Business heading and page, after Investments & goals; Back and Next reach it', () => {
   const ui = app('js/ov-ui.js');
-  assert.match(ui, /BIZ = 'biz:main'/); assert.ok(ui.includes('data-group="biz">Business</div>'));
-  assert.match(ui, /\[REVIEW_NEW, 'proposed', 'goals'\]\)\.concat\(calc\.business\(state\)\.shown \? \[BIZ\] : \[\]\)/);
+  assert.match(ui, /BIZ = 'biz:main'/); assert.deepStrictEqual(schema.MENU_GROUPS.map(g => g.id + ':' + g.title).slice(-1), ['biz:Business'], 'Studio 3.0 (spec 2): the Business group, last');
+  assert.deepStrictEqual(schema.PAGES.slice(-2).map(p => p.id), ['review:goals', 'biz:main'], 'after Investments & goals');
+  assert.match(ui, /function menuPages\(\) \{ return schema\.PAGES\.filter\(function \(p\) \{ return p\.id !== BIZ \|\| calc\.business\(state\)\.shown; \}\); \}/, 'only when the client has a business (Back and Next follow the menu)');
   assert.match(ui, /This review\\'s business quotes/);
 });
 
@@ -57,10 +58,10 @@ test('a group risk item\'s member funeral cover is a line of its own: amount, th
   docs.applyAstuteGroup(s, { reportDate: '15/10/2026', policies: [], investments: [], group: [{ provider: 'Northwind Ltd scheme', kind: 'risk', funeral: { amount: 0 } }] }, 'astute.pdf', '15/10/2026');
   assert.strictEqual(g.funeral.amount, 20000, 'Astute R0 for the funeral cover is "not supplied" too');
   assert.ok(g.astuteZero.list.includes('funeral'));
-  assert.ok(/calc\.funeralLine\(state, g\)/.test(app('js/ov-ui.js')) && /calc\.funeralLine\(state, g\)/.test(app('js/ov-pdf.js')) && /calc\.funeralLine\(s, g\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print it');
+  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/\['ip', 'Income disability \(p\.m\.\)'\], \['funeral', 'Funeral cover'\]\]/.test(app(f)), 'Studio 3.0 (spec 7.2): Funeral cover is the fifth row of the group table: ' + f));
 });
 
 test('the page is 2.8 (the decimal after 2.7), the layout stays 0.1', () => {
   assert.ok(/^(2\.[89]|3\.0)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201g|20261201i)').test(html), f));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201g|20261201i|20261201j)').test(html), f));
 });

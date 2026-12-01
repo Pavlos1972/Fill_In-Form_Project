@@ -61,8 +61,8 @@
   var PDF_GROUP = { now: 'Where you are now', review: 'This review', biz: 'Business' };
   var PDF_PAGE = { 'policies': 'policies', 'group': 'group', 'investments': 'investments', 'now:retire': 'retire', 'other': 'other', 'now:needs': 'needs', 'review:servicing': 'servicing', 'review:new': 'newq', 'review:goals': 'goals', 'biz:main': 'business' };
   var SHORT = { policies: 'Risk policies', group: 'Group', investments: 'Investments', retire: 'Retirement', other: 'Medical aid etc.', needs: 'Needs & shortfall', servicing: 'Servicing', newq: 'New policies', goals: 'Investments & goals', business: 'Business' };
-  function svQuotes(state) { var out = []; schema.BLOCKS.forEach(function (b) { if (b.servicing) calc.mainQuotes(state, b.id).forEach(function (q) { out.push(q); }); }); return out; }
-  function nbQuotes(state) { var fs = calc.fnaShown(state), out = []; ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(function (id) { calc.mainQuotes(state, id).forEach(function (q) { if (fs && fs.last && fs.quote === q) return; out.push(q); }); }); return out; }
+  function svQuotes(state) { var out = []; schema.BLOCKS.forEach(function (b) { if (b.servicing) calc.reviewQuotes(state, b.id).forEach(function (q) { out.push(q); }); }); return out; }
+  function nbQuotes(state) { var out = []; ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { out.push(q); }); }); return out; }
   function goalsHold(state) { return calc.shownProposed(state).length > 0 || calc.active(state.blocks.goals.items).some(function (g) { return g.requested; }); }
   function seqOf(state) {
     return schema.PAGES.filter(function (p) {

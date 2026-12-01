@@ -146,12 +146,14 @@
     { id: 'child', l: 'Child care', monthly: 'Income portion p.m.', abi: 'child' },
     { id: 'debt', l: 'Debt', monthly: 'Monthly instalment', abi: 'debt' },
     { id: 'death', l: 'Death-related needs', monthly: 'Income portion p.m.', abi: 'death', na: ['lsd', 'ip', 'waiting'], term: 'On death' },
-    { id: 'dread', l: 'Additional expense needs', monthly: 'Monthly', abi: 'dread', na: ['life', 'lsd', 'ip', 'waiting'], term: 'Whole of life' },          // round 3: the additional expense cover is a severe illness amount only: no life cover cell
+    { id: 'dread', l: 'Additional expense needs (dread)', monthly: 'Monthly', abi: 'dread', na: ['life', 'lsd', 'ip', 'waiting'], term: 'Whole of life' },          // round 3: the additional expense cover is a severe illness amount only: no life cover cell
     { id: 'other', l: 'Other line', monthly: 'Monthly', abi: null }
   ];
   var lineTypesById = {}; LINE_TYPES.forEach(function (t) { lineTypesById[t.id] = t; });
   /* The figures a quote has to give for each need (round 3, 23 November): [pillar, key, what it is called]. A BrightRock line read from a quote is never ticked while one of them is empty; the reading writes "Not found" in a box it could not find. */
-  var FIGURES = { household: [['lsd', 'lump', 'the lump sum'], ['lsd', 'monthly', 'the income portion p.m.']],          // Studio 3.0 (spec 4.1): a household need is lump sum disability with its income portion (life cover is not part of it) child: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']], death: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']],
+  /* Studio 3.0 (spec 4.1): a household need is lump sum disability with its income portion (life cover is not part of it) */
+  var FIGURES = { household: [['lsd', 'lump', 'the lump sum'], ['lsd', 'monthly', 'the income portion p.m.']],
+    child: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']], death: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']],
     debt: [['life', 'lump', 'the debt cover'], ['life', 'monthly', 'the monthly instalment']], dread: [['sev', 'lump', 'the severe illness amount']] };
 
   /* Paul's standard settings: what the increases normally are. A line that differs is flagged (amber, never printed). */

@@ -32,7 +32,7 @@
   var ORDER = ['map', 'policies', 'group', 'investments', 'retire', 'needs'].concat(SV_BLOCKS, ['fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business', 'other']);
   var NOW_IDS = { policies: 1, group: 1, investments: 1, retire: 1, needs: 1, other: 1 };
   /* "Servicing change" for one quote, "Servicing changes" for more. */
-  function tabLabel(state, t) { if (t.id !== 'servicing') return t.l; var n = SV_BLOCKS.reduce(function (a, b) { return a + calc.mainQuotes(state, b).length; }, 0); return n > 1 ? 'Servicing changes' : 'Servicing change'; }
+  function tabLabel(state, t) { if (t.id !== 'servicing') return t.l; var n = SV_BLOCKS.reduce(function (a, b) { return a + calc.reviewQuotes(state, b).length; }, 0); return n > 1 ? 'Servicing changes' : 'Servicing change'; }
   var TAB_OF = {}; TABS.forEach(function (t) { t.blocks.forEach(function (b) { TAB_OF[b] = t.id; }); });
   var KP_FILE = 'wr-keypoints.json', KP_MAX = 8, KP_LONG = 200, KP_SOURCE_LONG = 120;
 
@@ -70,7 +70,7 @@
     if (id === 'business') return !!calc.business(state).shown;
     if (id === 'fna') return calc.quotes(state, 'fna').length > 0 && !fnaBackground(state);          // a last FNA of an earlier year is on Needs & shortfall, not a quote of this review
     if (id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
-    if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.quotes(state, id).length > 0;
+    if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.reviewQuotes(state, id).length > 0;
     if (id === 'proposed') return calc.shownProposed(state).length > 0;
     if (id === 'goals') return calc.active(B.goals && B.goals.items).some(function (g) { return g.requested; });
     return false;
@@ -243,7 +243,7 @@
     sections.push({ id: 'now', title: 'Where you are now', cards: now });
     /* B. this review */
     var byPol = {}, polOrder = [];
-    SV_BLOCKS.forEach(function (id) { main(id).forEach(function (q) { var pol = calc.servicingPolicy(state, q), k = pol ? pol.id : 'none'; if (!byPol[k]) { byPol[k] = { pol: pol, n: 0 }; polOrder.push(k); } byPol[k].n++; }); });
+    SV_BLOCKS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { var pol = calc.servicingPolicy(state, q), k = pol ? pol.id : 'none'; if (!byPol[k]) { byPol[k] = { pol: pol, n: 0 }; polOrder.push(k); } byPol[k].n++; }); });
     polOrder.forEach(function (k) { var e = byPol[k], ins = e.pol ? calc.tradeName(e.pol.insurer) : ''; rv.push(card('sv:' + k, e.n > 1 ? 'Servicing changes' : 'Servicing change', 'policies', capital(words(e.n)) + ' change' + (e.n > 1 ? 's' : '') + ' to your ' + (ins ? ins + ' ' : '') + 'policy this review.', 'servicing')); });
     var fq = main('fna')[0];
     if (fq && !fnaBackground(state)) { var fdst = decisionState(state, 'fna'); rv.push(card('fna', 'New policy: needs analysis quote', 'fna', W.fna[fdst] || W.fna.some, 'newq')); }
