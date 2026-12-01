@@ -20,9 +20,9 @@ const FULL = { risk: [{ d: { prov: 'Liberty', spend: 'R 900.00', broker: 'Other 
 test('a Fact Find with nothing in it: every block that follows it is checked and says so, red', () => {
   const s = withFF({}), r = check.run(s);
   assert.strictEqual(r.dots.policies, 'red'); assert.strictEqual(r.notes.policies.text, 'No current policies');
-  assert.strictEqual(r.dots.group, 'red'); assert.strictEqual(r.notes.group.text, 'No group benefits and no personal investments');
+  assert.strictEqual(r.dots.group, 'red'); assert.strictEqual(r.notes.group.text, 'No group benefits in place.', 'Studio 3.0 (spec 7.2): the group page holds the group benefits only');
   assert.strictEqual(r.dots.comparative, 'red'); assert.strictEqual(r.notes.comparative.text, 'No comparative quotes');          // round 2.4: a Fact Find that asks for nothing says nothing is known (every quote is looked for, as before 2.2)
-  assert.strictEqual(r.dots.investments, 'red'); assert.strictEqual(r.notes.investments.text, 'No current investments');
+  assert.strictEqual(r.dots.investments, 'red'); assert.strictEqual(r.notes.investments.text, 'No personal investments in place.', 'Studio 3.0 (spec 7.3)');
   assert.strictEqual(r.dots.proposed, 'red'); assert.strictEqual(r.notes.proposed.text, 'No proposed investments');                // round 2.4: as before 2.2
   assert.strictEqual(r.dots.goals, 'red'); assert.strictEqual(r.notes.goals.text, 'No goal analysis requested');
   assert.strictEqual(r.dots.other, 'red'); assert.match(r.notes.other.text, /medical aid/i);
@@ -54,11 +54,12 @@ test('a block that holds something is not red: policies, investments, group bene
   assert.ok(!r.notes.policies && !r.notes.investments && !r.notes.group && !r.notes.goals, 'no comment');
 });
 
-test('group benefits and personal investments: one of the two missing has the comment but keeps its own dot', () => {
+test('Studio 3.0 (spec 7.2, 7.3): group benefits and personal investments are two pages, each with its own note and dot', () => {
   const noInv = withFF({ grp: FULL.grp }), r1 = check.run(noInv);
-  assert.strictEqual(r1.notes.group.text, 'No personal investments'); assert.notStrictEqual(r1.dots.group, 'red');
+  assert.strictEqual(r1.notes.group, undefined); assert.notStrictEqual(r1.dots.group, 'red');
+  assert.strictEqual(r1.notes.investments.text, 'No personal investments in place.'); assert.strictEqual(r1.dots.investments, 'red');
   const noGrp = withFF({ ret_ra: FULL.ret_ra }), r2 = check.run(noGrp);
-  assert.strictEqual(r2.notes.group.text, 'No group benefits'); assert.notStrictEqual(r2.dots.group, 'red');
+  assert.strictEqual(r2.notes.group.text, 'No group benefits in place.'); assert.strictEqual(r2.dots.group, 'red', 'an RA is a retirement fund: it does not fill the group page');
 });
 
 test('the shortfall quote: group risk but none asked for in the Fact Find is red; asked for, it waits; no group risk is dashed', () => {
@@ -79,13 +80,13 @@ test('comparative quotes: asked for in the Fact Find they wait; not asked they a
   const old = withFF({}); delete old.factFind.facts.asked.blocks; assert.strictEqual(check.run(old).notes.comparative.text, 'No comparative quotes', 'an older file with no record of the asked-for quotes keeps the earlier message');
 });
 
-test('the red dot: the legend, the hover text, and the dot is not shown for a block that has rows', () => {
+test('the red dot: the legend (Studio 3.0 spec 2: no longer drawn under the menu), the hover text, and the dot is not shown for a block that has rows', () => {
   assert.deepStrictEqual(check.LEGEND.map(l => l[0]), ['grey', 'amber', 'green', 'red', 'na']); assert.strictEqual(check.LEGEND[3][1], 'Checked, nothing there');
   assert.strictEqual(check.dotText(null, 'proposed', 'red', [], { text: 'No proposed investments' }), 'Checked, nothing there: No proposed investments.');
   const s = withFF({}); s.blocks.proposed.items.push(store.newProposed()); assert.notStrictEqual(check.run(s).dots.proposed, 'red', 'a proposed investment is there');
   const h = app('overview.html'); assert.ok(/id="btnCheck"/.test(h) && /Check all blocks/.test(h));
   assert.ok(/\.dot\.red \{/.test(app('css/overview.css')) && /small\.navnote\.red/.test(app('css/overview.css')));
-  const ui = app('js/ov-ui.js'); assert.ok(/Red: checked, nothing there/.test(ui) && /function checkPass\(/.test(ui) && /data-note="/.test(ui) && /status: 'checking'|st: 'checking'/.test(ui));
+  const ui = app('js/ov-ui.js'); assert.ok(!/Red: checked, nothing there/.test(ui) && /function checkPass\(/.test(ui) && /data-note="/.test(ui) && /status: 'checking'|st: 'checking'/.test(ui));
 });
 
 /* ---------- 2. a policy of another insurer is one row ---------- */
@@ -221,7 +222,7 @@ test('every table of the entry screen is inside a rounded wrapper (16px): lines,
 /* ---------- 6. full screen for the Presentation (Paul presents in Microsoft Teams and the client must not see Chrome's tabs, address bar or bookmarks) ---------- */
 test('the Presentation has a Full screen button next to Close, Present full screen on the overview, Esc and Close leave full screen', () => {
   const html = app('overview.html'), js = app('js/ov-present.js'), css = app('css/present.css');
-  assert.match(html, /id="btnPresent"/); assert.match(html, /id="btnPresentFull"[^>]*>Present full screen</);
+  assert.match(html, /id="btnPresent"/); assert.doesNotMatch(html, /id="btnPresentFull"/, 'Studio 3.0 (spec 2): one Present button on the top bar; full screen is the button inside the Presentation');
   assert.match(js, /id="pBtnFull"[^>]*>Full screen<\/button>' \+\s*'<button type="button" class="pb" id="pBtnClose"/, 'Full screen sits next to Close');
   assert.match(js, /root\.requestFullscreen \? root\.requestFullscreen\(\) : root\.webkitRequestFullscreen\(\)/, 'the Fullscreen API on the Presentation element itself');
   assert.match(js, /document\.exitFullscreen/); assert.match(js, /'Exit full screen' : 'Full screen'/);

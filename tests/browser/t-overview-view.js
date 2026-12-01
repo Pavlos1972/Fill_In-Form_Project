@@ -163,7 +163,7 @@ srv.listen(0, async () => {
   /* ---- 4. statements, a picture, a broken file, a goal report, the legacy plan ---- */
   await p.evaluate(() => OV.app.go('group')); await p.waitForTimeout(500);
   ok((await bt('blocks.group.items.0')).text === 'View statement' && !(await bt('blocks.group.items.0')).dis, '8. a group benefit statement has "View statement"');
-  await p.evaluate(() => OV.app.go('investments')); await p.waitForTimeout(500);
+  await p.evaluate(() => OV.app.go('now:retire')); await p.waitForTimeout(500);          // Studio 3.0 (spec 7.4): an RA is on Retirement funds
   const i0 = await bt('blocks.investments.items.0'), i1 = await bt('blocks.investments.items.1'), i2 = await bt('blocks.investments.items.2');
   ok(i0 && !i0.dis && i1 === null && i2 && i2.dis && /not in the client.s folder any more/.test(i2.t), '8. an investment that was read from a statement has a button, one with no statement has none, one whose file is gone is greyed with the reason: ' + (i2 || {}).t);
   await p.click('[data-vw="blocks.investments.items.0"]'); await p.waitForSelector('.dvo .dvimg', { timeout: 15000 }); await p.waitForTimeout(300);
@@ -179,7 +179,7 @@ srv.listen(0, async () => {
   ok((await bt('blocks.goals.items.0')).text === 'View report' && !(await bt('blocks.goals.items.0')).dis, '11. a goal analysis report has "View report"');
   await p.evaluate(() => OV.app.go('other')); await p.waitForTimeout(500);
   const li = await p.evaluate(() => OV.app.state.blocks.other.items.findIndex(i => i.key === 'legacy'));
-  ok((await bt('blocks.other.items.' + li)).text === 'View policy schedule' && (await p.$$('[data-vw]')).length === 1, '12. only the legacy protection plan has a button in block 11 (the other covers have no document)');
+  ok((await bt('blocks.other.items.' + li)).text === 'View policy schedule' && (await p.$$eval('[data-vw]', es => [...new Set(es.map(e => e.getAttribute('data-vw')))])).join() === 'blocks.other.items.' + li, '12. only the legacy protection plan has a button in block 11 (the other covers have no document); since Studio 3.0 it sits on the Will row, and again in its open detail');
   const strip = j => { const o = JSON.parse(j); delete o.modified; return JSON.stringify(o); };
   const snap = () => p.evaluate(() => OV.store.toJSON(OV.app.state)), s1 = await snap();
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400); await p.evaluate(() => document.querySelector('[data-vw].dvbtn:not(.off)').click()); await p.waitForSelector('.dvo .dvpage canvas'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);

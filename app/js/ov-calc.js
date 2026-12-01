@@ -17,6 +17,12 @@
     p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return (n < 0 ? '-' : '') + 'R' + p.join('.');
   }
+  /* Studio 3.0 (spec 8 parts 1 and 2): the kind chip and the heading of every quote, "<Insurer> <kind label> <CP number> · <date> · R<premium> p.m.". */
+  var KIND_LABEL = { svfna: 'Servicing FNA', svshortfall: 'Servicing shortfall', svreduced: 'Servicing reduced', svincrease: 'Straight increase', svreduction: 'Straight reduction', svchange: 'Servicing change', fna: 'FNA', shortfall: 'Shortfall', reduced: 'Reduced', comparative: 'Comparative' };
+  function kindLabel(q) { return q && q.counterOf ? 'Counter offer' : (q && KIND_LABEL[q.kind]) || 'Quote'; }
+  function quoteHeading(q) { return [tradeName(q.insurer), kindLabel(q), q.number || ''].filter(Boolean).join(' ') + (q.date ? ' \u00b7 ' + q.date : '') + (isNum(q.premium) ? ' \u00b7 ' + fmtPrem(q.premium) + ' p.m.' : ''); }
+  /* A premium, a monthly amount or a value (spec 4.2): R, thousands comma, 2 decimals. */
+  function fmtPrem(n) { if (!isNum(n)) return ''; var p = Math.abs(n).toFixed(2).split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (n < 0 ? '-' : '') + 'R' + p.join('.'); }
   function fmtPct(n) { return isNum(n) ? String(Math.round(n * 100) / 100) + '%' : ''; }
   /* The ACI as the document words it ("7.5% + age rater": every insurer has its own terms); a document that gives only a figure reads "10% fixed". */
   function fmtAci(x) {
@@ -28,6 +34,58 @@
   }
   /* What a cell shows: a number as rand, "N/A" and "Not found" as they are, nothing known as an empty string. */
   function show(v) { return isNum(v) ? fmtR(v) : (v === 'N/A' || v === 'Not found' ? v : ''); }
+
+  /* ---------- Studio 3.0: the display standard (docs/OVERVIEW-STUDIO-SPEC.md section 4), ONE set of rules for the screen, the PDF and the Presentation ----------
+     The benefit map (4.1): the cells that are NOT part of a need. Such a cell that is empty or holds 0 shows N/A (a real amount the document prints is always shown). A figure the document should give and does not shows
+     "Not on document" (amber; the saved file keeps "Not found"). A policy of any other insurer is one "other" row: nothing is N/A there. */
+  var NOT_PART = { household: ['life', 'sev'], child: ['sev', 'ip', 'waiting'], debt: ['sev', 'ip'], death: ['sev', 'lsd', 'ip', 'waiting'], dread: ['life', 'lsd', 'ip', 'waiting'] };
+  var NOT_ON_DOC = 'Not on document';
+  function notPart(type, pid) { return (NOT_PART[type] || []).indexOf(pid) >= 0; }
+  /* What one cell of a need line shows: a number, "N/A", "Not on document", or null (blank). */
+  function cellVal(l, pid, k) {
+    var v = lineVal(l, pid, k);
+    if (v === 'N/A') return 'N/A';
+    if (l && notPart(l.type, pid) && (!isNum(v) || v === 0)) return 'N/A';
+    if (v === 'Not found') return NOT_ON_DOC;
+    return v;
+  }
+  /* The waiting period: as the document prints it; N/A where it is not part of the need, or where the document prints none on a need line. */
+  function waitVal(l) {
+    if (!l) return '';
+    var w = l.waiting; if (w === 'N/A') return 'N/A';
+    if (notPart(l.type, 'waiting')) return 'N/A';
+    var t = w == null ? '' : String(w).trim(); if (t === 'Not found') return NOT_ON_DOC;
+    return t || (l.type && l.type !== 'other' ? 'N/A' : '');
+  }
+  /* The term, in the same words everywhere whatever the document says (4.2): household "To age 65" (or 70), debt "<n> months", death-related "On death", additional expense "Whole of life", child care "To age <n>". */
+  function termText(l, owner, state) {
+    if (!l) return '';
+    var raw = String(l.term == null ? '' : l.term).trim(), low = raw.toLowerCase(), num = /(\d+(?:[.,]\d+)?)/.exec(raw), n = num ? parseFloat(num[1].replace(',', '.')) : null;
+    if (l.type === 'death') return 'On death';
+    if (l.type === 'dread') return 'Whole of life';
+    if (l.type === 'debt') { if (n == null) return raw; if (/year|yr/.test(low)) n = Math.round(n * 12); return Math.round(n) + ' months'; }
+    if (l.type === 'household') { var a = n != null && n >= 40 && n <= 100 ? n : ((owner && (owner.ipAge || owner.disabilityAge)) || (state && state.header && state.header.disabilityAge) || 65); return 'To age ' + a; }
+    if (l.type === 'child') return n != null && n < 40 ? 'To age ' + n : raw;
+    if (/whole\s*of\s*life/.test(low)) return 'Whole of life';
+    if (/death/.test(low)) return 'On death';
+    return raw;
+  }
+  /* The ABI of a line (4.3): its own; when the document gave one ABI for the whole policy or quote, that one; else "Not on document" for a line read from a document (blank for one nobody has read yet). */
+  function abiVal(l, owner) {
+    if (!l) return null;
+    if (isNum(l.abi) || l.abi === 'N/A') return l.abi;
+    if (owner && isNum(owner.abi)) return owner.abi;
+    if (l.abi === 'Not found') return NOT_ON_DOC;
+    var read = owner && owner.src && owner.src.kind && owner.src.kind !== 'factfind' && owner.st !== 'empty' && owner.st !== 'ff';
+    return read && l.type !== 'other' ? NOT_ON_DOC : null;
+  }
+  /* The type box (4.3): Standalone unless the document says accelerated. The saved file is left as it is (an unknown stays unknown there). */
+  function accText(l) { return l && l.accelerated === true ? 'Accelerated' : 'Standalone'; }
+  /* One short trade name per insurer (4.2), always shown with the number. */
+  var TRADE = [[/bright\s*rock/i, 'BrightRock'], [/momentum/i, 'Momentum'], [/ninety\s*-?\s*one|investec\s+investment/i, 'Ninety One'], [/stanlib/i, 'STANLIB'], [/alex(ander)?\s*forbes/i, 'Alexander Forbes'], [/discovery\s*health/i, 'Discovery Health'],
+    [/capital\s*legacy/i, 'Capital Legacy'], [/old\s*mutual|^om$/i, 'Old Mutual'], [/sanlam/i, 'Sanlam'], [/liberty/i, 'Liberty'], [/allan\s*gray/i, 'Allan Gray'], [/coronation/i, 'Coronation'], [/satrix/i, 'Satrix'], [/discovery/i, 'Discovery'], [/hollard/i, 'Hollard'], [/assupol/i, 'Assupol'], [/10x/i, '10X'], [/sygnia/i, 'Sygnia']];
+  function tradeName(s) { var t = String(s == null ? '' : s).trim(); if (!t) return ''; for (var i = 0; i < TRADE.length; i++) if (TRADE[i][0].test(t)) return TRADE[i][1]; return t; }
+  function nameNo(ins, no) { return [tradeName(ins), String(no == null ? '' : no).trim()].filter(Boolean).join(' '); }
 
   /* A line's figure for one pillar and key ("life", "lump"). The text "N/A" on a whole pillar gives "N/A". */
   function lineVal(line, p, k) {
@@ -48,6 +106,7 @@
       l.lsd.monthly = l.life.monthly; n++;                                                                       // round 4 (23 November): the debt's instalment is one figure; the Lump sum disability box is never left empty beside it
     }
     if ((l.type === 'household' || l.type === 'child' || l.type === 'death') && l.life && typeof l.life === 'object' && l.life.lump === 0 && (l.life.monthly === null || l.life.monthly === undefined || l.life.monthly === '')) { l.life.monthly = 0; n++; }
+    if (l.type === 'household' && l.lsd && typeof l.lsd === 'object' && l.lsd.lump === 0 && (l.lsd.monthly === null || l.lsd.monthly === undefined || l.lsd.monthly === '' || l.lsd.monthly === 'Not found')) { l.lsd.monthly = 0; n++; }          // Studio 3.0 (spec 4.1): the household figures are lump sum disability, so the same rule holds there
     return n;
   }
   /* The ACI in short points (round 4, 23 November): another insurer's ACI wording can be a whole paragraph. Every screen shows 1 to 3 short points and keeps the whole wording for the hover text and the policy card. The points are the
@@ -385,8 +444,8 @@
   }
   /* ---------- replacements (round 1.1) ---------- */
   function replOf(q) { var r = q && q.repl; return { answer: r && (r.answer === 'yes' || r.answer === 'no') ? r.answer : null, policies: r && Array.isArray(r.policies) ? r.policies : [] }; }
-  function quoteRef(q) { var n = q.number ? (/bright/i.test(q.insurer || '') ? 'CP ' : '') + q.number : ''; return [q.insurer, 'quote', n].filter(Boolean).join(' '); }
-  function policyRef(it) { return [it.insurer || 'Policy', it.policyNo].filter(Boolean).join(' '); }
+  function quoteRef(q) { var n = q.number ? (/bright/i.test(q.insurer || '') ? 'CP ' : '') + q.number : ''; return [tradeName(q.insurer), 'quote', n].filter(Boolean).join(' '); }
+  function policyRef(it) { return [tradeName(it.insurer) || 'Policy', it.policyNo].filter(Boolean).join(' '); }          // spec 4.2: one trade name per insurer, always with the number
   /* The current policies a quote can replace: every policy of block 1 except the one the quote itself became. */
   function replaceable(state, q) { var ids = chainIds(state, q); return policies(state).filter(function (e) { return !ids[e.item.id]; }); }
   /* Which quotes replace which policy, from the quotes that are still alive (not removed, not declined by the client or the insurer); answered: at least one such quote has had its replacement question answered. */
@@ -431,19 +490,105 @@
     return t;
   }
   function investments(state) { return active(state && state.blocks && state.blocks.investments && state.blocks.investments.items); }
-  /* "Personal investments" in block 3: every investment of block 8 (retirement annuities too), the gross values and the monthly contributions. */
-  function personalInvestments(state) {
-    var g = 0, m = 0, p = 0;
-    investments(state).forEach(function (i) { if (isNum(i.gross)) g = r2(g + i.gross); if (isNum(i.monthly)) m = r2(m + i.monthly); if (isNum(i.penalty)) p = r2(p + i.penalty); });
-    return { gross: g, monthly: m, penalty: p, net: r2(g - p), count: investments(state).length };
+  /* Studio 3.0 (spec 7.3 and 7.4, Paul 01/12/2026): retirement annuities (and a preservation fund) are RETIREMENT FUNDS, shown with the pension and provident funds; Investments holds the discretionary money only
+     (tax-free savings, unit trusts, endowments, other investment plans). The items stay where the saved file keeps them (an RA in block investments, a fund in block group): this is how they are SHOWN and COUNTED. */
+  var RA_RE = /retirement\s*annuit|(^|[^a-z])ra([^a-z]|$)|preserv/i;
+  function isRA(it) { return !!it && (it.kind === 'ra' || RA_RE.test(String(it.product || '')) || RA_RE.test(String(it.type || ''))); }
+  function discretionary(state) { return investments(state).filter(function (i) { return !isRA(i); }); }
+  var FUND_KINDS = { pension: 'Pension', provident: 'Provident', preservation: 'Preservation' };
+  /* Every retirement fund as one entry: { item, block, type, provider, product, policyNo, startDate, value, date, source, employee, employer, rate, basis, wr }. An RA's employee contribution is the client's own (with its
+     yearly increase) and it has no employer (N/A); a provident or pension fund's two contributions come from the payslip (POI): null = "R p.m. - POI needed". */
+  function retirementFunds(state) {
+    var out = [];
+    investments(state).forEach(function (i) {
+      if (!isRA(i)) return;
+      var vs = i.valueSource || null;
+      out.push({ item: i, block: 'investments', type: /preserv/i.test(String(i.product || '')) ? 'Preservation' : 'RA', provider: i.provider || '', product: i.product || 'Retirement annuity', policyNo: i.policyNo || '', startDate: i.startDate || null,
+        value: i.gross, date: i.valueDate || (vs && vs.date) || null, source: vs, employee: i.monthly, employer: 'N/A', increase: i.aci, rate: i.returnRate, basis: i.returnBasis || '', wr: !!i.wr });
+    });
+    groupItems(state).forEach(function (g) {
+      if (!FUND_KINDS[g.kind]) return;
+      var vs = g.valueSource || (g.statementDate ? { kind: 'group', date: g.statementDate } : null);
+      out.push({ item: g, block: 'group', type: FUND_KINDS[g.kind], provider: g.provider || '', product: g.product || (FUND_KINDS[g.kind] + ' fund'), policyNo: g.policyNo || g.memberNo || '', startDate: g.startDate || null,
+        value: g.value, date: (vs && vs.date) || g.statementDate || null, source: vs, employee: isNum(g.employee) ? g.employee : null, employer: isNum(g.employer) ? g.employer : null, words: g.contribWords || '', rate: g.returnRate, basis: g.returnBasis || '', wr: false, employerFund: true });
+    });
+    return out;
   }
-  /* Block 4, the shortfall: the FNA less what the client already has. Personal investments reduce the life pillar only (Paul's worked example). Never below nothing. */
+  function fundTotals(state) {
+    var v = 0, ee = 0, er = 0, poi = false, list = retirementFunds(state);
+    list.forEach(function (f) { if (isNum(f.value)) v = r2(v + f.value); if (isNum(f.employee)) ee = r2(ee + f.employee); else if (f.employerFund) poi = true; if (isNum(f.employer)) er = r2(er + f.employer); else if (f.employerFund) poi = true; });
+    return { value: v, employee: ee, employer: er, poiNeeded: poi, count: list.length };
+  }
+  /* "Personal investments": the discretionary investments (Studio 3.0: an RA is a retirement fund now), the gross values and the monthly contributions. */
+  function personalInvestments(state) {
+    var g = 0, m = 0, p = 0, list = discretionary(state);
+    list.forEach(function (i) { if (isNum(i.gross)) g = r2(g + i.gross); if (isNum(i.monthly)) m = r2(m + i.monthly); if (isNum(i.penalty)) p = r2(p + i.penalty); });
+    return { gross: g, monthly: m, penalty: p, net: r2(g - p), count: list.length };
+  }
+  /* The FNA the shortfall is worked from (spec 7.6): this review's FNA when there is one (a servicing FNA counts as this year's FNA), the newest of them; otherwise the LAST FNA (Background, from an earlier year). Never a counter offer. */
+  /* The quotes of THIS review in a block (spec 6 and 9): the last FNA of an earlier year (Background) is shown only on Needs & shortfall, never as a change or a quote of this review. */
+  function reviewQuotes(state, blockId) { var fs = fnaShown(state); return mainQuotes(state, blockId).filter(function (q) { return !(fs && fs.last && fs.quote === q); }); }
+  function fnaShown(state) {
+    var c = mainQuotes(state, 'fna').concat(mainQuotes(state, 'svFna')).filter(function (q) { return !q.counterOf; }), ry = +schema.reviewYear(state);
+    var thisYear = c.filter(function (q) { var d = schema.parseDMY(q.date); return quoteRole(state, q).role !== 'background' && (!d || d.y >= startYear(state)); }).sort(function (a, b) { return quoteKey(b) - quoteKey(a); });
+    if (thisYear.length) return { quote: thisYear[0], last: false, year: ry };
+    var bg = c.filter(function (q) { return quoteRole(state, q).role === 'background'; }).sort(function (a, b) { return quoteKey(b) - quoteKey(a); })[0] || c.sort(function (a, b) { return quoteKey(b) - quoteKey(a); })[0];
+    return bg ? { quote: bg, last: true, year: ry } : null;
+  }
+  /* Needs & shortfall (spec 7.6, Paul 01/12/2026): the need (the FNA shown) less what the client already has, per pillar. Current cover = group benefits + investments + retirement funds (RAs, provident, pension and preservation
+     funds); the client's personal risk policies are NEVER counted (they are what we review or replace). Paul's answer (b): the investment and retirement fund VALUES reduce LIFE COVER only; group severe illness, lump sum disability
+     and income disability reduce their own pillars. Never below nothing. */
   function shortfall(state) {
-    var f = shownQuotes(state, 'fna').filter(function (x) { return !x.counterOf; })[0];                            // never a counter offer (even one whose quote was removed): the need is the quote the client was first given
-    if (!f) return { has: false, fna: null, group: groupTotals(state), pi: personalInvestments(state), short: null };
-    var t = totals(f), g = groupTotals(state), pi = personalInvestments(state), floor = function (n) { return Math.max(0, r2(n)); };
+    var fs = fnaShown(state), f = fs && fs.quote, g = groupTotals(state), pi = personalInvestments(state), rf = fundTotals(state);
+    if (!f) return { has: false, fna: null, group: g, pi: pi, rf: rf, short: null, last: false };
+    var t = shownTotals(f), floor = function (n) { return Math.max(0, r2(n)); };
     var fna = { life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: t.ip.monthly };
-    return { has: true, quote: f, fna: fna, group: g, pi: pi, short: { life: floor(fna.life - (g.life + pi.gross)), sev: floor(fna.sev - g.sev), lsd: floor(fna.lsd - g.lsd), ip: floor(fna.ip - g.ip) } };
+    return { has: true, quote: f, last: fs.last, fna: fna, group: g, pi: pi, rf: rf, cover: { life: r2(g.life + pi.gross + rf.value), sev: g.sev, lsd: g.lsd, ip: g.ip },
+      short: { life: floor(fna.life - (g.life + pi.gross + rf.value)), sev: floor(fna.sev - g.sev), lsd: floor(fna.lsd - g.lsd), ip: floor(fna.ip - g.ip) } };
+  }
+  /* The totals a table shows (spec 4.4): the document's PRINTED totals where it printed them, otherwise the lines added up (a monthly instalment is in its own pillar only). The check compares the two. */
+  function shownTotals(x) {
+    var t = totals(x), pt = x && x.printedTotals;
+    if (pt && typeof pt === 'object') P.forEach(function (p) { var c = pt[p.id]; if (!c || typeof c !== 'object') return; p.keys.forEach(function (k) { if (isNum(c[k])) t[p.id][k] = c[k]; }); });
+    return t;
+  }
+  /* ---------- Studio 3.0: where a figure comes from and which one wins (spec 5.2) ----------
+     An item keeps what each source said: ffv (the Fact Find: { date, v: { key: n } }) and docv (the newest document read for it: { date, kind, file, page, v }). For each figure the source with the LATEST date wins; on the same
+     date the document wins; a document with no date counts as the newest. A figure a person checked by hand is never replaced (the check still names both). settleSources writes the winners into the item; sourceConflicts lists every
+     figure where the loser differs by more than R1 and 1%. */
+  function dk(v) { var d = schema.parseDMY(v); return d ? d.y * 10000 + d.m * 100 + d.d : 0; }
+  function srcWord(kind) { return kind === 'factfind' ? 'Fact Find' : kind === 'astute' ? 'Astute' : 'Statement'; }
+  function winnerOf(item, k) {
+    var d = item && item.docv, f = item && item.ffv, dv = d && d.v ? d.v[k] : null, fv = f && f.v ? f.v[k] : null;
+    if (!isNum(dv) && !isNum(fv)) return null;
+    if (!isNum(fv)) return { from: 'doc', value: dv };
+    if (!isNum(dv)) return { from: 'ff', value: fv };
+    var a = dk(d.date), b = dk(f.date), gap = Math.abs(dv - fv), same = gap <= 1 || gap <= Math.max(Math.abs(dv), Math.abs(fv)) * 0.01;
+    return !a || a >= b || same ? { from: 'doc', value: dv, other: fv } : { from: 'ff', value: fv, other: dv };          // the two agree: the document is shown as the source (no check either way)
+  }
+  function settleSources(item, keys, valueKey) {
+    if (!item) return 0; var n = 0, locked = item.st === 'confirmed' && item.by === 'person';
+    (keys || []).forEach(function (k) {
+      var w = winnerOf(item, k); if (!w || locked) return;
+      if (item[k] !== w.value) { item[k] = w.value; n++; }
+      if (k === valueKey) {
+        var s = w.from === 'doc' ? { kind: item.docv.kind || 'schedule', date: item.docv.date || null, file: item.docv.file || '', page: item.docv.page || null } : { kind: 'factfind', date: item.ffv.date || null, file: item.ffv.file || '', page: null };
+        if (JSON.stringify(item.valueSource || null) !== JSON.stringify(s)) { item.valueSource = s; n++; }
+        if (item.valueDate !== undefined || valueKey === 'gross') item.valueDate = s.date;
+      }
+    });
+    return n;
+  }
+  function sourceConflicts(item, keys) {
+    var out = []; if (!item || !item.docv || !item.ffv) return out;
+    if (item.st === 'confirmed' && item.by === 'person') return out;          // Studio 3.0 (Paul 19:52): once Paul has picked or typed the figure, the difference is settled
+    (keys || []).forEach(function (k) {
+      var dv = item.docv.v && item.docv.v[k], fv = item.ffv.v && item.ffv.v[k]; if (!isNum(dv) || !isNum(fv)) return;
+      var gap = Math.abs(dv - fv), big = Math.max(Math.abs(dv), Math.abs(fv)); if (gap <= 1 || gap <= big * 0.01) return;
+      var w = winnerOf(item, k), doc = { word: srcWord(item.docv.kind), date: item.docv.date || '', value: dv }, ff = { word: 'Fact Find', date: item.ffv.date || '', value: fv }, win = w.from === 'doc' ? doc : ff, lose = w.from === 'doc' ? ff : doc;
+      out.push({ key: k, win: win, lose: lose, text: lose.word + (lose.date ? ' ' + lose.date : '') + ' ' + fmtR(lose.value) + (dk(lose.date) < dk(win.date) || !lose.date ? ' is older than ' : ' differs from ') + win.word + (win.date ? ' ' + win.date : '') + ' ' + fmtR(win.value) + ' - ' + win.word + ' used' });
+    });
+    return out;
   }
   /* "Compared with what you have now": three rows (what you have now; this quote; the difference) for the lump sums, the income protector (R p.m.) and the monthly premium, for EVERY quote (round 2.4, Paul 30 November 12:47).
      A servicing quote is compared with the ONE policy it is on; a new business quote with all of the client's current personal cover (block 1) and, when its Replacing existing policies question names policies, a fourth row
@@ -522,6 +667,18 @@
     var before = pol && isNum(pol.premium) ? pol.premium : null, after = isNum(q && q.premium) ? q.premium : null, diff = isNum(before) && isNum(after) ? r2(after - before) : null;
     return { policy: pol, rows: rows, totals: { now: tn, next: tx, delta: dl }, premium: { now: before, next: after, diff: diff, pct: isNum(diff) && before > 0 ? Math.round(diff / before * 10000) / 100 : null }, changed: rows.filter(function (r) { return r.status !== 'same'; }).length };
   }
+  /* Studio 3.0 (spec 9, Paul 01/12/2026): the kind of a STRAIGHT servicing quote follows what its lines do against the policy it is on, never the file name: only adds or raises lines = Straight increase; only removes or lowers
+     = Straight reduction; adds AND removes (one bond swapped for another) = Servicing change. A servicing FNA, shortfall or reduced quote keeps its kind. null: nothing to tell (no policy, no lines, nothing changed). */
+  var STRAIGHT = { svincrease: 1, svreduction: 1, svchange: 1 };
+  function linesKind(state, q) {
+    if (!q || !STRAIGHT[q.kind] || q.counterOf || !activeLines(q).length || !servicingPolicy(state, q)) return null;
+    var d = servicingDiff(state, q), up = false, down = false;
+    d.rows.forEach(function (r) {
+      if (r.status === 'added') up = true; else if (r.status === 'removed') down = true;
+      else if (r.status === 'changed') r.cells.forEach(function (c) { if (!isNum(c.delta) || Math.abs(c.delta) < 0.005 || (c.key === 'monthly' && c.pillar !== 'ip')) return; if (c.delta > 0) up = true; else down = true; });
+    });
+    return up && down ? 'svchange' : up ? 'svincrease' : down ? 'svreduction' : null;
+  }
   /* "What changed, need by need" (round 2.4, Paul 30 November 12:47): for a servicing quote where both sides are BrightRock, one plain sentence for each need that changed or is new or removed (a need that is the same is not listed).
      One function: the screen, the PDF and the Presentation all print these sentences. */
   function servicingChanges(state, q) {
@@ -541,18 +698,21 @@
       if (c.pillar === 'ip') return r.type === 'debt' ? 'Instalment Protector' : NAME.ip;
       return NAME[c.pillar] + (c.key === 'monthly' ? ' income portion' : '');
     }
+    /* Studio 3.0 (spec 8 part 8): plain sentences of what the quote adds, removes or changes, e.g. "Adds debt House - Riverside R3,900,000 (240 months)." "Removes debt House - Oakview R1,100,000." */
+    var MAIN = { household: 'lsd', child: 'life', debt: 'life', death: 'life', dread: 'sev', other: 'life' };
+    function plain(r) { var t = (r.next || r.now).type; return t === 'debt' ? 'debt ' + (r.debt || 'a debt') : t === 'child' ? 'child care' + (r.name ? ' for ' + r.name : '') : t === 'household' ? 'household needs' : t === 'death' ? 'death-related needs' : t === 'dread' ? 'additional expense needs' : (r.label || 'a benefit'); }
+    function mainVal(l) { if (!l) return null; var k = MAIN[l.type] || 'life', v = lineVal(l, k, 'lump'); return isNum(v) ? v : null; }
     d.rows.forEach(function (r) {
       if (r.status === 'same') return;
       var nm = needName(r), n = function (v) { return isNum(v) ? v : 0; };
       if (r.status === 'added' || r.status === 'removed') {
-        var side = r.status === 'added' ? 'next' : 'now', parts = [];
-        r.cells.forEach(function (c) { var v = c[side]; if (!isNum(v) || v <= 0) return; if (c.key === 'monthly' && c.pillar !== 'ip') return; parts.push(what(r, c) + ' ' + fmtR(v) + (c.key === 'monthly' ? ' p.m.' : '')); });
-        out.push({ status: r.status, need: nm, text: nm + (r.status === 'added' ? ' (new)' : ' (removed)') + (parts.length ? ': ' + parts.join(', ') : '') });
+        var l = r.status === 'added' ? r.next : r.now, v = mainVal(l), term = r.status === 'added' && l && (l.type === 'debt' || l.type === 'child') ? termText(l, q, state) : '';
+        out.push({ status: r.status, need: nm, text: ((r.status === 'added' ? 'Adds ' : 'Removes ') + plain(r) + (isNum(v) ? ' ' + fmtR(v) : '') + (term ? ' (' + term + ')' : '') + '.').replace(/\.\.$/, '.') });
       } else {
-        var ch = r.cells.filter(function (c) { return isNum(c.delta) && Math.abs(c.delta) >= 0.005 && !(r.type === 'debt' && c.key === 'monthly' && c.pillar !== 'ip'); }).map(function (c) {          // a debt's instalment is in three boxes: it is said once, as the Instalment Protector
-          return what(r, c) + (c.key === 'monthly' ? ' p.m.' : '') + ' is ' + fmtR(n(c.now)) + ' now and ' + fmtR(n(c.next)) + ' on the quote (' + fmtDiff(c.delta) + ')';
+        var ch = r.cells.filter(function (c) { return isNum(c.delta) && Math.abs(c.delta) >= 0.005 && !(c.key === 'monthly' && c.pillar !== 'ip'); }).map(function (c) {          // a lump sum's income portion moves with it: the lump sum is said
+          return what(r, c) + ' from ' + fmtR(n(c.now)) + (c.key === 'monthly' ? ' p.m.' : '') + ' to ' + fmtR(n(c.next)) + (c.key === 'monthly' ? ' p.m.' : '');
         });
-        if (ch.length) out.push({ status: 'changed', need: nm, text: nm + ': ' + ch.join('; ') });
+        if (ch.length) out.push({ status: 'changed', need: nm, text: ('Changes ' + plain(r) + ': ' + ch.join('; ') + '.').replace(/\.\.$/, '.') });          // an amount ending in p.m. keeps one full stop
       }
     });
     return { policy: pol, bright: true, sentences: out };
@@ -595,9 +755,8 @@
       });
     });
     if (!hit) return null;
-    var live = hit.live, ch = servicingChanges(state, hit.q), what = ch.sentences.length ? ch.sentences[0].text + (ch.sentences.length > 1 ? ' (and ' + (ch.sentences.length - 1) + ' more)' : '') : (hit.q.reason || '');
-    var ref = hit.block.one.replace(/ quote$/, '') + (live.number ? ' ' + live.number : '');
-    var text = 'Accepted change: ' + (live.startDate ? 'from ' + live.startDate + ' ' : '') + 'this policy becomes ' + (isNum(live.premium) ? fmtR(live.premium) + ' a month' : 'the new premium') + ' (' + ref + ')' + (what ? ': ' + what : '') + '. The new schedule replaces these lines when it arrives.';
+    var live = hit.live, ref = hit.block.title + (live.number ? ' ' + live.number : '') + (hit.q.signedDate ? ', signed ' + hit.q.signedDate : '');          // Studio 3.0 (spec 6): the banner in the spec's words; "signed" once the adviser typed the date (Paul, answer g)
+    var text = 'Accepted change: ' + (live.startDate ? 'from ' + live.startDate + ' ' : '') + 'this policy becomes ' + (isNum(live.premium) ? fmtPrem(live.premium) + ' p.m.' : 'the new premium') + ' (' + ref + '). The new schedule replaces these lines when it arrives.';
     return { text: text, quote: hit.q, startDate: live.startDate || null, premium: isNum(live.premium) ? live.premium : null };
   }
   /* A "+R1,234" or "−R1,234" for a difference; "R0" when there is none. */
@@ -669,7 +828,9 @@
     return { on: null, by: 'none' };
   }
   /* A proposed investment counts as LOADED only when a document or the adviser filled it: the Fact Find's own skeleton row (st ff) is only the request. */
-  function proposalsLoaded(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { return it.st !== 'ff' && it.st !== 'empty'; }); }
+  /* Studio 3.0 (spec 11): the proposed investments of THIS review only; a quote dated before the year this review started is History (never shown, printed or presented). One without a date is shown. */
+  function shownProposed(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { var d = schema.parseDMY(it.date); return !d || d.y >= startYear(state); }); }
+  function proposalsLoaded(state) { return shownProposed(state).filter(function (it) { return it.st !== 'ff' && it.st !== 'empty'; }); }
   /* The checklist: for each quote line of the menu its state (outstanding: asked for and nothing loaded; loaded: asked for and loaded; added: not asked for but a quote was added or loaded; notasked; unknown: no request known and nothing loaded), its quote count and its words. */
   function checklist(state) {
     var rows = {}, askedN = 0, loadedN = 0, outN = 0, addedN = 0, known = !!askedBlocks(state);
@@ -685,10 +846,10 @@
     });
     return { rows: rows, asked: askedN, loaded: loadedN, outstanding: outN, added: addedN, known: known };
   }
-  var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
+  var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', svChange: 'Left out: no servicing change quote.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
-  return { funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

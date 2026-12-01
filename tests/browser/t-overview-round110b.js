@@ -154,7 +154,7 @@ srv.listen(0, async () => {
   const noOverflow = await p.evaluate(() => { const m = document.querySelector('#main'); return m.scrollWidth <= m.clientWidth + 1; }); ok(noOverflow, '4. the entry screen does not scroll sideways with the full quote');
   const pdfFile = out + '/r14-overview.pdf', bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(pdfFile, Buffer.from(bytes));
   const pages = parseInt(/Pages:\s+(\d+)/.exec(cp.execFileSync('pdfinfo', [pdfFile]).toString())[1], 10), raw = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-raw', pdfFile, '-']).toString();
-  let qp = 0, pp = 0; for (let i = 1; i <= pages; i++) { const t = raw(i); if (!qp && /Underwriting outcome/.test(t)) qp = i; if (!pp && /Will not be replaced|will be replaced by/.test(t) && /Current personal risk policies/.test(t)) pp = i; }
+  let qp = 0, pp = 0; for (let i = 1; i <= pages; i++) { const t = raw(i); if (!qp && /Underwriting outcome/.test(t)) qp = i; if (!pp && /Will not be replaced|will be replaced by/.test(t) && /Personal risk policies/.test(t)) pp = i; }
   ok(qp > 0 && /Replacing your existing policies/.test(raw(qp)) && /Change moment/i.test(raw(qp)) && /Raised blood pressure/.test(raw(qp)), '4. the PDF quote page holds the lines, the pay-out table, the terms and the replacements (page ' + qp + ')');
   const info = cp.execFileSync('pdfinfo', ['-f', String(qp), '-l', String(qp), pdfFile]).toString(); const size = /Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/.exec(info);
   ok(!!size && parseFloat(size[2]) > parseFloat(size[1]), '4. that PDF page is a tall page made to fit the content: ' + (size ? size[1] + ' x ' + size[2] + ' pt' : 'unknown'));

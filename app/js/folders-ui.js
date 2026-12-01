@@ -327,6 +327,19 @@
     if (sub === SLOW) return { reason: 'slow-list' };
     return { handle: sub.handle, label: sub.parts.join(' \\ '), several: clients.length > 1 };
   }
+  /* Studio 3.0 (spec 13.1): the client's newest Fact Find file, read from the connected folders. With ask false nothing is asked of Chrome (the Studio links by itself only when the folders are already allowed); with ask true
+     (a click is behind it) Chrome may ask. Resolves { name, handle, text, label } or { reason }. */
+  async function factFindFile(info, ask) {
+    var noop = function () {}, r = await liveRoots(!!ask, noop, { early: true });
+    if (r.reason) return { reason: r.reason };
+    if (F.norm(info.sname) === '') return { reason: 'names' };
+    var f = await findInOpen(r, info, noop); if (f.slow) return { reason: 'slow-find' };
+    var best = null;
+    for (var i = 0; i < f.clients.length; i++) { var c = await race(F.latestFactFind(f.clients[i]), TIMEOUTS.list); if (c && c !== SLOW && (!best || F.dateKey(c.name, c.rel).sort > F.dateKey(best.name, best.rel).sort)) best = c; }
+    if (!best) return { reason: f.clients.length ? 'nofile' : 'client' };
+    var file = await race(best.handle.getFile(), TIMEOUTS.openFile || 20000); if (file === SLOW) return { reason: 'slow-list' };
+    return { name: best.name, handle: best.handle, text: await file.text(), label: best.rel.join(' \\ ') };
+  }
   /* A small file kept at the top of a connected folder (the Presentation's key-points library, `wr-keypoints.json`): New Business first, then Client Files. Reads only. The browser is asked for a folder's permission
      only when ask is true (a click is behind it); otherwise only a folder that is already open to this page is read. Resolves { text, from } or null. */
   async function rootFile(name, ask) {
@@ -369,5 +382,5 @@
     return (lastFolder ? '<div>Saved in <b>' + esc(lastFolder) + '</b></div>' : '') + (line ? '<div class="fnote">' + line + '</div>' : '');
   }
 
-  FF.foldersUI = { init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { factFindFile: factFindFile, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

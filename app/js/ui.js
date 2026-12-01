@@ -221,7 +221,7 @@
   /* The draft in the browser is removed only once the file is on disk and has been read back and matches. If the check fails or cannot be made, the draft stays. */
   function saveJson(forceAs) {
     var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
-    writeFile(blob, currentBase() + '.json', 'Fact Find', '.json', forceAs ? null : fileHandle, 'fact-find-data', fileHandle, { auto: !forceAs }).then(function (h) {
+    return writeFile(blob, currentBase() + '.json', 'Fact Find', '.json', forceAs ? null : fileHandle, 'fact-find-data', fileHandle, { auto: !forceAs }).then(function (h) {
       if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); }
       else if (!fileBase) fileBase = currentBase();
       return readBack(h, text).then(function (v) {
@@ -3342,6 +3342,30 @@
   if (keeper) keeper.purge().then(function () { return logBarShow(); });                              // a log kept from an earlier page that was never saved: say so at once
   window.FF.app = { get state() { return state; }, redraw: redraw, setState: function (s) { state = s; redraw(); }, makePdf: makePdf, voiceHear: vmHear, voice: vm, voiceLog: convoLog, engineLog: vmEngineLog, spendSpeech: spendSpeech };
   redraw();
+  /* Fact Find 6.1 (Client Overview Studio 3.0, spec 13.1): opened from the Studio's Other forms, the page opens THAT client's Fact Find. When it has another client open (unsaved changes kept from the last visit), it asks first;
+     the open one is saved first. The same client's unsaved changes are offered back as before. */
+  var HFS = window.FF && FF.handover, FROM = HFS && HFS.wantsStudio && HFS.wantsStudio(window) ? HFS.peekFull() : null; if (HFS && HFS.stripStudio) HFS.stripStudio(window);
+  function openFromStudio() {
+    try { state = store.fromJSON(FROM.text); vmFreshForm(); logBoundary(); fileHandle = null; lastFolder = null; fileBase = String(FROM.name || '').replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; rememberHandle(null); saveDraft(); redraw(); toast('Opened ' + (store.clientName(state) || 'the client') + '\u2019s Fact Find from the Client Overview Studio.', 7000); }
+    catch (e) { toast(e.message || 'Could not open the Fact Find the Studio sent.', 7000); }
+    if (HFS) HFS.clearFull();
+  }
+  if (FROM && (!restored || (HFS.sameClient(FROM.who, restored.header.fname, restored.header.sname) === false))) {
+    var fromWho = [FROM.who.fname, FROM.who.sname].filter(Boolean).join(' ') || 'the client';
+    if (!restored || !store.clientName(restored)) { restored = null; draftHold = false; openFromStudio(); }
+    else {
+      var otherWho = store.clientName(restored), od = document.createElement('dialog'); od.id = 'fromStudio';
+      od.innerHTML = '<h2>Open ' + esc(fromWho) + '\u2019s Fact Find?</h2><p class="help">Open ' + esc(fromWho) + '\u2019s Fact Find instead of ' + esc(otherWho) + '? (your open one is saved first)</p><div class="dlg-actions"><button class="btn ghost small" id="fromStudioNo" type="button">Keep ' + esc(otherWho) + '</button><span class="grow"></span><button class="btn small" id="fromStudioYes" type="button">Open ' + esc(fromWho) + '\u2019s Fact Find</button></div>';
+      document.body.appendChild(od); od.addEventListener('cancel', function (e) { e.preventDefault(); });
+      var keepThem = restored; restored = null;
+      od.querySelector('#fromStudioYes').addEventListener('click', function () {
+        state = keepThem; fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; od.close(); od.remove(); redraw();
+        recallHandle().then(function (h) { if (h && fileBase) fileHandle = h; return saveJson(); }).then(function () { if (dirty) { toast('Your open Fact Find was not saved, so ' + fromWho + '\u2019s was not opened. Save it, then open the form again from the Studio.', 9000); return; } openFromStudio(); });
+      });
+      od.querySelector('#fromStudioNo').addEventListener('click', function () { state = keepThem; fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; od.close(); od.remove(); recallHandle().then(function (h) { if (h && fileBase) fileHandle = h; }); redraw(); });
+      od.showModal(); od.querySelector('#fromStudioYes').focus();
+    }
+  } else if (FROM && HFS) HFS.clearFull();
   if (restored) {
     var who = store.clientName(restored) || 'the last client', rd = document.createElement('dialog'); rd.id = 'restoreDraft';
     rd.innerHTML = '<h2>Unsaved changes found</h2><p class="help">The last Fact Find, for ' + esc(who) + ', had changes that were not saved. Restore them, or start a new Fact Find? Starting a new one throws those changes away.</p>' +

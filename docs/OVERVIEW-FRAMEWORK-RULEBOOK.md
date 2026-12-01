@@ -56,10 +56,8 @@ Mock-ups (view only, they hold a REAL client's figures, never copy names or figu
 - On the current policy: "Accepted change: from <effective date> this policy becomes R<new premium> a month (<quote type> <CP number>, signed <date>): <one line of what changes>. The new schedule replaces these lines when it arrives."
 - Badges: Current, Pending.
 
-## 8. The Studio's Claude chat box
-- A chat panel in the Studio. Claude asks ONLY what the documents cannot answer (two dates that disagree, a figure that is missing or out of date, whether a found quote belongs to this review), one question at a time with its suggestion.
-- On Paul's answer, Claude changes the overview itself and says what it changed.
-- Never asks what is already in a document.
+## 8. (Removed) No Claude chat box
+- **Paul, 1 December 19:52 (relayed by the Fix Skills chat): there is NO chat box in the Studio** (no stub, button or placeholder). The Studio itself shows what a chat box would have asked: where two dates disagree, a figure is missing or out of date, or a found quote may not belong to this review, an amber check on the page names both values and the source of each, and Paul picks or types the right one there. Nothing is guessed and nothing is hidden.
 
 ## 9. Business section (Paul 13:23)
 - Strictly a separate overview, but included in the Presentation (and Studio menu) under its own BUSINESS heading, only when the client owns a business or has business cover.
@@ -81,5 +79,5 @@ Daniel Marsh, born 14/03/1979, net R92,000 p.m., meeting 20/11/2026, overview 25
 - Business: "Marsh Agri (Pty) Ltd", 100%, keyman Discovery R8,000,000 existing; keyman quote requested (still needed: cover amount).
 
 ## 12. Build order (suggested)
-1. Roles + what replaces what + years (1-3); 2. Menu and rename (4); 3. Columns and flags (5-7); 4. Business section (9); 5. Presentation (10); 6. Claude chat box (8) last (needs Paul's key; ask nothing already in a document).
+1. Roles + what replaces what + years (1-3); 2. Menu and rename (4); 3. Columns and flags (5-7); 4. Business section (9); 5. Presentation (10). (A sixth step, a Claude chat box, was removed on Paul's word of 1 December 19:52.)
 Each step explained back in a short table, built on Paul's word, merged on his own "merge". Contract changes (new keys: role, effectiveDate, startDate, rateOfReturn, business block) go in the FOR THE FIX SKILLS CHAT block so the client-overview-skill follows.

@@ -132,7 +132,7 @@ srv.listen(0, async () => {
   ok(/Another quote is also accepted/.test(cks), '4. the Checks panel lists it as a real reason');
   await p.evaluate(() => document.querySelector('#main .acceptbox').scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); await p.screenshot({ path: out + '/r13-accept.png' });
   const dot = await p.evaluate(() => OV.check.run(OV.app.state).dots.fna); ok(dot === 'amber', '4. the FNA page dot is amber while two quotes are accepted: ' + dot);
-  await p.check('#main input[data-second]'); await p.waitForTimeout(300);
+  await p.check('#main input[data-second="blocks.reduced.quotes.0"]'); await p.waitForTimeout(300);          // Studio 3.0: the FNA and the reduced quote share the New policy quotes page: tick the reduced quote's own box
   ok(!(await p.$('#main .acceptbox.bad')) && (await p.$('#main .acceptbox input[data-second]:checked')) && (await p.evaluate(() => OV.app.state.blocks.reduced.quotes[0].second === true)), '4. ticking "Second policy alongside the first" removes the red warning and keeps the box');
   ok(!(await p.evaluate(() => (document.querySelector('#checks') || {}).textContent || '').then(t => /Another quote is also accepted/.test(t))), '4. and the Checks panel no longer lists it');
   await p.selectOption(Q('reduced', 0, 'status'), 'notaccepted'); await p.waitForTimeout(250);

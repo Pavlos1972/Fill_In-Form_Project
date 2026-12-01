@@ -49,6 +49,21 @@
   function stripFlag(win) {
     try { var w = win || window; if (wants(w) && w.history && w.history.replaceState) w.history.replaceState(null, '', w.location.pathname + w.location.search.replace(/([?&])from=factfind&?/, '$1').replace(/[?&]$/, '') + w.location.hash); } catch (e) { /* the address stays as it is */ }
   }
+  /* Studio 3.0 (docs/OVERVIEW-STUDIO-SPEC.md section 13.1): the Client Overview Studio opens THIS client's Fact Find. It leaves the client's whole Fact Find file (as it read it from the client's folder) for an hour; the Fact Find
+     page opened with ?from=studio opens it, and asks first when it has another client open. */
+  var KEY_FF = 'wr-handover-ff';
+  function sendFull(factFindJson, name, win) {
+    var ls = store(win); if (!ls) return false;
+    try { var j = JSON.parse(factFindJson), ff = function (id) { return j.f && j.f[id] && j.f[id].v ? String(j.f[id].v).trim() : ''; };
+      ls.setItem(KEY_FF, JSON.stringify({ at: Date.now(), name: String(name || ''), who: { fname: ff('fname'), sname: ff('sname') }, text: factFindJson })); return true; } catch (e) { return false; }
+  }
+  function peekFull(win, now) {
+    var ls = store(win); if (!ls) return null;
+    try { var r = JSON.parse(ls.getItem(KEY_FF) || 'null'); if (!r || !r.text) return null; if ((now || Date.now()) - r.at > MAX) { ls.removeItem(KEY_FF); return null; } return r; } catch (e) { return null; }
+  }
+  function clearFull(win) { var ls = store(win); try { if (ls) ls.removeItem(KEY_FF); } catch (e) { /* storage unavailable */ } }
+  function wantsStudio(win) { try { return /[?&]from=studio(?:&|$)/.test((win || window).location.search); } catch (e) { return false; } }
+  function stripStudio(win) { try { var w = win || window; if (wantsStudio(w) && w.history && w.history.replaceState) w.history.replaceState(null, '', w.location.pathname + w.location.search.replace(/([?&])from=studio&?/, '$1').replace(/[?&]$/, '') + w.location.hash); } catch (e) { /* the address stays as it is */ } }
   /* The "Other forms" menu: a native <details id="otherForms"> with its links in .ofmenu. */
   function bindMenu(doc) {
     doc = doc || document;
@@ -59,5 +74,5 @@
     });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   }
-  return { send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
+  return { sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
 });

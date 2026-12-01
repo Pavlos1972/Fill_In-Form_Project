@@ -21,7 +21,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Lena' }, sna
     risk: [{ d: { prov: 'Liberty', spend: 'R 500.00', broker: 'Other broker' } }, { d: { prov: 'Liberty', spend: 'R 700.00', broker: 'Other broker' } }], grp: [{ d: { prov: 'Test Group', spend: '', broker: 'Other broker' } }], ret_ra: [], inv: [], raq: [], invq: [], bfred: [] } };
 const READ = {
   FNA11: { insurer: 'BrightRock', number: '100000011', date: '19/11/2026', rates: 'Non-smoker rates', aci: 7.5, aciText: '7.5% + defined age rater', premium: 2900, abi: 5, servicing: false, disabilityAge: 65, lines: [
-    { type: 'household', term: 'Standalone', life: { lump: 800000, monthly: 5000 } }, { type: 'child', name: 'Amy', waiting: '3 months', life: { lump: 500000, monthly: 5000 } },
+    { type: 'household', term: 'Standalone', lsd: { lump: 800000, monthly: 5000 } }, { type: 'child', name: 'Amy', waiting: '3 months', life: { lump: 500000, monthly: 5000 } },
     { type: 'debt', debt: 'Home loan', life: { lump: 1200000, monthly: 12000 }, ip: { monthly: 12000 } }, { type: 'debt', debt: '', life: { lump: 190000, monthly: 4000 } }, { type: 'debt', debt: 'Mahindra XUV 700', life: { lump: 300000, monthly: 6000 } },
     { type: 'dread', sev: { lump: 500000 } }] },
   RED22: { insurer: 'BrightRock', number: '100000022', date: '19/11/2026', aci: 10, premium: 1400, lines: [{ type: 'household', life: { lump: 300000, monthly: 2000 } }, { type: 'death', life: { lump: 100000, monthly: 1000 } }] },
@@ -63,22 +63,22 @@ srv.listen(0, async () => {
   const c0 = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c0.addInitScript(init, READ);
   const p0 = await c0.newPage(); const errs = []; p0.on('pageerror', e => errs.push(e.message)); dismiss(p0);
   await p0.goto(base + 'overview.html'); await p0.waitForTimeout(700);
-  const top = await p0.evaluate(() => ({ label: document.querySelector('#btnReadFolder').textContent, docs: !!document.querySelector('#docs, #aiSwitch, #aiNote'), nums: [...document.querySelectorAll('#nav button[data-block]')].map(x => x.textContent.trim()), h2: document.querySelector('#main h2').textContent }));
+  const top = await p0.evaluate(() => ({ label: document.querySelector('#btnReadFolder').textContent, docs: !!document.querySelector('#docs, #aiSwitch, #aiNote'), nums: [...document.querySelectorAll('#nav button[data-block]')].map(x => ((x.querySelector('.lbl') || x).textContent).trim()), h2: document.querySelector('#main h2').textContent }));
   ok((await Promise.all(['btnNew', 'btnOpen', 'btnSave', 'btnReadFolder', 'btnPreview', 'btnPdf', 'btnPresent'].map(id => vis(p0, id)))).every(Boolean), '1. the top bar shows New, Open, Save, Load from client folder, Preview PDF, Save PDF and Present');
   ok(/^Load from client folder/.test(top.label) && !(await vis(p0, 'btnUpload')) && !(await vis(p0, 'btnLoad')) && !(await vis(p0, 'btnFolders')) && !(await vis(p0, 'btnReview')) && !(await vis(p0, 'btnSaveAs')) && !(await vis(p0, 'btnSettings')), '1. ONE load button; Fill from Fact Find, Folders, New review year, Save as and Settings are not on the bar');
   await p0.click('#moreMenu summary');
-  ok((await Promise.all(['btnLoad', 'btnFolders', 'btnReview', 'btnSaveAs', 'btnSettings'].map(id => vis(p0, id)))).every(Boolean), '1. the More menu holds Fill from Fact Find, Folders, New review year, Save as and Settings');
+  ok((await Promise.all(['btnFolders', 'btnReview', 'btnSaveAs', 'btnSettings', 'btnCheck'].map(id => vis(p0, id)))).every(Boolean) && await vis(p0, 'btnLinkFF'), '1. the More menu holds Folders, New review year, Save as, Settings and Check all blocks; Link Fact Find sits by the title (Studio 3.0: it replaces Fill from Fact Find)');
   await p0.keyboard.press('Escape'); ok(!(await vis(p0, 'btnSettings')), '1. Escape closes the More menu');
   ok(!top.docs, '1. there is no Documents panel on the right');
-  ok(top.nums.length >= 17 && top.nums.every(t => !/^\d/.test(t)) && top.nums.includes('FNA quote') && top.nums.includes('Reduced quotes') && top.nums.some(t => /^New policies/.test(t)) && top.h2 === 'Client details', '1. the menu has no block numbers: ' + top.nums.join(' | '));
+  ok(top.nums.length >= 10 && top.nums.every(t => !/^\d/.test(t)) && top.nums.includes('Needs & shortfall') && top.nums.includes('New policy quotes') && top.nums.includes('Servicing quotes') && top.h2 === 'Client details', '1. the menu has no block numbers (Studio 3.0: the spec\'s page entries): ' + top.nums.join(' | '));
   await p0.evaluate(t => OV.app.fillFactFindText(t, 'ff.json'), JSON.stringify(FFJ)); await p0.evaluate(() => { OV.app.setState(OV.app.state); });
   /* the pager skips a page that does not apply */
   const pager = async id => { await p0.evaluate(i => OV.app.go(i), id); await p0.waitForTimeout(80); return p0.evaluate(() => [...document.querySelectorAll('#main .pagenav button')].map(x => x.textContent.replace(/\s+/g, ' ').trim())); };
-  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: New policies \u203a']), '1. Next from Shortfall is New policies (Studio 2.6: the pager follows the menu; there is no servicing quote, so no policy entry)');
+  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: Servicing quotes \u203a']), '1. Next from Needs & shortfall is Servicing quotes (Studio 3.0: the pager follows the spec\'s menu)');
   await p0.evaluate(() => { OV.app.state.blocks.group.items.forEach(g => { g.removed = true; }); OV.app.redraw(); });
-  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: New policies \u203a']), '1. and without group risk too');
-  ok(JSON.stringify(await pager('reduced')) === JSON.stringify(['\u2039 Back: FNA quote', 'Next: Comparative quotes \u203a']), '1. without group risk the Shortfall quote page is skipped, going back too');
-  ok((await pager('_client')).join('|') === 'Next: Current personal risk policies \u203a' && (await pager('goals')).join('|') === '\u2039 Back: Proposed investments', '1. Client details has only Next; the last page only Back');
+  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: Servicing quotes \u203a']), '1. and without group risk too');
+  ok(JSON.stringify(await pager('reduced')) === JSON.stringify(['\u2039 Back: Servicing quotes', 'Next: Investments & goals \u203a']) && await p0.evaluate(() => !document.querySelector('#main [data-upc="shortfallQuote"]') && !!document.querySelector('#main [data-upc="fna"]')), '1. without group risk (and no investments or funds) the New policy quotes page offers no shortfall quote (Studio 3.0: one page for the new business quotes)');
+  ok((await pager('_client')).join('|') === 'Next: Personal risk policies \u203a' && (await pager('goals')).join('|') === '\u2039 Back: New policy quotes', '1. Client details has only Next; the last page only Back');
   await p0.evaluate(() => { OV.app.state.blocks.group.items.forEach(g => { g.removed = false; }); OV.app.redraw(); });
   /* reading is on, there is no key: said plainly, with a link to Settings */
   await p0.evaluate(() => OV.app.ingest([new File(['FNA11'], 'BR FNA - 100000011 - 19.11.26.pdf', { type: 'application/pdf' })], { block: 'fna' }));
@@ -101,7 +101,7 @@ srv.listen(0, async () => {
   await p0.evaluate(() => OV.app.go('fna')); await p0.click('[data-upc=fna]'); await p0.waitForTimeout(500);
   const pk0 = await p0.evaluate(() => window.__picks);
   ok(pk0.length === 1 && pk0[0].startIn === null && pk0[0].id === 'overview-docs', '1. Upload from client folder, with no folders connected, opens the normal file window by itself: ' + JSON.stringify(pk0));
-  ok(await p0.evaluate(() => !/Upload from another folder|\+ Add new|Add another/.test(document.querySelector('#main').textContent) && /\+ Add [A-Za-z ]+quote/.test(document.querySelector('#main').textContent) && !/type in by hand/.test(document.querySelector('#main').textContent) && document.querySelectorAll('#main [data-upc]').length === 1), '1. one "+ Add ... quote" button in the block and no "type in by hand" link (round 2.0: a quote is added whole)');
+  ok(await p0.evaluate(() => !/Upload from another folder|\+ Add new|Add another/.test(document.querySelector('#main').textContent) && /\+ Add [A-Za-z ]+quote/.test(document.querySelector('#main').textContent) && !/type in by hand/.test(document.querySelector('#main').textContent) && (function () { var u = [...document.querySelectorAll('#main [data-upc]')].map(b => b.dataset.upc); return u.indexOf('fna') >= 0 && new Set(u).size === u.length; })()), '1. one "+ Add ... quote" button for each kind on the New policy quotes page (Studio 3.0) and no "type in by hand" link (round 2.0: a quote is added whole)');
   ok(errs.length === 0, '1. no page error: ' + errs.join(' | '));
   await c0.close();
 
@@ -151,8 +151,8 @@ srv.listen(0, async () => {
   const kid = fna.lines.filter(l => l.type === 'child')[0];
   ok(kid.sname === 'Load' && kid.st === 'confirmed' && kid.match === 'factfind' && deb[0].st === 'confirmed' && deb[1].st === 'confirmed' && deb[2].st === 'verify', '2. the child and the two debts that agree with the Fact Find are checked by the page; the Mahindra is to check');
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(150);
-  const dom = await p.evaluate(() => ({ ticks: document.querySelectorAll('#main table.lines .tickok').length, why: [...document.querySelectorAll('#main table.lines small.why')].map(x => x.textContent).filter(Boolean), aci: [...document.querySelectorAll('#main table.lines [data-aci]')].map(x => x.textContent), quoteAci: document.querySelector('#main [data-p$=".aciText"]').value, ticksTxt: [...document.querySelectorAll('#main table.lines tr.ln')].filter(r => !r.querySelector('.tickok') && /to check/.test(r.querySelector('.stb').textContent)).length }));
-  ok(dom.ticks === 5 && dom.ticksTxt === 1, '2. on the screen: five green ticks (the child and the two debts that agree with the Fact Find, and the household and dread lines, which are in the quote), and "to check" on the Mahindra only: ' + dom.ticks + ' / ' + dom.ticksTxt);
+  const dom = await p.evaluate(() => ({ ticks: document.querySelectorAll('#main [data-sec="fna"] table.lines .tickok').length, why: [...document.querySelectorAll('#main [data-sec="fna"] table.lines small.why')].map(x => x.textContent).filter(Boolean), aci: [...document.querySelectorAll('#main [data-sec="fna"] table.lines [data-aci]')].map(x => x.textContent), quoteAci: document.querySelector('#main [data-sec="fna"] [data-p$=".aciText"]').value, ticksTxt: [...document.querySelectorAll('#main [data-sec="fna"] table.lines tr.ln')].filter(r => !r.querySelector('.tickok') && /to check/.test(r.querySelector('.stb').textContent)).length }));
+  ok(dom.ticks === 5 && dom.ticksTxt === 1, '2. on the screen: five green ticks (the child and the two debts that agree with the Fact Find, and the household and dread lines, which are in the quote; Studio 3.0: the household need is on lump sum disability, spec 4.1), and "to check" on the Mahindra only: ' + dom.ticks + ' / ' + dom.ticksTxt);
   ok(dom.why.some(t => /Mahindra XUV 700 is in the quote, not in the Fact Find\./.test(t)), '2. the reason is on the line: ' + dom.why.join(' | '));
   ok(dom.aci.length === 6 && dom.aci.every(t => t === dom.quoteAci && t === '7.5% + defined age rater'), '2. the ACI on every line carries the same words as the quote\'s: ' + dom.aci.join(' | '));
   ok(await p.evaluate(() => { const r = document.querySelector('[data-prog=fna]'), q = document.querySelector('[data-prog=reduced]'), po = document.querySelector('[data-prog=policies]'); return [r, q, po].every(e => e && !e.hidden && /done/.test(e.className) && /Downloaded and populated/.test(e.textContent)); }), '2. each block\'s bar is green with "Downloaded and populated" (FNA quote, Reduced quotes, Current personal risk policies)');
@@ -160,7 +160,7 @@ srv.listen(0, async () => {
   const pol = s.blocks.policies.items;
   ok(pol.length === 2 && pol[0].premium === 500 && pol[0].policyNo === 'L-500' && pol[1].premium === 700 && pol[1].policyNo === 'L-700' && pol.every(i => i.lines.length === 1), '2. two Liberty policies: each schedule went to its own policy (by the policy number and the premium): ' + pol.map(i => i.policyNo + ' R' + i.premium).join(', '));
   /* the pay-out is on the screen without anything to add */
-  ok(await p.evaluate(() => !!document.querySelector('#main table.payout') && !document.querySelector('#main [data-addcmp]')), '2. the FNA shows its change moment pay-out and no "+ Add" button');
+  ok(await p.evaluate(() => !!document.querySelector('#main [data-sec="fna"] table.payout') && !document.querySelector('#main [data-sec="fna"] [data-addcmp]')), '2. the FNA shows its change moment pay-out and no "+ Add" button');
   await p.evaluate(() => OV.app.go('reduced')); await p.waitForTimeout(100);
   ok(await p.evaluate(() => /No change moment pay-out yet/.test(document.querySelector('#main').textContent) && /Type it in by hand/.test(document.querySelector('#main').textContent)), '2. the reduced quote says there is no pay-out yet and offers to type it by hand');
   await p.screenshot({ path: out + '/load-reduced.png' });

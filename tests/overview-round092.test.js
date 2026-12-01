@@ -20,7 +20,8 @@ const FFJ = (f) => ({ app: 'wr-fact-find', schema: '5.4', f: Object.assign({ fna
   l: { kids: ['Ann', 'Ben'].map(n => ({ d: { name: n, sname: 'Test', cost: 'R 3 000.00' } })), debts: DEBTS.map(d => ({ d: { type: d[0], prov: d[1], desc: d[0], inst: d[2], bal: d[3], term: '60' } })), risk: [{ d: { prov: 'BrightRock', spend: 'R 2 000.00', broker: 'Paul K' } }] } });
 const withFF = f => { const s = store.blank(); store.fillFromFactFind(s, JSON.stringify(FFJ(f)), 'ff.json'); return s; };
 const readFna = (s, lines, o) => docs.applyQuote(s, 'fna', Object.assign({ insurer: 'BrightRock', number: '100000081', date: '19/11/2026', premium: 5000, lines }, o || {}), 'fna.pdf').quote;
-const FULL = [{ type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 }, { type: 'child', name: 'Ann', sname: 'Test', life: { lump: 100000, monthly: 3000 }, abi: 5 }, { type: 'child', name: 'Ben', sname: 'Test', life: { lump: 100000, monthly: 3000 }, abi: 5 },
+const FULL = [{ type: 'household', life: { lump: 800000, monthly: 5000 }, lsd: { lump: 900000, monthly: 5000 }, abi: 5 },          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
+  { type: 'child', name: 'Ann', sname: 'Test', life: { lump: 100000, monthly: 3000 }, abi: 5 }, { type: 'child', name: 'Ben', sname: 'Test', life: { lump: 100000, monthly: 3000 }, abi: 5 },
   { type: 'debt', debt: 'Home loan', life: { lump: 1000000, monthly: 14000 }, abi: 0 }, { type: 'debt', debt: 'Vehicle finance', life: { lump: 300000, monthly: 5000 }, abi: 0 }, { type: 'debt', debt: 'Vehicle finance', life: { lump: 200000, monthly: 4000 }, abi: 0 }, { type: 'debt', debt: 'Credit card', life: { lump: 20000, monthly: 900 }, abi: 0 },
   { type: 'death', life: { lump: 500000, monthly: 2500 }, abi: 3 }, { type: 'dread', sev: { lump: 500000 }, abi: 3 }];
 
@@ -34,9 +35,9 @@ test('a need whose lump sum is 0 has an income portion of 0 (household, child, d
 });
 
 test('a figure the reading did not find says "Not found" in its box (never an empty box); the death-related income portion says it is in the BrightRock email; a debt names the Fact Find\'s instalment', () => {
-  const s = withFF(), q = readFna(s, [{ type: 'household', life: { lump: 800000 }, abi: 5 }, { type: 'debt', debt: 'Home loan', life: { lump: 1000000 }, abi: 0 }, { type: 'death', life: { lump: 500000 }, abi: 3 }, { type: 'dread', abi: 3 }]);
+  const s = withFF(), q = readFna(s, [{ type: 'household', lsd: { lump: 800000 }, abi: 5 }, { type: 'debt', debt: 'Home loan', life: { lump: 1000000 }, abi: 0 }, { type: 'death', life: { lump: 500000 }, abi: 3 }, { type: 'dread', abi: 3 }]);
   const by = t => q.lines.filter(l => l.type === t)[0];
-  assert.strictEqual(by('household').life.monthly, 'Not found'); assert.strictEqual(by('debt').life.monthly, 'Not found'); assert.strictEqual(by('death').life.monthly, 'Not found'); assert.strictEqual(by('dread').sev.lump, 'Not found', 'the additional expense amount is required');
+  assert.strictEqual(by('household').lsd.monthly, 'Not found', 'Studio 3.0 (spec 4.1): the household figures are lump sum disability'); assert.strictEqual(by('debt').life.monthly, 'Not found'); assert.strictEqual(by('death').life.monthly, 'Not found'); assert.strictEqual(by('dread').sev.lump, 'Not found', 'the additional expense amount is required');
   const r = check.run(s), fig = id => r.problems.filter(p => p.id === 'figures' && p.line === id)[0];
   assert.match(fig(by('debt').id).message, /^Debt Home loan: the monthly instalment is not found on the quote \(the Fact Find has R14,000\)\.$/); assert.match(fig(by('debt').id).short, /^Not found on the quote: monthly instalment \(Fact Find: R14,000\)\.$/);
   assert.match(fig(by('death').id).short, /^Not on the quote: see the BrightRock email\.$/); assert.match(fig(by('household').id).short, /^Not found on the quote: income portion p\.m\.\.$/);
@@ -150,6 +151,6 @@ test('the Presentation\'s current policies table is roomy: its own class, taller
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[012345678])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.0)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

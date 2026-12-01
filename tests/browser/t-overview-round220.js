@@ -91,15 +91,18 @@ srv.listen(0, async () => {
   /* ---- 1. the Fact Find is read: there is NO tick box; each quote line of the menu reads asked for / outstanding or a faint Not asked for ---- */
   await p.evaluate(ff => { const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); OV.app.setState(s); OV.app.openAll(); window.__tracking = true; window.__writes = 0; window.__api = []; }, FFJ);
   await p.evaluate(() => OV.app.checkPass()); await waitDone(p); await p.waitForTimeout(400);          // Fill from Fact Find runs the checks by itself; this script filled the state directly
-  const menu = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#nav [data-state]')].map(e => { const id = e.getAttribute('data-state'); return [id, { state: e.hidden ? '' : e.textContent, cls: e.className.replace('navstate ', ''), dot: document.querySelector('[data-dot="' + id + '"]').className.replace('dot ', '') }]; })));
-  const sum = () => p.evaluate(() => { const e = document.querySelector('[data-navsum]'); return e && !e.hidden ? e.textContent : ''; });
+  /* Studio 3.0 (spec section 2, line 60): the menu has NO checklist lines and no "Not asked for"; what was asked for and loaded is still worked out (calc.checklist) and drives Load's ticks and Add it. These helpers read it there. */
+  const menu = () => p.evaluate(() => { const c = OV.calc.checklist(OV.app.state), d = OV.check.run(OV.app.state).dots; return Object.fromEntries(Object.keys(c.rows).map(id => [id, { state: c.rows[id].text, cls: c.rows[id].state, dot: d[id] }])); });
+  const sum = () => p.evaluate(() => { const c = OV.calc.checklist(OV.app.state); return c.known && (c.asked || c.added) ? 'Quotes: asked for ' + c.asked + ' \u00b7 loaded ' + c.loaded + ' \u00b7 outstanding ' + c.outstanding + (c.added ? ' \u00b7 added ' + c.added : '') : ''; });
+  const navClean = () => p.evaluate(() => !document.querySelector('#nav [data-state], #nav [data-navsum]') && !/Not asked for/.test(document.querySelector('#nav').innerText));
   let M = await menu();
-  ok(Object.keys(M).join(',') === 'svFna,svShortfall,svReduced,svIncrease,svReduction,fna,shortfallQuote,reduced,comparative,proposed', '1. a checklist line on each of the ten quote lines of the menu, and on no other: ' + Object.keys(M).join(','));
+  ok(Object.keys(M).join(',') === 'svFna,svShortfall,svReduced,svIncrease,svReduction,svChange,fna,shortfallQuote,reduced,comparative,proposed', '1. a checklist row for each quote block (Studio 3.0 adds Servicing change), and on no other: ' + Object.keys(M).join(','));
+  ok(await navClean() && /New policy quotes[^]*Asked for: not loaded yet/.test(await p.evaluate(() => document.querySelector('#nav button[data-block="review:new"]').innerText)), '1. Studio 3.0 (spec line 60): the menu itself has no checklist line, no summary and no "Not asked for"; an asked-for quote still waiting says so under New policy quotes: ' + (await p.evaluate(() => document.querySelector('#nav').innerText.replace(/\s+/g, ' '))));
   ok(await p.evaluate(() => !document.querySelector('#nav [data-need], #nav i.need, [data-needblock], .needbox')), '1. no tick box anywhere: not in the menu and not at the top of a block\'s page');
   ok(M.fna.state === 'Asked for · outstanding' && M.svShortfall.state === 'Asked for · outstanding' && M.reduced.state === 'Not asked for' && M.svIncrease.state === 'Not asked for' && M.svFna.state === 'Not asked for', '1. the New Business FNA and the Servicing shortfall are asked for (from the Fact Find), the others are not: ' + JSON.stringify([M.fna.state, M.svShortfall.state, M.reduced.state, M.svIncrease.state]));
   ok(M.reduced.dot === 'na' && M.reduced.cls === 'notasked' && M.fna.dot !== 'red', '1. a line nobody asked for is dashed and faint, never red; an asked-for line is not red before the folder was searched: ' + JSON.stringify([M.reduced.dot, M.reduced.cls, M.fna.dot]));
   ok(await sum() === 'Quotes: asked for 2 · loaded 0 · outstanding 2', '1. the summary line: ' + await sum());
-  ok(await p.evaluate(() => getComputedStyle(document.querySelector('[data-state="reduced"]')).opacity) < 1, '1. the "Not asked for" line is faint');
+  ok(M.reduced.cls === 'notasked' && M.reduced.dot === 'na', '1. a quote kind nobody asked for is known as not asked for and its block dot is dashed (it never turns its page red)');
   await p.screenshot({ path: out + '/r22-menu.png', clip: { x: 0, y: 0, width: 330, height: 1100 } });
 
   /* ---- 2. Load: only the asked-for quotes are ticked, every other quote is listed once with an Add it button ---- */
@@ -180,6 +183,7 @@ srv.listen(0, async () => {
   await clickAdd('BR Reduced - 100000402');
   await p.evaluate(async () => { const root = await navigator.storage.getDirectory(), nb = await root.getDirectoryHandle('NB'), cl = await nb.getDirectoryHandle('Test, Sia'), q = await cl.getDirectoryHandle('3. Quotes'); await q.removeEntry('BR Reduced - 100000402 - R1,400.00 - 05.01.27 - (S Test).pdf'); });
   await p.click('dialog.fdlg [data-yes]'); await waitDone(p); await p.waitForTimeout(900);
+  await p.evaluate(() => OV.app.go('review:new')); await p.waitForTimeout(250);          // Studio 3.0: a block's note is drawn on its page (New policy quotes), not in the menu
   const U = await p.evaluate(() => ({ note: (document.querySelector('[data-note="reduced"]') || {}).textContent || '', dot: document.querySelector('[data-dot="reduced"]').className, quotes: OV.app.state.blocks.reduced.quotes.length }));
   ok(/Found, but could not be opened: BR Reduced - 100000402/.test(U.note) && /amber/.test(U.dot) && !U.quotes, '6. the added quote that could not be opened is named in its block, amber: ' + JSON.stringify(U));
   ok(await p.evaluate(() => OV.app.lastLog().some(x => /Could not open BR Reduced - 100000402/.test(x.msg) && /in 3\. Quotes/.test(x.msg) && /It was skipped\./.test(x.msg))), '6. and What the last load said names it with its folder');

@@ -89,7 +89,8 @@ srv.listen(0, async () => {
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist .pkh');
   const L = await p.evaluate(() => {
     const d = document.querySelector('dialog.fdlg[open]'), out = { heads: [], rows: [] };
-    [...d.querySelectorAll('.flist > *')].forEach(e => { if (e.classList.contains('pkh')) { out.cur = e.querySelector('b').textContent; out.heads.push(out.cur); } else if (e.tagName === 'LABEL') out.rows.push({ g: out.cur || '', t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked }); });
+    [...d.querySelectorAll('.flist > *')].forEach(e => { if (e.classList.contains('pkh')) { out.cur = e.querySelector('b').textContent; out.heads.push(out.cur); } else if (e.tagName === 'LABEL') out.rows.push({ g: out.cur || '', t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked });
+      else if (e.matches('details.pknotused')) e.querySelectorAll('label').forEach(l => out.rows.push({ g: out.cur || '', t: l.textContent.replace(/\s+/g, ' ').trim(), on: l.querySelector('input').checked, notUsed: true })); });          // Studio 3.0 (spec 14, Paul's answer i): an earlier year's document is listed in the folded "Not used (earlier years)" list
     return out;
   });
   const oth = L.rows.filter(r => r.g === 'Other documents'), grp = n => L.rows.filter(r => r.g.indexOf(n) === 0), find = (rows, re) => rows.filter(r => re.test(r.t));
@@ -126,7 +127,8 @@ srv.listen(0, async () => {
   ok(cq26 && cq26.on && cq24 && !cq24.on && /older year \(2024\)/.test(cq24.t), '2. comparative quotes in Comparative Quotes\\2026 - Review and \\2024 - Review: only the 2026 one is ticked: ' + [cq26 && cq26.on, cq24 && cq24.on].join(', '));
   ok(dq && dq.on && /Comparative quote/.test(dq.t), '2. a comparative quote with no year folder but 2026 in its name is the newest year too, so ticked: ' + (dq && dq.t));
   ok(hq && !hq.on && /no year found in its folder or name, and 2026 exists: not ticked/.test(hq.t), '2. a comparative quote with no year at all is NOT ticked while a year folder exists elsewhere: ' + (hq && hq.t));
-  ok(sq && !sq.on && /older year \(2024\)/.test(sq.t) && /Comparative quote/.test(sq.t), '2. a policy folder with only a 2024 - Review folder: its document is a comparative quote of 2024, listed, not ticked (client-wide the newest year is 2026): ' + (sq && sq.t));
+  ok(sq && !sq.on && sq.notUsed && /older year \(2024\)/.test(sq.t) && (await p.evaluate(() => (OV.docs.classify('Sanlam Quote 2024.pdf', 'Sanlam Invest - 889977 - (Not linked to PK) \\ 2024 - Review') || {}).block === 'comparative')),          /* Studio 3.0: an earlier year's file is in the folded Not used list (its row says why, not its kind) */
+     '2. a policy folder with only a 2024 - Review folder: its document is a comparative quote of 2024, listed, not ticked (client-wide the newest year is 2026): ' + (sq && sq.t));
   const rv = one1(oth, /2026 - Review \\ RA Review 2026\.pdf/), rs = one1(oth, /2026 - Review \\ Review Summary 2026/), rl = one1(oth, /Charts \\ Review Letter 2026/);
   ok(rv && /Comparative quote/.test(rv.t) && !/Current investments/.test(rv.t) && !rv.on && /in a Review or Servicing folder: not ticked, tick it if it is a quote/.test(rv.t), '2. a document in the Coronation folder\'s own review folder (its name has RA in it) is listed as a review document (a comparative quote by its folder, never a current investment) and is NOT ticked: nothing says it is a quote: ' + (rv && rv.t));
   ok(rs && rl && !rl.on && !L.rows.some(r => /Coronation RA - 458899/.test(r.g) && / - Review \\ (?!Policy Statement 30\.06\.26)/.test(r.t)), '2. the review documents (all but a statement, 1.8) are among the Other documents, not in the Coronation group, so none can be its statement; one that says nothing (Review Letter) is listed and not ticked: ' + [rs && rs.t.slice(0, 70), rl && rl.t.slice(0, 70)].join(' / '));

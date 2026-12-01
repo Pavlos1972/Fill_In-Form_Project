@@ -67,8 +67,8 @@ test('calc.needed is DERIVED (round 2.4): what the Fact Find asked for, or a blo
   assert.strictEqual(s.blocks.svIncrease.needed, undefined, 'nothing is stored: there is no tick');
 });
 
-test('only the ten quote blocks have a checklist line; no tick box and no setter are left', () => {
-  assert.deepStrictEqual(schema.NEED_BLOCKS, ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed']);
+test('only the quote blocks (Studio 3.0 spec 9: eleven, with Servicing change) are needed blocks; no tick box and no setter are left', () => {
+  assert.deepStrictEqual(schema.NEED_BLOCKS, ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed']);
   assert.deepStrictEqual(schema.BLOCKS.filter(b => b.need).map(b => b.id), schema.NEED_BLOCKS);
   assert.strictEqual(store.setNeeded, undefined, 'the setter is gone');
   const ui = app('js/ov-ui.js'); assert.ok(!/data-need|needSpanHTML|needBoxHTML|toggleNeed|setNeeded/.test(ui), 'the page draws and handles no tick box');
@@ -167,13 +167,13 @@ test('Load ticks only the needed quotes and lists the others once, each with an 
   assert.ok(/notAsked\.has\(f\)\) return false/.test(ui) && /calc\.needed\(state, blk\)\.on === false/.test(ui), 'tickPlan leaves a quote of a block that is not needed unticked (and nothing is known: nothing is held back)');
   assert.ok(/<details class="pknot"' \+ \(anyAsked \? '' : ' open'\) \+ '><summary>Found, not asked for \(/.test(ui) && /data-add/.test(ui) && /'Added' : 'Add it'/.test(ui), 'the others are listed once, each with an Add it button that says Added');
   assert.ok(/c\.bare && blk === 'svIncrease'/.test(ui), 'a bare Serv quote is asked for when either straight line is');
-  assert.ok(/stateHTML\(b\.id\)/.test(ui) && /data-navsum/.test(ui) && !/data-needblock/.test(ui), 'the menu: the checklist line and the summary, and no check box on the block\'s own page');
+  assert.ok(!/stateHTML\(b\.id\)/.test(ui) && !/data-navsum/.test(ui) && !/data-needblock/.test(ui), 'Studio 3.0 (spec 2): no "Not asked for" lines and no summary in the menu (one small line per entry), and no check box on a page');
   assert.ok(/\.navstate/.test(css) && /details\.pknot/.test(css) && /button\.addit/.test(css) && !/\.need\.on|\.needbox/.test(css), 'the styles');
 });
 
 test('the page is 2.2 (the decimal after 2.1), the layout stays 0.1, and the saved file gains the optional keys of revision q', () => {
-  assert.ok(/^2\.[2345678]$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130[ab]|20261201d|20261201e|20261201f|20261201g)').test(html), f)); assert.ok(/css\/overview\.css\?v=(?:20261125c|20261130b|20261201d|20261201e|20261201f|20261201g)/.test(html), 'overview.css');
+  assert.ok(/^(2\.[23456789]|3\.0)$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130[ab]|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j)').test(html), f)); assert.ok(/css\/overview\.css\?v=(?:20261125c|20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j)/.test(html), 'overview.css');
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision q/.test(contract) && /Revision r/.test(contract) && /blocks\.<id>\.needed|`needed`/.test(contract) && /asked\.blocks/.test(contract), 'the contract says revision q and lists the two keys; revision r (2.4) takes the first one away');
 });

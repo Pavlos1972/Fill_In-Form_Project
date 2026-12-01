@@ -26,7 +26,7 @@ test('a quote the client did not take up, or the insurer declined, is History: n
   assert.deepStrictEqual(h.map(x => x.q.number + ': ' + x.why).sort(), ['120000010: The client did not take it up', '120000011: Declined by the insurer']);
   assert.strictEqual(role(s, c), 'proposal');
   a.status = 'pending'; assert.ok(calc.shownQuotes(s, 'reduced').includes(a), 'back to this review: shown again');
-  assert.ok(/data-revive=/.test(app('js/ov-ui.js')) && /navhist/.test(app('js/ov-ui.js')), 'the block page offers Back to this review; the menu lists History (not shown)');
+  assert.ok(/data-revive=/.test(app('js/ov-ui.js')) && !/navhist/.test(app('js/ov-ui.js')) && /Not used \(earlier years\)/.test(app('js/ov-ui.js')), 'Studio 3.0 (spec 6): History is listed only in the folded Not used list of the Load window, with Back to this review; no History entry in the menu');
 });
 
 test('a quote from an earlier review is History, never a proposal; one that became a policy is current; one accepted and not in force yet is pending', () => {
@@ -93,12 +93,12 @@ test('the front page still tells this review\'s decision: a quote the client tur
 test('a group statement from before this review carries a small year chip on the screen, in the PDF and in the Presentation', () => {
   const s = marsh();
   assert.strictEqual(calc.olderYear(s, '30/06/2024'), 2024); assert.strictEqual(calc.olderYear(s, '30/06/2026'), null); assert.strictEqual(calc.olderYear(s, ''), null);
-  assert.ok(/calc\.olderYear\(state, g\.statementDate\)/.test(app('js/ov-ui.js')) && /calc\.olderYear\(state, g\.statementDate\)/.test(app('js/ov-pdf.js')) && /calc\.olderYear\(s, g\.statementDate\)/.test(app('js/ov-present.js')));
+  assert.ok(/function ychip\(date, why\) \{ var y = calc\.olderYear\(state, date\)/.test(app('js/ov-ui.js')) && /yr = calc\.olderYear\(state, d\)/.test(app('js/ov-pdf.js')) && /y = calc\.olderYear\(state\(\), d\)/.test(app('js/ov-present.js')), 'Studio 3.0 (spec 7.2): the chip sits on each benefit\'s source and date in the five-row group table');
 });
 
 test('the page is 2.5 (the decimal after 2.4), the layout stays 0.1, no key is added: the role is worked out, the effective date is the start date', () => {
-  assert.ok(/^2\.[5678]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g)').test(html), f));
+  assert.ok(/^(2\.[56789]|3\.0)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g|20261201i|20261201j)').test(html), f));
   const s = marsh(); add(s, 'reduced', '120000080', '21/11/2026', { status: 'notaccepted' });
   const j = JSON.parse(store.toJSON(s)); assert.ok(!('role' in j.blocks.reduced.quotes[0]), 'the role is not stored');
 });

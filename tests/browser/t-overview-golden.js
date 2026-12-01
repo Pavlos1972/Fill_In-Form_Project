@@ -30,9 +30,9 @@ const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replac
   }, JSON.stringify(FFJ));
   /* ---- the entry screen: the quote table of each quote ---- */
   const G = { screen: {}, present: {}, pdf: {} };
-  for (const [id, key] of [['fna', 'fna'], ['comparative', 'comparative']]) {
+  for (const [id, key] of [['fna', 'fna'], ['comparative', 'comparative']]) {          // Studio 3.0: both quotes are on New policy quotes; each table is found in its own quote block
     await p.evaluate(i => { OV.app.go(i); OV.app.openAll(); }, id); await p.waitForTimeout(150);
-    G.screen[key] = norm(await p.evaluate(() => { const t = document.querySelector('#main table.ovt.lines.qlines'); return t ? t.outerHTML : ''; }));
+    G.screen[key] = norm(await p.evaluate(i => { const t = document.querySelector('#main [data-row="blocks.' + i + '.quotes.0"] table.ovt.lines.qlines'); return t ? t.outerHTML : ''; }, id));
   }
   ok(G.screen.fna.length > 500 && /Total lump sum/.test(G.screen.fna) && /Monthly premium/.test(G.screen.fna) && /Instalment/.test(G.screen.fna), '1. the screen\'s FNA quote table is found (' + G.screen.fna.length + ' characters)');
   ok(G.screen.comparative.length > 300 && /Total lump sum/.test(G.screen.comparative), '1. the screen\'s comparative quote table is found (' + G.screen.comparative.length + ' characters)');
@@ -49,9 +49,12 @@ const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replac
   const file = out + '/overview-golden.pdf'; fs.writeFileSync(file, Buffer.from(bytes));
   const ids = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids);
   const text = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', file, '-']).toString();
-  for (const id of ['fna', 'comparative']) {
-    const t = text(ids.indexOf(id) + 1), a = t.search(/Need\s+Term/), z = t.search(/Your change moment pay-out|Compared with what you have now|What changes on the current policy|What changed/);
-    G.pdf[id] = a >= 0 && z > a ? t.slice(a, z).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n') : '';
+  {          // Studio 3.0 (spec 15): the PDF follows the menu: both quotes are on the New policy quotes page, the FNA first, then the comparative quote
+    /* the FNA of this fixture is dated 2026 under a 2027 overview: it is the LAST FNA, printed on Needs & shortfall (its table ends where the shortfall begins); the comparative quote is on New policy quotes */
+    for (const [id, page, end] of [['fna', 'needs', /Your change moment pay-out|Shortfall\s*\n/], ['comparative', 'newq', /Your change moment pay-out|Compared with what you have now|What changes/]]) {
+      const t = text(ids.indexOf(page) + 1), a = t.search(/Need\s+Term/), rest = a >= 0 ? t.slice(a) : '', z = rest.search(end);
+      G.pdf[id] = a >= 0 && z > 0 ? rest.slice(0, z).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n') : '';
+    }
   }
   ok(G.pdf.fna.length > 300 && /Total lump sum/.test(G.pdf.fna) && /Monthly premium/.test(G.pdf.fna), '3. the PDF\'s FNA quote table is found (' + G.pdf.fna.length + ' characters)');
   ok(G.pdf.comparative.length > 100 && /Total lump sum/.test(G.pdf.comparative), '3. the PDF\'s comparative quote table is found (' + G.pdf.comparative.length + ' characters)');

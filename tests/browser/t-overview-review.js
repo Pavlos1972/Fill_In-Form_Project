@@ -16,7 +16,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll());          // the page starts folded (See more); this test is about what is inside
   await p.evaluate(t => {
     const A = OV.app, s = A.state; A.fillFactFindText(t, 'ff.json'); s.header.overviewDate = '05/01/2027'; s.header.astuteDate = '20/12/2026';
-    const q = OV.store.addQuote(s, 'fna'); q.number = '100000001'; q.aci = 10; q.premium = 2900; q.date = '19/11/2026'; q.lines.filter(l => l.type === 'household')[0].life.lump = 800000; q.lines.filter(l => l.type === 'household')[0].life.monthly = 5000;
+    const q = OV.store.addQuote(s, 'fna'); q.number = '100000001'; q.aci = 10; q.premium = 2900; q.date = '02/01/2027';          /* Studio 3.0: a quote of this review (the review year is the overview date's); a 2026 FNA would be the last FNA, on Needs & shortfall */ q.lines.filter(l => l.type === 'household')[0].life.lump = 800000; q.lines.filter(l => l.type === 'household')[0].life.monthly = 5000;
     const mine = s.blocks.policies.items.filter(i => i.wr)[0]; mine.insurer = 'BrightRock'; mine.policyNo = 'P-555'; mine.premium = 900; mine.lines.push(OV.store.newLine('household', { life: { lump: 600000, monthly: 4000 } }));
     A.redraw();
   }, JSON.stringify(FFJ));
@@ -47,11 +47,11 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
 
   /* ---- 2. a comparative quote tailored to what the insurer prints ---- */
   await p.evaluate(() => { OV.app.go('comparative'); OV.store.addQuote(OV.app.state, 'comparative'); OV.app.redraw(); OV.app.openAll(); }); await p.waitForTimeout(60);          // round 2.0: a quote is added whole, from its document
-  ok(/what the other insurer.s quote prints/.test(await text('.qcard')) && /whole-of-life amount/.test(await text('.qcard')), '2. a comparative quote says what to type');
-  ok(await p.evaluate(() => document.querySelectorAll('.qcard .adders .addrow').length === 0 && !document.querySelector('.qcard .xbtn')), '2. no add buttons and no remove column: its lines come only from the quote');
-  ok(await p.evaluate(() => { const l = OV.app.state.blocks.comparative.quotes[0].lines; return l.length === 1 && l[0].label === 'Cover' && l[0].term === 'Whole of life'; }) && await p.evaluate(() => document.querySelector('.qcard tr.ln input[data-p$=".label"]').value) === 'Cover', '2. it starts with one "Cover" line, whole of life');
-  await p.fill('.qcard tr.ln input[data-p$=".life.lump"]', '450000'); await p.fill('.qcard tr.ln input[data-p$=".sev.lump"]', '100000'); await p.fill('.qcard input[data-p$=".insurer"]', 'Old Mutual'); await p.fill('.qcard input[data-p$=".premium"]', '1700');
-  const tot = await p.evaluate(() => document.querySelector('.qcard [data-comp^="qtot"]').innerText.replace(/\s+/g, ' '));
+  ok(/^Comparative/.test(await text('[data-sec="comparative"] .qcard')) && /Whole of life/.test(await p.evaluate(() => [...document.querySelectorAll('[data-sec="comparative"] .qcard input')].map(i => i.value).join(' '))), '2. a comparative quote is its own block on New policy quotes, its kind first (Studio 3.0, spec 8: the old typing hint is gone, the lines come from the document)');
+  ok(await p.evaluate(() => document.querySelectorAll('[data-sec="comparative"] .qcard .adders .addrow').length === 0 && !document.querySelector('[data-sec="comparative"] .qcard .xbtn')), '2. no add buttons and no remove column: its lines come only from the quote');
+  ok(await p.evaluate(() => { const l = OV.app.state.blocks.comparative.quotes[0].lines; return l.length === 1 && l[0].label === 'Cover' && l[0].term === 'Whole of life'; }) && await p.evaluate(() => document.querySelector('[data-sec="comparative"] .qcard tr.ln input[data-p$=".label"]').value) === 'Cover', '2. it starts with one "Cover" line, whole of life');
+  await p.fill('[data-sec="comparative"] .qcard tr.ln input[data-p$=".life.lump"]', '450000'); await p.fill('[data-sec="comparative"] .qcard tr.ln input[data-p$=".sev.lump"]', '100000'); await p.fill('[data-sec="comparative"] .qcard input[data-p$=".insurer"]', 'Old Mutual'); await p.fill('[data-sec="comparative"] .qcard input[data-p$=".premium"]', '1700');
+  const tot = await p.evaluate(() => document.querySelector('[data-sec="comparative"] .qcard [data-comp^="qtot"]').innerText.replace(/\s+/g, ' '));
   ok(/R450,000/.test(tot) && /R100,000/.test(tot) && /R1,700/.test(tot), '2. the totals follow: ' + tot.slice(0, 120));
   ok(await p.evaluate(() => OV.app.state.blocks.comparative.quotes[0].lines.length) === 1, '2. and it still has its one Cover line (nothing can be added by hand to a quote that has lines)');
 
@@ -64,11 +64,11 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const file = out + '/review-overview.pdf'; fs.writeFileSync(file, Buffer.from(bytes));
   const page = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', file, '-']).toString();
-  const fnaPg = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids.indexOf('fna') + 1), polPg = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids.indexOf('policies') + 1);          // round 2.0: the pages follow the four headings, so their numbers are looked up
-  ok(/Your change moment pay-out/.test(page(fnaPg)) && /R30,000/.test(page(fnaPg)) && /R80,000/.test(page(fnaPg)) && /R20,000/.test(page(fnaPg)) && /31\/12\/2046/.test(page(fnaPg)), '4. the PDF prints the typed pay-out under the quote');
+  const fnaPg = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids.indexOf('newq') + 1)          /* Studio 3.0: the FNA is on New policy quotes */, polPg = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids.indexOf('policies') + 1);          // round 2.0: the pages follow the four headings, so their numbers are looked up
+  ok(fnaPg > 0 && /Your change moment pay-out/.test(page(fnaPg)) && /R30,000/.test(page(fnaPg)) && /R80,000/.test(page(fnaPg)) && /R20,000/.test(page(fnaPg)) && /31\/12\/2046/.test(page(fnaPg)), '4. the PDF prints the typed pay-out under the quote');
   ok(/Your change moment pay-out/.test(page(polPg)) && /R12,000/.test(page(polPg)) && /R33,000/.test(page(polPg)), '4. and under our BrightRock policy on the policies page');
-  const cmpPage = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids.indexOf('comparative') + 1);                       // a page with nothing to say is left out, so the number is looked up
-  ok(cmpPage > 0 && /Whole of life/.test(page(cmpPage)) && /R450,000/.test(page(cmpPage)) && /Cover/.test(page(cmpPage)), '4. a comparative quote with its own line is on the comparative page (page ' + cmpPage + ')');
+  const cmpPage = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids.indexOf('newq') + 1);          /* Studio 3.0: the comparative quotes are on New policy quotes */                       // a page with nothing to say is left out, so the number is looked up
+  ok(cmpPage > 0 && /Whole of life/.test(page(cmpPage)) && /R450,000/.test(page(cmpPage)) && /Cover/.test(page(cmpPage)), '4. a comparative quote with its own line is on the New policy quotes page (page ' + cmpPage + ')');
   await p.click('#btnPresent'); await p.waitForTimeout(150);
   await p.evaluate(() => { OV.present.go('fna'); OV.present.applyMoves([{ sub: 'cmp' }]); });
   const pv = await text('#pSlide'); ok(/Total for all your needs/.test(pv) && /R30,000/.test(pv) && /R80,000/.test(pv) && /R20,000/.test(pv), '4. the Presentation shows the typed pay-out in its tab');

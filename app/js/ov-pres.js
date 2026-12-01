@@ -12,21 +12,27 @@
 })(typeof self !== 'undefined' ? self : this, function (schema, calc) {
   /* ---------- the tabs, under the FOUR headings (Paul, 25 November, round 2.0): Where you are now, Servicing your current policies, New business quotes, Investments & goals. A tab can hold several of the Studio's blocks, chosen by a small button on the page.
      A tab with nothing to show is greyed and cannot be clicked; a heading none of whose tabs has anything is not shown. ---------- */
+  /* Studio 3.0 (docs/OVERVIEW-STUDIO-SPEC.md section 15): the tabs in the MENU's order, each a real button: Front page; Your risk policy, Group benefits, Investments, Retirement funds, Needs & shortfall (always there: an empty one says
+     so in one line); Servicing change(s), New policies, Investments & goals (only when they hold something); Business (when there is one); Also in place. A tab with nothing to show is left off, never greyed. */
+  var SV_BLOCKS = schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; });
   var TABS = [
-    { id: 'map', l: 'Overview', blocks: ['map'] },
-    { id: 'policies', l: 'Current personal risk policies', group: 'now', blocks: ['policies'] },
+    { id: 'map', l: 'Front page', blocks: ['map'] },
+    { id: 'policies', l: 'Your risk policy', group: 'now', blocks: ['policies'] },
     { id: 'group', l: 'Group benefits', group: 'now', blocks: ['group'] },
     { id: 'investments', l: 'Investments', group: 'now', blocks: ['investments'] },
-    { id: 'other', l: 'Other', group: 'now', blocks: ['other'] },
-    { id: 'shortfall', l: 'Shortfall', group: 'now', blocks: ['shortfall'] },
-    { id: 'servicing', l: 'Servicing quotes', group: 'servicing', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'] },
-    { id: 'fna', l: 'FNA quote', group: 'newbiz', blocks: ['fna', 'shortfallQuote'] },
-    { id: 'reduced', l: 'Reduced quotes', group: 'newbiz', blocks: ['reduced', 'comparative'] },
-    { id: 'proposed', l: 'Proposed investments', group: 'inv', blocks: ['proposed'] },
-    { id: 'goals', l: 'Goal analysis', group: 'inv', blocks: ['goals'] },
-    { id: 'instalment', l: 'Instalment Protector', tail: true, blocks: ['instalment'] }          // round 2.4 (Paul, 13:20): a slide, not a Studio block: it has a tab only when the overview holds an Instalment Protector
+    { id: 'retirement', l: 'Retirement funds', group: 'now', blocks: ['retire'] },
+    { id: 'needs', l: 'Needs & shortfall', group: 'now', blocks: ['needs'] },
+    { opt: true, id: 'servicing', l: 'Servicing change', group: 'review', blocks: SV_BLOCKS },
+    { opt: true, id: 'newq', l: 'New policies', group: 'review', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
+    { opt: true, id: 'invgoals', l: 'Investments & goals', group: 'review', blocks: ['proposed', 'goals'] },
+    { opt: true, id: 'business', l: 'Business', group: 'biz', blocks: ['business'] },
+    { id: 'other', l: 'Also in place', group: 'also', blocks: ['other'] }
   ];
-  var ORDER = ['map'].concat(schema.BLOCKS.map(function (b) { return b.id; })).concat(['instalment']);
+  var TAB_GROUPS = [{ id: 'now', title: 'Where you are now' }, { id: 'review', title: 'This review' }, { id: 'biz', title: 'Business' }, { id: 'also', title: '' }];
+  var ORDER = ['map', 'policies', 'group', 'investments', 'retire', 'needs'].concat(SV_BLOCKS, ['fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business', 'other']);
+  var NOW_IDS = { policies: 1, group: 1, investments: 1, retire: 1, needs: 1, other: 1 };
+  /* "Servicing change" for one quote, "Servicing changes" for more. */
+  function tabLabel(state, t) { if (t.id !== 'servicing') return t.l; var n = SV_BLOCKS.reduce(function (a, b) { return a + calc.reviewQuotes(state, b).length; }, 0); return n > 1 ? 'Servicing changes' : 'Servicing change'; }
   var TAB_OF = {}; TABS.forEach(function (t) { t.blocks.forEach(function (b) { TAB_OF[b] = t.id; }); });
   var KP_FILE = 'wr-keypoints.json', KP_MAX = 8, KP_LONG = 200, KP_SOURCE_LONG = 120;
 
@@ -59,22 +65,18 @@
   function answers(state) { var f = facts(state); return (f && f.answers) || {}; }
   function hasContent(state, id) {
     var B = (state && state.blocks) || {};
-    if (id === 'map') return true;
+    if (id === 'map' || NOW_IDS[id]) return true;
     if (id === 'instalment') return instalmentLines(state).length > 0;
-    if (id === 'policies') return calc.policies(state).length > 0;
-    if (id === 'fna' || id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
-    if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.quotes(state, id).length > 0;
-    if (id === 'group') return calc.groupItems(state).length > 0 || calc.personalInvestments(state).count > 0 || answers(state).hasGroup === 'No';      // "no group benefits" is something to show (three red lines)
-    if (id === 'shortfall') return !!calc.shortfall(state).has;
-    if (id === 'investments') return calc.investments(state).length > 0;
-    if (id === 'proposed') return calc.active(B.proposed && B.proposed.items).length > 0;
-    if (id === 'goals') return calc.active(B.goals && B.goals.items).length > 0;
-    if (id === 'other') return ((B.other && B.other.items) || []).some(function (i) { return !i.removed && (i.company || i.product || i.note || i.policyNo || calc.isNum(i.premium)); });
+    if (id === 'business') return !!calc.business(state).shown;
+    if (id === 'fna') return calc.quotes(state, 'fna').length > 0 && !fnaBackground(state);          // a last FNA of an earlier year is on Needs & shortfall, not a quote of this review
+    if (id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
+    if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.reviewQuotes(state, id).length > 0;
+    if (id === 'proposed') return calc.shownProposed(state).length > 0;
+    if (id === 'goals') return calc.active(B.goals && B.goals.items).some(function (g) { return g.requested; });
     return false;
   }
-  /* A block can be opened when the PDF has a page for it (calc.pageShown) and there is something on it. Round 2.1 (Paul, 25 November): the five blocks of Where you are now are ALWAYS open (an empty one says so in one line);
-     a quote page opens only when it holds a quote. */
-  function blockOn(state, id) { var bd = schema.blocksById[id]; return id === 'map' || !!(bd && bd.group === 'now') || (calc.pageShown(state, id) && hasContent(state, id)); }
+  function fnaBackground(state) { var fs = calc.fnaShown(state); return !!fs && fs.last && fs.quote.kind === 'fna'; }
+  function blockOn(state, id) { return hasContent(state, id); }
   function tabOn(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return !!t && t.blocks.some(function (b) { return blockOn(state, b); }); }
   function firstBlock(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return t ? (t.blocks.filter(function (b) { return blockOn(state, b); })[0] || null) : null; }
   function tabBlocks(state, blockId) { var t = TABS.filter(function (x) { return x.id === TAB_OF[blockId]; })[0]; return t ? t.blocks.filter(function (b) { return blockOn(state, b); }) : []; }
@@ -222,53 +224,43 @@
   var SV_IDS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'];
   function yearChip(state, date) { var d = schema.parseDMY(date), yr = +schema.reviewYear(state); return !d ? null : d.y >= yr ? { text: 'NEW \u00b7 ' + d.y, kind: 'new' } : { text: String(d.y), kind: 'old' }; }          // the year of THIS review (its meeting, else the Fact Find's date, else the overview's): a quote of that year or later belongs to it
   function capital(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  /* Studio 3.0 (spec 15): the front page tells the true story of THIS review in plain sentences, with NO figures on the cards (Paul, answer j): where you are now, this review, the business, also in place. A card opens its
+     tab when there is one. */
   function story(state) {
     var yr = +schema.reviewYear(state), left = [], main = function (id) { return calc.shownQuotes(state, id).filter(function (q) { return !calc.parentOf(state, q); }); };
     var card = function (id, head, icon, text, opens, chip) { var o = opens && tabOn(state, opens) ? opens : null; return { id: id, head: head, icon: icon, text: text, opens: o, bright: !!o, chip: chip || null }; };
-    var area = function (id) { return AREAS.filter(function (a) { return a.id === id; })[0]; };
-    var viaFF = function (id, suffix, chip) { var ar = area(id), t = sentenceFor(state, id); if (t === W.notDiscussed) { left.push(ar.head); return null; } return card(id, ar.head, ar.icon, t + (suffix || ''), ar.opens, chip); };
-    var sections = [];
+    var sections = [], now = [], rv = [], also = [];
     /* A. where you are now */
-    var now = [], ps = calc.policies(state);
-    if (ps.length) {
-      var pt = calc.policyTotals(state), ins = unique(ps.map(function (e) { return e.item.insurer; })), prem = pt.premium.all > 0 ? ', ' + calc.fmtR(pt.premium.all) + ' a month' : '';
-      now.push(card('policies', 'Current personal risk policies', 'policies', ps.length === 1 ? 'One policy: ' + ([ps[0].item.insurer, ps[0].item.policyNo].filter(Boolean).join(' ') || 'details to come') + prem + '.' : capital(words(ps.length)) + ' policies' + (ins.length ? ' with ' + listOf(ins) : '') + prem + '.', 'policies'));
-    } else { var pn = viaFF('policies'); if (pn) now.push(pn); }
-    if (now.length) sections.push({ id: 'now', title: 'Where you are now', cards: now });
+    var pt = sentenceFor(state, 'policies'); now.push(card('policies', 'Your risk policy', 'policies', pt === W.notDiscussed ? 'No personal risk policies are recorded.' : pt, 'policies'));
+    var gtx = sentenceFor(state, 'group'), gd = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y - a.y; })[0];
+    now.push(card('group', 'Group benefits', 'group', gtx === W.notDiscussed ? 'No group benefits are recorded.' : gtx, 'group', gd && gd.y < yr ? { text: String(gd.y), kind: 'old' } : null));
+    var di = calc.discretionary(state), prov = unique(di.map(function (i) { return i.provider; }));
+    now.push(card('investments', 'Investments', 'investments', !di.length ? 'You don’t have any personal investments right now.' : di.length === 1 ? 'You have one investment' + (prov.length ? ' with ' + listOf(prov) : '') + '.' : 'You have ' + words(di.length) + ' investments' + (prov.length ? ' with ' + listOf(prov) : '') + '.', 'investments'));
+    var rf = calc.retirementFunds(state), rfp = unique(rf.map(function (f) { return f.provider; }));
+    now.push(card('retirement', 'Retirement funds', 'retire', !rf.length ? 'No retirement funds are recorded.' : (rf.length === 1 ? 'You have one retirement fund' : 'You have ' + words(rf.length) + ' retirement funds') + (rfp.length ? ' with ' + listOf(rfp) : '') + '.', 'retirement'));
+    var fs = calc.fnaShown(state), fd = fs && schema.parseDMY(fs.quote.date);
+    now.push(card('needs', 'Needs & shortfall', 'shortfall', !fs ? 'No FNA on file.' : fs.last ? 'Your last needs analysis is from ' + (fd ? fd.y : 'an earlier year') + '; none was done in ' + yr + '.' : 'Your needs analysis was done this review. We’ll show you the gap between what you have and what you need.', 'needs', fs && fd && fd.y < yr ? { text: String(fd.y), kind: 'old' } : null));
+    sections.push({ id: 'now', title: 'Where you are now', cards: now });
     /* B. this review */
-    var rv = [], svPol = [], svIds = {};
-    SV_IDS.forEach(function (id) {
-      main(id).forEach(function (q) {
-        var pol = calc.servicingPolicy(state, q), ref = pol ? [pol.insurer, pol.policyNo].filter(Boolean).join(' ') || 'The policy' : 'The policy', pr = calc.servicingDiff(state, q).premium, reason = String(q.reason || '').trim().replace(/[.\s]+$/, '');
-        if (pol) { svIds[pol.id || pol.policyNo || ref] = 1; if (pol.insurer) svPol.push(pol.insurer); }
-        var t = (reason ? reason + ': ' : '') + ref + (calc.isNum(pr.now) && calc.isNum(pr.next) ? ' goes from ' + calc.fmtR(pr.now) + ' to ' + calc.fmtR(pr.next) + ' a month (' + calc.fmtDiff(pr.diff) + ').' : ' is being changed.'), ef = id === 'svFna' ? calc.earlierOf(state, q) : null;
-        if (ef) t += ' ' + ef.text + '.';                                                               // Paul (13:16): the same sentence on the front page for a servicing FNA of an earlier year
-        rv.push(card(id + ':' + q.id, schema.blocksById[id].title, 'policies', t, 'servicing', yearChip(state, q.date)));
-      });
-    });
-    var fq = main('fna')[0], er = fq ? calc.earlierOf(state, fq) : null, noFnaCard = null;
-    if (fq) { var fd = decisionState(state, 'fna'); rv.push(card('fna', 'Life cover: FNA quote', 'fna', er ? er.text + '.' : (W.fna[fd] || W.fna.some), 'fna', yearChip(state, fq.date))); }
-    else if (!calc.anyFna(state)) { noFnaCard = card('fna', 'Life cover: FNA quote', 'fna', 'No FNA on file.', null); rv.push(noFnaCard); }          // a servicing FNA has its own card in the servicing section: the new business FNA is then not named as left off                                   // Paul: with no FNA at all the page says so (never "not discussed"); on a file that holds nothing else it is dropped at the end (no story to tell)
-    var sq = main('shortfallQuote')[0];
-    if (sq) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall', yearChip(state, sq.date)));
-    else if (er) rv.push(card('shortfall', 'Shortfall', 'shortfall', 'No shortfall quote this year, because no new FNA was done.', 'shortfall'));
-    else if (calc.shortfall(state).has) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall'));
-    else left.push('Shortfall');
-    var rq = main('reduced')[0];
-    if (rq) rv.push(card('reduced', 'Reduced quote', 'reduced', W.reduced[decisionState(state, 'reduced')] || W.reduced.some, 'reduced', yearChip(state, rq.date))); else left.push('Reduced quote');
-    var cqs = main('comparative');
-    if (cqs.length) rv.push(card('comparative', 'New business quote', 'fna', 'A quote from ' + (listOf(unique(cqs.map(function (q) { return q.insurer; }))) || 'another insurer') + ' to set beside what you have now.', 'reduced', yearChip(state, cqs[0].date))); else left.push('New business quote');
-    var gt = sentenceFor(state, 'goals'); if (gt === W.notDiscussed || gt === W.goals.none) left.push('Goal analysis'); else rv.push(card('goals', 'Goal analysis', 'goals', gt, null));          // a goal analysis nobody asked for is left off, not described
-    if (rv.length) {
-      var svI = unique(svPol), many = Object.keys(svIds).length > 1;
-      sections.push({ id: 'review', title: SV_IDS.some(function (id) { return main(id).length; }) ? 'This review: changes to your ' + (svI.length ? listOf(svI) + ' ' : '') + (many ? 'policies' : 'policy') : (noFnaCard && rv.length === 1 ? 'This review' : 'This review: what we quoted'), cards: rv });
-    }
-    /* C. also in place */
-    var also = [], grpDates = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y * 10000 + b.m * 100 + b.d - (a.y * 10000 + a.m * 100 + a.d); }), gy = grpDates[0] && grpDates[0].y < yr ? grpDates[0].y : null;
-    [['group', gy ? ' (statement from ' + gy + ')' : '', gy ? { text: String(gy), kind: 'old' } : null], ['investments'], ['retirement'], ['medical'], ['will'], ['shortterm']].forEach(function (x) { var c = viaFF(x[0], x[1], x[2]); if (c) also.push(c); });
+    var byPol = {}, polOrder = [];
+    SV_BLOCKS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { var pol = calc.servicingPolicy(state, q), k = pol ? pol.id : 'none'; if (!byPol[k]) { byPol[k] = { pol: pol, n: 0 }; polOrder.push(k); } byPol[k].n++; }); });
+    polOrder.forEach(function (k) { var e = byPol[k], ins = e.pol ? calc.tradeName(e.pol.insurer) : ''; rv.push(card('sv:' + k, e.n > 1 ? 'Servicing changes' : 'Servicing change', 'policies', capital(words(e.n)) + ' change' + (e.n > 1 ? 's' : '') + ' to your ' + (ins ? ins + ' ' : '') + 'policy this review.', 'servicing')); });
+    var fq = main('fna')[0];
+    if (fq && !fnaBackground(state)) { var fdst = decisionState(state, 'fna'); rv.push(card('fna', 'New policy: needs analysis quote', 'fna', W.fna[fdst] || W.fna.some, 'newq')); }
+    if (main('shortfallQuote').length) rv.push(card('shortfallQuote', 'New policy: shortfall quote', 'shortfall', W.shortfall.some, 'newq'));
+    if (main('reduced').length) rv.push(card('reduced', 'New policy: reduced quote', 'reduced', W.reduced[decisionState(state, 'reduced')] || W.reduced.some, 'newq'));
+    var cqs = main('comparative'); if (cqs.length) rv.push(card('comparative', 'New policy: comparative quote', 'fna', 'A quote from ' + (listOf(unique(cqs.map(function (q) { return calc.tradeName(q.insurer); }))) || 'another insurer') + ' to set beside what you have now.', 'newq'));
+    var np = calc.shownProposed(state).length; if (np) rv.push(card('proposed', 'Investments & goals', 'investments', (np === 1 ? 'One investment quote' : capital(words(np)) + ' investment quotes') + ' this review.', 'invgoals'));
+    var gt = sentenceFor(state, 'goals'); if (gt === W.goals.done || gt === W.goals.asked) rv.push(card('goals', 'Goal analysis', 'goals', gt, 'invgoals'));
+    if (rv.length) sections.push({ id: 'review', title: 'This review', cards: rv });
+    else left.push('quotes');
+    /* C. the business */
+    var bz = calc.business(state);
+    if (bz.shown) sections.push({ id: 'business', title: 'Business', cards: [card('business', bz.name || 'Your business', 'policies', (bz.policies.length ? capital(words(bz.policies.length)) + ' business ' + (bz.policies.length === 1 ? 'policy' : 'policies') + ' in place' : 'No business policy is recorded') + (bz.quotes.length ? '; ' + words(bz.quotes.length) + ' business ' + (bz.quotes.length === 1 ? 'quote' : 'quotes') + ' asked for this review.' : '.'), 'business')] });
+    /* D. also in place */
+    [['medical', 'Medical aid', 'medical'], ['will', 'Will', 'will'], ['shortterm', 'Short-term insurance', 'home']].forEach(function (x) { var t = sentenceFor(state, x[0]); if (t !== W.notDiscussed) also.push(card(x[0], x[1], x[2], t, 'other')); });
     if (also.length) sections.push({ id: 'also', title: 'Also in place', cards: also });
-    if (noFnaCard && sections.length === 1 && sections[0].cards.length === 1) sections = [];          // a file that holds nothing at all has no cards, not even "No FNA on file"
-    return { heading: heading(state), sections: sections, left: left.length ? 'Not part of this review: ' + listOf(left) + '.' : '' };
+    return { heading: heading(state), sections: sections, left: left.length && !rv.length ? 'Nothing was quoted in this review.' : '' };
   }
   function heading(state) {
     var n = String((state && state.header && state.header.fname) || '').trim();
@@ -393,7 +385,7 @@
     return { sections: sections, total: cards.length };
   }
 
-  return { TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
+  return { tabLabel: tabLabel, TAB_GROUPS: TAB_GROUPS, TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
     WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, placeholdersFor: placeholdersFor, keyCards: keyCards,
     KP_BENEFITS: KP_BENEFITS, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });

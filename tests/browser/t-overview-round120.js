@@ -147,7 +147,7 @@ srv.listen(0, async () => {
   ok((await st()).blocks.fna.quotes[1].aciText === 'Premiums rise with the age adjuster', '3. the ACI wording came with the counter offer quote');
   ok(await p.evaluate(() => { const c = document.querySelector('[data-counter]'), t = document.querySelector('[data-row="blocks.fna.quotes.1"] table.qlines'); return !!(t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }), '3. the premium before and after and the terms are UNDER the table');
   ok(/to check/.test(await txt('.uwdecision p.amberline:not(.uwnoreason)')) && /A signed copy of the letter/.test(await txt('[data-counter]')) && /Cover for additional expense needs is reduced/.test(await txt('[data-counter]')), '3. the terms to check, the signed-copy hint and what the letter says beyond the terms are on the card');
-  ok(/Counter offers \(1\)/.test(await txt('#nav [data-block="counters"]')) && /Counter offers\s+\(1\)/.test(await p.evaluate(() => document.querySelector('#nav [data-block="counters"]').innerText)), '3. the Counter offers entry is in the menu: ' + await txt('#nav [data-block="counters"]'));
+  ok(await p.evaluate(() => !document.querySelector('#nav [data-block="counters"]') && ![...document.querySelectorAll('#nav [data-block]')].some(b => /Counter offers/.test(b.textContent))), '3. Studio 3.0: the menu is the spec\'s (no Counter offers entry); the counter offer is listed under its quote');
   await p.screenshot({ path: out + '/r15-counter.png' });
   /* every View button opens its own file: the counter offer quote and the letter (four files in the folder share the revised number) */
   await p.evaluate(() => OV.view.warm()); await p.waitForTimeout(1500);
@@ -169,11 +169,11 @@ srv.listen(0, async () => {
   ok((await st()).blocks.fna.quotes[1].terms.loadings[0].reason === 'typed by the adviser', '3. and what the adviser typed in a row is still there');
   await p.evaluate(() => document.querySelector('[data-row="blocks.fna.quotes.0"]').scrollIntoView({ block: 'start' })); await p.waitForTimeout(150);
   ok(/issued as a policy|counter offer/i.test(await txt('[data-row="blocks.fna.quotes.0"] .blue')) && /Counter offers/.test(await txt('[data-row="blocks.fna.quotes.0"] .counterlist')), '3. the original quote lists its counter offer with the premium and says the policy comes from the counter offer');
-  await p.click('#nav [data-block="counters"]'); await p.waitForTimeout(400);
-  const cpg = await txt('#main'); ok(/FNA quote/.test(cpg) && /400500777/.test(cpg) && /R5,?000.*R5,?420(?!\.\d)/.test(cpg) && /3 loadings, 1 exclusion/.test(cpg) && /4 to check/.test(cpg), '3. the Counter offers page lists it with its block, quote, premium and terms: ' + cpg.slice(0, 260));
+  /* Studio 3.0: the Counter offers page is gone (spec section 2's menu); the counter offer card itself carries its quote, premium and terms on New policy quotes */
+  await p.evaluate(() => OV.app.go('counters')); await p.waitForTimeout(400);
+  const cpg = await txt('#main'); ok(await p.evaluate(() => /New policy quotes/.test(document.querySelector('#main h2').textContent)) && /400500777/.test(cpg) && /R5,?000.*R5,?420(?!\.\d)/.test(cpg) && /Counter offers/.test(cpg), '3. the old Counter offers address opens New policy quotes, where the counter offer is listed with its quote and premium: ' + cpg.slice(0, 200));
   await p.screenshot({ path: out + '/r15-counters.png' });
-  await p.click('[data-gocounter]'); await p.waitForTimeout(500); ok(await p.evaluate(() => !!document.querySelector('[data-counter]') && document.querySelector('#main h2').textContent === 'FNA quote'), '3. its Open button goes to the counter offer on the FNA quote page');
-
+  ok(await p.evaluate(() => !!document.querySelector('[data-counter]')), '3. the counter offer card is on the New policy quotes page');
   /* ---- 4. the terms are checked ---- */
   await p.click('[data-confirmterms]'); await p.waitForTimeout(400); S = await st();
   ok(S.blocks.fna.quotes[1].terms.loadings.every(l => l.st === 'confirmed' && l.by === 'person') && S.blocks.fna.quotes[1].terms.exclusions[0].st === 'confirmed', '4. Terms checked confirms every amber row');
@@ -192,7 +192,7 @@ srv.listen(0, async () => {
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(400);
   S = await st(); ok(await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna') === OV.pres.WORDING.fna.counteraccepted), '5. the Overview card says what was decided: "' + await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna')) + '"');
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(500); const cardOv = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + ' | ' + c.querySelector('.cs').textContent));
-  ok(cardOv.some(t => /^Life cover: FNA quote \| You accepted the insurer.s counter offer for this cover\.$/.test(t)), '5. the Presentation\u2019s Overview page says it on the card: ' + cardOv.filter(t => /FNA/.test(t)).join(''));
+  ok(cardOv.some(t => /^New policy: needs analysis quote \| You accepted the insurer.s counter offer for this cover\.$/.test(t)), '5. the Presentation\u2019s front page says it on the card (Studio 3.0 heading): ' + cardOv.filter(t => /needs analysis|FNA/.test(t)).join(''));
   await p.screenshot({ path: out + '/r15-pres-overview.png' });
   await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(500);
   const chips = await p.evaluate(() => [...document.querySelectorAll('#pres .pchip[data-act=q]')].map(c => c.textContent.trim())); ok(chips.length === 2 && /Counter offer 400500777/.test(chips[1]), '6. the Presentation lists the counter offer beside the quote: ' + chips.join(' | '));
@@ -211,7 +211,7 @@ srv.listen(0, async () => {
 
   const pdfFile = out + '/r15-overview.pdf', bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(pdfFile, Buffer.from(bytes));
   const pages = parseInt(/Pages:\s+(\d+)/.exec(cp.execFileSync('pdfinfo', [pdfFile]).toString())[1], 10), raw = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-raw', pdfFile, '-']).toString().replace(/\s+/g, ' ');
-  let qp = 0, pp = 0; for (let i = 1; i <= pages; i++) { const t = raw(i); if (!qp && /Counter offer to BrightRock quote CP 400500600/.test(t)) qp = i; if (!pp && /will be replaced by/.test(t) && /Current personal risk policies/.test(t)) pp = i; }
+  let qp = 0, pp = 0; for (let i = 1; i <= pages; i++) { const t = raw(i); if (!qp && /Counter offer to BrightRock quote CP 400500600/.test(t)) qp = i; if (!pp && /will be replaced by/.test(t) && /Personal risk policies/.test(t)) pp = i; }
   const qt = qp ? raw(qp) : '';
   ok(qp > 0 && /Underwriting terms of the counter offer/.test(qt) && /\+10% loading/.test(qt) && /Exclusion 3\*/.test(qt) && /\+15% loading/.test(qt) && /Loadings and exclusions/.test(qt), '6. the PDF quote page has the counter offer with its red references in the cells and the totals (page ' + qp + ')');
   ok(!/5,?420\.01/.test(qt) && !/4,?999\.99/.test(qt), '6. ONE premium in the PDF as well (no figure a cent off the letter, before or after)');
@@ -228,14 +228,14 @@ srv.listen(0, async () => {
   /* ---- 7. the client turns the counter offer down ---- */
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(400); await p.selectOption(sel, 'notaccepted'); await p.waitForTimeout(500);
   S = await st(); ok(await p.evaluate(() => OV.calc.policies(OV.app.state).filter(e => e.derived).length === 0 && OV.calc.acceptedQuotes(OV.app.state).length === 0), '7. turned down: no policy issues and nothing is accepted any more');
-  ok(!(await p.$('[data-statusfor="blocks.fna.quotes.0"]')) && /went to History \(not shown\): The client turned down the counter offer/.test(await txt('#toast')) && /turned down the counter offer/.test(await txt('#navhist')), '7. Studio 2.5: the quote and its counter offer go to History (no card); the message and the History list say why: "' + (await txt('#toast')).slice(0, 100) + '"');
+  ok(!(await p.$('[data-statusfor="blocks.fna.quotes.0"]')) && /went to History \(not shown\): The client turned down the counter offer/.test(await txt('#toast')) && (await p.evaluate(() => OV.calc.historyList(OV.app.state).some(h => h.q.number === '400500600' && /turned down the counter offer/.test(h.why)))), '7. Studio 2.5 (3.0: History is listed by calc.historyList for the Load window, not in the menu): the quote and its counter offer go to History (no card); the message and the History list say why: "' + (await txt('#toast')).slice(0, 100) + '"');
   ok(await p.evaluate(() => /Counter offer not accepted/.test(OV.calc.statusText(OV.app.state.blocks.fna.quotes[0], OV.app.state))), '7. its status still says Counter offer not accepted');
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400); ok(!/will be replaced by/.test(await txt('#main')), '7. and the red \u201cwill be replaced\u201d note is gone');
   ok(await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna') === OV.pres.WORDING.fna.counterrefused), '7. the Overview card says so: "' + await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna')) + '"');
 
   /* ---- 8. saved and opened again ---- */
   const json = await p.evaluate(() => OV.store.toJSON(OV.app.state)); await p.evaluate(j => OV.app.setState(OV.store.fromJSON(j)), json); await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(400);
-  S = await st(); ok(S.blocks.fna.quotes[1].counterOf === S.blocks.fna.quotes[0].id && S.blocks.fna.quotes[1].terms.loadings.length === 3 && /turned down the counter offer/.test(await txt('#navhist')), '8. the counter offer survives saving and opening the file (in History)');
+  S = await st(); ok(S.blocks.fna.quotes[1].counterOf === S.blocks.fna.quotes[0].id && S.blocks.fna.quotes[1].terms.loadings.length === 3 && (await p.evaluate(() => OV.calc.historyList(OV.app.state).some(h => /turned down the counter offer/.test(h.why)))), '8. the counter offer survives saving and opening the file (in History)');
 
   /* ---- 9. a counter offer of ANOTHER insurer's quote is drawn the way that insurer's quotes are drawn ---- */
   await p.evaluate(() => {
@@ -248,7 +248,7 @@ srv.listen(0, async () => {
   });
   await p.evaluate(() => OV.app.go('comparative')); await p.waitForTimeout(500);
   const oth = await p.evaluate(() => { const one = n => { const c = document.querySelector('[data-row="blocks.comparative.quotes.' + n + '"]'); return { head: [...c.querySelectorAll('table.qlines thead th')].map(t => t.textContent.trim()), rows: c.querySelectorAll('table.qlines tr.ln').length, label: (c.querySelector('table.qlines tr.ln td.need input') || {}).value, term: (c.querySelector('table.qlines tr.ln input[data-p$=".term"]') || {}).value, acc: c.querySelectorAll('.accsel').length, note: /what the other insurer/.test(c.textContent), tot: c.querySelectorAll('table.qlines tr.tot, table.qlines tr.prem').length }; }; return { a: one(0), b: one(1) }; });
-  ok(JSON.stringify(oth.a.head) === JSON.stringify(oth.b.head) && oth.a.rows === oth.b.rows && oth.b.rows === 1 && oth.a.label === oth.b.label && oth.b.label === 'Cover' && oth.a.term === oth.b.term && oth.b.term === 'Whole of life' && oth.a.acc === oth.b.acc && oth.a.note && oth.b.note && oth.a.tot === oth.b.tot, '9. Liberty\u2019s counter offer is drawn exactly as Liberty\u2019s quote is: ' + JSON.stringify(oth.b));
+  ok(JSON.stringify(oth.a.head) === JSON.stringify(oth.b.head) && oth.a.rows === oth.b.rows && oth.b.rows === 1 && oth.a.label === oth.b.label && oth.b.label === 'Cover' && oth.a.term === oth.b.term && oth.b.term === 'Whole of life' && oth.a.acc === oth.b.acc && oth.a.note === oth.b.note && oth.a.tot === oth.b.tot, '9. Liberty\u2019s counter offer is drawn exactly as Liberty\u2019s quote is (Studio 3.0: the nine-part card has no blue "what the other insurer prints" note, on either): ' + JSON.stringify(oth.b));
   await p.screenshot({ path: out + '/r15-other-insurer.png', fullPage: true });
   const bytes2 = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(out + '/r15-other.pdf', Buffer.from(bytes2));
   const n2 = parseInt(/Pages:\s+(\d+)/.exec(cp.execFileSync('pdfinfo', [out + '/r15-other.pdf']).toString())[1], 10); let ot = ''; for (let i = 1; i <= n2; i++) { const t = cp.execFileSync('pdftotext', ['-f', String(i), '-l', String(i), '-raw', out + '/r15-other.pdf', '-']).toString().replace(/\s+/g, ' '); if (/Counter offer/.test(t) && /Liberty/.test(t)) ot = t; }

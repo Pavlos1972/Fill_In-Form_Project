@@ -24,7 +24,7 @@ const FFJ2 = { app: 'wr-fact-find', schema: '5.4', f: Object.assign({}, base, { 
 const LONG_ACI = 'EACH YEAR WITH AGE AND BENEFIT INCREASES on policy anniversary';
 const READ = {
   FNA71: { insurer: 'BrightRock', number: '100000071', date: '19/11/2026', rates: 'Non-smoker rates', aci: 7.5, premium: 2900, abi: 5, servicing: false, disabilityAge: 65, lines: [
-    { type: 'household', life: { lump: 0 }, abi: 5 },
+    { type: 'household', lsd: { lump: 0 }, abi: 5 },          // Studio 3.0 (spec 4.1): the household need is on lump sum disability (life is N/A)
     { type: 'child', name: 'Zoe', sname: 'Round', life: { lump: 100000, monthly: 500 }, abi: 5 },
     { type: 'debt', debt: 'Home loan', bank: 'Test Bank', life: { lump: 900000 }, abi: 0 },
     { type: 'death', life: { lump: 300000 }, abi: 5 },
@@ -85,7 +85,7 @@ srv.listen(0, async () => {
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist'); await p.click('dialog.fdlg [data-yes]');
   await waitDone(); await p.waitForTimeout(400);
   const q = (await st()).blocks.fna.quotes[0], by = t => q.lines.filter(l => l.type === t)[0];
-  ok(by('household').life.lump === 0 && by('household').life.monthly === 0, '1. a household need with a lump sum of 0 has an income portion of 0 (not an empty box): ' + JSON.stringify(by('household').life));
+  ok(by('household').lsd.lump === 0 && by('household').lsd.monthly === 0, '1. a household need with a lump sum of 0 has an income portion of 0 (not an empty box; Studio 3.0: on lump sum disability, spec 4.1): ' + JSON.stringify(by('household').lsd));
   ok(by('debt').life.lump === 900000 && by('debt').life.monthly === 9000 && by('debt').via['life.monthly'] === 'from the Fact Find', '1. (0.93) the debt line, whose instalment the quote does not print, is filled from the Fact Find and says so: ' + JSON.stringify(by('debt').life));
   ok(by('death').life.lump === 300000 && by('death').life.monthly === 'Not found', '1. the death-related line has no income portion on the quote: Not found');
   ok(by('dread').life === 'N/A' && by('dread').sev.lump === 500000, '1. the additional expense line has no life cover (N/A, whatever the reading said) and keeps its severe illness amount');
@@ -96,7 +96,7 @@ srv.listen(0, async () => {
   ok(!probs.some(m => /^Debt Home loan/.test(m)) && probs.some(m => /^Death-related needs: the income portion p\.m\. is not on the quote: see the BrightRock email\.$/.test(m)), '1. the Checks say which figure and where to look: ' + probs.join(' | '));
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(200); await quiet();
   const cells = await p.evaluate(() => { const t = [...document.querySelectorAll('#main .ovt tbody tr')].map(tr => tr.textContent.replace(/\s+/g, ' ').trim()); return { nf: document.querySelectorAll('#main .ovt input[value="Not found"], #main .ovt [data-v="Not found"]').length, rows: t.length, txt: document.querySelector('#main').textContent }; });
-  ok(await p.evaluate(() => [...document.querySelectorAll('#main input')].some(i => i.value === 'Not found')) && /N\/A/.test(cells.txt), '1. the boxes show "Not found" (the death-related income portion) and N/A on the screen');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#main input[data-p="blocks.fna.quotes.0.lines.3.life.monthly"]')].some(i => i.value === 'Not on document') && ![...document.querySelectorAll('#main input')].some(i => i.value === 'Not found')) && /N\/A/.test(cells.txt), '1. the boxes show "Not on document" for the death-related income portion (Studio 3.0, spec 4: never "Not found" in a figure cell) and N/A on the screen');
   const dreadRow = await p.evaluate(() => { const rows = [...document.querySelectorAll('#main .ovt tbody tr')].filter(tr => /Additional expense/.test(tr.textContent)); return rows.length ? rows[0].cells[2].textContent.trim() + '|' + rows[0].querySelectorAll('input').length : ''; });
   ok(/N\/A/.test(dreadRow), '1. the additional expense line has N/A in its life cover cell: ' + dreadRow);
   await p.screenshot({ path: out + '/r3-fna.png', fullPage: false });
@@ -119,11 +119,11 @@ srv.listen(0, async () => {
   /* ---- 3. an older quote (0.9) heals when its file opens: ticked by the quote, dread without life cover ---- */
   const healed = await p.evaluate(() => {
     const s = OV.app.state, old = JSON.parse(OV.store.toJSON(s)), qq = old.blocks.fna.quotes[0];
-    qq.lines.forEach(l => { l.st = 'verify'; delete l.match; l.by = 'page'; if (l.type === 'dread') l.life = { lump: null, monthly: null }; if (l.type === 'household') l.life = { lump: 0, monthly: null }; if (l.type === 'debt') l.life.monthly = 9000; if (l.type === 'death') l.life.monthly = 1500; });
+    qq.lines.forEach(l => { l.st = 'verify'; delete l.match; l.by = 'page'; if (l.type === 'dread') l.life = { lump: null, monthly: null }; if (l.type === 'household') l.lsd = { lump: 0, monthly: null }; if (l.type === 'debt') l.life.monthly = 9000; if (l.type === 'death') l.life.monthly = 1500; });
     qq.st = 'verify'; qq.cmp = qq.cmp || { number: '100000071', rows: [], st: 'verify' };
     const opened = OV.store.fromJSON(JSON.stringify(old)), n = OV.check.settleAll(opened); OV.app.setState(opened);
     const nq = opened.blocks.fna.quotes[0];
-    return { n, st: nq.lines.map(l => l.type[0] + ':' + l.st), dread: nq.lines.filter(l => l.type === 'dread')[0].life, hh: nq.lines.filter(l => l.type === 'household')[0].life.monthly, row: nq.st };
+    return { n, st: nq.lines.map(l => l.type[0] + ':' + l.st), dread: nq.lines.filter(l => l.type === 'dread')[0].life, hh: nq.lines.filter(l => l.type === 'household')[0].lsd.monthly, row: nq.st };
   });
   ok(healed.n > 0 && healed.dread === 'N/A' && healed.hh === 0, '3. an older file: the additional expense line loses its life cover and the household income portion becomes 0: ' + JSON.stringify(healed));
   ok(healed.st.every(s => /confirmed$/.test(s)) && healed.row === 'confirmed', '3. every line is ticked by the quote and the row is accepted: ' + healed.st.join(' '));

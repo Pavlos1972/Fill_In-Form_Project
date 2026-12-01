@@ -27,7 +27,7 @@ test('a block says "nothing found" only when its own search has finished (opts.d
   assert.strictEqual(none.dots.policies, 'grey'); assert.strictEqual(none.dots.group, 'grey'); assert.strictEqual(none.dots.fna, 'grey'); assert.strictEqual(none.dots.reduced, 'grey');
   const some = check.run(s, { ran: true, done: { fna: true, group: true } });
   assert.strictEqual(some.dots.fna, 'red'); assert.strictEqual(some.notes.fna.text, 'No FNA quote found');
-  assert.strictEqual(some.dots.group, 'red'); assert.strictEqual(some.notes.group.text, 'No group benefits and no personal investments');
+  assert.strictEqual(some.dots.group, 'red'); assert.strictEqual(some.notes.group.text, 'No group benefits in place.', 'Studio 3.0 (spec 7.2)');
   assert.ok(!some.notes.policies && !some.notes.reduced && !some.notes.investments, 'the others are still waiting');
   const all = {}; schema.BLOCKS.forEach(b => { all[b.id] = true; });
   const full = check.run(s, { ran: true, done: all }), plain = check.run(s, { ran: true });
@@ -71,7 +71,7 @@ test('a policy that was just read stays closed (See more); every other item that
 
 /* ---------- 4. a line in the quote is confirmed by the quote ---------- */
 const readQuote = (s, lines, o) => docs.applyQuote(s, 'fna', Object.assign({ insurer: 'BrightRock', number: '100000071', date: '20/11/2026', premium: 5000, lines }, o || {}), 'fna.pdf').quote;
-const L = (type, o) => Object.assign({ type, label: type, life: { lump: 100000, monthly: 100 }, abi: 5 }, o);
+const L = (type, o) => Object.assign({ type, label: type, life: { lump: 100000, monthly: 100 }, abi: 5 }, type === 'household' ? { lsd: { lump: 100000, monthly: 100 } } : {}, o);          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
 
 test('household needs, death-related needs and additional expense needs read from a quote are confirmed by the quote (green tick, match "quote"); nothing needs the Fact Find', () => {
   const s = withFF({}), q = readQuote(s, [L('household'), L('death'), L('dread', { sev: { lump: 50000 } })]);
@@ -211,7 +211,7 @@ test('the Presentation\'s tables: a figure never runs into the next column (it i
 
 /* ---------- the contract ---------- */
 test('the contract: revision j, the page version 0.92, the layout still 0.1; new: benefits.sev, match "quote", src.kind "followup"', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[012345678])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.0)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision j/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });
 

@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.0 and Fact Find 6.1: 1 December 2026 (Client Overview Studio 2.9 to 3.0; Fact Find 6.0 to 6.1; Risk Application 1.6 and Investment Application 1.5 keep their numbers; NO Fact Find id, list or column added; Overview contract revision v: optional keys and one new block)
+
+- **Fact Find 6.1:** opened from the Studio's **Other forms** link (`?from=studio`) it opens the Studio's client's whole Fact Find file (`FF.handover.sendFull` / `peekFull`, localStorage key `wr-handover-ff`); another client's unsaved draft is asked about and saved first. **Update Fact Find** in the Studio writes only boxes that exist (`ps_risk`, `ret_ra` row value, `inv` row value and premium, the notes boxes `n_cover`, `n_retire`, `n_inv` get a dated line *From Overview dd/mm/yyyy: <item> - ...*); no id added. `schema.js` version 6.1, `build.js` BUILD 6.1.
+- **Overview (contract revision v):** new block `svChange`, quote kind `svchange`; optional keys `nameKind`, `signedDate` on a quote; `ffv`, `docv` on investment and group items; `contribWords`, `policyNo` on a fund; group kind `preservation`; `src.docDate` on a policy; `date` on a proposed investment. See `docs/OVERVIEW-DATA-CONTRACT.md` revision v.
+- **The quote table's golden** (`tests/golden/overview-quote-table.json`) was rewritten ONCE on Paul's answer a: only the words and N/A of the display standard changed (the terms *To age 65*, *To age 24*, *On death*; N/A on a benefit that is not part of its need; *Standalone* shown; *Not on document*); the layout, columns, boxes, labels and totals rows did not change.
+
 ## Fact Find 6.0: 1 December 2026 (Fact Find 5.9 to 6.0; Risk Application 1.6, Investment Application 1.5 keep their numbers; Client Overview Studio 2.8; NO id, list or column added)
 
 - Paul (16:32, relayed by the Fix Skills chat, seen on a real review client): where Paul is broker on record we already have the schedule.

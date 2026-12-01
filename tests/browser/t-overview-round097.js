@@ -93,7 +93,7 @@ srv.listen(0, async () => {
 
   /* ---- 0. the version ---- */
   let p = await fresh({});
-  ok(/Version (0\.9[789]|1\.[0123456789]|2\.[012345678])/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 0.97 or later');
+  ok(/Version (0\.9[789]|1\.[0123456789]|2\.[0123456789]|3\.0)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 0.97 or later');
   await p.close();
 
   /* ---- 1. permission already granted: ONE click, the list at once (0.94's behaviour), nothing asked of Chrome ---- */
@@ -109,7 +109,7 @@ srv.listen(0, async () => {
   const listed2 = await waitList(p, 8000); const ms2 = Date.now() - t0;
   const c2 = await calls(p), req2 = c2.filter(c => c.what === 'request');
   ok(req2.length >= 1 && req2[0].active === true && req2[0].ms < 300, '2. the first question to Chrome is asked in the click’s own turn, with the click behind it (after ' + (req2[0] && req2[0].ms) + ' ms, activation ' + (req2[0] && req2[0].active) + ')');
-  ok(c2.filter(c => c.what.indexOf('query') === 0).length >= 2 && c2.filter(c => c.what.indexOf('query') === 0).every(c => c.ms < 300), '2. both connected folders are asked about at the same moment');
+  ok((q2 => q2.length >= 2 && q2[0].ms < 300 && q2[1].ms < 300 && q2[0].name !== q2[1].name)(c2.filter(c => c.what.indexOf('query') === 0)), '2. both connected folders are asked about at the same moment (Studio 3.0: a later pair of queries, never a request, is the automatic Fact Find link of Paul\'s answer f)');
   ok(listed2 && ms2 < 4000, '2. ONE click opens the list once the adviser has said Allow (' + ms2 + ' ms), without a second click');
   const tk2 = await ticked(p);
   ok(tk2 >= 2 && await p.$('dialog.fdlg[open] [data-yes]') !== null, '2. the client’s documents are listed and the ones the page can sort are ticked (' + tk2 + ' ticked) with “Load the ticked ones”');

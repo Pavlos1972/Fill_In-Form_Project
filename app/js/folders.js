@@ -726,6 +726,17 @@
     });
     return out;
   }
+  /* Studio 3.0 (docs/OVERVIEW-STUDIO-SPEC.md section 13.1): the client's newest Fact Find (Audio to Text) file in "2. Fact Find" and its year folders, for the Studio's link to its Fact Find. Only reads. null when there is none. */
+  async function latestFactFind(client) {
+    var kids = await listDirs(client.handle), ff = kids.filter(function (k) { return RULES.factFind.test(norm(k.name)); })[0]; if (!ff) return null;
+    var out = [];
+    async function files(dir, rel) { for await (var e of dir.entries()) if (e[1].kind === 'file' && /\.json$/i.test(e[0]) && /^fact find/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); }
+    await files(ff.handle, [ff.name]);
+    var years = (await listDirs(ff.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; }).slice(0, 3);
+    for (var i = 0; i < years.length; i++) await files(years[i].handle, [ff.name, years[i].name]);
+    out.sort(function (a, b) { return dateKey(b.name, b.rel).sort - dateKey(a.name, a.rel).sort || (b.name < a.name ? -1 : 1); });
+    return out[0] || null;
+  }
   /* The client's latest overview, for the comparison: the files of `1. Overview` and its newest three year folders; the newest .json is the one that is read, a PDF alone is only noticed. Only reads. Returns null (no overview folder) or { json, pdf, count } (each { name, rel, handle } or null). */
   async function latestOverview(client) {
     var kids = await listDirs(client.handle), ov = kids.filter(function (k) { return RULES.overview.test(norm(k.name)); })[0]; if (!ov) return null;
@@ -821,7 +832,7 @@
   return {
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, tooLongText: tooLongText,
-    signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
+    latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
     listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };

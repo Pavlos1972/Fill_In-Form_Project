@@ -24,7 +24,7 @@ test('an accepted straight increase that starts after the overview date is a Pen
   const s = marsh(), it = policy(s); increase(s);
   const pc = calc.pendingChange(s, it);
   assert.ok(pc, 'there is a pending change');
-  assert.match(pc.text, /^Accepted change: from 01\/02\/2027 this policy becomes R6,120(\.00)? a month \(straight increase 120000002\): .+\. The new schedule replaces these lines when it arrives\.$/);
+  assert.match(pc.text, /^Accepted change: from 01\/02\/2027 this policy becomes R6,120\.00 p\.m\. \(Straight increase 120000002\)\. The new schedule replaces these lines when it arrives\.$/, 'Studio 3.0 (spec 6): the spec\'s words (", signed <date>" only when the signed date is known)');
   assert.ok(/pendNote\(e\)/.test(app('js/ov-ui.js')) && /calc\.pendingChange\(state, e\.item\)/.test(app('js/ov-pdf.js')) && /calc\.pendingChange\(s, e\.item\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation all draw it');
 });
 
@@ -69,17 +69,17 @@ test('investments and retirement funds keep a Start date and a rate of return on
   ['investment', 'group'].forEach(k => assert.match(app('js/ov-docs.js'), /ONLY a rate of return the statement itself states/));
 });
 
-test('the investment tables show Start date (the source sits under the value date); Retirement funds is a menu entry of its own under Where you are now', () => {
+test('Studio 3.0 (spec 7.3, 7.4): the investment tables (screen, PDF, Presentation) have the spec\'s columns; Retirement funds is a page of its own under Where the client is now, with employee and employer contributions', () => {
   const ui = app('js/ov-ui.js');
-  assert.match(ui, /<th>Investment<\/th><th>Start date<\/th><th>Values at<\/th>/);
-  assert.match(app('js/ov-pdf.js'), /'Investment', 'Start date', 'Values at'/);
-  assert.match(app('js/ov-present.js'), /th\('Investment', '', 'l'\) \+ th\('Start date'\) \+ th\('Values at'\)/);
+  assert.match(ui, /<th>Investment<\/th><th>Policy number<\/th><th>Start date<\/th><th>Value<\/th><th>Value date and source<\/th><th>Contribution p\.m\.<\/th><th>Rate of return<\/th>/);
+  assert.match(app('js/ov-pdf.js'), /'Investment', 'Policy number', 'Start date', 'Value', 'Value date and source', 'Contribution p\.m\.', 'Rate of return'/);
+  assert.match(app('js/ov-present.js'), /th\('Investment', '', 'l'\) \+ th\('Policy number'\) \+ th\('Start date'\) \+ th\('Value'\) \+ th\('Value date and source', '', 'l'\) \+ th\('Contribution p\.m\.'\) \+ th\('Rate of return'\)/);
   assert.match(ui, /RETIRE = 'now:retire'/);
-  assert.match(ui, /\['group', 'investments', RETIRE, 'other', 'shortfall'\]/, 'Back and Next follow the rulebook\'s order');
-  assert.match(ui, /<th>Fund<\/th><th>Start date<\/th><th>Value<\/th><th>Date<\/th><th>Contributions \(p\.m\.\)<\/th><th>Rate of return<\/th>/);
+  assert.deepStrictEqual(schema.PAGES.filter(p => p.group === 'now').map(p => p.id), ['policies', 'group', 'investments', 'now:retire', 'other', 'now:needs'], 'Back and Next follow the menu');
+  assert.match(ui, /<th>Fund<\/th><th>Type<\/th><th>Policy number<\/th><th>Start date<\/th><th>Value<\/th><th>Value date and source<\/th><th>Employee contribution p\.m\.<\/th><th>Employer contribution p\.m\.<\/th>/);
 });
 
 test('the page is 2.7 (the decimal after 2.6), the layout stays 0.1; the quote table is untouched', () => {
-  assert.ok(/^2\.[78]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.7') > parseFloat('2.6'));
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201f|20261201g)').test(html), f));
+  assert.ok(/^(2\.[789]|3\.0)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.7') > parseFloat('2.6'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201f|20261201g|20261201i|20261201j)').test(html), f));
 });

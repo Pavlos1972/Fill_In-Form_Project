@@ -59,7 +59,7 @@ srv.listen(0, async () => {
 
   /* ---- the Presentation ---- */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(700);
-  const card = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + ' | ' + c.querySelector('.cs').textContent).filter(t => /FNA/.test(t))[0] || '');
+  const card = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + ' | ' + c.querySelector('.cs').textContent).filter(t => /^New policy: needs analysis/.test(t))[0] || '');          // Studio 3.0: the card heading is "New policy: needs analysis quote"
   ok(/The insurer has sent a counter offer for this cover, and we.ll go through it with you\./.test(card), '4b. the Overview page\u2019s FNA card says what stands: "' + card + '"');
   await p.screenshot({ path: out + '/r16-overview-cards.png' });
   await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(500);
@@ -79,7 +79,7 @@ srv.listen(0, async () => {
   const pdfFile = out + '/r16-pillars.pdf', bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(pdfFile, Buffer.from(bytes));
   const pages = parseInt(/Pages:\s+(\d+)/.exec(cp.execFileSync('pdfinfo', [pdfFile]).toString())[1], 10), raw = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-raw', pdfFile, '-']).toString().replace(/\s+/g, ' ');
   let qp = 0; for (let i = 1; i <= pages; i++) { if (!qp && /Counter offer to BrightRock quote CP 400500600/.test(raw(i))) qp = i; }
-  const qt = qp ? raw(qp) : '', after = qt.indexOf('Counter offer'), cq = after >= 0 ? qt.slice(qt.indexOf('CP 400500777')) : '';
+  const qt = qp ? raw(qp) : '', after = qt.indexOf('Counter offer'), cq = after >= 0 && qt.indexOf('Counter offer 400500777') >= 0 ? qt.slice(qt.indexOf('Counter offer 400500777')) : '';          // Studio 3.0: the heading reads "BrightRock Counter offer 400500777 · ..." (spec 8)
   ok(qp > 0 && ['+6% loading', '+14% loading', '+9% loading', '+11% loading', 'Exclusion 4*', 'Exclusion 5*'].every(t => cq.indexOf(t) >= 0), '6. the PDF carries every reference of the four pillars (page ' + qp + ')');
   ok(/Loadings and exclusions/.test(cq) && /Life cover \+6% loading/.test(qt) && /Severe illness \+11% loading/.test(qt) && /Lump sum disability \+14% loading/.test(qt) && /Income protector \+9% loading/.test(qt), '6. the PDF’s underwriting summary has a line for each pillar with its loading');
   ok(/4\* Severe illness, income protector No cover for conditions of the lower back/.test(qt) && /5\* Lump sum disability No cover for a hazardous pursuit/.test(qt), '6. and its exclusions: the two pillars of one, the one pillar of the other');

@@ -21,7 +21,7 @@ const FFJ = () => JSON.stringify({ app: 'wr-fact-find', schema: '5.4', f: { fnam
     risk: [{ d: { prov: 'Liberty', spend: 'R 500.00', broker: 'Other broker' } }, { d: { prov: 'Liberty', spend: 'R 700.00', broker: 'Other broker' } }] } });
 const filled = () => { const s = store.blank(); store.fillFromFactFind(s, FFJ(), 'ff.json'); return s; };
 const read = (s, lines, extra) => docs.applyQuote(s, 'fna', Object.assign({ insurer: 'BrightRock', number: '100000001', aci: 7.5, aciText: '7.5% + defined age rater', premium: 2900, lines }, extra || {}), 'fna.pdf').quote;
-const HOUSE = { type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 };
+const HOUSE = { type: 'household', life: { lump: 800000, monthly: 5000 }, lsd: { lump: 900000, monthly: 5000 }, abi: 5 };          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
 
 test('reading a quote: an ABI on EVERY line (the line\'s own, the quote\'s one, or "Not found" when the quote prints none)', () => {
   const q = read(filled(), [HOUSE, { type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1 } }, { type: 'death', life: { lump: 2 } }], { abi: 3 });
@@ -39,7 +39,7 @@ test('severe illness is N/A on every line of a quote except where the quote has 
   assert.strictEqual(q.lines[1].waiting, 'N/A', 'Paul\'s rule beats the document'); assert.strictEqual(q.lines[0].waiting, null);
   assert.strictEqual(calc.totals(q).sev.lump, 500000 + 10, 'N/A cells are not added');
   const typed = store.fromJSON(store.toJSON(Object.assign(filled(), {}))); const k = store.newLine('child'); assert.strictEqual(k.waiting, 'N/A');
-  const ui = app('js/ov-ui.js'); assert.ok(/\(l\.waiting === 'N\/A' \? '<td class="c"><span class="na">N\/A<\/span><\/td>'/.test(ui), 'the screen shows N/A (not a box) for it');
+  const ui = app('js/ov-ui.js'); assert.ok(/\(calc\.waitVal\(l\) === 'N\/A' \? '<td class="c"><span class="na">N\/A<\/span><\/td>'/.test(ui), 'the screen shows N/A (not a box) for it');
 });
 
 test('the Fact Find\'s debts and children help the reading: the quote\'s debt lines get their names and banks, every debt field is matched', () => {
@@ -107,7 +107,7 @@ test('the lines show the SAME ACI words as the quote\'s own (also when the words
   assert.strictEqual(calc.fmtAci({ aci: 7.5, lines: [] }), '7.5% fixed');
   const s = filled(); const r = read(s, [Object.assign({}, HOUSE, { aciText: '10% + age rater' })], { aciText: null });
   assert.strictEqual(r.aciText, '10% + age rater', 'reading: the words a line carries become the quote\'s');
-  assert.ok(/data-aci="' \+ \(isPolicy \? '' : c\.id\)/.test(app('js/ov-ui.js')), 'the screen\'s ACI cell of a line is the quote\'s (one function, one place)');
+  assert.ok(/data-aci="' \+ c\.id \+ '">' \+ \(aciHTML\(c\)/.test(app('js/ov-ui.js')), 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too)');
 });
 
 test('the page: one load button, a More menu, Settings, no Documents panel, no block numbers, a bar under a block\'s name', () => {
@@ -122,9 +122,9 @@ test('the page: one load button, a More menu, Settings, no Documents panel, no b
   assert.ok(/function toastLink\(/.test(ui) && /Add the key in Settings/.test(ui), 'reading with no key says so, with a link to Settings');
   assert.ok(!/b\.n \+ ' ' \+ esc\(b\.title\)|b\.n \+ '\. ' \+ b\.title/.test(ui), 'no block numbers on the screen'); assert.ok(!/\(block \d+\)|in block \d/.test(ui.replace(/\/\*[\s\S]*?\*\//g, '')), 'nor in the notes');
   assert.ok(/class="prog/.test(ui) && /Downloaded and populated/.test(ui) && /data-prog=/.test(ui), 'the bar under a block\'s name');
-  assert.ok(/&lsaquo; Back: /.test(ui) && /Next: ' \+ esc\(pageName\(next\)\)/.test(ui) && /\(last\.dots \|\| \{\}\)\[id\] !== 'na'/.test(ui), 'Back and Next name the pages and skip one that does not apply');
+  assert.ok(/&lsaquo; Back: /.test(ui) && /Next: ' \+ esc\(pageName\(next\)\)/.test(ui) && /pageDot\(id\)\.dot !== 'na'/.test(ui), 'Back and Next name the pages and skip one that does not apply (Studio 3.0 spec 2: a dashed entry)');
   assert.ok(!/data-upq=|Upload from another folder|type in by hand<\/button> <button/.test(ui.replace(/\/\*[\s\S]*?\*\//g, '')), 'one upload button per block');
-  assert.ok(/>type in by hand<\/button>/.test(ui) && (ui.match(/class="lnk small" data-add[qp]/g) || []).length === 1, 'round 2.0: only the proposed investments keep a small "type in by hand" link (a quote is added whole, from its document); every other block has a "+ Add ..." button');
+  assert.ok(!/>type in by hand<\/button>/.test(ui) && !/class="lnk small" data-add[qp]/.test(ui), 'Studio 3.0 (spec 3): every page ends with its "+ Add ..." button only (a quote or a proposal is added whole, from its document): no "type in by hand" link is left');
   assert.ok(/loadFromClientFolder/.test(ui) && /\$\('#docIn'\)\.click\(\)/.test(ui), 'Load falls back to the normal file window by itself');
 });
 
@@ -138,7 +138,7 @@ test('quotes are read before their pay-out guides in a bulk load; a guide is loo
 });
 
 test('the contract: revision g, the page version 0.92, the layout still 0.1; new keys are only the line\'s match', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[012345678])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.0)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = filled(), q = read(s, [{ type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }]); check.autoMatch(s, q);
   const j = JSON.parse(store.toJSON(s)); assert.strictEqual(j.blocks.fna.quotes[0].lines[0].match, 'factfind');
   assert.ok(/Revision g/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');

@@ -103,19 +103,19 @@ srv.listen(0, async () => {
   const b0 = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const f0 = out + '/r21-empty.pdf'; fs.writeFileSync(f0, Buffer.from(b0));
   const ids0 = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids);
-  ok(ids0.join(',') === 'cover,policies,group,investments,other,shortfall', '1. an empty overview prints the cover and the five pages of Where you are now, and no quote page: ' + ids0.join(','));
+  ok(ids0.join(',') === 'cover,policies,group,investments,retire,other,needs', '1. an empty overview prints the cover and the pages of Where the client is now (Studio 3.0: Retirement funds is a page of its own; Needs & shortfall), and no quote page: ' + ids0.join(','));
   const pdfText0 = ids0.map((id, i) => text(f0, i + 1).replace(/\s+/g, ' '));
-  ok(/There are no current policies in place\./.test(pdfText0[1]) && /There are no group benefits in place\./.test(pdfText0[2]) && /There are no personal investments in place\./.test(pdfText0[2]) && /There are no current investments in place\./.test(pdfText0[3]) && /No medical aid, gap cover, will, legacy plan or short-term insurance is recorded\./.test(pdfText0[4]) && /There is no FNA quote yet, so the shortfall cannot be worked out\./.test(pdfText0[5]), '1. each of the five pages says so in plain words');
-  ok(pdfText0.every(t => /Where you are now/.test(t) && !/New business quotes|Servicing your current policies|Investments & goals/.test(t)), '1. only the heading that has a page under it is drawn (Where you are now)');
+  ok(/No personal risk policies in place\./.test(pdfText0[1]) && /No group benefits in place\./.test(pdfText0[2]) && /No personal investments in place\./.test(pdfText0[3]) && /No retirement funds in place\./.test(pdfText0[4]) && /Medical aid\s+-/.test(pdfText0[5]) && !/No medical aid\./.test(pdfText0[5]) && /No FNA on file\./.test(pdfText0[6]), '1. each page of Where the client is now says so in plain words (Studio 3.0 wording, one line or one row each; with no Fact Find answer the Medical aid row says nothing is missing)');
+  ok(pdfText0.every(t => /Where you are now/.test(t) && !/This review/.test(t)), '1. only the heading that has a page under it is drawn (Where you are now)');
   cp.execFileSync('pdftoppm', ['-r', '60', '-f', '2', '-l', '2', '-png', f0, out + '/r21-pdf-empty']);
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   const P0 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(P0.tabs === 'Overview:on|Current personal risk policies:on|Group benefits:on|Investments:on|Other:on|Shortfall:on', '1. the Presentation: the five tabs of Where you are now are open; with no quote at all the headings of the quote pages are not shown: ' + P0.tabs);
+  ok(P0.tabs === 'Front page:on|Your risk policy:on|Group benefits:on|Investments:on|Retirement funds:on|Needs & shortfall:on|Also in place:on', '1. the Presentation: the tabs of Where the client is now are open (Studio 3.0 names, menu order); with no quote at all no quote tab is shown: ' + P0.tabs);
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
   const O0 = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
   ok(/Medical aid/.test(O0) && /This was not discussed in our last meeting\./.test(O0), '1. the Medical aid, will & short-term page of an empty overview still opens and says each cover was not discussed: ' + O0.slice(0, 160));
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(200);
-  ok(/There are no current policies in place\./.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '1. and so does Current personal risk policies');
+  ok(/No personal risk policies in place\./.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '1. and so does Personal risk policies: ' + (await p.evaluate(() => document.querySelector('#pSlide').innerText)).replace(/\s+/g, ' ').slice(0, 160));
   await p.screenshot({ path: out + '/r21-present-empty.png' });
   await p.keyboard.press('Escape'); await p.waitForTimeout(250); if (await p.evaluate(() => OV.present.isOpen)) { await p.click('#pBtnClose'); await p.waitForTimeout(200); }
 
@@ -143,14 +143,14 @@ srv.listen(0, async () => {
   await p.click('dialog.fdlg [data-yes]'); await waitDone(p); await p.waitForTimeout(900);
 
   /* ---- 3. what Load put where ---- */
-  const S = await p.evaluate(() => { const s = OV.app.state, q = b => s.blocks[b].quotes.filter(x => !x.removed).map(x => ({ n: x.number, k: x.kind, tie: x.onPolicy && x.onPolicy.number, cmp: x.cmp ? x.cmp.rows.length : 0 })); return { fna: q('fna'), red: q('reduced'), cmp: q('comparative'), inc: q('svIncrease'), dec: q('svReduction'), sf: q('shortfallQuote'), svf: q('svFna'), reads: window.__api.map(t => /READ:(\w+)/.exec(t)[1]).sort().join(','), w: window.__writes }; });
+  const S = await p.evaluate(() => { const s = OV.app.state, q = b => s.blocks[b].quotes.filter(x => !x.removed).map(x => ({ n: x.number, k: x.kind, tie: x.onPolicy && x.onPolicy.number, cmp: x.cmp ? x.cmp.rows.length : 0 })); return { fna: q('fna'), red: q('reduced'), cmp: q('comparative'), inc: q('svIncrease'), dec: q('svReduction'), chg: q('svChange'), hist: OV.calc.historyList(s).map(h => h.q.number + ':' + h.why), sf: q('shortfallQuote'), svf: q('svFna'), reads: window.__api.map(t => /READ:(\w+)/.exec(t)[1]).sort().join(','), w: window.__writes }; });
   ok(S.fna.length === 1 && S.fna[0].n === '100000301' && S.fna[0].cmp === 1, '3. one FNA quote, with its pay-out guide read into it (the guide follows the quote number): ' + JSON.stringify(S.fna));
   ok(S.red.length === 1 && S.red[0].n === '100000303' && S.cmp.length === 1 && S.cmp[0].n === '100000302', '3. the signed-only Reduced quote was read, and the BR Quote is the comparative quote: ' + JSON.stringify([S.red, S.cmp]));
-  ok(S.inc.length === 2 && S.inc.some(x => x.n === '100000304' && x.tie === null) && S.inc.some(x => x.n === '100000307' && x.tie === '900100200') && S.dec.length === 1 && S.dec[0].n === '100000305' && S.dec[0].tie === '900100200', '3. the loose Serv Increase is in Straight increase tied to no policy yet, the newest Serv Increase of the policy folder is tied to 900100200 (the older one was not loaded); the Serv Decrease is in Straight reduction tied to policy 900100200: ' + JSON.stringify([S.inc, S.dec]));
+  ok(S.inc.length === 1 && S.inc[0].n === '100000304' && S.inc[0].tie === null && S.chg.length === 1 && S.chg[0].n === '100000307' && S.chg[0].tie === '900100200' && S.dec.length === 1 && S.dec[0].n === '100000305' && S.dec[0].tie === '900100200', '3. the loose Serv Increase is in Straight increase tied to no policy yet; the newest Serv Increase of the policy folder is tied to 900100200 (the older one was not loaded) and, because its lines raise the household AND leave out the policy\'s home loan, it is a Servicing change (Studio 3.0, spec 9: the kind follows the lines); the Serv Decrease is in Straight reduction tied to policy 900100200: ' + JSON.stringify([S.inc, S.dec, S.chg, S.hist]));
   ok(S.reads.split(',').filter(x => x === 'fna').length === 1, '3. the signed FNA copy was never sent to the reading (one FNA reading in all): ' + S.reads);
   ok(S.sf.length === 0 && S.svf.length === 0 && S.w === 0, '3. no shortfall or servicing FNA quote; nothing was created, written or removed in any folder (' + S.w + ' writes)');
 
-  const CQ = await p.evaluate(() => { OV.app.go('comparative'); OV.app.openAll(); const c = document.querySelector('#main .qcard'); return { card: c ? c.innerText.replace(/\s+/g, ' ').slice(0, 220) : '', checks: [...document.querySelectorAll('#checks .chk, #checks li')].map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /comparative|CP 100000302|100000302/i.test(t)).join(' | '), dot: (document.querySelector('[data-dot=comparative]') || {}).className }; });
+  const CQ = await p.evaluate(() => { OV.app.go('comparative'); OV.app.openAll(); const c = document.querySelector('#main [data-row="blocks.comparative.quotes.0"]');          /* Studio 3.0: the comparative quote is one of the cards on New policy quotes */ return { card: c ? c.innerText.replace(/\s+/g, ' ').slice(0, 220) : '', checks: [...document.querySelectorAll('#checks .chk, #checks li')].map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /comparative|CP 100000302|100000302/i.test(t)).join(' | '), dot: (document.querySelector('[data-dot=comparative]') || {}).className }; });
   ok(/BrightRock/.test(CQ.card) && /100000302/.test(CQ.card), '3. a BrightRock BR Quote is drawn as a comparative quote card: ' + CQ.card);
   console.log('INFO the comparative quote\'s checks: ' + (CQ.checks || '(none)') + ' / dot ' + CQ.dot);
   ok(!/pay-out guide|change moment/i.test(CQ.checks), '3. a BrightRock comparative quote is not blamed for a missing change moment pay-out guide: ' + CQ.checks);
@@ -159,15 +159,15 @@ srv.listen(0, async () => {
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const file = out + '/r21-overview.pdf'; fs.writeFileSync(file, Buffer.from(bytes));
   const ids = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids);
-  ok(ids.join(',') === 'cover,policies,group,investments,other,shortfall,svIncrease,svReduction,fna,reduced,comparative', '4. the PDF has the five pages of Where you are now, the two servicing pages that hold a quote and the three new business pages that hold one; no Servicing FNA, Servicing shortfall, Servicing reduced or Shortfall quote page: ' + ids.join(','));
-  const t1 = text(file, ids.indexOf('svIncrease') + 1).replace(/\s+/g, ' ');
-  ok(/Where you are now/.test(t1) && /Servicing your current policies/.test(t1) && /New business quotes/.test(t1) && !/Investments & goals/.test(t1), '4. the three headings that have pages are drawn, the fourth (no page under it) is not');
-  cp.execFileSync('pdftoppm', ['-r', '60', '-f', String(ids.indexOf('fna') + 1), '-l', String(ids.indexOf('fna') + 1), '-png', file, out + '/r21-pdf-fna']);
+  ok(ids.join(',') === 'cover,policies,group,investments,retire,other,needs,servicing,newq', '4. the PDF has the pages of Where the client is now, ONE Servicing quotes page and ONE New policy quotes page (Studio 3.0: the menu\'s pages); nothing for Investments & goals, which holds nothing: ' + ids.join(','));
+  const t1 = text(file, ids.indexOf('servicing') + 1).replace(/\s+/g, ' ');
+  ok(/Where you are now/.test(t1) && /This review/.test(t1) && /7 Servicing/.test(t1) && /8 New policies/.test(t1) && !/Investments & goals/.test(t1), '4. the tab row names the pages that are there; Investments & goals (no page) is not drawn: ' + t1.slice(0, 200));
+  cp.execFileSync('pdftoppm', ['-r', '60', '-f', String(ids.indexOf('newq') + 1), '-l', String(ids.indexOf('newq') + 1), '-png', file, out + '/r21-pdf-fna']);
 
   /* ---- 5. the Presentation and the menu with quotes ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   const P1 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(/Servicing quotes:on/.test(P1.tabs) && /FNA quote:on/.test(P1.tabs) && /Reduced quotes:on/.test(P1.tabs) && !/Proposed investments|Goal analysis/.test(P1.tabs), '5. with quotes the Presentation opens the servicing and the new business tabs; the Investments & goals heading (nothing under it) is still not shown: ' + P1.tabs);
+  ok(/Servicing changes?:on/.test(P1.tabs) && /New policies:on/.test(P1.tabs) && !/Investments & goals|Proposed investments|Goal analysis/.test(P1.tabs), '5. with quotes the Presentation opens the servicing and the new policy tabs; Investments & goals (nothing under it) is left off: ' + P1.tabs);
   await p.screenshot({ path: out + '/r21-present.png' });
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); srv.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
