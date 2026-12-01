@@ -132,7 +132,7 @@ test('the shortfall has the group benefits and the personal investments ONLY: th
   const s = sample(), fna = calc.quotes(s, 'fna')[0]; fna.lines.forEach(l => { if (l.type === 'household') { l.life.lump = 3000000; l.sev.lump = null; l.lsd.lump = 2000000; l.ip.monthly = 30000; } });
   s.blocks.group.items.push({ id: 'g1', kind: 'risk', provider: 'Test Group', life: { amount: 800000 }, lsd: { amount: 100000 }, st: 'verify', removed: false });
   const before = JSON.stringify(calc.shortfall(s).short), pi = calc.personalInvestments(s).gross;
-  assert.strictEqual(calc.shortfall(s).short.life, calc.r2(calc.shortfall(s).fna.life - (800000 + pi)), 'the need less the group benefits and the personal investments');
+  assert.strictEqual(calc.shortfall(s).short.life, calc.r2(calc.shortfall(s).fna.life - (800000 + pi + calc.fundTotals(s).value)), 'the need less the group benefits, the personal investments and (Studio 3.0) the retirement funds');
   s.blocks.policies.items[0].lines.push(store.newLine('other', { label: 'Cover', life: { lump: 1000000, monthly: null }, sev: { lump: 300000 }, lsd: { lump: 500000, monthly: null }, ip: { monthly: 10000 } }));
   assert.ok(calc.policyTotals(s).all.life.lump >= 1000000, 'the policy is in block 1');
   assert.strictEqual(JSON.stringify(calc.shortfall(s).short), before, 'a policy in block 1 (a Liberty policy that is being replaced) changes no shortfall figure');
@@ -166,10 +166,10 @@ test('the quote table is the PDF\'s: totals always, the premium bar says "Monthl
   const js = app('js/ov-present.js');
   assert.ok(/data-keys="total-lump"/.test(js) && /data-keys="total-ip"/.test(js) && /Total lump sum/.test(js) && /Total income protected/.test(js), 'the two totals rows are always drawn under a quote');
   assert.ok(/Monthly premium' \+ \(c\.rates \? ' \\u00b7 ' \+ esc\(c\.rates\) : ''\)/.test(js) && /<td colspan="4">' \+ A\(c\.premium\)/.test(js), 'the blue premium bar: the label and the rates on the left, the total on the right');
-  assert.ok(/td\(esc\(l\.term \|\| ''\), 'l term'\)/.test(js), 'the whole term is printed (it wraps)');
-  assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)/.test(js) && /lineRow\(l, isPolicy \? null : c\)/.test(js));
+  assert.ok(/td\(esc\(calc\.termText\(l, aci, state\(\)\)\), 'l term'\)/.test(js), 'the whole term is printed (it wraps), in the standard words (Studio 3.0 spec 4.2)');
+  assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)/.test(js) && /lineRow\(l, c\)/.test(js));
   const q = { aci: 10 }; assert.strictEqual(calc.fmtAci(q), '10% fixed'); q.aciText = '7.5% + age adjuster'; assert.strictEqual(calc.fmtAci(q), '7.5% + age adjuster'); assert.strictEqual(calc.fmtAci({ aci: null }), '');
-  assert.ok(/Accelerated/.test(js) && /Standalone/.test(js) && /l\.accelerated === true/.test(js), 'the cover type is shown under the debt');
+  assert.ok(/calc\.accText\(l\)/.test(js) && /'Standalone'/.test(app('js/ov-calc.js')), 'the cover type is shown under every need (Standalone unless the document says accelerated)');
   assert.ok(/waiting === 'N\/A'|isNA\('waiting'\)/.test(js), 'a child line shows N/A for the waiting period (the store makes it so)');
   assert.ok(/tbl\(\[28, 24, 24, 24\][^;]*th\('Need'\) \+ th\('Current cover'\) \+ th\('Shortfall'\)/.test(js) && /td\(A\(sf\.short\[p\]\), 'sf'\)/.test(js), 'the shortfall is Need | Current cover | Shortfall, the shortfall in red (td.sf)');
   assert.ok(/No group life cover/.test(js) && /No group disability or income protection/.test(js) && /No group severe illness cover/.test(js) && /class="pnone"/.test(js), 'no group benefits: three red lines');
@@ -254,8 +254,8 @@ test('a debt line says whether its cover is accelerated or standalone: starts un
   const read = v => docs.applyQuote(st, 'fna', { insurer: 'BrightRock', number: '1', lines: [{ type: 'debt', debt: 'Home loan', accelerated: v, life: { lump: 1 } }] }, 'q.pdf').quote.lines.filter(x => x.type === 'debt' && x.debt === 'Home loan')[0].accelerated;
   assert.strictEqual(read(true), true); assert.strictEqual(read(false), false); assert.strictEqual(read('Standalone'), false); assert.strictEqual(read('accelerated'), true); assert.strictEqual(read('maybe'), null); assert.strictEqual(read(undefined), null);
   assert.ok(/"accelerated": true \| false \| null/.test(app('js/ov-docs.js')) && /ACCELERATED/.test(app('js/ov-docs.js')), 'the reading is asked for it');
-  assert.ok(/'\.accelerated', \[\{ id: 'true', l: 'Accelerated' \}, \{ id: 'false', l: 'Standalone' \}\], 'tri'/.test(app('js/ov-ui.js')), 'a choice on the entry screen');
-  assert.ok(/l\.accelerated === true \? '\\nAccelerated'/.test(app('js/ov-pdf.js')), 'the PDF says so under the debt');
+  assert.ok(/accSel\(p \+ '\.accelerated'\)/.test(app('js/ov-ui.js')) && /<option value="true"' \+ \(acc \? ' selected' : ''\) \+ '>Accelerated<\/option><option value="false"' \+ \(acc \? '' : ' selected'\) \+ '>Standalone/.test(app('js/ov-ui.js')), 'a choice on the entry screen, Standalone unless the document says accelerated (Studio 3.0)');
+  assert.ok(/need \+= '\\n' \+ calc\.accText\(l\)/.test(app('js/ov-pdf.js')), 'the PDF says so under the debt');
 });
 
 test('no key points live in the repository (the library is private)', () => {

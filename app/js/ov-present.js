@@ -48,15 +48,16 @@
   function ico(id, cls) { return IC[id] ? '<svg class="' + (cls || 'ic') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[id] + '"/></svg>' : ''; }
 
   /* ---------- the little pieces of every table (the same words and figures as the PDF) ---------- */
-  var NA = function (v) { return v === 'N/A' || v === 'Not found'; };
-  function A(v, cls) { return calc.isNum(v) ? '<span class="a' + (cls ? ' ' + cls : '') + '">' + calc.fmtR(v) + '</span>' : NA(v) ? '<span class="na">' + v + '</span>' : '<span class="none">&ndash;</span>'; }
+  var NA = function (v) { return v === 'N/A' || v === 'Not found' || v === calc.NOT_ON_DOC; };
+  function naText(v) { return v === 'N/A' ? '<span class="na">N/A</span>' : '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>'; }          // Studio 3.0 (spec 4.1): never "Not found"
+  function A(v, cls) { return calc.isNum(v) ? '<span class="a' + (cls ? ' ' + cls : '') + '">' + calc.fmtR(v) + '</span>' : NA(v) ? naText(v) : '<span class="none">&ndash;</span>'; }
   function PM(v) { return calc.isNum(v) ? '<span class="a pmv">' + calc.fmtR(v) + '</span> <small class="pm">p.m.</small>' : A(v); }
   function AC(x) {
     var t = calc.fmtAci(x), pts = calc.aciPoints(x); if (!t) return '<span class="none">&ndash;</span>';
     if (pts.length === 1 && pts[0] === t) return '<span class="a aci" title="' + esc(t) + '">' + esc(t) + '</span>';
     return '<span class="a aci pts" title="' + esc(t) + '"><ul>' + pts.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></span>';          // 1 to 3 short points (round 4); the whole wording is the hover text
   }
-  function PC(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPct(v) + '</span>' : NA(v) ? '<span class="na">' + v + '</span>' : '<span class="none">&ndash;</span>'; }
+  function PC(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPct(v) + '</span>' : NA(v) ? naText(v) : '<span class="none">&ndash;</span>'; }
   function td(inner, cls, pil, extra) { return '<td' + (cls ? ' class="' + cls + '"' : '') + (pil ? ' data-pil="' + pil + '"' : '') + (extra || '') + '>' + inner + '</td>'; }
   function th(text, pil, cls) {
     return '<th' + (cls ? ' class="' + cls + '"' : '') + (pil ? ' data-pil="' + pil + '" title="Click to highlight this column"' : '') + '>' + (pil && IC[pil] ? '<span class="hi">' + ico(pil) + '</span>' : '') + '<span class="ht">' + esc(text).replace(/\n/g, '<br>') + '</span></th>';
@@ -85,7 +86,7 @@
   /* ---------- the lines of a quote or a policy ---------- */
   function needCell(l) {
     var tp = schema.lineTypesById[l.type] || schema.lineTypesById.other, name = l.type === 'child' ? ((l.name || '') + ' ' + (l.sname || '')).trim() : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' - ') : '';
-    var cov = l.type !== 'other' ? (l.accelerated === true ? '<small class="cov">Accelerated</small>' : l.accelerated === false ? '<small class="cov">Standalone</small>' : '') : '';          // every need line, not only a debt (round 4)
+    var cov = l.type !== 'other' ? '<small class="cov">' + calc.accText(l) + '</small>' : '';          // spec 4.3: every need line, Standalone unless the document says accelerated
     return td('<b>' + esc(l.type === 'other' ? (l.label || tp.l) : tp.l) + '</b>' + (name ? '<small>' + esc(name) + '</small>' : '') + cov, 'l');
   }
   function lineLabel(l) {
@@ -96,25 +97,26 @@
   function refSmall(r) { return '<small class="rednote ref">' + esc(r.text) + '</small>'; }
   function pillCell(l, p, monthly, q) {
     var tp = schema.lineTypesById[l.type] || schema.lineTypesById.other, hasIP = l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0;
-    if (l[p] === 'N/A') return td('<span class="na">N/A</span>', '', p);
-    if (p === 'ip') return td(PM(calc.lineVal(l, 'ip', 'monthly')) + (hasIP ? '<small>Instalment Protector</small><small class="red">To be ceded to the bank</small>' : ''), '', 'ip');
-    var L = calc.lineVal(l, p, 'lump'), M = monthly ? calc.lineVal(l, p, 'monthly') : undefined;
-    if (!calc.isNum(L) && !calc.isNum(M) && L !== 'Not found') return td('<span class="none">&ndash;</span>', '', p);
+    var lumpy = p !== 'ip', mon = p === 'ip' || monthly;
+    if (l[p] === 'N/A' || (calc.notPart(l.type, p) && (!lumpy || calc.cellVal(l, p, 'lump') === 'N/A') && (!mon || calc.cellVal(l, p, 'monthly') === 'N/A'))) return td('<span class="na">N/A</span>', '', p);          // spec 4.1: the benefit map
+    if (p === 'ip') return td(PM(calc.cellVal(l, 'ip', 'monthly')) + (hasIP ? '<small>Instalment Protector</small><small class="red">To be ceded to the bank</small>' : ''), '', 'ip');
+    var L = calc.cellVal(l, p, 'lump'), M = monthly ? calc.cellVal(l, p, 'monthly') : undefined;
+    if (!calc.isNum(L) && !calc.isNum(M) && L !== calc.NOT_ON_DOC) return td('<span class="none">&ndash;</span>', '', p);
     return td(A(L) + (monthly ? A(M, 'red') + '<small>' + esc(tp.monthly) + '</small>' : ''), '', p);
   }
   function lineRow(l, aci) {
-    var isNA = function (k) { return l[k] === 'N/A'; };
-    return '<tr data-keys="' + esc(P.lineKeys(l).join('|')) + '" data-ben="' + esc(P.lineBenefits(l).join(',')) + '" data-label="' + esc(lineLabel(l)) + '">' + needCell(l) + td(esc(l.term || ''), 'l term') + pillCell(l, 'life', true, aci) + pillCell(l, 'sev', false, aci) + pillCell(l, 'lsd', true, aci) + pillCell(l, 'ip', true, aci) +
-      td(isNA('waiting') ? '<span class="na">N/A</span>' : esc(l.waiting || '-')) + td(aci ? AC(aci) : '<span class="none">&ndash;</span>', '', 'aci') + td(PC(l.abi), '', 'abi') + '</tr>';
+    var wv = calc.waitVal(l), isNA = function (k) { return k === 'waiting' ? wv === 'N/A' : l[k] === 'N/A'; };
+    return '<tr data-keys="' + esc(P.lineKeys(l).join('|')) + '" data-ben="' + esc(P.lineBenefits(l).join(',')) + '" data-label="' + esc(lineLabel(l)) + '">' + needCell(l) + td(esc(calc.termText(l, aci, state())), 'l term') + pillCell(l, 'life', true, aci) + pillCell(l, 'sev', false, aci) + pillCell(l, 'lsd', true, aci) + pillCell(l, 'ip', true, aci) +
+      td(isNA('waiting') ? '<span class="na">N/A</span>' : esc(wv || '-')) + td(aci ? AC(aci) : '<span class="none">&ndash;</span>', '', 'aci') + td(PC(calc.abiVal(l, aci)), '', 'abi') + '</tr>';
   }
   var LINE_W = [15, 13, 12, 9, 12, 14, 7, 11, 7];
   function linesHead(age) {
     return th('Need', '', 'l') + th('Term', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageText(age), 'lsd') + th('Income protector / sickness benefit' + ageText(age), 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi');
   }
   function linesTable(c, isPolicy, age) {
-    var lines = calc.activeLines(c), body = lines.map(function (l) { return lineRow(l, isPolicy ? null : c); }).join('');
+    var lines = calc.activeLines(c), body = lines.map(function (l) { return lineRow(l, c); }).join('');          // spec 4.3: a policy's lines show its ACI too
     if (!isPolicy) {
-      var tt = calc.totals(c), rf = c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
+      var tt = calc.shownTotals(c), rf = c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' : '') + '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">Total lump sum</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td('', '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
         '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">Total income protected</td>' + td(PM(tt.life.monthly), '', 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
         '<tr class="prem" data-keys="total-premium"><td class="l" colspan="5">Monthly premium' + (c.rates ? ' \u00b7 ' + esc(c.rates) : '') + '</td><td colspan="4">' + A(c.premium) + '</td></tr>';

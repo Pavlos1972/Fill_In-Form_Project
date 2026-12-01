@@ -149,7 +149,8 @@
 
   /* ---------- small drawing helpers ---------- */
   function fmtIn(v) {
-    if (v === 'N/A' || v === 'Not found') return v;
+    if (v === 'N/A') return v;
+    if (v === 'Not found' || v === calc.NOT_ON_DOC) return calc.NOT_ON_DOC;                                  // Studio 3.0 (spec 4.1): never "Not found" in a figure box
     if (!calc.isNum(v)) return '';
     var whole = Math.abs(v - Math.round(v)) < 0.005, s = whole ? String(Math.round(v)) : v.toFixed(2), p = s.split('.');
     p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return p.join('.');
@@ -179,8 +180,17 @@
   function taLines(path, rows) { var v = store.pathGet(state, path); return '<textarea data-p="' + path + '" data-k="lines" rows="' + (rows || 3) + '" placeholder="One short point on each line (up to three)"' + (state.newer ? ' disabled' : '') + '>' + esc(Array.isArray(v) ? v.join('\n') : (v || '')) + '</textarea>'; }
   function inp(path, kind, cls, ph) {
     var v = store.pathGet(state, path), ro = state.newer ? ' disabled' : '';
-    return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'money' || kind === 'pct' || kind === 'num' ? ' amt' : '') + (v === 'N/A' || v === 'Not found' ? ' isna' : '') + '" value="' + esc(dispIn(v, kind)) + '"' +
+    return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'money' || kind === 'pct' || kind === 'num' ? ' amt' : '') + (v === 'N/A' ? ' isna' : v === 'Not found' ? ' isna notdoc' : '') + '" value="' + esc(dispIn(v, kind)) + '"' +
       (ph ? ' placeholder="' + esc(ph) + '"' : (kind === 'date' ? ' placeholder="dd/mm/yyyy"' : '')) + ' autocomplete="off"' + ro + '>';
+  }
+  function inpShow(path, kind, cls, shown, title) {
+    var ro = state.newer ? ' disabled' : '', nd = shown === calc.NOT_ON_DOC;
+    return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'pct' || kind === 'money' ? ' amt' : '') + (nd ? ' isna notdoc' : '') + '" value="' + esc(dispIn(shown, kind)) + '"' + (title ? ' title="' + esc(title) + '"' : '') + ' autocomplete="off"' + ro + '>';
+  }
+  /* The type box (spec 4.3): Accelerated or Standalone, Standalone unless the document says accelerated. Nothing is saved until the adviser changes it. */
+  function accSel(path) {
+    var v = store.pathGet(state, path), acc = v === true || v === 'true';
+    return '<select data-p="' + path + '" data-k="tri"' + (state.newer ? ' disabled' : '') + '><option value="true"' + (acc ? ' selected' : '') + '>Accelerated</option><option value="false"' + (acc ? '' : ' selected') + '>Standalone</option></select>';
   }
   function sel(path, opts, kind, blank) {
     var v = store.pathGet(state, path), list = opts.map(function (o) { return typeof o === 'string' ? { id: o, l: o } : o; });
@@ -231,11 +241,11 @@
     if (l.removed) return fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="' + cols + '"><span class="gone">' + esc((l.label || t.l) + (l.name ? ' · ' + l.name + ' ' + (l.sname || '') : '') + (l.debt ? ' · ' + l.debt : '')) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : '';
     var need = '<b>' + esc(l.type === 'other' ? '' : t.l) + '</b>';
     if (l.type === 'child') need = '<b>Child care</b><div class="two">' + inp(p + '.name', 'text', '', 'Name') + inp(p + '.sname', 'text', '', 'Surname') + '</div>';
-    else if (l.type === 'debt') need = '<b>Debt</b><div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div><div class="accsel">' + sel(p + '.accelerated', [{ id: 'true', l: 'Accelerated' }, { id: 'false', l: 'Standalone' }], 'tri') + '</div>';
+    else if (l.type === 'debt') need = '<b>Debt</b><div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div><div class="accsel">' + accSel(p + '.accelerated') + '</div>';
     else if (l.type === 'other') need = inp(p + '.label', 'text', '', 'Description');
-    if (l.type === 'household' || l.type === 'child' || l.type === 'death' || l.type === 'dread') need += '<div class="accsel">' + sel(p + '.accelerated', [{ id: 'true', l: 'Accelerated' }, { id: 'false', l: 'Standalone' }], 'tri') + '</div>';          // every need line says Accelerated or Standalone, like a debt
+    if (l.type === 'household' || l.type === 'child' || l.type === 'death' || l.type === 'dread') need += '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // every need line says Accelerated or Standalone, like a debt
     function pillar(pid, hasLump, hasMonthly) {
-      if (l[pid] === 'N/A') return '<td class="c"><span class="na">N/A</span></td>';
+      if (l[pid] === 'N/A' || (calc.notPart(l.type, pid) && (!hasLump || calc.cellVal(l, pid, 'lump') === 'N/A') && (!hasMonthly || calc.cellVal(l, pid, 'monthly') === 'N/A'))) return '<td class="c"><span class="na">N/A</span></td>';          // spec 4.1: not part of the need
       var s = '';
       if (hasLump) s += inp(p + '.' + pid + '.lump', 'money');
       if (hasMonthly) s += inp(p + '.' + pid + '.monthly', 'money') + (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(tt) + '</small>') + viaNote(l, pid);
@@ -243,8 +253,8 @@
       return '<td class="c">' + s + '</td>';
     }
     var flag = lineFlag(l.id);
-    return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td><td>' + inp(p + '.term', 'text', 'term', t.term || 'Term') + '</td>' + pillar('life', true, true) + pillar('sev', true, false) + pillar('lsd', true, true) + pillar('ip', false, true) +
-      (l.waiting === 'N/A' ? '<td class="c"><span class="na">N/A</span></td>' : '<td>' + inp(p + '.waiting', 'text', 'wait') + '</td>') + '<td class="c"><span class="aci" data-aci="' + (isPolicy ? '' : c.id) + '">' + (isPolicy ? '' : (aciHTML(c) || '\u2013')) + '</span></td><td>' + inp(p + '.abi', 'pct') + '</td>' +
+    return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td><td>' + inpShow(p + '.term', 'text', 'term', calc.termText(l, c, state)) + '</td>' + pillar('life', true, true) + pillar('sev', true, false) + pillar('lsd', true, true) + pillar('ip', false, true) +
+      (calc.waitVal(l) === 'N/A' ? '<td class="c"><span class="na">N/A</span></td>' : '<td>' + inpShow(p + '.waiting', 'text', 'wait', calc.waitVal(l)) + '</td>') + '<td class="c"><span class="aci" data-aci="' + c.id + '">' + (aciHTML(c) || '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td><td>' + inpShow(p + '.abi', 'pct', '', calc.abiVal(l, c)) + '</td>' +
       '</tr>';          // round 2.0: no x on a line (a schedule or a quote is added, replaced or removed WHOLE)
   }
   /* The lines of a quote come only from the quote (read from the document): no remove column and no add buttons. A quote with nothing in it yet (a quote started by hand) may still be given its lines. A policy keeps both. */
@@ -267,7 +277,7 @@
   }
   function compHTML(name, id) {
     var q;
-    if (name === 'qtot') { q = store.findQuote(state, id); return q ? totRows(calc.totals(q), q.premium, q.rates, q) : ''; }
+    if (name === 'qtot') { q = store.findQuote(state, id); return q ? totRows(calc.shownTotals(q), q.premium, q.rates, q) : ''; }          // spec 4.4: the document's printed totals where it printed them
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
     if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
@@ -799,7 +809,7 @@
   var fitT = null;
   function paintComputed() {
     document.querySelectorAll('[data-comp]').forEach(function (el) { var q = el.getAttribute('data-comp').split('|'); el.innerHTML = compHTML(q[0], q[1]); });
-    document.querySelectorAll('[data-aci]').forEach(function (el) { var q = el.getAttribute('data-aci') && store.findQuote(state, el.getAttribute('data-aci')); el.innerHTML = q ? (aciHTML(q) || '\u2013') : ''; });
+    document.querySelectorAll('[data-aci]').forEach(function (el) { var id = el.getAttribute('data-aci'), q = id && (store.findQuote(state, id) || calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]); el.innerHTML = q ? (aciHTML(q) || '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') : ''; });          // spec 4.3: every line shows the policy's or the quote's ACI
     fitTables(); paintView();
   }
   function paintStatuses() {

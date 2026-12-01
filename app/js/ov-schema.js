@@ -142,7 +142,7 @@
   var CONTRIBUTIONS = [{ id: 'lump', l: 'Lump sum only' }, { id: 'monthly', l: 'Monthly premium only' }, { id: 'both', l: 'Lump sum plus monthly premium' }, { id: 'transfer', l: 'Transfer' }];
   var contributionLabel = {}; CONTRIBUTIONS.forEach(function (c) { contributionLabel[c.id] = c.l; });
   var OTHER_KEYS = [{ key: 'medical', l: 'Medical aid' }, { key: 'gap', l: 'Gap cover' }, { key: 'will', l: 'Will' }, { key: 'legacy', l: 'Legacy protection plan' }, { key: 'shortterm', l: 'Short-term insurance' }];
-  var GROUP_KINDS = { risk: 'Group risk', pension: 'Pension fund', provident: 'Provident fund' };
+  var GROUP_KINDS = { risk: 'Group risk', pension: 'Pension fund', provident: 'Provident fund', preservation: 'Preservation fund' };
   var PAID_BY = ['employer', 'employee', 'both'];
   var ST_LABEL = { empty: 'waiting for document', ff: 'from Fact Find, waiting for document', verify: 'to check', confirmed: 'checked' };
 

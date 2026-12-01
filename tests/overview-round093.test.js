@@ -176,8 +176,8 @@ test('every need line (household, child, debt, death-related, additional expense
   assert.deepStrictEqual(item.lines.map(l => l.accelerated), [false, true], 'our BrightRock policies too');
   assert.match(docs.promptFor('fna'), /EVERY need line \(household, each child, each debt, death-related needs, additional expense needs \/ dread\) says whether its cover is ACCELERATED/); assert.match(docs.promptFor('fna'), /HOUSEHOLD \(Standalone\), CHILD CARE - name \(Standalone\), DEATH RELATED NEEDS \(WOL - Standalone\)/);
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/l\.type === 'household' \|\| l\.type === 'child' \|\| l\.type === 'death' \|\| l\.type === 'dread'\) need \+= '<div class="accsel">' \+ sel\(p \+ '\.accelerated'/.test(ui), 'the entry screen: a choice under every need');
-  assert.ok(/if \(l\.type !== 'other'\) need \+= l\.accelerated === true \? '\\nAccelerated' : l\.accelerated === false \? '\\nStandalone'/.test(pdf), 'the PDF'); assert.ok(/var cov = l\.type !== 'other' \? \(l\.accelerated === true/.test(pr), 'the Presentation');
+  assert.ok(/l\.type === 'household' \|\| l\.type === 'child' \|\| l\.type === 'death' \|\| l\.type === 'dread'\) need \+= '<div class="accsel">' \+ accSel\(p \+ '\.accelerated'/.test(ui), 'the entry screen: a choice under every need');
+  assert.ok(/if \(l\.type !== 'other'\) need \+= '\\n' \+ calc\.accText\(l\)/.test(pdf), 'the PDF'); assert.ok(/var cov = l\.type !== 'other' \? '<small class="cov">' \+ calc\.accText\(l\)/.test(pr), 'the Presentation');
 });
 
 /* ---------- the contract ---------- */

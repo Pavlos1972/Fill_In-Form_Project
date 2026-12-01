@@ -358,17 +358,21 @@
         lsd: { amount: null, endAge: null }, ip: { amount: null, endAge: null }, ipWaiting: null, aci: null, abi: null, monthlyCost: r.spend, paidBy: null, basis: null, wr: isWR(r.broker), st: 'ff', src: src, by: 'page', removed: false }); rep.added++; }
       else upd(it, [['provider', r.prov], ['monthlyCost', r.spend]]);
     });
+    var ffWhen = (facts.header && facts.header.date) || state.header.meetingDate || null;          // Studio 3.0 (spec 5.2): the date of what the client told us, so the newest source wins figure by figure
+    function ffRec(it, v) { it.ffv = { date: ffWhen, file: name || '', v: v }; }
     facts.ret_pp.forEach(function (r) {
-      var it = findByKey(B.group.items, r.ffKey), kind = /^provident/i.test(r.type) ? 'provident' : 'pension';
+      var it = findByKey(B.group.items, r.ffKey), kind = /^provident/i.test(r.type) ? 'provident' : /preserv/i.test(r.type) ? 'preservation' : 'pension';
       if (!it) { B.group.items.push({ id: 'ff-' + r.ffKey.replace(/[^a-z0-9]+/g, '-'), ffKey: r.ffKey, kind: kind, provider: r.prov, value: r.val, employer: null, employee: null, contribTotal: r.contrib, aci: null, note: '', wr: isWR(r.broker),
         st: 'ff', src: src, by: 'page', removed: false }); rep.added++; }
       else upd(it, [['provider', r.prov], ['value', r.val], ['contribTotal', r.contrib]]);
+      it = findByKey(B.group.items, r.ffKey); if (it) { ffRec(it, { value: calc.isNum(r.val) ? r.val : null }); if (it.docv) calc.settleSources(it, ['value'], 'value'); }
     });
     function inv(r, product, list) {
       var it = findByKey(B.investments.items, r.ffKey);
       if (!it) { B.investments.items.push({ id: 'ff-' + r.ffKey.replace(/[^a-z0-9]+/g, '-'), ffKey: r.ffKey, wr: isWR(r.broker), provider: r.prov, product: product, policyNo: '', valueDate: null, valueSource: null, gross: r.val, penalty: null,
         returnRate: null, aci: null, monthly: list === 'ret_ra' ? r.contrib : r.prem, st: 'ff', src: src, by: 'page', removed: false }); rep.added++; }
       else upd(it, [['provider', r.prov], ['gross', r.val], ['monthly', list === 'ret_ra' ? r.contrib : r.prem], ['wr', isWR(r.broker)]]);
+      it = findByKey(B.investments.items, r.ffKey); if (it) { var m = list === 'ret_ra' ? r.contrib : r.prem; ffRec(it, { gross: calc.isNum(r.val) ? r.val : null, monthly: calc.isNum(m) ? m : null }); if (it.docv) calc.settleSources(it, ['gross', 'monthly'], 'gross'); }
     }
     facts.ret_ra.forEach(function (r) { inv(r, 'Retirement annuity', 'ret_ra'); });
     facts.inv.forEach(function (r) { inv(r, r.type, 'inv'); });

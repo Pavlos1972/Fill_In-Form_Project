@@ -39,7 +39,7 @@ test('severe illness is N/A on every line of a quote except where the quote has 
   assert.strictEqual(q.lines[1].waiting, 'N/A', 'Paul\'s rule beats the document'); assert.strictEqual(q.lines[0].waiting, null);
   assert.strictEqual(calc.totals(q).sev.lump, 500000 + 10, 'N/A cells are not added');
   const typed = store.fromJSON(store.toJSON(Object.assign(filled(), {}))); const k = store.newLine('child'); assert.strictEqual(k.waiting, 'N/A');
-  const ui = app('js/ov-ui.js'); assert.ok(/\(l\.waiting === 'N\/A' \? '<td class="c"><span class="na">N\/A<\/span><\/td>'/.test(ui), 'the screen shows N/A (not a box) for it');
+  const ui = app('js/ov-ui.js'); assert.ok(/\(calc\.waitVal\(l\) === 'N\/A' \? '<td class="c"><span class="na">N\/A<\/span><\/td>'/.test(ui), 'the screen shows N/A (not a box) for it');
 });
 
 test('the Fact Find\'s debts and children help the reading: the quote\'s debt lines get their names and banks, every debt field is matched', () => {
@@ -107,7 +107,7 @@ test('the lines show the SAME ACI words as the quote\'s own (also when the words
   assert.strictEqual(calc.fmtAci({ aci: 7.5, lines: [] }), '7.5% fixed');
   const s = filled(); const r = read(s, [Object.assign({}, HOUSE, { aciText: '10% + age rater' })], { aciText: null });
   assert.strictEqual(r.aciText, '10% + age rater', 'reading: the words a line carries become the quote\'s');
-  assert.ok(/data-aci="' \+ \(isPolicy \? '' : c\.id\)/.test(app('js/ov-ui.js')), 'the screen\'s ACI cell of a line is the quote\'s (one function, one place)');
+  assert.ok(/data-aci="' \+ c\.id \+ '">' \+ \(aciHTML\(c\)/.test(app('js/ov-ui.js')), 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too)');
 });
 
 test('the page: one load button, a More menu, Settings, no Documents panel, no block numbers, a bar under a block\'s name', () => {

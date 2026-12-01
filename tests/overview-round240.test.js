@@ -67,7 +67,7 @@ test('the screen, the PDF and the Presentation all ask the one function; the not
   assert.ok(/live = calc\.shownQuotes\(state, b\.id\)/.test(ui) && /calc\.hiddenQuotes\(state, b\.id\)/.test(ui) && /calc\.earlierOf\(state, q\)/.test(ui), 'the screen');
   assert.ok(/qs = calc\.shownQuotes\(state, b\.id\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(pdf), 'the PDF');
   assert.ok(/var qs = calc\.shownQuotes\(state\(\), b\.id\)/.test(pr) && /calc\.earlierOf\(state\(\), q\)/.test(pr), 'the Presentation');
-  assert.ok(/shownQuotes\(state, 'fna'\)\.filter/.test(c), 'the shortfall');
+  assert.ok(/mainQuotes\(state, 'fna'\)\.concat\(mainQuotes\(state, 'svFna'\)\)/.test(c) && /fs = fnaShown\(state\)/.test(c), 'the shortfall (Studio 3.0: the FNA shown, through calc.quotes)');
 });
 
 /* ---------- 3. every quote is compared with what the client has now; a servicing quote with its one policy, and says what changed need by need ---------- */

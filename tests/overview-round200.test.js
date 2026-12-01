@@ -88,7 +88,7 @@ test('a servicing quote never becomes a second policy, a second acceptance, a re
   assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'one FNA accepted and one servicing FNA accepted: no second acceptance');
   assert.strictEqual(calc.acceptedQuotes(s).length, 1);
   q.repl = { answer: 'yes', policies: [p.id] }; assert.strictEqual(calc.replacementInfo(s).by[p.id], undefined, 'a servicing quote replaces nothing');
-  s.blocks.fna.quotes = []; const t = calc.shortfall(s); assert.strictEqual(t.has, false, 'the servicing FNA is not the need');
+  s.blocks.fna.quotes = []; const t = calc.shortfall(s); assert.strictEqual(t.has, true, 'Studio 3.0 (spec 2, Paul 01/12/2026): a servicing FNA counts as this year\'s FNA, so it is the need'); assert.strictEqual(t.quote, q);
   assert.ok(!check.run(s).problems.some(x => x.id === 'accept.second'));
 });
 

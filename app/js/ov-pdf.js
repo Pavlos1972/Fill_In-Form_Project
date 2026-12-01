@@ -18,9 +18,9 @@
       .replace(/[​‌‍﻿]/g, '').replace(/…/g, '...').replace(/[•‣◦⁃▪●]/g, '-').replace(/→/g, '->').replace(/←/g, '<-')
       .replace(/[^\x09\x0a\x0d\x20-\x7e\xa1-\xff]/g, '?');
   }
-  var A = function (v) { return calc.isNum(v) ? calc.fmtR(v) : (v === 'N/A' || v === 'Not found' ? v : '-'); };
+  var A = function (v) { return calc.isNum(v) ? calc.fmtR(v) : (v === 'N/A' ? v : v === 'Not found' || v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : '-'); };          // Studio 3.0 (spec 4.1): "Not on document", never "Not found"
   var PM = function (v) { return calc.isNum(v) ? calc.fmtR(v) + ' p.m.' : A(v); };
-  var PC = function (v) { return calc.isNum(v) ? calc.fmtPct(v) : (v === 'N/A' || v === 'Not found' ? v : '-'); };
+  var PC = function (v) { return calc.isNum(v) ? calc.fmtPct(v) : (v === 'N/A' ? v : v === 'Not found' || v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : '-'); };
   var AC = function (x) { var p = calc.aciPoints(x); return !p.length ? '-' : (p.length === 1 && p[0] === calc.fmtAci(x) ? p[0] : p.map(function (t) { return '- ' + t; }).join('\n')); };          // the ACI as 1 to 3 short points (round 4), or the short wording itself                                          // the ACI as the document words it, or "10% fixed"
   var right = function (s, extra) { return Object.assign({ content: t(s), styles: Object.assign({ halign: 'right' }, extra || {}) }); };
   var center = function (s, extra) { return { content: t(s), styles: Object.assign({ halign: 'center' }, extra || {}) }; };
@@ -92,19 +92,20 @@
   }
 
   /* ---------- the lines of a quote or a policy ---------- */
-  function lineCells(l, aci) {
+  function lineCells(l, aci, owner) {
     var tp = schema.lineTypesById[l.type] || schema.lineTypesById.other, need = l.type === 'child' ? 'Child care\n' + ((l.name || '') + ' ' + (l.sname || '')).trim() : l.type === 'debt' ? 'Debt\n' + [l.debt, l.bank].filter(Boolean).join(' - ') : l.type === 'other' ? (l.label || '') : tp.l;
-    if (l.type !== 'other') need += l.accelerated === true ? '\nAccelerated' : l.accelerated === false ? '\nStandalone' : '';                  // every need line says Accelerated or Standalone (round 4)
-    var isNA = function (p) { return l[p] === 'N/A'; };
-    var hasIP = l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0, any = !isNA('life') || !isNA('lsd');
-    var tall = any ? (hasIP ? 22 : 17) : 9; if (l.type !== 'other' && (l.accelerated === true || l.accelerated === false)) tall = Math.max(tall, 17);
+    if (l.type !== 'other') need += '\n' + calc.accText(l);                  // spec 4.3: every need line says Accelerated or Standalone (Standalone unless the document says accelerated)
+    var isNA = function (p, lump, monthly) { return l[p] === 'N/A' || (calc.notPart(l.type, p) && (!lump || calc.cellVal(l, p, 'lump') === 'N/A') && (!monthly || calc.cellVal(l, p, 'monthly') === 'N/A')); };          // spec 4.1: the benefit map
+    var hasIP = l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0, any = !isNA('life', true, true) || !isNA('lsd', true, true);
+    var tall = any ? (hasIP ? 22 : 17) : 9; if (l.type !== 'other') tall = Math.max(tall, 17);
     var pill = function (p, lump, monthly) {
-      if (isNA(p)) return right('N/A', { textColor: MUTED });
-      var o = { p: p, lump: lump ? calc.lineVal(l, p, 'lump') : undefined, monthly: monthly ? calc.lineVal(l, p, 'monthly') : undefined, label: tp.monthly, protector: p === 'ip' && hasIP };
+      if (isNA(p, lump, monthly)) return right('N/A', { textColor: MUTED });
+      var o = { p: p, lump: lump ? calc.cellVal(l, p, 'lump') : undefined, monthly: monthly ? calc.cellVal(l, p, 'monthly') : undefined, label: tp.monthly, protector: p === 'ip' && hasIP };
       return { content: '', ov: o, styles: { minCellHeight: tall } };
     };
-    return [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, { content: t(l.term || ''), styles: { halign: 'left' } }, pill('life', true, true), pill('sev', true, false), pill('lsd', true, true), pill('ip', false, true),
-      isNA('waiting') ? right('N/A', { textColor: MUTED }) : right(l.waiting || '-'), right(aci ? AC(aci) : '-'), right(PC(l.abi))];
+    var w = calc.waitVal(l), ab = calc.abiVal(l, owner || aci);
+    return [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, { content: t(calc.termText(l, owner || aci, curState)), styles: { halign: 'left' } }, pill('life', true, true), pill('sev', true, false), pill('lsd', true, true), pill('ip', false, true),
+      w === 'N/A' ? right('N/A', { textColor: MUTED }) : right(w || '-'), right(aci ? AC(aci) : '-'), right(PC(ab), ab === calc.NOT_ON_DOC ? { textColor: AMBERTXT } : undefined)];
   }
   /* The amounts of a BrightRock line are drawn by hand, in the cell: the lump sum, the monthly figure under it (in red) and what the monthly figure is called; an income protector amount ends in p.m., and a debt's carries the Instalment Protector note. */
   /* A green tick (we are the broker) or a red cross (another broker), drawn with lines: the standard PDF fonts have neither. */
@@ -123,7 +124,7 @@
     function one(txt, size, color, bold) { setText(d, color, size, bold); d.text(t(txt), x, y, { align: 'right' }); y += size > 8 ? 4.5 : 3.4; }
     if (o.pol !== undefined) { one(o.pol, FS.body, INK, false); (o.desc || []).forEach(function (l) { one(l, FS.small, MUTED, false); }); return; }                  // a policy's amount with the description of the benefit under it
     if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, MUTED, false); one('To be ceded to the bank', FS.small, RED, true); } return; }
-    if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== 'Not found') { one('-', FS.body, MUTED, false); return; }
+    if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
     if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, MUTED, false); }
   }
@@ -139,8 +140,8 @@
     return rows;
   }
   function linesTable(doc, y, c, isPolicy, age) {
-    var lines = calc.activeLines(c), body = lines.map(function (l) { return lineCells(l, isPolicy ? null : c); });
-    if (!isPolicy) body = body.concat(totalRows(calc.totals(c), c.premium, c.rates, c));
+    var lines = calc.activeLines(c), body = lines.map(function (l) { return lineCells(l, c, c); });          // spec 4.3: a policy's lines show its ACI too
+    if (!isPolicy) body = body.concat(totalRows(calc.shownTotals(c), c.premium, c.rates, c));          // spec 4.4: the printed totals where the document printed them
     if (!body.length) return y;
     return table(doc, y, { head: linesHead(age), body: body, colw: LINES_W, align: ['left', 'left'], draw: drawOv });
   }
@@ -399,7 +400,9 @@
     var tabs = [{ id: 'cover', name: 'Cover', group: null, page: 1 }].concat(shown.map(function (b, k) { return { id: b.id, name: (k + 1) + ' ' + (TAB_SHORT[b.id] || (b.id === 'business' ? 'Business' : b.title)), group: b.group, page: k + 2 }; }));
     return { ids: ids, no: no, tabs: tabs };
   }
+  var curState = null;          // the overview being printed (the term wording reads its disability age)
   function build(state) {
+    curState = state;
     var jsPDF = window.jspdf.jsPDF, pages = pagesOf(state), ids = pages.ids, orient = function (h) { return h > W ? 'portrait' : 'landscape'; };
     var heights = ids.map(function (id) {
       if (id === 'cover') return MIN_H;

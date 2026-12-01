@@ -114,7 +114,8 @@ test('a group statement: the amounts and the ages each benefit ends, who pays, t
   D.applyGroup(s, risk, { provider: 'x', statementDate: '28/9/2026', basis: '1.5 x salary', paidBy: 'employer', monthlyCost: 0, ipWaiting: '6 months', aci: 0, abi: null, life: { amount: 810000, endAge: 70 }, lsd: { amount: 810000, endAge: 65 }, sev: { amount: null, endAge: 'Not found' }, ip: { amount: 'Not found', endAge: null } }, 'Group.pdf');
   assert.deepStrictEqual([risk.statementDate, risk.basis, risk.paidBy, risk.ipWaiting, risk.life, risk.lsd.endAge, risk.sev.endAge, risk.ip.amount], ['28/09/2026', '1.5 x salary', 'employer', '6 months', { amount: 810000, endAge: '70' }, '65', 'Not found', 'Not found']);
   D.applyGroup(s, risk, { paidBy: 'somebody else' }, 'x.pdf'); assert.strictEqual(risk.paidBy, 'employer', 'a value that is not one of the three is ignored');
-  D.applyGroup(s, pen, { value: 310000, employer: 1500, employee: 1500, aci: 0 }, 'Fund.pdf'); assert.deepStrictEqual([pen.value, pen.employer, pen.employee, pen.aci, pen.st], [310000, 1500, 1500, 0, 'verify']);
+  D.applyGroup(s, pen, { value: 310000, employer: 1500, employee: 1500, aci: 0 }, 'Fund.pdf'); assert.deepStrictEqual([pen.value, pen.employer, pen.employee, pen.aci, pen.st], [310000, null, null, 0, 'verify'], 'Studio 3.0 (spec 7.4): the contributions come from the payslip, never from the statement');
+  assert.strictEqual(pen.contribWords, 'Statement: employee R1500 p.m., employer R1500 p.m.', 'the statement\'s own words are kept beneath them as the source');
 });
 
 test('an investment statement fills value, date, source and the annual increase; Astute fills the rest but never replaces what a schedule gave', () => {

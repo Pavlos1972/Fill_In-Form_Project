@@ -83,9 +83,9 @@ test('the shortfall is the FNA less the group benefits and the personal investme
   const s = filled(); fnaFilled(s);
   s.blocks.group.items[0].life.amount = 810000; s.blocks.group.items[0].lsd.amount = 810000;
   const pi = calc.personalInvestments(s);
-  assert.strictEqual(pi.gross, 70000, 'the retirement annuity and the unit trust: both are in block 8'); assert.strictEqual(pi.monthly, 1100);
+  assert.strictEqual(pi.gross, 20000, 'Studio 3.0 (spec 7.3): the unit trust only; the retirement annuity is a retirement fund'); assert.strictEqual(calc.fundTotals(s).value, 350000, 'the retirement annuity (R50,000) and the pension fund (R300,000) are the retirement funds');
   const sf = calc.shortfall(s);
-  assert.deepStrictEqual(sf.short, { life: 3900000 - (810000 + 70000), sev: 500000, lsd: 3280000 - 810000, ip: 40000 });
+  assert.deepStrictEqual(sf.short, { life: 3900000 - (810000 + 70000 + 300000), sev: 500000, lsd: 3280000 - 810000, ip: 40000 }, 'Studio 3.0 (spec 7.6, Paul 01/12/2026): the pension fund (R300,000) counts as cover too');
   s.blocks.group.items[0].sev.amount = 900000; assert.strictEqual(calc.shortfall(s).short.sev, 0, 'never below nothing');
   assert.strictEqual(calc.shortfall(store.blank()).has, false);
 });
@@ -241,10 +241,10 @@ test('the checks: net income, children, debts, the shortfall quote, the standard
 test('the shortfall check compares the shortfall quote with what the form works out', () => {
   const s = filled(); fnaFilled(s); s.blocks.group.items[0].life.amount = 810000;
   const sq = store.addQuote(s, 'shortfall'); sq.number = '3';
-  sq.lines.filter(l => l.type === 'household')[0].life.lump = 3900000 - 810000 - 70000; sq.lines.filter(l => l.type === 'dread')[0].sev.lump = 500000;
+  sq.lines.filter(l => l.type === 'household')[0].life.lump = 3900000 - 810000 - 70000 - 300000; sq.lines.filter(l => l.type === 'dread')[0].sev.lump = 500000;          // Studio 3.0: the investments, the RA and the pension fund
   assert.ok(!check.run(s).problems.some(p => p.id === 'shortfall.match' && /Life cover/.test(p.message)), 'the quote has the shortfall the form works out');
   sq.lines.filter(l => l.type === 'household')[0].life.lump = 3900000 - 810000;                           // the quote ignored the personal investments
-  const p = check.run(s).problems.filter(x => x.id === 'shortfall.match' && /Life cover/.test(x.message)); assert.strictEqual(p.length, 1); assert.ok(/R3,090,000/.test(p[0].message) && /R3,020,000/.test(p[0].message));
+  const p = check.run(s).problems.filter(x => x.id === 'shortfall.match' && /Life cover/.test(x.message)); assert.strictEqual(p.length, 1); assert.ok(/R3,090,000/.test(p[0].message) && /R2,720,000/.test(p[0].message));
 });
 
 test('the dot of every block: grey when waiting, amber when it needs a look, green when complete, hollow for a shortfall quote nobody needs', () => {
