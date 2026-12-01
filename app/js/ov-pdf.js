@@ -230,13 +230,6 @@
     picks.forEach(function (e) { y = note(doc, y, calc.policyRef(e.item) + ' will be replaced by ' + calc.quoteRef(live), RED); });
     return y;
   }
-  /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: the table of what changes on the policy is gone, the page ends with the comparison and "What changed, need by need" (calc.servicingChanges). */
-  function servicingIntro(doc, y, state, q) {
-    var pol = calc.servicingPolicy(state, q), ref = pol ? [pol.insurer || 'Policy', pol.policyNo].filter(Boolean).join(' ') + (pol.product ? ' (' + pol.product + ')' : '') : 'No current policy chosen';
-    y = note(doc, y, schema.SV_MEANING[q.kind] + '   On: ' + ref + '.', DEEP);
-    if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK);
-    return y;
-  }
   function changesPart(doc, y, state, q) {
     var c = calc.servicingChanges(state, q); if (!c.bright) return y;
     setText(doc, DEEP, FS.sub, true); doc.text('What changes', M, y + 5); y += 8;
@@ -294,7 +287,7 @@
     y = quoteHeader(doc, y, q, state);
     var er = calc.earlierOf(state, q); if (er) y = note(doc, y, er.text, AMBERTXT);
     var sv = calc.isServicing(q);
-    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); }
+    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK); }
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : '', calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;
@@ -375,7 +368,7 @@
     var will = by('will'), leg = by('legacy'), same = will && holds(leg) && (!holds(will) || calc.norm(calc.tradeName(will.company)) === calc.norm(calc.tradeName(leg.company)));
     var rows = [['medical', 'Medical aid', 'No medical aid.'], ['gap', 'Gap cover', 'No gap cover.'], ['will', 'Will', 'No will recorded.'], ['legacy', 'Legacy protection plan', ''], ['shortterm', 'Short-term insurance', 'No short-term insurance recorded.']].filter(function (r) { var it = by(r[0]); return it && (r[0] !== 'legacy' || (holds(it) && !same)); }).map(function (r) {
       var it = by(r[0]), w = r[0] === 'will' && same ? leg : null, has = holds(it) || !!w, a = String((ans[r[0]] || {}).value || ''), bk = (ans[r[0]] || {}).broker;
-      var prov = has ? (calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '-') : (!a || /^(no|none)$/i.test(a) ? r[2] : '-');
+      var prov = has ? (calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '-') : (/^(no|none)$/i.test(a) ? r[2] : '-')          /* "No gap cover." only when the Fact Find says none */;
       var plan = [it.product, it.policyNo].filter(Boolean).join('  |  ') + (w ? ' Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
       var broker = it.wr ? 'WR (Paul K)' : (bk && !/^(other broker|paul k)$/i.test(bk) ? bk : (has ? 'Another broker' : '-'));
       return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, { content: t(broker), styles: { halign: 'left' } }, { content: t(String(it.note || '') + (r[0] === 'shortterm' ? (it.note ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')), styles: { halign: 'left', fontSize: FS.small + 1 } }];

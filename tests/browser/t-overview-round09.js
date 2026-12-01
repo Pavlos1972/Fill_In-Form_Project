@@ -61,7 +61,7 @@ srv.listen(0, async () => {
   await p.waitForTimeout(2600);
   const en = await entries();
   ok(Object.values(en).every(e => /^(grey|amber|green|na)$/.test(e.dot)), '2. every menu entry has one of the four dots of spec 2 (never red): ' + Object.keys(en).map(k => k + ':' + en[k].dot).join(' '));
-  ok(en.group.sub === 'No group benefits' && en.investments.sub === 'None' && en.other.sub === 'None recorded' && en['now:needs'].sub === 'No FNA on file' && en['review:new'].sub === 'None requested' && en['review:servicing'].dot === 'na' && en.policies.sub === '2 policies', '2. each entry\'s grey line says what the check found: ' + Object.keys(en).map(k => k + '=' + en[k].sub).join(' | '));
+  ok(en.group.sub === 'No group benefits' && en.investments.sub === 'None' && en.other.sub === 'None recorded' && en['now:needs'].sub === 'No FNA on file' && en['review:new'].sub === 'None this review' && en['review:servicing'].dot === 'na' && en.policies.sub === '2 policies', '2. each entry\'s grey line says what the check found: ' + Object.keys(en).map(k => k + '=' + en[k].sub).join(' | '));
   ok(en.group.title === 'No group benefits', '2. the hover text says the same: ' + en.group.title);
   ok(await p.evaluate(() => [...document.querySelectorAll('#nav .prog')].every(e => e.hidden)), '2. the bars are gone once every block has finished: ' + await p.evaluate(() => [...document.querySelectorAll('#nav .prog')].filter(e => !e.hidden).map(e => e.getAttribute('data-prog') + ':' + e.className + ':' + e.textContent.trim()).join(' | ')));
 

@@ -78,9 +78,11 @@ srv.listen(0, async () => {
   ok(/Version (0\.9[6-9]|1\.[0123456789]|2\.[0123456789]|3\.0)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 0.96 or later');
 
   /* ---- 1. nothing walks the folders by itself (0.95 did, as soon as a View button was on the screen) ---- */
-  await p.evaluate(() => { window.__count = 0; OV.app.go('fna'); OV.app.go('policies'); OV.app.go('investments'); });
+  /* Studio 3.0 (Paul's answer f): once the client is known the page reads the client's Fact Find by itself when the folders are allowed (one look for the client's 2. Fact Find folder, once per client); nothing else lists a folder */
+  await p.waitForTimeout(2500); const linked = await p.evaluate(() => OV.app.ffText !== null || !!(document.querySelector('#ffLink .fflinked')));
+  await p.evaluate(() => { window.__count = 0; OV.app.go('fna'); OV.app.go('investments'); OV.app.go('now:retire'); OV.app.go('policies'); });
   await p.waitForTimeout(2500);
-  ok(await p.evaluate(() => window.__count) === 0, '1. with the folders allowed and View buttons on the screen, no folder is listed by the page itself (listings so far: ' + await p.evaluate(() => window.__count) + ')');
+  ok(await p.evaluate(() => window.__count) === 0, '1. with the folders allowed and View buttons on the screen, moving between the pages lists no folder (the one automatic look was for the Fact Find: ' + (linked ? 'linked' : 'not found') + '; listings since: ' + await p.evaluate(() => window.__count) + ')');
   ok(await p.evaluate(() => !OV.view.state.idx && !OV.view.state.loading), '1. and no list for the buttons is being made');
   const btn0 = await p.$eval('[data-vw]', e => ({ dis: e.disabled, t: e.title }));
   ok(!btn0.dis && /Opens/.test(btn0.t), '1. the buttons are plainly there and say what a click does: ' + btn0.t);
@@ -156,7 +158,7 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => window.__count) === c0, '7. opening it did not list any folder again (' + c0 + ' listings before, ' + await p.evaluate(() => window.__count) + ' after)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   /* a file that is not in the Load's list is looked for in the whole client folder, with a time limit */
-  await p.evaluate(() => { OV.app.go('investments'); }); await p.waitForTimeout(400);
+  await p.evaluate(() => { OV.app.go('now:retire'); OV.app.openAll(); }); await p.waitForTimeout(400);          // Studio 3.0: an RA is a retirement fund (its page is Retirement funds)
   await p.evaluate(() => { FF.foldersUI.timeouts.walk = 1500; window.__stall.names = ['Archive']; });
   const w0 = Date.now(); await p.click('[data-vw^="blocks.investments.items."]');
   const settled = await p.waitForFunction(() => { const o = document.querySelector('.dvo'); return o && (o.querySelector('.dvimg') || o.querySelector('.dvmsg.bad') || o.querySelector('.dvframe')); }, null, { timeout: 12000 }).then(() => true, () => false);

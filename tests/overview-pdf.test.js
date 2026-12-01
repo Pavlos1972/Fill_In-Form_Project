@@ -133,7 +133,10 @@ test('an empty block says so in plain words; a page with nothing to say is left 
   assert.deepStrictEqual(ids, ['cover', 'policies', 'group', 'investments', 'retire', 'other', 'needs'], 'Studio 3.0 (spec 2): the six pages of Where you are now are always there; no quote, proposed investments or goal reports: those pages are left out');
   assert.strictEqual(pages.length, ids.length);
   assert.ok(/No FNA on file\./.test(page(pageOf(s, 'needs'))) && /No personal risk policies in place\./.test(page(pageOf(s, 'policies'))));
-  ['No medical aid.', 'No gap cover.', 'No will recorded.', 'No short-term insurance recorded.'].forEach(x => assert.ok(page(pageOf(s, 'other')).includes(x), 'Studio 3.0 (spec 7.5): one row each, the "None" rows say so: ' + x));
+  ['No medical aid.', 'No gap cover.', 'No will recorded.', 'No short-term insurance recorded.'].forEach(x => assert.ok(!page(pageOf(s, 'other')).includes(x), 'Studio 3.0: with no Fact Find answer nothing is said to be missing: ' + x));
+  const n = store.blank(); n.header.fname = 'Test'; n.header.sname = 'Client'; n.factFind = n.factFind || {}; n.factFind.facts = Object.assign({}, n.factFind.facts, { other: { ma: { value: 'None' }, gap: { value: 'No' }, will: { value: 'No' }, shortterm: { value: 'No' } } });
+  pages.length = 0; PDF.build(n);
+  ['No medical aid.', 'No gap cover.', 'No will recorded.', 'No short-term insurance recorded.'].forEach(x => assert.ok(page(pageOf(n, 'other')).includes(x), 'Studio 3.0 (spec 7.5): one row each; a row the Fact Find says None says so: ' + x));
   assert.ok(/No personal investments in place\./.test(page(pageOf(s, 'investments'))), 'the Investments page is kept and says so');
   assert.ok(/No retirement funds in place\./.test(page(pageOf(s, 'retire'))), 'the Retirement funds page is kept and says so');
   const grp = page(pageOf(s, 'group'));
