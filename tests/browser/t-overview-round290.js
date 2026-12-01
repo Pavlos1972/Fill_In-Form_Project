@@ -8,7 +8,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version (2\.9|3\.0)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.9 (3.0 since Studio 3.0)');
+  ok(/Version (2\.9|3\.[01])/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.9 (3.0 since Studio 3.0)');
   await p.evaluate(() => {
     const S = OV.app.state; S.header.fname = 'Daniel'; S.header.sname = 'Marsh'; S.header.meetingDate = '20/11/2026'; S.header.overviewDate = '25/11/2026';
     S.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', policyNo: '700000001', premium: 4850, wr: true, lines: [], removed: false, st: 'verify', by: 'person' });
@@ -26,7 +26,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.screenshot({ path: out + '/r29-front.png' });
   await p.evaluate(() => OV.present.go('retire')); await p.waitForTimeout(200);
   const ret = await p.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(/Retirement funds/.test(ret) && /Northwind Provident Fund/.test(ret) && /01\/07\/2020/.test(ret) && /R800 p\.m\./.test(ret) && /R1,200 p\.m\./.test(ret), '3. the Retirement funds slide (Studio 3.0: employee and employer contributions in columns of their own)');
+  ok(/Retirement funds/.test(ret) && /Northwind Provident Fund/.test(ret) && /01\/07\/2020/.test(ret) && /R800\.00 p\.m\./.test(ret) && /R1,200\.00 p\.m\./.test(ret), '3. the Retirement funds slide (Studio 3.0: employee and employer contributions in columns of their own)');
   await p.screenshot({ path: out + '/r29-retirement.png' });
   await p.evaluate(() => OV.present.go('business')); await p.waitForTimeout(200);
   const bz = await p.evaluate(() => document.querySelector('#pSlide').innerText);

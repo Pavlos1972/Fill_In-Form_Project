@@ -100,8 +100,8 @@ srv.listen(0, async () => {
   const dreadRow = await p.evaluate(() => { const rows = [...document.querySelectorAll('#main .ovt tbody tr')].filter(tr => /Additional expense/.test(tr.textContent)); return rows.length ? rows[0].cells[2].textContent.trim() + '|' + rows[0].querySelectorAll('input').length : ''; });
   ok(/N\/A/.test(dreadRow), '1. the additional expense line has N/A in its life cover cell: ' + dreadRow);
   await p.screenshot({ path: out + '/r3-fna.png', fullPage: false });
-  const err = await p.evaluate(() => { const bars = [...document.querySelectorAll('#nav .prog:not([hidden])')].map(e => e.className + '|' + e.textContent); return bars; });
-  ok(err.some(t => /done/.test(t) && /Downloaded and populated/.test(t)), '1. the FNA block has its status bar: Downloaded and populated: ' + err.join(' ; '));
+  const err = await p.evaluate(() => { const bars = [...document.querySelectorAll('#nav .prog')].map(e => (e.hidden ? 'hidden ' : '') + e.className + '|' + e.textContent); return bars; });
+  ok(err.some(t => /^hidden .*done/.test(t) && /Downloaded and populated/.test(t)) && !err.some(t => !/^hidden/.test(t) && /done/.test(t)), '1. the FNA block finished "Downloaded and populated", and no green bar is drawn for it (Studio 3.1, fault 3): ' + err.join(' ; '));
   await p.evaluate(() => { const d = document.querySelector('#checks details.allchecks'); if (d) d.open = true; });
   await p.screenshot({ path: out + '/r3-checks.png', clip: { x: 1000, y: 0, width: 440, height: 1000 } });
 

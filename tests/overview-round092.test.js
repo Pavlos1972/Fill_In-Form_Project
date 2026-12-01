@@ -145,12 +145,12 @@ test('the reading is told: the income portion of every need, the debt\'s instalm
 /* ---------- 8: the Presentation ---------- */
 test('the Presentation\'s current policies table is roomy: its own class, taller rows, more padding, the ACI wording small and cut at four lines with the whole wording as the hover text', () => {
   const pr = app('js/ov-present.js'), css = app('css/present.css');
-  assert.ok(/tbl\(\[18, 13, 11, 13, 13, 7, 12, 5, 8\][^\n]*rows, 'pols'\)/.test(pr), 'the class and the wider ACI column'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
+  assert.ok(/tbl\(\[(18, 13, 11, 13, 13, 7, 12, 5, 8|21, 12, 10, 12, 12, 7, 13, 6, 7)\][^\n]*rows, 'pols'\)/.test(pr), 'the class and the wider ACI column'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
   assert.ok(/\.pres \.ptbl\.pols td \{ padding: 15px 10px; height: 96px; \}/.test(css) && /\.pres \.ptbl\.pols \.a\.aci \{[^}]*font-size: 11\.5px[^}]*-webkit-line-clamp: 4/.test(css), 'padding, height and the small clamped ACI');
 });
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.0)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

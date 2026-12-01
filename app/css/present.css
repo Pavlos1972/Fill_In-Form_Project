@@ -17,6 +17,7 @@
 .pres .pkstate { color: var(--muted); font-size: 12.5px; white-space: nowrap; display: inline-flex; align-items: center; }
 .pres .pkstate::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2fa36b; margin-right: 7px; flex: none; }
 .pres .pkstate.none::before { background: #c3ccd3; }
+.pres .pkstate[hidden] { display: none; }
 .pres .pb { background: #fff; color: var(--wr-deep); border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px; font-size: 14px; font-weight: 600; transition: background .15s, border-color .15s; }
 .pres .pb:hover { background: var(--wr-soft); border-color: var(--wr); }
 

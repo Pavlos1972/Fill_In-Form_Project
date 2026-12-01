@@ -26,14 +26,15 @@
     var out = [], tol = (state.settings && state.settings.tolerance) || 1, h = state.header || {}, std = (state.settings && state.settings.standards) || schema.STANDARDS;
     var facts = state.factFind && state.factFind.facts, B = state.blocks;
     var matched = {};                                                                                    // the ids of the quote lines that are the same as a row of the Fact Find (child, debt)
-    function add(id, block, where, message, line, short) { out.push({ id: id, severity: 'amber', block: block, where: where, message: message, short: short || message, line: line || null }); }          // line: the id of the line the problem is about, so the screen can flag it and say why on the line (short: the words for the line)
+    var ROW = null;          // Studio 3.1: the item or quote each check is about (row), so every amber row on the screen matches one line of the Checks panel
+    function add(id, block, where, message, line, short) { out.push({ id: id, severity: 'amber', block: block, where: where, message: message, short: short || message, line: line || null, row: ROW }); }          // line: the id of the line the problem is about, so the screen can flag it and say why on the line (short: the words for the line)
     var differs = function (a, b) { return isNum(a) && isNum(b) && Math.abs(a - b) > tol; };
 
     var conflicts = calc.acceptanceConflicts(state);                                                      // round 1.1: only one quote may be in an accepted state (unless ticked: a second policy alongside the first)
     schema.QUOTE_KINDS.forEach(function (kind) {
       var block = schema.blockOfQuote[kind];
       calc.quotes(state, block).forEach(function (q) {
-        var where = qLabel(q), t = calc.totals(q), lines = calc.activeLines(q), figures = hasFigures(q), ffInst = {};
+        ROW = q.id; var where = qLabel(q), t = calc.totals(q), lines = calc.activeLines(q), figures = hasFigures(q), ffInst = {};
         var cf = conflicts.filter(function (c) { return c.quote === q; })[0];
         if (calc.isServicing(q) && !calc.servicingPolicy(state, q)) add('sv.policy', block, where, q.onPolicy ? 'The current policy this quote is tied to (' + [q.onPolicy.insurer, q.onPolicy.number].filter(Boolean).join(' ') + ') is not in Current personal risk policies (it is no longer there, or its schedule has not been read yet): read its schedule, or choose the policy again.' : 'A servicing quote is about ONE current policy: choose which one (the policy box on the quote).');
         if (q.nameKind && q.nameKind !== q.kind && schema.blockOfQuote[q.nameKind]) add('kind.name', block, where, 'The file name says ' + schema.blocksById[schema.blockOfQuote[q.nameKind]].title.toLowerCase() + '; its lines ' + ({ svchange: 'add AND remove lines', svincrease: 'only add or raise lines', svreduction: 'only remove or lower lines' }[q.kind] || 'say otherwise') + ', so it is shown as ' + schema.blocksById[block].title + '.');          // Studio 3.0 (spec 9): the kind follows the lines
@@ -111,45 +112,57 @@
 
     if (facts) {
       calc.active(B.policies.items).forEach(function (it) {
+        ROW = it.id;
+        if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
+          var lt = calc.totals(it);
+          schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
+        }
         if (!it.ffKey) return;
         var r = (facts.risk || []).filter(function (x) { return x.ffKey === it.ffKey; })[0];
         if (!r) { add('ff.missing', 'policies', it.insurer || 'A policy', 'is not in the Fact Find any more.'); return; }
         if (it.st !== 'ff' && it.st !== 'empty' && differs(it.premium, r.spend)) add('doc.vs.factfind', 'policies', it.insurer, 'the document says ' + fmtR(it.premium) + ' a month; the Fact Find has ' + fmtR(r.spend) + ' (the document wins: correct the Fact Find).');
       });
       calc.active(B.group.items).forEach(function (it) {
+        ROW = it.id;
         if (!it.ffKey) return;
         var list = it.kind === 'risk' ? facts.grp : facts.ret_pp;
         if (!(list || []).some(function (x) { return x.ffKey === it.ffKey; })) add('ff.missing', 'group', it.provider || 'A group item', 'is not in the Fact Find any more.');
       });
       calc.active(B.investments.items).forEach(function (it) {
+        ROW = it.id;
         if (!it.ffKey) return;
         var r = (facts.ret_ra || []).concat(facts.inv || []).filter(function (x) { return x.ffKey === it.ffKey; })[0];
         if (!r) { add('ff.missing', 'investments', it.provider || 'An investment', 'is not in the Fact Find any more.'); return; }
       });
     }
-    if (facts) calc.active(B.proposed.items).forEach(function (it) {                                   // a proposed investment read from a quote against what the Fact Find asked for
+    if (facts) calc.active(B.proposed.items).forEach(function (it) {
+      ROW = it.id;                                   // a proposed investment read from a quote against what the Fact Find asked for
       if (!it.ffKey || it.st === 'ff' || it.st === 'empty') return;
       var r = (facts.raq || []).concat(facts.invq || []).filter(function (x) { return x.ffKey === it.ffKey; })[0]; if (!r) return;
       if (differs(it.lump, r.lump)) add('doc.vs.factfind', 'proposed', it.provider || 'A proposal', 'the quote has a lump sum of ' + fmtR(it.lump) + '; the Fact Find asked for ' + fmtR(r.lump) + '.');
       if (differs(it.monthly, r.monthly)) add('doc.vs.factfind', 'proposed', it.provider || 'A proposal', 'the quote has a premium of ' + fmtR(it.monthly) + ' a month; the Fact Find asked for ' + fmtR(r.monthly) + '.');
     });
     calc.groupItems(state).forEach(function (g) {
+      ROW = g.id;
       var where = g.provider || 'Group benefit';
       if (g.kind === 'risk') schema.PILLARS.forEach(function (p) { var c = g[p.id]; if (c && isNum(c.amount) && (c.endAge == null || c.endAge === '')) add('gaps', 'group', where, p.l + ': the age the benefit ends is not filled in (read it from the statement).'); });
       else if (g.st !== 'ff' && g.st !== 'empty' && g.employer == null && g.employee == null) add('gaps', 'group', where, 'The contributions are not filled in: a payslip (POI) is needed.');
       if (g.kind === 'risk' && g.astuteZero && g.astuteZero.list && g.astuteZero.list.length) add('gaps', 'group', where, 'Astute ' + (g.astuteZero.date || '') + ' lists ' + g.astuteZero.list.length + ' benefit' + (g.astuteZero.list.length > 1 ? 's' : '') + ' with R0: the latest amounts on file are kept. Ask the employer / insurer for a current statement.');          // round 2.7, rulebook section 6
     });
     /* Studio 3.0 (spec 5.2 rule 4): where the newest source differs from another source by more than R1 (and 1%), ONE amber line names both and says which one is used. Spec 7.4: a fund statement's own percentages that disagree with the payslip amounts. */
-    calc.investments(state).forEach(function (i) { calc.sourceConflicts(i, ['gross', 'monthly']).forEach(function (c) { add('source.older', calc.isRA(i) ? 'investments' : 'investments', calc.nameNo(i.provider, i.policyNo) || 'An investment', (c.key === 'monthly' ? 'Contribution: ' : 'Value: ') + c.text + '.'); }); });
+    calc.investments(state).forEach(function (i) { ROW = i.id; calc.sourceConflicts(i, ['gross', 'monthly']).forEach(function (c) { add('source.older', calc.isRA(i) ? 'investments' : 'investments', calc.nameNo(i.provider, i.policyNo) || 'An investment', (c.key === 'monthly' ? 'Contribution: ' : 'Value: ') + c.text + '.'); }); });
     calc.groupItems(state).forEach(function (g) {
+      ROW = g.id;
       if (g.kind === 'risk') return;
       calc.sourceConflicts(g, ['value']).forEach(function (c) { add('source.older', 'group', calc.nameNo(g.provider, g.policyNo) || 'A retirement fund', 'Value: ' + c.text + '.'); });
       var w = String(g.contribWords || ''), ee = /\bEE\s*([\d.]+)\s*%/i.exec(w), er = /\bER\s*([\d.]+)\s*%/i.exec(w);
       [[ee, g.employee, 'employee', 'EE'], [er, g.employer, 'employer', 'ER']].forEach(function (x) { if (!x[0] || !isNum(x[1])) return; var pc = parseFloat(x[0][1]); if ((pc === 0) !== (x[1] === 0)) add('fund.contrib', 'group', g.provider || 'A retirement fund', 'The statement says ' + x[3] + ' ' + x[0][1] + '%; the payslip shows ' + fmtR(x[1]) + ' p.m. ' + x[2] + ' contribution.'); });
     });
     calc.investments(state).forEach(function (i) {
-      if (i.st !== 'ff' && i.st !== 'empty' && i.aci == null) add('gaps', 'investments', i.provider || 'An investment', 'The annual contribution increase is not filled in: look for it on the schedule ("Not found" if it is not there).');
+      ROW = i.id;
+      if (i.st !== 'ff' && i.st !== 'empty' && i.aci == null) add('gaps', 'investments', calc.nameNo(i.provider, i.policyNo) || 'An investment', 'The annual contribution increase is not filled in: look for it on the schedule (type Not on document if it is not there).');
     });
+    ROW = null;
     if (state.factFind && state.factFind.changed > 0) add('ff.changed', null, 'Fact Find', 'The Fact Find changed: ' + state.factFind.changed + (state.factFind.changed === 1 ? ' item' : ' items') + ' since it was last read.');
 
     if (h.previous) {                                                                                   // a review year: what was carried over from last year's overview and still waits for its latest document
@@ -302,6 +315,24 @@
     });
     return n;
   }
+  /* Studio 3.1 (one source of truth for "to check"): a row read from a document (a policy and its lines, an investment, a group item, a proposal, a goal report) that no check names, because it agrees with the Fact Find or has
+     nothing to compare, is checked by the page (a green tick, match "document"). What a check names stays amber and its chip says what and where, so the amber rows, the menu counts, Progress and the Checks panel are one list.
+     A person's choice is never touched; a row from the Fact Find alone (waiting for its document) is not a document row. */
+  var DOC_KINDS = { schedule: 1, group: 1, astute: 1, investment: 1, proposal: 1, goal: 1, statement: 1 };
+  function settleRows(state) {
+    var probs = realOnes(run(state, { ran: true }).problems), n = 0, onLine = {}, onRow = {};
+    probs.forEach(function (p) { if (p.line) onLine[p.line] = true; else if (p.row) onRow[p.row] = true; });
+    var docRow = function (r) { var k = r && r.src && r.src.kind; return !!k && !!DOC_KINDS[k]; };
+    var ok = function (r) { return r && r.st === 'verify' && r.by !== 'person'; };
+    ['policies', 'investments', 'group', 'proposed', 'goals'].forEach(function (bid) {
+      calc.active((state.blocks[bid] || {}).items).forEach(function (it) {
+        var ls = calc.activeLines(it);
+        ls.forEach(function (l) { if (ok(l) && (docRow(l) || docRow(it)) && !onLine[l.id]) { l.st = 'confirmed'; l.by = 'page'; l.match = 'document'; n++; } });
+        if (ok(it) && docRow(it) && !onRow[it.id] && !ls.some(function (l) { return l.st === 'verify'; })) { it.st = 'confirmed'; it.by = 'page'; it.match = 'document'; n++; }
+      });
+    });
+    return n;
+  }
   function settleAll(state) {
     var n = fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check
@@ -319,6 +350,7 @@
         if (calc.activeLines(q).some(function (l) { return l.by === 'page' && l.st === 'verify'; }) || (q.st === 'verify' && q.by === 'page' && calc.activeLines(q).length)) n += autoMatch(state, q);
       });
     });
+    n += settleRows(state);          // Studio 3.1: rows no check names are checked by the page
     return n;
   }
   function byBlock(problems) { var m = {}; problems.forEach(function (p) { (m[p.block || '_'] = m[p.block || '_'] || []).push(p); }); return m; }
@@ -359,5 +391,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, fillInstalments: fillInstalments, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });

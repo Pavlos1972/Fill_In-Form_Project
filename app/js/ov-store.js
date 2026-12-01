@@ -7,6 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function (util, schema, calc) {
   var APP_ID = schema.APP_ID, FF_APP_ID = 'wr-fact-find', ST = { empty: 1, ff: 1, verify: 1, confirmed: 1 };
   var seq = 0;
+  function bkWord(b) { return /^other broker$/i.test(String(b || '').trim()) ? 'Another broker' : b; }          // Studio 3.1: never the words Other broker
   function uid(prefix) { seq++; return prefix + '-' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6) + seq.toString(36); }
   function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
   function str(v) { return v == null ? '' : String(v).trim(); }
@@ -31,7 +32,7 @@
     var t = str(text);
     if (t === '') return null;
     if (/^n\/?a$/i.test(t)) return 'N/A';
-    if (/^not\s*found$/i.test(t)) return 'Not found';
+    if (/^not\s*found$/i.test(t) || /^not\s*on\s*(the\s*)?document$/i.test(t)) return 'Not found';          // Studio 3.1: "Not on document" typed is stored as the contract's "Not found"
     return /\d/.test(t) ? calc.r2(util.num(t)) : null;
   }
   function parseCell(text, kind) {
@@ -463,14 +464,14 @@
     function pickOf(key) {
       var o = facts.other, ma = o.ma, gap = o.gap, wl = o.will, st = o.shortterm, mad = od.ma || {}, gapd = od.gap || {}, wd = od.will || {}, sd = od.shortterm || {}, text = '', pick;
       if (key === 'medical') {
-        text = join([ma.value === 'None' ? 'No medical aid' : ma.value, ma.value && ma.value !== 'None' && ma.broker ? 'broker ' + ma.broker : '', mad.note]);
+        text = join([ma.value === 'None' ? 'No medical aid' : ma.value, ma.value && ma.value !== 'None' && ma.broker ? 'broker ' + bkWord(ma.broker) : '', mad.note]);
         pick = { company: ma.provider, product: ma.plan, wr: isWR(ma.broker), note: text };
       } else if (key === 'gap') {
-        text = join([gap.value ? 'Gap cover: ' + gap.value : (ma.value === 'None' ? 'No medical aid, so no gap cover' : ''), gap.value && gap.value !== 'No' && gap.broker ? 'broker ' + gap.broker : '', gapd.note]);
+        text = join([gap.value ? 'Gap cover: ' + gap.value : (ma.value === 'None' ? 'No medical aid, so no gap cover' : ''), gap.value && gap.value !== 'No' && gap.broker ? 'broker ' + bkWord(gap.broker) : '', gapd.note]);
         pick = { company: gap.provider, wr: isWR(gap.broker), note: text };
       } else if (key === 'will') {
         var has = wl.value === 'Yes' ? (wl.up === 'Yes' ? 'Has a will, up to date' : wl.up === 'No' ? 'Has a will, not up to date' : 'Has a will') : wl.value === 'No' ? 'No will' : wl.value;
-        text = join([has, wl.date ? 'last updated ' + wl.date : '', wl.where ? 'held with ' + wl.where : '', wl.value === 'Yes' && wl.broker ? 'broker ' + wl.broker : '', wd.note]);
+        text = join([has, wl.date ? 'last updated ' + wl.date : '', wl.where ? 'held with ' + wl.where : '', wl.value === 'Yes' && wl.broker ? 'broker ' + bkWord(wl.broker) : '', wd.note]);
         pick = { company: wl.where, wr: isWR(wl.broker), note: text };
       } else if (key === 'legacy') {
         var cap = /capital legacy/i.test(wl.where || '') || /capital legacy/i.test(wd.ref || '');
@@ -478,7 +479,7 @@
         pick = cap || text ? { company: cap ? 'Capital Legacy' : '', note: text } : {};
       } else if (key === 'shortterm') {
         var covers = [yes(sd.car) ? 'car' : '', yes(sd.house) ? 'household contents' : '', yes(sd.struct) ? 'structural' : '', yes(sd.biz) ? 'business' : ''].filter(Boolean);
-        text = join([st.value === 'Yes' ? 'Has short-term insurance' : st.value === 'No' ? 'No short-term insurance' : st.value, st.value === 'Yes' && st.broker ? 'broker ' + st.broker : '', covers.length ? 'covers ' + covers.join(', ') : '',
+        text = join([st.value === 'Yes' ? 'Has short-term insurance' : st.value === 'No' ? 'No short-term insurance' : st.value, st.value === 'Yes' && st.broker ? 'broker ' + bkWord(st.broker) : '', covers.length ? 'covers ' + covers.join(', ') : '',
           calc.isNum(sd.bizSpend) ? 'business spend ' + calc.fmtR(sd.bizSpend) : '', sd.note, sd.ref]);
         pick = { company: '', wr: false, note: text, premium: st.personal };
       } else pick = {};
@@ -640,6 +641,12 @@
   }
   /* The rows the Progress panel counts as "to check" (kind 'check': from the Fact Find or flagged) or "waiting" (kind 'waiting': nothing yet), in the order of the screen, each with where it is (round 5, Paul 23 November: a click on the number goes there):
      n (its place in the whole walk, the same whichever kind is asked), path (the row's address, as the screen's data-row), block, row, owner and isLine. */
+  /* Studio 3.1: the rows the checks are about, one entry for each check (the Checks panel's list), in its order, with the address of the row it names (a line, else the item or quote; none for a check about the whole overview). */
+  function problemRows(state, problems) {
+    var idx = {};
+    walkVisible(state, function (r, b, p, owner) { if (r && r.id && !idx[r.id]) idx[r.id] = { path: p, block: b, row: r, owner: owner, isLine: r !== owner }; });
+    return (problems || []).map(function (pr, i) { var hit = (pr.line && idx[pr.line]) || (pr.row && idx[pr.row]) || null; return { n: i + 1, problem: pr, path: hit ? hit.path : null, block: hit ? hit.block : pr.block, row: hit ? hit.row : null, owner: hit ? hit.owner : null, isLine: hit ? hit.isLine : false }; });
+  }
   function pendingRows(state, kind) {
     var out = [], n = 0;
     walkVisible(state, function (r, b, p, owner) {
@@ -652,5 +659,5 @@
 
   return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
-    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
+    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

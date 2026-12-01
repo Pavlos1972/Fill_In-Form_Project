@@ -118,9 +118,9 @@ const BLOCK11 = { ma: v('Medical aid'), ma_prov: v('Test Health Scheme'), ma_pla
 test('block 11 is filled from what the Fact Find asked and answered: company, product, broker, premium and the Fact Find\'s notes, each note ending with where it came from', () => {
   const s = withFF({}, BLOCK11), med = item(s, 'medical'), gap = item(s, 'gap'), will = item(s, 'will'), leg = item(s, 'legacy'), st = item(s, 'shortterm');
   assert.strictEqual(med.company, 'Test Health Scheme'); assert.strictEqual(med.product, 'Test Saver'); assert.strictEqual(med.wr, false);
-  assert.ok(/^Medical aid; broker Other broker; Premium paid by the employer\. \(Fact Find 20\/11\)$/.test(med.note), med.note);
+  assert.ok(/^Medical aid; broker Another broker; Premium paid by the employer\. \(Fact Find 20\/11\)$/.test(med.note), med.note);
   assert.strictEqual(gap.company, 'Test Gap Cover'); assert.strictEqual(gap.wr, true); assert.ok(/^Gap cover: Yes; broker Paul K; Quote requested\. \(Fact Find 20\/11\)$/.test(gap.note), gap.note);
-  assert.strictEqual(will.company, 'Capital Legacy'); assert.ok(/Has a will, not up to date; last updated 01\/03\/2019; held with Capital Legacy; broker Other broker; Wants the guardian changed\. \(Fact Find 20\/11\)$/.test(will.note), will.note);
+  assert.strictEqual(will.company, 'Capital Legacy'); assert.ok(/Has a will, not up to date; last updated 01\/03\/2019; held with Capital Legacy; broker Another broker; Wants the guardian changed\. \(Fact Find 20\/11\)$/.test(will.note), will.note);
   assert.strictEqual(leg.company, 'Capital Legacy', 'the legacy protection plan comes from the Fact Find too'); assert.ok(/^Capital Legacy to contact client \(Fact Find 20\/11\)$/.test(leg.note), leg.note);
   assert.strictEqual(st.premium, 2539); assert.ok(/^Has short-term insurance; broker Cameron Maritz; covers car, household contents; Two cars on the policy\.; Cameron to contact client \(Fact Find 20\/11\)$/.test(st.note), st.note);
   [med, gap, will, leg, st].forEach(i => assert.ok(i.st === 'ff' && i.src.kind === 'factfind', i.key + ' comes from the Fact Find and waits to be checked'));
@@ -206,12 +206,12 @@ test('the Presentation\'s tables: a figure never runs into the next column (it i
   assert.ok(/function fitAmounts\(sl\)/.test(pr) && /fitAmounts\(sl\); var h = sl\.offsetHeight/.test(pr), 'measured at the slide\'s own size, before it is scaled');
   assert.ok(/fs > 10/.test(pr) && /w > room \+ 0\.5/.test(pr) && /nextElementSibling\.getBoundingClientRect\(\)\.width/.test(pr), 'down to 10px, never overflowing; "R25,000" and its "p.m." are measured as one line');
   const ui = app('js/ov-ui.js'); assert.ok(/function fitTables\(\)/.test(ui) && /fs > 9/.test(ui) && /fitTables\(\);( paintView\(\);)?\s*\n\s*\}/.test(ui), 'the entry screen has the same rule (down to 9px), after every draw and every redraw of a row');
-  assert.ok(/tbl\(\[18, 13, 11, 13, 13, 7, 12, 5, 8\]/.test(pr), 'the policies table gives its money columns more room');
+  assert.ok(/tbl\(\[(18, 13, 11, 13, 13, 7, 12, 5, 8|21, 12, 10, 12, 12, 7, 13, 6, 7)\]/.test(pr), 'the policies table gives its money columns more room');
 });
 
 /* ---------- the contract ---------- */
 test('the contract: revision j, the page version 0.92, the layout still 0.1; new: benefits.sev, match "quote", src.kind "followup"', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.0)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision j/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });
 

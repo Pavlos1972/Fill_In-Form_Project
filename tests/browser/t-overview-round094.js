@@ -17,19 +17,19 @@ srv.listen(0, async () => {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(600);
-  await p.evaluate(({ ff, lines }) => {
+  const build = () => p.evaluate(({ ff, lines }) => {
     const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json');
     const q1 = OV.docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000081', date: '19/11/2026', premium: 5000, lines }, 'q1.pdf').quote;
     const q2 = OV.docs.applyQuote(s, 'reduced', { insurer: 'BrightRock', number: '100000083', date: '19/11/2026', premium: 3000, lines: lines.slice(0, 2) }, 'q2.pdf').quote;
     q1.st = 'verify'; q1.lines[0].st = 'confirmed'; q1.lines[1].st = 'verify'; q1.lines[2].st = 'empty'; q2.st = 'verify'; q2.lines[0].st = 'verify'; q2.lines[1].st = 'empty';
     OV.app.setState(s);
   }, { ff: FFJ, lines: LINES });
-  await p.waitForTimeout(400);
+  await build(); await p.waitForTimeout(400);
 
   const info = () => p.evaluate(() => {
     const c = OV.store.counts(OV.app.state), toast = document.querySelector('#toast');
     return { shown: { check: +document.querySelector('#sVerify').textContent, waiting: +document.querySelector('#sEmpty').textContent }, c,
-      chk: OV.store.pendingRows(OV.app.state, 'check').map(r => r.path), wt: OV.store.pendingRows(OV.app.state, 'waiting').map(r => r.path), toast: toast && !toast.hidden ? toast.textContent : '' };
+      chk: OV.store.problemRows(OV.app.state, OV.check.realOnes(OV.app.last.problems)).map(r => r.path), nReal: OV.check.realOnes(OV.app.last.problems).length, wt: OV.store.pendingRows(OV.app.state, 'waiting').map(r => r.path), toast: toast && !toast.hidden ? toast.textContent : '' };
   });
   const where = path => p.evaluate(pth => {
     const el = document.querySelector('[data-row="' + pth + '"]'), r = el && el.getBoundingClientRect(), card = el && el.closest('.qcard');
@@ -37,7 +37,8 @@ srv.listen(0, async () => {
   }, path);
 
   const i0 = await info();
-  ok(i0.shown.check === i0.c.check && i0.shown.waiting === i0.c.waiting && i0.chk.length === i0.c.check && i0.wt.length === i0.c.waiting && i0.chk.length >= 4 && i0.wt.length >= 2, '1. the panel shows ' + i0.shown.check + ' to check and ' + i0.shown.waiting + ' waiting, and the page can go to every one of them');
+  /* Studio 3.1 (fault 2): "to check" is the Checks panel's list, one check at a time */
+  ok(i0.shown.check === i0.nReal && i0.shown.waiting === i0.c.waiting && i0.chk.length === i0.nReal && i0.wt.length === i0.c.waiting && i0.chk.length >= 4 && i0.wt.length >= 2, '1. the panel shows ' + i0.shown.check + ' to check and ' + i0.shown.waiting + ' waiting, and the page can go to every one of them');
   const roles = await p.evaluate(() => ['#sVerifyBox', '#sEmptyBox'].map(s => { const e = document.querySelector(s); return e && e.getAttribute('role') === 'button' && e.tabIndex === 0 && getComputedStyle(e).cursor === 'pointer'; }));
   ok(roles[0] && roles[1], '2. "to check" and "waiting" are buttons (role, keyboard stop, pointer); "checked" is not: ' + (await p.evaluate(() => getComputedStyle(document.querySelector('#sFilled').parentElement).cursor)));
 
@@ -47,11 +48,11 @@ srv.listen(0, async () => {
     await p.click('#sVerifyBox'); await p.waitForTimeout(120);
     const w = await where(i0.chk[n]), t = (await info()).toast;
     seen.push(i0.chk[n]);
-    ok(w.found && w.flash && w.inView && !w.folded && new RegExp('^To check: .+ \\(' + (n + 1) + ' of ' + i0.chk.length + '\\)$').test(t), '3.' + (n + 1) + ' "to check" goes to ' + i0.chk[n] + ': page "' + w.h2 + '", the row is there, flashing, in view, nothing folded; the toast says "' + t + '"');
+    ok((i0.chk[n] === null || (w.found && w.flash && w.inView && !w.folded)) && new RegExp('^To check: .+ - .+ \\(' + (n + 1) + ' of ' + i0.chk.length + '\\)$').test(t), '3.' + (n + 1) + ' "to check" goes to ' + i0.chk[n] + ': page "' + w.h2 + '", the row is there, flashing, in view, nothing folded; the toast says "' + t + '"');
   }
   await p.click('#sVerifyBox'); await p.waitForTimeout(120);
-  ok(new RegExp('\\(1 of ' + i0.chk.length + '\\)$').test((await info()).toast) && (await where(i0.chk[0])).found, '4. after the last one the next click starts again at the first');
-  ok(await p.evaluate(() => !OV.app.isOpen(OV.app.state.blocks.policies.items[0].id) && !document.querySelector('#main .qcard')), '4. a current policy\'s own row is shown without opening its detail (it stays closed)');
+  ok(new RegExp('\\(1 of ' + i0.chk.length + '\\)$').test((await info()).toast) && (i0.chk[0] === null || (await where(i0.chk[0])).found), '4. after the last one the next click starts again at the first');
+  ok(await p.evaluate(() => !OV.app.isOpen(OV.app.state.blocks.policies.items[0].id)), '4. a current policy\'s detail is never opened by the walk (Studio 3.1: the walk goes through the Checks list, and none of them is on that policy)');
   await p.screenshot({ path: out + '/r5-click.png' });
 
   /* ---- "waiting" ---- */
@@ -79,15 +80,15 @@ srv.listen(0, async () => {
   await p.keyboard.press(' '); await p.waitForTimeout(120); ok(/^Waiting: /.test((await info()).toast), '8. and so does the space bar');
 
   /* ---- nothing to go to ---- */
-  await p.evaluate(() => { OV.store.acceptAll(OV.app.state); OV.app.redraw(); });
+  await p.evaluate(() => { OV.app.setState(OV.store.blank()); });
+  await p.waitForTimeout(200);
   const none = await info();
-  ok(none.c.check === 0 && none.shown.check === 0, '9. (set-up) everything is checked: the panel shows 0 to check');
+  ok(none.nReal === 0 && none.shown.check === 0, '9. (set-up) everything is checked: the panel shows 0 to check');
   await p.click('#sVerifyBox'); await p.waitForTimeout(120);
   ok((await info()).toast === 'Nothing is waiting to be checked.', '9. "to check" with nothing to check says so: "' + (await info()).toast + '"');
 
   /* ---- a new client starts the round again at the first ---- */
-  await p.evaluate(({ ff }) => { const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); OV.app.setState(s); }, { ff: FFJ });
-  await p.waitForTimeout(200);
+  await build(); await p.waitForTimeout(200);
   await p.click('#sVerifyBox'); await p.waitForTimeout(120);
   ok(/\(1 of \d+\)$/.test((await info()).toast), '10. another client: the first click goes to the first row again: "' + (await info()).toast + '"');
   ok(!errs.length, '11. no script errors' + (errs.length ? ': ' + errs[0] : ''));

@@ -9,7 +9,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version (2\.[789]|3\.0)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.7');
+  ok(/Version (2\.[789]|3\.[01])/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.7');
   await p.evaluate(() => {
     const S = OV.app.state; S.header.fname = 'Daniel'; S.header.sname = 'Marsh'; S.header.meetingDate = '20/11/2026'; S.header.overviewDate = '25/11/2026';
     S.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', policyNo: '700000001', product: 'Personal Cover', premium: 4850, wr: true, lines: [], removed: false, st: 'verify', by: 'person', src: { kind: 'schedule', date: '10/03/2026' } });
@@ -33,7 +33,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/investments,now:retire,other/.test(nav), '3. Retirement funds sits after Investments in the menu: ' + nav.slice(0, 120));
   await p.click('#nav [data-block="now:retire"]'); await p.waitForTimeout(200);
   const ret = await p.evaluate(() => ({ t: (document.querySelector('#main table.ret') || {}).innerText || '', chip: (document.querySelector('#main table.ret .ychip') || {}).textContent }));
-  ok(/Northwind Provident Fund/.test(ret.t) && /01\/07\/2020/.test(ret.t) && ret.chip === '2025' && /R800\s*p\.m\./.test(ret.t) && /R1,200\s*p\.m\./.test(ret.t), '3. the Retirement funds page lists the fund with its start date, a 2025 chip and its contributions (employee and employer in columns of their own since Studio 3.0)');
+  ok(/Northwind Provident Fund/.test(ret.t) && /01\/07\/2020/.test(ret.t) && ret.chip === '2025' && /R800\.00\s*p\.m\./.test(ret.t) && /R1,200\.00\s*p\.m\./.test(ret.t), '3. the Retirement funds page lists the fund with its start date, a 2025 chip and its contributions (employee and employer in columns of their own since Studio 3.0)');
   await p.screenshot({ path: out + '/r27-retirement.png', clip: { x: 0, y: 0, width: 1440, height: 700 } });
   /* group: the R0 note */
   await p.evaluate(() => OV.app.go('group')); await p.waitForTimeout(200);

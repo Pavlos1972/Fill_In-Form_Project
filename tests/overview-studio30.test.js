@@ -218,7 +218,7 @@ test('acceptance 13: Update Fact Find lists the RA and the policy differences an
   assert.ok(ups.some(u => /^Allan Gray RA: policy number 500001; start 01\/06\/2015/.test(u.text)), 'the RA');
   assert.ok(ups.some(u => /^BrightRock 700000001: policy number 700000001; product Personal Cover; start 01\/05\/2023; life cover R4,100,000/.test(u.text)), 'the policy');
   assert.strictEqual(JSON.stringify(DM.FF), ffText, 'listing changes nothing');
-  assert.strictEqual(store.applyFfUpdates(ffText, ups, []), store.applyFfUpdates(ffText, ups, []).replace(/"modified":"[^"]*"/, m => m), 'nothing ticked');
+  const noMod = t => t.replace(/"modified":"[^"]*"/, '"modified":""'); assert.strictEqual(noMod(store.applyFfUpdates(ffText, ups, [])), noMod(store.applyFfUpdates(ffText, ups, [])), 'nothing ticked (two calls a millisecond apart may stamp a different save time)');
   const none = JSON.parse(store.applyFfUpdates(ffText, ups, [])); delete none.modified; assert.deepStrictEqual(none, JSON.parse(ffText), 'nothing changes until something is ticked and Accept is clicked');
   const all = JSON.parse(store.applyFfUpdates(ffText, ups, ups.map(u => u.id)));
   assert.ok(/^From Overview \d\d\/\d\d\/\d{4}: Allan Gray RA - policy number 500001; start 01\/06\/2015 \(Statement 18\/04\/2024\)\.$/m.test(all.f.n_retire.v), 'a dated note line in the Retirement funding notes box');

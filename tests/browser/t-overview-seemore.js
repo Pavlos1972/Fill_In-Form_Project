@@ -42,7 +42,7 @@ srv.listen(0, async () => {
   await pg.fill('#main table.pols tbody.dtl [data-p$=".premium"]', '1500'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => document.activeElement && /\.premium$/.test(document.activeElement.getAttribute('data-p') || '') && /R1,500/.test(document.querySelector('table.pols tr.pol').textContent)), '1. typing in the open detail updates the summary row and keeps the cursor in the box');
   await pg.evaluate(() => document.activeElement.blur()); await pg.waitForTimeout(100);
-  ok(await pg.evaluate(() => document.querySelector('table.pols tbody.dtl [data-p$=".premium"]').value === 'R1,500' && document.querySelector('table.pols tbody.dtl [data-p$=".aci"]').value === '10%'), '1. an amount box shows its R and a percentage its % when the box is left (R1,500, 10%)');
+  ok(await pg.evaluate(() => document.querySelector('table.pols tbody.dtl [data-p$=".premium"]').value === 'R1,500.00' && document.querySelector('table.pols tbody.dtl [data-p$=".aci"]').value === '10%'), '1. an amount box shows its R and a percentage its % when the box is left (R1,500.00 for a premium since Studio 3.1, 10%)');
   await pg.screenshot({ path: out + '/seemore-policies.png' });
   await pg.click('table.pols button.see.open'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => !document.querySelector('table.pols tbody.dtl') && document.querySelector('table.pols button.see').textContent === 'See more'), '1. See less folds it again');

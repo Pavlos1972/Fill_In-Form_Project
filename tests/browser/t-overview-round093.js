@@ -158,7 +158,7 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/r4-policies.png', fullPage: false });
   await p.click('#btnPresent'); await p.waitForTimeout(500); await p.click('#pres .ptab[data-tab="policies"]'); await p.waitForTimeout(600);
   const pr = await p.evaluate(() => { const t = document.querySelector('#pres .ptbl.pols'), a = t && t.querySelector('.a.aci.pts'), td = a && a.closest('td'); const rows = [...t.querySelectorAll('tbody tr')].map(tr => Math.round(tr.getBoundingClientRect().height)), r = a && a.getBoundingClientRect(), tr = td && td.getBoundingClientRect(); return a ? { li: a.querySelectorAll('li').length, title: a.title, rows, inside: r.left >= tr.left - 0.5 && r.right <= tr.right + 0.5 && r.bottom <= tr.bottom + 0.5, txt: a.textContent } : null; });
-  ok(pr && pr.li === 3 && /^The premium is reviewed/.test(pr.title) && pr.inside && Math.max.apply(null, pr.rows) <= 140, '1. the Presentation shows the three points inside the cell, the row not stretched (' + (pr && pr.rows.join(' ')) + ' px): ' + (pr && pr.txt));
+  ok(pr && pr.li === 3 && /^The premium is reviewed/.test(pr.title) && pr.inside && Math.max.apply(null, pr.rows) <= 150, '1. the Presentation shows the three points inside the cell, the row not stretched (Studio 3.1: up to 150 px, the policy cell carries the schedule\'s date, ruling 13b; ' + (pr && pr.rows.join(' ')) + ' px): ' + (pr && pr.txt));
   await p.screenshot({ path: out + '/r4-pres-policies.png' });
   await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(600);
   const cov = await p.evaluate(() => [...document.querySelectorAll('#pres small.cov')].map(e => e.textContent));
