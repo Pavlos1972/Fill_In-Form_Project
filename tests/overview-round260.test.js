@@ -24,6 +24,6 @@ test('the menu: Where you are now, This review (one entry for each policy with a
 });
 
 test('the page is 2.6 (the decimal after 2.5), the layout stays 0.1, no key is added, the changed scripts carry new tags', () => {
-  assert.ok(/^2\.[6789]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(2\.[6789]|3\.0)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
   const html = app('overview.html'); ['ov-schema', 'ov-ui', 'ov-pres', 'ov-docs'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201e|20261201f|20261201g|20261201i)').test(html), f));
 });

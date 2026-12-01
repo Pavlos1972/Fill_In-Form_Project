@@ -27,7 +27,14 @@
       <span class="who">Client <b id="clientName">New client</b></span>
       <span class="savestate" id="saveState"></span>
     </div>
-    <span class="chips">
+    <span class="chips"><span class="fflink" id="ffLink"></span></span>
+  </div>
+  <div class="actions">
+    <div class="grp left">
+      <button class="btn ghost small" id="btnNew" type="button">New</button>
+      <button class="btn ghost small" id="btnOpen" type="button">Open&hellip;</button>
+      <button class="btn small" id="btnSave" type="button">Save</button>
+      <button class="btn small" id="btnReadFolder" type="button" title="Open the client&#39;s folder, list what it holds, and read and sort what you tick (the quotes first, then their change moment pay-out guides). If the folder is not found, the normal file window opens.">Load from client folder&hellip;</button>
       <details class="otherforms" id="otherForms">
         <summary class="btn ghost small" title="The other pages of this site: each opens in another tab">Other forms &#9662;</summary>
         <div class="ofmenu">
@@ -36,23 +43,16 @@
           <a class="btn ghost small" id="linkCS" href="capture-sheet.html" data-base="capture-sheet.html" target="_blank" rel="noopener" title="Open the Investment Application in another tab, filled from the Fact Find when this client&#39;s Fact Find is open">Investment Application &#8599;</a>
         </div>
       </details>
-    </span>
-  </div>
-  <div class="actions">
-    <div class="grp left">
-      <button class="btn ghost small" id="btnNew" type="button">New</button>
-      <button class="btn ghost small" id="btnOpen" type="button">Open&hellip;</button>
-      <button class="btn small" id="btnSave" type="button">Save</button>
-      <button class="btn small" id="btnReadFolder" type="button" title="Open the client&#39;s folder, list what it holds, and read and sort what you tick (the quotes first, then their change moment pay-out guides). If the folder is not found, the normal file window opens.">Load from client folder&hellip;</button>
+      <button class="btn ghost small" id="btnUpdateFF" type="button" title="What the documents say the client HAS, set against the Fact Find: you tick what to accept; nothing changes in the Fact Find until you do">Update Fact Find&hellip;</button>
       <details class="otherforms" id="moreMenu">
-        <summary class="btn ghost small" title="Fill from Fact Find, Check all blocks, Folders, New review year, Save as, Settings">More &#9662;</summary>
+        <summary class="btn ghost small" title="Save as, New review year, Folders, Settings, Check all blocks">More &#9662;</summary>
         <div class="ofmenu">
-          <button class="btn ghost small" id="btnLoad" type="button" title="Fill the overview from the client&#39;s saved Fact Find file">Fill from Fact Find&hellip;</button>
-          <button class="btn ghost small" id="btnCheck" type="button" title="Every block looks again at what it holds and says what it found: a red dot means checked, nothing there">Check all blocks</button>
-          <button class="btn ghost small" id="btnFolders" type="button" title="Connect your New Business and Client Files folders, so Save goes straight into the client&#39;s 1. Overview folder">Folders&hellip;</button>
-          <button class="btn ghost small" id="btnReview" type="button" title="Start next year's review from this overview: the client, policies, group benefits, investments and other cover carry over to be checked; the quotes start empty. This overview is not changed, so save it first.">New review year&hellip;</button>
           <button class="btn ghost small" id="btnSaveAs" type="button">Save as&hellip;</button>
+          <button class="btn ghost small" id="btnReview" type="button" title="Start next year's review from this overview: the client, policies, group benefits, investments and other cover carry over to be checked; the quotes start empty. This overview is not changed, so save it first.">New review year&hellip;</button>
+          <button class="btn ghost small" id="btnFolders" type="button" title="Connect your New Business and Client Files folders, so Save goes straight into the client&#39;s 1. Overview folder">Folders&hellip;</button>
           <button class="btn ghost small" id="btnSettings" type="button" title="Your Anthropic key (the same one the Fact Find uses) and whether documents are read">Settings&hellip;</button>
+          <button class="btn ghost small" id="btnCheck" type="button" title="Every block looks again at what it holds and says what it found: a red dot means checked, nothing there">Check all blocks</button>
+          <button class="btn ghost small" id="btnLoad" hidden type="button" title="Fill the overview from the client&#39;s saved Fact Find file">Link Fact Find&hellip;</button>
         </div>
       </details>
     </div>
@@ -61,7 +61,6 @@
       <button class="btn ghost small" id="btnPreview" type="button">Preview PDF</button>
       <button class="btn small" id="btnPdf" type="button">Save PDF</button>
       <button class="btn small" id="btnPresent" type="button" title="Show this overview to the client in the meeting: read-only, moved by clicking">Present</button>
-      <button class="btn small" id="btnPresentFull" type="button" title="Show the overview to the client and fill the whole screen: no Chrome tabs, address bar or bookmarks (Esc leaves full screen)">Present full screen</button>
     </div>
   </div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>

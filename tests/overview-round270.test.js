@@ -80,6 +80,6 @@ test('the investment tables show Start date (the source sits under the value dat
 });
 
 test('the page is 2.7 (the decimal after 2.6), the layout stays 0.1; the quote table is untouched', () => {
-  assert.ok(/^2\.[789]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.7') > parseFloat('2.6'));
+  assert.ok(/^(2\.[789]|3\.0)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.7') > parseFloat('2.6'));
   const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201f|20261201g|20261201i)').test(html), f));
 });

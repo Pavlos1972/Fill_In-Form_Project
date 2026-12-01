@@ -5,7 +5,7 @@
   else { root.OV = root.OV || {}; root.OV.schema = factory(); }
 })(typeof self !== 'undefined' ? self : this, function () {
   /* VERSION is the layout of the saved file (docs/OVERVIEW-DATA-CONTRACT.md): the filling skill stops on one it does not know. PAGE_VERSION is the page's own version, which changes with every stage. */
-  var VERSION = '0.1', PAGE_VERSION = '2.9', APP_ID = 'wr-overview';
+  var VERSION = '0.1', PAGE_VERSION = '3.0', APP_ID = 'wr-overview';
 
   /* The four pillars, in the order of the columns. life and lsd have a lump sum and a monthly figure; sev only a lump sum; ip only a monthly figure. */
   var PILLARS = [
@@ -22,18 +22,36 @@
      new business quotes (a new policy); investments and goals. kind says how the block is drawn; qkind is the kind of quote a quote block holds; ff: the block follows the Fact Find (items are added and removed only there);
      add: the label of the "+ Add" button at the bottom of the block (a schedule, a quote or a report is added WHOLE, read from its document: no line is ever added by hand). */
   var GROUPS = [
-    { id: 'now', title: 'Where you are now', pdf: 'Where you are now' },
-    { id: 'servicing', title: 'Servicing quotes (on a current policy)', pdf: 'Servicing your current policies' },
-    { id: 'newbiz', title: 'New business quotes (new policy)', pdf: 'New business quotes' },
+    { id: 'now', title: 'Where the client is now', pdf: 'Where you are now' },
+    { id: 'servicing', title: 'Servicing quotes', pdf: 'This review: servicing quotes' },
+    { id: 'newbiz', title: 'New policy quotes', pdf: 'This review: new policy quotes' },
     { id: 'inv', title: 'Investments & goals', pdf: 'Investments & goals' }
   ];
+  /* Studio 3.0 (docs/OVERVIEW-STUDIO-SPEC.md section 2): THE MENU. Ten entries at most, in three groups, in this order; the PDF and the Presentation follow it. Each page draws one or more of the blocks above (the saved file keeps its blocks):
+     a page id is never saved. The Business group is there only when the client has a business. */
+  var PAGES = [
+    { id: 'policies', group: 'now', title: 'Personal risk policies', blocks: ['policies'] },
+    { id: 'group', group: 'now', title: 'Group benefits', blocks: ['group'] },
+    { id: 'investments', group: 'now', title: 'Investments', blocks: ['investments'] },
+    { id: 'now:retire', group: 'now', title: 'Retirement funds', blocks: ['investments', 'group'] },
+    { id: 'other', group: 'now', title: 'Medical aid, will & short-term', blocks: ['other'] },
+    { id: 'now:needs', group: 'now', title: 'Needs & shortfall', blocks: ['shortfall'] },
+    { id: 'review:servicing', group: 'review', title: 'Servicing quotes', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'] },
+    { id: 'review:new', group: 'review', title: 'New policy quotes', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
+    { id: 'review:goals', group: 'review', title: 'Investments & goals', blocks: ['proposed', 'goals'] },
+    { id: 'biz:main', group: 'biz', title: 'Business cover', blocks: [] }
+  ];
+  var MENU_GROUPS = [{ id: 'now', title: 'Where the client is now' }, { id: 'review', title: 'This review' }, { id: 'biz', title: 'Business' }];
+  var pagesById = {}; PAGES.forEach(function (p) { pagesById[p.id] = p; });
+  /* The page a block is drawn on (the FNA block's quote is on New policy quotes; a last FNA of an earlier year shows on Needs & shortfall). */
+  function pageOfBlock(id) { if (pagesById[id]) return id; if (id === 'shortfall') return 'now:needs'; for (var i = 0; i < PAGES.length; i++) if (PAGES[i].blocks.indexOf(id) >= 0 && PAGES[i].id !== 'now:retire') return PAGES[i].id; return id; }
   var groupsById = {}; GROUPS.forEach(function (g) { groupsById[g.id] = g; });
   var BLOCKS = [
-    { id: 'policies', n: 1, group: 'now', title: 'Current personal risk policies', kind: 'policies', ff: true, add: 'Add policy schedule' },
-    { id: 'group', n: 2, group: 'now', title: 'Group benefits & personal investments', kind: 'group', ff: true },
-    { id: 'investments', n: 3, group: 'now', title: 'Current investments', kind: 'investments', ff: true },
+    { id: 'policies', n: 1, group: 'now', title: 'Personal risk policies', kind: 'policies', ff: true, add: 'Add policy schedule' },
+    { id: 'group', n: 2, group: 'now', title: 'Group benefits', kind: 'group', ff: true },
+    { id: 'investments', n: 3, group: 'now', title: 'Investments', kind: 'investments', ff: true },
     { id: 'other', n: 4, group: 'now', title: 'Medical aid, will & short-term', kind: 'other' },
-    { id: 'shortfall', n: 5, group: 'now', title: 'Shortfall (needs calculation)', kind: 'shortfall' },
+    { id: 'shortfall', n: 5, group: 'now', title: 'Needs & shortfall', kind: 'shortfall' },
     { id: 'svFna', n: 6, group: 'servicing', title: 'Servicing FNA quote', kind: 'quotes', qkind: 'svfna', one: 'servicing FNA quote', add: 'Add servicing FNA quote', servicing: true },
     { id: 'svShortfall', n: 7, group: 'servicing', title: 'Servicing shortfall quote', kind: 'quotes', qkind: 'svshortfall', one: 'servicing shortfall quote', add: 'Add servicing shortfall quote', servicing: true },
     { id: 'svReduced', n: 8, group: 'servicing', title: 'Servicing reduced quote', kind: 'quotes', qkind: 'svreduced', one: 'servicing reduced quote', add: 'Add servicing reduced quote', servicing: true },
@@ -126,13 +144,13 @@
     { id: 'household', l: 'Household needs', monthly: 'Income portion p.m.', abi: 'household' },
     { id: 'child', l: 'Child care', monthly: 'Income portion p.m.', abi: 'child' },
     { id: 'debt', l: 'Debt', monthly: 'Monthly instalment', abi: 'debt' },
-    { id: 'death', l: 'Death-related needs', monthly: 'Income portion p.m.', abi: 'death', na: ['lsd', 'ip', 'waiting'], term: 'On my death' },
-    { id: 'dread', l: 'Additional expense needs (dread)', monthly: 'Monthly', abi: 'dread', na: ['life', 'lsd', 'ip', 'waiting'], term: 'Whole of life' },          // round 3: the additional expense cover is a severe illness amount only: no life cover cell
+    { id: 'death', l: 'Death-related needs', monthly: 'Income portion p.m.', abi: 'death', na: ['lsd', 'ip', 'waiting'], term: 'On death' },
+    { id: 'dread', l: 'Additional expense needs', monthly: 'Monthly', abi: 'dread', na: ['life', 'lsd', 'ip', 'waiting'], term: 'Whole of life' },          // round 3: the additional expense cover is a severe illness amount only: no life cover cell
     { id: 'other', l: 'Other line', monthly: 'Monthly', abi: null }
   ];
   var lineTypesById = {}; LINE_TYPES.forEach(function (t) { lineTypesById[t.id] = t; });
   /* The figures a quote has to give for each need (round 3, 23 November): [pillar, key, what it is called]. A BrightRock line read from a quote is never ticked while one of them is empty; the reading writes "Not found" in a box it could not find. */
-  var FIGURES = { household: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']], child: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']], death: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']],
+  var FIGURES = { household: [['lsd', 'lump', 'the lump sum'], ['lsd', 'monthly', 'the income portion p.m.']],          // Studio 3.0 (spec 4.1): a household need is lump sum disability with its income portion (life cover is not part of it) child: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']], death: [['life', 'lump', 'the lump sum'], ['life', 'monthly', 'the income portion p.m.']],
     debt: [['life', 'lump', 'the debt cover'], ['life', 'monthly', 'the monthly instalment']], dread: [['sev', 'lump', 'the severe illness amount']] };
 
   /* Paul's standard settings: what the increases normally are. A line that differs is flagged (amber, never printed). */
@@ -173,7 +191,7 @@
   }
   function yearOf(state) { var d = parseDMY(state && state.header && state.header.overviewDate) || parseDMY(todayDMY()); return String(d.y); }
 
-  return { NEED_BLOCKS: NEED_BLOCKS, version: VERSION, pageVersion: PAGE_VERSION, released: 'November 2026', APP_ID: APP_ID, PILLARS: PILLARS, PILLAR_SHORT: PILLAR_SHORT, GROUPS: GROUPS, groupsById: groupsById, BLOCKS: BLOCKS, blocksById: blocksById, blockOfQuote: blockOfQuote, QUOTE_KINDS: QUOTE_KINDS, NB_KINDS: NB_KINDS, SV_KINDS: SV_KINDS, isServicingKind: isServicingKind, SV_MEANING: SV_MEANING, INSURERS: INSURERS,
+  return { PAGES: PAGES, MENU_GROUPS: MENU_GROUPS, pagesById: pagesById, pageOfBlock: pageOfBlock, NEED_BLOCKS: NEED_BLOCKS, version: VERSION, pageVersion: PAGE_VERSION, released: 'December 2026', APP_ID: APP_ID, PILLARS: PILLARS, PILLAR_SHORT: PILLAR_SHORT, GROUPS: GROUPS, groupsById: groupsById, BLOCKS: BLOCKS, blocksById: blocksById, blockOfQuote: blockOfQuote, QUOTE_KINDS: QUOTE_KINDS, NB_KINDS: NB_KINDS, SV_KINDS: SV_KINDS, isServicingKind: isServicingKind, SV_MEANING: SV_MEANING, INSURERS: INSURERS,
     STATUS: STATUS, statusLabel: statusLabel, UW: UW, uwLabel: uwLabel, UW_ISSUED: UW_ISSUED, UW_DECLINED: UW_DECLINED, LEGACY_STATUS: LEGACY_STATUS, TERM_BENEFITS: TERM_BENEFITS, LOADING_KINDS: LOADING_KINDS, loadingKindLabel: loadingKindLabel, BROKER_RECORD: BROKER_RECORD, NEED_GROUPS: NEED_GROUPS, COLUMN_GROUPS: COLUMN_GROUPS, needGroupById: needGroupById, columnGroupById: columnGroupById, cellOf: cellOf, cellsBenefit: cellsBenefit,BENEFIT_PILLARS: BENEFIT_PILLARS, LINE_TYPES: LINE_TYPES, lineTypesById: lineTypesById, STANDARDS: STANDARDS, PROPOSED_TYPES: PROPOSED_TYPES, CONTRIBUTIONS: CONTRIBUTIONS,
     contributionLabel: contributionLabel, OTHER_KEYS: OTHER_KEYS, FIGURES: FIGURES, GROUP_KINDS: GROUP_KINDS, PAID_BY: PAID_BY, ST_LABEL: ST_LABEL, fileName: fileName, yearOf: yearOf, reviewYear: reviewYear, clientName: clientName,
     clientFull: clientFull, parseDMY: parseDMY, todayDMY: todayDMY, safeName: safeName };

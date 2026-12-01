@@ -387,8 +387,7 @@ ul.svchg li.removed { color: #B3261E; }
 .navhist button small { display: block; color: #8a949c; font-weight: 400; }
 
 /* Studio 2.6: the menu (rulebook section 4) */
-#nav .entry > span { flex-wrap: wrap; }
-#nav .entry small.d { flex-basis: 100%; padding-left: 22px; display: block; color: #8a949c; font-weight: 400; font-size: 11.5px; }
+#nav .entry small.d { flex-basis: 100%; padding-left: 20px; display: block; color: #8a949c; font-weight: 400; font-size: 11.5px; }
 .navsub { margin: 0 0 4px 14px; font-size: 13px; }
 .navsub summary { cursor: pointer; color: #6b7680; padding: 3px 8px; font-size: 12.5px; }
 .revsec { margin-bottom: 22px; }
@@ -405,3 +404,21 @@ ul.svchg li.removed { color: #B3261E; }
 .ovt.bizq span.amber { color: var(--warn); font-weight: 600; }
 .ovt.bizq span.ok { color: var(--ok, #2d6a3e); }
 #nav .sep.grp[data-group="biz"] { margin-top: 10px; }
+/* Studio 3.0 (docs/OVERVIEW-STUDIO-SPEC.md sections 2 to 4): the menu entries, one grey line each; one page layout; "Not on document" and "Not supplied" in amber. */
+.nav button.entry small.esub { flex: 1 0 100%; display: block; padding: 1px 0 0 20px; font-size: 11.5px; line-height: 1.3; font-weight: 400; color: var(--muted); text-align: left; white-space: normal; }
+.nav button.entry small.cnt { background: var(--warn); color: #fff; }
+.nav .dot.hid { display: none; }
+.ov .pnote { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+.ov .na.notdoc, .ov .notdoc, .ov input.notdoc { color: var(--warn); font-weight: 600; }
+.ov .ovt.grp .gl + .gl, .ov .ovt.grp td .gl + .gl { border-top: 1px dashed var(--line, #e3e8ee); margin-top: 3px; padding-top: 3px; }
+.ov .seemorerow { display: flex; gap: 10px; align-items: center; margin: 10px 0 4px; }
+.ov .sumline { margin: 2px 0; }
+.ov p.goalline { margin: 4px 0 2px; color: var(--muted); }
+.ov .needfna .secth { color: var(--warn); }
+.ov small.src { color: var(--muted); }
+.fflink { font-size: 12px; color: var(--muted); }
+.nav i[data-dot][hidden] { display: none !important; }
+.nav button.entry > span:first-child { flex: 1 1 100%; min-width: 0; }
+.nav button.entry > span:first-child > .lbl { flex: 0 1 auto; min-width: 0; }
+.nav button.entry > span:first-child { display: flex !important; flex-wrap: nowrap; align-items: flex-start; }
+.nav button.entry > span:first-child > .dot { flex: 0 0 auto; margin-top: 5px; }

@@ -99,7 +99,7 @@
         }
         if (isNum(q.disabilityAge) && isNum(h.disabilityAge) && q.disabilityAge !== h.disabilityAge) add('age', block, where, 'The quote covers disability to age ' + q.disabilityAge + '; the Fact Find says ' + h.disabilityAge + '.');
         if (kind === 'reduced' && !q.counterOf && isNum(q.premium) && isNum(h.premiumBudget) && q.premium > h.premiumBudget + tol) add('budget', block, where, 'The premium of ' + fmtR(q.premium) + ' is above the client\'s budget of ' + fmtR(h.premiumBudget) + '.');
-        if (kind !== 'comparative' && /bright/i.test(q.insurer) && figures && !q.cmp) add('gaps', block, where, 'No change moment pay-out guide found for CP ' + (q.number || '(no number yet)') + '.');
+        if (kind !== 'comparative' && /bright/i.test(q.insurer) && figures && !q.cmp && calc.quoteRole(state, q).role !== 'background') add('gaps', block, where, 'No change moment pay-out guide found for CP ' + (q.number || '(no number yet)') + '.');
         if (q.counterOf) { var nt = calc.termsToCheck(q); if (nt) add('counter.terms', block, where, nt + (nt === 1 ? ' term' : ' terms') + ' read from the counter offer letter or the underwriters\' e-mail ' + (nt === 1 ? 'is' : 'are') + ' to check (the Terms checked button confirms them).'); }          // round 1.2
         if (q.counterOf && q.offer) { var cpm = calc.counterPremium(state, q), po = q.offer, pw = calc.premiumWarning(state, q);
           if (pw) add('counter.premium', block, where, pw);                                                    // round 1.3 (Paul): the revised Cover Proposal must match the letter exactly: any difference, even a cent, names both figures
@@ -171,10 +171,8 @@
     var nd = function (id) { return calc.needed(state, id).on; }, notAsked = function (id) { say(id, 'Not asked for', false, 'na'); }, notYet = function (id) { say(id, 'Asked for: not loaded yet', false, 'part'); };
     if (!calc.quotes(state, 'fna').length) { if (nd('fna') === false) notAsked('fna'); else if (ran) say('fna', 'No FNA quote found', true); else if (nd('fna') === true) notYet('fna'); }
     if (ff || ran) {
-      var gi = calc.groupItems(state).length, pi = calc.personalInvestments(state).count;
-      if (!gi && !pi) say('group', 'No group benefits and no personal investments', true);
-      else if (!gi) say('group', 'No group benefits', false);
-      else if (!pi) say('group', 'No personal investments', false);
+      var gi = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).length;          // Studio 3.0 (spec 7.2): the group page holds the group benefits only (investments and retirement funds have their own pages)
+      if (!gi) say('group', 'No group benefits in place.', true);
     }
     if (!calc.quotes(state, 'shortfallQuote').length) {
       if (!calc.hasGroupRisk(state)) { if (ff || ran) say('shortfallQuote', 'Not needed: no group risk', false, 'na'); }
@@ -194,7 +192,7 @@
       else if (ran) say('comparative', 'No comparative quote found', true);
       else if (nd('comparative') === true) notYet('comparative');
     }
-    if (ff && !calc.investments(state).length) say('investments', 'No current investments', true);
+    if (ff && !calc.investments(state).length) say('investments', 'No personal investments in place.', true);
     if (ff) {                                                                                                // round 2.2: a proposal counts only once a document or the adviser filled it (the Fact Find's own row is the request)
       var pLoaded = calc.proposalsLoaded(state).length, pAny = calc.active((B.proposed || {}).items).length, pn = nd('proposed');
       if (pn === false) { if (!pLoaded) notAsked('proposed'); } else if (pn === true) { if (!pLoaded) { if (ran) say('proposed', 'Asked for: no proposal found', true); else notYet('proposed'); } } else if (!pAny) say('proposed', 'No proposed investments', true);
@@ -323,6 +321,7 @@
     notes = notes || {};
     schema.BLOCKS.forEach(function (b) {
       var blk = state.blocks[b.id] || {}, list = ((blk.items || []).filter(function (r) { return !r.removed; })).concat(blk.quotes ? calc.quotes(state, b.id) : []), amber = !!(bad[b.id] || []).length;          // round 2.4: the quotes a section shows (an older FNA that is not shown holds no dot)
+      if (b.id === 'proposed') list = calc.shownProposed(state);          // Studio 3.0 (spec 11): an earlier year's investment quote is History and holds no dot
       if (b.id === 'shortfall') { var sfq = calc.shortfall(state); d[b.id] = sfq.has && hasFigures(sfq.quote) ? (amber ? 'amber' : 'green') : 'grey'; return; }          // green only when the FNA has figures, so the result has been worked out
       if (b.id === 'shortfallQuote' && !list.length && !calc.hasGroupRisk(state)) { d[b.id] = 'na'; return; }
       if (!list.length && notes[b.id] && notes[b.id].unopened) { d[b.id] = 'amber'; return; }                         // round 2.3: found, but the file could not be opened: to look at, not red
@@ -352,5 +351,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, fillInstalments: fillInstalments, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, fillInstalments: fillInstalments, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });

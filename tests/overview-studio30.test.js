@@ -116,3 +116,56 @@ test('the provident fund\'s contributions come from the payslip: the statement\'
   pf.item.employee = 800; pf.item.employer = 1200;
   assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'fund.contrib' && /EE 0\.00%; the payslip shows R800 p\.m\. employee/.test(p.message)));
 });
+
+/* ---------- Step 2: the menu, the top bar, one page layout (spec sections 2, 3, 7 and 11) ---------- */
+test('acceptance 1: the menu is exactly the entries of spec section 2, in three groups, Business only when there is one; no quote-kind sub-lists, no legend, no History fold', () => {
+  const sc = OV.schema;
+  assert.deepStrictEqual(sc.PAGES.map(p => p.group + ':' + p.title), ['now:Personal risk policies', 'now:Group benefits', 'now:Investments', 'now:Retirement funds', 'now:Medical aid, will & short-term', 'now:Needs & shortfall', 'review:Servicing quotes', 'review:New policy quotes', 'review:Investments & goals', 'biz:Business cover']);
+  assert.deepStrictEqual(sc.MENU_GROUPS.map(g => g.title), ['Where the client is now', 'This review', 'Business']);
+  const ui = app('js/ov-ui.js');
+  assert.ok(/schema\.MENU_GROUPS\.forEach/.test(ui) && /function menuPages\(\) \{ return schema\.PAGES\.filter\(function \(p\) \{ return p\.id !== BIZ \|\| calc\.business\(state\)\.shown; \}\); \}/.test(ui), 'the menu is drawn from the one list; Business only for a business');
+  assert.ok(!/class="legend"/.test(ui) && !/navhist/.test(ui) && !/navsub/.test(ui) && !/Counter offers <small>/.test(ui), 'no legend, no History fold, no sub-lists, no Counter offers entry');
+  ['svIncrease', 'svFna', 'svReduction'].forEach(b => assert.strictEqual(sc.pageOfBlock(b), 'review:servicing')); ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(b => assert.strictEqual(sc.pageOfBlock(b), 'review:new'));
+  assert.strictEqual(sc.pageOfBlock('shortfall'), 'now:needs'); assert.strictEqual(sc.pageOfBlock('proposed'), 'review:goals');
+  const html = app('overview.html'), bar = html.slice(html.indexOf('<div class="actions">'), html.indexOf('<input type="file" id="fileIn"'));
+  const ids = [...bar.matchAll(/id="(btn[A-Za-z]+|otherForms|moreMenu)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(ids, ['btnNew', 'btnOpen', 'btnSave', 'btnReadFolder', 'otherForms', 'btnUpdateFF', 'moreMenu', 'btnSaveAs', 'btnReview', 'btnFolders', 'btnSettings', 'btnCheck', 'btnLoad', 'btnPreview', 'btnPdf', 'btnPresent'], 'the top bar of spec 2, the More menu with today\'s housekeeping');
+  assert.ok(/id="btnLoad" hidden/.test(bar), 'the old Fill from Fact Find is not on the bar (the Fact Find is linked, section 13)');
+});
+
+test('acceptance 2 (the layout): every page has its title, one grey line, its table with a Total row where it has amounts, See more on each row, + Add and an empty line', () => {
+  const ui = app('js/ov-ui.js');
+  ['policiesBlock', 'groupBlock', 'investmentsBlock', 'retireHTML', 'otherBlock', 'needsHTML', 'servicingPage', 'newPage', 'goalsPage'].forEach(f => { const i = ui.indexOf('function ' + f + '('); assert.ok(i > 0 && /pnote\(/.test(ui.slice(i, ui.indexOf('\n  }\n', i))), f + ' starts with the one grey line'); });
+  ['No personal risk policies in place.', 'No group benefits in place.', 'No personal investments in place.', 'No retirement funds in place.', 'No FNA on file.', 'No servicing quotes this review.', 'No new policy quotes this review.'].forEach(t => assert.ok(ui.indexOf(t) > 0, t));
+  ['policyTots', 'invTots'].forEach(f => assert.ok(/'<tr class="tot grand"><td>Total<\/td>/.test(ui.slice(ui.indexOf('function ' + f + '('), ui.indexOf('function ' + f + '(') + 400)), f + ': one Total row'));
+  assert.ok(!/class="blue"/.test(ui.slice(ui.indexOf('function policiesBlock('), ui.indexOf('function goalsPage('))), 'no blue help boxes on the pages');
+});
+
+test('acceptance 8: the group page has the five benefit rows (one line per scheme), no investments, no provident fund', () => {
+  const ui = app('js/ov-ui.js');
+  assert.ok(/var GROUP_ROWS = \[\['life', 'Group life cover'\], \['sev', 'Severe illness'\], \['lsd', 'Lump sum disability'\], \['ip', 'Income disability \(p\.m\.\)'\], \['funeral', 'Funeral cover'\]\];/.test(ui));
+  assert.ok(/<th>Benefit<\/th><th>Provider<\/th><th>Amount<\/th><th>Ends at<\/th><th>Waiting period<\/th><th>Source and date<\/th>/.test(ui));
+  const g = ui.slice(ui.indexOf('function groupCell('), ui.indexOf('function groupFlag('));
+  assert.ok(!/Personal investments|personalInvestments|pension|provident/.test(g), 'nothing about investments or funds on the group page');
+  assert.ok(/Group figures are the latest we have \(statement ' \+ g\.statementDate \+ '\)\. Ask the employer for a current statement\./.test(ui), 'the one amber line');
+  assert.ok(/Not supplied/.test(g), 'Astute R0 is "Not supplied"');
+});
+
+test('acceptance 9: Retirement funds holds the RA and the provident fund; Investments holds the TFSA and the unit trust only (with the spec\'s columns)', () => {
+  const s = marsh();
+  assert.deepStrictEqual(calc.retirementFunds(s).map(f => f.type + ' ' + f.provider), ['RA Allan Gray', 'Provident Northwind Provident Fund']);
+  assert.deepStrictEqual(calc.discretionary(s).map(i => i.provider), ['Coronation', 'Satrix']);
+  const ui = app('js/ov-ui.js');
+  assert.ok(/<th>Investment<\/th><th>Policy number<\/th><th>Start date<\/th><th>Value<\/th><th>Value date and source<\/th><th>Contribution p\.m\.<\/th><th>Rate of return<\/th>/.test(ui));
+  assert.ok(/<th>Fund<\/th><th>Type<\/th><th>Policy number<\/th><th>Start date<\/th><th>Value<\/th><th>Value date and source<\/th><th>Employee contribution p\.m\.<\/th><th>Employer contribution p\.m\.<\/th><th>Rate of return<\/th>/.test(ui));
+  assert.ok(/R p\.m\. - POI needed/.test(ui) && /Through employer/.test(ui), 'no payslip: the amber chip; an employer fund says Through employer');
+  const ra = calc.retirementFunds(s)[0]; assert.strictEqual(ra.employer, 'N/A', 'an RA has no employer');
+});
+
+test('acceptance 11 (Investments & goals): an earlier year\'s investment quote is History, never shown; a goal report not asked for says so', () => {
+  const s = marsh();
+  assert.strictEqual(s.blocks.proposed.items.filter(i => i.quote === 'TF-2025-01').length, 1, 'the 2025 tax-free quote is kept in the file');
+  assert.deepStrictEqual(calc.shownProposed(s).map(i => i.quote), [], 'and never shown');
+  assert.ok(/Client did not request one at this time\./.test(app('js/ov-ui.js')));
+  assert.strictEqual(check.run(s, { ran: true }).dots.proposed !== 'amber', true, 'a History item holds no dot');
+});
