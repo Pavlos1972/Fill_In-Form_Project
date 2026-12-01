@@ -67,8 +67,8 @@ test('calc.needed is DERIVED (round 2.4): what the Fact Find asked for, or a blo
   assert.strictEqual(s.blocks.svIncrease.needed, undefined, 'nothing is stored: there is no tick');
 });
 
-test('only the ten quote blocks have a checklist line; no tick box and no setter are left', () => {
-  assert.deepStrictEqual(schema.NEED_BLOCKS, ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed']);
+test('only the quote blocks (Studio 3.0 spec 9: eleven, with Servicing change) are needed blocks; no tick box and no setter are left', () => {
+  assert.deepStrictEqual(schema.NEED_BLOCKS, ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed']);
   assert.deepStrictEqual(schema.BLOCKS.filter(b => b.need).map(b => b.id), schema.NEED_BLOCKS);
   assert.strictEqual(store.setNeeded, undefined, 'the setter is gone');
   const ui = app('js/ov-ui.js'); assert.ok(!/data-need|needSpanHTML|needBoxHTML|toggleNeed|setNeeded/.test(ui), 'the page draws and handles no tick box');
@@ -167,7 +167,7 @@ test('Load ticks only the needed quotes and lists the others once, each with an 
   assert.ok(/notAsked\.has\(f\)\) return false/.test(ui) && /calc\.needed\(state, blk\)\.on === false/.test(ui), 'tickPlan leaves a quote of a block that is not needed unticked (and nothing is known: nothing is held back)');
   assert.ok(/<details class="pknot"' \+ \(anyAsked \? '' : ' open'\) \+ '><summary>Found, not asked for \(/.test(ui) && /data-add/.test(ui) && /'Added' : 'Add it'/.test(ui), 'the others are listed once, each with an Add it button that says Added');
   assert.ok(/c\.bare && blk === 'svIncrease'/.test(ui), 'a bare Serv quote is asked for when either straight line is');
-  assert.ok(/stateHTML\(b\.id\)/.test(ui) && /data-navsum/.test(ui) && !/data-needblock/.test(ui), 'the menu: the checklist line and the summary, and no check box on the block\'s own page');
+  assert.ok(!/stateHTML\(b\.id\)/.test(ui) && !/data-navsum/.test(ui) && !/data-needblock/.test(ui), 'Studio 3.0 (spec 2): no "Not asked for" lines and no summary in the menu (one small line per entry), and no check box on a page');
   assert.ok(/\.navstate/.test(css) && /details\.pknot/.test(css) && /button\.addit/.test(css) && !/\.need\.on|\.needbox/.test(css), 'the styles');
 });
 

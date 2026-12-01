@@ -31,13 +31,13 @@ const SVLINES = [{ type: 'household', life: { lump: 700000, monthly: 0 }, abi: 5
 
 test('the sixteen blocks sit under four headings in the order Paul gave; the five servicing blocks are quote blocks with their own kinds', () => {
   assert.deepStrictEqual(schema.GROUPS.map(g => g.id), ['now', 'servicing', 'newbiz', 'inv']);
-  assert.deepStrictEqual(schema.GROUPS.map(g => g.title), ['Where you are now', 'Servicing quotes (on a current policy)', 'New business quotes (new policy)', 'Investments & goals']);
-  assert.deepStrictEqual(schema.GROUPS.map(g => g.pdf), ['Where you are now', 'Servicing your current policies', 'New business quotes', 'Investments & goals'], 'the client-facing words');
-  assert.deepStrictEqual(schema.BLOCKS.map(b => b.group + ':' + b.id), ['now:policies', 'now:group', 'now:investments', 'now:other', 'now:shortfall', 'servicing:svFna', 'servicing:svShortfall', 'servicing:svReduced', 'servicing:svIncrease', 'servicing:svReduction',
-    'newbiz:fna', 'newbiz:shortfallQuote', 'newbiz:reduced', 'newbiz:comparative', 'inv:proposed', 'inv:goals']);
-  assert.deepStrictEqual(schema.BLOCKS.map(b => b.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
-  assert.deepStrictEqual(schema.SV_KINDS, ['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction']);
-  assert.deepStrictEqual(schema.QUOTE_KINDS, ['fna', 'shortfall', 'reduced', 'comparative', 'svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction']);
+  assert.deepStrictEqual(schema.GROUPS.map(g => g.title), ['Where the client is now', 'Servicing quotes', 'New policy quotes', 'Investments & goals'], 'Studio 3.0 (spec 2)');
+  assert.deepStrictEqual(schema.GROUPS.map(g => g.pdf), ['Where you are now', 'This review: servicing quotes', 'This review: new policy quotes', 'Investments & goals'], 'the client-facing words (Studio 3.0 spec 2)');
+  assert.deepStrictEqual(schema.BLOCKS.map(b => b.group + ':' + b.id), ['now:policies', 'now:group', 'now:investments', 'now:other', 'now:shortfall', 'servicing:svFna', 'servicing:svShortfall', 'servicing:svReduced', 'servicing:svIncrease', 'servicing:svReduction', 'servicing:svChange',
+    'newbiz:fna', 'newbiz:shortfallQuote', 'newbiz:reduced', 'newbiz:comparative', 'inv:proposed', 'inv:goals'], 'Studio 3.0 (spec 9): the new Servicing change block');
+  assert.deepStrictEqual(schema.BLOCKS.map(b => b.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10.5, 11, 12, 13, 14, 15, 16]);
+  assert.deepStrictEqual(schema.SV_KINDS, ['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction', 'svchange']);
+  assert.deepStrictEqual(schema.QUOTE_KINDS, ['fna', 'shortfall', 'reduced', 'comparative', 'svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction', 'svchange']);
   schema.SV_KINDS.forEach(k => { const b = schema.blocksById[schema.blockOfQuote[k]]; assert.ok(b.servicing && b.kind === 'quotes' && b.qkind === k && b.group === 'servicing' && /^Add .* quote$/.test(b.add), k); assert.ok(schema.isServicingKind(k) && schema.SV_MEANING[k], k + ' has its meaning'); });
   assert.ok(!schema.isServicingKind('fna') && !schema.isServicingKind('comparative'));
   assert.strictEqual(schema.blocksById.policies.add, 'Add policy schedule'); assert.strictEqual(schema.blocksById.proposed.add, 'Add proposal'); assert.strictEqual(schema.blocksById.goals.add, 'Add goal report');
@@ -53,11 +53,11 @@ test('a servicing quote is tied to ONE current policy and says why; no Fact Find
   assert.strictEqual(store.setOnPolicy(s, 'blocks.fna.quotes.0', p.id), null, 'only a servicing quote is tied to a policy');
   store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', p.id); store.setPath(s, 'blocks.svIncrease.quotes.0.reason', 'A car finance', 'text');
   const j = JSON.parse(store.toJSON(s));
-  assert.deepStrictEqual(Object.keys(j.blocks).filter(k => /^sv/.test(k)), ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction']);
+  assert.deepStrictEqual(Object.keys(j.blocks).filter(k => /^sv/.test(k)), ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'], 'Studio 3.0 (spec 9): and the Servicing change block');
   assert.strictEqual(j.blocks.svIncrease.quotes[0].onPolicy.number, '900100200'); assert.strictEqual(j.blocks.svIncrease.quotes[0].reason, 'A car finance'); assert.strictEqual(j.blocks.svIncrease.quotes[0].kind, 'svincrease');
   const back = store.fromJSON(JSON.stringify(j)); assert.strictEqual(back.blocks.svIncrease.quotes[0].onPolicy.id, p.id); assert.strictEqual(back.blocks.svIncrease.quotes[0].reason, 'A car finance');
   const old = JSON.parse(JSON.stringify(j)); schema.SV_KINDS.forEach(k => delete old.blocks[schema.blockOfQuote[k]]); const o2 = store.fromJSON(JSON.stringify(old));
-  assert.deepStrictEqual(schema.SV_KINDS.map(k => o2.blocks[schema.blockOfQuote[k]].quotes.length), [0, 0, 0, 0, 0], 'a file saved before 2.0 opens with the five blocks empty');
+  assert.deepStrictEqual(schema.SV_KINDS.map(k => o2.blocks[schema.blockOfQuote[k]].quotes.length), [0, 0, 0, 0, 0, 0], 'a file saved before 2.0 opens with the servicing blocks empty (Studio 3.0: six)');
   const odd = JSON.parse(JSON.stringify(j)); odd.blocks.svIncrease.quotes[0].onPolicy = 'x'; odd.blocks.svIncrease.quotes[0].reason = 5; delete odd.blocks.svIncrease.quotes[0].kind;
   const o3 = store.fromJSON(JSON.stringify(odd)).blocks.svIncrease.quotes[0]; assert.strictEqual(o3.onPolicy, null); assert.strictEqual(o3.reason, ''); assert.strictEqual(o3.kind, 'svincrease', 'a hand-edited file cannot break the page');
 });
@@ -122,7 +122,7 @@ test('a quote in a LIFE policy folder is a servicing quote (never a comparative 
   const DEAL = 'Docs, Dina - (Risk Covers) \\ Comparative Quotes';
   assert.strictEqual(cls('BR FNA - 100000011 - R2900.00 - 19.11.26.pdf', DEAL).block, 'fna', 'an older deal-style folder names no policy number: its FNA quote stays a new business FNA quote (a servicing quote is about ONE named policy)');
   assert.strictEqual(cls('Serv quote 123456789.pdf', DEAL), null, 'and a Serv quote there is not routed anywhere');
-  ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'].forEach(b => { assert.ok(docs.QUOTE_OF[b] && docs.SPEC_OF[b] === 'quote' && docs.BLOCK_LABEL[b], b + ' is read as a quote'); });
+  ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'].forEach(b => { assert.ok(docs.QUOTE_OF[b] && docs.SPEC_OF[b] === 'quote' && docs.BLOCK_LABEL[b], b + ' is read as a quote'); });
 });
 
 test('a bare Serv quote is a straight increase when its premium is above the policy\'s and a straight reduction when below; the same number is one quote wherever it landed; the tie is kept on a second reading', () => {
@@ -186,12 +186,12 @@ test('a schedule the Fact Find does not list is added and marked; when the Fact 
 
 test('the screen: four headings in the menu, a servicing card with the policy box and what changed need by need, no line buttons and no x on a line, "+ Add ..." at the bottom of every block', () => {
   const ui = app('js/ov-ui.js'), css = app('css/overview.css');
-  assert.ok(/class="sep grp" data-group="now">Where you are now/.test(ui) && /data-group="review">This review/.test(ui), 'the menu is drawn under headings (Studio 2.6: the rulebook\'s Where you are now, This review, Investments & goals)');
+  assert.ok(/class="sep grp" data-group="' \+ g\.id \+ '">' \+ esc\(g\.title\)/.test(ui) && /schema\.MENU_GROUPS\.forEach/.test(ui) && schema.MENU_GROUPS.map(g => g.title).join('|') === 'Where the client is now|This review|Business', 'Studio 3.0 (spec 2): the menu is drawn under its headings');
   assert.ok(!/data-addl|class="xbtn"|c-x"|\+ A benefit|type in by hand<\/button> <button/.test(ui.replace(/\/\*[\s\S]*?\*\//g, '')), 'no add-line button, no x on a line');
   assert.ok(!/Kind of quote/.test(ui), 'the Servicing / New business selector is gone: the block says it');
   assert.ok(/data-svpol=/.test(ui) && /store\.setOnPolicy\(state, svp, el\.value\)/.test(ui) && /function svPolicySel\(/.test(ui), 'the policy box');
   assert.ok(/function svChangesHTML\(/.test(ui) && /data-comp="svchg\|/.test(ui) && /name === 'svchg'/.test(ui) && !/svDiffHTML|svdiff/.test(ui), 'round 2.4: what changed need by need is drawn from calc.servicingChanges and redrawn as figures are typed; the old table is gone');
-  assert.ok(/>\+ ' \+ esc\(b\.add \|\| 'Add quote'\)/.test(ui) && /\+ Add policy schedule&hellip;/.test(ui) && /\+ Add proposal&hellip;/.test(ui) && /\+ Add goal report&hellip;/.test(ui), 'the buttons at the bottom of the blocks');
+  assert.ok(/>\+ ' \+ esc\(b\.add \|\| 'Add quote'\)/.test(ui) && /\+ Add policy schedule&hellip;/.test(ui) && /\+ Add quote&hellip;/.test(ui) && /\+ Add goal report&hellip;/.test(ui), 'the buttons at the bottom of the pages (Studio 3.0 spec 3: "+ Add policy schedule", "+ Add statement", "+ Add quote")');
   assert.ok(/if \(calc\.isServicing\(q\)\) return q\.counterOf \? counterBlock\(q, p\) \+ termsBlock\(q, p\) : termsBlock\(q, p\) \+ counterList\(q, p\)/.test(ui), 'no replacement question and no one-acceptance warning on a servicing quote');
   assert.ok(/CLIENT_KIND = \{[^}]*policies: 'schedule'[^}]*svIncrease: 'comparative'/.test(ui), 'the file window opens in the right folder');
   assert.ok(/\.ovt\.svt/.test(css) && /\.nav \.sep\.grp/.test(css));
@@ -200,15 +200,15 @@ test('the screen: four headings in the menu, a servicing card with the policy bo
 
 test('the PDF and the Presentation put the pages and tabs under the same four headings, in the same order, and carry the servicing quote', () => {
   const pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/function servicingIntro\(doc, y, state, q\)/.test(pdf) && /calc\.servicingChanges\(state, q\)/.test(pdf) && /if \(sv\) y = servicingIntro\(doc, y, state, q\)/.test(pdf) && /if \(sv\) y = changesPart\(doc, y \+ 3, state, q\)/.test(pdf) && /if \(!sv\) y = replLines/.test(pdf) && !/servicingPart/.test(pdf));
-  assert.ok(/schema\.groupsById\[g\]\.pdf/.test(pdf) && /pages\.tabs/.test(pdf), 'headings over the tabs of the PDF');
-  assert.ok(/function svIntro\(q\)/.test(pr) && /function svChanges\(q\)/.test(pr) && /calc\.servicingChanges\(state\(\), q\)/.test(pr) && !/What changes on your policy|svView/.test(pr) && /schema\.GROUPS\.map\(function \(g\)/.test(pr) && /class=\"ptg\"/.test(pr), 'the Presentation draws the headings and, for a servicing quote, the comparison and what changed need by need');
-  assert.deepStrictEqual(pres.TABS.filter(t => t.group).map(t => t.group).filter((g, i, a) => a.indexOf(g) === i), ['now', 'servicing', 'newbiz', 'inv'], 'the tabs follow the four headings in order');
-  pres.TABS.forEach(t => t.blocks.forEach(b => { if (b !== 'map' && b !== 'instalment' && schema.blocksById[b] && !t.after) assert.strictEqual(schema.blocksById[b].group, t.group, b + ' sits in the tab\'s own group'); }));
+  assert.ok(/calc\.servicingChanges\(state, q\)/.test(pdf) && /if \(sv\) \{ var pol = calc\.servicingPolicy\(state, q\); y = note\(doc, y, pol \? 'On ' \+ calc\.policyRef\(pol\)/.test(pdf) && /if \(sv\) y = changesPart\(doc, y \+ 3, state, q\)/.test(pdf) && /if \(!sv\) y = replLines/.test(pdf) && !/servicingPart/.test(pdf));
+  assert.ok(/PDF_GROUP\[g\] \|\| schema\.groupsById\[g\]\.pdf/.test(pdf) && /pages\.tabs/.test(pdf), 'headings over the tabs of the PDF');
+  assert.ok(/function svIntro\(q\)/.test(pr) && /function svChanges\(q\)/.test(pr) && /calc\.servicingChanges\(state\(\), q\)/.test(pr) && !/What changes on your policy|svView/.test(pr) && /P\.TAB_GROUPS\.map\(function \(g\)/.test(pr) && /class=\"ptg\"/.test(pr), 'the Presentation draws the headings and, for a servicing quote, the comparison and what changed need by need');
+  assert.deepStrictEqual(pres.TABS.filter(t => t.group).map(t => t.group).filter((g, i, a) => a.indexOf(g) === i), ['now', 'review', 'biz', 'also'], 'Studio 3.0 (spec 2): the tabs follow the menu\'s headings in order');
+  // Studio 3.0 (spec 2): the menu's headings (now / review / business / also) are not the blocks' four groups any more, so a tab's group is no longer its blocks' group
   const s = fresh(), p = withPolicy(s), q = store.addQuote(s, 'svincrease'); q.lines = [store.newLine('household', { life: { lump: 1, monthly: 0 } })];
   assert.strictEqual(pres.hasContent(s, 'svIncrease'), true); assert.strictEqual(pres.hasContent(s, 'svFna'), false); assert.strictEqual(pres.tabOn(s, 'servicing'), true); assert.strictEqual(pres.firstBlock(s, 'servicing'), 'svIncrease');
   const q2 = store.addQuote(s, 'svreduction'); q2.lines = q.lines.slice(); assert.deepStrictEqual(pres.tabBlocks(s, 'svIncrease'), ['svIncrease', 'svReduction'], 'two servicing blocks, one tab, a button for each');
-  assert.ok(pres.ORDER.indexOf('svIncrease') > pres.ORDER.indexOf('shortfall') && pres.ORDER.indexOf('svReduction') < pres.ORDER.indexOf('fna'), 'between the shortfall and the new business quotes (next and back follow it)');
+  assert.ok(pres.ORDER.indexOf('svIncrease') > pres.ORDER.indexOf('needs') && pres.ORDER.indexOf('svReduction') < pres.ORDER.indexOf('fna'), 'between Needs & shortfall and the new business quotes (next and back follow it; Studio 3.0 spec 2)');
   assert.ok(pres.shownOrder(s).indexOf('svIncrease') > pres.shownOrder(s).indexOf('policies') && pres.shownOrder(s).indexOf('svReduction') > pres.shownOrder(s).indexOf('svIncrease'), 'and the ones that can be opened keep that order');
 });
 

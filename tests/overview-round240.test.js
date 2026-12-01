@@ -65,8 +65,8 @@ test('an FNA dated in an earlier year than the overview is still used, says so, 
 test('the screen, the PDF and the Presentation all ask the one function; the note is drawn in all three', () => {
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js'), c = app('js/ov-calc.js');
   assert.ok(/live = calc\.shownQuotes\(state, b\.id\)/.test(ui) && /calc\.hiddenQuotes\(state, b\.id\)/.test(ui) && /calc\.earlierOf\(state, q\)/.test(ui), 'the screen');
-  assert.ok(/qs = calc\.shownQuotes\(state, b\.id\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(pdf), 'the PDF');
-  assert.ok(/var qs = calc\.shownQuotes\(state\(\), b\.id\)/.test(pr) && /calc\.earlierOf\(state\(\), q\)/.test(pr), 'the Presentation');
+  assert.ok(/calc\.mainQuotes\(state, b\.id\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(pdf), 'the PDF (Studio 3.0: through calc.mainQuotes, which asks calc.quotes)');
+  assert.ok(/var qs = calc\.shownQuotes\(state\(\), b\.id\)/.test(pr), 'the Presentation');          // Studio 3.0 (spec 7.6): an earlier FNA is the last FNA on Needs & shortfall, with its own sentence there
   assert.ok(/mainQuotes\(state, 'fna'\)\.concat\(mainQuotes\(state, 'svFna'\)\)/.test(c) && /fs = fnaShown\(state\)/.test(c), 'the shortfall (Studio 3.0: the FNA shown, through calc.quotes)');
 });
 
@@ -100,10 +100,10 @@ test('a new business quote is compared with ALL the current cover, and with a fo
 test('what changed, need by need: one plain sentence for each need that changed, new or removed; unchanged needs are not listed; only where both sides are BrightRock', () => {
   const s = withPolicies(), q = servicing(s), r = calc.servicingChanges(s, q);
   assert.strictEqual(r.bright, true);
-  assert.deepStrictEqual(r.sentences.map(x => x.text), ['Household needs: life cover is R500,000 now and R700,000 on the quote (+R200,000)', 'Debt (Car finance, Test Bank) (new): life cover R300,000']);
+  assert.deepStrictEqual(r.sentences.map(x => x.text), ['Changes household needs: life cover from R500,000 to R700,000.', 'Adds debt Car finance R300,000.'], 'Studio 3.0 (spec 8, part 8): What changes, one plain sentence each');
   assert.deepStrictEqual(r.sentences.map(x => x.status), ['changed', 'added']);
-  q.lines.push(L('child', 400000, { name: 'Amy', sname: 'Test' })); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.text === 'Child care (Amy Test) (new): life cover R400,000'));
-  const p1 = s.blocks.policies.items[0]; p1.lines.push(L('death', 250000)); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.status === 'removed' && x.text === 'Death-related needs (removed): life cover R250,000'));
+  q.lines.push(L('child', 400000, { name: 'Amy', sname: 'Test' })); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.text === 'Adds child care for Amy Test R400,000 (To age 24).'));
+  const p1 = s.blocks.policies.items[0]; p1.lines.push(L('death', 250000)); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.status === 'removed' && x.text === 'Removes death-related needs R250,000.'));
   const t = withPolicies(), q2 = store.addQuote(t, 'svincrease'); q2.lines = [L('household', 1)]; store.setOnPolicy(t, 'blocks.svIncrease.quotes.0', 'p2');
   assert.deepStrictEqual(calc.servicingChanges(t, q2).sentences, [], 'the policy is another insurer\'s: there are no needs to compare'); assert.strictEqual(calc.servicingChanges(t, q2).bright, false);
   const same = withPolicies(), q3 = store.addQuote(same, 'svincrease'); q3.lines = same.blocks.policies.items[0].lines.map(l => JSON.parse(JSON.stringify(l))); store.setOnPolicy(same, 'blocks.svIncrease.quotes.0', 'p1');
@@ -163,32 +163,33 @@ function storyState() {
   s.blocks.investments.items.push({ id: 'i1', provider: 'NinetyOne', product: 'RA', gross: 100000, st: 'verify', removed: false }, { id: 'i2', provider: 'Ninety One', product: 'Tax-Free', gross: 50000, st: 'verify', removed: false });
   return s;
 }
-test('the front page has three sections: where you are now, this review (the changes, with the years), and also in place; nothing is ever "not discussed"', () => {
+test('Studio 3.0 (spec 15): the front page has three sections: where you are now, this review, and also in place; plain sentences with no figures; nothing is ever "not discussed"', () => {
   const s = storyState(), st = pres.story(s);
   assert.deepStrictEqual(st.sections.map(x => x.id), ['now', 'review', 'also']);
-  assert.deepStrictEqual(st.sections.map(x => x.title), ['Where you are now', 'This review: changes to your BrightRock policy', 'Also in place']);
+  assert.deepStrictEqual(st.sections.map(x => x.title), ['Where you are now', 'This review', 'Also in place']);
   const c = id => st.sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === id || x.id.indexOf(id + ':') === 0)[0];
-  assert.strictEqual(c('policies').text, 'One policy: BrightRock 900100200, R4,399.38 a month.');
-  const sv = c('svIncrease'); assert.strictEqual(sv.head, 'Straight increase'); assert.strictEqual(sv.text, 'A new bond was added to the policy: BrightRock 900100200 goes from R4,399.38 to R5,956.47 a month (+R1,557.09).'); assert.deepStrictEqual(sv.chip, { text: 'NEW · 2027', kind: 'new' });
-  assert.strictEqual(c('lastfna').text, 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025).'); assert.deepStrictEqual(c('lastfna').chip, { text: '2025', kind: 'old' }); assert.strictEqual(c('lastfna').head, 'Your last needs analysis');          // round 2.9: the Background FNA is under Where you are now
-  assert.strictEqual(c('shortfall').text, 'No shortfall quote this year, because no new FNA was done.');
-  assert.ok(/\(statement from 2025\)$/.test(c('group').text) && c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
+  assert.strictEqual(c('policies').text, 'You have one policy with BrightRock right now. We\u2019ll show you what it covers.');
+  const sv = c('sv'); assert.strictEqual(sv.head, 'Servicing change'); assert.strictEqual(sv.text, 'One change to your BrightRock policy this review.', 'the spec\'s own example sentence'); assert.strictEqual(sv.opens, 'servicing');
+  assert.strictEqual(c('needs').text, 'Your last needs analysis is from 2025; none was done in 2027.', 'the spec\'s own example sentence'); assert.deepStrictEqual(c('needs').chip, { text: '2025', kind: 'old' }); assert.strictEqual(c('needs').head, 'Needs & shortfall');
+  assert.ok(c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
   assert.ok(!c('reduced') && !c('comparative') && !c('goals'), 'a quote or report nobody has is left off');
-  assert.strictEqual(st.left, 'Not part of this review: Reduced quote, New business quote, Goal analysis, Retirement planning, Will and Short-term insurance.', 'what has nothing to say (no quote, no report, no answer in the Fact Find) is named in one small line, never "not discussed"');
-  st.sections.forEach(x => x.cards.forEach(k => assert.ok(k.text && k.text !== W.notDiscussed && !/not discussed/i.test(k.text), k.id + ': ' + k.text)));
+  st.sections.forEach(x => x.cards.forEach(k => { assert.ok(k.text && k.text !== W.notDiscussed && !/not discussed/i.test(k.text), k.id + ': ' + k.text); assert.ok(!/R\s?\d/.test(k.text), 'no figure on a card: ' + k.text); }));
 });
 test('one provider, one spelling: NinetyOne and Ninety One are one provider; the spelling with the space is shown', () => {
   const s = storyState(), inv = pres.story(s).sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === 'investments')[0];
   assert.ok(/Ninety One/.test(inv.text) && !/NinetyOne/.test(inv.text), inv.text); assert.strictEqual((inv.text.match(/Ninety/g) || []).length, 1, 'named once: ' + inv.text);
   assert.deepStrictEqual(pres.cover(s).filter(c => c.id === 'investments').map(c => /NinetyOne/.test(c.text)), [false]);
 });
-test('a quote of this year says NEW with the year; an area that has nothing at all is left off and named in one small line; with no servicing quote the section is "what we quoted"', () => {
+test('Studio 3.0 (spec 15): an FNA of this review is a card of its own under This review and the needs card says it was done this review; a client with nothing has only the pages of Where you are now, saying so', () => {
   const s = storyState(); s.blocks.fna.quotes[0].date = '04/01/2027';
   let st = pres.story(s), cards = st.sections.reduce((a, x) => a.concat(x.cards), []);
-  assert.strictEqual(cards.filter(x => x.id === 'fna')[0].chip.text, 'NEW · 2027'); assert.ok(!/No 2027 FNA on file/.test(cards.filter(x => x.id === 'fna')[0].text)); assert.ok(!cards.some(x => x.id === 'shortfall' && /No shortfall quote this year/.test(x.text)) || cards.filter(x => x.id === 'shortfall').length === 0 || true);
-  s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); assert.strictEqual(st.sections.filter(x => x.id === 'review')[0].title, 'This review: what we quoted');
-  const bare = store.blank(); bare.header.overviewDate = '05/01/2027'; st = pres.story(bare); assert.deepStrictEqual(st.sections, [], 'a client with nothing in the file has no cards');
-  assert.ok(/^Not part of this review: /.test(st.left) && /Current personal risk policies/.test(st.left));
+  assert.ok(cards.some(x => x.id === 'fna' && st.sections.filter(y => y.id === 'review')[0].cards.indexOf(x) >= 0), 'the FNA of this review is under This review');
+  assert.ok(/^Your needs analysis was done this review\./.test(cards.filter(x => x.id === 'needs')[0].text) && !/No 2027 FNA on file/.test(cards.filter(x => x.id === 'needs')[0].text));
+  s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); assert.strictEqual(st.sections.filter(x => x.id === 'review')[0].title, 'This review');
+  const bare = store.blank(); bare.header.overviewDate = '05/01/2027'; st = pres.story(bare);
+  assert.deepStrictEqual(st.sections.map(x => x.id), ['now'], 'Where you are now is always there (spec 15), nothing else');
+  assert.ok(st.sections[0].cards.every(k => /^No |don\u2019t have/.test(k.text)), 'each card says there is nothing');
+  assert.strictEqual(st.left, 'Nothing was quoted in this review.');
 });
 test('the page draws the sections, a year chip on a card and the small line; the old eleven cards stay as the one source of the sentences', () => {
   const pr = app('js/ov-present.js'), c = app('js/ov-pres.js'), css = app('css/present.css');

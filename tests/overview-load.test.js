@@ -21,7 +21,7 @@ const FFJ = () => JSON.stringify({ app: 'wr-fact-find', schema: '5.4', f: { fnam
     risk: [{ d: { prov: 'Liberty', spend: 'R 500.00', broker: 'Other broker' } }, { d: { prov: 'Liberty', spend: 'R 700.00', broker: 'Other broker' } }] } });
 const filled = () => { const s = store.blank(); store.fillFromFactFind(s, FFJ(), 'ff.json'); return s; };
 const read = (s, lines, extra) => docs.applyQuote(s, 'fna', Object.assign({ insurer: 'BrightRock', number: '100000001', aci: 7.5, aciText: '7.5% + defined age rater', premium: 2900, lines }, extra || {}), 'fna.pdf').quote;
-const HOUSE = { type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 };
+const HOUSE = { type: 'household', life: { lump: 800000, monthly: 5000 }, lsd: { lump: 900000, monthly: 5000 }, abi: 5 };          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
 
 test('reading a quote: an ABI on EVERY line (the line\'s own, the quote\'s one, or "Not found" when the quote prints none)', () => {
   const q = read(filled(), [HOUSE, { type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1 } }, { type: 'death', life: { lump: 2 } }], { abi: 3 });
@@ -122,9 +122,9 @@ test('the page: one load button, a More menu, Settings, no Documents panel, no b
   assert.ok(/function toastLink\(/.test(ui) && /Add the key in Settings/.test(ui), 'reading with no key says so, with a link to Settings');
   assert.ok(!/b\.n \+ ' ' \+ esc\(b\.title\)|b\.n \+ '\. ' \+ b\.title/.test(ui), 'no block numbers on the screen'); assert.ok(!/\(block \d+\)|in block \d/.test(ui.replace(/\/\*[\s\S]*?\*\//g, '')), 'nor in the notes');
   assert.ok(/class="prog/.test(ui) && /Downloaded and populated/.test(ui) && /data-prog=/.test(ui), 'the bar under a block\'s name');
-  assert.ok(/&lsaquo; Back: /.test(ui) && /Next: ' \+ esc\(pageName\(next\)\)/.test(ui) && /\(last\.dots \|\| \{\}\)\[id\] !== 'na'/.test(ui), 'Back and Next name the pages and skip one that does not apply');
+  assert.ok(/&lsaquo; Back: /.test(ui) && /Next: ' \+ esc\(pageName\(next\)\)/.test(ui) && /pageDot\(id\)\.dot !== 'na'/.test(ui), 'Back and Next name the pages and skip one that does not apply (Studio 3.0 spec 2: a dashed entry)');
   assert.ok(!/data-upq=|Upload from another folder|type in by hand<\/button> <button/.test(ui.replace(/\/\*[\s\S]*?\*\//g, '')), 'one upload button per block');
-  assert.ok(/>type in by hand<\/button>/.test(ui) && (ui.match(/class="lnk small" data-add[qp]/g) || []).length === 1, 'round 2.0: only the proposed investments keep a small "type in by hand" link (a quote is added whole, from its document); every other block has a "+ Add ..." button');
+  assert.ok(!/>type in by hand<\/button>/.test(ui) && !/class="lnk small" data-add[qp]/.test(ui), 'Studio 3.0 (spec 3): every page ends with its "+ Add ..." button only (a quote or a proposal is added whole, from its document): no "type in by hand" link is left');
   assert.ok(/loadFromClientFolder/.test(ui) && /\$\('#docIn'\)\.click\(\)/.test(ui), 'Load falls back to the normal file window by itself');
 });
 

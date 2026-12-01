@@ -23,11 +23,11 @@ test('where the client is now always has a page, and an empty overview still ope
   const s = store.blank();
   NOW.forEach(id => assert.ok(calc.pageShown(s, id), id + ' prints'));
   QUOTE_PAGES.forEach(id => assert.ok(!calc.pageShown(s, id), id + ' has no quote, so no page'));
-  NOW.forEach(id => assert.ok(pres.blockOn(s, id), id + ' opens in the Presentation'));
+  ['policies', 'group', 'investments', 'retire', 'needs', 'other'].forEach(id => assert.ok(pres.blockOn(s, id), id + ' opens in the Presentation (Studio 3.0 spec 2: the shortfall block is drawn on Needs & shortfall)'));
   QUOTE_PAGES.forEach(id => assert.ok(!pres.blockOn(s, id), id + ' does not open without a quote'));
-  assert.deepStrictEqual(pres.shownOrder(s), ['map', 'policies', 'group', 'investments', 'shortfall', 'other'], 'round 2.9: Also in place comes last');
-  ['policies', 'group', 'investments', 'other', 'shortfall'].forEach(t => assert.ok(pres.tabOn(s, t), t + ' tab is on'));
-  ['servicing', 'fna', 'reduced', 'proposed', 'goals'].forEach(t => assert.ok(!pres.tabOn(s, t), t + ' tab is greyed'));
+  assert.deepStrictEqual(pres.shownOrder(s), ['map', 'policies', 'group', 'investments', 'retire', 'needs', 'other'], 'Studio 3.0 (spec 2): the menu\'s order; Also in place comes last');
+  ['policies', 'group', 'investments', 'retirement', 'needs', 'other'].forEach(t => assert.ok(pres.tabOn(s, t), t + ' tab is on'));
+  ['servicing', 'newq', 'invgoals'].forEach(t => assert.ok(!pres.tabOn(s, t), t + ' tab is left off'));
 });
 
 test('a quote brings its page; the Fact Find asking for one does not; a removed quote takes its page away again', () => {
@@ -49,15 +49,13 @@ test('proposed investments and goal reports keep the earlier rule: only when the
   assert.ok(/id === 'proposed'\) return active/.test(src) && /id === 'goals'\) return active/.test(src), 'both are still decided by their own items');
 });
 
-test('every empty page of Where you are now says so in ONE line, on the page and in the Presentation', () => {
+test('every empty page of Where you are now says so in ONE line (Studio 3.0 spec 7: its own words), on the page and in the Presentation', () => {
   const pdf = app('js/ov-pdf.js'), pv = app('js/ov-present.js');
-  ['There are no current policies in place.', 'There are no current investments in place.'].forEach(t => {
+  ['No personal risk policies in place.', 'No personal investments in place.', 'No group benefits in place.', 'No retirement funds in place.', 'No FNA on file.'].forEach(t => {          // Studio 3.0 (spec 7): the words of each empty page
     assert.ok(pv.includes(t), 'the Presentation says: ' + t);
     assert.ok(pdf.includes(t), 'the PDF says: ' + t);
   });
-  assert.ok(pdf.includes('No medical aid, gap cover, will, legacy plan or short-term insurance is recorded.'), 'the PDF says so for the Medical aid, will & short-term page (the Presentation\'s page has a card for each cover that says it was not discussed)');
-  assert.ok(pdf.includes('There are no group benefits in place.') && pdf.includes('There are no personal investments in place.'), 'group: one line each');
-  assert.ok(pdf.includes('There is no FNA quote yet, so the shortfall cannot be worked out.') && pv.includes('There is no FNA quote yet, so the shortfall cannot be worked out.'), 'shortfall');
+  ['No medical aid.', 'No gap cover.', 'No will recorded.', 'No short-term insurance recorded.'].forEach(t => assert.ok(pdf.includes(t), 'Studio 3.0 (spec 7.5): one row each; the "None" rows say so: ' + t));
 });
 
 /* ---------- 2. the BrightRock naming guide ---------- */

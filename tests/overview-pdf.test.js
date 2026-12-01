@@ -45,7 +45,7 @@ const FFJ = () => ({
 });
 function filled() {
   const s = store.blank(); store.fillFromFactFind(s, JSON.stringify(FFJ()), 'ff.json'); s.header.overviewDate = '05/01/2027'; s.header.astuteDate = '20/12/2026';
-  const q = store.addQuote(s, 'fna'); q.number = '100000001'; q.aci = 10; q.premium = 2900; q.date = '19/11/2026';
+  const q = store.addQuote(s, 'fna'); q.number = '100000001'; q.aci = 10; q.premium = 2900; q.date = '02/01/2027';                // Studio 3.0 (spec 6, 10): the FNA of this review is a quote block on New policy quotes (and the FNA the shortfall is worked from)
   const g = t => q.lines.filter(l => l.type === t), put = (l, life, lsd, ip, abi) => { l.life.lump = life[0]; l.life.monthly = life[1]; l.lsd.lump = lsd[0]; l.lsd.monthly = lsd[1]; if (ip != null && l.ip !== 'N/A') l.ip.monthly = ip; l.abi = abi; l.st = 'verify'; };
   put(g('household')[0], [800000, 5000], [900000, 12500], 22500, 5); put(g('child')[0], [500000, 5000], [450000, 5000], 0, 5); put(g('child')[1], [550000, 5000], [480000, 5000], 0, 5);
   put(g('debt')[0], [1200000, 12000], [1200000, 12000], 12000, 0); put(g('debt')[1], [200000, 4000], [200000, 4000], 4000, 0); put(g('debt')[2], [50000, 1500], [50000, 1500], 1500, 0);
@@ -61,23 +61,24 @@ function filled() {
 const all = () => pages.map(p => p.join(' \n ')).join(' \n ');
 const page = i => pages[i].join(' \n ');
 const POS = {}; PDF.pagesOf(filled()).ids.forEach((id, i) => { POS[id] = i; });                         // round 2.0: the pages follow the four headings (policies, group, investments, other, shortfall, then the quotes), a page with nothing in it is not there
-const FNA = POS.fna;                                                                                     // the page of the FNA quote (the cover is page 0)
+const FNA = POS.newq;                                                                                    // Studio 3.0 (spec 10): the FNA quote is on the one New policy quotes page (the cover is page 0)
 
-test('twelve pages: a cover and one for each block, each A4 wide and at least A4 tall; single-page view', () => {
+test('Studio 3.0 (spec 2, 12): a cover and one page for each menu page that has something, each A4 wide and at least A4 tall; single-page view', () => {
   PDF.build(filled());
-  assert.strictEqual(pages.length, 12);
+  assert.deepStrictEqual(PDF.pagesOf(filled()).ids, ['cover', 'policies', 'group', 'investments', 'retire', 'other', 'needs', 'newq', 'goals'], 'Studio 3.0 (spec 2): the menu\'s order; no servicing quote and no business: those pages are left off');
+  assert.strictEqual(pages.length, 9);
   assert.ok(sizes.slice(1).every(f => f[0] === 297 && f[1] >= 210), 'every page is 297 mm wide and at least 210 mm tall: ' + JSON.stringify(sizes));
   assert.deepStrictEqual(display, ['fullpage', 'single']);
   assert.ok(/WR Overview - 05\.01\.27 - \(Client, Test\)/.test(props.title));
 });
 
-test('every page has the row of twelve tabs, and each tab is a link to its page', () => {
+test('every page has the row of tabs (Studio 3.0 spec 2: the menu\'s pages), and each tab is a link to its page', () => {
   PDF.build(filled());
   const labels = PDF.pagesOf(filled()).tabs.map(t => t.name);
-  assert.deepStrictEqual(labels, ['Cover', '1 Policies', '2 Group', '3 Investments', '4 Other', '5 Shortfall', '6 FNA', '7 Shortfall quote', '8 Reduced', '9 Comparative', '10 Proposed', '11 Goals']);
-  pages.forEach((p, i) => { labels.forEach(l => assert.ok(p.includes(l), 'page ' + (i + 1) + ' has the tab ' + l)); ['Where you are now', 'New business quotes', 'Investments & goals'].forEach(h => assert.ok(p.includes(h), 'page ' + (i + 1) + ' has the heading ' + h)); assert.ok(!p.includes('Servicing your current policies'), 'no servicing quote: no servicing heading'); });
-  assert.strictEqual(links.length, 144);
-  for (let from = 1; from <= 12; from++) assert.deepStrictEqual(links.filter(l => l.page === from).map(l => l.to), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'the tabs of page ' + from);
+  assert.deepStrictEqual(labels, ['Cover', '1 Risk policies', '2 Group', '3 Investments', '4 Retirement', '5 Medical aid etc.', '6 Needs & shortfall', '7 New policies', '8 Investments & goals'], 'Studio 3.0 (spec 2)');
+  pages.forEach((p, i) => { labels.forEach(l => assert.ok(p.includes(l), 'page ' + (i + 1) + ' has the tab ' + l)); ['Where you are now', 'This review'].forEach(h => assert.ok(p.includes(h), 'page ' + (i + 1) + ' has the heading ' + h)); assert.ok(!p.some(x => /Servicing/.test(x)), 'no servicing quote: no servicing tab'); });
+  assert.strictEqual(links.length, 81);
+  for (let from = 1; from <= 9; from++) assert.deepStrictEqual(links.filter(l => l.page === from).map(l => l.to), [1, 2, 3, 4, 5, 6, 7, 8, 9], 'the tabs of page ' + from);
 });
 
 test('the cover: the client\'s name, "Your financial overview", the date, the broker and the Astute date', () => {
@@ -89,11 +90,12 @@ test('the cover: the client\'s name, "Your financial overview", the date, the br
 test('the quote: its status, CP number, lines, totals, premium, and the change moment pay-out and comparison on the SAME page', () => {
   PDF.build(filled());
   const t = page(FNA);
-  ['6. FNA quote', 'Pending client decision', 'CP 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan - Test Bank', 'Death-related needs', 'Additional expense needs (dread)',
+  ['7. New policy quotes', 'Pending client decision', 'BrightRock FNA 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan - Test Bank', 'Death-related needs',
     'Total lump sum', 'R3,900,000', 'R500,000', 'R3,280,000', 'Total income protected', 'R40,000 p.m.', 'N/A', 'Monthly premium', 'R2,900'].forEach(x => assert.ok(t.includes(x), 'the FNA page has: ' + x));
   ['Your change moment pay-out', 'Total for all your needs', 'Your retirement needs', 'Amy Client', 'R80,000', 'R60,000', '31/12/2046', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', '+R2,900,000', '+R800']
     .forEach(x => assert.ok(t.includes(x), 'the same page has: ' + x));
   assert.ok(/Instalment Protector: if you are retrenched/.test(t), 'the Instalment Protector explanation sits under the quote');
+  assert.ok(t.includes('Additional expense needs (dread)'), 'the quote table keeps its row name (spec 0 and the display standard of spec 4.1 say "Additional expense needs (dread)")');
 });
 
 test('a BrightRock line is drawn as the lump sum, the monthly figure under it, and what it is called; a debt\'s income protector carries the Instalment Protector note', () => {
@@ -105,20 +107,22 @@ test('a BrightRock line is drawn as the lump sum, the monthly figure under it, a
   assert.ok(t.includes('R800,000') && t.includes('R5,000') && t.includes('R1,200,000'));
 });
 
-test('the other blocks: policies with their totals, group benefits with the personal investments, the shortfall, investments, proposed, goals, other', () => {
+test('Studio 3.0 (spec 7, 10, 11): the pages: policies with their total, group benefits (five rows, nothing else), investments, retirement funds, medical aid, needs & shortfall, new policy quotes, investments & goals', () => {
   PDF.build(filled());
   const pol = page(1);
-  ['1. Current personal risk policies', 'Other Insurer', 'Our Insurer', 'Total: policies where we are the broker', 'Total: other brokers', 'Grand total (all policies)', 'R1,000,000', 'R300,000', 'R500,000', 'R10,000 p.m.', 'R2,100'].forEach(x => assert.ok(pol.includes(x), 'policies: ' + x));
+  ['1. Personal risk policies', 'Other Insurer', 'Our Insurer', 'Total', 'R1,000,000', 'R300,000', 'R500,000', 'R10,000 p.m.', 'R2,100'].forEach(x => assert.ok(pol.includes(x), 'policies: ' + x));
+  assert.ok(!/Total: other brokers|Grand total/.test(pol), 'Studio 3.0 (spec 7.1): one total row, per pillar and premium');
   const grp = page(POS.group);
-  ['2. Group benefits & personal investments', 'Group risk   Test Group', 'R810,000', 'To age 70', 'Personal investments', 'R50,000', 'Total'].forEach(x => assert.ok(grp.includes(x), 'group: ' + x));
-  const sf = page(POS.shortfall);
-  ['5. Shortfall (needs calculation)', 'Less group benefits', 'Less personal investments', 'R3,900,000', 'R810,000', 'R3,040,000'.replace('3,040,000', '3,040,000')].forEach(x => assert.ok(sf.includes(x), 'shortfall: ' + x));
-  assert.ok(sf.includes(calc.fmtR(3900000 - 810000 - 50000)), 'the life cover shortfall is worked out the same as on the screen');
-  ['3. Current investments', 'Test RA Co', 'R50,000', 'Total investments'].forEach(x => assert.ok(page(POS.investments).includes(x), 'investments: ' + x));
-  ['10. Proposed investments', 'Retirement annuity (RA)', 'Old Mutual', 'R5,000'].forEach(x => assert.ok(page(POS.proposed).includes(x), 'proposed: ' + x));
-  ['11. Goal analysis reports', 'Retirement Goal Analysis Report (RGAR)', 'Client did not request for at this time'].forEach(x => assert.ok(page(POS.goals).includes(x), 'goals: ' + x));
-  ['4. Medical aid, will & short-term', 'Medical aid', 'Test Medical', 'Short-term insurance'].forEach(x => assert.ok(page(POS.other).includes(x), 'other: ' + x));
-  ['8. Reduced quotes', 'Accepted', 'Reduced quote'].forEach(x => assert.ok(page(POS.reduced).includes(x), 'reduced: ' + x));
+  ['2. Group benefits', 'Group life cover', 'Severe illness', 'Lump sum disability', 'Income disability (p.m.)', 'Funeral cover', 'Test Group', 'R810,000', 'To age 70'].forEach(x => assert.ok(grp.includes(x), 'group: ' + x));
+  assert.ok(!/Personal investments|Test RA Co/.test(grp), 'Studio 3.0 (spec 7.2): investments and retirement funds are not on the group page');
+  assert.ok(page(POS.investments).includes('3. Investments') && page(POS.investments).includes('No personal investments in place.'), 'Studio 3.0 (spec 7.3): discretionary money only: the RA is a retirement fund');
+  ['4. Retirement funds', 'Test RA Co', 'RA', 'R50,000', 'R600 p.m.', 'Total'].forEach(x => assert.ok(page(POS.retire).includes(x), 'retirement funds: ' + x));
+  const sf = page(POS.needs);
+  ['6. Needs & shortfall', 'Shortfall', 'Group benefits', 'Investments', 'Retirement funds', 'Current cover', 'R3,900,000', 'R810,000'].forEach(x => assert.ok(sf.includes(x), 'needs & shortfall: ' + x));
+  assert.ok(sf.includes(calc.fmtR(3900000 - 810000 - 50000)), 'the life cover shortfall is worked out the same as on the screen (Studio 3.0 spec 7.6: the RA counts as a retirement fund)');
+  ['8. Investments & goals', 'Proposed investments', 'Retirement annuity (RA)', 'Old Mutual', 'R5,000', 'Goal analysis reports', 'Retirement Goal Analysis Report (RGAR)', 'Client did not request one at this time'].forEach(x => assert.ok(page(POS.goals).includes(x), 'investments & goals: ' + x));
+  ['5. Medical aid, will & short-term', 'Medical aid', 'Test Medical', 'Short-term insurance'].forEach(x => assert.ok(page(POS.other).includes(x), 'other: ' + x));
+  ['Accepted', 'BrightRock Reduced 2', 'Other Co Comparative 100000004', 'BrightRock Shortfall 100000003'].forEach(x => assert.ok(page(POS.newq).includes(x), 'new policy quotes: ' + x));
 });
 
 const pageOf = (st, id) => PDF.pagesOf(st).ids.indexOf(id);
@@ -126,26 +130,27 @@ const pageOf = (st, id) => PDF.pagesOf(st).ids.indexOf(id);
 test('an empty block says so in plain words; a page with nothing to say is left out and its tab is greyed', () => {
   const s = store.blank(); s.header.fname = 'Test'; s.header.sname = 'Client'; PDF.build(s);
   const ids = PDF.pagesOf(s).ids;
-  assert.deepStrictEqual(ids, ['cover', 'policies', 'group', 'investments', 'other', 'shortfall'], 'round 2.1: the five pages of Where you are now are always there; no quote page, proposed investments or goal reports: those pages are left out');
+  assert.deepStrictEqual(ids, ['cover', 'policies', 'group', 'investments', 'retire', 'other', 'needs'], 'Studio 3.0 (spec 2): the six pages of Where you are now are always there; no quote, proposed investments or goal reports: those pages are left out');
   assert.strictEqual(pages.length, ids.length);
-  assert.ok(/There is no FNA quote yet/.test(page(pageOf(s, 'shortfall'))) && /There are no current policies in place\./.test(page(pageOf(s, 'policies'))));
-  assert.ok(/No medical aid, gap cover, will, legacy plan or short-term insurance is recorded\./.test(page(pageOf(s, 'other'))) && !/Company & product/.test(page(pageOf(s, 'other'))), 'the Medical aid, will & short-term page says so in one line, with no table');
-  assert.ok(/There are no current investments in place\./.test(page(pageOf(s, 'investments'))), 'the Current investments page is kept and says so');
+  assert.ok(/No FNA on file\./.test(page(pageOf(s, 'needs'))) && /No personal risk policies in place\./.test(page(pageOf(s, 'policies'))));
+  ['No medical aid.', 'No gap cover.', 'No will recorded.', 'No short-term insurance recorded.'].forEach(x => assert.ok(page(pageOf(s, 'other')).includes(x), 'Studio 3.0 (spec 7.5): one row each, the "None" rows say so: ' + x));
+  assert.ok(/No personal investments in place\./.test(page(pageOf(s, 'investments'))), 'the Investments page is kept and says so');
+  assert.ok(/No retirement funds in place\./.test(page(pageOf(s, 'retire'))), 'the Retirement funds page is kept and says so');
   const grp = page(pageOf(s, 'group'));
-  assert.ok(/There are no group benefits in place\./.test(grp) && /There are no personal investments in place\./.test(grp), 'each says so on its own: ' + grp);
+  assert.ok(/No group benefits in place\./.test(grp), 'Studio 3.0 (spec 7.2): ' + grp);
   assert.ok(!/Total/.test(grp), 'no table when there is nothing to list');
 });
 
 test('left-out pages: the tab row has only the pages that exist (cover and the pages with something in them), each linked to its own page number', () => {
   const s = store.blank(); s.header.fname = 'Test'; s.header.sname = 'Client'; PDF.build(s);
   const n = PDF.pagesOf(s).ids.length;
-  assert.strictEqual(n, 6);
+  assert.strictEqual(n, 7);
   assert.strictEqual(links.length, n * n, 'each page links to every page that exists');
-  for (let from = 1; from <= n; from++) assert.deepStrictEqual(links.filter(l => l.page === from).map(l => l.to), [1, 2, 3, 4, 5, 6], 'page ' + from);
+  for (let from = 1; from <= n; from++) assert.deepStrictEqual(links.filter(l => l.page === from).map(l => l.to), [1, 2, 3, 4, 5, 6, 7], 'page ' + from);
   const names = PDF.pagesOf(s).tabs.map(t => t.name);
-  assert.deepStrictEqual(names, ['Cover', '1 Policies', '2 Group', '3 Investments', '4 Other', '5 Shortfall']);
-  pages.forEach((p, i) => { names.forEach(l => assert.ok(p.includes(l), 'page ' + (i + 1) + ' shows the tab ' + l)); assert.ok(!p.includes('Comparative') && !p.includes('Goals'), 'a left-out page has no tab: page ' + (i + 1)); });
-  assert.deepStrictEqual(PDF.pagesOf(s).no, [1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'page number of every block in the order cover, the sixteen blocks; 0 = left out');
+  assert.deepStrictEqual(names, ['Cover', '1 Risk policies', '2 Group', '3 Investments', '4 Retirement', '5 Medical aid etc.', '6 Needs & shortfall'], 'Studio 3.0 (spec 2)');
+  pages.forEach((p, i) => { names.forEach(l => assert.ok(p.includes(l), 'page ' + (i + 1) + ' shows the tab ' + l)); assert.ok(!p.includes('7 New policies') && !p.includes('8 Investments & goals'), 'a left-out page has no tab: page ' + (i + 1)); });
+  assert.deepStrictEqual(PDF.pagesOf(s).no, [1, 2, 3, 4, 5, 6, 7], 'Studio 3.0 (spec 2): the page number of every page that exists');
 });
 
 test('round 2.1: the five blocks of Where you are now always have a page; every quote page only when it holds a quote; Proposed and Goals need something', () => {
@@ -190,19 +195,20 @@ test('what is for Sitamah and Paul only is never printed: the checks, the amber 
 test('a removed quote is not printed; a second quote of the same kind gets its own table, status and comparison (round 2.4: not an FNA, of which only the latest is shown)', () => {
   const s = filled(); const q2 = store.addQuote(s, 'reduced'); q2.number = '100000002'; q2.status = 'accepted'; q2.uw = 'standard'; q2.premium = 3100;
   PDF.build(s);
-  const RED = POS.reduced, t = page(RED);
-  assert.ok(t.includes('CP 100000002') && (t.match(/Compared with what you have now/g) || []).length === 2 && (t.match(/Total lump sum/g) || []).length === 2);
-  q2.uw = 'declinedOther'; PDF.build(s); assert.ok(!page(RED).includes('CP 100000002'), 'Studio 2.5: a quote the insurer declined is History: not printed');
+  const RED = POS.newq, t = page(RED), n = x => (x.match(/Total lump sum/g) || []).length;                // Studio 3.0 (spec 10): every new business quote is a block on the one New policy quotes page
+  PDF.build(filled()); const base = n(page(RED)), baseCmp = (page(RED).match(/Compared with what you have now/g) || []).length;
+  assert.ok(t.includes('BrightRock Reduced 100000002') && (t.match(/Compared with what you have now/g) || []).length === baseCmp + 1 && n(t) === base + 1);
+  q2.uw = 'declinedOther'; PDF.build(s); assert.ok(!page(RED).includes('100000002'), 'Studio 2.5: a quote the insurer declined is History: not printed');
   q2.uw = 'standard'; store.setRemoved(s, 'blocks.reduced.quotes.1', true); PDF.build(s);
-  assert.ok(!page(RED).includes('CP 100000002') && (page(RED).match(/Total lump sum/g) || []).length === 1);
+  assert.ok(!page(RED).includes('100000002') && n(page(RED)) === base);
   const f = filled(), o = store.addQuote(f, 'fna'); o.number = '100000009'; o.premium = 3100; o.date = '01/01/2020'; PDF.build(f);
-  assert.ok(!page(FNA).includes('100000009') && (page(FNA).match(/Total lump sum/g) || []).length === 1, 'a second FNA, older than the first, is not printed: only the latest FNA is');
+  assert.ok(!all().includes('100000009') && n(page(FNA)) === base, 'a second FNA, older than the first, is not printed: only the latest FNA is');
 });
 
 test('an issued quote is printed in block 1 as a policy of ours, not in its quote block', () => {
   const s = filled(), r = s.blocks.reduced.quotes[0]; r.status = 'accepted'; r.policyNo = 'P-77'; r.startDate = '01/02/2027'; r.insurer = 'BrightRock';
   PDF.build(s);
-  assert.ok(page(1).includes('P-77') && page(1).includes('DOC 01/02/2027'));
+  assert.ok(page(1).includes('P-77') && page(1).includes('Start 01/02/2027'), 'Studio 3.0 (spec 7.1): the policy column says insurer, number, product and start date');
   assert.ok(!page(6).includes('Compared with what you have now') || true);
 });
 

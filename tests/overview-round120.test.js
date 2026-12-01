@@ -240,7 +240,7 @@ test('the Overview card follows the client’s decisions (FNA and reduced): the 
 test('the screen, the PDF and the Presentation use the one set of functions: references in the totals row only, the counter offer head, the Counter offers page', () => {
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
   assert.ok(/data-addcounter/.test(ui) && /data-confirmterms/.test(ui) && /calc\.canCounter\(state, q\)/.test(ui) && !/refsAt|lineRefs/.test(ui) && /calc\.refsTotal\(q, pid\)/.test(ui), 'the screen');
-  assert.ok(/var COUNTERS = 'counters'/.test(ui) && /function countersHTML\(\)/.test(ui) && /data-gocounter/.test(ui), 'the Counter offers page');
+  assert.ok(!/var COUNTERS = 'counters'/.test(ui) && !/function countersHTML\(\)/.test(ui), 'Studio 3.0 (spec 2): no Counter offers page in the menu: each counter offer is shown under its quote');
   assert.ok(!/refsAt|refsOf/.test(pdf) && /calc\.refsTotal\(q, p\)/.test(pdf) && /function counterHead\(/.test(pdf) && /calc\.counterPremium\(state, q\)/.test(pdf), 'the PDF');
   assert.ok(!/refsAt|cellRefs/.test(pr) && /calc\.refsTotal\(c, pid\)/.test(pr) && /function counterView\(/.test(pr) && /calc\.counterPremium\(state\(\), q\)/.test(pr), 'the Presentation');
   assert.ok(!/ calc\.statusText\(q\)/.test(ui), 'every badge on the screen asks statusText with the state');
@@ -353,7 +353,7 @@ test('review findings: the replacement note names a number even when the live co
   docs.applyCounterLetter(s, q, Object.assign({}, LETTER, { revisedNumber: null }), 'letter.pdf');
   assert.strictEqual(calc.policyNote(s, calc.policies(s).filter(e => e.item === bud)[0]).text, 'Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500600');
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/\(q\.counterOf && !calc\.activeLines\(q\)\.length \? '' : '<h4>Compared with what you have now/.test(ui) && /if \(!\(q\.counterOf && !calc\.activeLines\(q\)\.length\)\) y = compareTable/.test(pdf) && /q\.counterOf && !calc\.activeLines\(q\)\.length \? \[\] : \[\['cmpr'/.test(pr));
+  assert.ok(/\(q\.counterOf && !calc\.activeLines\(q\)\.length \? '' : '<div class="under"><h4>Compared with what you have now/.test(ui) && /if \(!\(q\.counterOf && !calc\.activeLines\(q\)\.length\)\) y = compareTable/.test(pdf) && /q\.counterOf && !calc\.activeLines\(q\)\.length \? \[\] : \[\['cmpr'/.test(pr));
 });
 
 test('review findings: a hand-edited file cannot crash the page (a loop of counter offers, a benefit named "constructor", a term row that is not an object)', () => {
@@ -394,13 +394,13 @@ test('Paul 19:12: a counter offer of ANOTHER insurer\u2019s quote is shown the w
   const c = docs.applyQuote(s, 'comparative', { insurer: 'Liberty', number: 'LQ-78', premium: 4400, lines: [l] }, 'Liberty counter.pdf', { counterOf: q.id }).quote;
   assert.strictEqual(c.kind, 'comparative'); assert.strictEqual(c.insurer, 'Liberty'); assert.strictEqual(calc.parentOf(s, c), q); assert.deepStrictEqual(calc.activeLines(c).map(x => [x.type, x.label, x.term]), [['other', 'Cover', 'Whole of life']]);
   assert.deepStrictEqual(calc.totals(c), calc.totals(q)); assert.strictEqual(calc.counterPremium(s, c).diff, 400); assert.strictEqual(s.blocks.comparative.quotes.length, 2, 'in the same block');
-  const ui = app('js/ov-ui.js'); assert.ok(/q\.kind === 'comparative' \? '<p class="blue">This is what the other insurer/.test(ui) && !/q\.counterOf \? ''  *: *cmpHTML/.test(ui), 'the card is the same quote card for both');
+  const ui = app('js/ov-ui.js'); assert.ok(!/<p class="blue">This is what the other insurer/.test(ui) && !/q\.counterOf \? ''  *: *cmpHTML/.test(ui), 'Studio 3.0 (spec 3, 8): no blue box; the card is the same quote block for both');
 });
 
 test('Paul 19:12: nothing in the three views is a summary: the screen, the PDF and the Presentation draw a counter offer with the same functions as every other quote', () => {
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
   assert.ok(/linesTable\(p, q, false\)/.test(ui) && /cmpHTML\(q, p\)/.test(ui) && !/q\.counterOf \? ''\s*:\s*cmpHTML/.test(ui), 'the screen: the same lines table and pay-out');
   assert.ok(/y = linesTable\(doc, y, q, false/.test(pdf) && /y = cmpTable\(doc, y \+ 2, q\)/.test(pdf) && /y = uwBlock\(doc, y \+ 3, q\)/.test(pdf), 'the PDF: the same table, pay-out and terms for every quote');
-  assert.ok(/out \+= linesTable\(q, false/.test(pr) && /hasCmp \? \[\['cmp', 'Your change moment pay-out'\]\]/.test(pr), 'the Presentation: the same lines table and pay-out tab');
+  assert.ok(/\+ linesTable\(q, false, age0\)/.test(pr) && /hasCmp \? \[\['cmp', 'Your change moment pay-out'\]\]/.test(pr), 'the Presentation: the same lines table and pay-out tab');
   const i1 = pdf.indexOf("y = linesTable(doc, y, q, false"), i2 = pdf.indexOf('counterHead(doc, y + 2, state, q)'), i3 = pdf.indexOf('y = cmpTable(doc, y + 2, q)'); assert.ok(i1 > 0 && i1 < i2 && i2 < i3, 'the premium before and after sits under the table, before the pay-out');
 });
