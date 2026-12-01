@@ -153,7 +153,8 @@
     return u === 'standard' ? 'standard' : u === 'loadings' || u === 'exclusions' || u === 'both' ? 'terms' : 'accepted';
   }
   function decisionState(state, blockId) {
-    var ds = calc.mainQuotes(state, blockId).map(function (q) { return decisionOf(state, q); }), best = null;
+    var yr = calc.startYear(state), decided = calc.historyList(state).filter(function (x) { var d = schema.parseDMY(x.q.date); return x.block === blockId && /did not take it up|Declined|turned down/.test(x.why) && (!d || d.y >= yr); }).map(function (x) { return x.q; });   // Studio 2.5: a quote of THIS review the client or the insurer turned down is in History, but the card still tells that story
+    var ds = calc.mainQuotes(state, blockId).concat(decided).map(function (q) { return decisionOf(state, q); }), best = null;
     DECISION_RANK.forEach(function (k) { if (!best && ds.indexOf(k) >= 0) best = k; });
     return best;
   }

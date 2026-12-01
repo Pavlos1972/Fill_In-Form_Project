@@ -166,7 +166,8 @@ srv.listen(0, async () => {
   await p.evaluate(() => { OV.app.go('svIncrease'); OV.app.openAll(); }); await p.waitForTimeout(100);
   await p.selectOption('#main .qcard select[data-svtype]', 'svreduction'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => OV.app.state.blocks.svIncrease.quotes.length === 0 && OV.app.state.blocks.svReduction.quotes.some(q => q.number === '123456789' && q.kind === 'svreduction' && q.onPolicy.number === '900100200' && q.reason === 'A car loan added to the policy') && /Straight reduction/.test(document.querySelector('#main h2').textContent)), '4. the Type of servicing moves the quote to the other block with its policy and its reason, and the page follows it');
-  await p.selectOption('#main .qcard:has-text("CP 123456789") select[data-svtype]', 'svincrease'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !document.querySelector('#main .qcard select[data-svtype]') || ![...document.querySelectorAll('#main .qcard h3')].some(h => /123456789/.test(h.textContent))) && /Replaced by a newer straight reduction quote/.test(await p.evaluate(() => (document.querySelector('#navhist') || {}).textContent || '')), '4. Studio 2.5: in Straight reduction it is older than the reduction already on that policy, so it is History (a newer quote of the same kind on the same policy replaces it)');
+  await p.evaluate(() => { const S = OV.app.state, i = S.blocks.svReduction.quotes.findIndex(q => q.number === '123456789'); OV.store.setServicingType(S, 'blocks.svReduction.quotes.' + i, 'svincrease'); OV.app.redraw(); }); await p.waitForTimeout(300);
   ok(await p.evaluate(() => OV.app.state.blocks.svIncrease.quotes.length === 1 && OV.app.state.blocks.svReduction.quotes.length === 3), '4. and back again');
 
   /* ---- 5. the other blocks: no line buttons, + Add ... at the bottom, a schedule not in the Fact Find ---- */

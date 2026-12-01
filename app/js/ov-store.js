@@ -546,7 +546,7 @@
   /* The rows of the screen in its order (the items, then the quotes, of each block, each followed by its lines). A removed item or quote takes its lines with it. fn(row, blockId, path, owner): the owner is the item or quote that holds the row (the one to open). */
   function walkVisible(state, fn) {
     Object.keys(state.blocks).forEach(function (b) {
-      var blk = state.blocks[b], gone = blk.quotes && (b === 'fna' || b === 'svFna') ? calc.supersededQuotes(state, b) : [];                  // round 2.4: an older FNA that is not shown is not a row of the screen, so it is not counted and no click can be sent to it
+      var blk = state.blocks[b], gone = blk.quotes ? calc.supersededQuotes(state, b) : [];                  // round 2.4: an older FNA that is not shown is not a row of the screen, so it is not counted and no click can be sent to it
       [['items', blk.items], ['quotes', blk.quotes]].forEach(function (g) {
         (g[1] || []).forEach(function (o, i) {
           if (g[0] === 'quotes' && gone.indexOf(o) >= 0) return;

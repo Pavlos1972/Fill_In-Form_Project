@@ -379,3 +379,9 @@ ul.svchg li { margin: 3px 0; line-height: 1.45; }
 ul.svchg li.added { color: var(--ok, #1e7e34); }
 ul.svchg li.removed { color: #B3261E; }
 .ovt.pols > thead > tr > th:not(:first-child) { text-align: right; }
+
+/* Studio 2.5: a figure from before this review (rulebook section 3) */
+.ychip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #fde8cf; color: #8a4b0f; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.navhist { margin: 10px 0 4px; font-size: 13px; }
+.navhist summary { cursor: pointer; color: #5b6772; font-weight: 600; padding: 4px 8px; }
+.navhist button small { display: block; color: #8a949c; font-weight: 400; }

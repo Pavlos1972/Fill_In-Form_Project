@@ -294,7 +294,7 @@
     var rows = items.map(function (g) {
       var p2 = g.kind === 'risk' ? g.monthlyCost : (calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : g.contribTotal); if (calc.isNum(p2)) prem = calc.r2(prem + p2);
       var label = (schema.GROUP_KINDS[g.kind] || g.kind) + '   ' + (g.provider || '');
-      if (g.kind === 'risk') return [{ content: t(label + (g.statementDate ? '\nStatement ' + g.statementDate : (g.src && g.src.kind === 'astute' ? '\nAstute ' + (g.src.date || '') : '')) + (g.paidBy ? '  |  paid by ' + g.paidBy : '')), styles: { halign: 'left', fontStyle: 'bold' } }, cell(g, 'life'), cell(g, 'sev'), cell(g, 'lsd'), cell(g, 'ip'), right(g.ipWaiting || '-'), right(PC(g.aci)), right(PC(g.abi)), right(A(p2))];
+      if (g.kind === 'risk') return [{ content: t(label + (calc.olderYear(state, g.statementDate) ? '  [' + calc.olderYear(state, g.statementDate) + ']' : '') + (g.statementDate ? '\nStatement ' + g.statementDate : (g.src && g.src.kind === 'astute' ? '\nAstute ' + (g.src.date || '') : '')) + (g.paidBy ? '  |  paid by ' + g.paidBy : '')), styles: { halign: 'left', fontStyle: 'bold' } }, cell(g, 'life'), cell(g, 'sev'), cell(g, 'lsd'), cell(g, 'ip'), right(g.ipWaiting || '-'), right(PC(g.aci)), right(PC(g.abi)), right(A(p2))];
       return [{ content: t(label + '\n' + (calc.isNum(g.value) ? 'Fund value ' + A(g.value) + '  |  ' : '') + (calc.isNum(g.employer) || calc.isNum(g.employee) ? 'employer ' + A(g.employer || 0) + ', employee ' + A(g.employee || 0) : 'POI needed')), styles: { halign: 'left', fontStyle: 'bold' } }, right('-'), right('-'), right('-'), right('-'), right('N/A'), right(PC(g.aci)), right('N/A'), right(A(p2))];
     });
     prem = calc.r2(prem + pi.monthly);

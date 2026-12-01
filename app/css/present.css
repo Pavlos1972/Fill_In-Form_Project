@@ -272,3 +272,6 @@
 .pres .ipyours h3 { margin: 0 0 6px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--or-deep, #B36B00); }
 .pres .ipyours li { font-weight: 700; font-size: 17px; }
 .pres .ipfoot { margin: 12px 6px 0; font-size: 13px; }
+
+/* Studio 2.5 */
+.pres .ychip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #fde8cf; color: #8a4b0f; font-size: 12px; font-weight: 600; }

@@ -473,12 +473,18 @@
       (sv ? svTop(q, p) : issuedNotes(q)) +
       (q.kind === 'comparative' ? '<p class="blue">This is what the other insurer\'s quote prints, read from the document: often one whole-of-life amount for each benefit. The four benefit columns, the totals and the comparison follow it.</p>' : '') + (sv ? '<h4>The quote\'s own lines</h4>' : '') + linesTable(p, q, false) + breBox(q) + quoteStates(q, p) + '<div class="under">' + cmpHTML(q, p) + (q.counterOf && !calc.activeLines(q).length ? '' : '<h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div>') + (sv ? '<div data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') + '</div></article>';          // round 2.4: every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need
   }
+  /* Studio 2.5: a decision that sends a quote to History (not taken up, declined, the counter offer turned down) takes its card off the page at once, so the page says where it went and offers it back. */
+  function toHistory(path) {
+    var q = store.pathGet(state, path); if (!q) return;
+    var root = calc.parentOf(state, q) || q, r = calc.quoteRole(state, root); if (r.role !== 'history') return;
+    toastLinks(check.qTitle(root) + ' went to History (not shown): ' + r.why + '.', [{ text: 'Back to this review', fn: function () { root.status = 'pending'; root.uw = null; calc.counterOffers(state, root).forEach(function (c) { if (c.status === 'notaccepted') c.status = 'pending'; }); dirty = true; onDisk = false; touch(); redraw(); } }], 10000);
+  }
   function quotesBlock(b) {
     var list = (state.blocks[b.id].quotes || []), live = calc.shownQuotes(state, b.id), gone = list.filter(function (q) { return q.removed; }), hid = calc.hiddenQuotes(state, b.id);
     var note = b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? '<p class="blue">A shortfall quote is only needed when the client has group risk (see Group benefits & personal investments). There is none yet.</p>' : '';
     var cards = live.map(function (q) { var i = list.indexOf(q); return quoteCard(q, i, b.id); }).join('');
     var removed = gone.map(function (q) { var i = list.indexOf(q), path = 'blocks.' + b.id + '.quotes.' + i; return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join('');
-    var older = hid.length ? '<p class="foot hiddenfna">' + (hid.length === 1 ? 'An older ' : hid.length + ' older ') + esc(b.one) + (hid.length === 1 ? '' : 's') + ' ' + (hid.length === 1 ? 'is' : 'are') + ' kept in this file but not shown here, in the PDF or in the Presentation: only the latest is used (the latest is the newest by its date; an FNA with no date, or two on one date, count as latest when added last). ' + hid.map(function (q) { return esc(check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : ' \u00b7 no date')) + ' <button type="button" class="lnk" data-del="blocks.' + b.id + '.quotes.' + list.indexOf(q) + '">Remove it</button>'; }).join('; ') + '</p>' : '';
+    var older = hid.length ? '<p class="foot hiddenfna">' + (hid.length === 1 ? 'One ' + esc(b.one) + ' is' : hid.length + ' ' + esc(b.one) + 's are') + ' kept in this file but not shown here, in the PDF or in the Presentation (History, not shown): ' + hid.map(function (q) { return esc(check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : ' \u00b7 no date') + ': ' + calc.quoteRole(state, q).why) + ' <button type="button" class="lnk" data-del="blocks.' + b.id + '.quotes.' + list.indexOf(q) + '">Remove it</button>' + (q.status === 'notaccepted' || calc.declined(q) ? ' <button type="button" class="lnk" data-revive="blocks.' + b.id + '.quotes.' + list.indexOf(q) + '">Back to this review</button>' : ''); }).join('; ') + '</p>' : '';
     return note + (cards || '<p class="empty-list">' + (b.id === 'fna' && !calc.anyFna(state) ? 'No FNA on file.' : 'No ' + esc(b.one) + ' yet.') + '</p>') + older + removed + '<div class="blockacts"><button type="button" class="addrow big" data-upc="' + b.id + '" title="Opens the client\'s own folder (the quotes folder where there is one): pick the document and the page reads the whole quote. If the folder is not found, the normal file window opens.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button></div>';
   }
 
@@ -530,7 +536,7 @@
     var rows = items.map(function (g) {
       var prem = g.kind === 'risk' ? g.monthlyCost : (calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : g.contribTotal);
       if (calc.isNum(prem)) totalPrem = calc.r2(totalPrem + prem);
-      var label = '<b>' + esc(schema.GROUP_KINDS[g.kind] || g.kind) + '</b> ' + esc(g.provider || '') + (g.statementDate ? '<small class="d">Statement ' + esc(g.statementDate) + (g.paidBy ? ' · paid by ' + esc(g.paidBy) : '') + '</small>' : (g.paidBy ? '<small class="d">Paid by ' + esc(g.paidBy) + '</small>' : '')) + (g.src && g.src.kind === 'astute' ? '<small class="d">Astute ' + esc(g.src.date || '') + '</small>' : '');
+      var gy = calc.olderYear(state, g.statementDate), label = '<b>' + esc(schema.GROUP_KINDS[g.kind] || g.kind) + '</b> ' + esc(g.provider || '') + (gy ? ' <span class="ychip" title="From ' + gy + ', not this review: the latest statement on file">' + gy + '</span>' : '') + (g.statementDate ? '<small class="d">Statement ' + esc(g.statementDate) + (g.paidBy ? ' · paid by ' + esc(g.paidBy) : '') + '</small>' : (g.paidBy ? '<small class="d">Paid by ' + esc(g.paidBy) + '</small>' : '')) + (g.src && g.src.kind === 'astute' ? '<small class="d">Astute ' + esc(g.src.date || '') + '</small>' : '');
       if (g.kind === 'risk') return '<tr><td>' + label + '</td>' + pcell(g, 'life') + pcell(g, 'sev') + pcell(g, 'lsd') + pcell(g, 'ip') + '<td class="c">' + esc(g.ipWaiting || '') + '</td><td class="c">' + pctShow(g.aci) + '</td><td class="c">' + pctShow(g.abi) + '</td><td class="c">' + (calc.isNum(prem) ? '<span class="a">' + R(prem) + '</span>' : amt(null)) + '</td></tr>';
       return '<tr><td>' + label + '<small class="d">' + (calc.isNum(g.value) ? 'Fund value ' + R(g.value) + ' · ' : '') + (calc.isNum(g.employer) || calc.isNum(g.employee) ? 'employer ' + R(g.employer || 0) + ', employee ' + R(g.employee || 0) : 'POI needed') + '</small></td><td class="c">' + amt(null) + '</td><td class="c">' + amt(null) + '</td><td class="c">' + amt(null) + '</td><td class="c">' + amt(null) +
         '</td><td class="c"><span class="na">N/A</span></td><td class="c">' + pctShow(g.aci) + '</td><td class="c"><span class="na">N/A</span></td><td class="c">' + (calc.isNum(prem) ? '<span class="a">' + R(prem) + '</span>' : amt(null)) + '</td></tr>';
@@ -679,6 +685,7 @@
       return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.shownQuotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.shownQuotes(state, b.id).length + '</small>' : '') + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
     }).join('');
     var nc = counterRows().length; if (nc) h += '<button type="button" data-block="' + COUNTERS + '"' + (cur === COUNTERS ? ' aria-current="true"' : '') + ' title="Every counter offer of this client"><span><i class="dot ' + (counterRows().some(function (r) { return calc.termsToCheck(r.c) > 0 || !calc.activeLines(r.c).length || r.c.st !== 'confirmed'; }) ? 'amber' : 'green') + '"></i>Counter offers <small>&nbsp;(' + nc + ')</small></span></button>';
+    var hist = calc.historyList(state); if (hist.length) h += '<details class="navhist" id="navhist"><summary>History (not shown) (' + hist.length + ')</summary>' + hist.map(function (x) { return '<button type="button" data-block="' + x.block + '" title="' + esc(x.why) + '"><span>' + esc(check.qTitle(x.q) + (x.q.date ? ' \u00b7 ' + x.q.date : '')) + '<small>' + esc(x.why) + '</small></span></button>'; }).join('') + '</details>';
     h += '<div class="legend" id="legend"><div class="sep">The dots</div>' + check.LEGEND.map(function (l) { return '<div><i class="dot ' + l[0] + '"></i>' + (l[0] === 'na' ? 'Dashed: not needed (for example, no shortfall quote without group risk)' : { grey: 'Grey: nothing yet', amber: 'Amber: to check', green: 'Green: checked', red: 'Red: checked, nothing there' }[l[0]]) + '</div>'; }).join('') + '</div>';
     $('#nav').innerHTML = h;
   }
@@ -1760,7 +1767,9 @@
     }
     var p = el.getAttribute('data-p'); if (!p) return;
     var sm = el.tagName === 'SELECT' && /^(blocks\.\w+\.quotes\.\d+)\.status$/.exec(p);
-    if (sm) { store.setStatus(state, sm[1], el.value); dirty = true; onDisk = false; touch(); redraw(); warnAcceptance(sm[1]); return; }          // Accepted goes to underwriting by itself
+    if (sm) { store.setStatus(state, sm[1], el.value); dirty = true; onDisk = false; touch(); redraw(); warnAcceptance(sm[1]); toHistory(sm[1]); return; }          // Accepted goes to underwriting by itself
+    var um = el.tagName === 'SELECT' && /^(blocks\.\w+\.quotes\.\d+)\.uw$/.exec(p);
+    if (um) { store.setUw(state, um[1], el.value || null); dirty = true; onDisk = false; touch(); redraw(); toHistory(um[1]); return; }
     var bm = el.tagName === 'SELECT' && /^(blocks\.policies\.items\.\d+)\.brokerRecord$/.exec(p);
     if (bm) { store.setBrokerRecord(state, bm[1], el.value); dirty = true; onDisk = false; touch(); redraw(); return; }
     if (el.tagName === 'SELECT') { typed(el); if (/\.status$|\.requested$|\.wr$|\.uw$|\.terms\.loadings\.\d+\.kind$/.test(p)) { touch(); redraw(); if (/\.uw$/.test(p)) warnAcceptance(p.replace(/\.uw$/, '')); return; } }
@@ -1776,11 +1785,12 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter]'); if (!t) return;
+    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; openSet[gc[1]] = true; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
+    if (t.hasAttribute('data-revive')) { var rq = store.pathGet(state, t.getAttribute('data-revive')); if (rq) { rq.status = 'pending'; rq.uw = null; } touch(); redraw(); return; }          // Studio 2.5: a quote sent to History by mistake comes back as a proposal
     if (t.hasAttribute('data-addcounter')) { addCounter(t.getAttribute('data-addcounter')); return; }
     if (t.hasAttribute('data-confirmterms')) { if (store.confirmTerms(state, t.getAttribute('data-confirmterms'))) { check.settleAll(state); touch(); redraw(); } return; }
     if (t.hasAttribute('data-addterm')) { var at2 = pathOf(t.getAttribute('data-addterm')); store.addTerm(state, at2[0], at2[1]); touch(); redraw(); return; }
