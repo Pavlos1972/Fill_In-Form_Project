@@ -580,6 +580,7 @@
   }
   function sourceConflicts(item, keys) {
     var out = []; if (!item || !item.docv || !item.ffv) return out;
+    if (item.st === 'confirmed' && item.by === 'person') return out;          // Studio 3.0 (Paul 19:52): once Paul has picked or typed the figure, the difference is settled
     (keys || []).forEach(function (k) {
       var dv = item.docv.v && item.docv.v[k], fv = item.ffv.v && item.ffv.v[k]; if (!isNum(dv) || !isNum(fv)) return;
       var gap = Math.abs(dv - fv), big = Math.max(Math.abs(dv), Math.abs(fv)); if (gap <= 1 || gap <= big * 0.01) return;

@@ -239,7 +239,7 @@
     var rf = calc.retirementFunds(state), rfp = unique(rf.map(function (f) { return f.provider; }));
     now.push(card('retirement', 'Retirement funds', 'retire', !rf.length ? 'No retirement funds are recorded.' : (rf.length === 1 ? 'You have one retirement fund' : 'You have ' + words(rf.length) + ' retirement funds') + (rfp.length ? ' with ' + listOf(rfp) : '') + '.', 'retirement'));
     var fs = calc.fnaShown(state), fd = fs && schema.parseDMY(fs.quote.date);
-    now.push(card('needs', 'Needs & shortfall', 'shortfall', !fs ? 'No needs analysis is on file yet.' : fs.last ? 'Your last needs analysis is from ' + (fd ? fd.y : 'an earlier year') + '; none was done in ' + yr + '.' : 'Your needs analysis was done this review. We’ll show you the gap between what you have and what you need.', 'needs', fs && fd && fd.y < yr ? { text: String(fd.y), kind: 'old' } : null));
+    now.push(card('needs', 'Needs & shortfall', 'shortfall', !fs ? 'No FNA on file.' : fs.last ? 'Your last needs analysis is from ' + (fd ? fd.y : 'an earlier year') + '; none was done in ' + yr + '.' : 'Your needs analysis was done this review. We’ll show you the gap between what you have and what you need.', 'needs', fs && fd && fd.y < yr ? { text: String(fd.y), kind: 'old' } : null));
     sections.push({ id: 'now', title: 'Where you are now', cards: now });
     /* B. this review */
     var byPol = {}, polOrder = [];

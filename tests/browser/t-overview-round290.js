@@ -33,7 +33,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/Marsh Agri \(Pty\) Ltd/.test(bz) && /Discovery/.test(bz) && /R8,000,000/.test(bz) && /Keyman/.test(bz) && !/Still needed/i.test(bz), '4. the Business slide (what is still needed is for the adviser: not shown)');
   await p.screenshot({ path: out + '/r29-business.png' });
   await p.evaluate(() => OV.present.go('lastfna')); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => { const t = document.querySelector('#pSlide').innerText; return /Needs & shortfall/.test(t) && /Your last needs analysis is from 2025 \(10\/12\/2025\); none was done in 2026\./.test(t) && /The needs analysis/.test(t) && !document.querySelector('#pres').classList.contains('onmap'); }), '5. Your last needs analysis opens the Needs & shortfall slide with the FNA as it is (Studio 3.0)');
+  ok(await p.evaluate(() => { const t = document.querySelector('#pSlide').innerText; return /Needs & shortfall/.test(t) && /No 2026 FNA on file - the latest FNA is from 2025 \(10\/12\/2025\)/.test(t) && /The needs analysis/.test(t) && !document.querySelector('#pres').classList.contains('onmap'); }), '5. Your last needs analysis opens the Needs & shortfall slide with the FNA as it is (Studio 3.0)');
   await p.evaluate(() => OV.present.close());
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/r29.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString().replace(/\s+/g, ' ');

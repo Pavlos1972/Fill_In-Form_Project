@@ -39,7 +39,14 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/Allan Gray/.test(ret) && /R410,000/.test(ret) && /Northwind Provident Fund/.test(ret), '6/9. Retirement funds holds the RA at R410,000 and the provident fund');
   const older = await p.evaluate(() => OV.check.run(OV.app.state, { ran: true }).problems.filter(x => x.id === 'source.older' && /R410,000/.test(x.message) && /R300,000/.test(x.message)).map(x => x.message));
   ok(older.length === 1, '6. the older 2024 statement figure is named in one check, not used: ' + older.join(' / '));
+  /* Paul 19:52 (no chat box): the two sources are shown with a button each, and Paul's pick settles it */
+  const pk = await p.evaluate(() => [...document.querySelectorAll('#main small.pick button')].map(b => b.textContent));
+  ok(pk.length === 2 && pk.some(t => /Use Statement 18\/04\/2024 R300,000/.test(t)) && pk.some(t => /Use Fact Find 20\/11\/2026 R410,000 \(used now\)/.test(t)), '6. the RA shows both values with their sources and a button for each: ' + pk.join(' / '));
+  await p.screenshot({ path: out + '/s30-pick.png', clip: { x: 0, y: 0, width: 1440, height: 700 } });
   await p.screenshot({ path: out + '/s30-retire.png', clip: { x: 0, y: 0, width: 1440, height: 900 } });
+  await p.click('#main small.pick button:has-text("Use Statement")'); await p.waitForTimeout(250);
+  const picked = await p.evaluate(() => { const ra = OV.app.state.blocks.investments.items.filter(i => i.provider === 'Allan Gray')[0]; return { v: ra.gross, st: ra.st + '/' + ra.by, left: document.querySelectorAll('#main small.pick').length, checks: OV.check.run(OV.app.state, { ran: true }).problems.filter(x => x.id === 'source.older').length }; });
+  ok(picked.v === 300000 && picked.st === 'confirmed/person' && picked.left === 0 && picked.checks === 0, '6. a click on "Use Statement" puts R300,000 in, marks it checked by Paul, and the amber check goes: ' + JSON.stringify(picked));
   await p.evaluate(() => OV.app.go('investments')); await p.waitForTimeout(200);
   const inv = await p.evaluate(() => document.querySelector('#main').innerText);
   ok(/Coronation/.test(inv) && /Satrix/.test(inv) && !/Allan Gray/.test(inv) && !/Provident/.test(inv), '9. Investments holds the TFSA and the unit trust only');

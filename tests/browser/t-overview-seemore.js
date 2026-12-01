@@ -31,7 +31,7 @@ srv.listen(0, async () => {
     const bare = S.addQuote(st, 'shortfall'); bare.number = '777'; bare.lines = [];
     OV.app.setState(st);
   }, FFJ);
-  const go = async id => { await pg.evaluate(i => OV.app.go(i), id); await pg.waitForTimeout(150); };
+  const go = async id => { await pg.evaluate(i => OV.app.go(i), id); await pg.waitForTimeout(150); await pg.evaluate(() => { window.__card = no => [...document.querySelectorAll('#main .qcard')].find(c => c.querySelector('h3') && c.querySelector('h3').textContent.indexOf(no) >= 0); }); };          // Studio 3.0: the New policy quotes page holds every kind of new policy quote, so a card is found by its number
 
   /* ---- 1. block 1: the summary at the top, the detail cards hidden, See more opens a policy's detail directly under its row ---- */
   await go('policies');
@@ -50,14 +50,14 @@ srv.listen(0, async () => {
 
   /* ---- 2. a quote: heading only when folded; open: no remove column, no add buttons, ABI with %, ACI words, child waiting N/A, R in every box ---- */
   await go('fna');
-  const f = await pg.evaluate(() => { const c = document.querySelector('#main .qcard'); return { folded: c.classList.contains('folded'), title: c.querySelector('h3').textContent, table: !!c.querySelector('table'), see: c.querySelector('.see').textContent }; });
-  ok(f.folded && !f.table && /^BrightRock FNA CP 100000001/.test(f.title) && f.see === 'See more', '2. a folded quote shows only its heading: ' + JSON.stringify(f));
-  await pg.click('#main .qcard .see'); await pg.waitForTimeout(150);
+  const f = await pg.evaluate(() => { const c = __card('100000001'); return { folded: c.classList.contains('folded'), title: c.querySelector('h3').textContent, table: !!c.querySelector('table'), see: c.querySelector('.see').textContent }; });
+  ok(f.folded && !f.table && /^BrightRock FNA 100000001 · 19\/11\/2026 · R2,900\.00 p\.m\.$/.test(f.title) && f.see === 'See more', '2. a folded quote shows only its heading (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.): ' + JSON.stringify(f));
+  await pg.evaluate(() => __card('100000001').querySelector('.see').click()); await pg.waitForTimeout(150);
   const q = await pg.evaluate(() => {
-    const c = document.querySelector('#main .qcard'), t = c.querySelector('table.lines'), heads = [...t.querySelectorAll('thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+    const c = __card('100000001'), t = c.querySelector('table.lines'), heads = [...t.querySelectorAll('thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
     const abi = [...t.querySelectorAll('[data-p$=".abi"]')].map(i => i.value), money = [...t.querySelectorAll('input.amt[data-k="money"]')].map(i => i.value).filter(Boolean);
     const kid = [...t.querySelectorAll('tr.ln')].find(r => /Child care/.test(r.textContent));
-    return { heads, xbtn: t.querySelectorAll('.xbtn').length, adders: c.querySelectorAll('.adders .addrow').length, abi, moneyOk: money.length > 5 && money.every(v => /^R[\d,.]+$/.test(v)), aci: t.querySelector('tbody td .aci').textContent, kidWait: kid.cells[6].textContent.trim(),
+    return { heads, xbtn: t.querySelectorAll('.xbtn').length, adders: c.querySelectorAll('.adders .addrow').length, abi, moneyOk: money.length > 5 && money.every(v => /^R[\d,.]+$/.test(v) || v === 'Not on document'), /* Studio 3.0 (spec 4.1): a figure the document did not print says Not on document */ aci: t.querySelector('tbody td .aci').textContent, kidWait: kid.cells[6].textContent.trim(),
       totals: t.querySelector('tr.tot.lump').textContent, cols: t.querySelectorAll('colgroup col').length };
   });
   ok(q.heads.length === 9 && q.heads[8] === 'ABI' && q.xbtn === 0 && q.cols === 9, '2. a quote\'s lines have nine columns: no remove (X) column to the right of ABI: ' + JSON.stringify(q.heads));
@@ -65,33 +65,33 @@ srv.listen(0, async () => {
   ok(q.abi.length >= 5 && q.abi.every(v => /%$/.test(v)) && q.abi.includes('3%') && q.abi.includes('0%'), '2. ABI always shows its % sign: ' + JSON.stringify(q.abi));
   ok(q.aci === '7.5% + age rater', '2. the ACI copies the quote\'s own words: ' + q.aci);
   ok(q.kidWait === 'N/A', '2. a child care line\'s waiting period is N/A by default: ' + q.kidWait);
-  ok(q.moneyOk, '2. every rand amount in the boxes shows the R in front');
-  ok(await pg.evaluate(() => { const l = [...document.querySelectorAll('#main .qcard table.lines tr.ln small.sm')].map(x => x.textContent); return l.includes('Income portion p.m.') && l.includes('Monthly instalment'); }), '2. the monthly figure under a lump sum says "Income portion p.m." (per month)');
+  ok(q.moneyOk, '2. every rand amount in the boxes shows the R in front (a figure not on the document says so)');
+  ok(await pg.evaluate(() => { const l = [...__card('100000001').querySelectorAll('table.lines tr.ln small.sm')].map(x => x.textContent); return l.includes('Income portion p.m.') && l.includes('Monthly instalment'); }), '2. the monthly figure under a lump sum says "Income portion p.m." (per month)');
   await pg.screenshot({ path: out + '/seemore-fna.png' });
-  await go('reduced'); await pg.click('#main .qcard .see'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => document.querySelector('#main .qcard table.lines tbody td .aci').textContent === '10% fixed' && /^BrightRock Reduced Quote CP 100000002/.test(document.querySelector('#main .qcard h3').textContent)), '2. a quote that gives only a figure shows 10% fixed, under the heading BrightRock Reduced Quote CP …');
-  await go('shortfallQuote'); await pg.click('#main .qcard .see'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => document.querySelectorAll('#main .qcard .adders .addrow').length === 0 && !document.querySelector('#main .qcard .xbtn') && /Nothing was read into this quote yet/.test(document.querySelector('#main .qcard').textContent)), '2. a quote with nothing in it yet has no add-line buttons either (round 2.0): it says to load its document');
-  await go('comparative'); await pg.click('#main .qcard .see'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => document.querySelectorAll('#main .qcard .adders .addrow').length === 0 && !document.querySelector('#main .qcard .xbtn')), '2. a comparative quote with its Cover line has no add buttons and no remove column either');
+  await go('reduced'); await pg.evaluate(() => __card('100000002').querySelector('.see').click()); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => __card('100000002').querySelector('table.lines tbody td .aci').textContent === '10% fixed' && /^BrightRock Reduced 100000002/.test(__card('100000002').querySelector('h3').textContent)), '2. a quote that gives only a figure shows 10% fixed, under the heading BrightRock Reduced 100000002 …');
+  await go('shortfallQuote'); await pg.evaluate(() => { const c = __card('777'); if (c.classList.contains('folded')) c.querySelector('.see').click(); }); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => __card('777').querySelectorAll('.adders .addrow').length === 0 && !__card('777').querySelector('.xbtn') && /Nothing was read into this quote yet/.test(__card('777').textContent)), '2. a quote with nothing in it yet has no add-line buttons either (round 2.0): it says to load its document');
+  await go('comparative'); await pg.evaluate(() => { const c = __card('555'); if (c.classList.contains('folded')) c.querySelector('.see').click(); }); await pg.waitForTimeout(150);
+  ok(await pg.evaluate(() => __card('555').querySelectorAll('.adders .addrow').length === 0 && !__card('555').querySelector('.xbtn')), '2. a comparative quote with its Cover line has no add buttons and no remove column either');
 
   /* ---- 3. the other blocks: See more on investments, proposed investments, goal reports; block 11 ---- */
-  await go('investments');
-  ok(await pg.evaluate(() => document.querySelectorAll('table.inv button.see').length === 1 && !document.querySelector('#main .qcard')), '3. current investments: a See more on the row, no card showing');
-  await pg.click('table.inv button.see'); await pg.waitForTimeout(100);
-  ok(await pg.evaluate(() => !!document.querySelector('table.inv tbody.dtl .qcard') && /R50,000/.test(document.querySelector('table.inv tbody.dtl [data-p$=".gross"]').value)), '3. it opens the investment\'s detail under its row (amounts with their R)');
+  await go('now:retire');          // Studio 3.0 (spec 7.4): a retirement annuity is on Retirement funds, not Investments
+  ok(await pg.evaluate(() => document.querySelectorAll('table.ret button.see').length === 1 && !document.querySelector('#main .qcard')), '3. the retirement annuity: a See more on the row, no card showing');
+  await pg.click('table.ret button.see'); await pg.waitForTimeout(100);
+  ok(await pg.evaluate(() => !!document.querySelector('table.ret tbody.dtl .qcard') && /R50,000/.test(document.querySelector('table.ret tbody.dtl [data-p$=".gross"]').value)), '3. it opens the fund\'s detail under its row (amounts with their R)');
   await go('proposed');
   ok(await pg.evaluate(() => document.querySelectorAll('table.prop button.see').length === 1 && !document.querySelector('table.prop input')), '3. proposed investments: a read-only summary with a See more on each row');
   await pg.click('table.prop button.see'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => !!document.querySelector('table.prop tbody.dtl .qcard [data-p$=".monthly"]') && /^R5,000/.test(document.querySelector('table.prop tbody.dtl [data-p$=".monthly"]').value)), '3. it opens the proposal\'s boxes under its row');
   await go('goals');
-  ok(await pg.evaluate(() => { const c = [...document.querySelectorAll('#main .qcard')]; return c.length === 2 && c.every(x => x.classList.contains('folded') && !x.querySelector('.grid')) && /Retirement Goal Analysis Report/.test(c[0].querySelector('h3').textContent); }), '3. goal analysis reports: folded, only the heading shows');
-  await pg.click('#main .qcard .see'); await pg.waitForTimeout(100);
-  ok(await pg.evaluate(() => !!document.querySelector('#main .qcard .grid [data-p$=".currentValuePm"]')), '3. See more opens the report\'s boxes');
+  ok(await pg.evaluate(() => { const c = [...document.querySelectorAll('#main .qcard')].filter(x => /Goal Analysis Report/.test(x.querySelector('h3').textContent)); return c.length === 2 && c.every(x => x.classList.contains('folded') && !x.querySelector('.grid')) && /Retirement Goal Analysis Report/.test(c[0].querySelector('h3').textContent); }), '3. goal analysis reports (Studio 3.0: on Investments & goals, under the proposals): folded, only the heading shows');
+  await pg.evaluate(() => __card('Retirement Goal Analysis Report').querySelector('.see').click()); await pg.waitForTimeout(100);
+  ok(await pg.evaluate(() => !!__card('Retirement Goal Analysis Report').querySelector('.grid [data-p$=".currentValuePm"]')), '3. See more opens the report\'s boxes');
   await go('other');
   const o = await pg.evaluate(() => ({ text: document.querySelector('#main').textContent, badges: [...document.querySelectorAll('#main .badge.ff')].map(x => x.textContent), ups: [...document.querySelectorAll('#main [data-upi]')].map(x => x.getAttribute('data-upi')), cards: document.querySelectorAll('#main .qcard').length }));
-  ok(!/waiting for document/.test(o.text) && o.badges.length >= 1 && o.badges.every(t => t === 'from Fact Find'), '4. block 11 says "from Fact Find" and never "waiting for document": ' + JSON.stringify(o.badges));
-  ok(o.ups.length === 1 && /\|other$/.test(o.ups[0]) && /items\.3\|other/.test(o.ups[0]), '4. only the legacy protection plan has an upload: ' + JSON.stringify(o.ups));
+  ok(!/waiting for document/.test(o.text) && o.badges.length >= 1 && o.badges.every(t => t === 'Fact Find') && /From the Fact Find \(there is no document for this\)/.test(await pg.evaluate(() => document.querySelector('#main .badge.ff').title)), '4. block 11 says it is from the Fact Find (short badge since Studio 3.0) and never "waiting for document": ' + JSON.stringify(o.badges));
+  ok(o.ups.length === 0 && /a legacy protection plan is the only document read here/.test(o.text), '4. no upload on this page: a legacy protection plan is the only document read here, and this client has none (Studio 3.0, spec 7.5: no empty legacy row): ' + JSON.stringify(o.ups));
   await pg.click('#main .badge.ff >> nth=0'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => OV.app.state.blocks.other.items.filter(i => i.st === 'confirmed').length === 1), '4. a click on "from Fact Find" confirms it');
 
@@ -111,12 +111,12 @@ srv.listen(0, async () => {
 
   /* ---- 7. the PDF: the pages that have nothing to say are left out and their tab is greyed; a white cover with a blue strip ---- */
   const pdfInfo = await pg.evaluate(() => { const st = OV.app.state; st.blocks.fna.quotes[0].removed = false; OV.app.setState(st); const d = OV.app.makePdf(); return { pages: d.internal.getNumberOfPages(), ids: OV.pdf.pagesOf(st).ids }; });
-  ok(pdfInfo.pages === pdfInfo.ids.length && pdfInfo.ids.length === 12, '7. with a shortfall quote, a comparative quote, a proposal and a goal report asked for, the PDF has all twelve pages');
+  ok(pdfInfo.pages === pdfInfo.ids.length && pdfInfo.ids.join(',') === 'cover,policies,group,investments,retire,other,needs,newq,goals', '7. with new policy quotes, a proposal and a goal report, the PDF has the cover and the pages of the menu in its order (Studio 3.0): ' + pdfInfo.ids.join(','));
   const lean = await pg.evaluate(() => { const st = OV.store.blank(); st.header.fname = 'Lean'; st.header.sname = 'Client'; OV.app.setState(st); const d = OV.app.makePdf(); const pdf = d.output('datauristring'); return { pages: d.internal.getNumberOfPages(), ids: OV.pdf.pagesOf(st).ids, pdf }; });
-  ok(lean.pages === 6 && lean.ids.join(',') === 'cover,policies,group,investments,other,shortfall', '7. with none of those (round 2.1: no quote, no proposal, no goal report) only the cover and the five pages of Where you are now are printed: ' + lean.ids.join(', '));
+  ok(lean.pages === 7 && lean.ids.join(',') === 'cover,policies,group,investments,retire,other,needs', '7. with none of those (no quote, no proposal, no goal report) only the cover and the six pages of Where the client is now are printed (Studio 3.0): ' + lean.ids.join(', '));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'seemore-')), pf = path.join(tmp, 'lean.pdf'); fs.writeFileSync(pf, Buffer.from(lean.pdf.split(',')[1], 'base64'));
   const txt = cp.execFileSync('pdftotext', ['-layout', pf, '-'], { encoding: 'utf8' });
-  ok(/There are no group benefits in place\./.test(txt) && /There are no personal investments in place\./.test(txt) && /There are no current investments in place\./.test(txt), '7. the empty group page and the empty investments page say so');
+  ok(/No group benefits in place\./.test(txt) && /No personal investments in place\./.test(txt) && /No retirement funds in place\./.test(txt), '7. the empty group, investments and retirement funds pages say so in one line (Studio 3.0 wording)');
   ok(/by Broker Paul Kafentzis/.test(txt), '7. the cover says "Prepared … by Broker Paul Kafentzis"');
   cp.execFileSync('pdftoppm', ['-r', '30', '-png', '-f', '1', '-l', '1', pf, path.join(tmp, 'cover')]);
   const png = fs.readdirSync(tmp).filter(n => /^cover.*\.png$/.test(n))[0], data = fs.readFileSync(path.join(tmp, png)).toString('base64');
@@ -140,12 +140,13 @@ srv.listen(0, async () => {
   });
   ok(pr.bg === 'rgb(255, 255, 255)', '8. the Presentation has a white background: ' + pr.bg);
   ok(pr.logo, '8. the Wealth Revolution logo is in the bar');
-  ok(pr.tabs === 'Overview,Current personal risk policies,Group benefits,Investments,Shortfall,Medical aid, will & short-term' && pr.off === 0 && pr.cards === 0, '8. with nothing in the overview the Overview tab and the five tabs of Where you are now are there and open (round 2.1; the quote and investment headings are not shown), and (round 2.4) the Overview shows no card, only its heading and one small line naming what is left off: ' + JSON.stringify(pr));
+  const frontTxt = await pg.evaluate(() => document.querySelector('#pSlide').innerText);
+  ok(pr.tabs === 'Front page,Your risk policy,Group benefits,Investments,Retirement funds,Needs & shortfall,Also in place' && pr.off === 0 && pr.cards === 5 && /Nothing was quoted in this review\./.test(frontTxt) && !/R\d/.test(frontTxt), '8. with nothing in the overview (Studio 3.0) the Front page and the tabs of Where the client is now are there and open, the front page has one plain card each for those (no figures), no This review section and one small line saying nothing was quoted: ' + JSON.stringify(pr));
   await pg.screenshot({ path: out + '/seemore-present-map.png' });
   await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(150);
   ok(await pg.evaluate(() => OV.present.ps.tab === 'policies'), '8. next goes to Current personal risk policies: the five pages of Where you are now are always open (round 2.1)');
   await pg.keyboard.press('ArrowLeft'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => OV.present.ps.tab === 'map' && document.querySelectorAll('.pcard').length === 0 && /^Not part of this review: /.test((document.querySelector('.pleft') || {}).textContent || '')), '8. back returns to the Overview, which (round 2.4) has no card for what is not in the file and says so in one small line: no quote, no card for a quote');
+  ok(await pg.evaluate(() => OV.present.ps.tab === 'map' && document.querySelectorAll('.pcard').length === 5 && /Nothing was quoted in this review\./.test(document.querySelector('#pSlide').innerText)), '8. back returns to the Front page: no card for a quote, one small line says nothing was quoted (Studio 3.0)');
   await pg.keyboard.press('Escape');
   await pg.evaluate(ff => { const S = OV.store, D = OV.docs, st = S.blank(); S.fillFromFactFind(st, JSON.stringify(ff), 'ff.json');
     D.applyQuote(st, 'fna', { insurer: 'BrightRock', number: '100000001', aci: 7.5, aciText: '7.5% + age rater', premium: 2900, lines: [{ type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 }, { type: 'child', name: 'Amy', sname: 'See', life: { lump: 500000, monthly: 5000 }, abi: 5 }] }, 'fna.pdf'); OV.app.setState(st); }, FFJ);

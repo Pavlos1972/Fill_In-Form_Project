@@ -96,7 +96,7 @@ srv.listen(0, async () => {
   const rowsOf = () => p.evaluate(() => [...document.querySelectorAll('dialog.fdlg[open] .flist label')].map(e => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked })));
   const toastText = () => p.evaluate(() => document.querySelector('#toast').textContent.replace(/\s+/g, ' ').trim());
   const stateOf = () => p.evaluate(() => { const s = OV.app.state, q = b => s.blocks[b].quotes.filter(x => !x.removed).map(x => x.number); return { fna: q('fna'), svsf: q('svShortfall'), pol: s.blocks.policies.items.filter(x => !x.removed && x.policyNo).map(x => x.policyNo), w: window.__writes }; });
-  const sfBlock = () => p.evaluate(() => { const n = document.querySelector('[data-note="svShortfall"]'), d = document.querySelector('[data-dot="svShortfall"]'); return { note: n && !n.hidden ? n.textContent : '', dot: d ? d.className : '' }; });
+  const sfBlock = () => p.evaluate(() => { OV.app.go('review:servicing'); const n = document.querySelector('[data-note="svShortfall"]'),          /* Studio 3.0: a block's note is drawn on its page (Servicing quotes), not in the menu */ d = document.querySelector('[data-dot="svShortfall"]'); return { note: n && !n.hidden ? n.textContent : '', dot: d ? d.className : '' }; });
 
   /* ---- 1. ONE ticked file is gone when Load is pressed: the others are loaded, the one that failed is named ---- */
   await fresh(); await p.evaluate(() => { window.__writes = 0; });

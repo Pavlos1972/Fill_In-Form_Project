@@ -620,10 +620,18 @@
   }
 
   /* ---------- 7.3 Investments: the discretionary money only (tax-free savings, unit trusts, endowments, other plans) ---------- */
+  /* Studio 3.0 (Paul, 1 December 19:52: no chat box; the Studio shows what it would have asked): where two sources of a figure disagree, both values with their source and date, and a button for each; Paul's pick is his check. */
+  function pickHTML(it, p, keys) {
+    return calc.sourceConflicts(it, keys).map(function (c) {
+      var side = function (x, from) { return '<button type="button" class="lnk pickb" data-pick="' + esc(p + '|' + c.key + '|' + from) + '">Use ' + esc(x.word) + (x.date ? ' ' + esc(x.date) : '') + ' ' + esc(R(x.value)) + (x === c.win ? ' (used now)' : '') + '</button>'; };
+      var docSide = c.win.word === 'Fact Find' ? c.lose : c.win, ffSide = c.win.word === 'Fact Find' ? c.win : c.lose;
+      return '<small class="pick amber">' + esc((c.key === 'monthly' ? 'Contribution' : 'Value') + ': two sources disagree.') + ' ' + side(docSide, 'doc') + ' ' + side(ffSide, 'ff') + '</small>';
+    }).join('');
+  }
   function invRow(i) {
     var at = state.blocks.investments.items.indexOf(i), p = 'blocks.investments.items.' + at, vs = i.valueSource || {};
     return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + (i.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>') + ' <b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small><span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + (i.policyNo ? esc(i.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none">&ndash;</span>') +
-      '</td><td class="c">' + amt(i.gross) + '</td><td>' + srcText(vs, i.valueDate) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + R(i.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) + '</td><td class="c">' + rorShow(i) + '</td></tr>';
+      '</td><td class="c">' + amt(i.gross) + '</td><td>' + srcText(vs, i.valueDate) + pickHTML(i, p, ['gross', 'monthly']) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + R(i.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) + '</td><td class="c">' + rorShow(i) + '</td></tr>';
   }
   function invTots() { var pi = calc.personalInvestments(state); return '<tr class="tot grand"><td>Total</td><td></td><td></td><td class="c">' + amt(pi.gross) + '</td><td></td><td class="c"><span class="a">' + R(pi.monthly) + '</span><small class="pm">p.m.</small></td><td></td></tr>'; }
   function invTable() {
@@ -640,7 +648,7 @@
     var ee = calc.isNum(f.employee) ? '<span class="a">' + R(f.employee) + '</span><small class="pm">p.m.</small>' + (f.type === 'RA' && calc.isNum(f.increase) ? '<small class="d">+' + esc(calc.fmtPct(f.increase)) + ' a year</small>' : '') : (f.employerFund ? poi : amt(null));
     var er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? '<span class="a">' + R(f.employer) + '</span><small class="pm">p.m.</small>' : poi);
     return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + (f.policyNo ? esc(f.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none">&ndash;</span>') +
-      '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + '</td><td class="c">' + ee + (f.words ? '<small class="d src">' + esc(f.words) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
+      '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + pickHTML(it, p, f.block === 'investments' ? ['gross', 'monthly'] : ['value']) + '</td><td class="c">' + ee + (f.words ? '<small class="d src">' + esc(f.words) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
   }
   function retireHTML() {
     var fs = calc.retirementFunds(state), t = calc.fundTotals(state);
@@ -2141,6 +2149,14 @@
   $('#main').addEventListener('toggle', function (e) { var d = e.target; if (d && d.getAttribute && d.getAttribute('data-keep')) keepOpen[d.getAttribute('data-keep')] = d.open; }, true);          // a fold stays the way it was left when the page is drawn again
   $('#main').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-uw-read]'); if (b && !state.newer) readUwEmail(b.getAttribute('data-uw-read'), null); var f = e.target.closest && e.target.closest('[data-uwfile]'); if (f && !state.newer) { uwPending = f.getAttribute('data-uwfile'); $('#docMail').click(); } });
   $('#docMail').addEventListener('change', function (e) { var f = e.target.files[0], id = uwPending; e.target.value = ''; uwPending = null; if (f && id) readUwEmail(id, f); });
+  $('#main').addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-pick]'); if (!b || state.newer) return;
+    var x = b.getAttribute('data-pick').split('|'), it = store.pathGet ? store.pathGet(state, x[0]) : null; if (!it) return;
+    var src = x[2] === 'doc' ? it.docv : it.ffv, v = src && src.v ? src.v[x[1]] : null; if (!calc.isNum(v)) return;
+    it[x[1]] = v; it.st = 'confirmed'; it.by = 'person';
+    if (x[1] === 'gross' || x[1] === 'value') { var vs = x[2] === 'doc' ? { kind: it.docv.kind || 'schedule', date: it.docv.date || null, file: it.docv.file || '', page: it.docv.page || null } : { kind: 'factfind', date: it.ffv.date || null, file: it.ffv.file || '', page: null }; if (x[1] === 'gross') { it.valueSource = vs; it.valueDate = vs.date; } else { it.src = Object.assign({}, it.src || {}, vs); it.statementDate = vs.date || it.statementDate; } }
+    touch(); redraw(); toast('Used ' + (x[2] === 'doc' ? 'the document\u2019s' : 'the Fact Find\u2019s') + ' figure, ' + R(v) + ': marked as checked by you.', 6000);
+  });
   $('#main').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-bre-read]'); if (b) readPastedEmail(b.getAttribute('data-bre-read')); });
   $('#docIn').addEventListener('change', function (e) { var fs = [].slice.call(e.target.files); e.target.value = ''; if (fs.length) ingest(fs, {}); });
   $('#docOne').addEventListener('change', function (e) { var f = e.target.files[0], o = pending || {}; e.target.value = ''; pending = null; if (f) ingest([f], o); });

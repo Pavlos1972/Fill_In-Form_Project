@@ -35,7 +35,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   /* ---- the Presentation ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(200);
   const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(/Needs & shortfall/.test(pv) && /Your last needs analysis is from 2025 \(14\/10\/2025\); none was done in 2027\./.test(pv) && !/100770102/.test(pv), '1. the Presentation opens Needs & shortfall with the last FNA\'s line (Studio 3.0 wording) and nothing of the older one');
+  ok(/Needs & shortfall/.test(pv) && /No 2027 FNA on file - the latest FNA is from 2025 \(14\/10\/2025\)/.test(pv) && !/100770102/.test(pv), '1. the Presentation opens Needs & shortfall with the last FNA\'s line (Studio 3.0 wording) and nothing of the older one');
   await p.screenshot({ path: out + '/r24-present-fna-earlier.png' });
   await p.evaluate(() => OV.present.close());
   /* ---- a newer FNA takes over: the note goes, the 2025 one is History in its turn ---- */
@@ -101,7 +101,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   ok(sa.cols.slice(1, 5).concat([sa.cols[8]]).every(c => c.ta.length === 1 && c.ta[0] === c.ha), '4. on the screen a heading is aligned like the figures under it: ' + JSON.stringify(sa.cols.map(c => [c.ha, c.ta])));
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
   const pa = await align('#pSlide table.ptbl.pols');
-  ok(pa && pa.n === 9 && pa.spans && pa.cols.every(c => c.same) && pa.tot >= 2, '4. in the Presentation every row and the totals rows have the same nine cells in the same columns as the headings: ' + JSON.stringify(pa && [pa.n, pa.rows, pa.spans, pa.cols.map(c => c.same), pa.tot]));
+  ok(pa && pa.n === 9 && pa.spans && pa.cols.every(c => c.same) && pa.tot === 1, '4. in the Presentation every row and the ONE Total row (Studio 3.0, spec 3) have the same nine cells in the same columns as the headings: ' + JSON.stringify(pa && [pa.n, pa.rows, pa.spans, pa.cols.map(c => c.same), pa.tot]));
   ok(pa.cols.slice(1, 5).concat([pa.cols[8]]).every(c => c.ta.length === 1 && c.ta[0] === c.ha), '4. in the Presentation a heading is aligned like the figures under it: ' + JSON.stringify(pa.cols.map(c => [c.ha, c.ta])));
   await p.screenshot({ path: out + '/r24-present-policies.png' });
   await p.evaluate(() => OV.present.close());
@@ -115,26 +115,27 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   ok(diffs.every(d => d[1] != null && d[2] != null && Math.abs(d[1] - d[2]) <= 4), '4. in the PDF the right edge of each heading is within 4 pt of the right edge of its figures (rows and totals): ' + JSON.stringify(diffs.map(d => [d[0], d[1] && Math.round(d[1]), d[2] && Math.round(d[2])])));
   const tText = text(P.file, P.ids.indexOf('policies') + 1);
   ok(/N\/A/.test(tText), '4. the PDF shows N/A for the severe illness of the needs that have none');
-  ok(await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const lines = [...document.querySelectorAll('#main .qcard table.lines tbody tr.ln')]; return lines.length >= 5 && lines.slice(0, 3).every(r => r.children[3].textContent.trim() === 'N/A') && /R500,000|500000/.test(lines[3].children[3].innerHTML + lines[3].children[3].querySelector('input')?.value) && lines[4].children[3].querySelector('input') && lines[4].children[3].querySelector('input').value === ''; }), '4. on the screen the policy\'s lines say N/A for those needs, the amount for the additional expense need and an empty box for the blank');
+  ok(await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const lines = [...document.querySelectorAll('#main .qcard table.lines tbody tr.ln')]; return lines.length >= 5 && lines.slice(0, 3).every(r => r.children[3].textContent.trim() === 'N/A') && /R500,000|500000/.test(lines[3].children[3].innerHTML + lines[3].children[3].querySelector('input')?.value) && lines[4].children[3].textContent.trim() === 'N/A'; }), '4. on the screen the policy\'s lines say N/A for those needs and the amount for the additional expense need; a blank severe illness on a household need is N/A too (Studio 3.0, spec 4.1: not part of the need)');
 
   /* ---- 5. the front page with a servicing section; the servicing PDF page as a picture; a quote is added with a click on its name too ---- */
   await p.evaluate(() => { const s = OV.app.state; s.blocks.policies.items.forEach(it => { it.removed = false; }); OV.app.redraw(); });
   await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('map')); await p.waitForTimeout(1300);
   const fp = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#pSlide .psec')].map(e => e.querySelector('.pst').textContent + ':' + e.querySelectorAll('.pcard').length).join('|'), sv: [...document.querySelectorAll('#pSlide .pcard')].filter(c => /Straight increase/.test(c.textContent)).map(c => c.querySelector('.cs').textContent + ' [' + ((c.querySelector('.pyr') || {}).textContent || '') + ']')[0], left: (document.querySelector('.pleft') || {}).textContent || '', scale: (m => m ? +m[1] : 0)(/scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform)), fits: (e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1)(document.querySelector('#pSlide')) }));
-  ok(/^Where you are now:1\|This review: changes to your BrightRock policy:\d\|Also in place:\d/.test(fp.secs) && /A car loan added to the policy: BrightRock 900100200 goes from R1,000 to R1,450 a month \(\+R450\)\. \[\d{4}\]$/.test(fp.sv || ''), '5. the front page with a servicing quote: the section is named after the policy and its card says before to after with a year chip: ' + fp.secs + ' / ' + fp.sv);
+  const svCard = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].filter(c => /Servicing change/.test(c.textContent)).map(c => c.innerText.replace(/\s+/g, ' '))[0] || '');
+  ok(/^Where you are now:5\|This review:3\|Also in place:1$/.test(fp.secs) && /One change to your BrightRock policy this review\./.test(svCard) && !/R\d/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '5. the front page with a servicing quote (Studio 3.0, spec 15 and Paul\'s answer j): This review has a card for the change to the BrightRock policy, in a plain sentence with no figures: ' + fp.secs + ' / ' + svCard);
   ok(fp.scale >= 0.45 && fp.fits, '5. at 1280x720 the front page is drawn at ' + fp.scale + ' of its design size and fits the screen (the floor of the plain page is 0.55; a servicing section makes it taller)');
   await p.screenshot({ path: out + '/r24-present-front-servicing.png' });
   await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
-  P = await pdfOf('golden-240e.pdf'); const svn = P.ids.indexOf('svIncrease') + 1; cp.execFileSync('pdftoppm', ['-r', '70', '-f', String(svn), '-l', String(svn), '-png', P.file, out + '/r24-pdf-servicing']);
+  P = await pdfOf('golden-240e.pdf'); const svn = P.ids.indexOf('servicing') + 1;          // Studio 3.0: the Servicing quotes page cp.execFileSync('pdftoppm', ['-r', '70', '-f', String(svn), '-l', String(svn), '-png', P.file, out + '/r24-pdf-servicing']);
   /* a click on the file's NAME in the Found, not asked for group does what the button does */
   await p.evaluate(ff => { const st = OV.store.blank(); OV.store.fillFromFactFind(st, JSON.stringify(ff), 'ff.json'); OV.app.setState(st); }, JSON.parse(JSON.stringify(FFJ)));
   ok(/if \(ad\) \{ e\.preventDefault\(\); var cb = ad\.closest\('label'\)\.querySelector\('input\[type=checkbox\]'\); cb\.checked = !cb\.checked; cb\.dispatchEvent\(new Event\('change'/.test(fs.readFileSync(dir + '/js/ov-ui.js', 'utf8')) && /dlg\.addEventListener\('change'/.test(fs.readFileSync(dir + '/js/ov-ui.js', 'utf8')), '5. the button and the file\'s own check box go through one change handler, so a click on the name and a click on the button say the same thing');
   /* ---- 6. Paul's relays of 13:16 and 13:20: "No FNA on file." with no FNA at all, and the Instalment Protector slide ---- */
-  await p.evaluate(() => { OV.app.redraw(); OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250);
-  ok(await p.evaluate(() => (document.querySelector('#main .empty-list') || {}).textContent) === 'No FNA on file.', '6. with no FNA at all the block page says "No FNA on file."');
+  await p.evaluate(() => { OV.app.redraw(); OV.app.go('now:needs'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  ok(/No FNA on file\./.test(await p.evaluate(() => document.querySelector('#main').innerText)), '6. with no FNA at all Needs & shortfall says "No FNA on file." (Studio 3.0: the FNA is shown there, spec 7.6)');
   await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('map')); await p.waitForTimeout(1300);
-  ok(await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].some(c => /No FNA on file\./.test(c.textContent))), '6. the front page has a card that says "No FNA on file."');
-  ok(await p.evaluate(() => { const h = [...document.querySelectorAll('#pSlide .pst')].map(e => e.textContent); return h.indexOf('This review') >= 0 && h.indexOf('This review: what we quoted') < 0; }), '6. with policies and no quote at all the section is called This review, not what we quoted');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].some(c => /Needs & shortfall/.test(c.textContent) && /No FNA on file\./.test(c.textContent))), '6. the front page\'s Needs & shortfall card says no needs analysis is on file (Studio 3.0 plain sentence)');
+  ok(await p.evaluate(() => { const h = [...document.querySelectorAll('#pSlide .pst')].map(e => e.textContent); return h.indexOf('This review') < 0 && h.indexOf('This review: what we quoted') < 0 && /Nothing was quoted in this review\./.test(document.querySelector('#pSlide').innerText); }), '6. with policies and no quote at all the This review section is left off and one small line says nothing was quoted (Studio 3.0: an empty section is left off)');
   await p.screenshot({ path: out + '/r24-present-front-nofna.png' });
   ok(await p.evaluate(() => ![...document.querySelectorAll('#pTabs .ptab')].some(t => /Instalment Protector/.test(t.textContent))), '6. with no Instalment Protector in the overview the Presentation has no such tab');
   await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
@@ -148,23 +149,17 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   });
   await p.evaluate(() => { OV.app.go('svFna'); OV.app.openAll(); }); await p.waitForTimeout(250);
   const svT = await p.evaluate(() => (document.querySelector('#main .empty-list') || {}).textContent || '');
-  ok(/^No .+ yet\.$/.test(svT) && !/FNA on file/.test(svT), '6. an empty Servicing FNA page does not claim "No FNA on file" while the client has an FNA: ' + svT);
+  ok(/^No servicing quotes this review\.$/.test(svT) && !/FNA on file/.test(svT), '6. an empty Servicing FNA page does not claim "No FNA on file" while the client has an FNA: ' + svT);
   await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(150);
   await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300);
+  /* Studio 3.0 (spec 15: the tabs are the menu's pages): the Instalment Protector tab of 2.4 is gone; the note stays under every quote table that has a debt instalment */
   const tabs = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent.trim()));
-  ok(tabs[tabs.length - 2] === 'Instalment Protector' && tabs[tabs.length - 1] === 'Medical aid, will & short-term' && tabs.filter(t => /Instalment/.test(t)).length === 1, '6. the Instalment Protector tab is there, once, just before Also in place (round 2.9): ' + tabs.join(' | '));
-  ok(await p.evaluate(() => { const g = document.querySelector('#pTabs .ptg[data-group=extra]'); return !!g && /Good to know/.test(g.querySelector('.ptgh').textContent) && g.querySelectorAll('.ptab').length === 1; }), '6. the tab sits under a small heading of its own, apart from the quote tabs'); 
-  await p.evaluate(() => OV.present.go('instalment')); await p.waitForTimeout(500);
-  const ip = await p.evaluate(() => { const sl = document.querySelector('#pSlide'); return { title: (sl.querySelector('.ptitle') || {}).textContent, heads: [...sl.querySelectorAll('.ipc h3')].map(h => h.textContent), yoursH: (sl.querySelector('.ipyours h3') || {}).textContent, yours: [...sl.querySelectorAll('.ipyours li')].map(li => li.textContent), foot: (sl.querySelector('.ipfoot') || {}).textContent, all: sl.innerText, scale: (m => m ? +m[1] : 0)(/scale\(([\d.]+)\)/.exec(sl.style.transform)), fits: (sl.scrollHeight <= sl.clientHeight + 1 && sl.scrollWidth <= sl.clientWidth + 1) }; });
-  ok(ip.title === 'Instalment Protector' && ip.heads.join('|') === 'What it is|When it applies|How it pays|When it does not pay', '6. the slide has the four cards: ' + ip.title + ' / ' + ip.heads.join('|'));
-  ok(ip.yoursH === 'Your debts with an Instalment Protector' && ip.yours.join('|') === 'Boat loan, Sample Bank: R7,250 p.m.|Garden loan, Sample Bank: R1,180.50 p.m.', '6. the client\'s own debts are listed in the form "<debt>, <lender>: R… p.m.": ' + ip.yours.join('|'));
-  ok(ip.foot === 'A brief summary of BrightRock’s debt instalment protector - full terms in BrightRock’s latest Product Guide.', '6. the footer is the one Paul gave: ' + ip.foot);
-  ok(/retrenched/.test(ip.all) && /36 payments/.test(ip.all) && /outside South Africa/.test(ip.all), '6. the plain-words content is there');
-  ok(ip.scale >= 0.55 && ip.fits, '6. at 1280x720 the slide is drawn at ' + ip.scale + ' of its design size and fits the screen');
-  await p.screenshot({ path: out + '/r24-present-instalment.png' });
-  /* next and back reach it, and the old order is kept */
-  const ipOrder = await p.evaluate(() => OV.pres.shownOrder(OV.app.state).slice(-3).join());
-  ok(/instalment,other$/.test(ipOrder), '6. next and back reach the slide, just before Also in place in the running order (round 2.9): ' + ipOrder);
+  ok(!tabs.some(t => /Instalment/.test(t)) && tabs[tabs.length - 1] === 'Also in place' && !(await p.$('#pTabs .ptg[data-group=extra]')), '6. no Instalment Protector tab and no Good to know heading; the tabs end with Also in place (Studio 3.0): ' + tabs.join(' | '));
+  ok(await p.evaluate(() => OV.pres.instalmentLines(OV.app.state).map(l => l.text || l.label || JSON.stringify(l)).length) === 2, '6. the two debts with an Instalment Protector are still found (the wording table is kept)');
+  await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(300);
+  ok(/Instalment Protector: if you are retrenched/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '6. the quote\'s slide carries the Instalment Protector note under its table');
+  const ipOrder = await p.evaluate(() => OV.pres.shownOrder(OV.app.state).join());
+  ok(!/instalment/.test(ipOrder) && /other$/.test(ipOrder), '6. next and back follow the tabs: no Instalment Protector slide, Also in place last: ' + ipOrder);
   await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
   /* the quote table is not touched by any of this: the golden test t-overview-golden.js guards it; the PDF has no such page */
   ok(!(await pdfOf('golden-240f.pdf').then(P => P.ids.some(i => /instal/i.test(i)))), '6. the PDF has no extra page for it');

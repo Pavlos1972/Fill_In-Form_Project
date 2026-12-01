@@ -92,13 +92,14 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => OV.app.aiOn() && !!FF.lookup.getSettings().apiKey), '2. with a key, reading is on');
 
   /* the dots and what they mean, before anything is filled */
-  const nav = await p.evaluate(() => ({ legend: document.querySelector('#legend').innerText.replace(/\s+/g, ' '), titles: [...document.querySelectorAll('#nav button[data-block]')].map(x => x.title).filter(Boolean).length, sf: document.querySelector('[data-dot=shortfall]').className, sfTitle: document.querySelector('[data-dot=shortfall]').closest('button').title }));
-  ok(/Grey: nothing yet/.test(nav.legend) && /Amber: to check/.test(nav.legend) && /Green: checked/.test(nav.legend) && /Dashed: not needed/.test(nav.legend), '3. a legend under the menu says what the dots mean: ' + nav.legend);
-  ok(nav.titles === 16 && /grey/.test(nav.sf) && /as soon as the FNA quote has figures/.test(nav.sfTitle), '3. every block in the menu has a hover text, and the shortfall dot is grey while the FNA has no figures');
+  const nav = await p.evaluate(() => ({ legend: !!document.querySelector('#legend .dot, #nav .legend'), titles: [...document.querySelectorAll('#nav button.entry')].map(x => x.title).filter(Boolean).length, entries: document.querySelectorAll('#nav button.entry').length, sf: document.querySelector('[data-edot="now:needs"]').className, sfTitle: document.querySelector('[data-edot="now:needs"]').closest('button').title }));
+  ok(!nav.legend, '3. no legend under the menu (Studio 3.0, spec 2): a dot\'s meaning is on its hover text');
+  ok(nav.titles === nav.entries && nav.entries === 9 && /grey/.test(nav.sf) && /No FNA on file/.test(nav.sfTitle), '3. every menu entry has a hover text, and the Needs & shortfall dot is grey while there is no FNA (its hover says so): ' + nav.sfTitle);
 
   /* ---- 4. an FNA from the client's folder: the file window opens in 3. Quotes; the quote and its guide are read ---- */
   await p.evaluate(() => OV.app.go('fna'));
-  ok(await p.evaluate(() => [...document.querySelectorAll('[data-upc]')].map(x => x.textContent).join('|')) === '+ Add FNA quote…', '4. the FNA block has + Add FNA quote… (round 2.0)');
+  const adds = await p.evaluate(() => [...document.querySelectorAll('[data-upc]')].map(x => x.textContent));
+  ok(adds[0] === '+ Add FNA quote…' && adds.indexOf('+ Add reduced quote…') > 0, '4. New policy quotes has + Add FNA quote… first, then the other kinds (Studio 3.0: one page for the new policy quotes): ' + adds.join(' | '));
   await open(['NB', 'Docs, Dina', '3. Quotes', 'BR FNA - 100000011 - R2900.00 - 19.11.26.pdf']); await kinds({ quote: QUOTE, cmp: CMP });
   await p.click('[data-upc=fna]'); await p.waitForTimeout(1800);
   const pk = await picks(); ok(pk.length === 1 && pk[0].startIn === '3. Quotes' && pk[0].multiple === false && pk[0].id === null, '4. the file window opened in the client\'s folder 3. Quotes: ' + JSON.stringify(pk));
@@ -117,8 +118,8 @@ srv.listen(0, async () => {
   ok(JSON.stringify((await st()).factFind.facts) === factsBefore && q.lines.filter(l => l.type === 'child')[0].sname === 'Docz', '4. nothing was overwritten: the Fact Find is as it was and the document\'s own surname is kept');
   const chk = await p.evaluate(() => document.querySelector('#checks').textContent);
   ok(/Amy/.test(chk) && /Cleo/.test(chk), '4. the Checks list the differences too');
-  const dots = await p.evaluate(() => ({ sf: document.querySelector('[data-dot=shortfall]').className, fna: document.querySelector('[data-dot=fna]').className, fnaTitle: document.querySelector('[data-dot=fna]').closest('button').title }));
-  ok(/green/.test(dots.sf) && /amber/.test(dots.fna) && /^To check: \d+ things? (is|are) flagged/.test(dots.fnaTitle), '4. once the FNA has figures the shortfall dot is green; the FNA dot is amber with its reason on hover: ' + dots.fnaTitle.slice(0, 90));
+  const dots = await p.evaluate(() => ({ sf: document.querySelector('[data-edot="now:needs"]').className, fna: document.querySelector('[data-edot="review:new"]').className, fnaTitle: document.querySelector('[data-edot="review:new"]').closest('button').title }));
+  ok(/green/.test(dots.sf) && /amber/.test(dots.fna) && /Amy/.test(dots.fnaTitle), '4. once the FNA has figures the Needs & shortfall dot is green; the New policy quotes dot is amber with its reason on hover: ' + dots.fnaTitle.slice(0, 90));
   await p.screenshot({ path: out + '/studio-fna.png', fullPage: true });
 
   /* ---- 5. a goal analysis report and a proposed investment from their folders ---- */

@@ -438,3 +438,6 @@ ul.svchg li.removed { color: #B3261E; }
 .fdlg details.pknotused > summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .fdlg .pkhist { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 4px 2px; }
 .nav .prog.done, .nav .prog.recorded { display: none !important; }          /* Studio 3.0 (spec 2): one grey line per entry; a bar shows only while a document is read or a block looks */
+/* Studio 3.0 (Paul 19:52): two sources that disagree, both shown with a button for each */
+#main small.pick { display: block; margin-top: 4px; padding: 3px 6px; border-radius: 6px; background: #FFF4E0; color: #8A5300; white-space: normal; }
+#main small.pick .pickb { display: block; white-space: normal; text-align: left; margin: 3px 0 0; color: #0F6E99; text-decoration: underline; }

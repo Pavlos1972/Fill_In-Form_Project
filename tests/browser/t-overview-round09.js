@@ -45,31 +45,24 @@ srv.listen(0, async () => {
   const file = (txt, name) => `new File(${JSON.stringify([txt])}, ${JSON.stringify(name)}, { type: 'application/pdf' })`;
   const ing = (files, o) => p.evaluate(`OV.app.ingest([${files.map(f => file(f[0], f[1])).join(',')}], ${JSON.stringify(o || {})})`);
 
-  /* ---- 1. the legend, and a new overview is all grey ---- */
-  const leg = await p.evaluate(() => document.querySelector('#legend').textContent);
-  ok(/Red: checked, nothing there/.test(leg) && /Grey: nothing yet/.test(leg) && /Amber: to check/.test(leg) && /Green: checked/.test(leg) && /Dashed: not needed/.test(leg), '1. the legend has Red: checked, nothing there');
-  ok(await p.evaluate(() => !document.querySelector('.dot.red[data-dot]') && ![...document.querySelectorAll('[data-note]')].some(e => !e.hidden)), '1. a new overview has no red dot and no comment: nothing has been checked');
-  ok(await p.evaluate(() => !!document.querySelector('#legend .dot.red')), '1. the legend shows a red dot');
+  /* ---- 1. Studio 3.0 (spec 2): no legend; one dot per menu entry, grey / amber / green / dashed (no red); a new overview is all grey ---- */
+  const entries = () => p.evaluate(() => [...document.querySelectorAll('#nav button.entry')].reduce((o, b) => { o[b.dataset.block] = { dot: b.querySelector('[data-edot]').className.replace('dot ', ''), sub: b.querySelector('.esub').textContent, title: b.title }; return o; }, {}));
+  ok(await p.evaluate(() => !document.querySelector('#legend') && !document.querySelector('#nav .navsub')), '1. Studio 3.0: no legend and no sub-lists in the menu');
+  ok(await p.evaluate(() => !document.querySelector('#nav [data-edot].red') && ![...document.querySelectorAll('#nav [data-edot]')].some(e => /amber|green/.test(e.className))), '1. a new overview has no red, amber or green dot: nothing has been checked');
 
   /* ---- 2. a Fact Find with a Liberty and a BrightRock policy, nothing else: Check all blocks (the More menu) ---- */
   await p.evaluate(t => OV.app.fillFactFindText(t, 'ff.json'), JSON.stringify(FFJ()));
   await p.click('#moreMenu summary'); ok(await p.evaluate(() => { const b = document.querySelector('#btnCheck'); return b.checkVisibility() && /Check all blocks/.test(b.textContent); }), '2. the More menu has Check all blocks');
   await p.click('#btnCheck'); await p.waitForTimeout(230);
   const mid = await p.evaluate(() => ({ bars: [...document.querySelectorAll('#nav .prog.checking')].filter(e => !e.hidden).length, txt: [...document.querySelectorAll('#nav .prog.checking em')].map(e => e.textContent)[0] }));
-  ok(mid.bars >= 1 && /Checking/.test(mid.txt), '2. a bar "Checking…" runs under the name of the blocks while it looks: ' + mid.bars + ' at 230 ms');
+  ok(mid.bars >= 1 && /Checking/.test(mid.txt), '2. a bar "Checking…" runs under the menu entries while it looks: ' + mid.bars + ' at 230 ms');
   await p.evaluate(() => OV.app.checkPass()); await p.waitForTimeout(120);
-  ok(await dot('group') === 'red' && /No group benefits and no personal investments/.test(await note('group')), '2. group benefits and personal investments: red, "No group benefits and no personal investments"');
-  ok(await dot('comparative') === 'red' && /No comparative quotes/.test(await note('comparative')), '2. comparative quotes: the Fact Find asks for nothing, so nothing is known and every quote is looked for: red "No comparative quotes" (round 2.4, as before 2.2)');
-  ok(await dot('proposed') === 'red' && /No proposed investments/.test(await note('proposed')), '2. proposed investments: the Fact Find asks for nothing, so red "No proposed investments" (round 2.4)');
-  ok(await dot('goals') === 'red' && /No goal analysis requested/.test(await note('goals')), '2. goal analysis reports: red, "No goal analysis requested"');
-  ok(await dot('investments') === 'red' && /No current investments/.test(await note('investments')), '2. current investments: red');
-  ok(await dot('other') === 'red' && /No medical aid/.test(await note('other')), '2. medical aid, will & short-term: red');
-  ok(await dot('fna') === 'red' && /No FNA quote found/.test(await note('fna')) && await dot('reduced') === 'red', '2. the FNA and the reduced quotes (documents only): the Fact Find asks for nothing, so every quote is looked for and, after the check, a missing one is red (round 2.4, as before 2.2)');
-  ok(await dot('shortfallQuote') === 'na' && /Not needed: no group risk/.test(await note('shortfallQuote')), '2. the shortfall quote without group risk is dashed and says why');
-  ok(await dot('policies') !== 'red' && !(await note('policies')), '2. the policies are there: no red, no comment');
-  const title = await p.evaluate(() => document.querySelector('[data-block="group"]').title);
-  ok(/^Checked, nothing there: No group benefits and no personal investments\./.test(title), '2. the hover text says what red means: ' + title);
+  ok(await dot('group') === 'red' && await dot('investments') === 'red' && await dot('other') === 'red' && await dot('comparative') === 'red' && await dot('proposed') === 'red' && await dot('goals') === 'red' && await dot('shortfallQuote') === 'na' && await dot('policies') !== 'red', '2. the checks still run for every block (their own dots, kept hidden: checked, nothing there; the shortfall quote not needed without group risk)');
   await p.waitForTimeout(2600);
+  const en = await entries();
+  ok(Object.values(en).every(e => /^(grey|amber|green|na)$/.test(e.dot)), '2. every menu entry has one of the four dots of spec 2 (never red): ' + Object.keys(en).map(k => k + ':' + en[k].dot).join(' '));
+  ok(en.group.sub === 'No group benefits' && en.investments.sub === 'None' && en.other.sub === 'None recorded' && en['now:needs'].sub === 'No FNA on file' && en['review:new'].sub === 'None requested' && en['review:servicing'].dot === 'na' && en.policies.sub === '2 policies', '2. each entry\'s grey line says what the check found: ' + Object.keys(en).map(k => k + '=' + en[k].sub).join(' | '));
+  ok(en.group.title === 'No group benefits', '2. the hover text says the same: ' + en.group.title);
   ok(await p.evaluate(() => [...document.querySelectorAll('#nav .prog')].every(e => e.hidden)), '2. the bars are gone once every block has finished: ' + await p.evaluate(() => [...document.querySelectorAll('#nav .prog')].filter(e => !e.hidden).map(e => e.getAttribute('data-prog') + ':' + e.className + ':' + e.textContent.trim()).join(' | ')));
 
   /* ---- 3. a policy of another insurer is ONE row; a BrightRock policy keeps its needs ---- */
@@ -111,7 +104,7 @@ srv.listen(0, async () => {
   await ing([['RED1', 'BR Reduced Quote - 100000041 - 19.11.26.pdf'], ['RED2', 'BR Reduced Quote - 100000042 - 19.11.26.pdf'], ['RED1', 'BR Reduced Quote - 100000041 - 19.11.26.pdf']], { block: 'reduced' }); await p.waitForTimeout(300);
   await ing([['RED2', 'Reduced - the other copy.pdf']], { block: 'reduced' }); await p.waitForTimeout(300);
   await p.evaluate(() => { OV.app.go('reduced'); OV.app.openAll(false); }); await p.waitForTimeout(200);
-  const red = await p.evaluate(() => [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent));
+  const red = await p.evaluate(() => [...document.querySelectorAll('#main [data-sec="reduced"] article.qcard h3')].map(h => h.textContent));          // Studio 3.0: the reduced quotes are a section of New policy quotes
   ok(red.length === 2 && /100000041/.test(red[0]) && /100000042/.test(red[1]), '4. Reduced quotes shows each CP once: ' + JSON.stringify(red));
   await clean(); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(100);
   const box = await p.evaluate(() => { const h = document.querySelector('#main h2').getBoundingClientRect(), cs = [...document.querySelectorAll('#main article.qcard')], l = cs[cs.length - 1].getBoundingClientRect(), m = document.querySelector('#main').getBoundingClientRect(); return { x: m.left, y: h.top - 16, width: m.width, height: l.bottom - h.top + 32 }; });
@@ -150,7 +143,7 @@ srv.listen(0, async () => {
   /* ---- 8. full screen: Paul presents in Microsoft Teams and the client must not see Chrome's tabs, address bar or bookmarks ---- */
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(200);
   const fs = () => p.evaluate(() => ({ el: document.fullscreenElement ? document.fullscreenElement.id : null, btn: document.querySelector('#pBtnFull').textContent, open: OV.present.isOpen, rect: (r => [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)])(document.querySelector('#pres').getBoundingClientRect()), win: [innerWidth, innerHeight] }));
-  ok(await p.evaluate(() => { const b = document.querySelector('#btnPresentFull'); return b.checkVisibility() && /Present full screen/.test(b.textContent) && document.querySelector('#btnPresent').checkVisibility(); }), '8. the overview has Present and Present full screen');
+  ok(await p.evaluate(() => !document.querySelector('#btnPresentFull') && document.querySelector('#btnPresent').checkVisibility()), '8. the overview has Present (Studio 3.0: Present full screen is gone from the top bar; the Presentation has its own Full screen button)');
   await p.click('#btnPresent'); await p.waitForTimeout(500);
   let f = await fs();
   ok(f.open && f.el === null && f.btn === 'Full screen', '8. Present opens the Presentation as before, not in full screen: ' + JSON.stringify(f));
@@ -161,7 +154,7 @@ srv.listen(0, async () => {
   await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(300);
   await p.click('#pres .ptab[data-tab="policies"]'); await p.waitForTimeout(250);
   ok(await p.evaluate(() => OV.present.ps.tab) === 'policies' && (await fs()).el === 'pres', '8. in full screen a tab click moves to its page and stays in full screen');
-  await p.click('#pres .ptab[data-tab="fna"]'); await p.waitForTimeout(300);
+  await p.click('#pres .ptab[data-tab="newq"]'); await p.waitForTimeout(300);          // Studio 3.0: the FNA is on the New policies tab
   await p.click('#pres th[data-pil]'); await p.waitForTimeout(250);
   ok(await p.evaluate(() => !!OV.present.ps.pil && !!document.querySelector('#pres .hl, #pres [data-pil].on, #pres th.hl, #pres td.hl')), '8. in full screen a column click highlights the column');
   const sw0 = await p.evaluate(() => { const s = document.querySelector('#pres [data-act="keys"]'); return s ? s.getAttribute('aria-checked') : null; });
@@ -175,14 +168,14 @@ srv.listen(0, async () => {
   ok(f.el === null && f.open && f.btn === 'Full screen', '8. the first Esc leaves full screen and the Presentation stays open: ' + JSON.stringify(f));
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   ok(!(await p.evaluate(() => OV.present.isOpen)), '8. the next Esc closes the Presentation');
-  /* the same button leaves it too, and Present full screen goes straight in */
-  await p.click('#btnPresentFull'); await p.waitForTimeout(600); f = await fs();
-  ok(f.open && f.el === 'pres' && f.btn === 'Exit full screen', '8. Present full screen opens the Presentation in full screen at once: ' + JSON.stringify(f));
+  /* the same button leaves it too */
+  await p.click('#btnPresent'); await p.waitForTimeout(500); await p.click('#pBtnFull'); await p.waitForTimeout(600); f = await fs();
+  ok(f.open && f.el === 'pres' && f.btn === 'Exit full screen', '8. Present, then Full screen, fills the screen: ' + JSON.stringify(f));
   await p.click('#pBtnFull'); await p.waitForTimeout(500); f = await fs();
   ok(f.open && f.el === null && f.btn === 'Full screen', '8. the same button (Exit full screen) leaves full screen and the Presentation stays open');
   await p.click('#pBtnFull'); await p.waitForTimeout(500); await p.click('#pBtnClose'); await p.waitForTimeout(500);
   ok(await p.evaluate(() => !OV.present.isOpen && !document.fullscreenElement && document.querySelector('#pres').hidden), '8. Close in full screen closes the Presentation and leaves full screen too (the overview is not left in full screen)');
-  ok(await p.evaluate(() => document.querySelector('#btnPresentFull').checkVisibility()), '8. the overview is back with its buttons');
+  ok(await p.evaluate(() => document.querySelector('#btnPresent').checkVisibility()), '8. the overview is back with its buttons');
   ok(!errs.length, '7. no script errors' + (errs.length ? ': ' + errs[0] : ''));
   await b.close(); srv.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
 });

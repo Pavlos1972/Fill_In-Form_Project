@@ -277,7 +277,7 @@
     var s = state(), fs = calc.fnaShown(s), sf = calc.shortfall(s), b = { id: 'shortfall', title: 'Needs & shortfall' }, yr = schema.reviewYear(s);
     if (!fs) return head(b) + empty('No FNA on file.');
     var q = fs.quote, d = schema.parseDMY(q.date), sub = ps.sub === 'sf' ? 'sf' : 'fna';
-    var line = fs.last ? 'Your last needs analysis is from ' + (d ? d.y : 'an earlier year') + (q.date ? ' (' + q.date + ')' : '') + '; none was done in ' + yr + '.' : 'Your needs analysis of ' + (d ? d.y : yr) + (q.date ? ' (' + q.date + ')' : '') + '.';
+    var line = fs.last ? 'No ' + yr + ' FNA on file - the latest FNA is from ' + (d ? d.y : 'an earlier year') + (q.date ? ' (' + q.date + ')' : '') :          /* Paul's sentence of 30 November 13:16, the same as the Studio and the PDF */ 'Your needs analysis of ' + (d ? d.y : yr) + (q.date ? ' (' + q.date + ')' : '') + '.';
     var out = head(b, sub === 'fna' ? hb(true) : hb(false)) + '<div class="qhead"><span class="qinfo">' + esc(line) + '</span>' + vp(idxOf(schema.blockOfQuote[q.kind], 'quotes', q)) + '</div>' +
       tools('<span class="psubs"><button type="button" class="psub' + (sub === 'fna' ? ' on' : '') + '" data-act="nsub" data-s="fna">The needs analysis</button><button type="button" class="psub' + (sub === 'sf' ? ' on' : '') + '" data-act="nsub" data-s="sf">The shortfall</button></span>');
     if (sub === 'fna') return out + linesTable(q, false, q.disabilityAge || s.header.disabilityAge) + (calc.activeLines(q).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; }) ? note('Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.') : '');

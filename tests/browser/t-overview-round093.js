@@ -128,11 +128,11 @@ srv.listen(0, async () => {
 
   /* ---- 5. the entry screen: the FNA's debts, the points, the e-mail box ---- */
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(250); await quiet();
-  const fl = await p.evaluate(() => { const rows = [...document.querySelectorAll('#main .ovt tbody tr.ln')], debt = rows.filter(r => /Debt/.test(r.cells[0].textContent)); return { n: debt.length, lsd: debt.map(r => r.cells[4].querySelector('input[data-p$=".lsd.monthly"]').value), life: debt.map(r => r.cells[2].querySelector('input[data-p$=".life.monthly"]').value), bre: !!document.querySelector('details.bre') }; });
+  const fl = await p.evaluate(() => { const rows = [...document.querySelectorAll('#main [data-sec="fna"] .ovt tbody tr.ln')], debt = rows.filter(r => /Debt/.test(r.cells[0].textContent)); return { n: debt.length, lsd: debt.map(r => r.cells[4].querySelector('input[data-p$=".lsd.monthly"]').value), life: debt.map(r => r.cells[2].querySelector('input[data-p$=".life.monthly"]').value), bre: !!document.querySelector('details.bre') }; });
   ok(fl.n === 2 && fl.lsd.join() === fl.life.join() && fl.lsd.every(x => /R/.test(x)), '2. on the screen the Lump sum disability instalment of each debt equals its Life cover instalment: ' + fl.life.join(' / ') + ' | ' + fl.lsd.join(' / '));
   ok(fl.bre, '3. a BrightRock quote has a Paste BrightRock email box');
-  const acc = await p.evaluate(() => [...document.querySelectorAll('#main tr.ln')].map(r => { const s = r.querySelector('select[data-p$=".accelerated"]'); return r.cells[0].querySelector('b').textContent.trim() + ':' + (s ? s.value : '-'); }));
-  ok(acc.indexOf('Household needs:false') >= 0 && acc.indexOf('Death-related needs:false') >= 0 && acc.indexOf('Debt:true') >= 0 && acc.indexOf('Debt:') >= 0, '11. every need line has its Accelerated / Standalone choice on the entry screen (Standalone for household and death-related, Accelerated for one debt, blank where the quote does not say): ' + acc.join(' | '));
+  const acc = await p.evaluate(() => [...document.querySelectorAll('#main [data-sec="fna"] tr.ln')].map(r => { const s = r.querySelector('select[data-p$=".accelerated"]'); return r.cells[0].querySelector('b').textContent.trim() + ':' + (s ? s.value : '-'); }));
+  ok(acc.indexOf('Household needs:false') >= 0 && acc.indexOf('Death-related needs:false') >= 0 && acc.indexOf('Debt:true') >= 0 && acc.indexOf('Debt:false') >= 0 && acc.every(x => !/:$/.test(x)), '11. every need line has its Accelerated / Standalone choice on the entry screen (Standalone for household and death-related, Accelerated for one debt, and Standalone shown where the quote does not say: Studio 3.0, Paul\'s answer c): ' + acc.join(' | '));
   await p.evaluate(() => document.querySelector('#main .ovt').scrollIntoView()); await p.waitForTimeout(150);
   await p.screenshot({ path: out + '/r4-fna.png', fullPage: false });
 
@@ -171,7 +171,7 @@ srv.listen(0, async () => {
 
   /* ---- 8. block 11 on the screen ---- */
   await p.evaluate(() => OV.app.go('other')); await p.waitForTimeout(300); await quiet();
-  ok(await p.evaluate(() => /Premium paid by the employer/.test([...document.querySelectorAll('#main textarea[data-p$=".note"]')].map(t => t.value).join(' '))), '8. Medical aid and Gap cover show their note on the screen');
+  ok(await p.evaluate(() => { const rows = [...document.querySelectorAll('#main tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return rows.some(t => /^Fact Find Medical aid/.test(t.trim()) && /Premium paid by the employer/.test(t)) && rows.some(t => /Gap cover/.test(t) && /Quote requested/.test(t)); }), '8. Medical aid and Gap cover show their note on the screen (Studio 3.0: in the page\'s table, Note column)');
   await p.screenshot({ path: out + '/r4-block11.png', fullPage: false });
 
   ok(!errs.length, '9. no script errors' + (errs.length ? ': ' + errs[0] : ''));

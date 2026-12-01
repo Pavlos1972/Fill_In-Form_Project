@@ -273,7 +273,7 @@ test('Paul 13:16: with no FNA at all the page says "No FNA on file."; the years 
   const pr = app('js/ov-pres.js'), ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pv = app('js/ov-present.js'), cc = app('js/ov-calc.js');
   const s = storyState(); s.blocks.fna.quotes.forEach(q => { q.removed = true; });
   const cards = pres.story(s).sections.reduce((a, x) => a.concat(x.cards), []);
-  assert.strictEqual(cards.filter(x => x.id === 'needs')[0].text, 'No needs analysis is on file yet.', 'Studio 3.0 (spec 15): the front page, in plain words');
+  assert.strictEqual(cards.filter(x => x.id === 'needs')[0].text, 'No FNA on file.', 'Studio 3.0: the front page says Paul\'s words of 30 November 13:16');
   assert.ok(/No FNA on file\./.test(ui) && /b\.id === 'fna' && !calc\.anyFna\(state\)/.test(ui), 'the block page says it for the FNA block when the client has no FNA at all');
   assert.ok(/'No ' \+ yr \+ ' FNA on file - the latest FNA is from ' \+ d\.y \+ ' \(' \+ String\(q\.date\)\.trim\(\) \+ '\)'/.test(cc), 'one sentence in one place; the years are never typed in');
   assert.ok(/calc\.earlierOf\(state, q\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(ui) && /er\.short/.test(cc), 'the block page, the PDF and the menu use it (Studio 3.0 spec 7.6, 15: the Presentation says it on Needs & shortfall and the front page in plain words)');
