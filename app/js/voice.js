@@ -414,6 +414,7 @@
     will_where: ['held with', 'where is your will', 'who holds', 'where is the will kept'],
     will_broker: ['will broker', 'who drew up', 'who did your will'],
     pr_life: ['life cover a priority', 'life cover is a priority', 'life cover priority', 'life priority', 'risk cover a priority', 'recommend life cover', 'priority life cover'],
+    pr_biz: ['business assurance a priority', 'business assurance priority', 'buy and sell a priority', 'keyman a priority', 'key person a priority', 'recommend business assurance', 'recommend buy and sell', 'recommend keyman cover'],       // 5.9: area 2
     pr_ra: ['ra a priority', 'ra priority', 'retirement annuity a priority', 'retirement annuity priority', 'recommend an ra', 'recommend a retirement annuity'],
     pr_rgar: ['rgar a priority', 'rgar priority', 'retirement goal analysis a priority', 'retirement goal priority', 'recommend an rgar'],
     pr_inv: ['investing a priority', 'invest a priority', 'investment a priority', 'investments a priority', 'invest priority', 'recommend investing', 'recommend an investment', 'tax free a priority'],
@@ -422,6 +423,7 @@
     pr_will: ['will a priority', 'will priority', 'a will a priority', 'estate planning a priority', 'recommend a will', 'update your will a priority'],
     pr_st: ['short term a priority', 'short term priority', 'short term insurance a priority', 'insurance a priority', 'recommend short term'],
     pr_life_cm: ['life comments', 'life cover comments', 'reason for life', 'life instructions'],
+    pr_biz_cm: ['business assurance comments', 'reason for business assurance', 'business assurance instructions'],
     pr_ra_cm: ['ra comments', 'retirement annuity comments', 'reason for the ra', 'ra instructions'],
     pr_rgar_cm: ['rgar comments', 'reason for the rgar', 'rgar instructions'],
     pr_inv_cm: ['invest comments', 'investment comments', 'reason for investing', 'invest instructions'],
@@ -729,7 +731,22 @@
      here (the page's own move command) and in ui.js (the words that let the screen move). Nothing else about the line changes. */
   var MOVE_FILLER = /\b(?:also|just|really|actually|quickly|briefly|still|first)\b,?\s*/gi;
   var MOVE_NOW = /\b(let'?s|let us|we'?ll|we will|we can|we should|i want to|i'?d like to|i would like to)\s+now\b/gi;
-  function futureTail(text) { return NAV_FUTURE.test(norm(text)); }                  // "once we are done", "when", "if": a plan, not an order
+  function futureTail(text) { return NAV_FUTURE.test(norm(text)); }
+  /* 5.9 (Paul, option A): why the next appointment is, from what was said ("We'll meet again next Tuesday at ten to go through the quotes" -> "go through the quotes"). It goes into the follow-up action point; there is no box.
+     A purpose is taken only from a line about the next appointment (or the line right after one: before is the appointment line, or ''), and only after "to", "so (that) we can", "and" or "we'll / we will / we can"
+     with a verb a meeting is for. Said to the client, "you" and "your" become "the client" and "the" in the point for the assistant. */
+  var APPT_CUE = /\b(?:appointment|next meeting|follow[- ]?up (?:meeting|appointment|session)|meet (?:again|up|next)|see you (?:again|next)|next time we (?:meet|speak|talk)|catch up (?:again|next)|get together again|come back to you|set up (?:our|the|a) (?:next )?(?:meeting|appointment))\b/i;
+  var PURPOSE_RE = /\b(?:to|so (?:that )?we can|and|we(?:'ll| will| can| could))\s+((?:go (?:through|over)|run (?:through|over)|walk (?:you )?through|talk (?:through|about)|discuss|look (?:at|over)|review|present|sign|finali[sz]e|compare|explain|complete|chat about|take you through)\b[^.?!;]*)/i;
+  function apptPurpose(text, before) {
+    var t = String(text == null ? '' : text);
+    if (!APPT_CUE.test(t) && !(before && APPT_CUE.test(String(before)))) return '';
+    var m = PURPOSE_RE.exec(t); if (!m) return '';
+    var p = m[1].replace(/\b(?:okay|ok|alright|then|right|yeah|yes)\s*$/i, '').replace(/[,\s]+$/, '').trim();
+    p = p.replace(/\btake you through\b/i, 'take the client through').replace(/\bwalk you through\b/i, 'walk the client through').replace(/\byour\b/gi, 'the').replace(/\byou\b/gi, 'the client');
+    if (p.split(/\s+/).length < 2) return '';
+    return p.length > 90 ? p.slice(0, 90).replace(/\s+\S*$/, '') : p;
+  }
+                  // "once we are done", "when", "if": a plan, not an order
   function stripFiller(text) { return String(text == null ? '' : text).replace(MOVE_FILLER, ' ').replace(MOVE_NOW, '$1').replace(/\s+/g, ' ').trim(); }
   /* -> { type: 'goto', sec } | next | prev | nextSection | prevSection | undo | clear | clearAll | notes | notesOff, or null when it is not a command. */
   function parseCommand(text, idx) {
@@ -1065,7 +1082,7 @@
   var PRI_UNSURE = / (not sure|unsure|maybe|perhaps|undecided|not convinced|on the fence|don'?t know|dont know|don t know|do not know|think about it|think it over|think on it|think this over|sleep on it|need to think|let me think|i ll think|get back to you|come back to you|come back to it|speak to my|talk to my|discuss it with|discuss this with|need some time|need more time|give me some time|give me time) /;
   var PRI_BUDGET = / (check (?:my|the|our|his|her|their)? ?budget|checking (?:my|the|our|his|her|their)? ?budget|look at (?:my|the|our|his|her|their)? ?budget|review (?:my|the|our|his|her|their)? ?budget|work out (?:my|the|our|his|her|their)? ?budget|go through (?:my|the|our|his|her|their)? ?budget|see (?:what|if) i can afford|see (?:what|if) we can afford|see what i can afford|check what i can afford|check if i can afford|check if we can afford|need to budget|budget first|see where i am with my budget|affordability) /;
   var PRI_YES = / (yes|yeah|yep|yup|ja|definitely|absolutely|certainly|agree|agreed|please do|go ahead|sounds good|makes sense|sure|priority|of course) /;
-  ['pr_life', 'pr_ra', 'pr_rgar', 'pr_inv', 'pr_egar', 'pr_med', 'pr_will', 'pr_st'].forEach(function (id) {
+  ['pr_life', 'pr_biz', 'pr_ra', 'pr_rgar', 'pr_inv', 'pr_egar', 'pr_med', 'pr_will', 'pr_st'].forEach(function (id) {
     SPECIAL[id] = function (t) {
       var s = ' ' + t + ' ', budget = PRI_BUDGET.test(s), unsure = PRI_UNSURE.test(s), no = PRI_NO.test(s) && !(budget && !PRI_NOTINT.test(s)), yes = PRI_YES.test(s.replace(/ not (?:a )?priority /g, ' ').replace(/ (?:not sure|unsure) /g, ' '));
       if (no && yes) return { error: 'ambiguous', note: 'priority or not a priority?' };
@@ -1809,7 +1826,7 @@
 
   return {
     norm: norm, wordsToNumber: wordsToNumber, spokenDigits: spokenDigits, spokenDate: spokenDate, yearlessDate: yearlessDate, setMeetingSource: setMeetingSource, setTermSource: setTermSource, setLineSource: setLineSource, termFromLine: termFromLine, spokenTime: spokenTime, spokenEmail: spokenEmail, yesNo: yesNo,
-    buildIndex: buildIndex, parseCommand: parseCommand, stripFiller: stripFiller, futureTail: futureTail, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
+    buildIndex: buildIndex, parseCommand: parseCommand, stripFiller: stripFiller, futureTail: futureTail, apptPurpose: apptPurpose, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
     isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
   };
 });

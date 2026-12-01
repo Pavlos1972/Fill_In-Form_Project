@@ -22,6 +22,31 @@
   /* the policy schedule lists: box, its "Other" box, what to call the policies, and the list they are in */
   var SCHEDS = [['ps_risk', 'ps_risk_ot', 'personal risk policies', 'risk'], ['ps_grp', 'ps_grp_ot', 'group risk benefits', 'grp'], ['ps_ra', 'ps_ra_ot', 'retirement annuities', 'ret_ra'],
     ['ps_pp', 'ps_pp_ot', 'pension and provident funds', 'ret_pp'], ['ps_inv', 'ps_inv_ot', 'investments', 'inv']];
+  /* 5.9 (Paul's rule: one schedule request per insurer, naming each product): what a policy of each list is called in a point. A list with a Type column says the type ("endowment", "pension fund"). */
+  var PRODUCT_OF = { risk: 'personal risk policy', grp: 'group risk benefits', ret_ra: 'retirement annuity', ret_pp: 'pension or provident fund', inv: 'investment', bizpol: 'business assurance policy' };
+  var BIZ_TYPE = { 'Buy & sell': 'buy and sell policy', 'Contingent liability': 'contingent liability policy', Keyman: 'keyman policy' };
+  function productOf(key, r) {
+    var t = String(r.d.type || '').trim();
+    if (key === 'bizpol') return BIZ_TYPE[t] || PRODUCT_OF.bizpol;
+    if ((key === 'inv' || key === 'ret_pp') && t && t !== 'Other') return t.toLowerCase();
+    return PRODUCT_OF[key] || 'policy';
+  }
+  /* 5.9: the seven groups of the action points, in Paul's order of progression. The box shows a heading for each group that has points ("1. Paperwork"); the number is the group's own, so a missing group leaves a gap. */
+  var GROUPS = ['', 'Paperwork', 'Personal risk', 'Business assurance', 'Retirement', 'Investments and education', 'Medical aid, will and short-term', 'Next meeting'];
+  /* Which group a point belongs to, from where it comes (Claude's "from") and its words. Claude gives the group itself; this is the plain version and the check when Claude gives none. */
+  var BIZ_WORDS = /\b(?:buy (?:&|and) sell|contingent liability|key ?man|key person|business assurance)\b/;
+  function groupOf(text, from) {
+    var t = String(text == null ? '' : text).toLowerCase(), f = String(from == null ? '' : from).toLowerCase();
+    if (f === 'appointment' || /\bfollow[- ]?up appointment\b|\bnext (?:appointment|meeting)\b/.test(t)) return 7;
+    if (BIZ_WORDS.test(t) && /\bquotes?\b|\bbusiness assurance\b(?![^.]*\bschedule)/.test(t)) return 3;
+    if (f === 'loa' || f === 'schedules' || f === 'business_policies' || /\bloa\b|letter of authority|\bschedules?\b/.test(t)) return 1;
+    if (f === 'credit_life' || f === 'spend' || /credit life|\bfna\b|shortfall|reduced|brightrock|life quote|life cover|personal risk|disability|dread|income protect|prefers to spend/.test(t)) return 2;
+    if (/retirement annuit|\brgar\b|retirement goal|retirement planning|pension|provident|preservation/.test(t)) return 4;
+    if (/invest|\begar\b|education|tax-free|endowment|unit trust|living annuity|offshore/.test(t)) return 5;
+    if (f === 'referrals' || /valerie|capital legacy|cameron|medical aid|gap cover|\b(?:the|a|an up to date) will\b|\bwill (?:and|&) estate|short-term|short term/.test(t)) return 6;
+    if (BIZ_WORDS.test(t)) return 3;
+    return 1;
+  }
 
   function clean(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] != null && String(o[k]).trim() !== '') r[k] = o[k]; }); return r; }
   function amt(v) { return String(v == null ? '' : v).replace(/\.00$/, '').trim(); }
@@ -65,6 +90,15 @@
     var shows = function (id) { var f = schema.fieldsById[id], b = blockOfField[id]; return !!f && (!b || calc.showIf(b.cond, ctx)) && calc.showIf(f.cond, ctx); };
     var listOn = function (key) { var b = blockOfList[key]; return !b || calc.showIf(b.cond, ctx); };
     var out = { client: v('fname') || 'the client', letter_of_authority: v('loa') || 'not asked yet', schedules: [], credit_life: [], quotes: [], referrals: [], undecided: [], instructions: [], appointment: appointmentText(v), preferred_monthly_spend: shows('pref_spend') ? v('pref_spend') : '', notes: [] };
+    /* 5.9 (Paul, option A): why the next appointment is, as it was said in the meeting ("to go through the quotes"). There is no box for it: the page keeps what it heard (state.apptPurpose). */
+    var purpose = state.apptPurpose && String(state.apptPurpose.text || '').trim();
+    if (purpose && out.appointment) out.appointment_purpose = purpose;
+    /* 5.9: the business assurance policies the business has now: they go into the schedule request of their insurer (one request per insurer), unless the client said Business Assurance is not a priority. */
+    var bizOff = schema.panelsById.biz && v(schema.panelsById.biz.dec) === schema.NOT_PRIORITY;
+    if (!bizOff && listOn('bizpol')) {
+      var bp = (state.l.bizpol || []).filter(function (r) { return store.rowFilled('bizpol', r); }).map(function (r) { return { provider: String(r.d.prov || '').trim(), product: productOf('bizpol', r) }; });
+      if (bp.length) out.business_policies = bp;
+    }
 
     SCHEDS.forEach(function (c) {
       if (!shows(c[0])) return;
@@ -74,7 +108,8 @@
       choice = choice.filter(function (x) { return !onFile(x); });
       var known = rows.length || (c[0] === 'ps_risk' && v('has_risk') === 'Yes') || (c[0] === 'ps_grp' && v('has_group') === 'Yes');
       if (!choice.length && !known) return;                                                      // a choice that was made always counts; "not asked yet" is chased only where the client is known to have the policies (a Yes, or a policy recorded)
-      var sch = { what: c[2], held: held, requested: choice.length ? choice : ['not asked yet'], other: choice.indexOf(OTHER) >= 0 ? v(c[1]) : '' }, nt = v(SCHED_NOTE[c[0]]).replace(/\s+\n/g, '\n').slice(0, 1200);
+      var pols = [].concat(c[3]).reduce(function (a, k) { return listOn(k) ? a.concat((state.l[k] || []).filter(function (r) { return store.rowFilled(k, r); }).map(function (r) { return { provider: String(r.d.prov || '').trim(), product: productOf(k, r) }; })) : a; }, []);
+      var sch = { what: c[2], held: held, policies: pols, requested: choice.length ? choice : ['not asked yet'], other: choice.indexOf(OTHER) >= 0 ? v(c[1]) : '' }, nt = v(SCHED_NOTE[c[0]]).replace(/\s+\n/g, '\n').slice(0, 1200);
       /* The page's note goes with a schedule only when the page has that one schedule. Where two schedules share the page (the RA and the pension and provident funds on Retirement funding; the personal risk and
          group risk on the cover page) the note could be about either: it is not attached to both (it would make Claude drop a chase that the note is not about); it is read once, in notes[] (page_note_id), and each
          schedule says which other schedule shares the page (shared_with). */
@@ -119,17 +154,31 @@
 
     if (shows('bf_fna_req') && v('bf_fna_req') === 'Request a quote') out.quotes.push(clean({ quote: 'FNA quote', kind: BR, type: shows('bf_fna_type') ? v('bf_fna_type') : '', basis: schema.brBasis.fna }));
     if (shows('bf_sf_req') && v('bf_sf_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Shortfall quote', kind: BR, type: shows('bf_sf_type') ? v('bf_sf_type') : '', basis: schema.brBasis.sf }));
-    if (listOn('bfred')) (state.l.bfred || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Reduced quote', kind: BR, type: r.d.type, monthly_amount: amt(r.d.amt), basis: schema.brBasis.red })); });
+    var brSf = shows('bf_sf_req') && v('bf_sf_req') === 'Request a quote', brFna = shows('bf_fna_req') && v('bf_fna_req') === 'Request a quote';
+    var redBasis = brSf ? schema.brBasis.red : brFna ? 'BR Reduced Quote based on BR FNA Quote' : 'BR Reduced Quote';      // 5.9: "based on the shortfall quote if applicable" was written when no shortfall quote was asked for
+    if (listOn('bfred')) (state.l.bfred || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Reduced quote', kind: BR, type: r.d.type, monthly_amount: amt(r.d.amt), basis: redBasis })); });
     if (shows('fna_req') && v('fna_req') === 'Request a quote') out.quotes.push(clean({ quote: 'FNA quote', kind: STD, type: shows('fna_type') ? v('fna_type') : '', insurers: shows('fna_ins') ? parts(v('fna_ins')) : [] }));
     if (shows('sf_req') && v('sf_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Shortfall quote', kind: STD, type: shows('sf_type') ? v('sf_type') : '', insurers: shows('sf_ins') ? parts(v('sf_ins')) : [] }));
     if (listOn('redq')) (state.l.redq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Reduced quote', kind: STD, type: r.d.type, insurers: parts(r.d.ins), monthly_amount: amt(r.d.amt) })); });
     if (listOn('raq')) (state.l.raq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Retirement annuity quote', insurer: r.d.ins, monthly_amount: amt(r.d.monthly), lump_sum: amt(r.d.lump) })); });
     if (shows('rgar_req') && v('rgar_req') === 'Request an RGAR') out.quotes.push(clean({ quote: 'Retirement goal analysis (RGAR)', retire_at: v('ret_age'), net_income_wanted_per_month: amt(v('ret_net')) }));
-    if (listOn('invq')) (state.l.invq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Investment quote', purpose: r.d.purpose, product: r.d.product, insurer: r.d.ins, monthly_amount: amt(r.d.monthly), lump_sum: amt(r.d.lump) })); });
+    /* 5.9: an education quote names the child it is for. The quote list has no child column, so the children are taken in order when there is one education quote for each named child; otherwise each quote says
+       which of them it is ("education quote 1 of 2"), so two quotes are never two identical lines. */
+    var invRows = listOn('invq') ? (state.l.invq || []).filter(function (r) { return r.d.req === 'Request a quote'; }) : [], eduRows = invRows.filter(function (r) { return /education/i.test(String(r.d.purpose || '')); });
+    var kidNames = listOn('kids') ? (state.l.kids || []).map(function (r) { return String(r.d.name || '').trim(); }).filter(Boolean) : [];
+    invRows.forEach(function (r) {
+      var q = clean({ quote: 'Investment quote', purpose: r.d.purpose, product: r.d.product, insurer: r.d.ins, monthly_amount: amt(r.d.monthly), lump_sum: amt(r.d.lump) }), e = eduRows.indexOf(r);
+      if (e >= 0 && eduRows.length === kidNames.length) q.child = kidNames[e];
+      else if (e >= 0 && eduRows.length > 1) q.of = (e + 1) + ' of ' + eduRows.length;
+      out.quotes.push(q);
+    });
     if (shows('egar_req') && v('egar_req') === 'Request an EGAR') out.quotes.push(clean({ quote: 'Education goal analysis (EGAR)', children: listOn('kids') ? (state.l.kids || []).filter(function (r) { return Object.keys(r.d).some(function (k) { return String(r.d[k] || '').trim() !== ''; }); }).length || '' : '' }));
-    if (shows('bs_req') && v('bs_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Buy & sell quote', insurer: v('bs_ins'), cover_amount: amt(v('bs_value')) }));
-    if (shows('cl_req') && v('cl_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Contingent liability quote', lender: v('cl_lender'), loan_balance: amt(v('cl_bal')) }));
-    if (shows('km_req') && v('km_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Keyman quote', keyman: v('km_name'), cover_amount: amt(v('km_amt')) }));
+    /* 5.9: a business assurance quote says what is still missing to request it, and waits for the existing business assurance schedules when the business has policies now. */
+    var still = function (pairs) { var m = pairs.filter(function (x) { return shows(x[0]) && !v(x[0]); }).map(function (x) { return x[1]; }); return m.length ? m : null; };
+    var bizQ = function (q, miss) { if (miss) q.still_needed = miss; if (out.business_policies) q.after_existing_schedules = true; out.quotes.push(q); };
+    if (shows('bs_req') && v('bs_req') === 'Request a quote') bizQ(clean({ quote: 'Buy & sell quote', insurer: v('bs_ins'), cover_amount: amt(v('bs_value')) }), still([['bs_ins', 'the insurer'], ['bs_value', 'the agreed cover value'], ['bs_basis', 'the basis of the value']]));
+    if (shows('cl_req') && v('cl_req') === 'Request a quote') bizQ(clean({ quote: 'Contingent liability quote', lender: v('cl_lender'), loan_balance: amt(v('cl_bal')) }), still([['cl_lender', 'the lender'], ['cl_bal', 'the loan account balance'], ['cl_life', 'the life to be insured']]));
+    if (shows('km_req') && v('km_req') === 'Request a quote') bizQ(clean({ quote: 'Keyman quote', keyman: v('km_name'), cover_amount: amt(v('km_amt')) }), still([['km_name', 'the keyman\'s name'], ['km_role', 'the keyman\'s role'], ['km_amt', 'the cover amount'], ['km_basis', 'the basis of the cover amount']]));
 
     /* A referral for cover that is now with another broker is a take-over: the point for Sitamah says so, so the partner knows what the call is about (version 3.4). */
     var other = function (id) { return v(id) === 'Other broker' && !(state.f[id] && state.f[id].st === 'preset'); };       // the Broker on record boxes start as Other broker (preset): only an answered one means the cover is with another broker
@@ -154,16 +203,16 @@
     return out;
   }
   /* ---------- Priorities to be Focused on (top of Client priorities and quotes needed) ----------
-     Only the GREEN priorities (the client's decision is "Priority: client agrees"), in the order of their numbers 1 to 8, each with a point form summary of what is needed for it: the quotes and analyses to ask for, the
+     Only the GREEN priorities (the client's decision is "Priority: client agrees"), in the order of their numbers 1 to 9, each with a point form summary of what is needed for it: the quotes and analyses to ask for, the
      information still to get from the client, the referral, and the adviser's own comment for the area. A yellow, a red or an undecided area is never in it; with no green area the box is empty and fills as the client agrees.
      focusFacts() is what Claude is sent; focusLocal() writes the same points plainly (used with no Anthropic key and until Claude's version arrives); focusText() puts the headings in, always from the form, never from Claude. */
   var AREA_SCHEDS = { life: ['personal risk policies', 'group risk benefits'], ra: ['retirement annuities', 'pension and provident funds'], inv: ['investments'] };
   var AREA_REFERRAL = { med: 'Valerie', will: 'Capital Legacy', st: 'Cameron' };
-  var AREA_NOTES = { life: ['n_cover', 'n_debts'], ra: ['n_retire'], rgar: ['n_retire'], inv: ['n_inv'], egar: ['n_kids'], med: ['n_ma', 'n_gap'], will: ['n_will'], st: ['n_sti'] };       // the notes boxes of the pages an area is about
+  var AREA_NOTES = { life: ['n_cover', 'n_debts'], biz: ['n_occ'], ra: ['n_retire'], rgar: ['n_retire'], inv: ['n_inv'], egar: ['n_kids'], med: ['n_ma', 'n_gap'], will: ['n_will'], st: ['n_sti'] };       // the notes boxes of the pages an area is about
   function quoteArea(q) {
     if (q.kind === BR || q.kind === STD) return 'life';
     var n = String(q.quote || '');
-    return /^Retirement annuity/.test(n) ? 'ra' : /^Retirement goal/.test(n) ? 'rgar' : /^Investment/.test(n) ? 'inv' : /^Education goal/.test(n) ? 'egar' : null;      // the business assurance quotes are not one of the eight priorities
+    return /^Retirement annuity/.test(n) ? 'ra' : /^Retirement goal/.test(n) ? 'rgar' : /^Investment/.test(n) ? 'inv' : /^Education goal/.test(n) ? 'egar' : /^(?:Buy & sell|Contingent liability|Keyman)/.test(n) ? 'biz' : null;      // 5.9: the business assurance quotes belong to Business Assurance, priority 2
   }
   function focusFacts(state) {
     var f = facts(state), v = function (id) { return String(state.f[id] && state.f[id].v != null ? state.f[id].v : '').trim(); }, out = { client: f.client, areas: [] };
@@ -263,11 +312,14 @@
       }
       if (/^Retirement goal/.test(n)) { return ('Request a retirement goal analysis (RGAR)' + (q.retire_at || q.net_income_wanted_per_month ? ': retire' + (q.retire_at ? ' at ' + q.retire_at : '') + (q.net_income_wanted_per_month ? ' on ' + q.net_income_wanted_per_month + ' p.m. net in today\'s terms' : '') : '') + '.'); }
       if (/^Education goal/.test(n)) { return ('Request an education goal analysis (EGAR)' + (q.children ? ' for ' + (q.children === 1 ? 'the child' : 'the ' + q.children + ' children') : '') + '.'); }
-      var line = 'Request ' + an(n) + (/^(?:FNA|Buy)/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
-      if (q.type) bits.push(q.type); if (q.product) bits.push(q.product.toLowerCase()); if (q.purpose) bits.push(q.purpose.toLowerCase());
+      var line = (q.after_existing_schedules ? 'Once the existing business assurance schedules are in, request ' : 'Request ') + an(n) + (/^(?:FNA|Buy)/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
+      if (q.type) bits.push(q.type); if (q.product) bits.push(q.product.toLowerCase()); if (q.purpose && !q.child && !q.of) bits.push(q.purpose.toLowerCase());
+      if (q.of) bits.push('education quote ' + q.of);
       if (bits.length) line += ' (' + bits.join(', ') + ')';
+      if (q.child) line += ' for ' + q.child + '\'s education';
       if (q.insurer || q.lender || q.keyman) line += ' from ' + (q.insurer || q.lender || q.keyman);
       if (q.monthly_amount) line += ' for ' + q.monthly_amount + ' p.m.'; else if (q.lump_sum) line += ' for a lump sum of ' + q.lump_sum; else if (q.cover_amount) line += ' for cover of ' + q.cover_amount;
+      if (q.still_needed) line += ' (still needed: ' + andList(q.still_needed) + ')';
       return sentence(line.replace(/\.$/, ''));
   }
   function local(state) {
@@ -276,16 +328,7 @@
     if (loa === 'Yes') pts.push('Send ' + who + ' the LOA to sign' + (astute ? ', so the policy schedules can be drawn from Astute.' : '.'));
     else if (loa === 'Not now') pts.push('Do not send the LOA to ' + who + ' yet: not ready to sign. Raise it again at the follow-up appointment.');
     else if (loa === 'not asked yet' && astute) pts.push('Ask ' + who + ' whether the LOA can be sent for signing: it is needed to draw the policy schedules from Astute.');
-    f.schedules.forEach(function (s) {
-      var what = s.what + names(s.held), r = s.requested;
-      if (r.indexOf('not asked yet') >= 0) { pts.push('Ask ' + who + ' how the current policy schedules for the ' + what + ' will be provided.'); return; }
-      if (r.indexOf(CLIENT) >= 0) pts.push('Follow up with ' + who + ' for the current policy schedules, asked for in the meeting, for the ' + what + ': await client response.');
-      if (r.indexOf(ASTUTE) >= 0) {
-        if (loa === 'No') { if (r.indexOf(CLIENT) < 0) pts.push('Ask ' + who + ' to send the current policy schedules for the ' + what + ' directly: there is no signed LOA.'); }
-        else pts.push('Draw the current policy schedules for the ' + what + ' from Astute once the signed LOA is back.');
-      }
-      if (r.indexOf(OTHER) >= 0) pts.push('Await the current policy schedules for the ' + what + ': ' + (s.other ? s.other.replace(/[.\s]+$/, '') : 'other arrangement (to be confirmed)') + '.');
-    });
+    schedulePoints(f, who, loa).forEach(function (p) { pts.push(p); });
     f.credit_life.forEach(function (c) {
       pts.push(c.credit_life === 'Yes' ? 'Ask ' + who + ' for the credit life details' + (c.lender ? ' with ' + c.lender : '') + ' on the ' + c.debt + '.' : 'Ask ' + who + ' whether there is credit life' + (c.lender ? ' with ' + c.lender : '') + ' on the ' + c.debt + (c.credit_life === 'not sure' ? ' (the client was not sure)' : '') + '.');
     });
@@ -293,8 +336,62 @@
     if (f.preferred_monthly_spend && f.quotes.some(function (q) { return q.kind === BR || q.kind === STD; })) pts.push('Note for the life quotes that ' + who + ' prefers to spend ' + amt(f.preferred_monthly_spend) + ' p.m.');
     f.referrals.forEach(function (r) { pts.push('Ask ' + r.who + ' to contact ' + who + ' about ' + r.about + oppText(r) + '.'); });
     f.undecided.forEach(function (u) { pts.push('Follow up with ' + who + ' on ' + u.area + ': ' + u.answer + ' before deciding' + (u.comment ? ' (' + u.comment.replace(/[.\s]+$/, '') + ')' : '') + '.'); });
-    pts.push(f.appointment ? 'Set up a follow-up appointment with ' + who + (/^at /.test(f.appointment) ? ' ' : ' for ') + f.appointment + '.' : 'Set up a follow-up appointment with ' + who + ' (date and time to be agreed).');
-    return pts;
+    pts.push(appointmentPoint(f));
+    var seen = {};
+    return pts.filter(function (p) { var k = String(p).toLowerCase().replace(/[^a-z0-9]+/g, ''); if (seen[k]) return false; seen[k] = 1; return true; });       // 5.9: never the same line twice
+  }
+  /* The follow-up appointment as one point, with why it is when that was said (5.9, option A): "... for Tuesday 08/12/2026 at 10:00 to go through the quotes." */
+  function appointmentPoint(f) {
+    var who = clientRef(f.client), why = f.appointment_purpose ? ' to ' + String(f.appointment_purpose).replace(/^to\s+/i, '').replace(/[.\s]+$/, '') : '';
+    return f.appointment ? 'Set up a follow-up appointment with ' + who + (/^at /.test(f.appointment) ? ' ' : ' for ') + f.appointment + why + '.' : 'Set up a follow-up appointment with ' + who + ' (date and time to be agreed)' + why + '.';
+  }
+  /* 5.9 (Paul's rule): ONE schedule request per insurer, naming every product it holds, the business assurance policies included, for each way the schedules are to be got. A policy with no insurer named
+     keeps the request for its kind of policy. "Await client response" is never written: waiting is not a task. */
+  function schedulePoints(f, who, loa) {
+    var buckets = [], byKey = {};
+    function put(how, provider, product, other) {
+      var k = how + '|' + (provider ? provider.toLowerCase() : '#' + product) + '|' + (other || ''), b = byKey[k];       // a policy with no insurer keeps the request for its own kind
+      if (!b) { b = byKey[k] = { how: how, provider: provider, other: other || '', products: [] }; buckets.push(b); }
+      if (b.products.indexOf(product) < 0) b.products.push(product);
+    }
+    f.schedules.forEach(function (s) {
+      var r = s.requested, hows = [];
+      if (r.indexOf('not asked yet') >= 0) hows.push('ask');
+      else {
+        if (r.indexOf(CLIENT) >= 0) hows.push('client');
+        if (r.indexOf(ASTUTE) >= 0) { if (loa === 'No') { if (r.indexOf(CLIENT) < 0) hows.push('direct'); } else hows.push('astute'); }
+        if (r.indexOf(OTHER) >= 0) hows.push('other');
+      }
+      var pols = (s.policies || []).filter(function (p) { return p.provider; });
+      var bare = (s.policies || []).length > pols.length || !(s.policies || []).length;
+      hows.forEach(function (h) {
+        pols.forEach(function (p) { put(h, p.provider, p.product, h === 'other' ? s.other : ''); });
+        if (bare) put(h, '', s.what, h === 'other' ? s.other : '');
+      });
+    });
+    (f.business_policies || []).forEach(function (p) {
+      var join = buckets.filter(function (b) { return b.provider && p.provider && b.provider.toLowerCase() === p.provider.toLowerCase(); })[0];
+      if (join) { if (join.products.indexOf(p.product) < 0) join.products.push(p.product); }
+      else put('bizask', p.provider, p.product, '');
+    });
+    return buckets.map(function (b) {
+      var one = b.products.length === 1, sched = (b.provider ? 'the ' + b.provider + ' policy schedule' + (one ? '' : 's') : '');
+      var list = andList(b.products);
+      if (!b.provider) {
+        var what = 'the current policy schedules for the ' + list;
+        if (b.how === 'ask') return 'Ask ' + who + ' how ' + what + ' will be provided.';
+        if (b.how === 'client') return 'Follow up with ' + who + ' for ' + what + ', asked for in the meeting.';
+        if (b.how === 'direct') return 'Ask ' + who + ' to send ' + what + ' directly: there is no signed LOA.';
+        if (b.how === 'astute') return 'Draw ' + what + ' from Astute once the signed LOA is back.';
+        return 'Get ' + what + ': ' + (b.other ? b.other.replace(/[.\s]+$/, '') : 'other arrangement (to be confirmed)') + '.';
+      }
+      if (b.how === 'ask') return 'Ask ' + who + ' how ' + sched + ' will be provided: ' + list + '.';
+      if (b.how === 'client') return 'Follow up with ' + who + ' for ' + sched + ', asked for in the meeting: ' + list + '.';
+      if (b.how === 'direct') return 'Ask ' + who + ' to send ' + sched + ' directly (there is no signed LOA): ' + list + '.';
+      if (b.how === 'astute') return 'Draw ' + sched + ' from Astute once the signed LOA is back: ' + list + '.';
+      if (b.how === 'bizask') return 'Ask ' + who + ' for ' + sched + ': ' + list + '.';
+      return 'Get ' + sched + ' (' + (b.other ? b.other.replace(/[.\s]+$/, '') : 'other arrangement, to be confirmed') + '): ' + list + '.';
+    });
   }
   /* The line that opens the box, put in by the form (never written by Claude): the points are for the assistant. */
   function header(state) {
@@ -314,8 +411,26 @@
       return true;
     });
   }
-  /* The points as the box holds them: with a state, the opening line to the assistant first. */
-  function text(lines, state) { return (state ? header(state) + '\n' : '') + (state ? checkPoints(state, lines) : lines).map(function (l) { return '- ' + l; }).join('\n'); }
+  /* 5.9: waiting is not a task: "await client response" (or reply) is taken off the end of any point, whoever wrote it. */
+  function noAwait(l) {
+    var t = String(l == null ? '' : l).replace(/\s*(?:[,;:\u2013\-]\s*|\s+and\s+|\s+then\s+)?(?:and\s+)?(?:await(?:ing)?|wait(?:ing)? for)\s+(?:the\s+)?client(?:'s)?\s+(?:response|reply|answer)\b\.?/gi, '').trim();
+    return t ? (/[.?!)]$/.test(t) ? t : t + '.') : '';
+  }
+  /* The points as the box holds them: with a state, the opening line to the assistant first, then the points in Paul's seven groups (5.9), each group under its heading ("1. Paperwork"), in the order the points came within a group.
+     groups (optional): the group of each line as Claude gave it; a line without one is placed by its words (groupOf). */
+  function text(lines, state, groups) {
+    var items = lines.map(function (l, i) { var g = groups && +groups[i]; return { t: noAwait(l), g: g >= 1 && g <= 7 ? g : groupOf(l) }; }).filter(function (x) { return x.t; });
+    if (!state) return items.map(function (x) { return '- ' + x.t; }).join('\n');
+    var keep = checkPoints(state, items.map(function (x) { return x.t; })), seen = {}, out = [header(state)];
+    items = items.filter(function (x) { var k = x.t.toLowerCase().replace(/[^a-z0-9]+/g, ''); if (keep.indexOf(x.t) < 0 || seen[k]) return false; seen[k] = 1; return true; });
+    for (var g = 1; g <= 7; g++) {
+      var pts = items.filter(function (x) { return x.g === g; });
+      if (!pts.length) continue;
+      out.push(g + '. ' + GROUPS[g]);
+      pts.forEach(function (x) { out.push('- ' + x.t); });
+    }
+    return out.join('\n');
+  }
   /* The BrightRock Fractured quotes asked for, short: ["FNA (New Business)", "Shortfall", "Reduced R 2 500 p.m."] (shown at the top of the BrightRock Risk Calculation page). */
   function brightRockAsked(state) {
     return facts(state).quotes.filter(function (q) { return q.kind === BR; }).map(function (q) {
@@ -323,5 +438,5 @@
     });
   }
 
-  return { checkPoints: checkPoints, OPPORTUNITY: OPPORTUNITY, facts: facts, noteIds: noteIds, key: key, local: local, focusFacts: focusFacts, focusLocal: focusLocal, focusText: focusText, text: text, header: header, clientRef: clientRef, ASSISTANT: ASSISTANT, brightRockAsked: brightRockAsked };
+  return { GROUPS: GROUPS, groupOf: groupOf, noAwait: noAwait, appointmentPoint: appointmentPoint, checkPoints: checkPoints, OPPORTUNITY: OPPORTUNITY, facts: facts, noteIds: noteIds, key: key, local: local, focusFacts: focusFacts, focusLocal: focusLocal, focusText: focusText, text: text, header: header, clientRef: clientRef, ASSISTANT: ASSISTANT, brightRockAsked: brightRockAsked };
 });

@@ -26,7 +26,7 @@ test('nothing in the saved file changed: the same top-level keys, the same boxes
   const s = store.blank(), j = JSON.parse(store.toJSON(s));
   assert.deepStrictEqual(Object.keys(j), ['app', 'schema', 'created', 'modified', 'f', 'l', 'covered', 'sum', 'auto', 'pa', 'focus', 'unplaced', 'claude', 'openai'], 'no new top-level key');
   assert.strictEqual(j.schema, schema.version);
-  assert.strictEqual(Object.keys(schema.fieldsById).length, 241, 'no box added or removed');
+  assert.strictEqual(Object.keys(schema.fieldsById).length, 243, 'no box added or removed since (5.9 added the two boxes of Business Assurance, priority 2: pr_biz and pr_biz_cm)');
   assert.ok(schema.fieldsById.fname && schema.fieldsById.sname, 'the two boxes the Fact Find\'s folder search reads');
 });
 
@@ -35,8 +35,8 @@ test('the scripts the Fact Find loads: folders.js and folders-ui.js before ui.js
   assert.ok(h.indexOf('js/folders.js') < h.indexOf('js/folders-ui.js') && h.indexOf('js/folders-ui.js') < h.indexOf('js/ui.js'));
   assert.ok(h.includes('css/folders.css'));
   assert.ok(h.indexOf('id="btnOpen"') < h.indexOf('id="btnFolders"') && h.indexOf('id="btnFolders"') < h.indexOf('class="grp mid"'), 'Folders… sits with Settings, New and Open…');
-  ['folders.js', 'folders-ui.js', 'ui.js', 'build.js', 'schema.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261118d|20261120a|20261121a|20261122a|20261123c|20261124d|20261124e|20261124f|20261124g|20261124h|20261124i|20261124j|20261124m|20261124s|20261124t|20261124u|20261124v|20261124w|20261130c|20261201a|20261201b|20261125a|20261125b|20261130a|20261130b|20261130c)'), f));
-  ['short-risk.html', 'capture-sheet.html'].forEach(f => ['folders.js', 'folders-ui.js', 'build.js'].forEach(x => assert.match(app(f), new RegExp('js/' + x.replace('.', '\\.') + '\\?v=(?:20261118d|20261120a|20261121a|20261122a|20261123c|20261124d|20261124e|20261124f|20261124g|20261124h|20261124i|20261124j|20261124m|20261124s|20261124t|20261124u|20261124v|20261124w|20261130c|20261201a|20261201b|20261125a|20261125b|20261130a|20261130b|20261130c)'), f + ' ' + x)));
+  ['folders.js', 'folders-ui.js', 'ui.js', 'build.js', 'schema.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261118d|20261120a|20261121a|20261122a|20261123c|20261124d|20261124e|20261124f|20261124g|20261124h|20261124i|20261124j|20261124m|20261124s|20261124t|20261124u|20261124v|20261124w|20261130c|20261201a|20261201b|20261201c|20261125a|20261125b|20261130a|20261130b|20261130c)'), f));
+  ['short-risk.html', 'capture-sheet.html'].forEach(f => ['folders.js', 'folders-ui.js', 'build.js'].forEach(x => assert.match(app(f), new RegExp('js/' + x.replace('.', '\\.') + '\\?v=(?:20261118d|20261120a|20261121a|20261122a|20261123c|20261124d|20261124e|20261124f|20261124g|20261124h|20261124i|20261124j|20261124m|20261124s|20261124t|20261124u|20261124v|20261124w|20261130c|20261201a|20261201b|20261201c|20261125a|20261125b|20261130a|20261130b|20261130c)'), f + ' ' + x)));
 });
 
 test('only the Fact Find\'s .json and PDF look for the client\'s folder: Save as…, the voice log and the questionnaire-style extras do not', () => {

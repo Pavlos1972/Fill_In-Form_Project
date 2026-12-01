@@ -32,7 +32,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await go('prio');
   let f = await look('focus');
   ok(f.on && f.rvShown && !f.taShown, 'the Priorities box shows as a read view');
-  ok(JSON.stringify(f.heads) === JSON.stringify(['1. Personal Risk Covers', '3. RGAR', '8. Short Term']), 'its headings are the three green areas: ' + f.heads.join(' | '));
+  ok(JSON.stringify(f.heads) === JSON.stringify(['1. Personal Risk Covers', '4. RGAR', '9. Short Term']), 'its headings are the three green areas: ' + f.heads.join(' | '));
   ok(f.big.every(Boolean), 'each heading has the larger style');
   ok(f.hSize > f.pSize * 1.1, 'a heading is larger than the points (' + f.hSize + ' px against ' + f.pSize + ' px)');
   ok(f.hWeight >= 700 && f.pWeight < 600, 'a heading is bold and a point is not (' + f.hWeight + ' / ' + f.pWeight + ')');
@@ -55,7 +55,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await go('admin');
   let a = await look('pa_actions');
   ok(a.on && a.rvShown && !a.taShown, 'the Action Points show as a read view');
-  ok(JSON.stringify(a.heads) === JSON.stringify(['Sitamah, please action these for the client Elmer Jonker:']), 'its one heading is the opening line: ' + a.heads.join(' | '));
+  ok(a.heads[0] === 'Sitamah, please action these for the client Elmer Jonker:' && a.heads.length > 1 && a.heads.slice(1).every(h => /^[1-7]\. /.test(h)), 'its headings are the opening line and (5.9) the groups that have points: ' + a.heads.join(' | '));
   ok(a.big[0] && a.hSize > a.pSize * 1.1 && a.hWeight >= 700 && a.hMarginBottom >= 4, 'it is larger and bold with room under it (' + a.hSize + ' px, ' + a.hWeight + ', ' + a.hMarginBottom + ' px)');
   ok(a.pWeight < 600, 'the points are not bold');
   await p.screenshot({ path: out + '/release48-actions.png' });
@@ -67,7 +67,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(a.on && a.heads.length === 0, 'text typed by hand has no heading');
   await p.click('#paRefresh'); await p.waitForTimeout(1500);
   a = await look('pa_actions');
-  ok(a.heads.length === 1 && /^Sitamah, please action these for the client Elmer Jonker:$/.test(a.heads[0]) && a.on, 'after Refresh the read view shows the opening line as a heading again');
+  ok(a.heads.length > 1 && /^Sitamah, please action these for the client Elmer Jonker:$/.test(a.heads[0]) && a.on, 'after Refresh the read view shows the opening line and the group headings again');
 
   /* the PDF, read as text by the real tool */
   const b64 = await p.evaluate(() => FF.pdf.build(FF.app.state).output('datauristring').split(',')[1]);

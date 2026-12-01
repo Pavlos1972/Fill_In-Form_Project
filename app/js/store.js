@@ -356,6 +356,7 @@
     s.focus = cleanPa(j.focus);
     legacyNotes(s, j);
     s.unplaced = (Array.isArray(j.unplaced) ? j.unplaced : []).map(cleanUnplaced).filter(Boolean).slice(0, 60);
+    if (j.apptPurpose && typeof j.apptPurpose === 'object' && String(j.apptPurpose.text || '').trim()) s.apptPurpose = { text: String(j.apptPurpose.text).trim().slice(0, 90), said: String(j.apptPurpose.said || '').slice(0, 200), at: String(j.apptPurpose.at || '') };       // 5.9: why the next appointment is (heard, for the action points)
     s.claude = tallyFrom(j.claude);
     s.openai = speechFrom(j.openai);
     tidyAmounts(s);
@@ -637,6 +638,7 @@
     var date = String(state.f.next_appt && state.f.next_appt.v || '').trim(); if (!date) return null;
     var row = addRow(state, 'appts', { date: date, time: String(state.f.next_appt && state.f.next_time && state.f.next_time.v || ''), outcome: outcome });
     setField(state, 'next_appt', ''); setField(state, 'next_time', '');
+    delete state.apptPurpose;                                                        // 5.9: the purpose was that appointment's
     return row;
   }
   function counts(state, sec) {

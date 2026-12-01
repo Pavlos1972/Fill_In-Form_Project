@@ -518,12 +518,12 @@
   function spanned(f, n, extra) { var o = {}; Object.keys(f).forEach(function (k) { o[k] = f[k]; }); o.s = n; Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; }); return o; }
   /* One area of the Client priorities and quotes needed page: the client's decision and the comments box (with, in a short area, its referral or request in the same row), a short summary beside them, and below the quotes that belong to it.
      The whole area takes a green haze when it is a priority, a red haze when it is not (its quotes are then greyed out; the comments box stays) and a yellow haze while the client is not sure or must check the budget (the quotes stay open).
-     Business assurance is one grey line until the client is a business owner. */
+     Business Assurance (number 2 since 5.9, with its own decision) is one grey line until the client is a business owner. */
   function panelHTML(sec, id) {
     if (schema.panelsById[id] && schema.panelsById[id].dec) FF.autoprio.apply(state);                  // the outcomes the facts give (an undo or a file change may have left one out of step)
     var P = schema.panelsById[id], c = ctx(), v = P.dec ? state.f[P.dec].v : '', cls = v === schema.PRIORITY ? ' p1' : v === schema.NOT_PRIORITY ? ' p2' : (v === schema.UNSURE || v === schema.BUDGET) ? ' p3' : '';
     var applies = calc.showIf(P.cond, c);
-    var chip = !P.dec ? (applies ? 'Business owner' : 'Not applicable') : cls === ' p1' ? 'Priority' : cls === ' p2' ? 'Not a priority' : cls === ' p3' ? (v === schema.BUDGET ? 'Needs to check budget' : 'Needs to think about it') : 'Not yet discussed';
+    var chip = !applies ? 'Not applicable' : !P.dec ? 'Business owner' : cls === ' p1' ? 'Priority' : cls === ' p2' ? 'Not a priority' : cls === ' p3' ? (v === schema.BUDGET ? 'Needs to check budget' : 'Needs to think about it') : 'Not yet discussed';
     var blocks = sec.blocks.filter(function (b) { return b.pri === id; }), head = blocks.filter(function (b) { return b.head; })[0], rest = blocks.filter(function (b) { return !b.head; });
     var h = '<section class="prio' + cls + (applies ? '' : ' na') + '" data-prio="' + id + '"><header><h3>' + esc(schema.areaTitle(P)) + '</h3><span class="sub">' + esc(applies ? P.sub : P.condMsg) + '</span>' +
       (applies ? '' : '<button type="button" class="btn ghost" data-sec="occ">Go to Occupation</button>') + '<span class="chip">' + chip + '</span></header>';
@@ -628,8 +628,8 @@
   }
   /* The status line and the button after a key typed in the box (the text itself is never touched while it is being typed). */
   function paLabels() { var st = document.getElementById('paStatus'), bt = document.getElementById('paRefresh'); if (st) st.textContent = paStatus(); if (bt) bt.textContent = state.pa.edited ? 'Refresh (replaces what I typed)' : 'Refresh'; }
-  function paWrite(lines, key, by) {
-    store.setField(state, 'pa_actions', FF.actions.text(lines, state)); store.setPa(state, key, by);
+  function paWrite(lines, key, by, groups) {
+    store.setField(state, 'pa_actions', FF.actions.text(lines, state, groups)); store.setPa(state, key, by);
     touch(); paPaint();
   }
   /* manual: the Refresh button. Otherwise only while the points are the form's own (not typed over) and the form has changed since they were written. */
@@ -645,7 +645,7 @@
       paBusy = false; paUnchecked = r.unchecked.length; paVerdict = r.notes || {}; paDropped = r.dropped || [];
       paFrom = {}; (r.sources || []).forEach(function (x) { var id = String(x.from).replace(/^notes?:\s*/i, ''); (paFrom[id] = paFrom[id] || []).push(x.text); });
       if (paDropped.length && typeof vmLog === 'function') paDropped.forEach(function (d) { vmLog('action point removed (' + d.why + '): ' + d.text.slice(0, 80)); });
-      if (r.points.length && (manual || (!state.pa.edited && state.pa.key === key))) paWrite(r.points, key, 'claude'); else paPaint();
+      if (r.points.length && (manual || (!state.pa.edited && state.pa.key === key))) paWrite(r.points, key, 'claude', r.groups); else paPaint();
     }, function (e) { paBusy = false; paPaint(); if (manual) toast('Claude could not write the points (' + ((e && e.message) || 'no answer') + '). Plain points were written from the form.'); });
   }
   function paSoon() { clearTimeout(paTimer); paTimer = setTimeout(function () { if (cur === 'admin') paRefresh(false); }, 600); }
@@ -3138,6 +3138,14 @@
     var n = String(text).toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim(), a = String(schema.advisor || '').toLowerCase().trim();
     return !!a && n === a && !vm.erun && !vm.run;
   }
+  /* 5.9 (Paul, option A): the purpose of the next appointment, as it was said, is kept for the follow-up action point (state.apptPurpose; there is no box). The newest one said wins; the conversation log says it was kept. */
+  function vmPurpose(entry) {
+    var prev = vm.recent.length > 1 ? vm.recent[vm.recent.length - 2] : null, before = prev && entry.at - prev.at <= 120000 ? prev.text : '';
+    var p = V.apptPurpose(entry.shown || entry.text, before); if (!p) return;
+    if (state.apptPurpose && state.apptPurpose.text === p) return;
+    state.apptPurpose = { text: p, said: String(entry.shown || entry.text).slice(0, 200), at: new Date().toISOString() };
+    touch(); entry.did.push('kept the purpose of the next appointment for the action points: ' + p);          // the line is not being put on the form yet, so its log is written here
+  }
   function vmHear(text, who, meta) {
     text = String(text == null ? '' : text).trim();
     if (!text) return Promise.resolve();
@@ -3151,6 +3159,7 @@
     entry.seq = ++vm.seq;
     vm.recent.push(entry); if (vm.recent.length > 12) vm.recent.shift();
     cvAdd(entry); cv.live = '';
+    vmPurpose(entry);                                                            // 5.9: why the next appointment is, when this line says it
     var pl0 = null; try { pl0 = vmPlanFor(text, entry); } catch (e) { pl0 = null; }
     try { quick = vmQuickTry(text, entry); } catch (e) { quick = null; }          // a clear answer is on the form already; Claude checks it in its turn below
     if (quick) { entry.quick = quick; entry.quickMs = Date.now() - t0; } else vm.slow++;
