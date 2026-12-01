@@ -444,3 +444,7 @@ ul.svchg li.removed { color: #B3261E; }
 /* Studio 3.1: the ABI list wraps inside its own cell, never into the premium */
 #main .ovt .abil { white-space: normal; overflow-wrap: anywhere; display: inline-block; max-width: 100%; text-align: right; line-height: 1.25; }
 .pres .abil { white-space: normal; display: inline-block; line-height: 1.2; }
+/* Studio 3.1: a page note is a line of its own, never run into the next */
+#main small.navnote { display: block; margin: 2px 0 6px; }
+/* Studio 3.1: the ABI list has room at 1440 px (the ACI points keep enough) */
+.ovt.pols .p-aci { width: 12%; } .ovt.pols .p-s { width: 9%; } .ovt.pols .p-name { width: 17%; }

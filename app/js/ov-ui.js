@@ -226,7 +226,9 @@
     p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return p.join('.');
   }
   /* Every rand amount shows its R and every percentage its % (Paul, 22 November); typing "1000" or "3" is fine, the box tidies it when it is left. */
-  function dispIn(v, kind) {
+  var PREM_PATH = /\.(premium|employer|employee)$|^blocks\.(investments|group|proposed)\.items\.\d+\.monthly$/;          // Studio 3.1: premiums and monthly contributions show two decimals in their boxes too
+  function dispIn(v, kind, path) {
+    if (kind === 'money' && calc.isNum(v) && path && PREM_PATH.test(path)) return calc.fmtPrem(v);
     if (kind === 'money') return calc.isNum(v) ? (v < 0 ? '-R' + fmtIn(-v) : 'R' + fmtIn(v)) : fmtIn(v);
     if (kind === 'pct') return calc.isNum(v) ? fmtIn(v) + '%' : fmtIn(v);
     return kind === 'num' ? fmtIn(v) : (v == null ? '' : String(v));
@@ -250,12 +252,12 @@
   function taLines(path, rows) { var v = store.pathGet(state, path); return '<textarea data-p="' + path + '" data-k="lines" rows="' + (rows || 3) + '" placeholder="One short point on each line (up to three)"' + (state.newer ? ' disabled' : '') + '>' + esc(Array.isArray(v) ? v.join('\n') : (v || '')) + '</textarea>'; }
   function inp(path, kind, cls, ph) {
     var v = store.pathGet(state, path), ro = state.newer ? ' disabled' : '';
-    return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'money' || kind === 'pct' || kind === 'num' ? ' amt' : '') + (v === 'N/A' ? ' isna' : v === 'Not found' ? ' isna notdoc' : '') + '" value="' + esc(dispIn(v, kind)) + '"' +
+    return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'money' || kind === 'pct' || kind === 'num' ? ' amt' : '') + (v === 'N/A' ? ' isna' : v === 'Not found' ? ' isna notdoc' : '') + '" value="' + esc(dispIn(v, kind, path)) + '"' +
       (ph ? ' placeholder="' + esc(ph) + '"' : (kind === 'date' ? ' placeholder="dd/mm/yyyy"' : '')) + ' autocomplete="off"' + ro + '>';
   }
   function inpShow(path, kind, cls, shown, title) {
     var ro = state.newer ? ' disabled' : '', nd = shown === calc.NOT_ON_DOC;
-    return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'pct' || kind === 'money' ? ' amt' : '') + (nd ? ' isna notdoc' : '') + '" value="' + esc(dispIn(shown, kind)) + '"' + (title ? ' title="' + esc(title) + '"' : '') + ' autocomplete="off"' + ro + '>';
+    return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'pct' || kind === 'money' ? ' amt' : '') + (nd ? ' isna notdoc' : '') + '" value="' + esc(dispIn(shown, kind, path)) + '"' + (title ? ' title="' + esc(title) + '"' : '') + ' autocomplete="off"' + ro + '>';
   }
   /* The type box (spec 4.3): Accelerated or Standalone, Standalone unless the document says accelerated. Nothing is saved until the adviser changes it. */
   function accSel(path) {
@@ -276,10 +278,13 @@
   function badgeHTML(path, st, short, o) {
     var b = STB[st] || STB.empty; if (!b[0]) return '';
     if (st === 'confirmed' && o && o.match === 'factfind') return '<span class="tickok" title="The Fact Find and the quote agree: checked by the page">&#10003;</span>';
+    if (st === 'confirmed' && o && o.match === 'document') return '<span class="tickok" title="Read from the document, and no check names it: checked by the page">&#10003;</span>';          // Studio 3.1
     if (st === 'confirmed' && o && o.match === 'quote') return '<span class="tickok" title="This line is in the quote, and the quote is the document: checked by the page">&#10003;</span>';
-    var own = /^blocks\.other\./.test(path) && st === 'ff', label = own ? 'from Fact Find' : b[0], text = short ? STB_SHORT[st] : label, cls = b[1] + (short ? ' short' : ''), tip = own ? 'From the Fact Find (there is no document for this)' : b[0];
+    var rp = st === 'verify' && o ? rowProblem(o) : null;          // Studio 3.1: the chip names its check: To check: <what> - <where>
+    var own = /^blocks\.other\./.test(path) && st === 'ff', label = own ? 'from Fact Find' : rp ? 'To check: ' + (rp.short || rp.message).replace(/\.$/, '') + ' - ' + rp.where : b[0], text = short ? STB_SHORT[st] : label, cls = b[1] + (short ? ' short' : ''), tip = own ? 'From the Fact Find (there is no document for this)' : b[0];
     return st === 'verify' || st === 'ff' ? '<button type="button" class="badge ' + cls + '" data-accept="' + path + '" title="' + esc(tip) + '. Click when this has been checked.">' + text + '</button>' : '<span class="badge ' + cls + '" title="' + esc(tip) + '">' + text + '</span>';
   }
+  function rowProblem(o) { var pr = last && last.problems ? check.realOnes(last.problems) : []; return pr.filter(function (p) { return p.line === o.id; })[0] || pr.filter(function (p) { return !p.line && p.row === o.id; })[0] || null; }
   function R(n) { return calc.fmtR(n); }
   function RP(n) { return calc.isNum(n) ? calc.fmtPrem(n) : calc.fmtR(n); }          // Studio 3.1: every premium and monthly contribution with two decimals (R4,850.00)
   function amt(v) { return v === 'N/A' || v === 'Not found' ? '<span class="na">' + v + '</span>' : (calc.isNum(v) ? '<span class="a">' + R(v) + '</span>' : '<span class="none">&ndash;</span>'); }
@@ -1042,9 +1047,10 @@
     if (!lines.length && !p.length) h = '<div class="ok">&#10003; Nothing to look at.</div>';
     else if (!lines.length) h = '<div class="none">No document has been read yet.</div>';
     var warned = lastLog.filter(function (x) { return x.warn; });
-    var look = lines.filter(function (l) { return l.state === 'tocheck'; }).length + warned.length;
+    var real = check.realOnes(p), notes = p.filter(function (x) { return real.indexOf(x) < 0; }), look = real.length;          // Studio 3.1: ONE number, the checks themselves: the same as Progress and the menu counts
     if (warned.length) h += '<details class="allchecks loadlog"><summary>What the last load said: ' + warned.length + ' to look at</summary>' + warned.map(function (x) { return '<div class="amber">' + esc(x.msg) + '</div>'; }).join('') + '</details>';
-    if (p.length) h += '<details class="allchecks"' + (checksInner ? ' open' : '') + '><summary>All ' + p.length + (p.length === 1 ? ' individual check' : ' individual checks') + '</summary>' + p.map(function (x) { return '<button type="button" class="amber" data-jump="' + (x.block || CLIENT) + '"><b>' + esc(x.where) + '</b> ' + esc(x.message) + '</button>'; }).join('') + '</details>';
+    if (real.length) h += '<details class="allchecks"' + (checksInner ? ' open' : '') + '><summary>The ' + real.length + (real.length === 1 ? ' check' : ' checks') + '</summary>' + real.map(function (x) { return '<button type="button" class="amber" data-jump="' + (x.block || CLIENT) + '"><b>' + esc(x.where) + '</b> ' + esc(x.message) + '</button>'; }).join('') + '</details>';
+    if (notes.length) h += '<details class="allchecks"><summary>' + notes.length + (notes.length === 1 ? ' note' : ' notes') + ' (not counted)</summary>' + notes.map(function (x) { return '<button type="button" class="note" data-jump="' + (x.block || CLIENT) + '"><b>' + esc(x.where) + '</b> ' + esc(x.message) + '</button>'; }).join('') + '</details>';
     /* The whole list is folded (Paul, 23 November: he does not want to see it open); it is closed again after every load, fill and check. */
     $('#checks').innerHTML = '<details class="chkall"' + (checksOpen ? ' open' : '') + '><summary>' + (look ? look + (look === 1 ? ' thing' : ' things') + ' to look at' : (lines.length ? 'All checked' : 'Nothing read yet')) + '</summary>' + h + '</details>';
   }
@@ -1066,25 +1072,25 @@
     return [l.label || t.l || 'Line', l.name || '', l.debt || ''].filter(Boolean).join(' ') + ' in ' + own;
   }
   function goPending(kind) {
-    var rows = store.pendingRows(state, kind), word = kind === 'check' ? 'To check' : 'Waiting';
+    var rows = kind === 'check' ? store.problemRows(state, check.realOnes(last.problems)) : store.pendingRows(state, kind), word = kind === 'check' ? 'To check' : 'Waiting';          // Studio 3.1: to check = the checks of the Checks panel, one by one
     if (pend.state !== state) pend = { state: state, check: 0, waiting: 0 };
     if (!rows.length) { toast(kind === 'check' ? 'Nothing is waiting to be checked.' : 'Nothing is waiting for a document.', 3000); return; }
     var next = rows.filter(function (r) { return r.n > pend[kind]; })[0] || rows[0];
     pend[kind] = next.n;
-    cur = next.block;
-    if (next.isLine || !/^(policies|investments|proposed)$/.test(next.block)) openSet[next.owner.id] = true;      // what hides the row is opened (a folded quote, a policy for one of its lines); a policy's own row is on the screen already and its detail stays closed
+    cur = next.block || cur;
+    if (next.owner && (next.isLine || !/^(policies|investments|proposed)$/.test(next.block))) openSet[next.owner.id] = true;      // what hides the row is opened (a folded quote, a policy for one of its lines); a policy's own row is on the screen already and its detail stays closed
     drawNav(); drawMain(true); refreshChrome();
-    var el = document.querySelector('[data-row="' + next.path + '"]') || document.querySelector('[data-row="' + next.path.replace(/\.lines\.\d+$/, '') + '"]');
+    var el = next.path ? (document.querySelector('[data-row="' + next.path + '"]') || document.querySelector('[data-row="' + next.path.replace(/\.lines\.\d+$/, '') + '"]')) : null;
     if (el) { el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1700); if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
-    toast(word + ': ' + pageName(next.block) + ', ' + pendTitle(next) + ' (' + (rows.indexOf(next) + 1) + ' of ' + rows.length + ')', 3500);
+    toast(word + ': ' + (next.problem ? (next.problem.short || next.problem.message) + ' - ' + (next.problem.where || pageName(cur)) : pageName(next.block) + ', ' + pendTitle(next)) + ' (' + (rows.indexOf(next) + 1) + ' of ' + rows.length + ')', 4500);
   }
   function refreshChrome() {
     last = check.run(state, runOpts());
-    var name = store.clientName(state), c = store.counts(state);
+    var name = store.clientName(state), c = store.counts(state), nCheck = check.realOnes(last.problems).length;          // Studio 3.1: Progress counts the checks of the Checks panel
     $('#clientName').textContent = name || 'New client';
     document.title = 'Client Overview Studio' + (name ? ' - ' + name : '');
     $('#saveState').textContent = (fileBase ? fileBase + ' · ' : '') + (dirty ? 'unsaved changes' : (lastSaved ? 'saved ' + lastSaved.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'no changes'));
-    $('#sFilled').textContent = c.confirmed; $('#sVerify').textContent = c.check; $('#sEmpty').textContent = c.waiting;
+    $('#sFilled').textContent = c.confirmed; $('#sVerify').textContent = nCheck; $('#sEmpty').textContent = c.waiting;
     $('#btnAgree').hidden = !c.check;
     $('#verLine').textContent = 'Version ' + schema.pageVersion + ', ' + schema.released;
     paintDots();
@@ -1159,11 +1165,11 @@
   function navBlockOf(block, q) { return block === 'astute' ? 'investments' : block === 'followup' ? 'other' : block === 'cmp' || block === 'counterletter' ? (q && schema.blockOfQuote[q.kind]) || null : block; }
   function progHTML(id) {
     var p = prog[id], st = p ? p.st : '';
-    return '<span class="prog' + (st ? ' ' + st : '') + '" data-prog="' + id + '"' + (st ? '' : ' hidden') + (p && p.title ? ' title="' + esc(p.title) + '"' : '') + '><i style="width:' + (p ? Math.round(p.pct) : 0) + '%"></i><em>' + esc(p ? p.text : '') + '</em></span>';
+    return '<span class="prog' + (st ? ' ' + st : '') + '" data-prog="' + id + '"' + (st && st !== 'done' && st !== 'checked' ? '' : ' hidden') + (p && p.title ? ' title="' + esc(p.title) + '"' : '') + '><i style="width:' + (p ? Math.round(p.pct) : 0) + '%"></i><em>' + esc(p ? p.text : '') + '</em></span>';
   }
   function paintProg(id) {
     var el = document.querySelector('[data-prog="' + id + '"]'), p = prog[id]; if (!el || !p) return;
-    el.hidden = !p.st; el.className = 'prog ' + p.st; el.querySelector('i').style.width = Math.round(p.pct) + '%'; el.querySelector('em').textContent = p.text; if (p.title) el.title = p.title; else el.removeAttribute('title');
+    el.hidden = !p.st || p.st === 'done' || p.st === 'checked'; el.className = 'prog ' + p.st;          // Studio 3.1 (spec 2): a finished bar is not drawn under a menu entry (the dot, the count and one grey line say it); only a bar of work under way, or a failure, shows el.querySelector('i').style.width = Math.round(p.pct) + '%'; el.querySelector('em').textContent = p.text; if (p.title) el.title = p.title; else el.removeAttribute('title');
   }
   function tick() {
     var any = false;
@@ -1212,14 +1218,15 @@
   function endSearch() { loading = Math.max(0, loading - 1); if (loading) return Promise.resolve(); deferred = false; var all = searchedAll; searchedAll = false; return checkPass({ search: all }); }
   /* Round 2.2: under a quote line the checklist line already says "Not asked for" and "Asked for · outstanding", so the comment that says the same is not drawn twice. */
   function shownNote(id) { var n = busy(id) ? null : noteOf(id), bd = schema.blocksById[id]; if (n && bd && bd.need && (n.text === 'Not asked for' || n.text === 'Asked for: not loaded yet')) return null; return n; }
-  function noteHTML(id) { var n = shownNote(id); return '<small class="navnote' + (n ? ' ' + n.kind : '') + '" data-note="' + id + '"' + (n ? '' : ' hidden') + '>' + esc(n ? n.text : '') + '</small>'; }
+  function pageNote(id) { var n = shownNote(id); return n && n.kind === 'part' ? n : null; }          // Studio 3.1 (spec 3): under a page title only a note that asks for something to be done, on its own line; "not requested" and "none found" are the menu's dot and grey line
+  function noteHTML(id) { var n = pageNote(id); return '<small class="navnote' + (n ? ' ' + n.kind : '') + '" data-note="' + id + '"' + (n ? '' : ' hidden') + '>' + esc(n ? n.text : '') + '</small>'; }
   /* The dot, its hover text and the comment under the name of every block, brought up to date without drawing the menu again. */
   function paintDots() {
     schema.BLOCKS.forEach(function (b) {
-      var d = document.querySelector('[data-dot="' + b.id + '"]'), n = shownNote(b.id), el = document.querySelector('[data-note="' + b.id + '"]'), btn = d && d.closest('button');
+      var d = document.querySelector('[data-dot="' + b.id + '"]'), n = shownNote(b.id), pn = pageNote(b.id), el = document.querySelector('[data-note="' + b.id + '"]'), btn = d && d.closest('button');
       if (d) d.className = 'dot ' + (last.dots[b.id] || 'grey');
       if (btn) btn.title = check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, noteOf(b.id));
-      if (el) { el.hidden = !n; el.className = 'navnote' + (n ? ' ' + n.kind : ''); el.textContent = n ? n.text : ''; }
+      if (el) { el.hidden = !pn; el.className = 'navnote' + (pn ? ' ' + pn.kind : ''); el.textContent = pn ? pn.text : ''; }
       if (b.need) {                                                                                       // round 2.4: the checklist line follows what the Fact Find asked for and what is loaded
         var st = document.querySelector('[data-state="' + b.id + '"]'), r = calc.checklist(state).rows[b.id];
         if (st) { st.hidden = !r.text; st.className = 'navstate ' + r.state + (r.earlier ? ' earlier' : ''); st.textContent = r.text; }
@@ -2092,7 +2099,7 @@
     if (el.tagName === 'INPUT' && /\.terms\.(loadings|exclusions)\.\d+\./.test(p)) { touch(); redraw(); return; }
     if (el.tagName === 'INPUT' && /\.quotes\.\d+\.premium$/.test(p) && (store.pathGet(state, p.replace(/\.premium$/, '')) || {}).counterOf) { check.settleAll(state); touch(); redraw(); return; }          // a premium typed on a counter offer quote is the adviser's check of the figure (the letter's figure follows it): the warning and the premium line are drawn again
     var k = el.getAttribute('data-k'), v = store.pathGet(state, p);
-    if (el.tagName === 'INPUT') { el.value = dispIn(v, k); el.classList.toggle('isna', v === 'N/A' || v === 'Not found'); }
+    if (el.tagName === 'INPUT') { el.value = dispIn(v, k, p); el.classList.toggle('isna', v === 'N/A' || v === 'Not found'); }
     touch(); paintComputed(); paintStatuses();
   });
   $('#main').addEventListener('click', function (e) {                                                      // a View button opens the document inside the page (also in a read-only file)

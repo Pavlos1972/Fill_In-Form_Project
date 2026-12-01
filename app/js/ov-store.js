@@ -640,6 +640,12 @@
   }
   /* The rows the Progress panel counts as "to check" (kind 'check': from the Fact Find or flagged) or "waiting" (kind 'waiting': nothing yet), in the order of the screen, each with where it is (round 5, Paul 23 November: a click on the number goes there):
      n (its place in the whole walk, the same whichever kind is asked), path (the row's address, as the screen's data-row), block, row, owner and isLine. */
+  /* Studio 3.1: the rows the checks are about, one entry for each check (the Checks panel's list), in its order, with the address of the row it names (a line, else the item or quote; none for a check about the whole overview). */
+  function problemRows(state, problems) {
+    var idx = {};
+    walkVisible(state, function (r, b, p, owner) { if (r && r.id && !idx[r.id]) idx[r.id] = { path: p, block: b, row: r, owner: owner, isLine: r !== owner }; });
+    return (problems || []).map(function (pr, i) { var hit = (pr.line && idx[pr.line]) || (pr.row && idx[pr.row]) || null; return { n: i + 1, problem: pr, path: hit ? hit.path : null, block: hit ? hit.block : pr.block, row: hit ? hit.row : null, owner: hit ? hit.owner : null, isLine: hit ? hit.isLine : false }; });
+  }
   function pendingRows(state, kind) {
     var out = [], n = 0;
     walkVisible(state, function (r, b, p, owner) {
@@ -652,5 +658,5 @@
 
   return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
-    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
+    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });
