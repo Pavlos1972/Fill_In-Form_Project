@@ -1,6 +1,6 @@
 /* Client Overview Studio 2.1 (25 November, Paul's answers relayed by the Fix Skills chat at 18:36). A real folder tree of an invented client ("Test, Sia") named the new BrightRock way:  BR <Type> - <quote no> - R<premium> - dd.mm.yy - (<Initials Surname>)  with a
    signed copy ending  - SIGNED. Checked on the real page: (1) the pick list: a Serv Increase loose in 3. Quotes is a straight increase, a Serv Decrease in a policy folder's review folder is a straight reduction tied to the policy, BR Quote is a comparative quote, the CMPO with the
-   quote's number is a pay-out guide, a signed copy beside its unsigned quote is NOT ticked (and is never sent to the reading), a signed copy that is the only copy IS ticked; (2) what Load put where; (3) the PDF: the five pages of Where the client is now always, a quote page only with a
+   quote's number is a pay-out guide, a signed copy beside its unsigned quote is NOT ticked (and is never sent to the reading), a signed copy that is the only copy IS ticked; (2) what Load put where; (3) the PDF: the five pages of Where you are now always, a quote page only with a
    quote, a heading only when a page sits under it; (4) an overview with NO quotes at all: the five pages each say so in one line, in the PDF and in the Presentation, and the Presentation's quote tabs are greyed; nothing is written to the folders. Screenshots (deviceScaleFactor 2): r21-*. */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -98,24 +98,24 @@ srv.listen(0, async () => {
   const waitDone = pg => pg.waitForFunction(() => !document.querySelector('#nav .prog:not([hidden]).reading, #nav .prog:not([hidden]).searching, #nav .prog:not([hidden]).waiting, #nav .prog:not([hidden]).checking'), null, { timeout: 60000 });
   const text = (file, n) => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', file, '-']).toString();
 
-  /* ---- 1. an overview with NO quote at all: the five pages of Where the client is now still print, each with its one line ---- */
+  /* ---- 1. an overview with NO quote at all: the five pages of Where you are now still print, each with its one line ---- */
   await p.evaluate(() => { const s = OV.store.blank(); s.header.fname = 'Sia'; s.header.sname = 'Test'; s.header.overviewDate = '05/01/2027'; OV.app.setState(s); OV.app.openAll(); });
   const b0 = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const f0 = out + '/r21-empty.pdf'; fs.writeFileSync(f0, Buffer.from(b0));
   const ids0 = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids);
-  ok(ids0.join(',') === 'cover,policies,group,investments,other,shortfall', '1. an empty overview prints the cover and the five pages of Where the client is now, and no quote page: ' + ids0.join(','));
+  ok(ids0.join(',') === 'cover,policies,group,investments,other,shortfall', '1. an empty overview prints the cover and the five pages of Where you are now, and no quote page: ' + ids0.join(','));
   const pdfText0 = ids0.map((id, i) => text(f0, i + 1).replace(/\s+/g, ' '));
   ok(/There are no current policies in place\./.test(pdfText0[1]) && /There are no group benefits in place\./.test(pdfText0[2]) && /There are no personal investments in place\./.test(pdfText0[2]) && /There are no current investments in place\./.test(pdfText0[3]) && /No medical aid, gap cover, will, legacy plan or short-term insurance is recorded\./.test(pdfText0[4]) && /There is no FNA quote yet, so the shortfall cannot be worked out\./.test(pdfText0[5]), '1. each of the five pages says so in plain words');
   ok(pdfText0.every(t => /Where you are now/.test(t) && !/New business quotes|Servicing your current policies|Investments & goals/.test(t)), '1. only the heading that has a page under it is drawn (Where you are now)');
   cp.execFileSync('pdftoppm', ['-r', '60', '-f', '2', '-l', '2', '-png', f0, out + '/r21-pdf-empty']);
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   const P0 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(P0.tabs === 'Overview:on|Current policies:on|Group benefits:on|Investments:on|Other:on|Shortfall:on', '1. the Presentation: the five tabs of Where the client is now are open; with no quote at all the headings of the quote pages are not shown: ' + P0.tabs);
+  ok(P0.tabs === 'Overview:on|Current personal risk policies:on|Group benefits:on|Investments:on|Other:on|Shortfall:on', '1. the Presentation: the five tabs of Where you are now are open; with no quote at all the headings of the quote pages are not shown: ' + P0.tabs);
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
   const O0 = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
   ok(/Medical aid/.test(O0) && /This was not discussed in our last meeting\./.test(O0), '1. the Medical aid, will & short-term page of an empty overview still opens and says each cover was not discussed: ' + O0.slice(0, 160));
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(200);
-  ok(/There are no current policies in place\./.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '1. and so does Current policies');
+  ok(/There are no current policies in place\./.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '1. and so does Current personal risk policies');
   await p.screenshot({ path: out + '/r21-present-empty.png' });
   await p.keyboard.press('Escape'); await p.waitForTimeout(250); if (await p.evaluate(() => OV.present.isOpen)) { await p.click('#pBtnClose'); await p.waitForTimeout(200); }
 
@@ -159,7 +159,7 @@ srv.listen(0, async () => {
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const file = out + '/r21-overview.pdf'; fs.writeFileSync(file, Buffer.from(bytes));
   const ids = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids);
-  ok(ids.join(',') === 'cover,policies,group,investments,other,shortfall,svIncrease,svReduction,fna,reduced,comparative', '4. the PDF has the five pages of Where the client is now, the two servicing pages that hold a quote and the three new business pages that hold one; no Servicing FNA, Servicing shortfall, Servicing reduced or Shortfall quote page: ' + ids.join(','));
+  ok(ids.join(',') === 'cover,policies,group,investments,other,shortfall,svIncrease,svReduction,fna,reduced,comparative', '4. the PDF has the five pages of Where you are now, the two servicing pages that hold a quote and the three new business pages that hold one; no Servicing FNA, Servicing shortfall, Servicing reduced or Shortfall quote page: ' + ids.join(','));
   const t1 = text(file, ids.indexOf('svIncrease') + 1).replace(/\s+/g, ' ');
   ok(/Where you are now/.test(t1) && /Servicing your current policies/.test(t1) && /New business quotes/.test(t1) && !/Investments & goals/.test(t1), '4. the three headings that have pages are drawn, the fourth (no page under it) is not');
   cp.execFileSync('pdftoppm', ['-r', '60', '-f', String(ids.indexOf('fna') + 1), '-l', String(ids.indexOf('fna') + 1), '-png', file, out + '/r21-pdf-fna']);

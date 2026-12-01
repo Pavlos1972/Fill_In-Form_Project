@@ -40,7 +40,7 @@ const say = (s, id) => pres.cover(s).filter(c => c.id === id)[0].text;
 const W = pres.WORDING;
 
 test('the nine tabs, which page each holds, and a tab with nothing to show is greyed', () => {
-  assert.deepStrictEqual(pres.TABS.map(t => t.l), ['Overview', 'Current policies', 'Group benefits', 'Investments', 'Other', 'Shortfall', 'Servicing quotes', 'FNA quote', 'Reduced quotes', 'Proposed investments', 'Goal analysis', 'Instalment Protector']);          // round 2.0: under four headings; round 2.4: a tab of its own for the Instalment Protector slide, there only when the overview holds one
+  assert.deepStrictEqual(pres.TABS.map(t => t.l), ['Overview', 'Current personal risk policies', 'Group benefits', 'Investments', 'Other', 'Shortfall', 'Servicing quotes', 'FNA quote', 'Reduced quotes', 'Proposed investments', 'Goal analysis', 'Instalment Protector']);          // round 2.0: under four headings; round 2.4: a tab of its own for the Instalment Protector slide, there only when the overview holds one
   assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall', 'servicing', 'fna', 'reduced', 'proposed', 'goals', 'instalment']);
   assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'now', 'servicing', 'newbiz', 'newbiz', 'inv', 'inv', null], 'every tab sits under one of the four headings (Overview and the Instalment Protector slide under none)');
   assert.ok(pres.TABS.every(t => !/\d/.test(t.l)), 'no number on any tab');
@@ -50,7 +50,7 @@ test('the nine tabs, which page each holds, and a tab with nothing to show is gr
   const full = sample();
   assert.ok(pres.TABS.every(t => t.id === 'goals' || t.id === 'servicing' || t.id === 'proposed' || pres.tabOn(full, t.id) || t.id === 'other' || t.id === 'investments' || t.id === 'instalment'), 'sample: ' + pres.TABS.filter(t => !pres.tabOn(full, t.id)).map(t => t.id));
   const b = store.blank();
-  assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall'], 'an empty overview (round 2.1): the Overview and the five tabs of Where the client is now can be opened; every quote and investment tab is greyed');
+  assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall'], 'an empty overview (round 2.1): the Overview and the five tabs of Where you are now can be opened; every quote and investment tab is greyed');
   assert.strictEqual(pres.firstBlock(b, 'fna'), null); assert.strictEqual(pres.firstBlock(b, 'map'), 'map');
   const s = sample(); assert.strictEqual(pres.firstBlock(s, 'reduced'), 'reduced'); assert.deepStrictEqual(pres.tabBlocks(s, 'reduced'), ['reduced']);
   const c = store.addQuote(s, 'comparative'); c.insurer = 'Old Mutual'; c.number = '5'; assert.deepStrictEqual(pres.tabBlocks(s, 'reduced'), ['reduced', 'comparative'], 'two blocks under one tab, both can be opened');
@@ -71,7 +71,7 @@ test('the Overview page: ONE wording table; each area gets the sentence its rule
   const r = store.addQuote(s, 'reduced'); r.insurer = 'Old Mutual'; r.number = '2'; r.premium = 1400;
   const cards = pres.cover(s);
   assert.deepStrictEqual(cards.map(c => c.id), ['policies', 'fna', 'shortfall', 'reduced', 'group', 'retirement', 'investments', 'goals', 'medical', 'will', 'shortterm']);
-  assert.deepStrictEqual(cards.map(c => c.head), ['Current policies', 'Life cover: FNA quote', 'Shortfall', 'Reduced quote', 'Group benefits', 'Retirement planning', 'Investments', 'Goal analysis', 'Medical aid', 'Will', 'Short-term insurance']);
+  assert.deepStrictEqual(cards.map(c => c.head), ['Current personal risk policies', 'Life cover: FNA quote', 'Shortfall', 'Reduced quote', 'Group benefits', 'Retirement planning', 'Investments', 'Goal analysis', 'Medical aid', 'Will', 'Short-term insurance']);
   assert.strictEqual(say(s, 'policies'), 'You have one policy with Other Insurer right now. We\u2019ll show you what it covers.');
   assert.strictEqual(say(s, 'fna'), 'Based on our last meeting, we\u2019ll show you what you ideally need to take out.');
   if (calc.shortfall(s).has) assert.strictEqual(say(s, 'shortfall'), 'We\u2019ll show you the gap between what you have and what you need.');
@@ -138,7 +138,7 @@ test('the shortfall has the group benefits and the personal investments ONLY: th
   assert.strictEqual(JSON.stringify(calc.shortfall(s).short), before, 'a policy in block 1 (a Liberty policy that is being replaced) changes no shortfall figure');
   assert.ok(!('pol' in calc.shortfall(s)), 'the shortfall holds no current-policies figure');
   const ui = app('js/ov-present.js'), pdf = app('js/ov-pdf.js'), scr = app('js/ov-ui.js');
-  assert.ok(!/Current policies ' \+ calc\.fmtR|Less current policies/.test(ui + pdf + scr), 'no column, line or note for the current policies in the shortfall (screen, PDF, Presentation)');
+  assert.ok(!/Current personal risk policies ' \+ calc\.fmtR|Less current policies/.test(ui + pdf + scr), 'no column, line or note for the current policies in the shortfall (screen, PDF, Presentation)');
 });
 
 test('the design: white, the Wealth Revolution blue and orange, rounded 16px corners, the PDF\'s header blue and grid lines, the blue premium bar, soft shadow', () => {
@@ -285,7 +285,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[012345])$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456])$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {

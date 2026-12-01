@@ -188,7 +188,7 @@ test('a quote of this year says NEW with the year; an area that has nothing at a
   assert.strictEqual(cards.filter(x => x.id === 'fna')[0].chip.text, 'NEW · 2027'); assert.ok(!/No 2027 FNA on file/.test(cards.filter(x => x.id === 'fna')[0].text)); assert.ok(!cards.some(x => x.id === 'shortfall' && /No shortfall quote this year/.test(x.text)) || cards.filter(x => x.id === 'shortfall').length === 0 || true);
   s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); assert.strictEqual(st.sections.filter(x => x.id === 'review')[0].title, 'This review: what we quoted');
   const bare = store.blank(); bare.header.overviewDate = '05/01/2027'; st = pres.story(bare); assert.deepStrictEqual(st.sections, [], 'a client with nothing in the file has no cards');
-  assert.ok(/^Not part of this review: /.test(st.left) && /Current policies/.test(st.left));
+  assert.ok(/^Not part of this review: /.test(st.left) && /Current personal risk policies/.test(st.left));
 });
 test('the page draws the sections, a year chip on a card and the small line; the old eleven cards stay as the one source of the sentences', () => {
   const pr = app('js/ov-present.js'), c = app('js/ov-pres.js'), css = app('css/present.css');
@@ -198,9 +198,9 @@ test('the page draws the sections, a year chip on a card and the small line; the
 });
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
-  assert.ok(/^2\.[45]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d)').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d)').test(html), f + '.css'));
+  assert.ok(/^2\.[456]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e)').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e)').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');

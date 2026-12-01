@@ -5,7 +5,7 @@
   else { root.OV = root.OV || {}; root.OV.schema = factory(); }
 })(typeof self !== 'undefined' ? self : this, function () {
   /* VERSION is the layout of the saved file (docs/OVERVIEW-DATA-CONTRACT.md): the filling skill stops on one it does not know. PAGE_VERSION is the page's own version, which changes with every stage. */
-  var VERSION = '0.1', PAGE_VERSION = '2.5', APP_ID = 'wr-overview';
+  var VERSION = '0.1', PAGE_VERSION = '2.6', APP_ID = 'wr-overview';
 
   /* The four pillars, in the order of the columns. life and lsd have a lump sum and a monthly figure; sev only a lump sum; ip only a monthly figure. */
   var PILLARS = [
@@ -22,14 +22,14 @@
      new business quotes (a new policy); investments and goals. kind says how the block is drawn; qkind is the kind of quote a quote block holds; ff: the block follows the Fact Find (items are added and removed only there);
      add: the label of the "+ Add" button at the bottom of the block (a schedule, a quote or a report is added WHOLE, read from its document: no line is ever added by hand). */
   var GROUPS = [
-    { id: 'now', title: 'Where the client is now', pdf: 'Where you are now' },
+    { id: 'now', title: 'Where you are now', pdf: 'Where you are now' },
     { id: 'servicing', title: 'Servicing quotes (on a current policy)', pdf: 'Servicing your current policies' },
     { id: 'newbiz', title: 'New business quotes (new policy)', pdf: 'New business quotes' },
     { id: 'inv', title: 'Investments & goals', pdf: 'Investments & goals' }
   ];
   var groupsById = {}; GROUPS.forEach(function (g) { groupsById[g.id] = g; });
   var BLOCKS = [
-    { id: 'policies', n: 1, group: 'now', title: 'Current policies', kind: 'policies', ff: true, add: 'Add policy schedule' },
+    { id: 'policies', n: 1, group: 'now', title: 'Current personal risk policies', kind: 'policies', ff: true, add: 'Add policy schedule' },
     { id: 'group', n: 2, group: 'now', title: 'Group benefits & personal investments', kind: 'group', ff: true },
     { id: 'investments', n: 3, group: 'now', title: 'Current investments', kind: 'investments', ff: true },
     { id: 'other', n: 4, group: 'now', title: 'Medical aid, will & short-term', kind: 'other' },

@@ -14,7 +14,7 @@
      A tab with nothing to show is greyed and cannot be clicked; a heading none of whose tabs has anything is not shown. ---------- */
   var TABS = [
     { id: 'map', l: 'Overview', blocks: ['map'] },
-    { id: 'policies', l: 'Current policies', group: 'now', blocks: ['policies'] },
+    { id: 'policies', l: 'Current personal risk policies', group: 'now', blocks: ['policies'] },
     { id: 'group', l: 'Group benefits', group: 'now', blocks: ['group'] },
     { id: 'investments', l: 'Investments', group: 'now', blocks: ['investments'] },
     { id: 'other', l: 'Other', group: 'now', blocks: ['other'] },
@@ -72,7 +72,7 @@
     if (id === 'other') return ((B.other && B.other.items) || []).some(function (i) { return !i.removed && (i.company || i.product || i.note || i.policyNo || calc.isNum(i.premium)); });
     return false;
   }
-  /* A block can be opened when the PDF has a page for it (calc.pageShown) and there is something on it. Round 2.1 (Paul, 25 November): the five blocks of Where the client is now are ALWAYS open (an empty one says so in one line);
+  /* A block can be opened when the PDF has a page for it (calc.pageShown) and there is something on it. Round 2.1 (Paul, 25 November): the five blocks of Where you are now are ALWAYS open (an empty one says so in one line);
      a quote page opens only when it holds a quote. */
   function blockOn(state, id) { var bd = schema.blocksById[id]; return id === 'map' || !!(bd && bd.group === 'now') || (calc.pageShown(state, id) && hasContent(state, id)); }
   function tabOn(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return !!t && t.blocks.some(function (b) { return blockOn(state, b); }); }
@@ -130,7 +130,7 @@
 
   /* The eleven cards: a card with a page behind it (opens) is bright and opens that tab; the others show their sentence only. */
   var AREAS = [
-    { id: 'policies', head: 'Current policies', icon: 'policies', opens: 'policies' },
+    { id: 'policies', head: 'Current personal risk policies', icon: 'policies', opens: 'policies' },
     { id: 'fna', head: 'Life cover: FNA quote', icon: 'fna', opens: 'fna' },
     { id: 'shortfall', head: 'Shortfall', icon: 'shortfall', opens: 'shortfall' },
     { id: 'reduced', head: 'Reduced quote', icon: 'reduced', opens: 'reduced' },
@@ -232,7 +232,7 @@
     var now = [], ps = calc.policies(state);
     if (ps.length) {
       var pt = calc.policyTotals(state), ins = unique(ps.map(function (e) { return e.item.insurer; })), prem = pt.premium.all > 0 ? ', ' + calc.fmtR(pt.premium.all) + ' a month' : '';
-      now.push(card('policies', 'Current policies', 'policies', ps.length === 1 ? 'One policy: ' + ([ps[0].item.insurer, ps[0].item.policyNo].filter(Boolean).join(' ') || 'details to come') + prem + '.' : capital(words(ps.length)) + ' policies' + (ins.length ? ' with ' + listOf(ins) : '') + prem + '.', 'policies'));
+      now.push(card('policies', 'Current personal risk policies', 'policies', ps.length === 1 ? 'One policy: ' + ([ps[0].item.insurer, ps[0].item.policyNo].filter(Boolean).join(' ') || 'details to come') + prem + '.' : capital(words(ps.length)) + ' policies' + (ins.length ? ' with ' + listOf(ins) : '') + prem + '.', 'policies'));
     } else { var pn = viaFF('policies'); if (pn) now.push(pn); }
     if (now.length) sections.push({ id: 'now', title: 'Where you are now', cards: now });
     /* B. this review */

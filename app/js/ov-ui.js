@@ -404,7 +404,7 @@
     var r = calc.replOf(q), list = calc.replaceable(state, q), dis = state.newer ? ' disabled' : '';
     var h = '<div class="replblock"><h4>Replacing existing policies</h4><label class="f"><span class="l">Will this quote replace any of the client&rsquo;s existing policies?</span><div class="box"><select data-replans="' + p + '"' + dis + '><option value="">&nbsp;</option><option value="yes"' + (r.answer === 'yes' ? ' selected' : '') + '>Yes</option><option value="no"' + (r.answer === 'no' ? ' selected' : '') + '>No</option></select></div></label>';
     if (r.answer === 'yes') {
-      h += '<p class="foot">Tick every current policy this quote replaces. Each gets a red note on Current policies, in the PDF and in the Presentation.</p><div class="picks">' +
+      h += '<p class="foot">Tick every current policy this quote replaces. Each gets a red note on Current personal risk policies, in the PDF and in the Presentation.</p><div class="picks">' +
         (list.map(function (e) { var it = e.item; return '<label class="chk"><input type="checkbox" data-replpick="' + p + '|' + esc(it.id) + '"' + (r.policies.indexOf(it.id) >= 0 ? ' checked' : '') + dis + '> ' + esc(calc.policyRef(it)) + (it.product ? ' <small>' + esc(it.product) + '</small>' : '') + '</label>'; }).join('') || '<small class="foot">There are no current policies to pick from yet.</small>') + '</div>';
     }
     return h + '</div>';
@@ -428,24 +428,24 @@
   }
 
   /* ---------- quotes ---------- */
-  /* What a quote's acceptance means for Current policies: issued (shown there), waiting for its counter offer, or waiting for the policy number and start date. */
+  /* What a quote's acceptance means for Current personal risk policies: issued (shown there), waiting for its counter offer, or waiting for the policy number and start date. */
   function issuedNotes(q) {
     if (!calc.accepted(q)) return '';
     var root = calc.parentOf(state, q) || q, ci = calc.chainIssued(state, root);
     if (!q.counterOf && calc.counterOffers(state, q).length) {
       var lv = calc.liveCounter(state, q);
       if (lv.status === 'notaccepted') return '<p class="bad-note">The client did not accept the counter offer, so no policy comes from this quote.</p>';
-      if (lv.status === 'accepted') return ci && ci.id === lv.id ? '' : '<p class="blue">The client accepted the counter offer. Type the policy number and the start date on the counter offer below: it then moves to Current policies as a current policy of ours.</p>';
+      if (lv.status === 'accepted') return ci && ci.id === lv.id ? '' : '<p class="blue">The client accepted the counter offer. Type the policy number and the start date on the counter offer below: it then moves to Current personal risk policies as a current policy of ours.</p>';
       return '<p class="blue">The insurer sent a counter offer: the policy comes from the counter offer once the client has accepted it (see Counter offers below).</p>';
     }
-    if (ci && ci.id === q.id) return '<p class="blue">This ' + (q.counterOf ? 'counter offer' : 'quote') + ' has been issued as a policy, so it is also shown under Current policies as a current policy of ours.</p>';
-    return '<p class="blue">Accepted. When the insurer has issued the policy, type its policy number and start date above: the ' + (q.counterOf ? 'counter offer' : 'quote') + ' then moves to Current policies as a current policy of ours.</p>';
+    if (ci && ci.id === q.id) return '<p class="blue">This ' + (q.counterOf ? 'counter offer' : 'quote') + ' has been issued as a policy, so it is also shown under Current personal risk policies as a current policy of ours.</p>';
+    return '<p class="blue">Accepted. When the insurer has issued the policy, type its policy number and start date above: the ' + (q.counterOf ? 'counter offer' : 'quote') + ' then moves to Current personal risk policies as a current policy of ours.</p>';
   }
   /* ---------- servicing quotes (round 2.0): ONE current policy, the old and the new side by side ---------- */
   function polOptions() { return calc.policies(state).map(function (e) { return { id: e.item.id, l: [e.item.insurer || 'Policy', e.item.policyNo, e.item.product].filter(Boolean).join(' \u00b7 ') }; }); }
   function svPolicySel(q, p) {
     var found = calc.servicingPolicy(state, q), cur = found ? found.id : (q.onPolicy && q.onPolicy.id) || '', opts = polOptions();
-    if (cur && !opts.some(function (o) { return o.id === cur; })) opts.push({ id: cur, l: [q.onPolicy.insurer, q.onPolicy.number].filter(Boolean).join(' ') + ' (not in Current policies any more)' });
+    if (cur && !opts.some(function (o) { return o.id === cur; })) opts.push({ id: cur, l: [q.onPolicy.insurer, q.onPolicy.number].filter(Boolean).join(' ') + ' (not in Current personal risk policies any more)' });
     return '<select data-svpol="' + p + '"' + (state.newer ? ' disabled' : '') + '><option value="">Choose the policy&hellip;</option>' + opts.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.l) + '</option>'; }).join('') + '</select>';
   }
   function svTypeSel(q, p) { return '<select data-svtype="' + p + '"' + (state.newer ? ' disabled' : '') + '>' + schema.SV_KINDS.map(function (k) { return '<option value="' + k + '"' + (k === q.kind ? ' selected' : '') + '>' + esc(schema.blocksById[schema.blockOfQuote[k]].title) + '</option>'; }).join('') + '</select>'; }
@@ -480,7 +480,7 @@
     toastLinks(check.qTitle(root) + ' went to History (not shown): ' + r.why + '.', [{ text: 'Back to this review', fn: function () { root.status = 'pending'; root.uw = null; calc.counterOffers(state, root).forEach(function (c) { if (c.status === 'notaccepted') c.status = 'pending'; }); dirty = true; onDisk = false; touch(); redraw(); } }], 10000);
   }
   function quotesBlock(b) {
-    var list = (state.blocks[b.id].quotes || []), live = calc.shownQuotes(state, b.id), gone = list.filter(function (q) { return q.removed; }), hid = calc.hiddenQuotes(state, b.id);
+    var list = (state.blocks[b.id].quotes || []), live = calc.shownQuotes(state, b.id).filter(function (q) { return !polFilter || polKey(calc.parentOf(state, q) || q) === polFilter; }), gone = list.filter(function (q) { return q.removed; }), hid = calc.hiddenQuotes(state, b.id);
     var note = b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? '<p class="blue">A shortfall quote is only needed when the client has group risk (see Group benefits & personal investments). There is none yet.</p>' : '';
     var cards = live.map(function (q) { var i = list.indexOf(q); return quoteCard(q, i, b.id); }).join('');
     var removed = gone.map(function (q) { var i = list.indexOf(q), path = 'blocks.' + b.id + '.quotes.' + i; return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join('');
@@ -524,7 +524,7 @@
       lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + linesTable(p, it, true) + (it.cmp || (it.wr && /bright/i.test(it.insurer || '')) ? '<div class="under">' + cmpHTML(it, p) + '</div>' : '') + '</article>';
   }
   function policiesBlock() {
-    return '<p class="blue">Current policies come from the Fact Find; a schedule can also be added here with <b>+ Add policy schedule</b> (one the Fact Find does not list is marked, so it is added there too). Each row\'s <b>See more</b> opens that policy\'s whole detail (from its schedule) directly under it. A BrightRock policy shows its needs line by line; a policy of any other insurer is one row with its benefits.</p>' + policyTable() +
+    return '<p class="blue">Current personal risk policies come from the Fact Find; a schedule can also be added here with <b>+ Add policy schedule</b> (one the Fact Find does not list is marked, so it is added there too). Each row\'s <b>See more</b> opens that policy\'s whole detail (from its schedule) directly under it. A BrightRock policy shows its needs line by line; a policy of any other insurer is one row with its benefits.</p>' + policyTable() +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="policies" title="Opens the client\'s Policy Schedules folder: pick the schedule and the page reads the whole policy. If the folder is not found, the normal file window opens.">+ Add policy schedule&hellip;</button></div>';
   }
 
@@ -664,9 +664,17 @@
       return '<tr><td>' + esc(check.qTitle(c)) + '</td><td>' + esc(schema.blocksById[r.block].title) + '</td><td>' + esc(calc.quoteRef(r.root)) + '</td><td>' + esc(schema.statusLabel[c.status] || '') + '</td><td>' + pm + '</td><td>' + nl + (nl === 1 ? ' loading' : ' loadings') + ', ' + ne + (ne === 1 ? ' exclusion' : ' exclusions') + (chk ? ' \u00b7 ' + chk + ' to check' : '') + '</td><td><button type="button" class="x" data-gocounter="' + r.block + '|' + esc(c.id) + '">Open</button></td></tr>';
     }).join('') + '</tbody></table></div>';
   }
+  /* A page of THIS REVIEW: one policy's servicing quotes (each kind under its heading, filtered to that policy), or New policies (the new business blocks, each under its heading). Each section is the block's own page, add buttons included. */
+  function reviewHTML(id) {
+    var ids = id === REVIEW_NEW ? NB_IDS.filter(function (x) { return !(x === 'fna' && fnaBackground()); }) : SV_IDS, key = id === REVIEW_NEW ? null : id.slice(REVIEW_SV.length);
+    var keep = key ? ids.filter(function (x) { return calc.mainQuotes(state, x).some(function (q) { return polKey(q) === key; }); }) : ids;
+    polFilter = key; var html = keep.map(function (x) { return '<section class="revsec"><h3 class="secth">' + esc(schema.blocksById[x].title) + '</h3>' + quotesBlock(schema.blocksById[x]) + '</section>'; }).join(''); polFilter = null;
+    return (key ? '<p class="sub">The servicing quotes on this policy. To add another kind, open <b>Each kind of servicing quote</b> in the menu.</p>' : '<p class="sub">The quotes for new policies in this review, each kind under its heading.</p>') + html;
+  }
   function blockHTML(id) {
     if (id === CLIENT) return clientHTML();
     if (id === COUNTERS) return countersHTML();
+    if (id === REVIEW_NEW || id.indexOf(REVIEW_SV) === 0) return reviewHTML(id);
     var b = schema.blocksById[id];
     var draw = { policies: policiesBlock, group: groupBlock, shortfall: shortfallBlock, investments: investmentsBlock, proposed: proposedBlock, goals: goalsBlock, other: otherBlock }[b.kind];
     return draw ? draw() : quotesBlock(b);
@@ -679,20 +687,43 @@
   function sumHTML() { var t = sumText(); return '<div class="navsum' + (t ? '' : ' none') + '" data-navsum' + (t ? '' : ' hidden') + '>' + esc(t) + '</div>'; }
 
   /* ---------- the screen ---------- */
+  /* ---------- the menu (Studio 2.6, the Overview framework rulebook section 4) ----------
+     WHERE YOU ARE NOW (Current personal risk policies; Your last needs analysis, only when the FNA is Background; group benefits; investments; medical aid, will & short-term; the shortfall), THIS REVIEW (one entry for each policy with a
+     servicing quote; New policies) and INVESTMENTS & GOALS; History (not shown) at the bottom. The block entries stay under a fold below their entry, so every bar, dot and note of a block is still in the menu. */
+  var REVIEW_SV = 'review:sv:', REVIEW_NEW = 'review:new', NB_IDS = ['fna', 'shortfallQuote', 'reduced', 'comparative'], SV_IDS = schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; });
+  var polFilter = null;
+  function polKey(q) { var o = q && q.onPolicy; return o && (o.id || o.number) ? String(o.id || o.number) : 'none'; }
+  function fnaBackground() { var f = calc.mainQuotes(state, 'fna')[0]; return !!f && calc.quoteRole(state, f).role === 'background'; }
+  function svPolicies() {
+    var out = [], byKey = {};
+    SV_IDS.forEach(function (id) { calc.mainQuotes(state, id).forEach(function (q) { var k = polKey(q); if (!byKey[k]) { byKey[k] = { key: k, blocks: [], n: 0, q: q }; out.push(byKey[k]); } if (byKey[k].blocks.indexOf(id) < 0) byKey[k].blocks.push(id); byKey[k].n++; }); });
+    out.forEach(function (e) { var it = calc.servicingPolicy ? calc.servicingPolicy(state, e.q) : null, o = e.q.onPolicy || {}, ins = (it && it.insurer) || o.insurer || '', no = (it && it.policyNo) || o.number || ''; e.label = e.key === 'none' ? 'Servicing quote, no policy chosen' : ((ins + ' ' + no).trim() || 'A current policy'); });
+    return out;
+  }
+  function worstDot(ids) { var ds = ids.map(function (id) { return last.dots[id] || 'grey'; }); return ['red', 'amber', 'green'].filter(function (d) { return ds.indexOf(d) >= 0; })[0] || (ds.every(function (d) { return d === 'na'; }) ? 'na' : 'grey'); }
+  function blockBtn(b, label) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(label || b.title) + (b.kind === 'quotes' && calc.shownQuotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.shownQuotes(state, b.id).length + '</small>' : '') + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }
+  function entryBtn(id, label, ids, n, sub) { return '<button type="button" class="entry" data-block="' + id + '"' + (id === cur ? ' aria-current="true"' : '') + '><span><i class="dot ' + worstDot(ids) + '"></i>' + esc(label) + (n ? '<small class="cnt">' + n + '</small>' : '') + (sub ? '<small class="d">' + esc(sub) + '</small>' : '') + '</span></button>'; }
+  var foldShut = {};          // the folds start open (a red note or a bar under a block must be seen); the adviser can close one for the visit
+  function foldOf(title, ids) { var open = ids.indexOf(cur) >= 0 || !foldShut[title]; return '<details class="navsub" data-fold="' + esc(title) + '"' + (open ? ' open' : '') + '><summary>' + esc(title) + '</summary>' + ids.map(function (id) { return blockBtn(schema.blocksById[id], id === 'fna' && fnaBackground() ? 'Your last needs analysis' : null); }).join('') + '</details>'; }
   function drawNav() {
-    var h = '<button type="button" data-block="' + CLIENT + '"' + (cur === CLIENT ? ' aria-current="true"' : '') + '><span>Client details</span></button>';
-    h += schema.GROUPS.map(function (g) {                                                                  // round 2.0 (Paul, 25 November): the menu is under four headings
-      return '<div class="sep grp" data-group="' + g.id + '">' + esc(g.title) + '</div>' + (g.id === 'servicing' ? sumHTML() : '') + schema.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) { return '<button type="button" data-block="' + b.id + '"' + (b.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(check.dotText(state, b.id, last.dots[b.id] || 'grey', last.problems, (last.notes || {})[b.id])) + '"><span><i class="dot ' + (last.dots[b.id] || 'grey') + '" data-dot="' + b.id + '"></i>' + esc(b.title) + (b.kind === 'quotes' && calc.shownQuotes(state, b.id).length ? '<small class="cnt" title="Quotes in this block">' + calc.shownQuotes(state, b.id).length + '</small>' : '') + '</span>' + progHTML(b.id) + stateHTML(b.id) + noteHTML(b.id) + '</button>'; }).join('');
-    }).join('');
+    var B = schema.blocksById, h = '<button type="button" data-block="' + CLIENT + '"' + (cur === CLIENT ? ' aria-current="true"' : '') + '><span>Client details</span></button>';
+    var bg = fnaBackground();
+    h += '<div class="sep grp" data-group="now">Where you are now</div>' + ['policies'].concat(bg ? ['fna'] : []).concat(['group', 'investments', 'other', 'shortfall']).map(function (id) { return blockBtn(B[id], id === 'fna' ? 'Your last needs analysis' : null); }).join('');
+    var svs = svPolicies(), nb = NB_IDS.filter(function (id) { return !(id === 'fna' && bg); }), nbN = nb.reduce(function (t, id) { return t + calc.mainQuotes(state, id).length; }, 0);
+    h += '<div class="sep grp" data-group="review">This review</div>' + sumHTML() + svs.map(function (e) { return entryBtn(REVIEW_SV + e.key, e.label, e.blocks, e.n, e.blocks.map(function (id) { return B[id].title; }).join(', ')); }).join('') + foldOf(svs.length ? 'Each kind of servicing quote' : 'Servicing quotes (none yet)', SV_IDS) +
+      entryBtn(REVIEW_NEW, 'New policies', nb, nbN, 'New business quotes') + foldOf('Each kind of new business quote', nb);
+    h += '<div class="sep grp" data-group="inv">Investments &amp; goals</div>' + ['proposed', 'goals'].map(function (id) { return blockBtn(B[id]); }).join('');
     var nc = counterRows().length; if (nc) h += '<button type="button" data-block="' + COUNTERS + '"' + (cur === COUNTERS ? ' aria-current="true"' : '') + ' title="Every counter offer of this client"><span><i class="dot ' + (counterRows().some(function (r) { return calc.termsToCheck(r.c) > 0 || !calc.activeLines(r.c).length || r.c.st !== 'confirmed'; }) ? 'amber' : 'green') + '"></i>Counter offers <small>&nbsp;(' + nc + ')</small></span></button>';
     var hist = calc.historyList(state); if (hist.length) h += '<details class="navhist" id="navhist"><summary>History (not shown) (' + hist.length + ')</summary>' + hist.map(function (x) { return '<button type="button" data-block="' + x.block + '" title="' + esc(x.why) + '"><span>' + esc(check.qTitle(x.q) + (x.q.date ? ' \u00b7 ' + x.q.date : '')) + '<small>' + esc(x.why) + '</small></span></button>'; }).join('') + '</details>';
     h += '<div class="legend" id="legend"><div class="sep">The dots</div>' + check.LEGEND.map(function (l) { return '<div><i class="dot ' + l[0] + '"></i>' + (l[0] === 'na' ? 'Dashed: not needed (for example, no shortfall quote without group risk)' : { grey: 'Grey: nothing yet', amber: 'Amber: to check', green: 'Green: checked', red: 'Red: checked, nothing there' }[l[0]]) + '</div>'; }).join('') + '</div>';
     $('#nav').innerHTML = h;
+    [].forEach.call(document.querySelectorAll('#nav details.navsub'), function (d) { d.addEventListener('toggle', function () { foldShut[d.getAttribute('data-fold')] = !d.open; }); });
   }
   /* The page before and the page after this one, skipping a page that does not apply (no shortfall quote page without group risk). */
-  function pageName(id) { return id === CLIENT ? 'Client details' : id === COUNTERS ? 'Counter offers' : schema.blocksById[id].title; }
+  function pageName(id) { if (id === REVIEW_NEW) return 'New policies'; if (id.indexOf(REVIEW_SV) === 0) { var e = svPolicies().filter(function (x) { return REVIEW_SV + x.key === id; })[0]; return e ? e.label : 'Servicing quotes'; } return id === CLIENT ? 'Client details' : id === COUNTERS ? 'Counter offers' : id === 'fna' && fnaBackground() ? 'Your last needs analysis' : schema.blocksById[id].title; }
   function pagerHTML() {
-    var order = [CLIENT].concat(schema.BLOCKS.map(function (b) { return b.id; })).concat(counterRows().length ? [COUNTERS] : []), i = order.indexOf(cur), ok = function (id) { var bd = schema.blocksById[id]; return id === CLIENT || ((last.dots || {})[id] !== 'na' && !(bd && bd.servicing && !calc.quotes(state, id).length)); }, prev = null, next = null, j;          // round 2.0: Back and Next pass an empty servicing page by (the menu still reaches it)
+    var menuOrder = [CLIENT, 'policies'].concat(fnaBackground() ? ['fna'] : []).concat(['group', 'investments', 'other', 'shortfall']).concat(svPolicies().map(function (e) { return REVIEW_SV + e.key; })).concat([REVIEW_NEW, 'proposed', 'goals']).concat(counterRows().length ? [COUNTERS] : []);   // Studio 2.6: the menu's order
+    var order = menuOrder.indexOf(cur) >= 0 ? menuOrder : [CLIENT].concat(schema.BLOCKS.map(function (b) { return b.id; })).concat(counterRows().length ? [COUNTERS] : []), i = order.indexOf(cur), ok = function (id) { var bd = schema.blocksById[id]; return id === CLIENT || ((last.dots || {})[id] !== 'na' && !(bd && bd.servicing && !calc.quotes(state, id).length)); }, prev = null, next = null, j;          // round 2.0: Back and Next pass an empty servicing page by (the menu still reaches it)
     for (j = i - 1; j >= 0 && !prev; j--) if (ok(order[j])) prev = order[j];
     for (j = i + 1; j < order.length && !next; j++) if (ok(order[j])) next = order[j];
     return '<div class="pagenav"><span>' + (prev ? '<button type="button" class="btn small" data-block="' + prev + '">&lsaquo; Back: ' + esc(pageName(prev)) + '</button>' : '') + '</span><span>' + (next ? '<button type="button" class="btn small" data-block="' + next + '">Next: ' + esc(pageName(next)) + ' &rsaquo;</button>' : '') + '</span></div>';
@@ -980,7 +1011,7 @@
     dlg.showModal(); dlg.querySelector('#setKey').focus();
   }
   /* What a document becomes in the overview. data: what was read (null: only recorded). */
-  /* The current policy a servicing quote file is about (round 2.0): the policy folder it sits in names the policy (its number), matched with Current policies by policy number, else by insurer when the client has only one policy of that insurer. null: not told. */
+  /* The current policy a servicing quote file is about (round 2.0): the policy folder it sits in names the policy (its number), matched with Current personal risk policies by policy number, else by insurer when the client has only one policy of that insurer. null: not told. */
   function policyOfFile(file, o) {
     var F = window.FF && FF.folders, dir = dirOf(file, o) || '', seg = String(dir).split(/\s*\\\s*/)[0]; if (!F || !seg || !F.parsePolicyFolder) return null;
     var pf = F.parsePolicyFolder(seg), all = calc.policies(state), key = F.numKey ? F.numKey(pf.number) : String(pf.number || ''), hit = null;
@@ -1058,7 +1089,7 @@
       else if (!item && block === 'policies' && data) {                                                    // round 2.0 (Paul, 25 November): a schedule the Fact Find does not list is ADDED and marked "Not in the Fact Find - add it there too"
         item = store.addItem(state, 'policies', { id: 'sch-' + Math.random().toString(36).slice(2, 9), ffKey: null, notInFF: true, wr: true, insurer: '', product: '', policyNo: '', doc: null, broker: '', premium: null, aci: null, aciText: null, abi: null, ipAge: null, benefits: {}, cession: null, lines: [], cmp: null, st: 'empty', src: null, by: 'page', removed: false });
         D.applyPolicy(state, item, data, name);
-        res.msg = name + ': this schedule is for ' + (data.insurer || 'a policy') + ', which is not in the Fact Find: it was added to Current policies and marked \u201cNot in the Fact Find - add it there too\u201d. Amber until it is checked.'; res.warn = true;
+        res.msg = name + ': this schedule is for ' + (data.insurer || 'a policy') + ', which is not in the Fact Find: it was added to Current personal risk policies and marked \u201cNot in the Fact Find - add it there too\u201d. Amber until it is checked.'; res.warn = true;
       }
       else if (!item) { res.msg = name + ': this document is for ' + (data.insurer || data.provider || 'an item') + ', which is not in the Fact Find. Add it in the Fact Find first (this page follows the Fact Find).'; res.warn = true; }
       else {

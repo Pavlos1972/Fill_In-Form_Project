@@ -1,4 +1,4 @@
-/* Client Overview Studio 2.0 (25 November, Paul's decisions relayed by the Fix Skills chat at 17:20 after he approved the mock-ups): the menu is under FOUR headings (Where the client is now; Servicing quotes on a current policy; New business quotes;
+/* Client Overview Studio 2.0 (25 November, Paul's decisions relayed by the Fix Skills chat at 17:20 after he approved the mock-ups): the menu is under FOUR headings (Where you are now; Servicing quotes on a current policy; New business quotes;
    Investments & goals); five new servicing blocks (Servicing FNA, Servicing shortfall, Servicing reduced, Straight increase, Straight reduction), each quote tied to ONE current policy, with the old and the new side by side; Load from client folder sends a
    quote found in a policy folder to the matching servicing block (never to Comparative quotes); no line is ever added or removed by hand; a "+ Add ..." button at the bottom of every block; a schedule the Fact Find does not list is added and marked.
    Invented client only ("Test, Sia"); invented numbers (none of them is a real client's). Without a screen: t-overview-round200.js runs the screen, the PDF and the Presentation. */
@@ -31,7 +31,7 @@ const SVLINES = [{ type: 'household', life: { lump: 700000, monthly: 0 }, abi: 5
 
 test('the sixteen blocks sit under four headings in the order Paul gave; the five servicing blocks are quote blocks with their own kinds', () => {
   assert.deepStrictEqual(schema.GROUPS.map(g => g.id), ['now', 'servicing', 'newbiz', 'inv']);
-  assert.deepStrictEqual(schema.GROUPS.map(g => g.title), ['Where the client is now', 'Servicing quotes (on a current policy)', 'New business quotes (new policy)', 'Investments & goals']);
+  assert.deepStrictEqual(schema.GROUPS.map(g => g.title), ['Where you are now', 'Servicing quotes (on a current policy)', 'New business quotes (new policy)', 'Investments & goals']);
   assert.deepStrictEqual(schema.GROUPS.map(g => g.pdf), ['Where you are now', 'Servicing your current policies', 'New business quotes', 'Investments & goals'], 'the client-facing words');
   assert.deepStrictEqual(schema.BLOCKS.map(b => b.group + ':' + b.id), ['now:policies', 'now:group', 'now:investments', 'now:other', 'now:shortfall', 'servicing:svFna', 'servicing:svShortfall', 'servicing:svReduced', 'servicing:svIncrease', 'servicing:svReduction',
     'newbiz:fna', 'newbiz:shortfallQuote', 'newbiz:reduced', 'newbiz:comparative', 'inv:proposed', 'inv:goals']);
@@ -101,7 +101,7 @@ test('a servicing page is there only when it holds a quote; the other pages keep
   const probs = () => check.run(s).problems.filter(x => x.id === 'sv.policy');
   assert.strictEqual(probs().length, 1); assert.strictEqual(probs()[0].block, 'svReduced'); assert.ok(/ONE current policy/.test(probs()[0].message));
   store.setOnPolicy(s, 'blocks.svReduced.quotes.0', p.id); assert.strictEqual(probs().length, 0, 'tied: the check goes');
-  p.removed = true; assert.strictEqual(probs().length, 1, 'the policy is gone from Current policies'); assert.ok(/is not in Current policies/.test(probs()[0].message));
+  p.removed = true; assert.strictEqual(probs().length, 1, 'the policy is gone from Current personal risk policies'); assert.ok(/is not in Current personal risk policies/.test(probs()[0].message));
   assert.strictEqual(check.dots(s, [], {}).svIncrease, 'grey'); assert.ok(['amber', 'green'].indexOf(check.run(s).dots.svReduced) >= 0);
   assert.strictEqual(check.qTitle(q), 'BrightRock Servicing Reduced Quote CP 200000001'); assert.strictEqual(check.qLabel(store.addQuote(s, 'svincrease')), 'BrightRock straight increase');
 });
@@ -186,7 +186,7 @@ test('a schedule the Fact Find does not list is added and marked; when the Fact 
 
 test('the screen: four headings in the menu, a servicing card with the policy box and what changed need by need, no line buttons and no x on a line, "+ Add ..." at the bottom of every block', () => {
   const ui = app('js/ov-ui.js'), css = app('css/overview.css');
-  assert.ok(/schema\.GROUPS\.map\(function \(g\)/.test(ui) && /class="sep grp" data-group=/.test(ui), 'the menu is drawn group by group');
+  assert.ok(/class="sep grp" data-group="now">Where you are now/.test(ui) && /data-group="review">This review/.test(ui), 'the menu is drawn under headings (Studio 2.6: the rulebook\'s Where you are now, This review, Investments & goals)');
   assert.ok(!/data-addl|class="xbtn"|c-x"|\+ A benefit|type in by hand<\/button> <button/.test(ui.replace(/\/\*[\s\S]*?\*\//g, '')), 'no add-line button, no x on a line');
   assert.ok(!/Kind of quote/.test(ui), 'the Servicing / New business selector is gone: the block says it');
   assert.ok(/data-svpol=/.test(ui) && /store\.setOnPolicy\(state, svp, el\.value\)/.test(ui) && /function svPolicySel\(/.test(ui), 'the policy box');
@@ -213,7 +213,7 @@ test('the PDF and the Presentation put the pages and tabs under the same four he
 });
 
 test('the page is 2.0 or later (the layout stays 0.1), the contract says revision p with the new keys, the changed scripts carry new tags', () => {
-  assert.ok(/^2\.[012345]$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
+  assert.ok(/^2\.[0123456]$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
   const html = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130|20261201)[a-z]').test(html), f));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130|20261201)[a-z]').test(html), f + '.css'));

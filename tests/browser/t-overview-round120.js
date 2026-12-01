@@ -187,7 +187,7 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => OV.calc.policies(OV.app.state).filter(e => e.derived).length === 0), '5. a policy number alone does not make it a policy: the insurer\u2019s start date is still to be typed');
   await p.fill('input[data-p="blocks.fna.quotes.1.startDate"]', '02/12/2026'); await p.dispatchEvent('input[data-p="blocks.fna.quotes.1.startDate"]', 'change'); await p.waitForTimeout(300);
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
-  const pol = await txt('#main'); ok(/P-700800900/.test(pol) && /Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500777/.test(pol), '5. Current policies shows the policy that issued and the red note names the counter offer (CP 400500777)');
+  const pol = await txt('#main'); ok(/P-700800900/.test(pol) && /Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500777/.test(pol), '5. Current personal risk policies shows the policy that issued and the red note names the counter offer (CP 400500777)');
   ok(await p.evaluate(() => OV.calc.policies(OV.app.state).filter(e => e.derived).length === 1 && OV.calc.policies(OV.app.state).filter(e => e.derived)[0].item.id === OV.app.state.blocks.fna.quotes[1].id), '5. it is the counter offer, once (the quote it came from is no policy)');
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(400);
   S = await st(); ok(await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna') === OV.pres.WORDING.fna.counteraccepted), '5. the Overview card says what was decided: "' + await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna')) + '"');
@@ -211,7 +211,7 @@ srv.listen(0, async () => {
 
   const pdfFile = out + '/r15-overview.pdf', bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(pdfFile, Buffer.from(bytes));
   const pages = parseInt(/Pages:\s+(\d+)/.exec(cp.execFileSync('pdfinfo', [pdfFile]).toString())[1], 10), raw = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-raw', pdfFile, '-']).toString().replace(/\s+/g, ' ');
-  let qp = 0, pp = 0; for (let i = 1; i <= pages; i++) { const t = raw(i); if (!qp && /Counter offer to BrightRock quote CP 400500600/.test(t)) qp = i; if (!pp && /will be replaced by/.test(t) && /Current policies/.test(t)) pp = i; }
+  let qp = 0, pp = 0; for (let i = 1; i <= pages; i++) { const t = raw(i); if (!qp && /Counter offer to BrightRock quote CP 400500600/.test(t)) qp = i; if (!pp && /will be replaced by/.test(t) && /Current personal risk policies/.test(t)) pp = i; }
   const qt = qp ? raw(qp) : '';
   ok(qp > 0 && /Underwriting terms of the counter offer/.test(qt) && /\+10% loading/.test(qt) && /Exclusion 3\*/.test(qt) && /\+15% loading/.test(qt) && /Loadings and exclusions/.test(qt), '6. the PDF quote page has the counter offer with its red references in the cells and the totals (page ' + qp + ')');
   ok(!/5,?420\.01/.test(qt) && !/4,?999\.99/.test(qt), '6. ONE premium in the PDF as well (no figure a cent off the letter, before or after)');

@@ -79,7 +79,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   ok(/After replacing Other Co 7000123/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '3. the Presentation new business page: the "After replacing" row');
   await p.evaluate(() => OV.present.close());
 
-  /* ---- 4. Current policies: the totals rows sit exactly under their columns; N/A, R0 and blank mean the same thing everywhere ---- */
+  /* ---- 4. Current personal risk policies: the totals rows sit exactly under their columns; N/A, R0 and blank mean the same thing everywhere ---- */
   await p.evaluate(() => {
     const s = OV.app.state, L = (type, life, o) => OV.store.newLine(type, Object.assign({ life: { lump: life, monthly: 0 }, sev: { lump: null }, lsd: { lump: null, monthly: null }, ip: { monthly: null }, st: 'confirmed' }, o || {}));
     s.blocks.policies.items.forEach(it => { it.removed = true; });
