@@ -168,10 +168,26 @@
     if (shows('bf_sf_req') && v('bf_sf_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Shortfall quote', kind: BR, type: shows('bf_sf_type') ? v('bf_sf_type') : '', basis: schema.brBasis.sf }));
     var brSf = shows('bf_sf_req') && v('bf_sf_req') === 'Request a quote', brFna = shows('bf_fna_req') && v('bf_fna_req') === 'Request a quote';
     var redBasis = brSf ? schema.brBasis.red : brFna ? 'BR Reduced Quote based on BR FNA Quote' : 'BR Reduced Quote';      // 5.9: "based on the shortfall quote if applicable" was written when no shortfall quote was asked for
-    if (listOn('bfred')) (state.l.bfred || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Reduced quote', kind: BR, type: r.d.type, monthly_amount: amt(r.d.amt), basis: redBasis })); });
+    /* 5.9 (Paul, 13:22, option A): a like-for-like quote matches the current personal risk policy schedule; a reduced quote is sized at the client's current spend (the premium paid today, which waits for the
+       schedule when it is not known) or at a specific spend (the amount typed). */
+    var riskRows = listOn('risk') ? (state.l.risk || []).filter(function (r) { return store.rowFilled('risk', r); }) : [];
+    var riskProv = riskRows.map(function (r) { return String(r.d.prov || '').trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    var basedOn = 'the current ' + (riskProv.length ? andList(riskProv) + ' ' : '') + 'policy schedule' + (riskProv.length > 1 ? 's' : '');
+    var schedIn = shows('ps_risk') && parts(v('ps_risk')).indexOf(schema.psSaved) >= 0;
+    var spendNow = riskRows.reduce(function (t, r) { return t + (util.isAmount(r.d.spend) ? util.num(r.d.spend) : 0); }, 0), spendKnown = riskRows.length > 0 && riskRows.every(function (r) { return util.isAmount(r.d.spend) && util.num(r.d.spend) > 0; });
+    var lfl = function (q) { q.based_on = basedOn; if (!schedIn) q.still_needed = ['the schedule']; return q; };
+    var sized = function (q, r) {
+      if (r.d.size !== 'The client\'s current spend') return q;
+      q.at_current_spend = true; delete q.monthly_amount;
+      if (spendKnown) q.monthly_amount = amt(util.formatMoney(String(spendNow))); else q.still_needed = ['the current premium from the schedule'];
+      return q;
+    };
+    if (shows('bf_lfl_req') && v('bf_lfl_req') === 'Request a quote') out.quotes.push(lfl(clean({ quote: 'Like-for-like quote', kind: BR, type: shows('bf_lfl_type') ? v('bf_lfl_type') : '' })));
+    if (listOn('bfred')) (state.l.bfred || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(sized(clean({ quote: 'Reduced quote', kind: BR, type: r.d.type, monthly_amount: amt(r.d.amt), basis: redBasis }), r)); });
     if (shows('fna_req') && v('fna_req') === 'Request a quote') out.quotes.push(clean({ quote: 'FNA quote', kind: STD, type: shows('fna_type') ? v('fna_type') : '', insurers: shows('fna_ins') ? parts(v('fna_ins')) : [] }));
     if (shows('sf_req') && v('sf_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Shortfall quote', kind: STD, type: shows('sf_type') ? v('sf_type') : '', insurers: shows('sf_ins') ? parts(v('sf_ins')) : [] }));
-    if (listOn('redq')) (state.l.redq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Reduced quote', kind: STD, type: r.d.type, insurers: parts(r.d.ins), monthly_amount: amt(r.d.amt) })); });
+    if (shows('lfl_req') && v('lfl_req') === 'Request a quote') out.quotes.push(lfl(clean({ quote: 'Like-for-like quote', kind: STD, type: shows('lfl_type') ? v('lfl_type') : '', insurers: shows('lfl_ins') ? parts(v('lfl_ins')) : [] })));
+    if (listOn('redq')) (state.l.redq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(sized(clean({ quote: 'Reduced quote', kind: STD, type: r.d.type, insurers: parts(r.d.ins), monthly_amount: amt(r.d.amt) }), r)); });
     if (listOn('raq')) (state.l.raq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Retirement annuity quote', insurer: r.d.ins, monthly_amount: amt(r.d.monthly), lump_sum: amt(r.d.lump) })); });
     if (shows('rgar_req') && v('rgar_req') === 'Request an RGAR') out.quotes.push(clean({ quote: 'Retirement goal analysis (RGAR)', retire_at: v('ret_age'), net_income_wanted_per_month: amt(v('ret_net')) }));
     /* 5.9: an education quote names the child it is for. The quote list has no child column, so the children are taken in order when there is one education quote for each named child; otherwise each quote says
@@ -318,9 +334,11 @@
       if (q.kind === BR || q.kind === STD) {                                                         // a life quote: which kind it is comes first
         var what = n === 'FNA quote' ? 'FNA' : n.replace(/ quote$/, '').toLowerCase(), ins = q.insurers || [], extra = [];
         if (q.type) extra.push(q.type);
-        var tail = (extra.length ? ' (' + extra.join(', ') + ')' : '') + (q.monthly_amount ? ' for ' + q.monthly_amount + ' p.m.' : '');
-        if (q.kind === BR) return fin('Request a BrightRock Fractured ' + what + ' quote' + tail + (q.basis ? ': ' + q.basis : ''));
-        return fin('Request ' + (ins.length > 1 ? 'standard ' + what + ' quotes' : 'a standard ' + what + ' quote') + (ins.length ? ' from ' + andList(ins) : '') + (extra.length ? ' (' + extra.join(', ') + ')' : '') + (ins.length ? '' : ' (insurer still to be chosen)') + (q.monthly_amount ? ' for ' + q.monthly_amount + ' p.m.' : ''));
+        var size = q.at_current_spend ? ' at the current spend' + (q.monthly_amount ? ' of ' + q.monthly_amount + ' p.m.' : '') : q.monthly_amount ? (q.quote === 'Reduced quote' ? ' at ' : ' for ') + q.monthly_amount + ' p.m.' : '';
+        var based = q.based_on ? ' based on ' + q.based_on : '', need = q.still_needed ? ' (still needed: ' + andList(q.still_needed) + ')' : '';
+        var tail = (extra.length ? ' (' + extra.join(', ') + ')' : '') + size;
+        if (q.kind === BR) return fin('Request a BrightRock Fractured ' + what + ' quote' + tail + based + (q.basis ? ': ' + q.basis : '') + need);
+        return fin('Request ' + (ins.length > 1 ? 'standard ' + what + ' quotes' : 'a standard ' + what + ' quote') + (ins.length ? ' from ' + andList(ins) : '') + (extra.length ? ' (' + extra.join(', ') + ')' : '') + (ins.length ? '' : ' (insurer still to be chosen)') + size + based + need);
       }
       if (/^Retirement goal/.test(n)) { return ('Request a retirement goal analysis (RGAR)' + (q.retire_at || q.net_income_wanted_per_month ? ': retire' + (q.retire_at ? ' at ' + q.retire_at : '') + (q.net_income_wanted_per_month ? ' on ' + q.net_income_wanted_per_month + ' p.m. net in today\'s terms' : '') : '') + '.'); }
       if (/^Education goal/.test(n)) { return ('Request an education goal analysis (EGAR)' + (q.children ? ' for ' + (q.children === 1 ? 'the child' : 'the ' + q.children + ' children') : '') + '.'); }

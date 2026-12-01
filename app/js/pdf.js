@@ -183,8 +183,8 @@
         }
         return b.fields.filter(function (f) { return calc.showIf(f.cond, ctx); }).map(function (f, i) { var v = fieldValue(f, state, ctx); return i === 0 ? v : (v || '') && (f.sl || f.l) + ': ' + v; }).filter(function (x) { return x !== '' && x != null; }).join('\n');
       }
-      var body = ['fna', 'sf', 'red'].map(function (row) {
-        var a = pick('br', row), b = pick('std', row), name = { fna: 'FNA quote', sf: 'Shortfall quote', red: 'Reduced quotes' }[row];
+      var body = ['fna', 'sf', 'lfl', 'red'].map(function (row) {
+        var a = pick('br', row), b = pick('std', row), name = { fna: 'FNA quote', sf: 'Shortfall quote', lfl: 'Like-for-like quote', red: 'Reduced quotes' }[row];
         if (gone(a) && gone(b)) return [{ content: name, styles: { fontStyle: 'bold' } }, { content: t(a.condMsg), colSpan: 2, styles: { fontStyle: 'italic', textColor: MUTED } }];
         return [{ content: name, styles: { fontStyle: 'bold' } }, t(cell(a)), t(cell(b))];
       });

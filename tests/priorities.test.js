@@ -94,7 +94,7 @@ test('"not a priority" switches the area\'s quote and referral boxes off, keeps 
 test('business assurance follows Business owner', () => {
   const s = fresh(), biz = sec('prio').blocks.filter(b => b.pri === 'biz' && !b.head);
   assert.strictEqual(sec('prio').blocks.filter(b => b.pri === 'biz' && b.head).length, 1, '5.9: a decision and comments box of its own');
-  assert.strictEqual(biz.length, 3); assert.match(schema.panelsById.biz.condMsg, /applies only when Business owner is set to Yes/);
+  assert.strictEqual(biz.length, 3); assert.match(schema.panelsById.biz.condMsg, /applies when the client is a business owner, or business assurance is in place or asked for/);
   assert.ok(biz.every(b => !show(s, b.cond) && b.grey));
   assert.ok(!sec('prio').blocks.find(b => b.title === 'Shortfall quote').grey);                       // the Shortfall quote keeps its own message and goes away, as before
   set(s, 'bizowner', 'Yes'); assert.ok(biz.filter(b => b.title !== 'Buy & Sell').every(b => show(s, b.cond)));

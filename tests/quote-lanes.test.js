@@ -18,12 +18,12 @@ const shows = (s, b) => calc.showIf(b.cond, store.ctxFor(s));
 
 test('the Life area has the same three quote rows twice: BrightRock Fractured and Standard', () => {
   const lanes = life().filter(b => b.lane);
-  assert.deepStrictEqual(lanes.map(b => b.lane + ':' + b.row), ['br:fna', 'std:fna', 'br:sf', 'std:sf', 'br:red', 'std:red']);             // in row order, so the two kinds sit side by side
+  assert.deepStrictEqual(lanes.map(b => b.lane + ':' + b.row), ['br:fna', 'std:fna', 'br:sf', 'std:sf', 'br:lfl', 'std:lfl', 'br:red', 'std:red']);       // 5.9: the like-for-like quote (Paul, option A)             // in row order, so the two kinds sit side by side
   assert.deepStrictEqual(lanes.map(b => (b.fields || []).map(f => f.id).join() || b.list),
-    ['bf_fna_req,bf_fna_type', 'fna_req,fna_type,fna_ins', 'bf_sf_req,bf_sf_type', 'sf_req,sf_type,sf_ins', 'bfred', 'redq']);
+    ['bf_fna_req,bf_fna_type', 'fna_req,fna_type,fna_ins', 'bf_sf_req,bf_sf_type', 'sf_req,sf_type,sf_ins', 'bf_lfl_req,bf_lfl_type', 'lfl_req,lfl_type,lfl_ins', 'bfred', 'redq']);
   assert.ok(!schema.fieldsById.bf_fna_ins && !schema.lists.bfred.cols.some(c => c.k === 'ins'));                                                // BrightRock is the only insurer: no insurer box
-  assert.deepStrictEqual(schema.lists.bfred.cols.map(c => c.k), ['req', 'type', 'amt']);
-  assert.deepStrictEqual(schema.lists.redq.cols.map(c => c.k), ['req', 'type', 'ins', 'amt']);
+  assert.deepStrictEqual(schema.lists.bfred.cols.map(c => c.k), ['req', 'type', 'size', 'amt']);
+  assert.deepStrictEqual(schema.lists.redq.cols.map(c => c.k), ['req', 'type', 'ins', 'size', 'amt']);
   assert.ok(schema.fieldsById.fna_ins.t === 'multi' && schema.fieldsById.fna_ins.o.includes('BrightRock (standard)') && !schema.fieldsById.fna_ins.o.includes('BrightRock'));      // BrightRock standard is a standard quote
   assert.ok(schema.lists.bfred.dense && schema.lists.redq.dense);
 });
@@ -35,7 +35,7 @@ test('a quote that is not required keeps no type, and the standard one no insure
   set(s, 'fna_req', 'Request a quote'); set(s, 'fna_type', 'New Business'); set(s, 'fna_ins', 'Old Mutual; Discovery'); set(s, 'fna_req', 'Not required');
   assert.deepStrictEqual([s.f.fna_type.v, s.f.fna_ins.v], ['', '']);
   store.addRow(s, 'bfred', { req: 'Request a quote', type: 'New Business', amt: 'R 2 500.00' }); store.setCell(s, 'bfred', 0, 'req', 'Not required');
-  assert.deepStrictEqual(s.l.bfred[0].d, { req: 'Not required', type: '', amt: '' });
+  assert.deepStrictEqual(s.l.bfred[0].d, { req: 'Not required', type: '', size: '', amt: '' });
   const b = life().find(x => x.lane === 'br' && x.row === 'fna'), std = life().find(x => x.lane === 'std' && x.row === 'fna');
   assert.ok(!calc.showIf(b.fields[1].cond, store.ctxFor(s)) && !calc.showIf(std.fields[2].cond, store.ctxFor(s)));                              // the type and the insurers go away with the request
   set(s, 'bf_fna_req', 'Request a quote'); assert.ok(calc.showIf(b.fields[1].cond, store.ctxFor(s)));
@@ -122,10 +122,10 @@ test('the summary and the action points name the kind of quote', () => {
   assert.deepStrictEqual(A.local(s).filter(l => /quote|appointment/.test(l)), [
     'Request a BrightRock Fractured FNA quote (New Business): BR FNA Quote based on Fact Find.',
     'Request a BrightRock Fractured shortfall quote: BR Shortfall Quote based on BR FNA Quote minus Group Risk.',
-    'Request a BrightRock Fractured reduced quote (New Business) for R 2 500 p.m.: BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable).',
+    'Request a BrightRock Fractured reduced quote (New Business) at R 2 500 p.m.: BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable).',
     'Request standard FNA quotes from Old Mutual and Discovery (New Business).',
     'Request a standard shortfall quote from Sanlam.',
-    'Request a standard reduced quote from Old Mutual for R 2 500 p.m.',
+    'Request a standard reduced quote from Old Mutual at R 2 500 p.m.',
     'Set up a follow-up appointment with the client Thandi (date and time to be agreed).']);
   assert.deepStrictEqual(A.brightRockAsked(s), ['FNA (New Business)', 'Shortfall', 'Reduced (New Business) R 2 500 p.m.']);
   assert.deepStrictEqual(A.facts(s).quotes.map(q => q.kind), ['BrightRock Fractured', 'BrightRock Fractured', 'BrightRock Fractured', 'Standard', 'Standard', 'Standard']);

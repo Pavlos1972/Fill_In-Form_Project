@@ -121,6 +121,7 @@
   function showIf(cond, ctx) {
     if (!cond) return true;
     if (cond.all) return cond.all.every(function (c) { return showIf(c, ctx); });
+    if (cond.any) return cond.any.some(function (c) { return showIf(c, ctx); });                       // 5.9: one of them (Business Assurance)
     if ('rows' in cond) return ctx.rows(cond.rows).length > 0;                                          // a list has at least one row
     if ('rowHas' in cond) { var re = new RegExp(cond.rowHas.re, 'i'); return ctx.rows(cond.rowHas.list).some(function (r) { return re.test(String((r.d || r)[cond.rowHas.k] || '')); }); }       // a list has a row whose box matches (the existing personal risk policies with BrightRock)
     var v = ctx.v(cond.f);
@@ -133,6 +134,7 @@
   function condFields(cond) {
     if (!cond) return [];
     if (cond.all) return cond.all.reduce(function (a, c) { return a.concat(condFields(c)); }, []);
+    if (cond.any) return cond.any.reduce(function (a, c) { return a.concat(condFields(c)); }, []);
     return cond.f ? [cond.f] : [];
   }
 

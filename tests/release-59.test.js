@@ -53,7 +53,7 @@ test('Business Assurance is priority 2, with a client decision and a comments bo
   assert.deepStrictEqual(schema.panels.map(p => p.n + ' ' + p.id), ['1 life', '2 biz', '3 ra', '4 rgar', '5 inv', '6 egar', '7 med', '8 will', '9 st']);
   const prio = schema.sections.find(x => x.id === 'prio'), order = prio.blocks.map(b => b.pri).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
   assert.deepStrictEqual(order, ['life', 'biz', 'ra', 'rgar', 'inv', 'egar', 'med', 'will', 'st'], 'on the page right after Personal Risk Covers');
-  assert.deepStrictEqual(P.cond, { f: 'bizowner', eq: 'Yes' }, 'shown for a business owner, as before');
+  assert.ok(P.cond.any && P.cond.any.some(c => c.f === 'bizowner') && P.cond.any.some(c => c.rows === 'bizpol') && P.cond.any.some(c => c.f === 'km_req'), 'shown for a business owner, or when business assurance is held or asked for (Paul, 12:31)');
   const idx = V.buildIndex(schema);
   assert.strictEqual(V.interpret(idx.byId.pr_biz, 'yes').value, schema.PRIORITY);
   assert.strictEqual(V.interpret(idx.byId.pr_biz, 'let me think about it').value, schema.UNSURE);
@@ -115,7 +115,7 @@ test('education quotes: one per child, named when there is one quote for each ch
 
 test('a BrightRock reduced quote is not "based on the shortfall quote if applicable" when no shortfall quote is asked for', () => {
   const s = fresh(); set(s, 'bf_fna_req', 'Request a quote'); store.addRow(s, 'bfred', { req: 'Request a quote', amt: 'R 1 500.00' });
-  assert.ok(A.local(s).some(l => /reduced quote for R 1 500 p\.m\.: BR Reduced Quote based on BR FNA Quote\.$/.test(l)), A.local(s).join(' | '));
+  assert.ok(A.local(s).some(l => /reduced quote at R 1 500 p\.m\.: BR Reduced Quote based on BR FNA Quote\.$/.test(l)), A.local(s).join(' | '));
   set(s, 'bf_sf_req', 'Request a quote');
   assert.ok(A.local(s).some(l => l.endsWith(schema.brBasis.red + '.')), 'with a shortfall quote the basis is as before');
 });
@@ -162,7 +162,7 @@ test('review: Business Assurance asks for nothing for a client who is not a busi
   assert.ok(!A.focusFacts(s).areas.some(a => a.number === 2), 'not in the Priorities box');
   assert.ok(!A.facts(s).instructions.some(i => i.id === 'pr_biz_cm'), 'its comment is not an instruction');
   const prio = schema.sections.find(x => x.id === 'prio'), head = prio.blocks.find(b => b.pri === 'biz' && b.head);
-  assert.deepStrictEqual(head.cond, { f: 'bizowner', eq: 'Yes' }, 'the decision block follows Business owner');
+  assert.deepStrictEqual(head.cond, schema.panelsById.biz.cond, 'the decision block follows the area');
 });
 test('review: a point that only mentions the follow-up appointment is not the booking (the LOA "Not now" stays in Paperwork)', () => {
   const s = fresh(); set(s, 'fname', 'Johan'); set(s, 'loa', 'Not now');
@@ -201,4 +201,28 @@ test('Paul 13:11: a heading for every area covered, in the page\'s order; a decl
   assert.ok(A.text(A.local(s), s).includes('4. Retirement\n- Not a priority.'));
   const n = fresh(); set(n, 'pr_biz', schema.NOT_PRIORITY);
   assert.ok(!/Business assurance/.test(A.text(A.local(n), n)), 'Business Assurance for a client with no business is not covered');
+});
+
+test('option A (Paul, 13:52): a like-for-like quote next to FNA, Shortfall and Reduced; a reduced quote sized at the current spend or at a specific spend', () => {
+  assert.ok(schema.fieldsById.bf_lfl_req && schema.fieldsById.lfl_req && schema.fieldsById.lfl_ins, 'the like-for-like lines exist in both columns');
+  assert.ok(schema.lists.bfred.cols.some(c => c.k === 'size') && schema.lists.redq.cols.some(c => c.k === 'size'), 'the reduced lines have "Sized at"');
+  const s = fresh(); set(s, 'fname', 'Thandi'); set(s, 'sname', 'Dlamini'); set(s, 'pr_life', schema.PRIORITY); set(s, 'has_risk', 'Yes');
+  store.addRow(s, 'risk'); s.l.risk[0].d.prov = 'Discovery';
+  set(s, 'bf_lfl_req', 'Request a quote'); set(s, 'bf_lfl_type', 'Servicing');
+  store.addRow(s, 'bfred'); Object.assign(s.l.bfred[0].d, { req: 'Request a quote', size: "The client's current spend" });
+  store.addRow(s, 'bfred'); Object.assign(s.l.bfred[1].d, { req: 'Request a quote', size: 'A specific spend', amt: 'R 2 500.00' });
+  const pts = A.local(s).join('\n');
+  assert.match(pts, /like-for-like quote \(Servicing\) based on the current Discovery policy schedule \(still needed: the schedule\)/);
+  assert.match(pts, /reduced quote at the current spend[^\n]*\(still needed: the current premium from the schedule\)/);
+  assert.match(pts, /reduced quote at R 2 500(?:\.00)? p\.m\./);
+  s.l.risk[0].d.spend = 'R 1 800.00';
+  assert.match(A.local(s).join('\n'), /reduced quote at the current spend of R 1 800(?:\.00)? p\.m\./, 'a known spend is used');
+});
+
+test('Paul 12:31: Business Assurance shows when business assurance is held or asked for, not only for a business owner', () => {
+  const calc = require('../app/js/calc.js'), on = s => calc.showIf(schema.panelsById.biz.cond, store.ctxFor(s));
+  const b = fresh(); assert.ok(!on(b), 'not for a blank client');
+  const k = fresh(); set(k, 'km_req', 'Request a quote'); assert.ok(on(k), 'a keyman quote asked for');
+  const a = fresh(); set(a, 'biz_assur', 'Yes'); assert.ok(on(a), 'business assurance in place');
+  const p = fresh(); store.addRow(p, 'bizpol'); p.l.bizpol[0].d.prov = 'Sanlam'; assert.ok(on(p), 'a business policy on the form');
 });

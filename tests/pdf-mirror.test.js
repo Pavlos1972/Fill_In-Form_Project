@@ -100,12 +100,13 @@ test('the BrightRock Risk Calculation page and the renamed pages', () => {
 });
 
 test('a client who is not a business owner, an area that is not a priority and a client with no group', () => {
-  const s = filled(); set(s, 'bizowner', 'No'); set(s, 'pr_inv', schema.NOT_PRIORITY); set(s, 'has_group', 'No');
+  const s = filled(); s.l.bizpol = []; ['bs_req', 'cl_req', 'km_req'].forEach(id => set(s, id, '')); set(s, 'biz_assur', 'No'); set(s, 'bizowner', 'No'); set(s, 'pr_inv', schema.NOT_PRIORITY); set(s, 'has_group', 'No');
+  // 5.9: business assurance held or asked for (a policy on the form) would show the area, so all of it is cleared
   pdf(s); const all = rec.join(' | ');
   assert.ok(all.includes('Not applicable') && all.includes(schema.panelsById.biz.condMsg) && !all.includes('Buy & Sell quote'));              // business assurance is one line
   assert.ok(all.includes('The client said this is not a priority. The quote boxes are switched off.'));
   assert.strictEqual(all.split('No Group exists for a Shortfall Quote to be compiled').length - 1, 1);                                          // the shortfall row says so once, across the two kinds
-  set(s, 'bizowner', 'Yes'); pdf(s); assert.ok(rec.join(' | ').includes('Business owner'));
+  set(s, 'bizowner', 'Yes'); pdf(s); assert.ok(/2\. Business Assurance \| [^|]+ \| Priority: client agrees/.test(rec.join(' | ')));       // 5.9: a priority with a decision
   set(s, 'pr_life', schema.NOT_PRIORITY); pdf(s); const off = rec.join(' | ');
   assert.ok(!off.includes('BrightRock: Fractured') && !off.includes('Standard quote details'));                                                // Life not a priority: its quotes are left out
 });

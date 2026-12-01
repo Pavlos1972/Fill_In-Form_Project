@@ -61,7 +61,8 @@ test('RA, reduced and investment quotes, Buy & Sell, Contingent liability and Ke
   assert.ok(rowAt(s, 'redq').some(w => /insurer/.test(w.msg)));
   assert.ok(rowAt(s, 'invq').length === 2);
   ['bs_req', 'cl_req', 'km_req'].forEach(id => set(s, id, REQ));
-  assert.strictEqual(warns(s).filter(w => ['bs_req', 'cl_lender', 'cl_bal', 'km_name', 'km_amt'].includes(w.id)).length, 0);      // the business boxes are greyed until Business owner = Yes with partners
+  assert.strictEqual(warns(s).filter(w => w.id === 'bs_req').length, 0);      // the Buy & Sell needs Business owner = Yes with partners
+  assert.deepStrictEqual(['cl_lender', 'cl_bal', 'km_name', 'km_amt'].filter(id => at(s, id).length), ['cl_lender', 'cl_bal', 'km_name', 'km_amt'], '5.9 (Paul): a contingent liability or keyman quote asked for shows Business Assurance, and its details are needed');
   set(s, 'bizowner', 'Yes'); set(s, 'biz_partners', 'Yes');
   assert.deepStrictEqual(['bs_req', 'cl_lender', 'cl_bal', 'km_name', 'km_amt'].filter(id => at(s, id).length), ['bs_req', 'cl_lender', 'cl_bal', 'km_name', 'km_amt']);
   store.addRow(s, 'shares', { name: 'P' }, 'confirmed'); set(s, 'cl_lender', 'FNB'); set(s, 'km_name', 'J');

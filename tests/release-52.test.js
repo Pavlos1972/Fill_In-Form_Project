@@ -26,7 +26,7 @@ test('nothing in the saved file changed: the same top-level keys, the same boxes
   const s = store.blank(), j = JSON.parse(store.toJSON(s));
   assert.deepStrictEqual(Object.keys(j), ['app', 'schema', 'created', 'modified', 'f', 'l', 'covered', 'sum', 'auto', 'pa', 'focus', 'unplaced', 'claude', 'openai'], 'no new top-level key');
   assert.strictEqual(j.schema, schema.version);
-  assert.strictEqual(Object.keys(schema.fieldsById).length, 243, 'no box added or removed since (5.9 added the two boxes of Business Assurance, priority 2: pr_biz and pr_biz_cm)');
+  assert.strictEqual(Object.keys(schema.fieldsById).length, 248, 'no box added or removed since (5.9 added pr_biz and pr_biz_cm, and the like-for-like quote: bf_lfl_req, bf_lfl_type, lfl_req, lfl_type, lfl_ins)');
   assert.ok(schema.fieldsById.fname && schema.fieldsById.sname, 'the two boxes the Fact Find\'s folder search reads');
 });
 
