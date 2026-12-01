@@ -16,6 +16,7 @@ const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
 
 test('the version is 5.7 and the changed scripts have a new tag', () => {
   assert.match(schema.version, /^5\.7$/);
+  assert.match(schema.released, /^December 2026$/, 'the line under the heading says when it was released');
   assert.match(app('js/build.js'), /var BUILD = '5\.7'/);
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="5\.7"/, f));
   ['voice.js', 'voice-ai.js', 'listen.js', 'ui.js', 'schema.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=20261201a'), f));

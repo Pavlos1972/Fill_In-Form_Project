@@ -1231,20 +1231,23 @@
   /* 5.7: what the form did on a page that is not open, or kept instead of changing, says so on the screen. The single toast is shared by every line, so the notes of one line are gathered and shown together a moment
      later (a line that fills a debt, an investment and a retirement annuity gives one note, and the next line does not wipe it before it was read). Private values are never in it (vmShown). */
   var vmTold = null;
+  function vmTellShow(told) {
+    if (vmTold === told) vmTold = null;
+    clearTimeout(told.t);
+    var tt = $('#toast'); if (tt && !tt.hidden && tt.querySelector('.toast-undo')) return;                                // an Undo button that is showing is not wiped (what was done is in the log)
+    var title = function (id) { return (schema.sections.filter(function (x) { return x.id === id; })[0] || {}).title || id; };
+    var short = function (x) { x = String(x); return x.length > 60 ? x.slice(0, 59) + '…' : x; };
+    var parts = [], shown = told.offs.slice(0, 4), more = told.offs.length - shown.length;
+    if (told.offs.length) parts.push((told.sweep ? 'The catch-up check filled: ' : 'Filled on another page: ') + shown.map(function (g) { return title(g.sec) + (g.what.length ? ' (' + g.what.slice(0, 3).map(short).join(', ') + (g.what.length > 3 ? ', ...' : '') + ')' : ''); }).join('; ') + (more > 0 ? ' and ' + more + ' more' : '') + '.' + (told.sweep ? '' : ' The screen stays on ' + title(cur) + ' until you say so.'));
+    toast(parts.concat(told.notes.slice(0, 2)).join(' '), 8000);
+  }
   function vmTell(item) {
-    var key = vmCur || {};
-    if (!vmTold || vmTold.key !== key) { clearTimeout(vmTold && vmTold.t); vmTold = { key: key, offs: [], notes: [] }; }
-    var told = vmTold;
+    var sweep = !!(vmCur && (vmCur.sweep || vmCur.who === 'sweep'));
+    if (!vmTold) vmTold = { offs: [], notes: [], sweep: true };                                  // everything told within a moment is one note: the line before is not lost when the next one comes
+    var told = vmTold; told.sweep = told.sweep && sweep;
     if (item.sec) { var g = told.offs.filter(function (x) { return x.sec === item.sec; })[0]; if (!g) told.offs.push(g = { sec: item.sec, what: [] }); if (item.what && g.what.indexOf(item.what) < 0) g.what.push(item.what); }
     else if (item.note && told.notes.indexOf(item.note) < 0) told.notes.push(item.note);
-    clearTimeout(told.t);
-    told.t = setTimeout(function () {
-      if (vmTold === told) vmTold = null;
-      var title = function (id) { return (schema.sections.filter(function (x) { return x.id === id; })[0] || {}).title || id; };
-      var parts = [];
-      if (told.offs.length) parts.push('Filled on another page: ' + told.offs.map(function (g) { return title(g.sec) + (g.what.length ? ' (' + g.what.join(', ') + ')' : ''); }).join('; ') + '. The screen stays on ' + title(cur) + ' until you say so.');
-      toast(parts.concat(told.notes).join(' '), 8000);
-    }, 80);
+    clearTimeout(told.t); told.t = setTimeout(function () { vmTellShow(told); }, 80);
   }
   /* Lines are put on the form in the order they were said, but the highlight follows the talk as it happens: when a question is heard, the box it is about is marked at once (vmPointNow), before the answers
      to the lines before it have come back from Claude. Such an earlier line then fills its box in the background and leaves the highlight alone (it is "late"). */
@@ -2341,7 +2344,7 @@
     var n = V.norm, nv = n(res.value), no = n(cell.v);
     if (!nv || !no || nv === no || nv.indexOf(no) >= 0 || no.indexOf(nv) >= 0) return false;
     var ri = vm.recent.indexOf(e), end = ri < 0 ? vm.recent.length : ri;
-    var prevs = vm.recent.slice(Math.max(0, end - 3), end).filter(function (x) { return x.who !== 'client' && e.at - x.at <= RB_WINDOW; });
+    var prevs = vm.recent.slice(Math.max(0, end - 3), end).filter(function (x) { return e.at - x.at <= RB_WINDOW; });                  // anyone's line: on a call the client often states the lender
     if (prevs.length && n(prevs[prevs.length - 1].text) === nv) return false;
     if (!prevs.some(function (x) { return vmSaysValue(f, cell.v, x.text) && !/\?\s*$/.test(String(x.shown || x.text)) && !vmReadBack(x.text); })) return false;
     var cr = vmCellRef(id), where = (f.label || id) + (cr ? ' of ' + vidx.lists[cr.list].title.toLowerCase() + ' row ' + (cr.i + 1) : ''), shown = vmShown(id, res.value);

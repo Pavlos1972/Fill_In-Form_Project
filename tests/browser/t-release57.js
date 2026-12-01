@@ -86,6 +86,27 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await say('Wesbank', [{ do: 'cell', list: 'debts', row: 2, col: 'prov', value: 'Wesbank', correction: true }], 'client');
   ok((await debts())[1].prov === 'Wesbank', 'the client\'s bare line replaces what the adviser said: ' + (await debts())[1].prov);
 
+  // the lender is STATED BY THE CLIENT (on a call the client is tagged), then a stray bare name from the adviser: held too
+  await say('The personal loan is with Absa.', [{ do: 'cell', list: 'debts', row: 3, col: 'prov', value: 'Absa', correction: true }], 'client');
+  ok((await debts())[2].prov === 'ABSA', 'the client stated the lender of debt 3 (nobody else in the last lines said it): ' + (await debts())[2].prov);
+  await say('Sanlam', [{ do: 'cell', list: 'debts', row: 3, col: 'prov', value: 'Sanlam', correction: true }], 'me');
+  ok((await debts())[2].prov === 'ABSA', 'a bare name from the adviser does not replace a lender the CLIENT stated: ' + (await debts())[2].prov);
+
+  // one line that fills five pages: one note, with a cap, and an Undo button that is showing is not wiped
+  await say('Several things were said at once about the family and the policies.', [
+    { do: 'fill', field: 'h_dia', value: 'Yes' }, { do: 'row', list: 'kids', values: { name: 'Anna' } },
+    { do: 'row', list: 'inv', values: { type: 'Tax-Free', prov: 'Discovery Invest' } }, { do: 'row', list: 'ret_ra', values: { prov: 'Sanlam' } },
+    { do: 'row', list: 'risk', values: { prov: 'Sanlam', notes: 'Income protection' } }], 'me');
+  const tm = await toast();
+  ok((tm.match(/Filled on another page/g) || []).length === 1 && /and 1 more/.test(tm) && tm.length < 420, 'five pages are one note, four named and "and 1 more": "' + tm + '"');
+  p.once('dialog', d => d.accept());
+  await p.evaluate(() => { FF.store.setField(FF.app.state, 'fname', 'Testa', 'verify'); FF.app.redraw(); document.getElementById('btnVerifyAll').click(); });
+  await p.waitForTimeout(150);
+  ok(await p.evaluate(() => !!document.querySelector('#toast .toast-undo')), 'Verify All shows its Undo button');
+  await say('And his cholesterol is high.', [{ do: 'fill', field: 'h_chol', value: 'Yes' }], 'me');
+  ok(await p.evaluate(() => FF.app.state.f.h_chol.v === 'Yes'), 'the off-page fill itself went through');
+  ok(await p.evaluate(() => !!document.querySelector('#toast .toast-undo') && /Verified/.test(document.getElementById('toast').textContent)), 'a voice note does not wipe the Undo button: "' + await toast() + '"');
+
   // ---- "I also want to talk about ..." moves the screen, on the real page
   await p.evaluate(() => { const n = document.querySelector('.nav button[data-sec="debts"]'); n.click(); });
   await p.waitForTimeout(200);
