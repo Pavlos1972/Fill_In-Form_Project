@@ -25,7 +25,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: v('Rita'), sname: 
   l: { kids: [], debts: [], risk: [{ d: { prov: 'Liberty', spend: 'R 900.00', broker: 'Other broker' } }], grp: [], ret_ra: [], inv: [], raq: [], invq: [], bfred: [] } };
 const READ = {
   FNA61: { insurer: 'BrightRock', number: '100000061', date: '19/11/2026', rates: 'Non-smoker rates', aci: 7.5, premium: 2900, abi: 5, servicing: false, disabilityAge: 65, lines: [
-    { type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 }, { type: 'death', life: { lump: 300000, monthly: 1000 }, abi: 5 }, { type: 'dread', sev: { lump: 500000 }, abi: 5 }, { type: 'child', name: 'Zoe', sname: 'Round', life: { lump: 100000, monthly: 500 }, abi: 5 }] },
+    { type: 'household', lsd: { lump: 800000, monthly: 5000 }, abi: 5 }, { type: 'death', life: { lump: 300000, monthly: 1000 }, abi: 5 }, { type: 'dread', sev: { lump: 500000 }, abi: 5 }, { type: 'child', name: 'Zoe', sname: 'Round', life: { lump: 100000, monthly: 500 }, abi: 5 }] },
   LIB: { insurer: 'Liberty', product: 'Liberty Life Plan', policyNo: 'L-900', premium: 900,
     benefits: { life: 'Whole of life', sev: 'Living Lifestyle Plus, standalone, whole of life', lsd: 'Absolute Protector Plus, OOD, to age 65', ip: 'After 24 months, to age 65' },
     lines: [{ type: 'other', label: 'Cover', life: { lump: 2044346.02 }, sev: { lump: 817738.41 }, lsd: { lump: 1500000 }, ip: { monthly: 25000 }, waiting: '24 months' }] },
@@ -78,11 +78,12 @@ srv.listen(0, async () => {
   const quiet = () => p.evaluate(() => { document.querySelector('#toast').hidden = true; });
 
   /* ---- 1. Fill from the Fact Find alone: the document blocks say nothing about the folder ---- */
+  const entry = id => p.evaluate(i => { const b = document.querySelector('#nav button.entry[data-block="' + i + '"]'); return b ? { dot: b.querySelector('[data-edot]').className.replace('dot ', ''), sub: b.querySelector('.esub').textContent } : null; }, id);
   await p.evaluate(t => OV.app.fillFactFindText(t, 'ff.json'), JSON.stringify(FFJ));
   await p.evaluate(() => { OV.app.state.factFind.facts.asked.blocks = { fna: true, reduced: true }; OV.app.setState(OV.app.state); });          // round 2.4: only a quote the Fact Find asks for can be outstanding (red once the folder was searched): it asks for the FNA and the reduced quotes here
   await p.evaluate(() => OV.app.checkPass());
-  ok(await dot('fna') === 'grey' && /outstanding/.test(await note('fna')) && !/none found|No FNA/.test(await note('fna')) && await dot('reduced') === 'grey' && /outstanding/.test(await note('reduced')), '1. after Fill from Fact Find alone, the FNA and the reduced quotes (needed) are waiting: they do not say "none found", the folder was not searched');
-  ok(await dot('group') === 'red' && /No group benefits/.test(await note('group')), '1. group benefits (a statement about the Fact Find) is checked: red');
+  ok(await dot('fna') === 'grey' && await dot('reduced') === 'grey' && (e => e.dot === 'grey' && !/found|No FNA/.test(e.sub))(await entry('review:new')), '1. after Fill from Fact Find alone, the FNA and the reduced quotes (needed) are waiting: grey, and New policy quotes says nothing was found (Studio 3.0: one menu entry, its grey line "' + (await entry('review:new')).sub + '"), the folder was not searched');
+  ok(await dot('group') === 'red' && (await entry('group')).sub === 'No group benefits', '1. group benefits (a statement about the Fact Find) is checked: its own dot says checked, nothing there, and the menu entry says "No group benefits" (Studio 3.0: the menu dot is grey, amber, green or dashed, spec 2)');
 
   /* ---- 2. Load from client folder: every block is neutral while the folder is searched ---- */
   await p.evaluate(() => { window.__delay = 900; });
@@ -104,7 +105,7 @@ srv.listen(0, async () => {
   ok(mid.reading >= 1 && mid.searching >= 1 && mid.notes === 0 && mid.reds === 0, '2. while documents are read: some blocks read, the others still search, and nothing says "none found": ' + JSON.stringify(mid));
   await quiet(); await p.screenshot({ path: out + '/r2-reading.png', clip: { x: 0, y: 0, width: 520, height: 900 } });
   await p.waitForFunction(() => !document.querySelector('#nav .prog:not([hidden]).reading, #nav .prog:not([hidden]).searching, #nav .prog:not([hidden]).waiting, #nav .prog:not([hidden]).checking'), null, { timeout: 60000 }); await p.waitForTimeout(300);
-  ok(await dot('reduced') === 'red' && /No reduced quotes found/.test(await note('reduced')), '2. only when the search is over does the reduced quotes block say "No reduced quotes found" (red)');
+  ok(await dot('reduced') === 'red' && (await entry('review:new')).sub === '1 quote', '2. only when the search is over is the reduced quotes block checked, nothing there (its own dot); New policy quotes says what was found: "' + (await entry('review:new')).sub + '"');
   ok(await dot('fna') !== 'red' && await dot('policies') !== 'red', '2. a block that found something is not red');
   ok(!(await p.$('#resultsDlg')) && (await p.evaluate(() => document.querySelectorAll('dialog[open]').length)) === 0, '3. there is no "What was loaded" pop-up and no dialog is open after the load');
   await quiet(); await p.screenshot({ path: out + '/r2-after.png', clip: { x: 0, y: 0, width: 520, height: 900 } });
@@ -141,7 +142,8 @@ srv.listen(0, async () => {
   ok(it('legacy').company === 'Capital Legacy' && /^Capital Legacy to contact client \(Fact Find 20\/11\)$/.test(it('legacy').note), '6. the legacy protection plan is filled from the Fact Find too');
   ok(it('gap').note === 'Gap cover: Yes; broker Paul K; Quote requested. (Fact Find 20/11)' && it('gap').wr === true, '6. gap cover: the Fact Find\'s answer, broker and note');
   ok(it('will').src.kind === 'followup' && it('will').st === 'verify' && it('medical').st === 'ff', '6. an item the Summary Notes added to waits for a check; one it said nothing about is still from the Fact Find');
-  ok(await p.evaluate(() => document.querySelectorAll('#main textarea[data-p$=".note"]').length) === 5, '6. every note is a box you can read');
+  await p.evaluate(() => OV.app.openAll(true)); await p.waitForTimeout(100);          // Studio 3.0: the page is a table; each row's See more opens its card
+  ok(await p.evaluate(() => document.querySelectorAll('#main textarea[data-p$=".note"]').length) === 5, '6. every note is a box you can read (in the row\'s card, See more)');
   ok(await p.evaluate(() => { const t = document.querySelectorAll('#main textarea[data-p$=".note"]')[2]; return t.getBoundingClientRect().height >= 40 && /Summary Notes 28\/11/.test(t.value); }), '6. the will\'s box shows the whole note');
   await quiet(); await p.screenshot({ path: out + '/r2-block11.png', fullPage: false });
 

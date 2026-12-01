@@ -65,7 +65,7 @@
   function tbl(widths, head, body, cls) {
     return '<div class="ptw"><table class="ptbl ' + (cls || '') + '"><colgroup>' + widths.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
-  var BLOCK_SHORT = { svChange: 'Servicing change', shortfall: 'Shortfall', shortfallQuote: 'Shortfall quote', fna: 'FNA quote', reduced: 'Reduced quotes', comparative: 'Comparative quotes', investments: 'Current investments', proposed: 'Proposed investments', svFna: 'Servicing FNA', svShortfall: 'Servicing shortfall', svReduced: 'Servicing reduced', svIncrease: 'Straight increase', svReduction: 'Straight reduction' };
+  var BLOCK_SHORT = { goals: 'Goal analysis reports', svChange: 'Servicing change', shortfall: 'Shortfall', shortfallQuote: 'Shortfall quote', fna: 'FNA quote', reduced: 'Reduced quotes', comparative: 'Comparative quotes', investments: 'Current investments', proposed: 'Proposed investments', svFna: 'Servicing FNA', svShortfall: 'Servicing shortfall', svReduced: 'Servicing reduced', svIncrease: 'Straight increase', svReduction: 'Straight reduction' };
   /* A tab that holds two blocks has a small button for each (only the ones that can be opened). */
   function blockChips(b) {
     var bl = P.tabBlocks(state(), b.id); if (bl.length < 2) return '';
@@ -306,7 +306,7 @@
     var cards = state().blocks.other.items.filter(function (i) { return !i.removed; }).filter(function (i) { return i.company || i.product || i.note || i.policyNo || calc.isNum(i.premium) || OTHER_SAY[i.key]; }).map(function (i, n) {
       var nm = (schema.OTHER_KEYS.filter(function (k) { return k.key === i.key; })[0] || { l: i.key }).l, has = i.company || i.product || i.note, say = OTHER_SAY[i.key] ? P.sentenceFor(state(), OTHER_SAY[i.key]) : '', fromFF = i.st === 'ff' && !!say;
       var rows = [i.company || i.product ? '<p><span>Company</span>' + esc([i.company, i.product].filter(Boolean).join('   ')) + '</p>' : '', i.policyNo ? '<p><span>Policy number</span>' + esc(i.policyNo) + '</p>' : '',
-        calc.isNum(i.premium) ? '<p><span>Premium</span>' + A(i.premium) + '</p>' : '', has ? '<p><span>Broker</span><b class="' + (i.wr ? 'yes' : 'no') + '">' + (i.wr ? '&#10003; Wealth Revolution' : '&#10005; Another broker') + '</b></p>' : '',
+        has ? '<p><span>Broker</span><b class="' + (i.wr ? 'yes' : 'no') + '">' + (i.wr ? '&#10003; Wealth Revolution' : '&#10005; Another broker') + '</b></p>' : '',
         i.note && !fromFF ? '<p><span>Notes</span>' + esc(i.note) + '</p>' : ''].join('');
       return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
     }).join('');
@@ -464,7 +464,7 @@
   /* Round 2.9: the Studio block a slide shows (Your last needs analysis is the FNA block, shown as it is). */
   function tabBlock() { return schema.blocksById[ps.tab] || { id: ps.tab, title: ps.tab }; }
   function go(tab, qi, pol) {
-    if ((tab === 'fna' || tab === 'lastfna' || tab === 'shortfall') && !P.blockOn(state(), 'fna')) tab = 'needs';          // Studio 3.0: the last FNA and the shortfall are on Needs & shortfall
+    if (tab === 'shortfall' || ((tab === 'fna' || tab === 'lastfna') && !P.blockOn(state(), 'fna'))) { if (tab === 'shortfall') ps.sub = 'sf'; tab = 'needs'; }          // Studio 3.0: the last FNA and the shortfall are on Needs & shortfall
     if (!schema.blocksById[tab] && tab !== 'map' && !VIEWS[tab]) return;
     if (tab !== 'map' && !P.blockOn(state(), tab)) return;                                         // a page with nothing to show cannot be opened (its tab is greyed)
     if (tab === ps.tab && qi === undefined && pol === undefined) return;
