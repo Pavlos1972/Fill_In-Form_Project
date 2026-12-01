@@ -1228,6 +1228,24 @@
   var vmCur = null;                                              // the line being dealt with now, so what is done on the form is listed under it
   var cv = { rows: [], all: [], live: '', from: 0, kid: 0, sid: null, startedAt: 0, unsaved: false, nagged: 0 }, convoT = 0;       // from: the first line of the form's conversation in `all`; sid: its record in this browser (logkeep.js); unsaved: lines heard since the log was last saved
   function vmLog(s) { if (vmCur) { vmCur.did.push(s); convoSoon(); } }
+  /* 5.7: what the form did on a page that is not open, or kept instead of changing, says so on the screen. The single toast is shared by every line, so the notes of one line are gathered and shown together a moment
+     later (a line that fills a debt, an investment and a retirement annuity gives one note, and the next line does not wipe it before it was read). Private values are never in it (vmShown). */
+  var vmTold = null;
+  function vmTell(item) {
+    var key = vmCur || {};
+    if (!vmTold || vmTold.key !== key) { clearTimeout(vmTold && vmTold.t); vmTold = { key: key, offs: [], notes: [] }; }
+    var told = vmTold;
+    if (item.sec) { var g = told.offs.filter(function (x) { return x.sec === item.sec; })[0]; if (!g) told.offs.push(g = { sec: item.sec, what: [] }); if (item.what && g.what.indexOf(item.what) < 0) g.what.push(item.what); }
+    else if (item.note && told.notes.indexOf(item.note) < 0) told.notes.push(item.note);
+    clearTimeout(told.t);
+    told.t = setTimeout(function () {
+      if (vmTold === told) vmTold = null;
+      var title = function (id) { return (schema.sections.filter(function (x) { return x.id === id; })[0] || {}).title || id; };
+      var parts = [];
+      if (told.offs.length) parts.push('Filled on another page: ' + told.offs.map(function (g) { return title(g.sec) + (g.what.length ? ' (' + g.what.join(', ') + ')' : ''); }).join('; ') + '. The screen stays on ' + title(cur) + ' until you say so.');
+      toast(parts.concat(told.notes).join(' '), 8000);
+    }, 80);
+  }
   /* Lines are put on the form in the order they were said, but the highlight follows the talk as it happens: when a question is heard, the box it is about is marked at once (vmPointNow), before the answers
      to the lines before it have come back from Claude. Such an earlier line then fills its box in the background and leaves the highlight alone (it is "late"). */
   var vmQuiet = false;                                          // true while an action of a late line is done
@@ -1613,9 +1631,9 @@
   function vmMayMove() {
     var e = vmCur; if (!e) return true;                                          // not a heard line (a button, a key, a typed command): the adviser did it
     if (e.sweep || e.who === 'sweep' || e.who === 'engine' || e.who === 'client') return false;
-    var t = String(e.text || e.shown || '');
+    var t = String(e.text || e.shown || ''), ts = V.stripFiller(t), tsOk = ts !== t && !V.futureTail(ts);        // 5.7: "I also want to talk about your investments" is "I want to talk about ..." (the same small words are left out in voice.js); a plan for later ("once we are done I also want to ...") is not an order
     if (MOVE_APPT.test(t)) return true;
-    return cur === 'prio' ? MOVE_PAGE.test(t) : (MOVE_SAY.test(t) || MOVE_PAGE.test(t));
+    return cur === 'prio' ? (MOVE_PAGE.test(t) || (tsOk && MOVE_PAGE.test(ts))) : (MOVE_SAY.test(t) || (tsOk && MOVE_SAY.test(ts)) || MOVE_PAGE.test(t) || (tsOk && MOVE_PAGE.test(ts)));
   }
   function vmStays(secId) { return secId && secId !== cur && !vmMayMove(); }
   /* Move to a field: open its section if needed, glow, scroll to it and put the cursor in it. */
@@ -1936,6 +1954,8 @@
     touch(); redraw(); if (!vmQuiet) vmPulseNav();
     if (last && !vmQuiet) { vm.target = list + ':' + i + ':' + last; vm.answered = true; }
     flashed.forEach(vmFlash); vmMarkWait();
+    var told = Object.keys(values || {}).filter(function (k) { return !vmPrivate(list + '.' + k) && row.d[k] !== '' && row.d[k] != null; }).map(function (k) { return String(row.d[k]); }).join(', ');          // 5.7
+    if (flashed.length) { vmLog('filled ' + L.title.toLowerCase() + ' row ' + (i + 1) + (told ? ': ' + told : '')); if (cur !== L.sec && told) vmTell({ sec: L.sec, what: told }); }
     return i;
   }
   /* The voice fill of an ID number that is already on the form is declined, with a word under the box. */
@@ -2293,7 +2313,10 @@
           vmShow(a.field);                                                                              // the screen follows the conversation to that box
         }
         if (res.kind === 'fill' && isNumBox(a.field) && vmHoldPartial(a.field, res.value)) return;
-        if (vmApply(a.field, res)) vmLog((res.kind === 'confirm' ? 'confirmed ' : 'filled ') + [f.label || a.field].concat((res.extra || []).map(function (x) { var xf = vmField(x.id); return xf ? xf.label : x.id; })).join(', '));
+        if (vmApply(a.field, res)) {
+          vmLog((res.kind === 'confirm' ? 'confirmed ' : 'filled ') + [f.label || a.field].concat((res.extra || []).map(function (x) { var xf = vmField(x.id); return xf ? xf.label : x.id; })).join(', '));
+          if (res.kind === 'fill' && f.sec && f.sec !== cur) vmTell({ sec: f.sec, what: (f.label || a.field) + ' ' + vmShown(a.field, res.value) });          // 5.7: filled on a page that is not open
+        }
     }
   }
   /* What Claude is not allowed to put in a box, whatever it read (release 3.1): a rounder figure over an agreed exact one, a take-home pay above the gross income, a bank or provider that nobody named.
@@ -2305,9 +2328,32 @@
     return !!(schema.fieldsById[id] && schema.fieldsById[id].money);
   }
   function vmProviderBox(id) { var cr = vmCellRef(id); return cr ? (cr.k === 'prov' || cr.k === 'ins') : !!PROVIDER_IDS[id]; }
+  /* 5.7: a lender, insurer or employer said on its own does not replace what the adviser STATED a moment ago ("He has a car loan with Absa." and nine seconds later "Old Mutual": the lender became Old Mutual).
+     It is held, with a word on the screen and in the "heard but not placed" list; "no, it is Old Mutual" changes it. Not held: a name that answers a question or a read-back ("a home loan with Nedbank?" then "Capitec"),
+     the client's own line, a line with a word of correction, a line of more than four words, a name said twice in a row, and a box a question is waiting on. People's names keep the older rule. */
+  var BARE_CUE = /\b(?:no|nope|not|actually|sorry|rather|wrong|mistake|instead|correct|correction|meant|mean|change|changed|make that|make it|it'?s|it is|that'?s|that is|should be|oops|wait|i said)\b/i;
+  function vmBareOver(a, f, cell, res, said) {
+    var e = vmCur, id = a.field;
+    if (!e || e.who === 'client' || a.do !== 'fill' || res.kind !== 'fill' || res.extra || !f || cell.v === '' || f.money || f.date) return false;
+    if (!(vmProviderBox(id) || id === 'employer')) return false;
+    if (id === vm.target && !vm.answered) return false;
+    if (said.replace(/[^\w\s']/g, ' ').split(/\s+/).filter(Boolean).length > 4 || BARE_CUE.test(said)) return false;
+    var n = V.norm, nv = n(res.value), no = n(cell.v);
+    if (!nv || !no || nv === no || nv.indexOf(no) >= 0 || no.indexOf(nv) >= 0) return false;
+    var ri = vm.recent.indexOf(e), end = ri < 0 ? vm.recent.length : ri;
+    var prevs = vm.recent.slice(Math.max(0, end - 3), end).filter(function (x) { return x.who !== 'client' && e.at - x.at <= RB_WINDOW; });
+    if (prevs.length && n(prevs[prevs.length - 1].text) === nv) return false;
+    if (!prevs.some(function (x) { return vmSaysValue(f, cell.v, x.text) && !/\?\s*$/.test(String(x.shown || x.text)) && !vmReadBack(x.text); })) return false;
+    var cr = vmCellRef(id), where = (f.label || id) + (cr ? ' of ' + vidx.lists[cr.list].title.toLowerCase() + ' row ' + (cr.i + 1) : ''), shown = vmShown(id, res.value);
+    vmLog('did not change ' + where + ': ' + shown + ' was said on its own, and the box holds ' + cell.v + ' from a moment ago');
+    vmTell({ note: 'Heard "' + shown + '" on its own, so ' + where + ' stays ' + cell.v + '. Say "no, it is ' + shown + '" to change it.' });
+    vmUnplace({ text: where + ': ' + shown + ' was said on its own, but the box holds ' + cell.v, why: 'a name on its own does not replace what was said a moment ago; say "no, it is ' + shown + '" to change it', sec: f.sec });
+    return true;
+  }
   function vmGuardFill(a, f, cell, res) {
     var said = String((vmCur && (vmCur.shown || vmCur.text)) || ''), label = (f && f.label) || a.field, id = a.field;
     if (!said) return false;
+    if (vmBareOver(a, f, cell, res, said)) return true;
     if (vmMoneyBox(id) && cell.v !== '' && (cell.st === 'confirmed' || cell.st === 'heard') && V.keepExact(cell.v, res.value, said, a.explicit)) {
       vmLog('kept ' + label + ' ' + cell.v + ': the figure said (' + res.value + ') is a rounder version of it, not a correction');
       if (id === vm.target && !vm.answered) { vm.answered = true; vmMarkWait(); }

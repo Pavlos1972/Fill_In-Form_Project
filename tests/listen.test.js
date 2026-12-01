@@ -552,3 +552,13 @@ test('Call sound: nothing waits when the other source is quiet, and lines keep t
   assert.deepStrictEqual(r.said.map(s => [s[1].who, s[0]]), [['me', 'First line here.'], ['client', 'Second line here.']]);
   r.lsn.stop();
 });
+
+/* ---- 5.7: the speech service handing back its own hint ---- */
+test('5.7: "Context:" and the line before, which is the hint handed back, is dropped; a plain repeat is kept', async () => {
+  const r = callRig(['My first name is John and my surname is Snow.', 'Context: My first name is John and my surname is Snow.', 'My first name is John and my surname is Snow.']);
+  await r.lsn.start();
+  for (let i = 0; i < 3; i++) { r.mic([noise(0.5), speech(1.5), noise(1.2)]); await wait(40); }
+  assert.deepStrictEqual(r.said.map(s => s[0]), ['My first name is John and my surname is Snow.', 'My first name is John and my surname is Snow.'], 'the echoed hint was written down, or a real repeat was lost');
+  assert.ok(r.events.some(e => e[0] === 'hint echoed back' && /Context/.test(e[1])), 'the dropped line is not in the log');
+  r.lsn.stop();
+});

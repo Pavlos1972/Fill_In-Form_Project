@@ -327,6 +327,23 @@
   }
   /* Words of a line without the punctuation, and how much of one line is in another: a microphone that hears the loudspeakers writes the client's line a second time. */
   function wordsOf(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean); }
+  /* 5.7: handed a clip with nothing to transcribe, the speech service can give back the hint it was sent: its own opening words, or a label such as "Context:" with the line before (seen in a real log: "Context: My first name is John
+     and my surname is Snow." after exactly that line). That is not speech and is dropped. It is judged on its shape alone, never on how loud the clip was (real lines, and the client's channel, are that quiet too): the text is
+     the line before, word for word, with nothing but label words round it, or it holds the hint's own opening. A line that only repeats the line before is KEPT: a client repeating a value is how a box is confirmed. */
+  var ECHO_LABEL = { context: 1, the: 1, line: 1, before: 1, previous: 1, last: 1, names: 1, and: 1, terms: 1, hint: 1, prompt: 1 };
+  function isHintEcho(text, last) {
+    var T = wordsOf(text), L = wordsOf(last), joined = ' ' + T.join(' ') + ' ', i, j, extra;
+    if (joined.indexOf(' names and terms that may be said ') >= 0 || joined.indexOf(' a south african financial adviser and a client are filling in a fact find ') >= 0) return true;
+    if (L.length < 4 || T.length <= L.length || T.length > L.length + 4) return false;
+    for (i = 0; i + L.length <= T.length; i++) {
+      for (j = 0; j < L.length && T[i + j] === L[j]; j++);
+      if (j === L.length) {
+        extra = T.slice(0, i).concat(T.slice(i + L.length));
+        return extra.length > 0 && extra.every(function (w) { return ECHO_LABEL[w] === 1; });
+      }
+    }
+    return false;
+  }
   function overlap(a, b) { var A = wordsOf(a), B = wordsOf(b), i, n = 0, pool = B.slice(), k; if (A.length < 3) return 0; for (i = 0; i < A.length; i++) { k = pool.indexOf(A[i]); if (k >= 0) { n++; pool.splice(k, 1); } } return n / A.length; }
 
   function label(id) { return (MODELS[id] || MODELS[DEFAULT_MODEL]).label; }
@@ -517,7 +534,7 @@
       held = keep; if (!held.length) clearTimeout(holdT);
     }
     function send(u, who) {
-      var secs = u.length / RATE, t0 = Date.now(), pk = peakOf(u), form = new FormData(), hint = '', req;
+      var secs = u.length / RATE, t0 = Date.now(), pk = peakOf(u), form = new FormData(), hint = '', req, lastSent = last;
       try { hint = o.prompt ? String(o.prompt(last) || '') : ''; } catch (e) { hint = ''; }
       form.append('file', wavBlob(normalize(u), RATE), 'speech.wav');
       form.append('model', o.openaiModel || 'gpt-4o-transcribe'); form.append('response_format', 'json'); form.append('temperature', '0');
@@ -540,6 +557,7 @@
         var text = cleanTranscript(r.text), now = Date.now();
         if ((now - t0) / 1000 > 8 && h.event) h.event('slow answer from OpenAI', Math.round((now - t0) / 1000) + ' s for ' + Math.round(secs * 10) / 10 + ' s of sound', false);
         if (!text) return;
+        if (isHintEcho(text, lastSent)) { if (h.event) h.event('hint echoed back', 'the speech service sent back its own hint, not speech: ' + text, false); return; }          // 5.7
         said = said.filter(function (x) { return now - x.t < 10000; });
         if (who === 'me' && said.some(function (x) { return x.who === 'client' && overlap(text, x.text) >= 0.7; })) {      // the microphone heard the loudspeakers: the client's line is already in
           if (h.event) h.event('echo dropped', 'the microphone heard the call: ' + text, false);
@@ -627,5 +645,5 @@
     };
   }
 
-  return { resample: resample, wavBlob: wavBlob, stallWatch: stallWatch, segmenter: segmenter, cleanTranscript: cleanTranscript, joinSpelling: joinSpelling, isLoop: isLoop, normalize: normalize, meter: meter, create: create, MODELS: MODELS, DEFAULT_MODEL: DEFAULT_MODEL, RATE: RATE };
+  return { resample: resample, wavBlob: wavBlob, stallWatch: stallWatch, segmenter: segmenter, cleanTranscript: cleanTranscript, isHintEcho: isHintEcho, joinSpelling: joinSpelling, isLoop: isLoop, normalize: normalize, meter: meter, create: create, MODELS: MODELS, DEFAULT_MODEL: DEFAULT_MODEL, RATE: RATE };
 });
