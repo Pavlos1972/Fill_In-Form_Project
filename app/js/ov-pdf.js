@@ -149,7 +149,7 @@
   }
   function linesTable(doc, y, c, isPolicy, age) {
     var lines = calc.activeLines(c), body = lines.map(function (l) { return lineCells(l, c, c); });          // spec 4.3: a policy's lines show its ACI too
-    body = body.concat(totalRows(calc.shownTotals(c), c.premium, isPolicy ? null : c.rates, c));          // spec 4.4 (Studio 3.1: a policy too): the printed totals where the document printed them          // spec 4.4: the printed totals where the document printed them
+    if (!isPolicy || lines.length) body = body.concat(totalRows(calc.shownTotals(c), c.premium, isPolicy ? null : c.rates, c));          // spec 4.4 (Studio 3.1: a policy too): the printed totals where the document printed them
     if (!body.length) return y;
     return table(doc, y, { head: linesHead(age), body: body, colw: LINES_W, align: ['left', 'left'], draw: drawOv });
   }
@@ -270,7 +270,7 @@
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
     y = table(doc, y, { head: [['Policy', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector / sickness benefit' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h, i) { return i ? { content: h, styles: { halign: 'right' } } : h; })], colw: [48, 32, 32, 32, 34, 19, 24, 14, 38], align: ['left'], body: rows, draw: drawOv });
     ps.forEach(function (e) {
-      var lines = calc.activeLines(e.item); if (!lines.length || (lines.length === 1 && lines[0].type === 'other' && !e.item.wr)) return;
+      var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
       setText(doc, DEEP, FS.sub, true); doc.text(t(calc.nameNo(e.item.insurer, e.item.policyNo) + (e.item.product ? ' \u00b7 ' + e.item.product : '')), M, y + 10);
       y = linesTable(doc, y + 12, e.item, true, e.item.ipAge || state.header.disabilityAge);
       if (e.item.cmp) y = cmpTable(doc, y + 4, e.item);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines

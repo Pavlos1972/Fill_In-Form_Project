@@ -448,3 +448,16 @@ ul.svchg li.removed { color: #B3261E; }
 #main small.navnote { display: block; margin: 2px 0 6px; }
 /* Studio 3.1: the ABI list has room at 1440 px (the ACI points keep enough) */
 .ovt.pols .p-aci { width: 12%; } .ovt.pols .p-s { width: 9%; } .ovt.pols .p-name { width: 17%; }
+/* Studio 3.1 (fault 10): no figure or word cut at 1440 px; the line inputs take less padding and the columns are shared so the longest real value fits */
+.ovt.lines input, .ovt.lines select { padding-left: 3px; padding-right: 3px; font-size: 12px; letter-spacing: -0.1px; }
+.ovt.lines .c-need, .ovt.lines.qlines .c-need, .ovt.lines:not(.qlines) .c-need { width: 16%; }
+.ovt.lines .c-term, .ovt.lines.qlines .c-term, .ovt.lines:not(.qlines) .c-term { width: 11%; }
+.ovt.lines .c-life, .ovt.lines.qlines .c-life, .ovt.lines .c-sev, .ovt.lines.qlines .c-sev, .ovt.lines .c-lsd, .ovt.lines.qlines .c-lsd, .ovt.lines .c-ip, .ovt.lines.qlines .c-ip { width: 11%; }
+.ovt.lines .c-wait, .ovt.lines.qlines .c-wait { width: 10%; }
+.ovt.lines .c-aci, .ovt.lines.qlines .c-aci, .ovt.lines:not(.qlines) .c-aci { width: 10%; }
+.ovt.lines .c-abi, .ovt.lines.qlines .c-abi { width: 9%; }
+.ovt.lines .c-need, .ovt.lines.qlines .c-need, .ovt.lines:not(.qlines) .c-need { width: 14%; }
+.ovt.lines .c-term, .ovt.lines.qlines .c-term, .ovt.lines:not(.qlines) .c-term { width: 12%; }
+.ovt.lines .c-lsd, .ovt.lines.qlines .c-lsd { width: 12%; }
+.ovt.lines .c-need, .ovt.lines.qlines .c-need, .ovt.lines:not(.qlines) .c-need { width: 15%; }
+.ovt.lines .c-abi, .ovt.lines.qlines .c-abi { width: 8%; }

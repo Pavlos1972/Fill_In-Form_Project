@@ -118,7 +118,7 @@
   }
   function linesTable(c, isPolicy, age) {
     var lines = calc.activeLines(c), body = lines.map(function (l) { return lineRow(l, c); }).join('');          // spec 4.3: a policy's lines show its ACI too
-    if (true) {          // Studio 3.1 (spec 0.1, 4.4): a policy has the same totals rows as a quote
+    if (!isPolicy || lines.length) {          // Studio 3.1 (spec 0.1, 4.4): a policy with lines has the same totals rows as a quote (no totals of nothing)
       var tt = calc.shownTotals(c), rf = c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' : '') + '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">Total lump sum</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td('', '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
         '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">Total income protected</td>' + td(PM(tt.life.monthly), '', 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
@@ -449,7 +449,7 @@
     setTimeout(function () { if (!ps.keys) paintPanel(); }, 380);
   }
   function kpText() { return kpNote || (kp ? 'Key points ready \u00b7 ' + kp.points.length + (kp.tooLong || kp.noSource ? ' (' + ((kp.tooLong || 0) + (kp.noSource || 0)) + ' left out: too long or no source)' : '') : 'No key points file found \u00b7 placeholder cards shown'); }
-  function paintState() { var el = $('#pKpState'); if (el) { el.textContent = kpText(); el.classList.toggle('none', !kp); } }
+  function paintState() { var el = $('#pKpState'); if (el) { el.textContent = kpText(); el.classList.toggle('none', !kp); el.hidden = true; } }          // Studio 3.1 fault 12: the state is kept for the adviser's own checks but never shown to the client
 
   /* ---------- the key-points library: found by the page itself, kept in this browser ---------- */
   function loadKeyPoints(text, name, from) {

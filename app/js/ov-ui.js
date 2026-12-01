@@ -341,7 +341,7 @@
     var body = (c.lines || []).map(function (l, i) { return lineHTML(cpath, c, l, i, isPolicy); }).join('') || '<tr><td colspan="' + cols + '" class="empty">No lines yet.</td></tr>';
     var ced = (c.lines || []).some(function (l) { return !l.removed && l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; });
     return '<div class="ovw"><table class="ovt lines' + (isPolicy ? '' : ' qlines') + '"><colgroup><col class="c-need"><col class="c-term"><col class="c-life"><col class="c-sev"><col class="c-lsd"><col class="c-ip"><col class="c-wait"><col class="c-aci"><col class="c-abi"></colgroup>' + head + '<tbody>' + body + '</tbody>' +
-      (isPolicy ? '<tbody data-comp="ptot|' + c.id + '">' + compHTML('ptot', c.id) + '</tbody>' : '<tbody data-comp="qtot|' + c.id + '">' + compHTML('qtot', c.id) + '</tbody>')          /* Studio 3.1 (spec 0.1, 4.4): every policy table has the same three totals rows as a quote */ + '</table></div>' +
+      (isPolicy ? (calc.activeLines(c).length ? '<tbody data-comp="ptot|' + c.id + '">' + compHTML('ptot', c.id) + '</tbody>' : '') : '<tbody data-comp="qtot|' + c.id + '">' + compHTML('qtot', c.id) + '</tbody>')          /* Studio 3.1 (spec 0.1, 4.4): every policy table has the same three totals rows as a quote */ + '</table></div>' +
       (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') + (!isPolicy && !(c.lines || []).length ? '<small class="foot">Nothing was read into this quote yet: use Replace quote to load its document.</small>' : '<p class="foot lnnote">Lines come from the document only: to change a line, replace the document.</p>');
   }
 
@@ -764,7 +764,7 @@
       var head = '<header><h3>' + esc(name) + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-del="' + p + '">Remove</button>' : '') + seeBtn(it.id) + '</header><p class="goalline">' + esc(line) + '</p>';
       if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + '</article>';
       return '<article class="qcard" data-row="' + p + '">' + head + '<div class="grid qh">' +
-        lab('Requested', boolSel(p + '.requested', 'Requested', 'Not requested')) + lab('Note', inp(p + '.note', 'text', '', 'Client did not request one at this time')) + lab('Current value (R p.m. gross)', inp(p + '.currentValuePm', 'money')) +
+        lab('Requested', boolSel(p + '.requested', 'Requested', 'Not requested')) + lab('Note', area(p + '.note', 2), 'wide') + lab('Current value (R p.m. gross)', inp(p + '.currentValuePm', 'money')) +
         lab('Future value (R p.m. gross)', inp(p + '.futureValuePm', 'money')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + '</div></article>';
     }).join('') || emptyLine('No goal analysis report requested.')) + '<div class="adders"><button type="button" class="addrow" data-upc="goals" title="Opens the client\'s own folder: pick the report and the page reads it">+ Add goal report&hellip;</button></div></section>';
   }
@@ -886,7 +886,7 @@
     var p = 'blocks.investments.items.' + i; if (!it.valueSource) it.valueSource = { kind: null, date: null, file: null };
     return '<article class="qcard" data-row="' + p + '"><header><span class="' + (it.wr ? 'tick' : 'cross') + '">' + (it.wr ? '&#10003;' : '&#10007;') + '</span><h3>' + esc(calc.nameNo(it.provider, it.policyNo) || 'Investment') + (it.product ? ' · ' + esc(it.product) : '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|investments">Upload statement&hellip;</button></header><div class="grid qh">' +
       lab('Provider', inp(p + '.provider', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date')) + lab('Values at (date)', inp(p + '.valueDate', 'date')) +
-      lab('Source', sel(p + '.valueSource.kind', [{ id: 'schedule', l: 'Investment schedule' }, { id: 'astute', l: 'Astute report' }, { id: 'factfind', l: 'Fact Find' }, { id: 'group', l: 'Statement' }], 'text')          /* Studio 3.1: the source in words, never the raw word */) + lab('Source date', inp(p + '.valueSource.date', 'date')) + lab('Source file', inp(p + '.valueSource.file', 'text')) +
+      lab('Source', sel(p + '.valueSource.kind', [{ id: 'schedule', l: 'Investment schedule' }, { id: 'astute', l: 'Astute report' }, { id: 'factfind', l: 'Fact Find' }, { id: 'group', l: 'Statement' }], 'text')          /* Studio 3.1: the source in words, never the raw word */) + lab('Source date', inp(p + '.valueSource.date', 'date')) + lab('Source file', inp(p + '.valueSource.file', 'text'), 'wide') +
       lab('Gross fund value (R)', inp(p + '.gross', 'money')) + lab('Section 14 transfer penalty (R)', inp(p + '.penalty', 'money')) + lab('Rate of return (%), only as the provider states it', inp(p + '.returnRate', 'pct')) + lab('Rate of return basis (e.g. p.a. (IRR to 30/09/2026))', inp(p + '.returnBasis', 'text')) +
       lab('Annual contribution increase (%)', inp(p + '.aci', 'pct', '', calc.NOT_ON_DOC)) + lab('Total monthly premium (R)', inp(p + '.monthly', 'money')) + '</div></article>';
   }
