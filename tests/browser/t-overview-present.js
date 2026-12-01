@@ -172,7 +172,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/Group life cover Test Group R810,000 To age 70/.test(grp.replace(/\s+/g, ' ')) && /Funeral cover/.test(grp) && !/No group benefits in place/.test(grp), '4. group benefits with a group risk: the five benefit rows (Studio 3.0), no red line');
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(500);
   const oth = await p.evaluate(() => [...document.querySelectorAll('#pSlide .ocard')].map(c => c.innerText.replace(/\s+/g, ' ')));
-  ok(oth.length >= 3 && oth.some(t => /Medical aid.*You have medical aid in place\..*Test Medical.*R1,479/.test(t)) && oth.some(t => /Will.*Your will is in place but needs updating\./.test(t)) && oth.some(t => /Short-term insurance.*being reviewed/.test(t)), '4. other: a card each for medical aid, will and short-term: ' + oth.length + ' cards');
+  ok(oth.length >= 3 && oth.some(t => /Medical aid.*You have medical aid in place\..*Test Medical/.test(t) && !/R1,479/.test(t)) && oth.some(t => /Will.*Your will is in place but needs updating\./.test(t)) && oth.some(t => /Short-term insurance.*being reviewed/.test(t)), '4. other: a card each for medical aid, will and short-term (no premium: the PDF prints none, spec 7.5): ' + oth.length + ' cards');
 
   /* ---- 5. highlighting by clicking: six pills, the column headings, a line, the switch; nothing dimmed ---- */
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('fna'); }); await p.waitForTimeout(40);

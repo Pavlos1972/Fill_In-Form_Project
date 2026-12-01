@@ -105,7 +105,7 @@ srv.listen(0, async () => {
   const ids0 = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids);
   ok(ids0.join(',') === 'cover,policies,group,investments,retire,other,needs', '1. an empty overview prints the cover and the pages of Where the client is now (Studio 3.0: Retirement funds is a page of its own; Needs & shortfall), and no quote page: ' + ids0.join(','));
   const pdfText0 = ids0.map((id, i) => text(f0, i + 1).replace(/\s+/g, ' '));
-  ok(/No personal risk policies in place\./.test(pdfText0[1]) && /No group benefits in place\./.test(pdfText0[2]) && /No personal investments in place\./.test(pdfText0[3]) && /No retirement funds in place\./.test(pdfText0[4]) && /Medical aid No medical aid\./.test(pdfText0[5]) && /No FNA on file\./.test(pdfText0[6]), '1. each page of Where the client is now says so in plain words (Studio 3.0 wording, one line or one row each)');
+  ok(/No personal risk policies in place\./.test(pdfText0[1]) && /No group benefits in place\./.test(pdfText0[2]) && /No personal investments in place\./.test(pdfText0[3]) && /No retirement funds in place\./.test(pdfText0[4]) && /Medical aid\s+-/.test(pdfText0[5]) && !/No medical aid\./.test(pdfText0[5]) && /No FNA on file\./.test(pdfText0[6]), '1. each page of Where the client is now says so in plain words (Studio 3.0 wording, one line or one row each; with no Fact Find answer the Medical aid row says nothing is missing)');
   ok(pdfText0.every(t => /Where you are now/.test(t) && !/This review/.test(t)), '1. only the heading that has a page under it is drawn (Where you are now)');
   cp.execFileSync('pdftoppm', ['-r', '60', '-f', '2', '-l', '2', '-png', f0, out + '/r21-pdf-empty']);
   await p.click('#btnPresent'); await p.waitForTimeout(300);
