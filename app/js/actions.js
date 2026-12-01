@@ -37,7 +37,7 @@
   var BIZ_WORDS = /\b(?:buy (?:&|and) sell|contingent liability|key ?man|key person|business assurance)\b/;
   function groupOf(text, from) {
     var t = String(text == null ? '' : text).toLowerCase(), f = String(from == null ? '' : from).toLowerCase();
-    if (f === 'appointment' || /\bfollow[- ]?up appointment\b|\bnext (?:appointment|meeting)\b/.test(t)) return 7;
+    if (f === 'appointment' || /^(?:set ?up|book|schedule|arrange|diarise|diarize|confirm)\b[^.]{0,80}\b(?:appointment|meeting)\b/.test(t)) return 7;      // the booking itself ("... Raise it again at the follow-up appointment" is not)
     if (BIZ_WORDS.test(t) && /\bquotes?\b|\bbusiness assurance\b(?![^.]*\bschedule)/.test(t)) return 3;
     if (f === 'loa' || f === 'schedules' || f === 'business_policies' || /\bloa\b|letter of authority|\bschedules?\b/.test(t)) return 1;
     if (f === 'credit_life' || f === 'spend' || /credit life|\bfna\b|shortfall|reduced|brightrock|life quote|life cover|personal risk|disability|dread|income protect|prefers to spend/.test(t)) return 2;
@@ -191,7 +191,7 @@
     if (shows('ref_sti') && /^Cameron/.test(v('ref_sti'))) out.referrals.push((v('sti') === 'Yes' && other('sti_broker')) ? { who: 'Cameron', about: 'short-term insurance', takeover: true } : { who: 'Cameron', about: 'short-term insurance' });
 
     schema.panels.forEach(function (P) {
-      if (!P.dec) return;
+      if (!P.dec || !calc.showIf(P.cond, ctx)) return;                                     // 5.9: an area that does not apply (Business Assurance for a client with no business) asks for nothing
       var d = v(P.dec), cm = v(P.cm);
       if (d === schema.UNSURE || d === schema.BUDGET) out.undecided.push(clean({ id: cm ? P.cm : '', area: P.title, answer: d === schema.BUDGET ? 'needs to check the budget' : 'needs to think about it', comment: cm }));
       else if (d !== schema.NOT_PRIORITY && cm) out.instructions.push({ id: P.cm, area: P.title, comment: cm });
@@ -215,9 +215,9 @@
     return /^Retirement annuity/.test(n) ? 'ra' : /^Retirement goal/.test(n) ? 'rgar' : /^Investment/.test(n) ? 'inv' : /^Education goal/.test(n) ? 'egar' : /^(?:Buy & sell|Contingent liability|Keyman)/.test(n) ? 'biz' : null;      // 5.9: the business assurance quotes belong to Business Assurance, priority 2
   }
   function focusFacts(state) {
-    var f = facts(state), v = function (id) { return String(state.f[id] && state.f[id].v != null ? state.f[id].v : '').trim(); }, out = { client: f.client, areas: [] };
+    var f = facts(state), ctx = store.ctxFor(state), v = function (id) { return String(state.f[id] && state.f[id].v != null ? state.f[id].v : '').trim(); }, out = { client: f.client, areas: [] };
     schema.panels.forEach(function (P) {
-      if (!P.dec || !P.n || v(P.dec) !== schema.PRIORITY) return;
+      if (!P.dec || !P.n || v(P.dec) !== schema.PRIORITY || !calc.showIf(P.cond, ctx)) return;
       var a = { number: P.n, area: P.title, about: P.sub }, cm = v(P.cm);
       if (cm) a.comment = cm;
       var quotes = f.quotes.filter(function (q) { return quoteArea(q) === P.id; });
@@ -413,7 +413,9 @@
   }
   /* 5.9: waiting is not a task: "await client response" (or reply) is taken off the end of any point, whoever wrote it. */
   function noAwait(l) {
-    var t = String(l == null ? '' : l).replace(/\s*(?:[,;:\u2013\-]\s*|\s+and\s+|\s+then\s+)?(?:and\s+)?(?:await(?:ing)?|wait(?:ing)? for)\s+(?:the\s+)?client(?:'s)?\s+(?:response|reply|answer)\b\.?/gi, '').trim();
+    var t = String(l == null ? '' : l);
+    if (/^\s*(?:await(?:ing)?|wait(?:ing)? for)\b/i.test(t)) return /\bclient(?:'s)?\s+(?:response|reply|answer)\b/i.test(t) ? '' : t.trim();       // a point that is only waiting for the client is not a task
+    t = t.replace(/\s*(?:[,;:\u2013\-]\s*)?(?:(?:and|then)\s+)?(?:await(?:ing)?|wait(?:ing)? for)\s+(?:the\s+)?client(?:'s)?\s+(?:response|reply|answer)\s*[.!]?\s*$/i, '').replace(/[,;:\s]+$/, '').trim();
     return t ? (/[.?!)]$/.test(t) ? t : t + '.') : '';
   }
   /* The points as the box holds them: with a state, the opening line to the assistant first, then the points in Paul's seven groups (5.9), each group under its heading ("1. Paperwork"), in the order the points came within a group.

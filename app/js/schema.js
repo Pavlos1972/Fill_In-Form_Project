@@ -344,7 +344,7 @@
       { pri: 'life', sqd: 'dd', sq: { name: 'Dread disease', amt: 'dds_cover', term: ['dds_term', 'dds_termv'], aci: ['dds_aci', 'dds_aciv'], abi: 'dds_abiv', cmt: 'dds_cmt' }, title: 'Dread disease: standard', fields: dread('dds', 'R 0.00') },
       { pri: 'life', fields: [{ id: 'pref_spend', money: 1, l: 'Preferred monthly spend (R)', t: 'txt', opt: 1, voice: 1 }] },
       /* 5.9 (Paul, 1 December): Business assurance is a priority area of its own, number 2, right after Personal Risk Covers: the client decides it like the others, and it has its own group in the action points. */
-      HEAD('biz'),
+      Object.assign(HEAD('biz'), { cond: BIZ, grey: 1, nomsg: 1 }),          // review of the finished build: the decision is there only for a business owner, like the area
       { pri: 'biz', cond: HAS_PARTNERS, grey: 1, nomsg: 1, title: 'Buy & Sell', help: 'Partner names, ID numbers, cell numbers and shareholding % come from the Partners and shareholders list on the Occupation page.', fields: [
         { id: 'bs_req', l: 'Buy & Sell quote', t: 'sel', o: REQ },
         { id: 'bs_ins', l: 'Insurer', t: 'sel', free: 1, o: INS },

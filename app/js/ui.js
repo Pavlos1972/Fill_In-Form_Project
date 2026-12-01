@@ -3140,10 +3140,11 @@
   }
   /* 5.9 (Paul, option A): the purpose of the next appointment, as it was said, is kept for the follow-up action point (state.apptPurpose; there is no box). The newest one said wins; the conversation log says it was kept. */
   function vmPurpose(entry) {
+    if (entry.who === 'client') return;                                                        // the adviser says why the next meeting is ("I will come back to you and discuss it with my wife" is the client putting a decision off)
     var prev = vm.recent.length > 1 ? vm.recent[vm.recent.length - 2] : null, before = prev && entry.at - prev.at <= 120000 ? prev.text : '';
     var p = V.apptPurpose(entry.shown || entry.text, before); if (!p) return;
     if (state.apptPurpose && state.apptPurpose.text === p) return;
-    state.apptPurpose = { text: p, said: String(entry.shown || entry.text).slice(0, 200), at: new Date().toISOString() };
+    state.apptPurpose = { text: p, said: String(entry.shown || entry.text).slice(0, 200), at: new Date().toISOString() }; entry.purpose = true;
     touch(); entry.did.push('kept the purpose of the next appointment for the action points: ' + p);          // the line is not being put on the form yet, so its log is written here
   }
   function vmHear(text, who, meta) {
@@ -3168,7 +3169,8 @@
       if (pl0 && !quick) vmPointNow(entry, pl0);                                  // and the box a question is about is marked now
     } catch (e) { entry.call = null; }
     convoSoon();
-    vm.queue = vm.queue.then(function () { entry.waited = Date.now() - t0; vmCur = entry; vmLaneSync(entry, true); return vmProcessAuto(text, entry).then(function () { return vmReadBackAgree(entry); }); }).catch(function () { /* one bad line never stops the next */ }).then(function () { vmLaneSync(entry, false); vmCur = null; entry.done = true; entry.doneAt = Date.now(); convoSoon(); if (!quick && epoch === vm.epoch) vm.slow--; });
+    /* 5.9: after the line is on the form, a purpose it said belongs to the appointment the line left in the box (a later, different date drops it: store.setField). */
+    vm.queue = vm.queue.then(function () { entry.waited = Date.now() - t0; vmCur = entry; vmLaneSync(entry, true); return vmProcessAuto(text, entry).then(function () { return vmReadBackAgree(entry); }).then(function () { if (entry.purpose && state.apptPurpose) state.apptPurpose.date = String(state.f.next_appt.v || '').trim(); }); }).catch(function () { /* one bad line never stops the next */ }).then(function () { vmLaneSync(entry, false); vmCur = null; entry.done = true; entry.doneAt = Date.now(); convoSoon(); if (!quick && epoch === vm.epoch) vm.slow--; });
     p = vm.queue.then(function () { return entry; }); p.entry = entry;
     return p;
   }

@@ -150,3 +150,35 @@ test('Claude is told the groups, one request per insurer, no waiting, no duplica
 test('the Priorities box prompt counts nine areas', () => {
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'voice-ai.js'), 'utf8'), /nine priority areas, numbered 1 to 9/);
 });
+
+/* Found by a review of the finished build (all fixed before the report). */
+test('review: Business Assurance asks for nothing for a client who is not a business owner, even with a decision left in the file', () => {
+  const s = fresh(); set(s, 'pr_biz', schema.PRIORITY); set(s, 'pr_biz_cm', 'Look at keyman cover');
+  assert.ok(!A.focusFacts(s).areas.some(a => a.number === 2), 'not in the Priorities box');
+  assert.ok(!A.facts(s).instructions.some(i => i.id === 'pr_biz_cm'), 'its comment is not an instruction');
+  const prio = schema.sections.find(x => x.id === 'prio'), head = prio.blocks.find(b => b.pri === 'biz' && b.head);
+  assert.deepStrictEqual(head.cond, { f: 'bizowner', eq: 'Yes' }, 'the decision block follows Business owner');
+});
+test('review: a point that only mentions the follow-up appointment is not the booking (the LOA "Not now" stays in Paperwork)', () => {
+  const s = fresh(); set(s, 'fname', 'Johan'); set(s, 'loa', 'Not now');
+  const box = A.text(A.local(s), s).split('\n');
+  assert.deepStrictEqual(box.slice(1, 3), ['1. Paperwork', '- Do not send the LOA to the client Johan yet: not ready to sign. Raise it again at the follow-up appointment.']);
+  assert.strictEqual(A.groupOf('Remind the adviser to review the will at the next meeting.'), 6);
+});
+test('review: ordinary talk is not the purpose of the next appointment', () => {
+  assert.strictEqual(V.apptPurpose('I will come back to you and discuss it with my wife'), '', 'the client putting a decision off');
+  assert.strictEqual(V.apptPurpose('Your next appointment with your doctor, and review your medication'), '');
+  assert.strictEqual(V.apptPurpose('I want to review my budget first', 'Let us book the next appointment for Tuesday'), '', 'a bare "to" in the line after an appointment line');
+});
+test('review: a different appointment date drops the purpose of the old one; the same date keeps it', () => {
+  const t = fresh(); t.apptPurpose = { text: 'go through the quotes', date: '08/12/2027' };
+  store.setField(t, 'next_appt', '08/12/2027'); assert.ok(t.apptPurpose);
+  store.setField(t, 'next_appt', '09/12/2027'); assert.ok(!t.apptPurpose);
+  const u = store.fromJSON(store.toJSON(Object.assign(fresh(), { apptPurpose: { text: 'sign the forms', date: '08/12/2027' } })));
+  assert.strictEqual(u.apptPurpose.date, '08/12/2027', 'the date it belongs to is kept in the file');
+});
+test('review: waiting is taken off without breaking the sentence, and a point that is only waiting is dropped', () => {
+  assert.strictEqual(A.noAwait('Follow up for schedules, then await the client\'s reply.'), 'Follow up for schedules.');
+  assert.strictEqual(A.noAwait('Await client response before booking the meeting.'), '');
+  assert.strictEqual(A.noAwait('Draw them. Await client response.'), 'Draw them.');
+});

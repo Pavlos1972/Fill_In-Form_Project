@@ -735,14 +735,15 @@
   /* 5.9 (Paul, option A): why the next appointment is, from what was said ("We'll meet again next Tuesday at ten to go through the quotes" -> "go through the quotes"). It goes into the follow-up action point; there is no box.
      A purpose is taken only from a line about the next appointment (or the line right after one: before is the appointment line, or ''), and only after "to", "so (that) we can", "and" or "we'll / we will / we can"
      with a verb a meeting is for. Said to the client, "you" and "your" become "the client" and "the" in the point for the assistant. */
-  var APPT_CUE = /\b(?:appointment|next meeting|follow[- ]?up (?:meeting|appointment|session)|meet (?:again|up|next)|see you (?:again|next)|next time we (?:meet|speak|talk)|catch up (?:again|next)|get together again|come back to you|set up (?:our|the|a) (?:next )?(?:meeting|appointment))\b/i;
-  var PURPOSE_RE = /\b(?:to|so (?:that )?we can|and|we(?:'ll| will| can| could))\s+((?:go (?:through|over)|run (?:through|over)|walk (?:you )?through|talk (?:through|about)|discuss|look (?:at|over)|review|present|sign|finali[sz]e|compare|explain|complete|chat about|take you through)\b[^.?!;]*)/i;
+  var APPT_CUE = /\b(?:(?:next|follow[- ]?up|another|second|new) (?:appointment|meeting|session)|meet (?:again|up|next)|see you (?:again|next)|next time we (?:meet|speak|talk)|catch up (?:again|next)|get together again|set up (?:our|the|a) (?:next )?(?:meeting|appointment))\b/i;
+  var PURPOSE_RE = /\b(?:to|so (?:that )?we can|we(?:'ll| will| can| could))\s+((?:go (?:through|over)|run (?:through|over)|walk (?:you )?through|talk (?:through|about)|discuss|look (?:at|over)|review|present|sign|finali[sz]e|compare|explain|complete|chat about|take you through)\b[^.?!;]*)/i;
   function apptPurpose(text, before) {
     var t = String(text == null ? '' : text);
-    if (!APPT_CUE.test(t) && !(before && APPT_CUE.test(String(before)))) return '';
-    var m = PURPOSE_RE.exec(t); if (!m) return '';
+    var here = APPT_CUE.test(t);
+    if (!here && !(before && APPT_CUE.test(String(before)))) return '';
+    var m = (here ? PURPOSE_RE : /\b(?:so (?:that )?we can|we(?:'ll| will| can| could))\s+((?:go (?:through|over)|run (?:through|over)|walk (?:you )?through|talk (?:through|about)|discuss|look (?:at|over)|review|present|sign|finali[sz]e|compare|explain|complete|chat about|take you through)\b[^.?!;]*)/i).exec(t); if (!m) return '';       // the line after an appointment line: only "we'll / we can ...", never a bare "to" (the client's "I want to review my budget first")
     var p = m[1].replace(/\b(?:okay|ok|alright|then|right|yeah|yes)\s*$/i, '').replace(/[,\s]+$/, '').trim();
-    p = p.replace(/\btake you through\b/i, 'take the client through').replace(/\bwalk you through\b/i, 'walk the client through').replace(/\byour\b/gi, 'the').replace(/\byou\b/gi, 'the client');
+    p = p.replace(/\btake you through\b/i, 'take the client through').replace(/\bwalk you through\b/i, 'walk the client through').replace(/\b(?:your|my|our)\b/gi, 'the').replace(/\byou\b/gi, 'the client');
     if (p.split(/\s+/).length < 2) return '';
     return p.length > 90 ? p.slice(0, 90).replace(/\s+\S*$/, '') : p;
   }
