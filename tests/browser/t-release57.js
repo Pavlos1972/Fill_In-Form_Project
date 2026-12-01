@@ -40,7 +40,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await page() === 'info', 'the screen stays on Client info: ' + await page());
   ok(d.length === 1 && d[0].prov === 'Capitec' && d[0].term === '180', 'debt 1 is made with its values: ' + JSON.stringify(d));
   ok(/Filled on another page/.test(t1) && /Debts/.test(t1) && /Capitec/.test(t1) && /stays on Client info/.test(t1), 'a note on the screen says where it went: "' + t1 + '"');
-  ok(/filled debts row 1: Home loan, Capitec/.test(await did()), 'the conversation log says the row was made: ' + (await did()).slice(0, 200));
+  ok(/filled debts row 1: Home loan, Capitec, R 9 000.00, 180 months/.test(await did()), 'the conversation log says the row was made: ' + (await did()).slice(0, 200));
   await p.screenshot({ path: shots + '/r57-note.png' });
 
   await say('He has a car loan with Wesbank.', [{ do: 'row', list: 'debts', values: { type: 'Vehicle finance', prov: 'Wesbank' } }], 'me');

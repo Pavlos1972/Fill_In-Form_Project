@@ -1954,7 +1954,7 @@
     touch(); redraw(); if (!vmQuiet) vmPulseNav();
     if (last && !vmQuiet) { vm.target = list + ':' + i + ':' + last; vm.answered = true; }
     flashed.forEach(vmFlash); vmMarkWait();
-    var told = Object.keys(values || {}).filter(function (k) { return !vmPrivate(list + '.' + k) && row.d[k] !== '' && row.d[k] != null; }).map(function (k) { return String(row.d[k]); }).join(', ');          // 5.7
+    var told = Object.keys(values || {}).filter(function (k) { return !vmPrivate(list + '.' + k) && row.d[k] !== '' && row.d[k] != null; }).map(function (k) { return String(row.d[k]) + (list === 'debts' && k === 'term' && /^\d+$/.test(String(row.d[k])) ? ' months' : ''); }).join(', ');          // 5.7
     if (flashed.length) { vmLog('filled ' + L.title.toLowerCase() + ' row ' + (i + 1) + (told ? ': ' + told : '')); if (cur !== L.sec && told) vmTell({ sec: L.sec, what: told }); }
     return i;
   }
