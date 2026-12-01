@@ -160,7 +160,7 @@
     });
     calc.investments(state).forEach(function (i) {
       ROW = i.id;
-      if (i.st !== 'ff' && i.st !== 'empty' && i.aci == null) add('gaps', 'investments', i.provider || 'An investment', 'The annual contribution increase is not filled in: look for it on the schedule ("Not found" if it is not there).');
+      if (i.st !== 'ff' && i.st !== 'empty' && i.aci == null) add('gaps', 'investments', calc.nameNo(i.provider, i.policyNo) || 'An investment', 'The annual contribution increase is not filled in: look for it on the schedule (type Not on document if it is not there).');
     });
     ROW = null;
     if (state.factFind && state.factFind.changed > 0) add('ff.changed', null, 'Fact Find', 'The Fact Find changed: ' + state.factFind.changed + (state.factFind.changed === 1 ? ' item' : ' items') + ' since it was last read.');

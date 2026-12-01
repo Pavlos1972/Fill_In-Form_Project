@@ -247,7 +247,7 @@
     var tickCell = function (e) {
       var it = e.item;
       var src = it.src && it.src.kind === 'astute' ? 'Astute' + (it.src.date ? ' ' + it.src.date : '') : '';
-      return { content: t(calc.nameNo(it.insurer, it.policyNo) + '\n' + [it.product, it.doc ? 'Start ' + it.doc : '', src || (it.src && it.src.kind === 'schedule' ? 'Schedule' + (it.src.docDate ? ' ' + it.src.docDate : '') : '')].filter(Boolean).join('  |  ')), ov: { tick: !!it.wr }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
+      return { content: t(calc.nameNo(it.insurer, it.policyNo) + '\n' + [it.product, it.doc ? 'Start ' + it.doc : '', calc.schedWord(it)].filter(Boolean).join('  |  ')), ov: { tick: !!it.wr }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
     };
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
@@ -356,10 +356,10 @@
         right(ee + (f.words ? '\n' + t(f.words) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
     });
     var f2 = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
-    rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f2(''), f2(''), f2(''), f2(A(tt.value)), f2(''), f2(PMP(tt.employee) + (tt.poiNeeded ? '\nPOI needed' : '')), f2(PMP(tt.employer) + (tt.poiNeeded ? '\nPOI needed' : '')), f2('')]);
+    rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f2(''), f2(''), f2(''), f2(A(tt.value)), f2(''), f2(tt.poiNeeded && !(calc.isNum(tt.employee) && tt.employee > 0) ? 'POI needed' : PMP(tt.employee) + (tt.poiNeeded ? '\nPOI needed' : '')), f2(tt.poiNeeded && !(calc.isNum(tt.employer) && tt.employer > 0) ? 'POI needed' : PMP(tt.employer) + (tt.poiNeeded ? '\nPOI needed' : '')), f2('')]);
     y = table(doc, y, { head: [['Fund', 'Type', 'Policy number', 'Start date', 'Value', 'Value date and source', 'Employee contribution p.m.', 'Employer contribution p.m.', 'Rate of return']], colw: [46, 22, 26, 24, 28, 36, 32, 30, 29], align: ['left'], body: rows });
-    y = note(doc, y + 1, 'Total employee contributions: ' + PMP(tt.employee) + (tt.poiNeeded ? ' (POI needed for a fund with no payslip)' : '') + '.', INK);
-    return note(doc, y, 'Total employer contributions: ' + PMP(tt.employer) + (tt.poiNeeded ? ' (POI needed)' : '') + '.', INK);
+    y = note(doc, y + 1, 'Total employee contributions: ' + calc.poiTotal(tt.employee, tt.poiNeeded, ' (POI needed for a fund with no payslip)') + '.', INK);
+    return note(doc, y, 'Total employer contributions: ' + calc.poiTotal(tt.employer, tt.poiNeeded, ' (POI needed)') + '.', INK);
   }
   /* ---------- 7.5 Medical aid, will & short-term: one row each ---------- */
   function otherPage(doc, state, b) {

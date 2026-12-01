@@ -53,6 +53,7 @@
   function A(v, cls) { return calc.isNum(v) ? '<span class="a' + (cls ? ' ' + cls : '') + '">' + calc.fmtR(v) + '</span>' : NA(v) ? naText(v) : '<span class="none">&ndash;</span>'; }
   function AP(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPrem(v) + '</span>' : A(v); }
   function PMP(v) { return calc.isNum(v) ? '<span class="a pmv">' + calc.fmtPrem(v) + '</span> <small class="pm">p.m.</small>' : A(v); }          // Studio 3.1: premiums and monthly contributions with two decimals
+  function poiP(v, poi) { return poi && !(calc.isNum(v) && v > 0) ? '<span class="na notdoc">POI needed</span>' : PMP(v) + (poi ? '<small>POI needed</small>' : ''); }          // Studio 3.1: the same as the Studio and the PDF
   function PM(v) { return calc.isNum(v) ? '<span class="a pmv">' + calc.fmtR(v) + '</span> <small class="pm">p.m.</small>' : A(v); }
   function AC(x) {
     var t = calc.fmtAci(x), pts = calc.aciPoints(x); if (!t) return '<span class="none">&ndash;</span>';
@@ -234,7 +235,7 @@
       var pc = calc.pendingChange(s, e.item), pn = calc.policyNote(s, e, ri), pnote = (pc ? '<small class="pendnote">Pending: ' + esc(pc.text) + '</small>' : '') + (pn ? '<small class="rednote">' + esc(pn.text) + '</small>' + (pn.brokerText ? '<small class="' + (pn.record === 'moves' && !pn.date ? 'rednote' : 'bnote') + '">' + esc(pn.brokerText) + '</small>' : '') : '');
       var it = e.item, tt = calc.totals(it), lines = calc.activeLines(it), has = lines.length, bn = it.benefits || {}, bd = function (k) { return bn[k] ? '<small class="bdesc">' + esc(bn[k]) + '</small>' : ''; };
       var w = (lines.filter(function (l) { return l.waiting && l.waiting !== 'N/A'; })[0] || {}).waiting;
-      return '<tr' + (has ? ' data-act="pol" data-i="' + i + '"' : '') + '>' + tickCell('<b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small>' + esc([it.product, it.doc ? 'DOC ' + it.doc : '', it.src && it.src.kind === 'astute' ? 'Astute' + (it.src.date ? ' ' + it.src.date : '') : ''].filter(Boolean).join('  |  ')) + '</small>' + pnote + vp(idxOf('policies', 'items', it)), !!it.wr) +
+      return '<tr' + (has ? ' data-act="pol" data-i="' + i + '"' : '') + '>' + tickCell('<b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small>' + esc([it.product, it.doc ? 'Start ' + it.doc : '', calc.schedWord(it)].filter(Boolean).join('  |  ')) + '</small>' + pnote + vp(idxOf('policies', 'items', it)), !!it.wr) +
         td((has ? A(tt.life.lump) : A(null)) + bd('life'), '', 'life') + td((has ? A(tt.sev.lump) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(tt.lsd.lump) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(tt.ip.monthly) : A(null)) + bd('ip'), '', 'ip') + td(esc(w || '-')) + td(AC(it), '', 'aci') + td(calc.abiList(it) ? '<span class="a abil">' + esc(calc.abiList(it)) + '</span>' : PC(it.abi), '', 'abi') + td(AP(it.premium))          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>';
     }).join('');
     var tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l">' + label + '</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(AP(prem)) + '</tr>'; };
@@ -271,7 +272,7 @@
     var rows = fs.map(function (f) {
       var ee = calc.isNum(f.employee) ? PMP(f.employee) : (f.employerFund ? poi : A(null)), er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? PMP(f.employer) : poi);
       return '<tr>' + td('<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small>' + esc(f.product || '') + (f.employerFund ? ' · Through employer' : '') + '</small>', 'l') + td(esc(f.type), 'c') + td(esc(f.policyNo || '-'), 'c') + td(esc(f.startDate || '-'), 'c') + td(A(f.value)) + td(srcTxt(f.source, f.date), 'l') + td(ee + (f.words ? '<small>' + esc(f.words) + '</small>' : '')) + td(er) + td(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '<small>' + esc(f.basis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
-    }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td>' + td(A(tt.value)) + '<td></td>' + td(PMP(tt.employee) + (tt.poiNeeded ? '<small>POI needed</small>' : '')) + td(PMP(tt.employer) + (tt.poiNeeded ? '<small>POI needed</small>' : '')) + '<td></td></tr>';
+    }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td>' + td(A(tt.value)) + '<td></td>' + td(poiP(tt.employee, tt.poiNeeded)) + td(poiP(tt.employer, tt.poiNeeded)) + '<td></td></tr>';
     return head(b) + tbl([17, 8, 10, 10, 11, 14, 11, 10, 9], th('Fund', '', 'l') + th('Type') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Employee contribution p.m.') + th('Employer contribution p.m.') + th('Rate of return'), rows);
   }
   /* Needs & shortfall (spec 7.6): the FNA the shortfall is worked from (the last one, with its sentence, when no FNA was done this review) and the shortfall. */
@@ -305,12 +306,16 @@
   }
   var OTHER_ICON = { medical: 'medical', gap: 'medical', will: 'will', legacy: 'policies', shortterm: 'home' }, OTHER_SAY = { medical: 'medical', will: 'will', shortterm: 'shortterm' };
   function otherView(b) {
-    var cards = state().blocks.other.items.filter(function (i) { return !i.removed; }).filter(function (i) { return i.company || i.product || i.note || i.policyNo || calc.isNum(i.premium) || OTHER_SAY[i.key]; }).map(function (i, n) {
+    var all = state().blocks.other.items.filter(function (i) { return !i.removed; }), wl = all.filter(function (i) { return i.key === 'will'; })[0], lg = all.filter(function (i) { return i.key === 'legacy'; })[0];
+    var holds = function (i) { return !!(i && (i.company || i.product || i.policyNo || calc.isNum(i.premium))); };
+    var merged = wl && lg && holds(lg) && (!holds(wl) || calc.norm(calc.tradeName(wl.company)) === calc.norm(calc.tradeName(lg.company)));          // spec 4.2 / fault 11: the legacy plan is part of the Will card when it is the same provider
+    var cards = all.filter(function (i) { return !(merged && i === lg); }).filter(function (i) { return i.company || i.product || i.note || i.policyNo || calc.isNum(i.premium) || OTHER_SAY[i.key]; }).map(function (i, n) {
       var nm = (schema.OTHER_KEYS.filter(function (k) { return k.key === i.key; })[0] || { l: i.key }).l, has = i.company || i.product || i.note, say = OTHER_SAY[i.key] ? P.sentenceFor(state(), OTHER_SAY[i.key]) : '', fromFF = i.st === 'ff' && !!say;
       var rows = [i.company || i.product ? '<p><span>Company</span>' + esc([i.company, i.product].filter(Boolean).join('   ')) + '</p>' : '', i.policyNo ? '<p><span>Policy number</span>' + esc(i.policyNo) + '</p>' : '',
         has ? '<p><span>Broker</span><b class="' + (i.wr ? 'yes' : 'no') + '">' + (i.wr ? '&#10003; Wealth Revolution' : '&#10005; Another broker') + '</b></p>' : '',
-        i.note && !fromFF ? '<p><span>Notes</span>' + esc(i.note) + '</p>' : ''].join('');
-      return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
+        i.note && !fromFF ? '<p><span>Notes</span>' + esc(i.note) + '</p>' : '',
+        merged && i === wl ? '<p><span>Legacy plan</span>' + esc([lg.company && !i.company ? calc.tradeName(lg.company) : '', lg.product, lg.policyNo].filter(Boolean).join('   ')) + '</p>' : ''].join('');
+      return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : merged && i === wl ? vp(idxOf('other', 'items', lg)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
     }).join('');
     return head(b) + '<div class="ocards">' + cards + '</div>';
   }

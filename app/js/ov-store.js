@@ -7,6 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function (util, schema, calc) {
   var APP_ID = schema.APP_ID, FF_APP_ID = 'wr-fact-find', ST = { empty: 1, ff: 1, verify: 1, confirmed: 1 };
   var seq = 0;
+  function bkWord(b) { return /^other broker$/i.test(String(b || '').trim()) ? 'Another broker' : b; }          // Studio 3.1: never the words Other broker
   function uid(prefix) { seq++; return prefix + '-' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6) + seq.toString(36); }
   function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
   function str(v) { return v == null ? '' : String(v).trim(); }
@@ -31,7 +32,7 @@
     var t = str(text);
     if (t === '') return null;
     if (/^n\/?a$/i.test(t)) return 'N/A';
-    if (/^not\s*found$/i.test(t)) return 'Not found';
+    if (/^not\s*found$/i.test(t) || /^not\s*on\s*(the\s*)?document$/i.test(t)) return 'Not found';          // Studio 3.1: "Not on document" typed is stored as the contract's "Not found"
     return /\d/.test(t) ? calc.r2(util.num(t)) : null;
   }
   function parseCell(text, kind) {
@@ -463,14 +464,14 @@
     function pickOf(key) {
       var o = facts.other, ma = o.ma, gap = o.gap, wl = o.will, st = o.shortterm, mad = od.ma || {}, gapd = od.gap || {}, wd = od.will || {}, sd = od.shortterm || {}, text = '', pick;
       if (key === 'medical') {
-        text = join([ma.value === 'None' ? 'No medical aid' : ma.value, ma.value && ma.value !== 'None' && ma.broker ? 'broker ' + ma.broker : '', mad.note]);
+        text = join([ma.value === 'None' ? 'No medical aid' : ma.value, ma.value && ma.value !== 'None' && ma.broker ? 'broker ' + bkWord(ma.broker) : '', mad.note]);
         pick = { company: ma.provider, product: ma.plan, wr: isWR(ma.broker), note: text };
       } else if (key === 'gap') {
-        text = join([gap.value ? 'Gap cover: ' + gap.value : (ma.value === 'None' ? 'No medical aid, so no gap cover' : ''), gap.value && gap.value !== 'No' && gap.broker ? 'broker ' + gap.broker : '', gapd.note]);
+        text = join([gap.value ? 'Gap cover: ' + gap.value : (ma.value === 'None' ? 'No medical aid, so no gap cover' : ''), gap.value && gap.value !== 'No' && gap.broker ? 'broker ' + bkWord(gap.broker) : '', gapd.note]);
         pick = { company: gap.provider, wr: isWR(gap.broker), note: text };
       } else if (key === 'will') {
         var has = wl.value === 'Yes' ? (wl.up === 'Yes' ? 'Has a will, up to date' : wl.up === 'No' ? 'Has a will, not up to date' : 'Has a will') : wl.value === 'No' ? 'No will' : wl.value;
-        text = join([has, wl.date ? 'last updated ' + wl.date : '', wl.where ? 'held with ' + wl.where : '', wl.value === 'Yes' && wl.broker ? 'broker ' + wl.broker : '', wd.note]);
+        text = join([has, wl.date ? 'last updated ' + wl.date : '', wl.where ? 'held with ' + wl.where : '', wl.value === 'Yes' && wl.broker ? 'broker ' + bkWord(wl.broker) : '', wd.note]);
         pick = { company: wl.where, wr: isWR(wl.broker), note: text };
       } else if (key === 'legacy') {
         var cap = /capital legacy/i.test(wl.where || '') || /capital legacy/i.test(wd.ref || '');
@@ -478,7 +479,7 @@
         pick = cap || text ? { company: cap ? 'Capital Legacy' : '', note: text } : {};
       } else if (key === 'shortterm') {
         var covers = [yes(sd.car) ? 'car' : '', yes(sd.house) ? 'household contents' : '', yes(sd.struct) ? 'structural' : '', yes(sd.biz) ? 'business' : ''].filter(Boolean);
-        text = join([st.value === 'Yes' ? 'Has short-term insurance' : st.value === 'No' ? 'No short-term insurance' : st.value, st.value === 'Yes' && st.broker ? 'broker ' + st.broker : '', covers.length ? 'covers ' + covers.join(', ') : '',
+        text = join([st.value === 'Yes' ? 'Has short-term insurance' : st.value === 'No' ? 'No short-term insurance' : st.value, st.value === 'Yes' && st.broker ? 'broker ' + bkWord(st.broker) : '', covers.length ? 'covers ' + covers.join(', ') : '',
           calc.isNum(sd.bizSpend) ? 'business spend ' + calc.fmtR(sd.bizSpend) : '', sd.note, sd.ref]);
         pick = { company: '', wr: false, note: text, premium: st.personal };
       } else pick = {};

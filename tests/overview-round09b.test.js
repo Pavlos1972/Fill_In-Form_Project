@@ -118,9 +118,9 @@ const BLOCK11 = { ma: v('Medical aid'), ma_prov: v('Test Health Scheme'), ma_pla
 test('block 11 is filled from what the Fact Find asked and answered: company, product, broker, premium and the Fact Find\'s notes, each note ending with where it came from', () => {
   const s = withFF({}, BLOCK11), med = item(s, 'medical'), gap = item(s, 'gap'), will = item(s, 'will'), leg = item(s, 'legacy'), st = item(s, 'shortterm');
   assert.strictEqual(med.company, 'Test Health Scheme'); assert.strictEqual(med.product, 'Test Saver'); assert.strictEqual(med.wr, false);
-  assert.ok(/^Medical aid; broker Other broker; Premium paid by the employer\. \(Fact Find 20\/11\)$/.test(med.note), med.note);
+  assert.ok(/^Medical aid; broker Another broker; Premium paid by the employer\. \(Fact Find 20\/11\)$/.test(med.note), med.note);
   assert.strictEqual(gap.company, 'Test Gap Cover'); assert.strictEqual(gap.wr, true); assert.ok(/^Gap cover: Yes; broker Paul K; Quote requested\. \(Fact Find 20\/11\)$/.test(gap.note), gap.note);
-  assert.strictEqual(will.company, 'Capital Legacy'); assert.ok(/Has a will, not up to date; last updated 01\/03\/2019; held with Capital Legacy; broker Other broker; Wants the guardian changed\. \(Fact Find 20\/11\)$/.test(will.note), will.note);
+  assert.strictEqual(will.company, 'Capital Legacy'); assert.ok(/Has a will, not up to date; last updated 01\/03\/2019; held with Capital Legacy; broker Another broker; Wants the guardian changed\. \(Fact Find 20\/11\)$/.test(will.note), will.note);
   assert.strictEqual(leg.company, 'Capital Legacy', 'the legacy protection plan comes from the Fact Find too'); assert.ok(/^Capital Legacy to contact client \(Fact Find 20\/11\)$/.test(leg.note), leg.note);
   assert.strictEqual(st.premium, 2539); assert.ok(/^Has short-term insurance; broker Cameron Maritz; covers car, household contents; Two cars on the policy\.; Cameron to contact client \(Fact Find 20\/11\)$/.test(st.note), st.note);
   [med, gap, will, leg, st].forEach(i => assert.ok(i.st === 'ff' && i.src.kind === 'factfind', i.key + ' comes from the Fact Find and waits to be checked'));

@@ -228,6 +228,7 @@
   /* Every rand amount shows its R and every percentage its % (Paul, 22 November); typing "1000" or "3" is fine, the box tidies it when it is left. */
   var PREM_PATH = /\.(premium|employer|employee)$|^blocks\.(investments|group|proposed)\.items\.\d+\.monthly$/;          // Studio 3.1: premiums and monthly contributions show two decimals in their boxes too
   function dispIn(v, kind, path) {
+    if (v === 'Not found') return calc.NOT_ON_DOC;          // Studio 3.1: never "Not found" in a box
     if (kind === 'money' && calc.isNum(v) && path && PREM_PATH.test(path)) return calc.fmtPrem(v);
     if (kind === 'money') return calc.isNum(v) ? (v < 0 ? '-R' + fmtIn(-v) : 'R' + fmtIn(v)) : fmtIn(v);
     if (kind === 'pct') return calc.isNum(v) ? fmtIn(v) + '%' : fmtIn(v);
@@ -287,9 +288,9 @@
   function rowProblem(o) { var pr = last && last.problems ? check.realOnes(last.problems) : []; return pr.filter(function (p) { return p.line === o.id; })[0] || pr.filter(function (p) { return !p.line && p.row === o.id; })[0] || null; }
   function R(n) { return calc.fmtR(n); }
   function RP(n) { return calc.isNum(n) ? calc.fmtPrem(n) : calc.fmtR(n); }          // Studio 3.1: every premium and monthly contribution with two decimals (R4,850.00)
-  function amt(v) { return v === 'N/A' || v === 'Not found' ? '<span class="na">' + v + '</span>' : (calc.isNum(v) ? '<span class="a">' + R(v) + '</span>' : '<span class="none">&ndash;</span>'); }
+  function amt(v) { return v === 'N/A' || v === 'Not found' ? '<span class="na">' + (v === 'N/A' ? v : calc.NOT_ON_DOC) + '</span>' : (calc.isNum(v) ? '<span class="a">' + R(v) + '</span>' : '<span class="none">&ndash;</span>'); }
   function pm(v) { return calc.isNum(v) ? '<span class="a">' + R(v) + '</span><small class="pm">p.m.</small>' : amt(v); }
-  function pctShow(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPct(v) + '</span>' : (v === 'N/A' || v === 'Not found' ? '<span class="na">' + v + '</span>' : '<span class="none">&ndash;</span>'); }
+  function pctShow(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPct(v) + '</span>' : (v === 'N/A' || v === 'Not found' ? '<span class="na">' + (v === 'N/A' ? v : calc.NOT_ON_DOC) + '</span>' : '<span class="none">&ndash;</span>'); }
   var PIL = schema.PILLARS;
 
   /* ---------- client details ---------- */
@@ -559,8 +560,7 @@
   }
   function polSrc(it) {
     var s = it.src || {};
-    if (s.kind === 'astute') return 'Astute' + (s.date ? ' ' + s.date : '');
-    if (s.kind === 'schedule') return 'Schedule' + (s.docDate ? ' ' + s.docDate : (s.date ? ' (read ' + s.date + ')' : ''));
+    if (s.kind === 'astute' || s.kind === 'schedule') return calc.schedWord(it);
     if (it.st === 'ff' || (s.kind === 'factfind')) return 'from Fact Find, waiting for schedule';
     return '';
   }
@@ -657,6 +657,7 @@
     return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + (f.policyNo ? esc(f.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none">&ndash;</span>') +
       '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + pickHTML(it, p, f.block === 'investments' ? ['gross', 'monthly'] : ['value']) + '</td><td class="c">' + ee + (f.words ? '<small class="d src">' + esc(f.words) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
   }
+  function poiCell(v, poi) { return poi && !(calc.isNum(v) && v > 0) ? '<span class="na notdoc">POI needed</span>' : '<span class="a">' + RP(v) + '</span>' + (poi ? '<small class="d"><span class="na notdoc">POI needed</span></small>' : ''); }          // Studio 3.1: with no payslip a total of nothing says POI needed, never R0
   function retireHTML() {
     var fs = calc.retirementFunds(state), t = calc.fundTotals(state);
     if (!fs.length) return pnote('Retirement annuities, pension, provident and preservation funds.') + emptyLine('No retirement funds in place.');
@@ -664,8 +665,8 @@
     var poiTxt = '<span class="na notdoc">POI needed</span>';
     return pnote('Retirement annuities, pension, provident and preservation funds. A fund\'s contributions come from the payslip (POI); an RA\'s from the client.') +
       '<div class="ovw"><table class="ovt ret"><thead><tr><th>Fund</th><th>Type</th><th>Policy number</th><th>Start date</th><th>Value</th><th>Value date and source</th><th>Employee contribution p.m.</th><th>Employer contribution p.m.</th><th>Rate of return</th></tr></thead>' + rows +
-      '<tbody><tr class="tot grand"><td>Total</td><td></td><td></td><td></td><td class="c">' + amt(t.value) + '</td><td></td><td class="c"><span class="a">' + RP(t.employee) + '</span>' + (t.poiNeeded ? '<small class="d">' + poiTxt + '</small>' : '') + '</td><td class="c"><span class="a">' + RP(t.employer) + '</span>' + (t.poiNeeded ? '<small class="d">' + poiTxt + '</small>' : '') + '</td><td></td></tr></tbody></table></div>' +
-      '<p class="foot sumline">Total employee contributions: ' + esc(RP(t.employee)) + ' p.m.' + (t.poiNeeded ? ' (POI needed for a fund with no payslip)' : '') + '</p><p class="foot sumline">Total employer contributions: ' + esc(RP(t.employer)) + ' p.m.' + (t.poiNeeded ? ' (POI needed)' : '') + '</p>';
+      '<tbody><tr class="tot grand"><td>Total</td><td></td><td></td><td></td><td class="c">' + amt(t.value) + '</td><td></td><td class="c">' + poiCell(t.employee, t.poiNeeded) + '</td><td class="c">' + poiCell(t.employer, t.poiNeeded) + '</td><td></td></tr></tbody></table></div>' +
+      '<p class="foot sumline">Total employee contributions: ' + esc(calc.poiTotal(t.employee, t.poiNeeded, ' (POI needed for a fund with no payslip)')) + '</p><p class="foot sumline">Total employer contributions: ' + esc(calc.poiTotal(t.employer, t.poiNeeded, ' (POI needed)')) + '</p>';
   }
 
   /* ---------- 7.5 Medical aid, will & short-term: one row each ---------- */
@@ -885,9 +886,9 @@
     var p = 'blocks.investments.items.' + i; if (!it.valueSource) it.valueSource = { kind: null, date: null, file: null };
     return '<article class="qcard" data-row="' + p + '"><header><span class="' + (it.wr ? 'tick' : 'cross') + '">' + (it.wr ? '&#10003;' : '&#10007;') + '</span><h3>' + esc(calc.nameNo(it.provider, it.policyNo) || 'Investment') + (it.product ? ' · ' + esc(it.product) : '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|investments">Upload statement&hellip;</button></header><div class="grid qh">' +
       lab('Provider', inp(p + '.provider', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date')) + lab('Values at (date)', inp(p + '.valueDate', 'date')) +
-      lab('Source', sel(p + '.valueSource.kind', [{ id: 'schedule', l: 'Investment schedule' }, { id: 'astute', l: 'Astute report' }], 'text')) + lab('Source date', inp(p + '.valueSource.date', 'date')) + lab('Source file', inp(p + '.valueSource.file', 'text')) +
+      lab('Source', sel(p + '.valueSource.kind', [{ id: 'schedule', l: 'Investment schedule' }, { id: 'astute', l: 'Astute report' }, { id: 'factfind', l: 'Fact Find' }, { id: 'group', l: 'Statement' }], 'text')          /* Studio 3.1: the source in words, never the raw word */) + lab('Source date', inp(p + '.valueSource.date', 'date')) + lab('Source file', inp(p + '.valueSource.file', 'text')) +
       lab('Gross fund value (R)', inp(p + '.gross', 'money')) + lab('Section 14 transfer penalty (R)', inp(p + '.penalty', 'money')) + lab('Rate of return (%), only as the provider states it', inp(p + '.returnRate', 'pct')) + lab('Rate of return basis (e.g. p.a. (IRR to 30/09/2026))', inp(p + '.returnBasis', 'text')) +
-      lab('Annual contribution increase (%)', inp(p + '.aci', 'pct', '', 'Not found')) + lab('Total monthly premium (R)', inp(p + '.monthly', 'money')) + '</div></article>';
+      lab('Annual contribution increase (%)', inp(p + '.aci', 'pct', '', calc.NOT_ON_DOC)) + lab('Total monthly premium (R)', inp(p + '.monthly', 'money')) + '</div></article>';
   }
 
   /* ---------- blocks 9, 10, 11 ---------- */

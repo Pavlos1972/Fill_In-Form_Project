@@ -102,8 +102,8 @@ test('block 11: a box that is still empty gets the Fact Find\'s answer whatever 
   assert.ok(s.blocks.other.items.every(i => i.st === 'verify' || i.st === 'empty'), 'carried over "to check"');
   store.fillFromFactFind(s, JSON.stringify(FFJ(OTHER)), 'ff2.json');
   const it = k => s.blocks.other.items.filter(i => i.key === k)[0];
-  assert.match(it('medical').note, /^Medical aid; broker Other broker; Premium paid by the employer\. \(Fact Find 10\/11\)$/, 'medical aid: the answers and the note, with their source');
-  assert.match(it('gap').note, /^Gap cover: Yes; broker Other broker; Quote requested\. \(Fact Find 10\/11\)$/); assert.strictEqual(it('gap').company, 'Test Gap Co.');
+  assert.match(it('medical').note, /^Medical aid; broker Another broker; Premium paid by the employer\. \(Fact Find 10\/11\)$/, 'medical aid: the answers and the note, with their source');
+  assert.match(it('gap').note, /^Gap cover: Yes; broker Another broker; Quote requested\. \(Fact Find 10\/11\)$/); assert.strictEqual(it('gap').company, 'Test Gap Co.');
   const s2 = store.startReview(old, '24/11/2026').state; s2.blocks.other.items.filter(i => i.key === 'medical')[0].note = 'Typed last year: R1 800 a month'; s2.blocks.other.items.filter(i => i.key === 'medical')[0].src = { kind: 'previous', file: 'old', date: '' };
   store.fillFromFactFind(s2, JSON.stringify(FFJ(OTHER)), 'ff2.json');
   const n2 = s2.blocks.other.items.filter(i => i.key === 'medical')[0].note; assert.ok(/\(Fact Find 10\/11\) · Typed last year: R1 800 a month$/.test(n2), 'last year\'s note stays, this year\'s Fact Find part in front: ' + n2);
