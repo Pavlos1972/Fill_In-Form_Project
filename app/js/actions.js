@@ -20,6 +20,8 @@
   Object.keys(schema.lists).forEach(function (k) { schema.lists[k].cols.forEach(function (c) { if (c.t === 'area' || c.k === 'notes') NOTE_COLS.push({ list: k, col: c.k, title: schema.lists[k].title || k, one: schema.lists[k].one || 'row' }); }); });
   var CLIENT = 'Requested from client in meeting', ASTUTE = 'Draw from Astute (with signed LOA)', OTHER = 'Other';
   /* the policy schedule lists: box, its "Other" box, what to call the policies, and the list they are in */
+  /* 6.0 (Paul, 1 December 16:32): a policy whose broker on record is Paul K is never asked for: we already have its schedule. */
+  function paulK(r) { return !!r && !!r.d && String(r.d.broker || '').trim() === 'Paul K'; }
   var SCHEDS = [['ps_risk', 'ps_risk_ot', 'personal risk policies', 'risk'], ['ps_grp', 'ps_grp_ot', 'group risk benefits', 'grp'], ['ps_ra', 'ps_ra_ot', 'retirement annuities', 'ret_ra'],
     ['ps_pp', 'ps_pp_ot', 'pension and provident funds', 'ret_pp'], ['ps_inv', 'ps_inv_ot', 'investments', 'inv']];
   /* 5.9 (Paul's rule: one schedule request per insurer, naming each product): what a policy of each list is called in a point. A list with a Type column says the type ("endowment", "pension fund"). */
@@ -108,19 +110,21 @@
     /* 5.9: the business assurance policies the business has now: they go into the schedule request of their insurer (one request per insurer), unless the client said Business Assurance is not a priority. */
     var bizOff = schema.panelsById.biz && v(schema.panelsById.biz.dec) === schema.NOT_PRIORITY;
     if (!bizOff && listOn('bizpol')) {
-      var bp = (state.l.bizpol || []).filter(function (r) { return store.rowFilled('bizpol', r); }).map(function (r) { return { provider: String(r.d.prov || '').trim(), product: productOf('bizpol', r) }; });
+      var bp = (state.l.bizpol || []).filter(function (r) { return store.rowFilled('bizpol', r) && !paulK(r); }).map(function (r) { return { provider: String(r.d.prov || '').trim(), product: productOf('bizpol', r) }; });
       if (bp.length) out.business_policies = bp;
     }
 
     SCHEDS.forEach(function (c) {
       if (!shows(c[0])) return;
-      var rows = [].concat(c[3]).reduce(function (a, k) { return listOn(k) ? a.concat((state.l[k] || []).filter(function (r) { return store.rowFilled(k, r); })) : a; }, []), held = rows.map(function (r) { return String(r.d.prov || '').trim(); }).filter(Boolean), choice = v(c[0]).split(';').map(function (x) { x = x.trim(); return x === schema.psClient[c[0].slice(3)] ? CLIENT : x; }).filter(Boolean);       // the area's own wording ("Requested Personal Risk Covers in meeting, await client response") is the "requested from client" choice
+      var all = [].concat(c[3]).reduce(function (a, k) { return listOn(k) ? a.concat((state.l[k] || []).filter(function (r) { return store.rowFilled(k, r); })) : a; }, []);
+      if (all.length && all.every(paulK)) return;                                                // 6.0 (Paul): every policy of the area has Paul K as broker on record: we have the schedules, nothing to request
+      var rows = all.filter(function (r) { return !paulK(r); }), held = rows.map(function (r) { return String(r.d.prov || '').trim(); }).filter(Boolean), choice = v(c[0]).split(';').map(function (x) { x = x.trim(); return x === schema.psClient[c[0].slice(3)] ? CLIENT : x; }).filter(Boolean);       // the area's own wording ("Requested Personal Risk Covers in meeting, await client response") is the "requested from client" choice
       var onFile = function (x) { return x === schema.psSaved || x === schema.psNoSend; };                // Policy Schedules saved in Client File (and the choice it replaced): nothing for the assistant to chase
       if (choice.length && choice.every(onFile)) return;
       choice = choice.filter(function (x) { return !onFile(x); });
       var known = rows.length || (c[0] === 'ps_risk' && v('has_risk') === 'Yes') || (c[0] === 'ps_grp' && v('has_group') === 'Yes');
       if (!choice.length && !known) return;                                                      // a choice that was made always counts; "not asked yet" is chased only where the client is known to have the policies (a Yes, or a policy recorded)
-      var pols = [].concat(c[3]).reduce(function (a, k) { return listOn(k) ? a.concat((state.l[k] || []).filter(function (r) { return store.rowFilled(k, r); }).map(function (r) { return { provider: String(r.d.prov || '').trim(), product: productOf(k, r) }; })) : a; }, []);
+      var pols = [].concat(c[3]).reduce(function (a, k) { return listOn(k) ? a.concat((state.l[k] || []).filter(function (r) { return store.rowFilled(k, r) && !paulK(r); }).map(function (r) { return { provider: String(r.d.prov || '').trim(), product: productOf(k, r) }; })) : a; }, []);
       var sch = { what: c[2], held: held, policies: pols, requested: choice.length ? choice : ['not asked yet'], other: choice.indexOf(OTHER) >= 0 ? v(c[1]) : '' }, nt = v(SCHED_NOTE[c[0]]).replace(/\s+\n/g, '\n').slice(0, 1200);
       /* The page's note goes with a schedule only when the page has that one schedule. Where two schedules share the page (the RA and the pension and provident funds on Retirement funding; the personal risk and
          group risk on the cover page) the note could be about either: it is not attached to both (it would make Claude drop a chase that the note is not about); it is read once, in notes[] (page_note_id), and each
@@ -409,13 +413,13 @@
       var list = andList(b.products);
       if (!b.provider) {
         var what = 'the current policy schedules for the ' + list;
-        if (b.how === 'ask') return 'Ask ' + who + ' how ' + what + ' will be provided.';
+        if (b.how === 'ask') return 'Request ' + what + ' from ' + who + '.';          // 6.0: verb first, never "how ... will be provided"
         if (b.how === 'client') return 'Follow up with ' + who + ' for ' + what + ', asked for in the meeting.';
         if (b.how === 'direct') return 'Ask ' + who + ' to send ' + what + ' directly: there is no signed LOA.';
         if (b.how === 'astute') return 'Draw ' + what + ' from Astute once the signed LOA is back.';
         return 'Get ' + what + ': ' + (b.other ? b.other.replace(/[.\s]+$/, '') : 'other arrangement (to be confirmed)') + '.';
       }
-      if (b.how === 'ask') return 'Ask ' + who + ' how ' + sched + ' will be provided: ' + list + '.';
+      if (b.how === 'ask' || b.how === 'bizask') return 'Request the current ' + b.provider + ' ' + list + ' ' + (b.products.every(function (x) { return /pension|provident|preservation/i.test(x); }) ? 'statement' : 'schedule') + (one ? '' : 's') + ' from ' + who + '.';          // 6.0 (Paul): one line per insurer, verb first
       if (b.how === 'client') return 'Follow up with ' + who + ' for ' + sched + ', asked for in the meeting: ' + list + '.';
       if (b.how === 'direct') return 'Ask ' + who + ' to send ' + sched + ' directly (there is no signed LOA): ' + list + '.';
       if (b.how === 'astute') return 'Draw ' + sched + ' from Astute once the signed LOA is back: ' + list + '.';

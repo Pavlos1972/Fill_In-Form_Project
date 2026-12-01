@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Fact Find 6.0: 1 December 2026 (Fact Find 5.9 to 6.0; Risk Application 1.6, Investment Application 1.5 keep their numbers; Client Overview Studio 2.8; NO id, list or column added)
+
+- Paul (16:32, relayed by the Fix Skills chat, seen on a real review client): where Paul is broker on record we already have the schedule.
+- **No box changed.** The `ps_risk`, `ps_grp`, `ps_ra`, `ps_pp`, `ps_inv` boxes get a page default: *Policy Schedules saved in Client File* (status `preset`) when every row of the area's list has `broker` *Paul K*; a choice made by Paul is never replaced.
+- **Action points:** a row with Broker on record *Paul K* (also in `bizpol`) is never in a schedule request; the request wording is now *Request the current <insurer> <product> schedule(s) / statement from the client <name>.* (was *Ask the client <name> how the ... will be provided*).
+
 ## Fact Find 5.9: 1 December 2026 (Fact Find 5.8 to 5.9; Risk Application 1.6, Investment Application 1.5 and Client Overview Studio 2.4 keep their numbers; SEVEN BOXES ADDED, two list columns; one optional saved-file key)
 
 - Paul: "build", after one table for three changes relayed by the Fix Skills chat (Paul's word at 13:09: faults A and B of the 5.8 test parked; ids safe to change).

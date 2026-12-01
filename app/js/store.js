@@ -69,6 +69,23 @@
      schedule box that is still empty, for cover the client has (retirement annuities, pension or provident funds, investments, each with its Has ... Yes), is set to Draw from Astute, shown as a default (preset) the adviser can
      change. Group risk has no Astute choice. Nothing already answered is touched. */
   var ASTUTE_BOXES = [['ps_risk', 'has_risk'], ['ps_ra', 'has_ra'], ['ps_pp', 'has_pp'], ['ps_inv', 'has_inv']], PS_ASTUTE_TEXT = 'Draw from Astute (with signed LOA)';
+  /* 6.0 (Paul, 1 December 16:32): where Paul is the broker on record we already have the schedule. When every policy of an area's list has Broker on record "Paul K", that area's
+     "Schedule(s) requested" box is set by the page to Policy Schedules saved in Client File (a default, status "preset"); a choice Paul made himself always wins, and the default goes again when a row with
+     another broker is added. */
+  var PS_LISTS = [['ps_risk', ['risk']], ['ps_grp', ['grp']], ['ps_ra', ['ret_ra']], ['ps_pp', ['ret_pp']], ['ps_inv', ['inv']]];
+  function allPaulK(state, lists) {
+    var rows = lists.reduce(function (a, k) { return a.concat((state.l[k] || []).filter(function (r) { return !rowBlank(k, r); })); }, []);
+    return rows.length > 0 && rows.every(function (r) { return String(r.d.broker || '').trim() === 'Paul K'; });
+  }
+  function psSaved(state) {
+    PS_LISTS.forEach(function (a) {
+      var box = state.f[a[0]]; if (!box) return;
+      var mine = box.v !== '' && box.st !== 'preset';                                                    // Paul's own choice: never touched
+      if (mine) return;
+      if (allPaulK(state, a[1])) { if (box.v !== schema.psSaved) state.f[a[0]] = { v: schema.psSaved, st: 'preset' }; }
+      else if (box.v === schema.psSaved) state.f[a[0]] = { v: '', st: 'empty' };
+    });
+  }
   function astuteAll(state) {
     if (!state.f.loa || state.f.loa.v !== 'Yes') return;
     var named = ASTUTE_BOXES.some(function (b) { var x = state.f[b[0]]; return x && x.st !== 'preset' && x.v.split(';').map(function (p) { return p.trim(); }).indexOf(PS_ASTUTE_TEXT) >= 0; });
@@ -124,6 +141,7 @@
     astuteAll(state);
     if (id === 'br_aci' || BR_ACI.indexOf(id) >= 0) aciSync(state, id);
     brFollow(state);
+    psSaved(state);
     autoprio.apply(state);                                                                                   // the outcomes the facts give (autoprio.js)
   }
   /* Defaults that follow another answer, shown as defaults (status "preset") and never put over an answer that was typed or said: Qualification details starts as N/A when the highest education is Matric,
@@ -251,6 +269,7 @@
     astuteAll(state);
     brFollow(state);
     if (key === 'meetings') { if (data && data.covered) r.hand = true; meetingsFollow(state); }
+    psSaved(state);
     autoprio.apply(state);
     return r;
   }
@@ -259,6 +278,7 @@
     if (key === 'risk') brFollow(state);
     if (key === 'meetings') meetingsFollow(state);
     if (key === 'debts' && !state.l.debts.length && state.f.debts_end && state.f.debts_end.v) state.f.debts_end = { v: '', st: 'empty' };      // no debt left: nothing for the line to be under
+    psSaved(state);
     autoprio.apply(state);
   }
   /* The instalment protector (BrightRock Risk Calculation): a debt is protected unless it is switched off (row.off). The switch is kept on the debt itself, so it goes with the row; a status such as "verify" is not touched. */
@@ -272,6 +292,7 @@
     if (key === 'risk') brFollow(state);
     if (key === 'meetings') { if (k === 'covered') { r.hand = String(v).trim() !== ''; if (!r.hand && i === state.l.meetings.length - 1) r.d.covered = coverText(state); } meetingsFollow(state); }
     else if (SEC_OF_LIST[key] && String(v).trim() !== '') coverNote(state, SEC_OF_LIST[key]);                  // an answer typed or said in a list covers its page (4.0)
+    psSaved(state);
     autoprio.apply(state);
   }
   function accept(state, target) {
@@ -448,6 +469,7 @@
     });
     Object.keys(BROKER_OF).forEach(function (id) { if (s.f[id]) brokerDefault(s, id); });
     eduDefault(s); employerDefault(s);
+    psSaved(s);
     (s.l.debts || []).forEach(function (r) { if (!rowBlank('debts', r)) { if (r.d.term) r.d.term = termValue(s, r.d.term); debtDefaults(r); } });      // a file saved with "20 years" opens with 240
   }
   /* The notes boxes of the old advisor pages (quotes, referrals, buy & sell) are now one notes box on the Client priorities page (the Risk calculation page keeps its own): what was written in them is kept there, each under its old heading. */
