@@ -464,7 +464,7 @@
   /* What changed, need by need (round 2.4): one plain sentence for each need that changed, for a servicing quote where both sides are BrightRock (calc.servicingChanges: the same sentences in the PDF and the Presentation). */
   function svChangesHTML(q) {
     var c = calc.servicingChanges(state, q); if (!c.bright) return '';
-    return '<h4>What changed, need by need</h4>' + (c.sentences.length ? '<ul class="svchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '<p class="foot">Nothing changed on any need.</p>');
+    return '<h4>What changes</h4>' + (c.sentences.length ? '<ul class="svchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : '<p class="foot">Nothing changed on any need.</p>');
   }
   function svTop(q, p) {
     var d = calc.servicingPolicy(state, q), ref = d ? [d.insurer || 'Policy', d.policyNo].filter(Boolean).join(' ') : '';
@@ -699,18 +699,27 @@
   }
 
   function quoteCard(q, i, bid) {
-    var p = 'blocks.' + bid + '.quotes.' + i, title = check.qTitle(q) + (q.date ? ' · ' + q.date : '') + (q.rates ? ' · ' + q.rates : ''), open = isOpen(q.id), sv = calc.isServicing(q);
-    var head = '<header><span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span><h3 data-titlefor="' + p + '">' + esc(title) + '</h3>' + stb(p) + vb(p) +
+    /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
+       (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
+    var p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(q.id), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
+    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q)) + '</h3><span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
+    var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
-    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + ern + '</article>';
-    return '<article class="qcard" data-row="' + p + '">' + head + ern +
-      '<div class="grid qh">' + lab('Insurer', inp(p + '.insurer', 'text', '', 'e.g. BrightRock')) + lab(/bright/i.test(q.insurer) ? 'CP number' : 'Quote number', inp(p + '.number', 'text')) + lab('Quote date', inp(p + '.date', 'date')) +
-      lab('Rates', inp(p + '.rates', 'text')) + (sv && !q.counterOf ? lab('Type of servicing', svTypeSel(q, p)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') +
-      lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('ACI in short points', taLines(p + '.aciPoints')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
-      (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) : '') + '</div>' +
-      (sv ? svTop(q, p) : issuedNotes(q)) +
-      (q.kind === 'comparative' ? '<p class="blue">This is what the other insurer\'s quote prints, read from the document: often one whole-of-life amount for each benefit. The four benefit columns, the totals and the comparison follow it.</p>' : '') + (sv ? '<h4>The quote\'s own lines</h4>' : '') + linesTable(p, q, false) + breBox(q) + quoteStates(q, p) + '<div class="under">' + cmpHTML(q, p) + (q.counterOf && !calc.activeLines(q).length ? '' : '<h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div>') + (sv ? '<div data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') + '</div></article>';          // round 2.4: every quote page ends the same way: pay-out, compared with what you have now, and (servicing) what changed need by need
+    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + '</article>';
+    var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : 'ACI ' + calc.NOT_ON_DOC, calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
+    var fix = '<details class="fixq"' + (foldOpen('fix:' + q.id) ? ' open' : '') + ' data-keep="fix:' + q.id + '"><summary>Correct the quote\'s details</summary><div class="grid qh">' + lab('Insurer', inp(p + '.insurer', 'text', '', 'e.g. BrightRock')) + lab(/bright/i.test(q.insurer) ? 'CP number' : 'Quote number', inp(p + '.number', 'text')) + lab('Quote date', inp(p + '.date', 'date')) +
+      lab('Rates', inp(p + '.rates', 'text')) + lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('ACI in short points', taLines(p + '.aciPoints')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) + '</div></details>';
+    var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
+      (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
+      (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
+    var payout = /bright/i.test(q.insurer || '') ? '<div class="under">' + (q.cmp ? cmpHTML(q, p) : '<h4>Your change moment pay-out</h4><p class="notdoc">Guide not on file.</p>' + cmpHTML(q, p)) + '</div>' : '';
+    return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
+      '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
+      linesTable(p, q, false) + payout +
+      (q.counterOf && !calc.activeLines(q).length ? '' : '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>') +
+      (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') +
+      '<div class="under decision"><h4>Decision</h4>' + decision + quoteStates(q, p) + breBox(q) + fix + '</div></article>';
   }
   /* Studio 2.5: a decision that sends a quote to History (not taken up, declined, the counter offer turned down) takes its card off the page at once, so the page says where it went and offers it back. */
   function toHistory(path) {
@@ -941,7 +950,7 @@
       var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR', o);
     });
     document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { el.textContent = calc.statusText(q, state); el.className = 'statusbadge s-' + calc.statusClass(q, state); } });
-    document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : '') + (q.rates ? ' \u00b7 ' + q.rates : ''); });
+    document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q); });          // Studio 3.0 (spec 8 part 1)
     document.querySelectorAll('[data-tickfor]').forEach(function (el) { var o = store.pathGet(state, el.getAttribute('data-tickfor')); if (o) { el.className = o.wr ? 'tick' : 'cross'; el.innerHTML = o.wr ? '&#10003;' : '&#10007;'; } });
   }
   /* One line for each document read ("BrightRock FNA CP 100000031 checked") and one for its change moment pay-out; every individual check is still there, folded, one click away. */
@@ -1535,7 +1544,7 @@
     /* The latest year folder FIRST, for every kind of quote (round 1.6; Paul, 25 November: "look in the latest year folder as the first port of call. If that's not present, then look at what is the latest review documents ... within the folders"): a file's year is the year of the
        folder it sits in ("2026 - Review", "2025"), else the year in its name; per kind of document (an FNA quote, a shortfall quote, a reduced quote, a comparative quote, a proposal, a pay-out guide, a goal report; since 1.8 a proposal's kind is its PRODUCT and a goal report's its TYPE) over the WHOLE client, only the newest year's are ticked and the
        others are listed unticked with the reason. A kind is ruled by year when one of its files sits in a year folder (comparative quotes always: since 1.5, by the folder's year or the name's); a kind with NO year folder anywhere is ruled by the DATE IN THE NAME (round 1.7, Paul's answer of 25 November: only the newest dated one is ticked, none dated = all ticked): see F.ageQuotes. */
-    var QKIND = { fna: 1, shortfallQuote: 1, reduced: 1, comparative: 1, proposed: 1, cmp: 1, goals: 1, svFna: 1, svShortfall: 1, svReduced: 1, svIncrease: 1, svReduction: 1 };
+    var QKIND = { fna: 1, shortfallQuote: 1, reduced: 1, comparative: 1, proposed: 1, cmp: 1, goals: 1, svFna: 1, svShortfall: 1, svReduced: 1, svIncrease: 1, svReduction: 1, svChange: 1 };
     var inCq = function (f) { return (f.rel || []).some(function (r) { return /comparative quotes?/.test(F.norm(r)); }); };                  // the rule is about the FOLDER too: a file under Comparative Quotes whose name says "RA quote" is a proposal by its name and a comparative quote by its place
     var kindOf = function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); if (!c || c.viaReview) return null; if (c.block === 'cmp') return 'cmp'; if (schema.blocksById[c.block] && schema.blocksById[c.block].servicing) return c.block; if (inCq(f)) return 'comparative'; return QKIND[c.block] ? c.block : null; };          // round 2.0: a servicing quote is ruled per policy, never by the Comparative Quotes folder it sits in          // a guide has no date of its own (it only follows its quote); a document that is a quote only because it sits in a Review folder is not a kind of its own
     var nkOf = function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')), n = c && c.number ? (F && F.numKey ? F.numKey(c.number) : c.number) : ''; return n && n.length >= 5 ? n : ''; };
@@ -1898,7 +1907,7 @@
 
   /* "Upload from client folder": the client's own folder (the quotes folder where there is one) is found in the connected folders and the file window opens in it; the document picked is read and filled in.
      When the folder is not found (or not connected) the normal file window opens by itself. */
-  var CLIENT_KIND = { fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'comparative', proposed: 'proposal', goals: 'goal', policies: 'schedule', svFna: 'comparative', svShortfall: 'comparative', svReduced: 'comparative', svIncrease: 'comparative', svReduction: 'comparative' };
+  var CLIENT_KIND = { fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'comparative', proposed: 'proposal', goals: 'goal', policies: 'schedule', svFna: 'comparative', svShortfall: 'comparative', svReduced: 'comparative', svIncrease: 'comparative', svReduction: 'comparative', svChange: 'comparative' };
   var FILE_TYPES = [{ description: 'Documents', accept: { 'application/pdf': ['.pdf'], 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'] } }];
   function pickIn(handle) { return window.showOpenFilePicker({ startIn: handle || undefined, multiple: false, types: FILE_TYPES, id: handle ? undefined : 'overview-docs' }).then(function (hs) { return hs[0].getFile(); }); }
   /* The browser wants a fresh click to open its file window: when the search for the folder took too long, one more click is asked for. */

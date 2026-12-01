@@ -36,7 +36,7 @@
     { id: 'now:retire', group: 'now', title: 'Retirement funds', blocks: ['investments', 'group'] },
     { id: 'other', group: 'now', title: 'Medical aid, will & short-term', blocks: ['other'] },
     { id: 'now:needs', group: 'now', title: 'Needs & shortfall', blocks: ['shortfall'] },
-    { id: 'review:servicing', group: 'review', title: 'Servicing quotes', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'] },
+    { id: 'review:servicing', group: 'review', title: 'Servicing quotes', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'] },
     { id: 'review:new', group: 'review', title: 'New policy quotes', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
     { id: 'review:goals', group: 'review', title: 'Investments & goals', blocks: ['proposed', 'goals'] },
     { id: 'biz:main', group: 'biz', title: 'Business cover', blocks: [] }
@@ -57,6 +57,7 @@
     { id: 'svReduced', n: 8, group: 'servicing', title: 'Servicing reduced quote', kind: 'quotes', qkind: 'svreduced', one: 'servicing reduced quote', add: 'Add servicing reduced quote', servicing: true },
     { id: 'svIncrease', n: 9, group: 'servicing', title: 'Straight increase', kind: 'quotes', qkind: 'svincrease', one: 'straight increase quote', add: 'Add straight increase quote', servicing: true },
     { id: 'svReduction', n: 10, group: 'servicing', title: 'Straight reduction', kind: 'quotes', qkind: 'svreduction', one: 'straight reduction quote', add: 'Add straight reduction quote', servicing: true },
+    { id: 'svChange', n: 10.5, group: 'servicing', title: 'Servicing change', kind: 'quotes', qkind: 'svchange', one: 'servicing change quote', add: 'Add servicing change quote', servicing: true },          // Studio 3.0 (spec 9, Paul 01/12/2026): adds AND removes lines (one bond swapped for another)
     { id: 'fna', n: 11, group: 'newbiz', title: 'FNA quote', kind: 'quotes', qkind: 'fna', one: 'FNA quote', add: 'Add FNA quote' },
     { id: 'shortfallQuote', n: 12, group: 'newbiz', title: 'Shortfall quote', kind: 'quotes', qkind: 'shortfall', one: 'shortfall quote', add: 'Add shortfall quote' },
     { id: 'reduced', n: 13, group: 'newbiz', title: 'Reduced quotes', kind: 'quotes', qkind: 'reduced', one: 'reduced quote', add: 'Add reduced quote' },
@@ -66,15 +67,15 @@
   ];
   var blocksById = {}; BLOCKS.forEach(function (b) { blocksById[b.id] = b; });
   /* Round 2.2 (Paul, 25 November 18:48): every QUOTE line of the menu has a checklist line (round 2.4: no tick box: what is needed is derived, see calc.needed): the five servicing blocks, the four new business blocks and Proposed investments (the investment quote requests of the Fact Find). The checklist reads: asked for / loaded / still outstanding. */
-  var NEED_BLOCKS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed'];
+  var NEED_BLOCKS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed'];
   NEED_BLOCKS.forEach(function (id) { blocksById[id].need = true; });
-  var blockOfQuote = { fna: 'fna', shortfall: 'shortfallQuote', reduced: 'reduced', comparative: 'comparative', svfna: 'svFna', svshortfall: 'svShortfall', svreduced: 'svReduced', svincrease: 'svIncrease', svreduction: 'svReduction' };
+  var blockOfQuote = { fna: 'fna', shortfall: 'shortfallQuote', reduced: 'reduced', comparative: 'comparative', svfna: 'svFna', svshortfall: 'svShortfall', svreduced: 'svReduced', svincrease: 'svIncrease', svreduction: 'svReduction', svchange: 'svChange' };
   var NB_KINDS = ['fna', 'shortfall', 'reduced', 'comparative'];                                              // new business: a new policy (feeds the ROA)
-  var SV_KINDS = ['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction'];                           // servicing: a change to ONE current policy (feeds the SROA)
+  var SV_KINDS = ['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction', 'svchange'];                           // servicing: a change to ONE current policy (feeds the SROA)
   var QUOTE_KINDS = NB_KINDS.concat(SV_KINDS);
   function isServicingKind(kind) { return SV_KINDS.indexOf(kind) >= 0; }
   /* What a servicing quote means (Paul, 25 November): the current policy re-quoted to full needs; the gap added on top of the current schedule; the current policy cut down; one line added or raised; a line removed or lowered. */
-  var SV_MEANING = { svfna: 'The current policy re-quoted to full needs.', svshortfall: 'The gap, added on top of the current schedule.', svreduced: 'The current policy cut down.', svincrease: 'One line added or raised: no FNA and no shortfall.', svreduction: 'A line removed or lowered, or the premium reduced.' };
+  var SV_MEANING = { svfna: 'The current policy re-quoted to full needs.', svshortfall: 'The gap, added on top of the current schedule.', svreduced: 'The current policy cut down.', svincrease: 'One line added or raised: no FNA and no shortfall.', svreduction: 'A line removed or lowered, or the premium reduced.', svchange: 'Lines added AND lines removed (for example one bond replaced by another).' };
 
   var INSURERS = ['BrightRock', 'Momentum', 'Sanlam', 'Discovery', 'Old Mutual', 'Liberty', 'Hollard', 'Assupol'];
 

@@ -7,12 +7,12 @@
   var isNum = calc.isNum, fmtR = calc.fmtR, norm = calc.norm;
   function qLabel(q) {
     var n = q.number ? (/bright/i.test(q.insurer) ? 'CP ' : 'Quote ') + q.number : '';
-    return [calc.tradeName(q.insurer), q.counterOf ? 'counter offer' : { fna: 'FNA', shortfall: 'shortfall quote', reduced: 'reduced quote', comparative: 'quote', svfna: 'servicing FNA', svshortfall: 'servicing shortfall quote', svreduced: 'servicing reduced quote', svincrease: 'straight increase', svreduction: 'straight reduction' }[q.kind], n].filter(Boolean).join(' ');
+    return [calc.tradeName(q.insurer), q.counterOf ? 'counter offer' : { fna: 'FNA', shortfall: 'shortfall quote', reduced: 'reduced quote', comparative: 'quote', svfna: 'servicing FNA', svshortfall: 'servicing shortfall quote', svreduced: 'servicing reduced quote', svincrease: 'straight increase', svreduction: 'straight reduction', svchange: 'servicing change' }[q.kind], n].filter(Boolean).join(' ');
   }
   /* The heading of a quote as the screen shows it: "BrightRock Reduced Quote CP 100000051". */
   function qTitle(q) {
     var n = q.number ? (/bright/i.test(q.insurer) ? 'CP ' : 'Quote ') + q.number : '';
-    return [calc.tradeName(q.insurer), q.counterOf ? 'Counter Offer' : { fna: 'FNA', shortfall: 'Shortfall Quote', reduced: 'Reduced Quote', comparative: 'Comparative Quote', svfna: 'Servicing FNA', svshortfall: 'Servicing Shortfall Quote', svreduced: 'Servicing Reduced Quote', svincrease: 'Straight Increase', svreduction: 'Straight Reduction' }[q.kind], n].filter(Boolean).join(' ');
+    return [calc.tradeName(q.insurer), q.counterOf ? 'Counter Offer' : { fna: 'FNA', shortfall: 'Shortfall Quote', reduced: 'Reduced Quote', comparative: 'Comparative Quote', svfna: 'Servicing FNA', svshortfall: 'Servicing Shortfall Quote', svreduced: 'Servicing Reduced Quote', svincrease: 'Straight Increase', svreduction: 'Straight Reduction', svchange: 'Servicing change' }[q.kind], n].filter(Boolean).join(' ');
   }
   /* Checks that stay in the Checks panel as notes but never hold a block's dot or a quote's row amber (Paul, 23 November: only real line differences, a missing pay-out guide or missing figures do): the quote's income against the client's net income,
      an increase that differs from the standard settings, a premium above the budget. */
@@ -36,6 +36,7 @@
         var where = qLabel(q), t = calc.totals(q), lines = calc.activeLines(q), figures = hasFigures(q), ffInst = {};
         var cf = conflicts.filter(function (c) { return c.quote === q; })[0];
         if (calc.isServicing(q) && !calc.servicingPolicy(state, q)) add('sv.policy', block, where, q.onPolicy ? 'The current policy this quote is tied to (' + [q.onPolicy.insurer, q.onPolicy.number].filter(Boolean).join(' ') + ') is not in Current personal risk policies (it is no longer there, or its schedule has not been read yet): read its schedule, or choose the policy again.' : 'A servicing quote is about ONE current policy: choose which one (the policy box on the quote).');
+        if (q.nameKind && q.nameKind !== q.kind && schema.blockOfQuote[q.nameKind]) add('kind.name', block, where, 'The file name says ' + schema.blocksById[schema.blockOfQuote[q.nameKind]].title.toLowerCase() + '; its lines ' + ({ svchange: 'add AND remove lines', svincrease: 'only add or raise lines', svreduction: 'only remove or lower lines' }[q.kind] || 'say otherwise') + ', so it is shown as ' + schema.blocksById[block].title + '.');          // Studio 3.0 (spec 9): the kind follows the lines
         if (cf) add('accept.second', block, where, 'Another quote is also accepted (' + cf.others.map(qLabel).join(' and ') + '): only one quote can be accepted, unless this is a deliberate second policy alongside the first (tick that on the quote).');
         if (kind === 'fna' && isNum(h.netIncome) && figures) {
           [['life', t.life.monthly, 'Life cover'], ['lsd', t.lsd.monthly, 'Lump sum disability'], ['ip', t.ip.monthly, 'Income protector']].forEach(function (x) {
@@ -61,7 +62,7 @@
             if (!bad) matched[l.id] = 1;
             if (isNum(d.inst)) ffInst[l.id] = d.inst;
           });
-          md.missing.forEach(function (d) { if (figures || md.pairs.length || md.extra.length) add('quote.debts', block, where, (d.desc || d.type || 'A debt') + ' is in the Fact Find, not in the quote.'); });
+          md.missing.forEach(function (d) { if (figures || md.pairs.length || md.extra.length) add('quote.debts', block, where, calc.isServicing(q) ? 'Debt ' + (d.desc || d.type || 'a debt') + ' is in the Fact Find, not in this quote - was it replaced?' : (d.desc || d.type || 'A debt') + ' is in the Fact Find, not in the quote.'); });          // Studio 3.0 (spec 14.5)
           md.extra.forEach(function (l) { if (l.debt) add('quote.debts', block, where, l.debt + ' is in the quote, not in the Fact Find.', l.id); });
         }
         if (kind === 'shortfall' && !q.counterOf) {
@@ -303,6 +304,13 @@
   }
   function settleAll(state) {
     var n = fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
+    ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check
+      (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {
+        if (q.removed) return; var k = calc.linesKind(state, q); if (!k || k === q.kind) return;
+        if (!q.nameKind) q.nameKind = q.kind; var to = schema.blockOfQuote[k];
+        [q].concat(calc.counterOffers(state, q)).forEach(function (x) { var arr = state.blocks[schema.blockOfQuote[x.kind]].quotes, i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); x.kind = k; state.blocks[to].quotes.push(x); }); n++;
+      });
+    });
     calc.investments(state).forEach(function (i) { if (i.docv && i.ffv) n += calc.settleSources(i, ['gross', 'monthly'], 'gross'); });          // Studio 3.0 (spec 5.2): the newest source, also in a file opened from disk
     calc.groupItems(state).forEach(function (g) { if (g.kind !== 'risk' && g.docv && g.ffv) n += calc.settleSources(g, ['value'], 'value'); });
     schema.QUOTE_KINDS.forEach(function (kind) {

@@ -17,6 +17,12 @@
     p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return (n < 0 ? '-' : '') + 'R' + p.join('.');
   }
+  /* Studio 3.0 (spec 8 parts 1 and 2): the kind chip and the heading of every quote, "<Insurer> <kind label> <CP number> · <date> · R<premium> p.m.". */
+  var KIND_LABEL = { svfna: 'Servicing FNA', svshortfall: 'Servicing shortfall', svreduced: 'Servicing reduced', svincrease: 'Straight increase', svreduction: 'Straight reduction', svchange: 'Servicing change', fna: 'FNA', shortfall: 'Shortfall', reduced: 'Reduced', comparative: 'Comparative' };
+  function kindLabel(q) { return q && q.counterOf ? 'Counter offer' : (q && KIND_LABEL[q.kind]) || 'Quote'; }
+  function quoteHeading(q) { return [tradeName(q.insurer), kindLabel(q), q.number || ''].filter(Boolean).join(' ') + (q.date ? ' \u00b7 ' + q.date : '') + (isNum(q.premium) ? ' \u00b7 ' + fmtPrem(q.premium) + ' p.m.' : ''); }
+  /* A premium, a monthly amount or a value (spec 4.2): R, thousands comma, 2 decimals. */
+  function fmtPrem(n) { if (!isNum(n)) return ''; var p = Math.abs(n).toFixed(2).split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (n < 0 ? '-' : '') + 'R' + p.join('.'); }
   function fmtPct(n) { return isNum(n) ? String(Math.round(n * 100) / 100) + '%' : ''; }
   /* The ACI as the document words it ("7.5% + age rater": every insurer has its own terms); a document that gives only a figure reads "10% fixed". */
   function fmtAci(x) {
@@ -657,6 +663,18 @@
     var before = pol && isNum(pol.premium) ? pol.premium : null, after = isNum(q && q.premium) ? q.premium : null, diff = isNum(before) && isNum(after) ? r2(after - before) : null;
     return { policy: pol, rows: rows, totals: { now: tn, next: tx, delta: dl }, premium: { now: before, next: after, diff: diff, pct: isNum(diff) && before > 0 ? Math.round(diff / before * 10000) / 100 : null }, changed: rows.filter(function (r) { return r.status !== 'same'; }).length };
   }
+  /* Studio 3.0 (spec 9, Paul 01/12/2026): the kind of a STRAIGHT servicing quote follows what its lines do against the policy it is on, never the file name: only adds or raises lines = Straight increase; only removes or lowers
+     = Straight reduction; adds AND removes (one bond swapped for another) = Servicing change. A servicing FNA, shortfall or reduced quote keeps its kind. null: nothing to tell (no policy, no lines, nothing changed). */
+  var STRAIGHT = { svincrease: 1, svreduction: 1, svchange: 1 };
+  function linesKind(state, q) {
+    if (!q || !STRAIGHT[q.kind] || q.counterOf || !activeLines(q).length || !servicingPolicy(state, q)) return null;
+    var d = servicingDiff(state, q), up = false, down = false;
+    d.rows.forEach(function (r) {
+      if (r.status === 'added') up = true; else if (r.status === 'removed') down = true;
+      else if (r.status === 'changed') r.cells.forEach(function (c) { if (!isNum(c.delta) || Math.abs(c.delta) < 0.005 || (c.key === 'monthly' && c.pillar !== 'ip')) return; if (c.delta > 0) up = true; else down = true; });
+    });
+    return up && down ? 'svchange' : up ? 'svincrease' : down ? 'svreduction' : null;
+  }
   /* "What changed, need by need" (round 2.4, Paul 30 November 12:47): for a servicing quote where both sides are BrightRock, one plain sentence for each need that changed or is new or removed (a need that is the same is not listed).
      One function: the screen, the PDF and the Presentation all print these sentences. */
   function servicingChanges(state, q) {
@@ -676,18 +694,21 @@
       if (c.pillar === 'ip') return r.type === 'debt' ? 'Instalment Protector' : NAME.ip;
       return NAME[c.pillar] + (c.key === 'monthly' ? ' income portion' : '');
     }
+    /* Studio 3.0 (spec 8 part 8): plain sentences of what the quote adds, removes or changes, e.g. "Adds debt House - Riverside R3,900,000 (240 months)." "Removes debt House - Oakview R1,100,000." */
+    var MAIN = { household: 'lsd', child: 'life', debt: 'life', death: 'life', dread: 'sev', other: 'life' };
+    function plain(r) { var t = (r.next || r.now).type; return t === 'debt' ? 'debt ' + (r.debt || 'a debt') : t === 'child' ? 'child care' + (r.name ? ' for ' + r.name : '') : t === 'household' ? 'household needs' : t === 'death' ? 'death-related needs' : t === 'dread' ? 'additional expense needs' : (r.label || 'a benefit'); }
+    function mainVal(l) { if (!l) return null; var k = MAIN[l.type] || 'life', v = lineVal(l, k, 'lump'); return isNum(v) ? v : null; }
     d.rows.forEach(function (r) {
       if (r.status === 'same') return;
       var nm = needName(r), n = function (v) { return isNum(v) ? v : 0; };
       if (r.status === 'added' || r.status === 'removed') {
-        var side = r.status === 'added' ? 'next' : 'now', parts = [];
-        r.cells.forEach(function (c) { var v = c[side]; if (!isNum(v) || v <= 0) return; if (c.key === 'monthly' && c.pillar !== 'ip') return; parts.push(what(r, c) + ' ' + fmtR(v) + (c.key === 'monthly' ? ' p.m.' : '')); });
-        out.push({ status: r.status, need: nm, text: nm + (r.status === 'added' ? ' (new)' : ' (removed)') + (parts.length ? ': ' + parts.join(', ') : '') });
+        var l = r.status === 'added' ? r.next : r.now, v = mainVal(l), term = r.status === 'added' && l && (l.type === 'debt' || l.type === 'child') ? termText(l, q, state) : '';
+        out.push({ status: r.status, need: nm, text: (r.status === 'added' ? 'Adds ' : 'Removes ') + plain(r) + (isNum(v) ? ' ' + fmtR(v) : '') + (term ? ' (' + term + ')' : '') + '.' });
       } else {
-        var ch = r.cells.filter(function (c) { return isNum(c.delta) && Math.abs(c.delta) >= 0.005 && !(r.type === 'debt' && c.key === 'monthly' && c.pillar !== 'ip'); }).map(function (c) {          // a debt's instalment is in three boxes: it is said once, as the Instalment Protector
-          return what(r, c) + (c.key === 'monthly' ? ' p.m.' : '') + ' is ' + fmtR(n(c.now)) + ' now and ' + fmtR(n(c.next)) + ' on the quote (' + fmtDiff(c.delta) + ')';
+        var ch = r.cells.filter(function (c) { return isNum(c.delta) && Math.abs(c.delta) >= 0.005 && !(c.key === 'monthly' && c.pillar !== 'ip'); }).map(function (c) {          // a lump sum's income portion moves with it: the lump sum is said
+          return what(r, c) + ' from ' + fmtR(n(c.now)) + (c.key === 'monthly' ? ' p.m.' : '') + ' to ' + fmtR(n(c.next)) + (c.key === 'monthly' ? ' p.m.' : '');
         });
-        if (ch.length) out.push({ status: 'changed', need: nm, text: nm + ': ' + ch.join('; ') });
+        if (ch.length) out.push({ status: 'changed', need: nm, text: 'Changes ' + plain(r) + ': ' + ch.join('; ') + '.' });
       }
     });
     return { policy: pol, bright: true, sentences: out };
@@ -730,9 +751,8 @@
       });
     });
     if (!hit) return null;
-    var live = hit.live, ch = servicingChanges(state, hit.q), what = ch.sentences.length ? ch.sentences[0].text + (ch.sentences.length > 1 ? ' (and ' + (ch.sentences.length - 1) + ' more)' : '') : (hit.q.reason || '');
-    var ref = hit.block.one.replace(/ quote$/, '') + (live.number ? ' ' + live.number : '');
-    var text = 'Accepted change: ' + (live.startDate ? 'from ' + live.startDate + ' ' : '') + 'this policy becomes ' + (isNum(live.premium) ? fmtR(live.premium) + ' a month' : 'the new premium') + ' (' + ref + ')' + (what ? ': ' + what : '') + '. The new schedule replaces these lines when it arrives.';
+    var live = hit.live, ref = hit.block.title + (live.number ? ' ' + live.number : '') + (hit.q.signedDate ? ', signed ' + hit.q.signedDate : '');          // Studio 3.0 (spec 6): the banner in the spec's words; "signed" once the adviser typed the date (Paul, answer g)
+    var text = 'Accepted change: ' + (live.startDate ? 'from ' + live.startDate + ' ' : '') + 'this policy becomes ' + (isNum(live.premium) ? fmtPrem(live.premium) + ' p.m.' : 'the new premium') + ' (' + ref + '). The new schedule replaces these lines when it arrives.';
     return { text: text, quote: hit.q, startDate: live.startDate || null, premium: isNum(live.premium) ? live.premium : null };
   }
   /* A "+R1,234" or "−R1,234" for a difference; "R0" when there is none. */
@@ -822,10 +842,10 @@
     });
     return { rows: rows, asked: askedN, loaded: loadedN, outstanding: outN, added: addedN, known: known };
   }
-  var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
+  var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', svChange: 'Left out: no servicing change quote.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
-  return { shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

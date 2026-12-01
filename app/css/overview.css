@@ -422,3 +422,11 @@ ul.svchg li.removed { color: #B3261E; }
 .nav button.entry > span:first-child > .lbl { flex: 0 1 auto; min-width: 0; }
 .nav button.entry > span:first-child { display: flex !important; flex-wrap: nowrap; align-items: flex-start; }
 .nav button.entry > span:first-child > .dot { flex: 0 0 auto; margin-top: 5px; }
+/* Studio 3.0 (spec 8): the quote block's kind chip, the policy it is on, the details row, the decision */
+.qcard .kchip { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #e7f4fb; color: #0F6E99; font-size: 12px; font-weight: 700; }
+.qcard .kchip[data-kind^="sv"] { background: #fff1e3; color: #b0560e; }
+.qcard p.onpol { margin: 6px 14px 0; font-weight: 600; color: #0F6E99; }
+.qcard p.qdet { margin: 6px 14px 8px; color: var(--muted); font-size: 13px; }
+.qcard .decision > h4, .qcard .under > h4 { margin-top: 12px; }
+.qcard details.fixq { margin: 10px 0 4px; }
+.qcard details.fixq > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }

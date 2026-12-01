@@ -169,3 +169,45 @@ test('acceptance 11 (Investments & goals): an earlier year\'s investment quote i
   assert.ok(/Client did not request one at this time\./.test(app('js/ov-ui.js')));
   assert.strictEqual(check.run(s, { ran: true }).dots.proposed !== 'amber', true, 'a History item holds no dot');
 });
+
+/* ---------- Step 3: the quote block, Servicing quotes and New policy quotes (spec sections 8, 9, 10) ---------- */
+const settled = () => { const s = marsh(); check.settleAll(s); return s; };
+test('acceptance 10: the Servicing change is detected from its lines (the file name said Serv Increase); What changes lists the added and the removed debt; the totals equal the printed totals', () => {
+  const s = settled(), q = s.blocks.svChange.quotes[0];
+  assert.ok(q && q.number === '120000002', 'the quote moved to the Servicing change block'); assert.strictEqual(q.kind, 'svchange'); assert.strictEqual(q.nameKind, 'svincrease', 'the file name\'s guess is kept for the check');
+  assert.deepStrictEqual(calc.servicingChanges(s, q).sentences.map(x => x.text), ['Adds debt House - Riverside R3,900,000 (240 months).', 'Removes debt House - Oakview R1,100,000.']);
+  const t = calc.shownTotals(q); assert.deepStrictEqual([t.life.lump, t.sev.lump, t.lsd.lump, t.lsd.monthly, t.ip.monthly], [6900000, 500000, 12900000, 82000, 50000]);
+  const msgs = check.run(s, { ran: true }).problems.filter(p => p.block === 'svChange').map(p => p.message);
+  assert.ok(msgs.includes('The file name says straight increase; its lines add AND remove lines, so it is shown as Servicing change.'));
+  assert.ok(msgs.includes('Debt House - Oakview is in the Fact Find, not in this quote - was it replaced?'));
+  assert.ok(!check.run(s, { ran: true }).problems.some(p => p.id === 'totals.printed' && p.block === 'svChange'), 'the printed totals agree with the lines');
+  const pol = policy(s); pol.lines.filter(l => l.type === 'debt')[0].removed = true; const k = calc.linesKind(s, q); assert.strictEqual(k, 'svincrease', 'only adds: a straight increase');
+});
+
+test('spec 8: every quote is one block with the nine parts in order; the heading reads "<Insurer> <kind> <number> · <date> · R<premium> p.m."', () => {
+  const s = settled(), q = s.blocks.svChange.quotes[0];
+  assert.strictEqual(calc.quoteHeading(q), 'BrightRock Servicing change 120000002 · 05/11/2026 · R6,120.00 p.m.');
+  assert.deepStrictEqual(['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction', 'svchange', 'fna', 'shortfall', 'reduced', 'comparative'].map(k => calc.KIND_LABEL[k]), ['Servicing FNA', 'Servicing shortfall', 'Servicing reduced', 'Straight increase', 'Straight reduction', 'Servicing change', 'FNA', 'Shortfall', 'Reduced', 'Comparative']);
+  const ui = app('js/ov-ui.js'), card = ui.slice(ui.indexOf('function quoteCard('), ui.indexOf('\n  }\n', ui.indexOf('function quoteCard(')));
+  const order = ['class="kchip"', 'calc.quoteHeading(q)', 'class="onpol"', 'class="qdet"', 'linesTable(p, q, false)', 'payout', 'Compared with what you have now', 'svChangesHTML(q)', '<h4>Decision</h4>'].map(x => card.lastIndexOf(x));
+  assert.ok(order.every(i => i > 0), 'all nine parts are there'); assert.ok(card.indexOf("'<p class=\"qdet\">'") < card.indexOf("linesTable(p, q, false) + payout") && card.indexOf('<h4>Decision</h4>') > card.indexOf('svChangesHTML(q)'), 'in the order of spec 8');
+  assert.ok(/Guide not on file\./.test(card), 'a BrightRock quote with no CMPO guide says so');
+});
+
+test('spec 6 and Paul\'s answer g: the pending banner says "signed <date>" once the adviser typed it; one new optional key, signedDate', () => {
+  const s = settled(), q = s.blocks.svChange.quotes[0], pol = policy(s);
+  Object.assign(q, { status: 'accepted', uw: 'standard', startDate: '01/02/2027' });
+  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing change 120000002). The new schedule replaces these lines when it arrives.');
+  q.signedDate = '10/11/2026';
+  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing change 120000002, signed 10/11/2026). The new schedule replaces these lines when it arrives.');
+  assert.strictEqual(store.fromJSON(store.toJSON(s)).blocks.svChange.quotes[0].signedDate, '10/11/2026', 'kept through Save and Open');
+  assert.ok(/lab\('Signed on', inp\(p \+ '\.signedDate', 'date'\)\)/.test(app('js/ov-ui.js')), 'the Signed on box under the decision');
+});
+
+test('spec 9 and 10: Servicing quotes are grouped by policy, only the newest of a kind on a policy, never History; New policy quotes in the order FNA, Shortfall, Reduced, Comparative; a shortfall quote only with group risk or investments', () => {
+  const s = settled(), ui = app('js/ov-ui.js');
+  assert.deepStrictEqual(calc.shownQuotes(s, 'svIncrease').map(q => q.number), [], 'the 2025 servicing quote is History');
+  assert.ok(/NB_IDS = \['fna', 'shortfallQuote', 'reduced', 'comparative'\]/.test(ui));
+  assert.ok(/class="secth">' \+ esc\(e\.label\)/.test(ui), 'a sub-heading per policy');
+  assert.ok(/canSf = calc\.hasGroupRisk\(state\) \|\| calc\.discretionary\(state\)\.length > 0 \|\| calc\.retirementFunds\(state\)\.length > 0/.test(ui));
+});
