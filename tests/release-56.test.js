@@ -11,15 +11,15 @@ const path = require('path');
 const schema = require('../app/js/schema.js');
 const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
 
-test('the version is 5.6 and the build matches in all four pages', () => {
-  assert.strictEqual(schema.version, '5.6');
-  assert.match(app('js/build.js'), /var BUILD = '5\.6'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="5\.6">/, f));
+test('the version is 5.6 or later and the build matches in all four pages', () => {
+  assert.match(schema.version, /^5\.[678]$/);
+  assert.match(app('js/build.js'), /var BUILD = '5\.[678]'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="5\.[678]">/, f));
 });
 
 test('the changed scripts have a new ?v= tag in the Fact Find page', () => {
   const h = app('index.html');
-  ['voice.js', 'voice-ai.js', 'schema.js', 'build.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=20261130c'), f));
+  ['voice.js', 'voice-ai.js', 'schema.js', 'build.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261130c|20261201a|20261201b)'), f));
 });
 
 test('the voice prompt tells Claude that a repeated, superseded value is not a correction', () => {

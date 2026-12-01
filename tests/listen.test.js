@@ -479,8 +479,9 @@ test('OpenAI transcription: starting, a lost line and stopping are written to th
   r.talk([noise(0.5), speech(1.5), noise(1.2)]);
   await new Promise(x => setTimeout(x, 50));
   r.lsn.stop();
-  assert.deepStrictEqual(events.map(e => e[0]), ['listening on', 'line lost', 'listening stopped']);
-  assert.strictEqual(events[1][2], true, 'a lost line is not shown');
+  assert.deepStrictEqual(events.map(e => e[0]), ['listening on', 'clip sent', 'line lost', 'listening stopped']);      // 5.8: the clip sent is in the log too
+  assert.strictEqual(events[2][2], true, 'a lost line is not shown');
+  assert.strictEqual(events[1][2], false, 'the clip sent is for the saved log only');
 });
 
 test('OpenAI transcription: each answered line reports the seconds of sound it sent and the model, and a failed line does not', async () => {
@@ -550,5 +551,15 @@ test('Call sound: nothing waits when the other source is quiet, and lines keep t
   T = 3000; r.mic([noise(0.3), speech(1.0), noise(1.2)]); await wait(30);
   T = 6000; r.call([noise(0.3), speech(1.0), noise(1.2)]); await wait(30);
   assert.deepStrictEqual(r.said.map(s => [s[1].who, s[0]]), [['me', 'First line here.'], ['client', 'Second line here.']]);
+  r.lsn.stop();
+});
+
+/* ---- 5.7: the speech service handing back its own hint ---- */
+test('5.7: "Context:" and the line before, which is the hint handed back, is dropped; a plain repeat is kept', async () => {
+  const r = callRig(['My first name is John and my surname is Snow.', 'Context: My first name is John and my surname is Snow.', 'My first name is John and my surname is Snow.']);
+  await r.lsn.start();
+  for (let i = 0; i < 3; i++) { r.mic([noise(0.5), speech(1.5), noise(1.2)]); await wait(40); }
+  assert.deepStrictEqual(r.said.map(s => s[0]), ['My first name is John and my surname is Snow.', 'My first name is John and my surname is Snow.'], 'the echoed hint was written down, or a real repeat was lost');
+  assert.ok(r.events.some(e => e[0] === 'hint echoed back' && /Context/.test(e[1])), 'the dropped line is not in the log');
   r.lsn.stop();
 });

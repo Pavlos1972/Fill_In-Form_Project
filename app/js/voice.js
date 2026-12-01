@@ -725,6 +725,12 @@
     var yes = /^(?:(?:oh|ok|okay|please|um|uh)\s+)*(?:yes|yeah|yep|yup|yip|sure|correct|confirm|confirmed|absolutely|definitely|affirmative|do it|go ahead|im sure|i'm sure|i am sure)(?:\s+(?:please|thanks|thank you|do it|go ahead|delete it|delete everything|clear it|im sure|i m sure|i am sure|definitely|absolutely|sure|ja|yes))*$/.test(t);      // only a plain yes: "yes, ja, it was very hard" is not one
     return yes && !/\b(?:no|not|dont|don't|cancel|keep|except|but|wait|stop|only)\b/.test(t) ? 'yes' : null;
   }
+  /* 5.7: small words inside a move phrase ("I also want to talk about your investments", "let's just move on to the debts", "we'll now look at") are not part of the phrase: they are taken out before it is tested,
+     here (the page's own move command) and in ui.js (the words that let the screen move). Nothing else about the line changes. */
+  var MOVE_FILLER = /\b(?:also|just|really|actually|quickly|briefly|still|first)\b,?\s*/gi;
+  var MOVE_NOW = /\b(let'?s|let us|we'?ll|we will|we can|we should|i want to|i'?d like to|i would like to)\s+now\b/gi;
+  function futureTail(text) { return NAV_FUTURE.test(norm(text)); }                  // "once we are done", "when", "if": a plan, not an order
+  function stripFiller(text) { return String(text == null ? '' : text).replace(MOVE_FILLER, ' ').replace(MOVE_NOW, '$1').replace(/\s+/g, ' ').trim(); }
   /* -> { type: 'goto', sec } | next | prev | nextSection | prevSection | undo | clear | clearAll | notes | notesOff, or null when it is not a command. */
   function parseCommand(text, idx) {
     var t = norm(text);
@@ -751,16 +757,17 @@
     if (/^(previous section|go to the previous section|go back a section|previous screen)$/.test(t)) return { type: 'prevSection' };
     if (/^(next|next one|next question|skip|skip that|skip this one|skip it|move on|carry on)$/.test(t) || NEXT_ON.test(t)) return { type: 'next' };
     if (/^(previous|previous one|go back|back|previous question)$/.test(t)) return { type: 'prev' };
-    var m = NAV_RE.exec(t), soft = m ? null : NAV_SOFT.exec(t);
+    var tn = norm(stripFiller(text));                            // 5.7: "I also want to talk about your investments" is the phrase "I want to talk about ..."
+    var m = NAV_RE.exec(tn), soft = m ? null : NAV_SOFT.exec(tn);
     if (soft) {                                                  // "open up", "on to", "onto": only when what follows is a section's name and nothing else
-      var after = t.slice(soft.index + soft[0].length).split(' ').filter(Boolean), nn;
+      var after = tn.slice(soft.index + soft[0].length).split(' ').filter(Boolean), nn;
       while (after.length && /^(?:the|our|your|my|a|an|to)$/.test(after[0])) after.shift();
       for (nn = Math.min(3, after.length); nn >= 1; nn--) {
         if (isSectionName(after.slice(0, nn).join(' '), idx) && after.slice(nn).every(function (w) { return /^(?:section|page|part|screen|now|please|then|next)$/.test(w); })) { m = soft; break; }
       }
     }
-    if (m && !NAV_FUTURE.test(t)) {
-      var sec = sectionIn(t.slice(m.index + m[0].length), idx);
+    if (m && !NAV_FUTURE.test(tn)) {
+      var sec = sectionIn(tn.slice(m.index + m[0].length), idx);
       if (sec) return { type: 'goto', sec: sec };
     }
     var bare = t.replace(/\b(the|section|screen|page|please|ok|okay|now|lets|go)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1802,7 +1809,7 @@
 
   return {
     norm: norm, wordsToNumber: wordsToNumber, spokenDigits: spokenDigits, spokenDate: spokenDate, yearlessDate: yearlessDate, setMeetingSource: setMeetingSource, setTermSource: setTermSource, setLineSource: setLineSource, termFromLine: termFromLine, spokenTime: spokenTime, spokenEmail: spokenEmail, yesNo: yesNo,
-    buildIndex: buildIndex, parseCommand: parseCommand, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
+    buildIndex: buildIndex, parseCommand: parseCommand, stripFiller: stripFiller, futureTail: futureTail, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
     isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
   };
 });
