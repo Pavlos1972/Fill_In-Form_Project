@@ -65,7 +65,7 @@
   function tbl(widths, head, body, cls) {
     return '<div class="ptw"><table class="ptbl ' + (cls || '') + '"><colgroup>' + widths.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
-  var BLOCK_SHORT = { shortfall: 'Shortfall', shortfallQuote: 'Shortfall quote', fna: 'FNA quote', reduced: 'Reduced quotes', comparative: 'Comparative quotes', investments: 'Current investments', proposed: 'Proposed investments', svFna: 'Servicing FNA', svShortfall: 'Servicing shortfall', svReduced: 'Servicing reduced', svIncrease: 'Straight increase', svReduction: 'Straight reduction' };
+  var BLOCK_SHORT = { svChange: 'Servicing change', shortfall: 'Shortfall', shortfallQuote: 'Shortfall quote', fna: 'FNA quote', reduced: 'Reduced quotes', comparative: 'Comparative quotes', investments: 'Current investments', proposed: 'Proposed investments', svFna: 'Servicing FNA', svShortfall: 'Servicing shortfall', svReduced: 'Servicing reduced', svIncrease: 'Straight increase', svReduction: 'Straight reduction' };
   /* A tab that holds two blocks has a small button for each (only the ones that can be opened). */
   function blockChips(b) {
     var bl = P.tabBlocks(state(), b.id); if (bl.length < 2) return '';
@@ -126,9 +126,8 @@
 
   /* ---------- a quote: its tabs ---------- */
   var KIND = { fna: 'FNA', shortfall: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', svfna: 'Servicing FNA quote', svshortfall: 'Servicing shortfall quote', svreduced: 'Servicing reduced quote', svincrease: 'Straight increase', svreduction: 'Straight reduction' };
-  function quoteHead(q, right) {
-    var n = q.number ? (/bright/i.test(q.insurer) ? 'CP ' : 'Quote ') + q.number : '';
-    return '<div class="qhead"><span class="badge ' + esc(calc.statusClass(q, state())) + '">' + esc(calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q)) + '</span><span class="qinfo">' + esc([q.insurer, q.counterOf ? 'Counter offer' : KIND[q.kind], n, q.date, q.rates, q.servicing && !calc.isServicing(q) ? 'Servicing quote' : '', (function () { var g = calc.liveCounter(state(), q); return g && g.status !== 'notaccepted' ? (g.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received') : ''; })()].filter(Boolean).join('   |   ')) + '</span>' + (calc.earlierOf(state(), q) ? '<span class="pearlier">' + esc(calc.earlierOf(state(), q).text) + '</span>' : '') + (right || '') + '</div>';          // round 2.4: an FNA of an earlier review says so, in the header row
+  function quoteHead(q, right) {          // Studio 3.0 (spec 8 parts 1 and 2): the kind chip and "<Insurer> <kind> <number> · <date> · R<premium> p.m."
+    return '<div class="qhead"><span class="badge ' + esc(calc.statusClass(q, state())) + '">' + esc(calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q)) + '</span><span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q)) + '</span>' + (right || '') + '</div>';
   }
   function cmpView(q) {
     var m = q.cmp; if (!m) return '';
@@ -149,12 +148,12 @@
   function currentQuote(b) { var qs = calc.quotes(state(), b.id); return qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; }
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
   function svIntro(q) {
-    var pol = calc.servicingPolicy(state(), q), ref = pol ? [pol.insurer || 'Policy', pol.policyNo].filter(Boolean).join(' ') + (pol.product ? ' (' + pol.product + ')' : '') : '';
-    return note(schema.SV_MEANING[q.kind] + (ref ? '   On ' + ref + '.' : '')) + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '');
+    var pol = calc.servicingPolicy(state(), q);
+    return note(pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy') + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '');
   }
   function svChanges(q) {
     var c = calc.servicingChanges(state(), q); if (!c.bright) return '';
-    return '<h3 class="psvh">What changed, need by need</h3>' + (c.sentences.length ? '<ul class="psvchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : note('Nothing changed on any need.'));
+    return '<h3 class="psvh">What changes</h3>' + (c.sentences.length ? '<ul class="psvchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : note('Nothing changed on any need.'));
   }
   function quotesView(b) {
     var qs = calc.shownQuotes(state(), b.id);
@@ -165,9 +164,10 @@
     var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteHead(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath)) + chips);
     out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</span>');
     if (sub === 'cmp') return out + cmpView(q);
-    if (sub === 'cmpr') return out + (sv ? svIntro(q) : '') + compareView(q) + (sv ? svChanges(q) : '');
+    if (sub === 'cmpr') return out + compareView(q) + (sv ? svChanges(q) : '');
     if (sub === 'uw') return out + extra;
-    out += linesTable(q, false, q.disabilityAge || state().header.disabilityAge);
+    var age0 = q.disabilityAge || state().header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age0 ? 'Disability to age ' + age0 : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : '', calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
+    out += (sv ? svIntro(q) : '') + (det.length ? '<p class="pnote qdet">' + esc(det.join(' \u00b7 ')) + '</p>' : '') + linesTable(q, false, age0);          // spec 8 parts 3 to 5
     if (q.counterOf) out += counterPrem(q);
     if (calc.activeLines(q).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; })) out += note('Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.');
     return out;
@@ -222,7 +222,7 @@
   function tickCell(inner, yes) { return '<td class="l tick"><i class="' + (yes ? 'yes' : 'no') + '">' + (yes ? '&#10003;' : '&#10005;') + '</i>' + inner + '</td>'; }
   function policiesView(b) {
     var s = state(), ps0 = calc.policies(s), pt = calc.policyTotals(s), age = s.header.disabilityAge;
-    if (!ps0.length) return head(b) + empty('There are no current policies in place.');
+    if (!ps0.length) return head(b) + empty('No personal risk policies in place.');
     var one = ps.pol != null ? ps0[ps.pol] : null;
     if (one) {
       var it = one.item, ppath = idxOf('policies', 'items', it);
@@ -232,69 +232,74 @@
       var pc = calc.pendingChange(s, e.item), pn = calc.policyNote(s, e, ri), pnote = (pc ? '<small class="pendnote">Pending: ' + esc(pc.text) + '</small>' : '') + (pn ? '<small class="rednote">' + esc(pn.text) + '</small>' + (pn.brokerText ? '<small class="' + (pn.record === 'moves' && !pn.date ? 'rednote' : 'bnote') + '">' + esc(pn.brokerText) + '</small>' : '') : '');
       var it = e.item, tt = calc.totals(it), lines = calc.activeLines(it), has = lines.length, bn = it.benefits || {}, bd = function (k) { return bn[k] ? '<small class="bdesc">' + esc(bn[k]) + '</small>' : ''; };
       var w = (lines.filter(function (l) { return l.waiting && l.waiting !== 'N/A'; })[0] || {}).waiting;
-      return '<tr' + (has ? ' data-act="pol" data-i="' + i + '"' : '') + '>' + tickCell('<b>' + esc((it.insurer || 'Policy') + (it.policyNo ? ' ' + it.policyNo : '')) + '</b><small>' + esc([it.product, it.doc ? 'DOC ' + it.doc : '', it.src && it.src.kind === 'astute' ? 'Astute' + (it.src.date ? ' ' + it.src.date : '') : ''].filter(Boolean).join('  |  ')) + '</small>' + pnote + vp(idxOf('policies', 'items', it)), !!it.wr) +
+      return '<tr' + (has ? ' data-act="pol" data-i="' + i + '"' : '') + '>' + tickCell('<b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small>' + esc([it.product, it.doc ? 'DOC ' + it.doc : '', it.src && it.src.kind === 'astute' ? 'Astute' + (it.src.date ? ' ' + it.src.date : '') : ''].filter(Boolean).join('  |  ')) + '</small>' + pnote + vp(idxOf('policies', 'items', it)), !!it.wr) +
         td((has ? A(tt.life.lump) : A(null)) + bd('life'), '', 'life') + td((has ? A(tt.sev.lump) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(tt.lsd.lump) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(tt.ip.monthly) : A(null)) + bd('ip'), '', 'ip') + td(esc(w || '-')) + td(AC(it), '', 'aci') + td(PC(it.abi), '', 'abi') + td(A(it.premium)) + '</tr>';
     }).join('');
     var tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l">' + label + '</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(A(prem)) + '</tr>'; };
-    if (pt.count.wr) rows += tot('Total: policies where we are the broker', pt.wr, pt.premium.wr, 'prem'); if (pt.count.other) rows += tot('Total: other brokers', pt.other, pt.premium.other, 'prem');
-    rows += tot('Grand total (all policies)', pt.all, pt.premium.all, 'tot');
+    rows += tot('Total', pt.all, pt.premium.all, 'tot');          // Studio 3.0 (spec 3): one Total row
     return head(b, hb(false)) + tools('<span class="phint">Click a policy to see its lines</span>') +
       tbl([18, 13, 11, 13, 13, 7, 12, 5, 8], th('Policy', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector / sickness benefit' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium'), rows, 'pols');
   }
+  /* ---------- Studio 3.0 (spec 15): the slides of Where you are now, the same tables as the Studio ---------- */
+  function srcTxt(vs, date) { var k = vs && vs.kind, d = (vs && vs.date) || date || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k ? 'Statement' : '', y = calc.olderYear(state(), d); return w ? esc(w + (d ? ' ' + d : '')) + (y ? ' <span class="ychip">' + y + '</span>' : '') : '<span class="none">&ndash;</span>'; }
   function groupView(b) {
-    var s = state(), items = calc.groupItems(s), pi = calc.personalInvestments(s), gt = calc.groupTotals(s), prem = 0, age = s.header.disabilityAge, risk = items.filter(function (g) { return g.kind === 'risk'; });
-    var red = risk.length ? '' : '<div class="pnone">' + ['No group life cover', 'No group disability or income protection', 'No group severe illness cover'].map(function (t) { return '<p><i>&#10005;</i>' + t + '</p>'; }).join('') + '</div>';
-    if (!items.length && !pi.count) return head(b) + red;
-    var cell = function (g, p) {
-      var c = g[p]; if (!c || !calc.isNum(c.amount)) return td(c && c.amount === 'Not found' ? '<span class="na">Not found</span>' : '<span class="none">&ndash;</span>', '', p);
-      return td((p === 'ip' ? PM(c.amount) : A(c.amount)) + (c.endAge != null && c.endAge !== '' ? '<small>' + esc(/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : c.endAge) + '</small>' : ''), '', p);
-    };
-    var rows = items.map(function (g) {
-      var p2 = g.kind === 'risk' ? g.monthlyCost : (calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : g.contribTotal); if (calc.isNum(p2)) prem = calc.r2(prem + p2);
-      var label = (schema.GROUP_KINDS[g.kind] || g.kind) + '   ' + (g.provider || '');
-      var fl = calc.funeralLine(s, g), frow = fl ? '<tr class="fun"><td class="l" colspan="9"><small>' + esc(fl.text) + (fl.year ? ' <span class="ychip">' + fl.year + '</span>' : '') + '</small></td></tr>' : '';
-      if (g.kind === 'risk') return '<tr><td class="l"><b>' + esc(label) + '</b>' + (calc.olderYear(s, g.statementDate) ? ' <span class="ychip">' + calc.olderYear(s, g.statementDate) + '</span>' : '') + '<small>' + esc([g.statementDate ? 'Statement ' + g.statementDate : '', g.paidBy ? 'paid by ' + g.paidBy : ''].filter(Boolean).join('  |  ')) + '</small>' + vp(idxOf('group', 'items', g)) + '</td>' + cell(g, 'life') + cell(g, 'sev') + cell(g, 'lsd') + cell(g, 'ip') + td(esc(g.ipWaiting || '-')) + td(PC(g.aci), '', 'aci') + td(PC(g.abi), '', 'abi') + td(A(p2)) + '</tr>' + frow;
-      return '<tr><td class="l"><b>' + esc(label) + '</b><small>' + esc((calc.isNum(g.value) ? 'Fund value ' + calc.fmtR(g.value) + '  |  ' : '') + (calc.isNum(g.employer) || calc.isNum(g.employee) ? 'employer ' + calc.fmtR(g.employer || 0) + ', employee ' + calc.fmtR(g.employee || 0) : 'POI needed')) + '</small>' + vp(idxOf('group', 'items', g)) + '</td>' +
-        td('<span class="none">&ndash;</span>', '', 'life') + td('<span class="none">&ndash;</span>', '', 'sev') + td('<span class="none">&ndash;</span>', '', 'lsd') + td('<span class="none">&ndash;</span>', '', 'ip') + td('<span class="na">N/A</span>') + td(PC(g.aci), '', 'aci') + td('<span class="na">N/A</span>', '', 'abi') + td(A(p2)) + '</tr>';
+    var s = state(), gs = calc.groupItems(s).filter(function (g) { return g.kind === 'risk'; });
+    if (!gs.length) return head(b) + empty('No group benefits in place.');
+    var ROWS = [['life', 'Group life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income disability (p.m.)'], ['funeral', 'Funeral cover']];
+    var rows = ROWS.map(function (r) {
+      var lines = function (f) { return gs.map(function (g) { return '<div class="gl">' + f(g) + '</div>'; }).join(''); };
+      var cell = function (g) { var c = g[r[0]], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(r[0]) >= 0; return c && calc.isNum(c.amount) && c.amount > 0 ? (r[0] === 'ip' ? PM(c.amount) : A(c.amount)) : (zero ? '<span class="na notdoc">Not supplied</span>' : '<span class="none">&ndash;</span>'); };
+      var ends = function (g) { var c = g[r[0]]; return c && c.endAge != null && c.endAge !== '' && c.endAge !== 'Not found' ? esc(/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : c.endAge) : '<span class="none">&ndash;</span>'; };
+      var src = function (g) { var c = g[r[0]]; if (!(c && calc.isNum(c.amount) && c.amount > 0)) return '<span class="none">&ndash;</span>'; return c.from === 'astute' ? srcTxt({ kind: 'astute', date: c.date }) : srcTxt({ kind: 'group', date: g.statementDate }); };
+      return '<tr data-keys="g-' + r[0] + '">' + td('<b>' + esc(r[1]) + '</b>', 'l') + td(lines(function (g) { return esc(calc.tradeName(g.provider) || 'Group scheme'); }), 'l') + td(lines(cell)) + td(lines(ends)) + td(lines(function (g) { return r[0] === 'ip' ? esc(g.ipWaiting || '-') : '<span class="na">N/A</span>'; })) + td(lines(src), 'l') + '</tr>';
     }).join('');
-    prem = calc.r2(prem + pi.monthly);
-    rows += '<tr><td class="l"><b>Personal investments</b><small>The total of the current investments</small></td>' + td(pi.count ? A(pi.gross) : A(null), '', 'life') + td('', '', 'sev') + td('', '', 'lsd') + td('', '', 'ip') + td('<span class="na">N/A</span>') + td('<span class="na">N/A</span>', '', 'aci') + td('<span class="na">N/A</span>', '', 'abi') + td(pi.count ? A(pi.monthly) : A(null)) + '</tr>';
-    rows += '<tr class="tot"><td class="l">Total</td>' + td(A(calc.r2(gt.life + pi.gross)), '', 'life') + td(A(gt.sev), '', 'sev') + td(A(gt.lsd), '', 'lsd') + td(PM(gt.ip), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(A(prem)) + '</tr>';
-    var ageH = ageText(age);
-    return head(b, hb(false)) + red + tbl([25, 11, 10, 11, 12, 8, 6, 6, 11], th('Item', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector / sickness benefit' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Total monthly premium'), rows);
-  }
-  function shortfallView(b) {
-    var sf = calc.shortfall(state());
-    if (!sf.has) return head(b) + empty('There is no FNA quote yet, so the shortfall cannot be worked out.');
-    var rows = PILL_ROW.map(function (r) {
-      var p = r[0], grp = sf.group[p] || 0, pi = p === 'life' ? sf.pi.gross : 0, cur = calc.r2(grp + pi);
-      var sub = (grp ? '<small>Group benefits ' + calc.fmtR(grp) + '</small>' : '') + (pi ? '<small>Personal investments ' + calc.fmtR(pi) + '</small>' : '');
-      return '<tr data-pil="' + p + '">' + td('<b>' + (p === 'ip' ? 'Income protector (R p.m.)' : r[1]) + '</b>', 'l') + td(A(sf.fna[p])) + td((cur ? A(cur) : '<span class="none">none</span>') + sub) + td(A(sf.short[p]), 'sf') + '</tr>';
-    }).join('');
-    return head(b, hb(false)) + tbl([28, 24, 24, 24], th('', '', 'l') + th('Need') + th('Current cover') + th('Shortfall'), rows) +
-      note('The need is what the FNA says you need if you have nothing in place. Your current cover is what you already have through your group benefits and your personal investments (your retirement annuities and other investments count towards the life cover). The shortfall is the gap.');
+    return head(b) + tbl([22, 18, 16, 14, 12, 18], th('Benefit', '', 'l') + th('Provider', '', 'l') + th('Amount') + th('Ends at') + th('Waiting period') + th('Source and date', '', 'l'), rows);
   }
   function investmentsView(b) {
-    var items = calc.investments(state()), pi = calc.personalInvestments(state());
-    if (!items.length) return head(b) + empty('There are no current investments in place.');
+    var items = calc.discretionary(state()), pi = calc.personalInvestments(state());
+    if (!items.length) return head(b) + empty('No personal investments in place.');
     var rows = items.map(function (i) {
-      var vs = i.valueSource || {}, src = vs.kind ? (vs.kind === 'astute' ? 'Astute report' : 'Investment schedule') + (vs.date ? '<small>' + esc(vs.date) + '</small>' : '') : '-';
-      return '<tr>' + tickCell('<b>' + esc(i.provider || 'Investment') + '</b><small>' + esc([i.product, i.policyNo ? 'Policy ' + i.policyNo : ''].filter(Boolean).join(' · ')) + '</small>' + vp(idxOf('investments', 'items', i)), !!i.wr) + td(esc(i.startDate || '-'), 'c') + td(esc(i.valueDate || '-') + (vs.kind ? '<small>' + src.replace(/<small>.*<\/small>/, '') + '</small>' : ''), 'c') + td(A(i.gross)) + td(A(i.penalty)) + td(calc.isNum(i.gross) ? A(calc.r2(i.gross - (calc.isNum(i.penalty) ? i.penalty : 0))) : A(null)) + td(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '<small>' + esc(i.returnBasis) + '</small>' : '') : '-') + td(PC(i.aci)) + td(A(i.monthly)) + '</tr>';
+      return '<tr>' + tickCell('<b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small>' + esc(i.product || '') + '</small>' + vp(idxOf('investments', 'items', i)), !!i.wr) + td(esc(i.policyNo || '-'), 'c') + td(esc(i.startDate || '-'), 'c') + td(A(i.gross)) + td(srcTxt(i.valueSource, i.valueDate), 'l') + td(calc.isNum(i.monthly) ? PM(i.monthly) : A(null)) + td(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '<small>' + esc(i.returnBasis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
+    }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td>' + td(A(pi.gross)) + '<td></td>' + td(PM(pi.monthly)) + '<td></td></tr>';
+    return head(b) + tbl([22, 12, 11, 13, 16, 13, 13], th('Investment', '', 'l') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Contribution p.m.') + th('Rate of return'), rows);
+  }
+  function retireView() {
+    var s = state(), fs = calc.retirementFunds(s), tt = calc.fundTotals(s), b = { id: 'retire', title: 'Retirement funds' }, poi = '<span class="na notdoc">R p.m. - POI needed</span>';
+    if (!fs.length) return head(b) + empty('No retirement funds in place.');
+    var rows = fs.map(function (f) {
+      var ee = calc.isNum(f.employee) ? PM(f.employee) : (f.employerFund ? poi : A(null)), er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? PM(f.employer) : poi);
+      return '<tr>' + td('<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small>' + esc(f.product || '') + (f.employerFund ? ' · Through employer' : '') + '</small>', 'l') + td(esc(f.type), 'c') + td(esc(f.policyNo || '-'), 'c') + td(esc(f.startDate || '-'), 'c') + td(A(f.value)) + td(srcTxt(f.source, f.date), 'l') + td(ee + (f.words ? '<small>' + esc(f.words) + '</small>' : '')) + td(er) + td(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '<small>' + esc(f.basis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
+    }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td>' + td(A(tt.value)) + '<td></td>' + td(PM(tt.employee) + (tt.poiNeeded ? '<small>POI needed</small>' : '')) + td(PM(tt.employer) + (tt.poiNeeded ? '<small>POI needed</small>' : '')) + '<td></td></tr>';
+    return head(b) + tbl([17, 8, 10, 10, 11, 14, 11, 10, 9], th('Fund', '', 'l') + th('Type') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Employee contribution p.m.') + th('Employer contribution p.m.') + th('Rate of return'), rows);
+  }
+  /* Needs & shortfall (spec 7.6): the FNA the shortfall is worked from (the last one, with its sentence, when no FNA was done this review) and the shortfall. */
+  function needsView() {
+    var s = state(), fs = calc.fnaShown(s), sf = calc.shortfall(s), b = { id: 'shortfall', title: 'Needs & shortfall' }, yr = schema.reviewYear(s);
+    if (!fs) return head(b) + empty('No FNA on file.');
+    var q = fs.quote, d = schema.parseDMY(q.date), sub = ps.sub === 'sf' ? 'sf' : 'fna';
+    var line = fs.last ? 'Your last needs analysis is from ' + (d ? d.y : 'an earlier year') + (q.date ? ' (' + q.date + ')' : '') + '; none was done in ' + yr + '.' : 'Your needs analysis of ' + (d ? d.y : yr) + (q.date ? ' (' + q.date + ')' : '') + '.';
+    var out = head(b, sub === 'fna' ? hb(true) : hb(false)) + '<div class="qhead"><span class="qinfo">' + esc(line) + '</span>' + vp(idxOf(schema.blockOfQuote[q.kind], 'quotes', q)) + '</div>' +
+      tools('<span class="psubs"><button type="button" class="psub' + (sub === 'fna' ? ' on' : '') + '" data-act="nsub" data-s="fna">The needs analysis</button><button type="button" class="psub' + (sub === 'sf' ? ' on' : '') + '" data-act="nsub" data-s="sf">The shortfall</button></span>');
+    if (sub === 'fna') return out + linesTable(q, false, q.disabilityAge || s.header.disabilityAge);
+    var rows = PILL_ROW.map(function (r) {
+      var p = r[0], life = p === 'life', v = function (n) { return p === 'ip' ? PM(n) : A(n); };
+      return '<tr data-pil="' + p + '">' + td('<b>' + (p === 'ip' ? 'Income protector (R p.m.)' : r[1]) + '</b>', 'l') + td(v(sf.fna[p])) + td(sf.group[p] ? v(sf.group[p]) : '<span class="none">&ndash;</span>') + td(life && sf.pi.gross ? A(sf.pi.gross) : '<span class="none">&ndash;</span>') + td(life && sf.rf.value ? A(sf.rf.value) : '<span class="none">&ndash;</span>') + td(v(sf.cover[p])) + td(v(sf.short[p]), 'sf') + '</tr>';
     }).join('');
-    rows += '<tr class="tot"><td class="l">Total investments</td><td></td><td></td>' + td(A(pi.gross)) + td(A(pi.penalty)) + td(A(pi.net)) + '<td></td><td></td>' + td(A(pi.monthly)) + '</tr>';
-    return head(b) + tbl([21, 9, 13, 12, 10, 12, 10, 5, 8], th('Investment', '', 'l') + th('Start date') + th('Values at') + th('Gross fund value') + th('Penalties') + th('Net fund value') + th('Rate of return') + th('ACI') + th('Premium'), rows);
+    return out + tbl([20, 13, 13, 13, 14, 13, 14], th('', '', 'l') + th('Need') + th('Group benefits') + th('Investments') + th('Retirement funds') + th('Current cover') + th('Shortfall'), rows) +
+      note('Worked out from the ' + (d ? d.y + ' ' : '') + 'needs analysis' + (q.date ? ' (' + q.date + ')' : '') + '. Your investments and retirement funds count towards the life cover shortfall; your group benefits count towards their own cover. Your personal risk policies are not counted.');
   }
   function proposedView(b) {
-    var items = calc.active(state().blocks.proposed.items);
-    if (!items.length) return head(b) + empty('No proposed investments.');
-    return head(b) + tbl([17, 20, 14, 11, 11, 7, 13, 7], th('Investment type', '', 'l') + th('Provider & quote', '', 'l') + th('Contribution', '', 'l') + th('Lump sum') + th('Monthly premium') + th('Boost') + th('Net amount invested') + th('ACI'),
-      items.map(function (i) { return '<tr>' + td('<b>' + esc(i.type) + '</b>' + vp(idxOf('proposed', 'items', i)), 'l') + td(esc([i.provider, i.quote ? 'Quote ' + i.quote : ''].filter(Boolean).join('   ')), 'l') + td(esc(schema.contributionLabel[i.contribution] || ''), 'l') + td(A(i.lump)) + td(A(i.monthly)) + td(PC(i.boostPct)) + td(A(i.netInvested)) + td(PC(i.aci)) + '</tr>'; }).join(''));
+    var items = calc.shownProposed(state());
+    if (!items.length) return head(b) + empty('No investment quotes this review.');
+    return head(b) + tbl([20, 18, 14, 12, 12, 13, 11], th('Type', '', 'l') + th('Provider', '', 'l') + th('Quote number', '', 'l') + th('Lump sum') + th('Monthly') + th('Net invested') + th('ACI'),
+      items.map(function (i) { return '<tr>' + td('<b>' + esc(i.type) + '</b>' + vp(idxOf('proposed', 'items', i)), 'l') + td(esc(calc.tradeName(i.provider) || '-'), 'l') + td(esc(i.quote || '-'), 'l') + td(A(i.lump)) + td(calc.isNum(i.monthly) ? PM(i.monthly) : A(null)) + td(A(i.netInvested)) + td(PC(i.aci)) + '</tr>'; }).join(''));
   }
   function goalsView(b) {
     var items = calc.active(state().blocks.goals.items);
-    if (!items.length) return head(b) + empty('No goal analysis reports.');
-    return head(b) + tbl([27, 9, 21, 12, 12, 6, 13], th('Report', '', 'l') + th('Requested') + th('Note', '', 'l') + th('Current value (R p.m. gross)') + th('Future value (R p.m. gross)') + th('ACI') + th('Premium'),
-      items.map(function (i) { return '<tr>' + td('<b>' + esc(i.kind === 'rgar' ? 'Retirement Goal Analysis Report (RGAR)' : 'Education Goal Analysis Report (EGAR)') + '</b>' + vp(idxOf('goals', 'items', i)), 'l') + td(i.requested ? 'Yes' : 'No', 'c') + td(esc(i.note || ''), 'l') + td(A(i.currentValuePm)) + td(A(i.futureValuePm)) + td(PC(i.aci)) + td(A(i.premium)) + '</tr>'; }).join(''));
+    return head(b) + '<div class="ocards">' + items.map(function (g, n) {
+      var name = g.kind === 'rgar' ? 'Retirement Goal Analysis Report (RGAR)' : 'Education Goal Analysis Report (EGAR)', figs = [calc.isNum(g.currentValuePm) ? 'Current value ' + calc.fmtR(g.currentValuePm) + ' p.m.' : '', calc.isNum(g.futureValuePm) ? 'Future value ' + calc.fmtR(g.futureValuePm) + ' p.m.' : '', calc.isNum(g.premium) ? 'Premium ' + calc.fmtR(g.premium) + ' p.m.' : ''].filter(Boolean);
+      return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico('goals') + '</span><b>' + esc(name) + '</b></div>' + vp(idxOf('goals', 'items', g)) + '<p class="osay">' + esc(g.requested ? (figs.length ? figs.join(' · ') : 'Requested this review.') : 'Client did not request one at this time.') + '</p></div>';
+    }).join('') + '</div>';
   }
   var OTHER_ICON = { medical: 'medical', gap: 'medical', will: 'will', legacy: 'policies', shortterm: 'home' }, OTHER_SAY = { medical: 'medical', will: 'will', shortterm: 'shortterm' };
   function otherView(b) {
@@ -316,17 +321,6 @@
       '<section class="ipyours"><h3>' + esc(w.yours) + '</h3><ul>' + ls.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul></section><p class="pnote ipfoot">' + esc(w.footer) + '</p>';
   }
   /* Round 2.9 (rulebook sections 5, 9, 10): the last needs analysis (the Background FNA, its quote as it is), the retirement funds, and the business. */
-  function lastFnaView() { return quotesView(Object.assign({}, schema.blocksById.fna, { title: 'Your last needs analysis' })); }
-  function retireView() {
-    var s = state(), fs = calc.groupItems(s).filter(function (g) { return g.kind === 'pension' || g.kind === 'provident'; }), b = { id: 'retire', title: 'Retirement funds' }, tv = 0, tc = 0;
-    if (!fs.length) return head(b) + empty('There are no pension or provident funds in place.');
-    var rows = fs.map(function (g) {
-      var d = g.statementDate || (g.src && g.src.kind === 'astute' ? g.src.date : ''), yr = calc.olderYear(s, d), con = calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : null;
-      if (calc.isNum(g.value)) tv = calc.r2(tv + g.value); if (calc.isNum(con)) tc = calc.r2(tc + con);
-      return '<tr>' + td('<b>' + esc(schema.GROUP_KINDS[g.kind] || g.kind) + '</b><small>' + esc(g.provider || '') + '</small>', 'l') + td(esc(g.startDate || '-'), 'c') + td(A(g.value)) + td(esc(d || '-') + (yr ? ' <span class="ychip">' + yr + '</span>' : ''), 'c') + td(calc.isNum(con) ? A(con) : '<span class="na">POI needed</span>') + td(calc.isNum(g.returnRate) ? PC(g.returnRate) + (g.returnBasis ? '<small>' + esc(g.returnBasis) + '</small>' : '') : '-') + '</tr>';
-    }).join('') + '<tr class="tot"><td class="l">Total</td><td></td>' + td(A(tv)) + '<td></td>' + td(A(tc)) + '<td></td></tr>';
-    return head(b) + tbl([28, 12, 14, 16, 15, 15], th('Fund', '', 'l') + th('Start date') + th('Value') + th('Date') + th('Contributions (p.m.)') + th('Rate of return'), rows);
-  }
   function businessView() {
     var bz = calc.business(state()), b = { id: 'business', title: bz.name || 'Your business' }, pct = function (x) { return x ? (/%/.test(x) ? x : x + '%') : '-'; };
     var facts = [['Type of ownership', bz.structure], ['What it does', bz.does], ['Your shareholding', bz.share ? pct(bz.share) : ''], ['Business loans / surety signed', bz.loans]].filter(function (x) { return x[1]; });
@@ -336,8 +330,8 @@
     if (bz.quotes.length) h += tbl([75, 25], th('This review\'s business quotes', '', 'l') + th('Amount'), bz.quotes.map(function (q) { return '<tr>' + td('<b>' + esc(q.type) + '</b>' + (q.keyman ? '<small>' + esc(q.keyman) + '</small>' : '') + (q.lender ? '<small>' + esc(q.lender) + '</small>' : ''), 'l') + td(A(q.amount)) + '</tr>'; }).join(''));
     return h;
   }
-  var VIEWS = { lastfna: lastFnaView, retire: retireView, business: businessView, instalment: instalmentView, policies: policiesView, fna: quotesView, group: groupView, shortfall: shortfallView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
-    svFna: quotesView, svShortfall: quotesView, svReduced: quotesView, svIncrease: quotesView, svReduction: quotesView };
+  var VIEWS = { needs: needsView, retire: retireView, business: businessView, instalment: instalmentView, policies: policiesView, fna: quotesView, group: groupView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
+    svFna: quotesView, svShortfall: quotesView, svReduced: quotesView, svIncrease: quotesView, svReduction: quotesView, svChange: quotesView };
 
   /* ---------- the Overview page: the client's name in a blue band, and one card for each area with ONE factual sentence (the wording table in js/ov-pres.js); no figures ---------- */
   function mapView() {
@@ -359,15 +353,16 @@
     var sl = slide(), b = tabBlock(), st = state();
     root.classList.toggle('onmap', ps.tab === 'map');
     sl.className = 'pslide' + (ps.tab === 'map' ? ' pmap' : ''); sl.innerHTML = '<div class="pin">' + (ps.tab === 'map' ? mapView() : VIEWS[ps.tab](b)) + '</div>';
+    /* Studio 3.0 (spec 15): the tabs in the menu's order, real buttons, under their headings; a tab with nothing to show is left off, never greyed. */
     var tabBtn = function (t) {
-      var on = P.tabOn(st, t.id), cur = P.TAB_OF[ps.tab] === t.id || (t.id === 'map' && ps.tab === 'map');
-      if (!on && t.opt) return '';          // round 2.9: a tab only some clients have (Your last needs analysis, Retirement funds, Business) is left off, not greyed
-      return '<button type="button" class="ptab' + (cur ? ' on' : '') + (on ? '' : ' off') + '"' + (on ? ' data-act="tab" data-tab="' + t.id + '"' : ' disabled title="Nothing to show here for this client."') + '>' + esc(t.l) + '</button>';
+      if (!P.tabOn(st, t.id)) return '';
+      var cur = P.TAB_OF[ps.tab] === t.id || (t.id === 'map' && ps.tab === 'map') || (t.id === 'needs' && ps.tab === 'needs') || (t.id === 'retirement' && ps.tab === 'retire');
+      return '<button type="button" class="ptab' + (cur ? ' on' : '') + '" data-act="tab" data-tab="' + t.id + '">' + esc(P.tabLabel(st, t)) + '</button>';
     };
-    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group && !t.tail && !t.after; }).map(tabBtn).join('') + schema.GROUPS.map(function (g) {          // round 2.0: the tabs under the four headings; a heading none of whose tabs has anything is not shown
-      var ts = P.TABS.filter(function (t) { return t.group === g.id; }); if (!ts.some(function (t) { return P.tabOn(st, t.id); })) return '';
-      return '<span class="ptg" data-group="' + g.id + '"><small class="ptgh">' + esc(g.pdf) + '</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>';
-    }).join('') + (function () { var ts = P.TABS.filter(function (t) { return t.tail && P.tabOn(st, t.id); }); return ts.length ? '<span class="ptg" data-group="extra"><small class="ptgh">Good to know</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>' : ''; })() + [['biz', 'Business'], ['also', 'Also in place']].map(function (g) { var ts = P.TABS.filter(function (t) { return t.after === g[0] && P.tabOn(st, t.id); }); return ts.length ? '<span class="ptg" data-group="' + g[0] + '"><small class="ptgh">' + g[1] + '</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>' : ''; }).join('');          // round 2.9: Business, then Also in place, last          // the Instalment Protector tab is there only when the overview holds one, under a small heading of its own so it is not taken for part of the quote group beside it
+    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group; }).map(tabBtn).join('') + P.TAB_GROUPS.map(function (g) {
+      var ts = P.TABS.filter(function (t) { return t.group === g.id && P.tabOn(st, t.id); }); if (!ts.length) return '';
+      return '<span class="ptg" data-group="' + g.id + '">' + (g.title ? '<small class="ptgh">' + esc(g.title) + '</small>' : '<small class="ptgh">&nbsp;</small>') + '<span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>';
+    }).join('');
     $('#pWho').innerHTML = '<b>' + esc(schema.clientFull(st) || 'New client') + '</b><small>Client Overview \u00b7 Presentation \u00b7 ' + esc(st.header.overviewDate || schema.todayDMY()) + '</small>';
     syncButtons(); paintHL(); paintPanel(); paintState(); if (OV.view) OV.view.paint(); fit();
   }
@@ -467,10 +462,10 @@
 
   /* ---------- moving ---------- */
   /* Round 2.9: the Studio block a slide shows (Your last needs analysis is the FNA block, shown as it is). */
-  function tabBlock() { return ps.tab === 'lastfna' ? schema.blocksById.fna : schema.blocksById[ps.tab]; }
+  function tabBlock() { return schema.blocksById[ps.tab] || { id: ps.tab, title: ps.tab }; }
   function go(tab, qi, pol) {
-    if (tab === 'fna' && !P.blockOn(state(), 'fna') && P.blockOn(state(), 'lastfna')) tab = 'lastfna';          // round 2.9: a Background FNA opens as Your last needs analysis
-    if (!schema.blocksById[tab] && tab !== 'map' && !VIEWS[tab]) return;          // round 2.9: the slides that are not Studio blocks (instalment, lastfna, retire, business)
+    if ((tab === 'fna' || tab === 'lastfna' || tab === 'shortfall') && !P.blockOn(state(), 'fna')) tab = 'needs';          // Studio 3.0: the last FNA and the shortfall are on Needs & shortfall
+    if (!schema.blocksById[tab] && tab !== 'map' && !VIEWS[tab]) return;
     if (tab !== 'map' && !P.blockOn(state(), tab)) return;                                         // a page with nothing to show cannot be opened (its tab is greyed)
     if (tab === ps.tab && qi === undefined && pol === undefined) return;
     var same = tab === ps.tab;
@@ -523,6 +518,7 @@
       else if (act === 'keys') setKeys(!ps.keys);
       else if (act === 'q') { ps.qi = +el.getAttribute('data-i'); ps.sub = 'quote'; ps.pil = null; ps.rows = []; render(); }
       else if (act === 'sub') setSub(el.getAttribute('data-s'));
+      else if (act === 'nsub') { ps.sub = el.getAttribute('data-s'); ps.pil = null; ps.rows = []; render(); }
       else if (act === 'exw') { var xk = el.getAttribute('data-k'); ps.exShut[xk] = !ps.exShut[xk]; render(); }
       else if (act === 'pil') setPil(el.getAttribute('data-p'), true);
       else if (act === 'pol') go('policies', undefined, +el.getAttribute('data-i'));
