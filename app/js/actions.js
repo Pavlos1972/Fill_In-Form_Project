@@ -32,21 +32,33 @@
     return PRODUCT_OF[key] || 'policy';
   }
   /* 5.9: the seven groups of the action points, in Paul's order of progression. The box shows a heading for each group that has points ("1. Paperwork"); the number is the group's own, so a missing group leaves a gap. */
-  var GROUPS = ['', 'Paperwork', 'Personal risk', 'Business assurance', 'Retirement', 'Investments and education', 'Medical aid, will and short-term', 'Next meeting'];
-  /* Which group a point belongs to, from where it comes (Claude's "from") and its words. Claude gives the group itself; this is the plain version and the check when Claude gives none. */
+  /* 5.9 (Paul, 13:11): the headings follow the Client priorities page, in its order, between Paperwork (first) and Next meeting (last). Fixed words and numbers: the Fact Find Summary, the Transcript and the AdviceTech
+     note copy this structure heading for heading. GROUP_AREAS: the priority areas of each heading. */
+  var GROUPS = ['', 'Paperwork', 'Personal risk', 'Business assurance', 'Retirement', 'Investments', 'Education', 'Medical aid and gap', 'Will', 'Short-term', 'Next meeting'];
+  var GROUP_AREAS = { 2: ['life'], 3: ['biz'], 4: ['ra', 'rgar'], 5: ['inv'], 6: ['egar'], 7: ['med'], 8: ['will'], 9: ['st'] };
+  var LAST = GROUPS.length - 1;
+  /* A follow-up on an area names the area by its title on the page ("Follow up with the client on Retirement Planning ..."). */
+  var AREA_TITLE_GROUP = [[/\bpersonal risk covers?\b/, 2], [/\bbusiness assurance\b/, 3], [/\bretirement planning\b|\brgar\b/, 4], [/\binvestment planning\b/, 5], [/\begar\b/, 6], [/\bmedical aid\b/, 7], [/\bon will\b|\bwill:/, 8], [/\bshort term\b/, 9]];
   var BIZ_WORDS = /\b(?:buy (?:&|and) sell|contingent liability|key ?man|key person|business assurance)\b/;
-  function groupOf(text, from) {
+  /* Which heading a point belongs to: { g, sure }. sure is false when nothing in the words says it (then Claude's own group is taken, else Paperwork). */
+  function placeOf(text, from) {
     var t = String(text == null ? '' : text).toLowerCase(), f = String(from == null ? '' : from).toLowerCase();
-    if (f === 'appointment' || /^(?:set ?up|book|schedule|arrange|diarise|diarize|confirm)\b[^.]{0,80}\b(?:appointment|meeting)\b/.test(t)) return 7;      // the booking itself ("... Raise it again at the follow-up appointment" is not)
-    if (BIZ_WORDS.test(t) && /\bquotes?\b|\bbusiness assurance\b(?![^.]*\bschedule)/.test(t)) return 3;
-    if (f === 'loa' || f === 'schedules' || f === 'business_policies' || /\bloa\b|letter of authority|\bschedules?\b/.test(t)) return 1;
-    if (f === 'credit_life' || f === 'spend' || /credit life|\bfna\b|shortfall|reduced|brightrock|life quote|life cover|personal risk|disability|dread|income protect|prefers to spend/.test(t)) return 2;
-    if (/retirement annuit|\brgar\b|retirement goal|retirement planning|pension|provident|preservation/.test(t)) return 4;
-    if (/invest|\begar\b|education|tax-free|endowment|unit trust|living annuity|offshore/.test(t)) return 5;
-    if (f === 'referrals' || /valerie|capital legacy|cameron|medical aid|gap cover|\b(?:the|a|an up to date) will\b|\bwill (?:and|&) estate|short-term|short term/.test(t)) return 6;
-    if (BIZ_WORDS.test(t)) return 3;
-    return 1;
+    var hit = function (g) { return { g: g, sure: true }; };
+    if (f === 'appointment' || /^(?:set ?up|book|schedule|arrange|diarise|diarize|confirm)\b[^.]{0,80}\b(?:appointment|meeting)\b/.test(t)) return hit(LAST);      // the booking itself ("... Raise it again at the follow-up appointment" is not)
+    if (/^follow up with\b[^.]*\bon\b/.test(t)) { for (var i = 0; i < AREA_TITLE_GROUP.length; i++) if (AREA_TITLE_GROUP[i][0].test(t)) return hit(AREA_TITLE_GROUP[i][1]); }
+    if (BIZ_WORDS.test(t) && /\bquotes?\b|\bbusiness assurance\b(?![^.]*\bschedule)/.test(t)) return hit(3);
+    if (f === 'loa' || f === 'schedules' || f === 'business_policies' || /\bloa\b|letter of authority|\bschedules?\b/.test(t)) return hit(1);
+    if (f === 'credit_life' || f === 'spend' || /credit life|\bfna\b|shortfall|reduced|like-for-like|brightrock|life quote|life cover|personal risk|disability|dread|income protect|prefers to spend/.test(t)) return hit(2);
+    if (/retirement annuit|\brgar\b|retirement goal|retirement planning|pension|provident|preservation/.test(t)) return hit(4);
+    if (/\begar\b|education/.test(t)) return hit(6);
+    if (/invest|tax-free|endowment|unit trust|living annuity|offshore/.test(t)) return hit(5);
+    if (/valerie|medical aid|gap cover/.test(t)) return hit(7);
+    if (/capital legacy|\b(?:the|a|an up to date) will\b|\bwill (?:and|&) estate/.test(t)) return hit(8);
+    if (/cameron|short-term|short term/.test(t)) return hit(9);
+    if (BIZ_WORDS.test(t)) return hit(3);
+    return { g: 1, sure: false };
   }
+  function groupOf(text, from) { return placeOf(text, from).g; }
 
   function clean(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] != null && String(o[k]).trim() !== '') r[k] = o[k]; }); return r; }
   function amt(v) { return String(v == null ? '' : v).replace(/\.00$/, '').trim(); }
@@ -414,21 +426,40 @@
   /* 5.9: waiting is not a task: "await client response" (or reply) is taken off the end of any point, whoever wrote it. */
   function noAwait(l) {
     var t = String(l == null ? '' : l);
-    if (/^\s*(?:await(?:ing)?|wait(?:ing)? for)\b/i.test(t)) return /\bclient(?:'s)?\s+(?:response|reply|answer)\b/i.test(t) ? '' : t.trim();       // a point that is only waiting for the client is not a task
+    if (/^\s*(?:await(?:ing)?|wait(?:ing)? for|pending|on hold)\b/i.test(t)) return '';       // a point that is only a status is not a task
+    t = t.replace(/\s*[(\[](?:pending|awaiting [^)\]]*|waiting [^)\]]*|on hold|in progress|to be confirmed)[)\]]/gi, '').replace(/\s*(?:[,;:\u2013\-]\s*)(?:pending|in progress|on hold|outstanding)\s*[.!]?\s*$/i, '');
     t = t.replace(/\s*(?:[,;:\u2013\-]\s*)?(?:(?:and|then)\s+)?(?:await(?:ing)?|wait(?:ing)? for)\s+(?:the\s+)?client(?:'s)?\s+(?:response|reply|answer)\s*[.!]?\s*$/i, '').replace(/[,;:\s]+$/, '').trim();
     return t ? (/[.?!)]$/.test(t) ? t : t + '.') : '';
   }
   /* The points as the box holds them: with a state, the opening line to the assistant first, then the points in Paul's seven groups (5.9), each group under its heading ("1. Paperwork"), in the order the points came within a group.
      groups (optional): the group of each line as Claude gave it; a line without one is placed by its words (groupOf). */
+  /* 5.9 (Paul, 13:11): the box is built by the page. One heading for every priority area the Fact Find covered (its decision is answered, or a point belongs to it), in the page's order, between Paperwork and Next meeting;
+     an area the client declined has ONE line, "Not a priority"; an area not covered has no heading. Claude writes only the lines: a line whose words clearly belong under another heading is moved there (the words win over the
+     group Claude gave), a status phrase is taken off (a line that is only a status is dropped), and the same line is never twice. groups (optional): the group Claude gave each line. */
+  var NOT_PRIORITY_LINE = 'Not a priority.';
+  function areaState(state) {
+    var ctx = store.ctxFor(state), out = {};
+    Object.keys(GROUP_AREAS).forEach(function (g) {
+      var ps = GROUP_AREAS[g].map(function (id) { return schema.panelsById[id]; }).filter(function (P) { return P && P.dec && calc.showIf(P.cond, ctx); });
+      var ans = ps.map(function (P) { return String(state.f[P.dec] && state.f[P.dec].v || '').trim(); }).filter(Boolean);
+      out[g] = { covered: ans.length > 0, declined: ans.length > 0 && ans.every(function (v) { return v === schema.NOT_PRIORITY; }) };
+    });
+    return out;
+  }
   function text(lines, state, groups) {
-    var items = lines.map(function (l, i) { var g = groups && +groups[i]; return { t: noAwait(l), g: g >= 1 && g <= 7 ? g : groupOf(l) }; }).filter(function (x) { return x.t; });
+    var items = lines.map(function (l, i) {
+      var t = noAwait(l), pl = placeOf(t), cg = groups && +groups[i];
+      return { t: t, g: pl.sure || !(cg >= 1 && cg <= LAST) ? pl.g : cg };
+    }).filter(function (x) { return x.t; });
     if (!state) return items.map(function (x) { return '- ' + x.t; }).join('\n');
-    var keep = checkPoints(state, items.map(function (x) { return x.t; })), seen = {}, out = [header(state)];
+    var keep = checkPoints(state, items.map(function (x) { return x.t; })), seen = {}, out = [header(state)], areas = areaState(state);
     items = items.filter(function (x) { var k = x.t.toLowerCase().replace(/[^a-z0-9]+/g, ''); if (keep.indexOf(x.t) < 0 || seen[k]) return false; seen[k] = 1; return true; });
-    for (var g = 1; g <= 7; g++) {
-      var pts = items.filter(function (x) { return x.g === g; });
-      if (!pts.length) continue;
+    for (var g = 1; g <= LAST; g++) {
+      var pts = items.filter(function (x) { return x.g === g; }), a = areas[g];
+      if (a && a.declined) { out.push(g + '. ' + GROUPS[g]); out.push('- ' + NOT_PRIORITY_LINE); continue; }      // ONE line: the client said it is not a priority (a point the page placed there is left out)
+      if (!pts.length && !(a && a.covered)) continue;
       out.push(g + '. ' + GROUPS[g]);
+      if (!pts.length) { out.push('- Nothing asked for yet.'); continue; }
       pts.forEach(function (x) { out.push('- ' + x.t); });
     }
     return out.join('\n');
@@ -440,5 +471,5 @@
     });
   }
 
-  return { GROUPS: GROUPS, groupOf: groupOf, noAwait: noAwait, appointmentPoint: appointmentPoint, checkPoints: checkPoints, OPPORTUNITY: OPPORTUNITY, facts: facts, noteIds: noteIds, key: key, local: local, focusFacts: focusFacts, focusLocal: focusLocal, focusText: focusText, text: text, header: header, clientRef: clientRef, ASSISTANT: ASSISTANT, brightRockAsked: brightRockAsked };
+  return { GROUPS: GROUPS, GROUP_AREAS: GROUP_AREAS, NOT_PRIORITY_LINE: NOT_PRIORITY_LINE, areaState: areaState, placeOf: placeOf, groupOf: groupOf, noAwait: noAwait, appointmentPoint: appointmentPoint, checkPoints: checkPoints, OPPORTUNITY: OPPORTUNITY, facts: facts, noteIds: noteIds, key: key, local: local, focusFacts: focusFacts, focusLocal: focusLocal, focusText: focusText, text: text, header: header, clientRef: clientRef, ASSISTANT: ASSISTANT, brightRockAsked: brightRockAsked };
 });

@@ -1,7 +1,7 @@
 /* Release 5.9 (1 December 2026, Paul: "build", after one table for three changes relayed by the Fix Skills chat):
    - the purpose of the next appointment goes into the follow-up action point (option A: no new box). The page keeps what was said ("... to go through the quotes") as state.apptPurpose;
-   - the action points come in Paul's seven groups, each under its heading (1 Paperwork, 2 Personal risk, 3 Business assurance, 4 Retirement, 5 Investments and education, 6 Medical aid, will and short-term,
-     7 Next meeting); one schedule request per insurer naming each product (the business assurance policies included); no "await client response" in a to-do; no duplicate quote lines (an education
+   - the action points come under headings the page builds in fixed words and order (Paul, 13:11: the Client priorities page between Paperwork and Next meeting: 1 Paperwork, 2 Personal risk, 3 Business assurance,
+     4 Retirement, 5 Investments, 6 Education, 7 Medical aid and gap, 8 Will, 9 Short-term, 10 Next meeting); a heading for every area covered, "Not a priority" under a declined one; one schedule request per insurer naming each product (the business assurance policies included); no "await client response" in a to-do; no duplicate quote lines (an education
      quote names the child);
    - Business Assurance is priority 2 on Client priorities and quotes needed, with a client decision and a comments box of its own (new ids pr_biz and pr_biz_cm); the areas after it are one number on.
    Faults A and B of the 5.8 test are parked (Paul) and not in this release. */
@@ -75,31 +75,36 @@ test('one schedule request per insurer, naming every product, the business assur
   assert.ok(!pts.some(l => /await client response/i.test(l)));
 });
 
-test('the points come in the seven groups, each under its heading, in Paul\'s order, with the group numbers kept', () => {
+test('the points come under the fixed headings, each under its heading, in Paul\'s order, with the group numbers kept', () => {
   const s = johan(), box = A.text(A.local(s), s).split('\n');
   assert.strictEqual(box[0], 'Sitamah, please action these for the client Johan Pretorius:');
-  const heads = box.filter(l => /^\d\. /.test(l));
-  assert.deepStrictEqual(heads, ['1. Paperwork', '2. Personal risk', '3. Business assurance', '4. Retirement', '5. Investments and education', '7. Next meeting']);
+  const heads = box.filter(l => /^\d{1,2}\. /.test(l));
+  assert.deepStrictEqual(heads, ['1. Paperwork', '2. Personal risk', '3. Business assurance', '4. Retirement', '6. Education', '10. Next meeting']);
   const under = h => { const i = box.indexOf(h), out = []; for (let j = i + 1; j < box.length && /^- /.test(box[j]); j++) out.push(box[j]); return out; };
   assert.ok(under('1. Paperwork').some(l => /LOA/.test(l)) && under('1. Paperwork').some(l => /Old Mutual policy schedules/.test(l)));
   assert.ok(under('2. Personal risk').every(l => /FNA/.test(l)));
   assert.deepStrictEqual(under('3. Business assurance'), ['- Once the existing business assurance schedules are in, request a Buy & sell quote (still needed: the insurer, the agreed cover value and the basis of the value)']);       // a point ending in a bracket takes no full stop (as before)
   assert.ok(under('4. Retirement').some(l => /RGAR/.test(l)));
-  assert.deepStrictEqual(under('5. Investments and education'), ['- Request an investment quote (tax-free savings) for Mia\'s education.', '- Request an investment quote (tax-free savings) for Luke\'s education.']);
-  assert.deepStrictEqual(under('7. Next meeting'), ['- Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00.']);
+  assert.deepStrictEqual(under('6. Education'), ['- Request an investment quote (tax-free savings) for Mia\'s education.', '- Request an investment quote (tax-free savings) for Luke\'s education.']);
+  assert.deepStrictEqual(under('10. Next meeting'), ['- Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00.']);
   heads.forEach(h => assert.ok(util.headingKind('pa', h), h + ' is bold on the screen and in the PDF'));
-  assert.ok(!util.headingKind('pa', '- 1. Paperwork') && !util.headingKind('pa', '8. Other'));
+  assert.ok(!util.headingKind('pa', '- 1. Paperwork') && !util.headingKind('pa', '8. Other') && !util.headingKind('pa', '11. Will'));
 });
 
 test('a point Claude wrote is placed in the group Claude gave, else by its words; waiting is taken off any point; the same point is never twice', () => {
   const s = johan();
   const t = A.text(['Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00.', 'Ask Valerie to contact the client Johan about medical aid.', 'Follow up with the client Johan for the Liberty policy schedule: await client response.', 'Request a keyman quote.', 'Request a keyman quote.', 'Check the note.'], s, [0, 0, 0, 0, 0, 4]).split('\n');
-  assert.deepStrictEqual(t.slice(1), ['1. Paperwork', '- Follow up with the client Johan for the Liberty policy schedule.', '3. Business assurance', '- Request a keyman quote.', '4. Retirement', '- Check the note.', '6. Medical aid, will and short-term', '- Ask Valerie to contact the client Johan about medical aid.', '7. Next meeting', '- Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00.']);
+  assert.deepStrictEqual(t.slice(1), ['1. Paperwork', '- Follow up with the client Johan for the Liberty policy schedule.', '3. Business assurance', '- Request a keyman quote.', '4. Retirement', '- Check the note.', '7. Medical aid and gap', '- Ask Valerie to contact the client Johan about medical aid.', '10. Next meeting', '- Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00.']);
+  const moved = A.text(['Request a keyman quote.'], s, [8]).split('\n');
+  assert.deepStrictEqual(moved.slice(1), ['3. Business assurance', '- Request a keyman quote.'], 'a point Claude put under the wrong heading is moved to the heading its words belong to');
+  assert.strictEqual(A.noAwait('Request the schedule (pending).'), 'Request the schedule.');
+  assert.strictEqual(A.noAwait('Pending: the schedules.'), '', 'a line that is only a status is dropped');
   assert.strictEqual(A.noAwait('Follow up with the client Johan for the schedules, await the client\'s response.'), 'Follow up with the client Johan for the schedules.');
   assert.strictEqual(A.noAwait('Draw the schedules from Astute.'), 'Draw the schedules from Astute.');
   [['Request a BrightRock Fractured FNA quote.', 2], ['Ask the client whether there is credit life with Absa on the vehicle finance.', 2], ['Request a contingent liability quote from Nedbank.', 3],
-   ['Ask the client for the Old Mutual policy schedule: keyman policy.', 1], ['Request a retirement annuity quote from Sanlam.', 4], ['Request an education goal analysis (EGAR).', 5],
-   ['Ask Capital Legacy to contact the client about the will.', 6], ['Send the client the LOA to sign.', 1]].forEach(([l, g]) => assert.strictEqual(A.groupOf(l), g, l));
+   ['Ask the client for the Old Mutual policy schedule: keyman policy.', 1], ['Request a retirement annuity quote from Sanlam.', 4], ['Request an education goal analysis (EGAR).', 6],
+   ['Ask Capital Legacy to contact the client about the will.', 8], ['Ask Cameron to contact the client about short-term insurance.', 9], ['Ask Valerie to contact the client about gap cover.', 7], ['Request an investment quote (endowment) from Allan Gray.', 5],
+   ['Follow up with the client on Retirement Planning: needs to check the budget before deciding.', 4], ['Follow up with the client on Will: needs to think about it before deciding.', 8], ['Send the client the LOA to sign.', 1]].forEach(([l, g]) => assert.strictEqual(A.groupOf(l), g, l));
 });
 
 test('education quotes: one per child, named when there is one quote for each child; otherwise each says which of them it is; never two identical lines', () => {
@@ -139,10 +144,10 @@ test('Claude is told the groups, one request per insurer, no waiting, no duplica
   const s = johan(); s.apptPurpose = { text: 'go through the quotes' };
   const f = A.facts(s);
   const r = await AI.actionPointsFull({ ask: () => Promise.resolve('{"points": [{"text": "Send the client Johan the LOA to sign.", "group": 1, "from": "loa"}, {"text": "Request a BrightRock Fractured FNA quote (New Business): BR FNA Quote based on Fact Find.", "group": 9, "from": "quotes"}]}'), model: 'm', facts: f });
-  assert.deepStrictEqual(r.groups, [1, 0, 7], 'a group out of range is left to the page');
+  assert.deepStrictEqual(r.groups, [1, 9, 10], 'the groups Claude gave (the page checks them against the words)');
   assert.strictEqual(r.points[2], 'Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00 to go through the quotes.');
   const box = A.text(r.points, s, r.groups).split('\n');
-  assert.deepStrictEqual(box.slice(1), ['1. Paperwork', '- Send the client Johan the LOA to sign.', '2. Personal risk', '- Request a BrightRock Fractured FNA quote (New Business): BR FNA Quote based on Fact Find.', '7. Next meeting', '- Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00 to go through the quotes.']);
+  assert.deepStrictEqual(box.slice(1), ['1. Paperwork', '- Send the client Johan the LOA to sign.', '2. Personal risk', '- Request a BrightRock Fractured FNA quote (New Business): BR FNA Quote based on Fact Find.', '10. Next meeting', '- Set up a follow-up appointment with the client Johan for Tuesday 08/12/2026 at 10:00 to go through the quotes.'], 'the FNA quote Claude put under 9 is moved to Personal risk');
   const ok = await AI.actionPointsFull({ ask: () => Promise.resolve('{"points": [{"text": "Ask the client Johan for the Old Mutual policy schedule: keyman policy.", "group": 1, "from": "business_policies"}]}'), model: 'm', facts: f });
   assert.ok(ok.points[0].includes('keyman policy'), 'a point from the business policies keeps its source');
 });
@@ -163,7 +168,7 @@ test('review: a point that only mentions the follow-up appointment is not the bo
   const s = fresh(); set(s, 'fname', 'Johan'); set(s, 'loa', 'Not now');
   const box = A.text(A.local(s), s).split('\n');
   assert.deepStrictEqual(box.slice(1, 3), ['1. Paperwork', '- Do not send the LOA to the client Johan yet: not ready to sign. Raise it again at the follow-up appointment.']);
-  assert.strictEqual(A.groupOf('Remind the adviser to review the will at the next meeting.'), 6);
+  assert.strictEqual(A.groupOf('Remind the adviser to review the will at the next meeting.'), 8);
 });
 test('review: ordinary talk is not the purpose of the next appointment', () => {
   assert.strictEqual(V.apptPurpose('I will come back to you and discuss it with my wife'), '', 'the client putting a decision off');
@@ -181,4 +186,19 @@ test('review: waiting is taken off without breaking the sentence, and a point th
   assert.strictEqual(A.noAwait('Follow up for schedules, then await the client\'s reply.'), 'Follow up for schedules.');
   assert.strictEqual(A.noAwait('Await client response before booking the meeting.'), '');
   assert.strictEqual(A.noAwait('Draw them. Await client response.'), 'Draw them.');
+});
+
+test('Paul 13:11: a heading for every area covered, in the page\'s order; a declined area has ONE line "Not a priority"; an area not covered has no heading', () => {
+  const s = fresh(); set(s, 'fname', 'Thandi'); set(s, 'sname', 'Dlamini');
+  set(s, 'pr_life', schema.PRIORITY); set(s, 'pr_rgar', schema.PRIORITY); set(s, 'pr_will', schema.NOT_PRIORITY); set(s, 'pr_st', schema.PRIORITY);
+  set(s, 'bf_fna_req', 'Request a quote'); set(s, 'ref_sti', 'Cameron to contact client');
+  const box = A.text(A.local(s), s).split('\n');
+  assert.deepStrictEqual(box, ['Sitamah, please action these for the client Thandi Dlamini:', '2. Personal risk', '- Request a BrightRock Fractured FNA quote: BR FNA Quote based on Fact Find.', '4. Retirement', '- Nothing asked for yet.', '8. Will', '- Not a priority.', '9. Short-term', '- Ask Cameron to contact the client Thandi about short-term insurance.', '10. Next meeting', '- Set up a follow-up appointment with the client Thandi (date and time to be agreed).']);
+  assert.deepStrictEqual(A.GROUPS.slice(1), ['Paperwork', 'Personal risk', 'Business assurance', 'Retirement', 'Investments', 'Education', 'Medical aid and gap', 'Will', 'Short-term', 'Next meeting'], 'the fixed words, in the fixed order');
+  set(s, 'pr_ra', schema.PRIORITY); set(s, 'pr_rgar', schema.NOT_PRIORITY);
+  assert.ok(!A.text(A.local(s), s).includes('4. Retirement\n- Not a priority.'), 'a heading with two areas says Not a priority only when both are declined');
+  set(s, 'pr_ra', schema.NOT_PRIORITY);
+  assert.ok(A.text(A.local(s), s).includes('4. Retirement\n- Not a priority.'));
+  const n = fresh(); set(n, 'pr_biz', schema.NOT_PRIORITY);
+  assert.ok(!/Business assurance/.test(A.text(A.local(n), n)), 'Business Assurance for a client with no business is not covered');
 });

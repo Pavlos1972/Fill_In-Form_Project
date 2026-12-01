@@ -55,7 +55,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await go('admin');
   let a = await look('pa_actions');
   ok(a.on && a.rvShown && !a.taShown, 'the Action Points show as a read view');
-  ok(a.heads[0] === 'Sitamah, please action these for the client Elmer Jonker:' && a.heads.length > 1 && a.heads.slice(1).every(h => /^[1-7]\. /.test(h)), 'its headings are the opening line and (5.9) the groups that have points: ' + a.heads.join(' | '));
+  ok(a.heads[0] === 'Sitamah, please action these for the client Elmer Jonker:' && a.heads.length > 1 && a.heads.slice(1).every(h => /^(?:[1-9]|10)\. /.test(h)), 'its headings are the opening line and (5.9) the groups that have points: ' + a.heads.join(' | '));
   ok(a.big[0] && a.hSize > a.pSize * 1.1 && a.hWeight >= 700 && a.hMarginBottom >= 4, 'it is larger and bold with room under it (' + a.hSize + ' px, ' + a.hWeight + ', ' + a.hMarginBottom + ' px)');
   ok(a.pWeight < 600, 'the points are not bold');
   await p.screenshot({ path: out + '/release48-actions.png' });

@@ -50,11 +50,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(1300);
   let box = (await S()).f.pa_actions.v;
   ok(/^Sitamah, please action these for the client Johan Pretorius:\n1\. Paperwork\n/.test(box), 'the box opens with the line to Sitamah and the first group: ' + box.split('\n').slice(0, 2).join(' | '));
-  ok(/\n7\. Next meeting\n- Set up a follow-up appointment with the client Johan for Wednesday 08\/12\/2027 at 10:00 to go through the quotes\.$/.test(box) || /to go through the quotes\./.test(box), 'the follow-up point says why: ' + box.split('\n').slice(-1)[0]);
+  ok(/\n10\. Next meeting\n- Set up a follow-up appointment with the client Johan for Wednesday 08\/12\/2027 at 10:00 to go through the quotes\.$/.test(box) || /to go through the quotes\./.test(box), 'the follow-up point says why: ' + box.split('\n').slice(-1)[0]);
   ok((box.match(/Old Mutual policy schedule/g) || []).length === 1 && /Old Mutual policy schedules, asked for in the meeting: personal risk policy and endowment\./.test(box), 'ONE request for Old Mutual, naming both products');
   ok(!/await client response/i.test(box), 'no "await client response"');
   const heads = await p.evaluate(() => [...document.querySelectorAll('[data-field="pa_actions"] .rv .ln.hd')].map(e => e.textContent));
-  ok(heads[0] === 'Sitamah, please action these for the client Johan Pretorius:' && heads.includes('1. Paperwork') && heads.includes('2. Personal risk') && heads.includes('7. Next meeting'), 'the group headings are bold in the read view: ' + heads.join(' | '));
+  ok(heads[0] === 'Sitamah, please action these for the client Johan Pretorius:' && heads.includes('1. Paperwork') && heads.includes('2. Personal risk') && heads.includes('10. Next meeting'), 'the group headings are bold in the read view: ' + heads.join(' | '));
 
   // ---- Claude's points: its groups are kept, and the box is grouped the same way
   await p.evaluate(() => { window.__points = { points: [
@@ -65,7 +65,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.click('#paRefresh'); await p.waitForTimeout(1500);
   box = (await S()).f.pa_actions.v;
   const lines = box.split('\n');
-  ok(lines[1] === '1. Paperwork' && lines.indexOf('2. Personal risk') > 1 && lines.indexOf('7. Next meeting') > lines.indexOf('2. Personal risk'), 'Claude\'s points are in Paul\'s order, whatever order Claude wrote them in: ' + lines.join(' | '));
+  ok(lines[1] === '1. Paperwork' && lines.indexOf('2. Personal risk') > 1 && lines.indexOf('10. Next meeting') > lines.indexOf('2. Personal risk'), 'Claude\'s points are in Paul\'s order, whatever order Claude wrote them in: ' + lines.join(' | '));
   ok(!/await client response/i.test(box), 'the waiting Claude wrote is taken off');
   ok(await p.evaluate(() => window.__pointsAsked) >= 1, 'Claude was asked');
   await p.screenshot({ path: shots + '/r59-admin.png' });
