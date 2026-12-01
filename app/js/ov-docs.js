@@ -128,13 +128,13 @@
       'The need-by-need lines (types household, child, debt, death, dread) belong ONLY to a BrightRock policy: for a BrightRock policy give one line for each need. For EVERY OTHER insurer (Liberty, Discovery, Old Mutual, Momentum, Sanlam, Hollard ...) a policy is ONE row with its benefits: give exactly ONE line of type "other", labelled with the product name, whose "life", "sev", "lsd" and "ip" cells hold the amounts of that policy\'s benefits (the lump sums, and the income protector a month). ' +
       'NEVER use the types household, child, debt, death or dread for a policy that is not BrightRock, whatever the schedule lists.',
     group: 'This is a group risk benefit statement or a pension / provident fund statement. Return { "provider": "text", "statementDate": "dd/mm/yyyy", "basis": "e.g. 1.5 x insurance salary", "paidBy": "employer" | "employee" | "both" | null, "monthlyCost": n, "ipWaiting": "text", "aci": n, "abi": n, ' +
-      '"life": { "amount": n, "endAge": "age or Whole of life as printed" }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "..." }, "value": n (fund value), "employer": n (a month), "employee": n (a month) }. ' +
+      '"life": { "amount": n, "endAge": "age or Whole of life as printed" }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "..." }, "value": n (fund value), "employer": n (a month), "employee": n (a month), "startDate": "dd/mm/yyyy (when the client joined the fund, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null" }. ' +
       'Write "Not found" in endAge when the statement does not give the age a benefit ends.',
-    investment: 'This is an investment or retirement annuity statement or schedule. Return { "provider": "text", "product": "text", "policyNo": "text", "valueDate": "dd/mm/yyyy", "valueKind": "schedule", "gross": n (fund value), "penalty": n (Section 14 transfer penalty), "returnRate": n (since inception), "aci": n (the yearly contribution increase; write "Not found" if the schedule does not give it), "monthly": n (the monthly premium or contribution) }.',
-    astute: 'This is an Astute report. Return { "reportDate": "dd/mm/yyyy", "investments": [ { "provider": "text", "product": "text", "policyNo": "text", "gross": n, "monthly": n, "page": n } ], ' +
+    investment: 'This is an investment or retirement annuity statement or schedule. Return { "provider": "text", "product": "text", "policyNo": "text", "valueDate": "dd/mm/yyyy", "valueKind": "schedule", "gross": n (fund value), "penalty": n (Section 14 transfer penalty), "startDate": "dd/mm/yyyy (the start or inception date, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null", "aci": n (the yearly contribution increase; write "Not found" if the schedule does not give it), "monthly": n (the monthly premium or contribution) }.',
+    astute: 'This is an Astute report. Return { "reportDate": "dd/mm/yyyy", "investments": [ { "provider": "text", "product": "text", "policyNo": "text", "startDate": "dd/mm/yyyy or null", "gross": n, "monthly": n, "page": n } ], ' +
       '"policies": [ { "insurer": "text", "product": "text", "policyNo": "text", "doc": "dd/mm/yyyy (date of commencement)", "premium": n (monthly), "life": n (life cover amount), "sev": n (severe illness amount), "lsd": n (lump sum disability amount), "ip": n (income protector, a month), "waiting": "text as printed", ' +
       '"aci": n, "aciText": "the yearly premium increase as the report words it, or null", "abi": n, "ipAge": n, "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "page": n } ], ' +
-      '"group": [ { "provider": "text", "kind": "risk" | "pension" | "provident", "life": { "amount": n, "endAge": "age or Whole of life as printed" }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "..." }, "value": n (fund value), "employer": n (a month), "employee": n (a month), "page": n } ] } ' +
+      '"group": [ { "provider": "text", "kind": "risk" | "pension" | "provident", "startDate": "dd/mm/yyyy or null", "life": { "amount": n, "endAge": "age or Whole of life as printed" }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "..." }, "value": n (fund value), "employer": n (a month), "employee": n (a month), "page": n } ] } ' +
       'with every investment and retirement annuity, every risk policy of the client (life cover, severe illness, lump sum disability and income protector: the cover amounts the report prints for each policy) and every group risk, pension or provident fund benefit in it. ' +
       '"page" is the page of THIS PDF file on which that item is listed (the first page of the file is 1), or null when you cannot tell. Copy only what the report prints; write null for anything it does not.',
     proposal: 'This is a quote or proposal for an investment (a retirement annuity, a tax-free investment, an endowment, unit trusts, a Section 14 or pension / provident fund transfer, a living annuity). Return { "provider": "text", "type": "Tax-free investment" | "Retirement annuity (RA)" | "Endowment" | "Unit trusts (open-ended)" | "Section 14 transfer" | "Pension / provident fund transfer", "number": "the quote number as printed", ' +
@@ -480,7 +480,8 @@
       ['monthlyCost', 'aci', 'abi'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
       schema.PILLARS.forEach(function (p) { var c = data[p.id]; if (c && typeof c === 'object') { item[p.id] = item[p.id] || { amount: null, endAge: null }; if (c.amount !== undefined) item[p.id].amount = n(c.amount); if (c.endAge !== undefined && c.endAge !== null && c.endAge !== '') item[p.id].endAge = String(c.endAge).trim(); } });
     } else {
-      ['value', 'employer', 'employee', 'aci'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
+      ['value', 'employer', 'employee', 'aci', 'returnRate'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
+      if (dmy(data.statementDate)) item.statementDate = dmy(data.statementDate); if (dmy(data.startDate)) item.startDate = dmy(data.startDate); if (s(data.returnBasis)) item.returnBasis = s(data.returnBasis);          // round 2.7: a retirement fund's dates and stated rate
       if (s(data.note)) item.note = s(data.note);
     }
     item.st = 'verify'; item.by = 'page'; item.src = src; return item;
@@ -489,6 +490,8 @@
     o = o || {}; var src = srcOf(o.kind === 'astute' ? 'astute' : 'schedule', file);
     if (s(data.product)) item.product = s(data.product); if (s(data.policyNo)) item.policyNo = s(data.policyNo);
     if (dmy(data.valueDate)) item.valueDate = dmy(data.valueDate);
+    if (dmy(data.startDate)) item.startDate = dmy(data.startDate);                                    // round 2.7 (rulebook section 5)
+    if (s(data.returnBasis)) item.returnBasis = s(data.returnBasis);
     ['gross', 'penalty', 'returnRate', 'aci', 'monthly'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
     item.valueSource = { kind: o.kind === 'astute' ? 'astute' : 'schedule', date: dmy(data.valueDate) || (o.date || null), file: String(file || ''), page: o.kind === 'astute' && parseInt(o.page, 10) >= 1 ? parseInt(o.page, 10) : null };
     item.st = 'verify'; item.by = 'page'; item.src = src; return item;
@@ -535,18 +538,21 @@
       var kind = ['risk', 'pension', 'provident'].indexOf(r.kind) >= 0 ? r.kind : null, label = s(r.provider) || 'a group benefit';
       var hit = matchItem(state.blocks.group.items.filter(function (g) { return !kind || g.kind === kind; }), { policyNo: '', premium: null, provider: s(r.provider) }, function (x) { return x.provider; });
       if (!hit || hit.ambiguous) { res.unmatched.push(label + (hit && hit.ambiguous ? ' (more than one item could be it)' : '')); return; }
-      if (hit.src && hit.src.kind === 'group') { res.skipped.push(label + ' (its statement was read)'); return; }
+      if (hit.src && hit.src.kind === 'group' && !(hit.kind === 'risk' && hit.statementDate && dateKey(date) > dateKey(hit.statementDate))) { res.skipped.push(label + ' (its statement was read)'); return; }          // round 2.7: a statement older than the report keeps its figures, the report adds the newer ones
       if (hit.st === 'confirmed' && hit.by === 'person') { res.skipped.push(label + ' (checked by hand)'); return; }
       if (newerAstute(hit, date)) { res.skipped.push(label + ' (an Astute report of a later date was read)'); return; }
       var did = 0;
+      var stated = hit.src && hit.src.kind === 'group', zero = [];
       if (hit.kind === 'risk') schema.PILLARS.forEach(function (p) {
-        var c = r[p.id]; if (!c || typeof c !== 'object') return; hit[p.id] = hit[p.id] || { amount: null, endAge: null };
-        if (blankBox(hit[p.id].amount) && calc.isNum(n(c.amount))) { hit[p.id].amount = n(c.amount); did++; }
+        var c = r[p.id]; if (!c || typeof c !== 'object') return; hit[p.id] = hit[p.id] || { amount: null, endAge: null }; var v = n(c.amount);
+        if (calc.isNum(v) && v === 0) { if (calc.isNum(hit[p.id].amount) && hit[p.id].amount > 0) zero.push(p.id); return; }          // rulebook section 6: Astute's R0 for a group benefit means not supplied, never no cover
+        if (calc.isNum(v) && (blankBox(hit[p.id].amount) || stated)) { if (hit[p.id].amount !== v) { hit[p.id].amount = v; hit[p.id].date = date; hit[p.id].from = 'astute'; did++; } }
         if (blankBox(hit[p.id].endAge) && s(c.endAge)) { hit[p.id].endAge = String(c.endAge).trim(); did++; }
       });
       else ['value', 'employer', 'employee'].forEach(function (k) { if (blankBox(hit[k]) && calc.isNum(n(r[k]))) { hit[k] = n(r[k]); did++; } });
-      if (!did) { res.skipped.push(label + ' (nothing new in the report)'); return; }
-      hit.src = astuteSrc(file, date, r.page); hit.st = 'verify'; hit.by = 'page'; res.filled.push(label);
+      if (hit.kind === 'risk') hit.astuteZero = zero.length ? { date: date, file: String(file || ''), list: zero } : null;
+      if (!did) { res.skipped.push(label + (zero.length ? ' (the report lists ' + zero.length + ' benefit' + (zero.length > 1 ? 's' : '') + ' with R0: the latest amounts on file are kept)' : ' (nothing new in the report)')); return; }
+      if (!stated) hit.src = astuteSrc(file, date, r.page); hit.st = 'verify'; hit.by = 'page'; res.filled.push(label);
     });
     return res;
   }
@@ -559,7 +565,7 @@
       if (!hit || hit.ambiguous) { res.unmatched.push(r.provider || r.product || 'an investment'); return; }
       if (hit.valueSource && hit.valueSource.kind === 'schedule' && (hit.st === 'verify' || hit.st === 'confirmed')) return;
       if (newerAstute(hit, date)) return;
-      applyInvestment(state, hit, { product: hit.product, valueDate: date, gross: r.gross, monthly: r.monthly, policyNo: r.policyNo }, file, { kind: 'astute', date: date, page: r.page }); res.filled++;
+      applyInvestment(state, hit, { product: hit.product, valueDate: date, gross: r.gross, monthly: r.monthly, policyNo: r.policyNo, startDate: hit.startDate ? null : r.startDate }, file, { kind: 'astute', date: date, page: r.page }); res.filled++;
     });
     res.policies = applyAstutePolicies(state, data, file, date); res.group = applyAstuteGroup(state, data, file, date);
     return res;

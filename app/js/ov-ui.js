@@ -412,6 +412,8 @@
   function quoteStates(q, p) { if (calc.isServicing(q)) return q.counterOf ? counterBlock(q, p) + termsBlock(q, p) : termsBlock(q, p) + counterList(q, p);          // a servicing quote replaces nothing and is no second acceptance
     return q.counterOf ? counterBlock(q, p) + termsBlock(q, p) + replBlock(q, p) : acceptWarn(q, p) + termsBlock(q, p) + counterList(q, p) + replBlock(q, p); }
   /* The red note under a current policy: replaced by a quote, or "will not be replaced" with the question about the broker on record. */
+  /* Round 2.7 (rulebook section 7): an accepted change that is not in force yet, in amber under its policy. */
+  function pendNote(e) { var pc = calc.pendingChange(state, e.item); return pc ? '<tbody class="rnote pendrow"><tr><td colspan="9"><span class="badge pend">Pending</span> <span class="pendnote">' + esc(pc.text) + '</span></td></tr></tbody>' : ''; }
   function polNote(e, ri) {
     var n = calc.policyNote(state, e, ri); if (!n) return '';
     var at = state.blocks.policies.items.indexOf(e.item), p = 'blocks.policies.items.' + at, h = '<span class="rednote">' + esc(n.text) + '</span>';
@@ -509,7 +511,7 @@
     var ps = calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state);
     var rows = ps.map(function (e, i) {
       var at = state.blocks.policies.items.indexOf(e.item);
-      return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + polNote(e, ri) + (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl"><tr><td colspan="9">' + policyCard(e.item, at) + '</td></tr></tbody>' : '');
+      return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri) + (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl"><tr><td colspan="9">' + policyCard(e.item, at) + '</td></tr></tbody>' : '');
     }).join('') || '<tbody><tr><td colspan="9" class="empty">No policies in the Fact Find yet.</td></tr></tbody>';
     return '<div class="ovw"><table class="ovt pols"><colgroup><col class="p-name"><col><col><col><col><col class="p-w"><col class="p-aci"><col class="p-s"><col></colgroup><thead><tr><th>Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector / sickness benefit' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +
       '<tbody data-comp="poltot|">' + policyTots() + '</tbody></table></div>';
@@ -532,7 +534,7 @@
   function groupTable() {
     var items = calc.groupItems(state), pi = calc.personalInvestments(state), gt = calc.groupTotals(state), totalPrem = 0;
     var age = state.header.disabilityAge ? ' (Age ' + state.header.disabilityAge + ')' : '';
-    function pcell(g, p) { var c = g[p]; return '<td class="c">' + (c && calc.isNum(c.amount) ? (p === 'ip' ? pm(c.amount) : amt(c.amount)) + '<small class="d">' + esc(c.endAge == null || c.endAge === '' ? '' : (/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : c.endAge)) + '</small>' : amt(c && c.amount === 'Not found' ? 'Not found' : null)) + '</td>'; }
+    function pcell(g, p) { var c = g[p], cy = c && c.from === 'astute' ? calc.olderYear(state, c.date) : null; return '<td class="c">' + (c && calc.isNum(c.amount) ? (p === 'ip' ? pm(c.amount) : amt(c.amount)) + '<small class="d">' + esc(c.endAge == null || c.endAge === '' ? '' : (/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : c.endAge)) + '</small>' + (c.from === 'astute' && g.statementDate ? '<small class="d">Astute ' + esc(c.date || '') + (cy ? ' <span class="ychip">' + cy + '</span>' : '') + '</small>' : '') : amt(c && c.amount === 'Not found' ? 'Not found' : null)) + '</td>'; }
     var rows = items.map(function (g) {
       var prem = g.kind === 'risk' ? g.monthlyCost : (calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : g.contribTotal);
       if (calc.isNum(prem)) totalPrem = calc.r2(totalPrem + prem);
@@ -554,14 +556,37 @@
         '<div class="grid qh pg">' + PIL.map(function (pl) { return lab(pl.l + (pl.id === 'ip' ? ' (R p.m.)' : ' (R)'), inp(p + '.' + pl.id + '.amount', 'money')) + lab(pl.l + ': benefit ends', inp(p + '.' + pl.id + '.endAge', 'text', '', 'e.g. 65 or Whole of life')); }).join('') + '</div>';
     } else {
       body = '<div class="grid qh">' + lab('Provider', inp(p + '.provider', 'text')) + lab('Fund value (R)', inp(p + '.value', 'money')) + lab('Employer contribution (R p.m.)', inp(p + '.employer', 'money')) + lab('Employee contribution (R p.m.)', inp(p + '.employee', 'money')) +
-        lab('Annual contribution increase (%)', inp(p + '.aci', 'pct')) + lab('Note', inp(p + '.note', 'text', '', 'e.g. POI needed')) + '</div>';
+        lab('Annual contribution increase (%)', inp(p + '.aci', 'pct')) + lab('Note', inp(p + '.note', 'text', '', 'e.g. POI needed')) +
+        lab('Start date', inp(p + '.startDate', 'date')) + lab('Value date (statement)', inp(p + '.statementDate', 'date')) + lab('Rate of return (%), only as the fund states it', inp(p + '.returnRate', 'pct')) + lab('Rate of return basis', inp(p + '.returnBasis', 'text', '', 'e.g. p.a. (IRR to 30/09/2026)')) + '</div>';
     }
     return '<article class="qcard" data-row="' + p + '"><header><h3>' + esc(schema.GROUP_KINDS[it.kind] || it.kind) + ' · ' + esc(it.provider || '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|group">Upload statement&hellip;</button></header>' + body + '</article>';
   }
   function groupBlock() {
     var items = state.blocks.group.items;
     return '<p class="blue">Group risk, pension and provident funds are added and removed in the Fact Find; this page follows it. The ending age of every benefit is read from the statement.</p><div data-comp="grouptab|">' + groupTable() + '</div>' +
-      items.map(function (it, i) { return it.removed ? '' : groupCard(it, i); }).join('');
+      items.map(function (it, i) { return it.removed || it.kind !== 'risk' ? '' : groupCard(it, i); }).join('') + (retireFunds().length ? '<p class="foot">Pension and provident funds have their own page: <b>Retirement funds</b>.</p>' : '') + zeroNotes();
+  }
+  /* Round 2.7 (rulebook section 6): a group benefit Astute lists with R0 keeps the latest amount on file, and says so (an amber note for the adviser; not printed). */
+  function zeroNotes() {
+    var NM = { life: 'life cover', sev: 'severe illness', lsd: 'lump sum disability', ip: 'income protector' };
+    return calc.groupItems(state).filter(function (g) { return g.kind === 'risk' && g.astuteZero && g.astuteZero.list && g.astuteZero.list.length; }).map(function (g) {
+      var z = g.astuteZero, names = z.list.map(function (k) { return NM[k] || k; }), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+      return '<p class="amber zeronote">' + esc((g.provider || 'Group') + ': group ' + list + (names.length > 1 ? ' are' : ' is') + ' the latest ' + (names.length > 1 ? 'amounts' : 'amount') + ' we have (' + (g.statementDate ? 'statement ' + g.statementDate : 'on file') + '). Astute ' + (z.date || '') + ' lists ' + (names.length > 1 ? 'them' : 'it') + ' with R0. Ask the employer / insurer for a current statement.') + '</p>';
+    }).join('');
+  }
+  /* ---------- Retirement funds (round 2.7, rulebook sections 4 and 5): the pension and provident funds of block 2, on a page of their own ---------- */
+  function retireFunds() { return calc.groupItems(state).filter(function (g) { return g.kind === 'pension' || g.kind === 'provident'; }); }
+  function retireHTML() {
+    var fs = retireFunds(), tv = 0, tc = 0;
+    var rows = fs.map(function (g) {
+      var d = g.statementDate || (g.src && g.src.kind === 'astute' ? g.src.date : ''), y = calc.olderYear(state, d), con = calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : null, p = 'blocks.group.items.' + state.blocks.group.items.indexOf(g);
+      if (calc.isNum(g.value)) tv = calc.r2(tv + g.value); if (calc.isNum(con)) tc = calc.r2(tc + con);
+      return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(schema.GROUP_KINDS[g.kind] || g.kind) + '</b> ' + esc(g.provider || '') + '<span class="dvrow">' + vb(p) + '</span></td><td class="c">' + (g.startDate ? esc(g.startDate) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + amt(g.value) +
+        '</td><td class="c">' + (d ? esc(d) + (y ? ' <span class="ychip" title="From ' + y + ', not this review">' + y + '</span>' : '') + (g.src && g.src.kind === 'astute' ? '<small class="d">Astute report</small>' : '') : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (calc.isNum(con) ? '<span class="a">' + R(con) + '</span><small class="d">employer ' + R(g.employer || 0) + ', employee ' + R(g.employee || 0) + '</small>' : '<span class="na">POI needed</span>') + '</td><td class="c">' + rorShow(g) + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="empty">No pension or provident fund in the Fact Find.</td></tr>';
+    return '<p class="blue">Pension and provident funds are added and removed in the Fact Find (Retirement funding); this page follows it. The rate of return is filled only when the fund states one.</p><div class="ovw"><table class="ovt ret"><thead><tr><th>Fund</th><th>Start date</th><th>Value</th><th>Date</th><th>Contributions (p.m.)</th><th>Rate of return</th></tr></thead><tbody>' + rows +
+      (fs.length ? '<tr class="tot grand"><td>Total</td><td></td><td class="c">' + amt(tv) + '</td><td></td><td class="c"><span class="a">' + R(tc) + '</span></td><td></td></tr>' : '') + '</tbody></table></div>' +
+      state.blocks.group.items.map(function (it, i) { return it.removed || it.kind === 'risk' ? '' : groupCard(it, i); }).join('');
   }
 
   /* ---------- block 4: shortfall ---------- */
@@ -579,9 +604,11 @@
   /* ---------- block 8: current investments ---------- */
   function invRow(i, idx) {
     var vs = i.valueSource || {}, srcTxt = vs.kind ? (vs.kind === 'astute' ? 'Astute report' : 'Investment schedule') + (vs.date ? ' ' + vs.date : '') : '', at = state.blocks.investments.items.indexOf(i), p = 'blocks.investments.items.' + at;
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + (i.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>') + ' <b>' + esc(i.provider || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small><span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + esc(i.valueDate || '') + '</td><td class="c">' + esc(srcTxt) + '</td><td class="c">' + amt(i.gross) +
-      '</td><td class="c">' + amt(i.penalty) + '</td><td class="c">' + (calc.isNum(i.gross) ? amt(calc.r2(i.gross - (calc.isNum(i.penalty) ? i.penalty : 0))) : amt(null)) + '</td><td class="c">' + pctShow(i.returnRate) + '</td><td class="c">' + pctShow(i.aci) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + R(i.monthly) + '</span>' : amt(null)) + '</td></tr>';
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + (i.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>') + ' <b>' + esc(i.provider || 'Investment') + '</b><small class="d">' + esc([i.product, i.policyNo ? 'Policy ' + i.policyNo : ''].filter(Boolean).join(' · ')) + '</small><span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + esc(i.valueDate || '') + (srcTxt ? '<small class="d">' + esc(srcTxt) + '</small>' : '') + '</td><td class="c">' + amt(i.gross) +
+      '</td><td class="c">' + amt(i.penalty) + '</td><td class="c">' + (calc.isNum(i.gross) ? amt(calc.r2(i.gross - (calc.isNum(i.penalty) ? i.penalty : 0))) : amt(null)) + '</td><td class="c">' + rorShow(i) + '</td><td class="c">' + pctShow(i.aci) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + R(i.monthly) + '</span>' : amt(null)) + '</td></tr>';
   }
+  /* Round 2.7 (rulebook section 5): the rate of return only as the provider states it, with its basis ("p.a. (IRR to 30/09/2026)") under it; never worked out by the page. */
+  function rorShow(i) { return calc.isNum(i.returnRate) ? pctShow(i.returnRate) + (i.returnBasis ? '<small class="d">' + esc(i.returnBasis) + '</small>' : '') : '<span class="none" title="Filled only when the provider states a rate of return">&ndash;</span>'; }
   function invTots() {
     var pi = calc.personalInvestments(state);
     return '<tr class="tot grand"><td>Total investments</td><td></td><td></td><td class="c">' + amt(pi.gross) + '</td><td class="c">' + amt(pi.penalty) + '</td><td class="c">' + amt(pi.net) + '</td><td></td><td></td><td class="c"><span class="a">' + R(pi.monthly) + '</span></td></tr>';
@@ -591,15 +618,15 @@
     var rows = items.map(function (i, n) {
       return '<tbody data-comp="invrow|' + n + '">' + invRow(i, n) + '</tbody>' + (isOpen(i.id) ? '<tbody class="dtl"><tr><td colspan="9">' + invCard(i, state.blocks.investments.items.indexOf(i)) + '</td></tr></tbody>' : '');
     }).join('') || '<tbody><tr><td colspan="9" class="empty">No investments in the Fact Find yet.</td></tr></tbody>';
-    return '<div class="ovw"><table class="ovt inv"><colgroup><col class="p-name"><col class="p-w"><col><col><col><col><col class="p-s"><col class="p-s"><col></colgroup><thead><tr><th>Investment</th><th>Values at</th><th>Source</th><th>Gross fund value</th><th>Penalties</th><th>Net fund value</th><th>Rate of return</th><th>ACI</th><th>Premium</th></tr></thead>' + rows +
+    return '<div class="ovw"><table class="ovt inv"><colgroup><col class="p-name"><col class="p-w"><col><col><col><col><col class="p-s"><col class="p-s"><col></colgroup><thead><tr><th>Investment</th><th>Start date</th><th>Values at</th><th>Gross fund value</th><th>Penalties</th><th>Net fund value</th><th>Rate of return</th><th>ACI</th><th>Premium</th></tr></thead>' + rows +
       '<tbody data-comp="invtot|">' + invTots() + '</tbody></table></div>';
   }
   function invCard(it, i) {
     var p = 'blocks.investments.items.' + i; if (!it.valueSource) it.valueSource = { kind: null, date: null, file: null };
     return '<article class="qcard" data-row="' + p + '"><header><span class="' + (it.wr ? 'tick' : 'cross') + '">' + (it.wr ? '&#10003;' : '&#10007;') + '</span><h3>' + esc(it.provider || 'Investment') + ' · ' + esc(it.product || '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|investments">Upload statement&hellip;</button></header><div class="grid qh">' +
-      lab('Provider', inp(p + '.provider', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Values at (date)', inp(p + '.valueDate', 'date')) +
+      lab('Provider', inp(p + '.provider', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date')) + lab('Values at (date)', inp(p + '.valueDate', 'date')) +
       lab('Source', sel(p + '.valueSource.kind', [{ id: 'schedule', l: 'Investment schedule' }, { id: 'astute', l: 'Astute report' }], 'text')) + lab('Source date', inp(p + '.valueSource.date', 'date')) + lab('Source file', inp(p + '.valueSource.file', 'text')) +
-      lab('Gross fund value (R)', inp(p + '.gross', 'money')) + lab('Section 14 transfer penalty (R)', inp(p + '.penalty', 'money')) + lab('Rate of return (%)', inp(p + '.returnRate', 'pct')) +
+      lab('Gross fund value (R)', inp(p + '.gross', 'money')) + lab('Section 14 transfer penalty (R)', inp(p + '.penalty', 'money')) + lab('Rate of return (%), only as the provider states it', inp(p + '.returnRate', 'pct')) + lab('Rate of return basis (e.g. p.a. (IRR to 30/09/2026))', inp(p + '.returnBasis', 'text')) +
       lab('Annual contribution increase (%)', inp(p + '.aci', 'pct', '', 'Not found')) + lab('Total monthly premium (R)', inp(p + '.monthly', 'money')) + '</div></article>';
   }
   function investmentsBlock() {
@@ -675,6 +702,7 @@
     if (id === CLIENT) return clientHTML();
     if (id === COUNTERS) return countersHTML();
     if (id === REVIEW_NEW || id.indexOf(REVIEW_SV) === 0) return reviewHTML(id);
+    if (id === RETIRE) return retireHTML();
     var b = schema.blocksById[id];
     var draw = { policies: policiesBlock, group: groupBlock, shortfall: shortfallBlock, investments: investmentsBlock, proposed: proposedBlock, goals: goalsBlock, other: otherBlock }[b.kind];
     return draw ? draw() : quotesBlock(b);
@@ -690,7 +718,7 @@
   /* ---------- the menu (Studio 2.6, the Overview framework rulebook section 4) ----------
      WHERE YOU ARE NOW (Current personal risk policies; Your last needs analysis, only when the FNA is Background; group benefits; investments; medical aid, will & short-term; the shortfall), THIS REVIEW (one entry for each policy with a
      servicing quote; New policies) and INVESTMENTS & GOALS; History (not shown) at the bottom. The block entries stay under a fold below their entry, so every bar, dot and note of a block is still in the menu. */
-  var REVIEW_SV = 'review:sv:', REVIEW_NEW = 'review:new', NB_IDS = ['fna', 'shortfallQuote', 'reduced', 'comparative'], SV_IDS = schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; });
+  var RETIRE = 'now:retire', REVIEW_SV = 'review:sv:', REVIEW_NEW = 'review:new', NB_IDS = ['fna', 'shortfallQuote', 'reduced', 'comparative'], SV_IDS = schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; });
   var polFilter = null;
   function polKey(q) { var o = q && q.onPolicy; return o && (o.id || o.number) ? String(o.id || o.number) : 'none'; }
   function fnaBackground() { var f = calc.mainQuotes(state, 'fna')[0]; return !!f && calc.quoteRole(state, f).role === 'background'; }
@@ -708,7 +736,7 @@
   function drawNav() {
     var B = schema.blocksById, h = '<button type="button" data-block="' + CLIENT + '"' + (cur === CLIENT ? ' aria-current="true"' : '') + '><span>Client details</span></button>';
     var bg = fnaBackground();
-    h += '<div class="sep grp" data-group="now">Where you are now</div>' + ['policies'].concat(bg ? ['fna'] : []).concat(['group', 'investments', 'other', 'shortfall']).map(function (id) { return blockBtn(B[id], id === 'fna' ? 'Your last needs analysis' : null); }).join('');
+    h += '<div class="sep grp" data-group="now">Where you are now</div>' + ['policies'].concat(bg ? ['fna'] : []).concat(['group', 'investments']).map(function (id) { return blockBtn(B[id], id === 'fna' ? 'Your last needs analysis' : null); }).join('') + entryBtn(RETIRE, 'Retirement funds', ['group'], retireFunds().length, 'Pension and provident funds') + ['other', 'shortfall'].map(function (id) { return blockBtn(B[id]); }).join('');
     var svs = svPolicies(), nb = NB_IDS.filter(function (id) { return !(id === 'fna' && bg); }), nbN = nb.reduce(function (t, id) { return t + calc.mainQuotes(state, id).length; }, 0);
     h += '<div class="sep grp" data-group="review">This review</div>' + sumHTML() + svs.map(function (e) { return entryBtn(REVIEW_SV + e.key, e.label, e.blocks, e.n, e.blocks.map(function (id) { return B[id].title; }).join(', ')); }).join('') + foldOf(svs.length ? 'Each kind of servicing quote' : 'Servicing quotes (none yet)', SV_IDS) +
       entryBtn(REVIEW_NEW, 'New policies', nb, nbN, 'New business quotes') + foldOf('Each kind of new business quote', nb);
@@ -720,9 +748,9 @@
     [].forEach.call(document.querySelectorAll('#nav details.navsub'), function (d) { d.addEventListener('toggle', function () { foldShut[d.getAttribute('data-fold')] = !d.open; }); });
   }
   /* The page before and the page after this one, skipping a page that does not apply (no shortfall quote page without group risk). */
-  function pageName(id) { if (id === REVIEW_NEW) return 'New policies'; if (id.indexOf(REVIEW_SV) === 0) { var e = svPolicies().filter(function (x) { return REVIEW_SV + x.key === id; })[0]; return e ? e.label : 'Servicing quotes'; } return id === CLIENT ? 'Client details' : id === COUNTERS ? 'Counter offers' : id === 'fna' && fnaBackground() ? 'Your last needs analysis' : schema.blocksById[id].title; }
+  function pageName(id) { if (id === RETIRE) return 'Retirement funds'; if (id === REVIEW_NEW) return 'New policies'; if (id.indexOf(REVIEW_SV) === 0) { var e = svPolicies().filter(function (x) { return REVIEW_SV + x.key === id; })[0]; return e ? e.label : 'Servicing quotes'; } return id === CLIENT ? 'Client details' : id === COUNTERS ? 'Counter offers' : id === 'fna' && fnaBackground() ? 'Your last needs analysis' : schema.blocksById[id].title; }
   function pagerHTML() {
-    var menuOrder = [CLIENT, 'policies'].concat(fnaBackground() ? ['fna'] : []).concat(['group', 'investments', 'other', 'shortfall']).concat(svPolicies().map(function (e) { return REVIEW_SV + e.key; })).concat([REVIEW_NEW, 'proposed', 'goals']).concat(counterRows().length ? [COUNTERS] : []);   // Studio 2.6: the menu's order
+    var menuOrder = [CLIENT, 'policies'].concat(fnaBackground() ? ['fna'] : []).concat(['group', 'investments', RETIRE, 'other', 'shortfall']).concat(svPolicies().map(function (e) { return REVIEW_SV + e.key; })).concat([REVIEW_NEW, 'proposed', 'goals']).concat(counterRows().length ? [COUNTERS] : []);   // Studio 2.6: the menu's order
     var order = menuOrder.indexOf(cur) >= 0 ? menuOrder : [CLIENT].concat(schema.BLOCKS.map(function (b) { return b.id; })).concat(counterRows().length ? [COUNTERS] : []), i = order.indexOf(cur), ok = function (id) { var bd = schema.blocksById[id]; return id === CLIENT || ((last.dots || {})[id] !== 'na' && !(bd && bd.servicing && !calc.quotes(state, id).length)); }, prev = null, next = null, j;          // round 2.0: Back and Next pass an empty servicing page by (the menu still reaches it)
     for (j = i - 1; j >= 0 && !prev; j--) if (ok(order[j])) prev = order[j];
     for (j = i + 1; j < order.length && !next; j++) if (ok(order[j])) next = order[j];

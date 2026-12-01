@@ -275,3 +275,6 @@
 
 /* Studio 2.5 */
 .pres .ychip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #fde8cf; color: #8a4b0f; font-size: 12px; font-weight: 600; }
+/* round 2.7: an accepted change not in force yet */
+.pres .pendnote { color: #8a5300; font-weight: 600; }
+.pres small.pendnote { display: block; margin-top: 2px; font-size: 12.5px; white-space: normal; line-height: 1.25; }
