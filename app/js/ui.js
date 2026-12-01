@@ -1226,7 +1226,7 @@
   var vm = { removed: [], on: false, done: {}, target: null, answered: false, secGlow: false, noteMode: null, rowCur: {}, undo: [], recent: [], flashes: {}, queue: Promise.resolve(), slow: 0, epoch: 0, busy: 0, seq: 0, moveSeq: 0, calls: 0, laneTarget: null, unplacedSeen: {}, noSweep: {}, sweeping: false, sweepNext: [], sweepSecs: {}, sweepT: 0, secAt: {}, sweptAll: 0, lastFail: 0, wipe: null, digits: null, run: null, erun: null, eann: null, paused: false, pointed: null, lastNum: null };
   /* ---------- "Live Client Conversation": a text box in the right-hand pane under Checks, kept in view while the page scrolls. The lines heard, oldest at the top and the latest at the bottom, each with what was done on the form because of it. ---------- */
   var vmCur = null;                                              // the line being dealt with now, so what is done on the form is listed under it
-  var cv = { rows: [], all: [], live: '', from: 0, kid: 0, sid: null, startedAt: 0, unsaved: false, nagged: 0 }, convoT = 0;       // from: the first line of the form's conversation in `all`; sid: its record in this browser (logkeep.js); unsaved: lines heard since the log was last saved
+  var cv = { rows: [], all: [], live: '', from: 0, kid: 0, sid: null, startedAt: 0, unsaved: false, nagged: 0, epoch: 0, nd: 0 }, convoT = 0;       // from: the first line of the form's conversation in `all`; sid: its record in this browser (logkeep.js); unsaved: lines heard since the log was last saved
   function vmLog(s) { if (vmCur) { vmCur.did.push(s); convoSoon(); } }
   /* 5.7: what the form did on a page that is not open, or kept instead of changing, says so on the screen. The single toast is shared by every line, so the notes of one line are gathered and shown together a moment
      later (a line that fills a debt, an investment and a retirement annuity gives one note, and the next line does not wipe it before it was read). Private values are never in it (vmShown). */
@@ -1254,15 +1254,31 @@
   var vmQuiet = false;                                          // true while an action of a late line is done
   function vmLate() { return !!(vmCur && vmCur.seq != null && vmCur.seq < vm.moveSeq); }
   function vmMoved() { if (vmCur && vmCur.seq != null && vmCur.seq > vm.moveSeq) vm.moveSeq = vmCur.seq; }
+  /* The saved log keeps the whole session: up to 5,000 lines of talk (and the microphone side's older lines) and, apart from them, up to 12,000 short diagnostic lines (5.8, entry.diag): a noisy room's many short
+     notes must never push the conversation out of the log. When one kind is over its cap its OLDEST line goes. */
+  function cvPush(entry) {
+    var d = !!entry.diag, i;
+    cv.all.push(entry); if (d) cv.nd++;
+    if (d ? cv.nd > 12000 : cv.all.length - cv.nd > 5000) {
+      for (i = 0; i < cv.all.length && !!cv.all[i].diag !== d; i++);
+      if (i < cv.all.length) { cv.all.splice(i, 1); if (d) cv.nd--; if (i < cv.from) cv.from--; }
+    }
+  }
+  /* Lines of talk and engine lines after a position in the log, not counting the diagnostic lines of 5.8: "hardly anything was said" and "the end of the meeting" must not be decided sooner because the microphone side wrote more. */
+  function cvSaid(since) { var n = 0, i; for (i = Math.max(0, since || 0); i < cv.all.length; i++) if (!cv.all[i].diag) n++; return n; }
   function cvAdd(entry) {  // the box shows the latest 200 lines; the saved log keeps the whole session
     cv.rows.push(entry); if (cv.rows.length > 200) cv.rows.shift();
-    cv.all.push(entry); if (cv.all.length > 5000) { cv.all.shift(); if (cv.from > 0) cv.from--; }
+    cvPush(entry);
     cvKeepAdd(entry);
   }
   /* What the microphone side did (listening on, speech heard, recognition ended or restarted, an error): always in the saved log, and in the box too when it matters, so a gap in the conversation can be explained. */
-  function vmEngineLog(name, detail, show) {
-    var t = '(listening) ' + name + (detail ? ': ' + detail : ''), entry = { who: 'engine', text: t, shown: t, at: Date.now(), did: [], done: true, m: null, engine: true };
-    cv.all.push(entry); if (cv.all.length > 5000) { cv.all.shift(); if (cv.from > 0) cv.from--; }
+  function vmEngineLog(name, detail, show, extra, epoch) {
+    /* 5.8: extra { diag, words } comes with the new lines: diag marks a short diagnostic line (not counted as talk, never the first thing that makes a log "unsaved"); words are what the speech service answered, and are
+       left out when another client or file has been started or opened since the listener began (epoch: the late answer of a stopped listener must not land in the next client's log). */
+    var diag = !!(extra && extra.diag), words = extra && extra.words ? String(extra.words) : '';
+    if (words) detail = (detail || '') + (epoch != null && epoch !== cv.epoch ? ' (the words are left out: another client or file was started or opened since)' : ': ' + words);
+    var t = '(listening) ' + name + (detail ? ': ' + detail : ''), entry = { who: 'engine', text: t, shown: t, at: Date.now(), did: [], done: true, m: null, engine: true, diag: diag };
+    cvPush(entry);
     cvKeepAdd(entry);
     if (show) { cv.rows.push(entry); if (cv.rows.length > 200) cv.rows.shift(); convoSoon(); }
   }
@@ -1360,7 +1376,7 @@
      done (and again once Claude's reply is in), under one session for the form's conversation. It stays there until the log is saved (or thrown away, or 14 days pass); the next time the page opens, or when a new
      client is started or opened, or when the Fact Find is saved, the page reminds the adviser that a log has not been saved. Nothing leaves the computer. */
   var keeper = (window.FF && FF.logkeep && FF.logkeep.available()) ? FF.logkeep.create(FF.logkeep.idbBackend()) : null, keepT = 0;
-  function cvKeepAdd(entry) { entry.kid = ++cv.kid; entry.kept = 0; cv.unsaved = true; if (!cv.startedAt) cv.startedAt = Date.now(); keepSoon(); }
+  function cvKeepAdd(entry) { entry.kid = ++cv.kid; entry.kept = 0; if (!entry.diag) { cv.unsaved = true; if (!cv.startedAt) cv.startedAt = Date.now(); } if (cv.unsaved) keepSoon(); }
   function keepSoon() { if (!keeper || keepT) return; keepT = setTimeout(function () { keepT = 0; keepFlush(false); }, 4000); }
   /* Writes the lines that are due: a line when it is done (or 20 s old), and once more 15 s after it was done, to take in Claude's reply. all: the page is closing, so everything goes now. */
   function keepFlush(all) {
@@ -1381,6 +1397,7 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') keepFlush(true); });
   /* A new client is started or another file opened: the conversation so far belongs to the form that is being left. It is kept (and the reminder shows if it was not saved), and the next lines start a new one. */
   function logBoundary() {
+    cv.epoch++;
     var had = cv.unsaved && cv.all.length > cv.from;
     if (!keeper) return;
     var flushed = keepFlush(true);
@@ -2999,7 +3016,7 @@
     vm.secAt[cur] = cv.all.length;
     if (!vm.on || vmSweepMode() !== '2' || !from) return;
     var since = vm.secAt[from] == null ? 0 : vm.secAt[from];
-    if (cv.all.length - since < 5) return;                                                    // hardly anything was said there
+    if (cvSaid(since) < 5) return;                                                            // hardly anything was said there
     var empty = vidx.fields.some(function (f) { return f.sec === from && !f.list && vmVisible(f) && !vmPrivate(f.id) && state.f[f.id].v === ''; }), lists = Object.keys(vidx.lists).some(function (k) { return vidx.lists[k].sec === from; });
     if (!empty && !lists) return;
     vm.sweepSecs[from] = Math.max(0, since - 3);
@@ -3124,7 +3141,7 @@
   function vmHear(text, who, meta) {
     text = String(text == null ? '' : text).trim();
     if (!text) return Promise.resolve();
-    if (!vm.on) { vmEngineLog('line not read', 'voice was off when it arrived: ' + text, false); return Promise.resolve(); }          // 5.8: it used to be dropped without a word
+    if (!vm.on) { vmEngineLog('line not read', 'voice was off when it arrived', false, { diag: true, words: text.slice(0, 200) }, cv.epoch); return Promise.resolve(); }          // 5.8: it used to be dropped without a word
     if (vm.paused) return vmKeepLine(text, who, meta, 'paused: not read');
     if (vmOwnNameOnly(text)) return vmKeepLine(text, who, meta, 'ignored: only the adviser\'s own name, which the speech service repeats when it hears no clear words');
     var shown = text, run = vmEmailRun(text, who) || vmNumberRun(text);
@@ -3165,7 +3182,7 @@
     if (on) meetingAsk();
     if (!on) listenStop();                                                                                       // no voice mode, nothing to listen for
     clearTimeout(vm.sweepT); vm.sweepSecs = {};
-    if (!on && vmSweepMode() !== '0' && vmAIReady() && cv.all.length - vm.sweptAll >= 6) drained.then(function () { vmSweep({ sec: null, from: 0, why: 'end' }); });     // the end of the meeting: nothing said is left unchecked
+    if (!on && vmSweepMode() !== '0' && vmAIReady() && cvSaid(vm.sweptAll) >= 6) drained.then(function () { vmSweep({ sec: null, from: 0, why: 'end' }); });     // the end of the meeting: nothing said is left unchecked
     if (!on) { document.querySelectorAll('.voice-wait,.voice-ok').forEach(function (e) { e.classList.remove('voice-wait', 'voice-ok'); }); $('#vdText').hidden = true; vmPickClose(); }
     vmRender(); vmMarkWait();
     if (on) vmWarm();
@@ -3225,7 +3242,7 @@
     consentNote();
     if (meeting.fresh()) { meeting.start(); meetingRender(); }                                        // the meeting starts when Listen is first pressed
     if (!vm.on) vmToggle(true);
-    var p = speechPrefs(), set = FF.lookup.getSettings(), status = '', kind = p.engine === 'chrome' ? 'warn' : '';
+    var p = speechPrefs(), set = FF.lookup.getSettings(), status = '', kind = p.engine === 'chrome' ? 'warn' : '', startEpoch = cv.epoch;
     lsn = FF.listen.create({
       engine: p.engine, model: p.model, openaiKey: set.openaiKey, openaiModel: set.openaiModel, usage: spendSpeech, prompt: vmSpeechHints, call: p.call && p.engine === 'openai',
       state: function (st, d) {
@@ -3242,7 +3259,7 @@
       text: function (t, m) { cv.live = ''; vmHear(t, m && m.who, m); },                  // the box in the right-hand pane shows the line and what became of it
       reading: function () { cv.live = '… reading what was just said'; convoSoon(); clearTimeout(cv.t); cv.t = setTimeout(function () { cv.live = ''; convoSoon(); }, 10000); },   // a line that came to nothing leaves no note behind
       note: function (msg) { listenShow(status, msg, 'warn'); },
-      event: vmEngineLog,
+      event: function (n, d, sh, x) { vmEngineLog(n, d, sh, x, startEpoch); },
       level: function (v) { var el = $('#lvl'); if (el) el.style.width = Math.round(v * 100) + '%'; },
       callLevel: function (v) { var el = $('#lvlc'), w = $('#lvlcWrap'); if (w) w.hidden = false; if (el) el.style.width = Math.round(v * 100) + '%'; }
     });
@@ -3312,7 +3329,7 @@
   if (restored) draftHold = true; else rememberHandle(null);
   layoutSetup(); convoRender();
   if (keeper) keeper.purge().then(function () { return logBarShow(); });                              // a log kept from an earlier page that was never saved: say so at once
-  window.FF.app = { get state() { return state; }, redraw: redraw, setState: function (s) { state = s; redraw(); }, makePdf: makePdf, voiceHear: vmHear, voice: vm, voiceLog: convoLog, spendSpeech: spendSpeech };
+  window.FF.app = { get state() { return state; }, redraw: redraw, setState: function (s) { state = s; redraw(); }, makePdf: makePdf, voiceHear: vmHear, voice: vm, voiceLog: convoLog, engineLog: vmEngineLog, spendSpeech: spendSpeech };
   redraw();
   if (restored) {
     var who = store.clientName(restored) || 'the last client', rd = document.createElement('dialog'); rd.id = 'restoreDraft';
