@@ -115,8 +115,78 @@
       .catch(function (e) { if (e && e.name !== 'AbortError') toast('Could not open: ' + e.message); });
   }
   /* Fill from Fact Find: the client's saved Fact Find (or the one on screen, through the hand-over) is read, never changed. */
+  /* ---------- Studio 3.0 (docs/OVERVIEW-STUDIO-SPEC.md section 13): ONE client, linked to its Fact Find ----------
+     The overview reads the client's newest Fact Find from the connected folders by itself when they are already allowed (Paul, answer f), otherwise with one click on "Link Fact Find…"; the header says "Fact Find <date> linked".
+     What the client WANTS and NEEDS flows from the Fact Find (automatic); what the client HAS goes back only through Update Fact Find, which changes nothing until Paul ticks Accept. */
+  var ffText = null, autoLinked = {};
+  function clientKey() { return calc.norm(state.header.sname) + '|' + calc.norm(state.header.fname); }
+  function paintFFLink() {
+    var el = $('#ffLink'); if (!el) return;
+    var ff = state.factFind, d = ff && ff.facts && ff.facts.header && ff.facts.header.date;
+    el.innerHTML = ff && ff.file ? '<span class="fflinked" title="' + esc(ff.file) + '">Fact Find ' + esc(d || '') + ' linked</span>' + (ffText ? '' : ' <button type="button" class="lnk" id="btnLinkFF">Link again&hellip;</button>') : '<button type="button" class="btn ghost small" id="btnLinkFF">Link Fact Find&hellip;</button>';
+    var b = $('#btnLinkFF'); if (b) b.onclick = function () { linkFactFind(true); };
+    paintOtherForms();
+  }
+  function linkFactFind(ask) {
+    var FU = window.FF && FF.foldersUI;
+    if (!state.header.sname || !FU || !FU.factFindFile) { if (ask) chooseFactFind(); return Promise.resolve(null); }
+    return FU.factFindFile({ kind: 'factfind', sname: state.header.sname, fname: state.header.fname }, !!ask).then(function (r) {
+      if (!r || !r.text) { if (ask) { toast(r && r.reason === 'nofile' ? 'The client\u2019s 2. Fact Find folder holds no Fact Find file yet: choose it yourself.' : 'The client\u2019s Fact Find was not found in the connected folders: choose it yourself.', 7000); chooseFactFind(); } return null; }
+      ffHandle = r.handle;
+      var j = null; try { j = JSON.parse(r.text); } catch (e) { return null; }
+      var same = state.factFind && state.factFind.file === r.name && state.factFind.facts && !store.diffFacts(state.factFind.facts, store.factsFrom(j));
+      if (same) { ffText = r.text; paintFFLink(); } else fillFactFind(r.text, r.name, !ask);
+      return r;
+    }, function () { if (ask) chooseFactFind(); return null; });
+  }
+  function autoLink() { if (!state.header.sname || autoLinked[clientKey()]) return; autoLinked[clientKey()] = true; linkFactFind(false); }
+  /* Other forms (spec 13.1): the Fact Find, the Risk Application and the Investment Application all open THIS client. The applications take the client the way they do from the Fact Find (?from=factfind); the Fact Find opens this
+     client's own file (?from=studio) and asks first when it has another client open. */
+  function paintOtherForms() {
+    var on = !!ffText, a = $('#linkFF'), b = $('#linkSR'), c = $('#linkCS');
+    if (a) a.setAttribute('href', on ? 'index.html?from=studio' : 'index.html');
+    [b, c].forEach(function (x) { if (x) x.setAttribute('href', (x.getAttribute('data-base') || x.getAttribute('href').split('?')[0]) + (on ? '?from=factfind' : '')); });
+  }
+  function handOver(e) {
+    var t = e.target.closest('#linkFF, #linkSR, #linkCS'); if (!t) return;
+    var HF2 = window.FF && FF.handover, name = (state.factFind && state.factFind.file) || '';
+    if (!ffText || !HF2) { toast('This client\u2019s Fact Find is not linked yet: use Link Fact Find… (at the top) first, so the page opens with this client.', 8000); return; }
+    if (t.id === 'linkFF') HF2.sendFull(ffText, name); else HF2.send(ffText, name);
+  }
+  /* Update Fact Find (spec 13.2): the differences between what the documents say the client HAS and the Fact Find, each with a tick box; nothing changes until Accept. Accepted: the previous Fact Find is kept (a dated copy beside
+     it) and the updated one is written in its place in the client's 2. Fact Find folder (or saved through the Save window). */
+  function openUpdateFF() {
+    if (!ffText) { toast('Link the client\u2019s Fact Find first (Link Fact Find… at the top).', 7000); return; }
+    var ups = store.ffUpdates(state, ffText), dlg = document.createElement('dialog'); dlg.className = 'fdlg wide'; dlg.id = 'updateFF';
+    dlg.innerHTML = '<h3>Update Fact Find</h3><p class="sub">What the documents say the client HAS, set against the Fact Find (' + esc((state.factFind && state.factFind.file) || '') + '). Tick what to accept: nothing changes in the Fact Find until you click Accept. The previous Fact Find is kept.</p>' +
+      (ups.length ? '<div class="fflist">' + ups.map(function (u, i) { return '<label class="ffup"><input type="checkbox" data-u="' + i + '"><span>' + esc(u.text) + '</span></label>'; }).join('') + '</div>' : '<p>The Fact Find already says what the documents say: nothing to update.</p>') +
+      '<div class="dlg-actions"><button type="button" class="btn ghost small" data-no>Cancel</button><span class="grow"></span>' + (ups.length ? '<button type="button" class="btn small" data-acc>Accept ticked</button>' : '') + '</div>';
+    document.body.appendChild(dlg);
+    var end = function () { dlg.close(); dlg.remove(); };
+    dlg.addEventListener('cancel', function (e) { e.preventDefault(); end(); });
+    dlg.addEventListener('click', function (e) {
+      if (e.target.closest('[data-no]')) { end(); return; }
+      if (!e.target.closest('[data-acc]')) return;
+      var ids = [].filter.call(dlg.querySelectorAll('input[data-u]'), function (c) { return c.checked; }).map(function (c) { return ups[+c.getAttribute('data-u')].id; });
+      if (!ids.length) { toast('Nothing is ticked: nothing changed.', 5000); return; }
+      end(); writeUpdatedFF(store.applyFfUpdates(ffText, ups, ids), ids.length);
+    });
+    dlg.showModal();
+  }
+  function writeUpdatedFF(text, n) {
+    var name = (state.factFind && state.factFind.file) || ('Fact Find (Audio to Text) - ' + schema.todayDMY().replace(/\//g, '.') + ' - (' + schema.clientFull(state) + ').json'), d = schema.todayDMY().split('/'), keep = name.replace(/\.json$/i, '') + ' - before Overview update ' + d[0] + '.' + d[1] + '.' + d[2].slice(2) + '.json';
+    var old = ffText, FU = window.FF && FF.foldersUI, info = { kind: 'factfind', sname: state.header.sname, fname: state.header.fname };
+    var put = function (blob, nm, opened) {
+      var picker = function (start) { var po = { suggestedName: nm, types: [{ description: 'Fact Find', accept: { 'application/json': ['.json'] } }] }; if (start) po.startIn = start; else po.id = 'fact-find-data'; return window.showSaveFilePicker ? window.showSaveFilePicker(po) : Promise.reject(new Error('no Save window')); };
+      var go = FU ? FU.open({ kind: 'factfind', info: info, name: nm, hints: [ffHandle].filter(Boolean), openedHandle: opened || null, picker: picker, toast: toast, startedAt: Date.now(), retry: function () {} }) : picker().then(function (h) { return { handle: h }; });
+      return go.then(function (x) { return util.writeVerified(x.handle, blob, {}); });
+    };
+    put(new Blob([old], { type: 'application/json' }), keep, null).then(function () { return put(new Blob([text], { type: 'application/json' }), name, ffHandle); }).then(function () {
+      ffText = text; fillFactFind(text, name, true); toast('The Fact Find is updated (' + n + (n === 1 ? ' change' : ' changes') + ', marked from the Overview). The previous one is kept as ' + keep + '.', 10000);
+    }).catch(function (e) { if (!e || e.name !== 'AbortError') { download(new Blob([text], { type: 'application/json' }), name); toast('The Fact Find could not be written into the client\u2019s folder, so it was downloaded: ' + name + '. Nothing else changed.', 12000); } });
+  }
   function fillFactFind(text, name, quiet) {
-    try {
+    try { ffText = text;
       checksOpen = false; checksInner = false; var rep = store.fillFromFactFind(state, text, name); check.settleAll(state); touch(); redraw(); checkPass(); readFactNotes();
       var bits = [];
       if (rep.added) bits.push(rep.added + (rep.added === 1 ? ' item' : ' items') + ' added');
@@ -1008,8 +1078,10 @@
     $('#btnAgree').hidden = !c.check;
     $('#verLine').textContent = 'Version ' + schema.pageVersion + ', ' + schema.released;
     paintDots();
-    drawChecks(); drawMeta(); paintWhy();
+    drawChecks(); drawMeta(); paintWhy(); paintFFLink();
+    clearTimeout(linkT); linkT = setTimeout(autoLink, 1200);          // Studio 3.0: the client's Fact Find is linked by itself once the client is known (and the folders are allowed)
   }
+  var linkT = null;
   function paintWhy() {
     document.querySelectorAll('[data-why]').forEach(function (el) { var t = lineWhy(el.getAttribute('data-why')), tr = el.closest('tr'); el.textContent = t; if (tr) tr.classList.toggle('ffdiff', !!t); });
   }
@@ -1623,6 +1695,9 @@
     });
     var rest = res.files.map(function (f, i) { return { f: f, i: i }; }).filter(function (x) { return x.f.group == null; });
     if (groups.length && rest.length) html += '<div class="pkh"><b>Other documents</b><span class="pkt">Astute reports, quotes, the schedules of the Policy Schedules folder, notes</span></div>';
+    /* Studio 3.0 (spec 14.2 and 6): a document of an earlier year is not read; it is listed only in the folded "Not used (earlier years)" list at the end, with the quotes of this overview that are History (each can come back:
+       Back to this review, Paul's answer i) and the folders that are not live. */
+    var earlier = function (x) { var w = tp.older && tp.older.get(x.f); return !!w && /^(older year|no year found)/.test(String(w)); }, restOld = rest.filter(earlier); rest = rest.filter(function (x) { return !earlier(x); });
     var restNot = rest.filter(function (x) { return tp.notAsked && tp.notAsked.has(x.f); }), restAsked = rest.filter(function (x) { return !(tp.notAsked && tp.notAsked.has(x.f)); });          // round 2.2
     var rowOf2 = function (x) {
       var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ '));
@@ -1631,11 +1706,18 @@
     restAsked.forEach(rowOf2);
     var anyAsked = restAsked.some(function (x) { var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ ')); return c && schema.blocksById[c.block] && schema.blocksById[c.block].need; });
     if (restNot.length) { html += '<details class="pknot"' + (anyAsked ? '' : ' open') + '><summary>Found, not asked for (' + restNot.length + ')</summary>' + (anyAsked ? '' : '<p class="sub">Nothing the Fact Find asks for was found in the folder. These quotes were found, but not asked for: click Add it on the ones you want.</p>'); restNot.forEach(rowOf2); html += '</details>'; }          // round 2.4: listed once, unticked, each with an Add it button: nothing is silently missed
+    var hist = calc.historyList(state), dead = res.notLive || [], nUsed = restOld.length + hist.length + dead.length;
+    if (nUsed) {
+      html += '<details class="pknotused"><summary>Not used (earlier years) (' + nUsed + ')</summary>';
+      restOld.forEach(function (x) { html += fileRow(x.f, x.i, String(tp.older.get(x.f))); });
+      hist.forEach(function (x) { html += '<div class="pkhist"><span>' + esc(calc.quoteHeading(x.q)) + ' <i>(' + esc(x.why) + ')</i></span> <button type="button" class="btn ghost small" data-revive="' + esc(x.block) + '|' + esc(x.q.id) + '">Back to this review</button></div>'; });
+      dead.forEach(function (x) { html += '<div class="pkhist"><span>' + esc(x.name) + ' <i>(not live: never read)</i></span></div>'; });
+      html += '</details>';
+    }
     var notes = [];
     if (plan && plan.ffOnly && plan.ffOnly.length) notes.push({ cls: 'warn', text: 'In the Fact Find, but no policy folder was found for: ' + plan.ffOnly.map(function (it) { return [it.who, it.product].filter(Boolean).join(' '); }).join('; ') + '.' });
     if (plan && plan.ffNotLive && plan.ffNotLive.length) notes.push({ cls: 'warn', text: 'The Fact Find lists ' + plan.ffNotLive.map(function (x) { return [x.item.who, x.item.product].filter(Boolean).join(' ') + ' (its folder “' + x.folder.name + '” is not live)'; }).join('; ') + '.' });
     if (plan && plan.priorOnly && plan.priorOnly.length) notes.push({ cls: '', text: 'In the last overview only (no folder, not in the Fact Find): ' + plan.priorOnly.map(function (it) { return [it.who, it.product].filter(Boolean).join(' '); }).join('; ') + '.' });
-    if (res.notLive && res.notLive.length) notes.push({ cls: '', text: 'Not live, so not looked into: ' + res.notLive.map(function (x) { return x.name; }).join('; ') + '.' });
     if (res.other && res.other.length) notes.push({ cls: '', text: 'Folders that are not policy folders, not looked into: ' + res.other.join('; ') + '.' });
     if (res.overview && !res.overview.json && res.overview.pdf) notes.push({ cls: '', text: 'The last overview (' + res.overview.pdf.name + ') was found as a PDF only, so it was not compared.' });
     groups.forEach(function (g) { if (g.foreign && g.foreign.length) notes.push({ cls: '', text: 'Left out of ' + g.name + ' because their names are another insurer’s, not this policy’s: ' + g.foreign.join('; ') + '.' }); });
@@ -1650,6 +1732,8 @@
       function end(v) { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); }
       dlg.addEventListener('click', function (e) {
         var ad = e.target.closest('[data-add]');
+        var rv = e.target.closest('[data-revive]');
+        if (rv) { var ab = rv.getAttribute('data-revive').split('|'), rq = (state.blocks[ab[0]].quotes || []).filter(function (x) { return x.id === ab[1]; })[0]; if (rq) { rq.status = 'pending'; rq.uw = null; calc.counterOffers(state, rq).forEach(function (c) { if (c.status === 'notaccepted') c.status = 'pending'; }); touch(); redraw(); } rv.textContent = 'Back in this review'; rv.disabled = true; return; }
         if (ad) { e.preventDefault(); var cb = ad.closest('label').querySelector('input[type=checkbox]'); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); return; }          // round 2.4: Add it ticks the file, Added shows it will be loaded
         if (e.target.closest('[data-yes]')) end([].filter.call(dlg.querySelectorAll('input[type=checkbox]'), function (c) { return c.checked; }).map(function (c) { return res.files[+c.getAttribute('data-i')]; }));
         if (e.target.closest('[data-no]')) end([]);
@@ -2075,15 +2159,13 @@
   try { restoredBase = restored ? (localStorage.getItem(DRAFT_KEY + '-file') || '') : ''; } catch (e) { restoredBase = ''; }
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
-  window.OV.app = { get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, openUpdateFF: openUpdateFF, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
   if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? HF.peek() : null; HF.stripFlag(window); }
-  ['#linkSR', '#linkCS'].forEach(function (sel) {
-    var a = HF && $(sel);
-    if (a) a.addEventListener('click', function () { var h = HF.peek(); a.href = a.getAttribute('data-base') + (h && HF.sameClient(h.who, state.header.fname, state.header.sname) ? '?from=factfind' : ''); });
-  });
+  var ofm = $('#otherForms'); if (ofm) ofm.addEventListener('click', handOver, true);          // Studio 3.0 (spec 13.1): every form opens THIS client
+  $('#btnUpdateFF').addEventListener('click', openUpdateFF);
   function hoWho(ho) { return [ho.who && ho.who.fname, ho.who && ho.who.sname].filter(Boolean).join(' ') || 'the client'; }
   if (HO && !restored) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true);
   if (restored) {

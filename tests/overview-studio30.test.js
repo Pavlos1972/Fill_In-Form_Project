@@ -211,3 +211,46 @@ test('spec 9 and 10: Servicing quotes are grouped by policy, only the newest of 
   assert.ok(/class="secth">' \+ esc\(e\.label\)/.test(ui), 'a sub-heading per policy');
   assert.ok(/canSf = calc\.hasGroupRisk\(state\) \|\| calc\.discretionary\(state\)\.length > 0 \|\| calc\.retirementFunds\(state\)\.length > 0/.test(ui));
 });
+
+/* ---------- Step 4: the Fact Find link and the information flow (spec 13), loading (spec 14) ---------- */
+test('acceptance 13: Update Fact Find lists the RA and the policy differences and changes nothing until Accept; only boxes that exist are written, the rest is one dated note line (Paul, answer e)', () => {
+  const s = settled(), ffText = JSON.stringify(DM.FF), ups = store.ffUpdates(s, ffText);
+  assert.ok(ups.some(u => /^Allan Gray RA: policy number 500001; start 01\/06\/2015/.test(u.text)), 'the RA');
+  assert.ok(ups.some(u => /^BrightRock 700000001: policy number 700000001; product Personal Cover; start 01\/05\/2023; life cover R4,100,000/.test(u.text)), 'the policy');
+  assert.strictEqual(JSON.stringify(DM.FF), ffText, 'listing changes nothing');
+  assert.strictEqual(store.applyFfUpdates(ffText, ups, []), store.applyFfUpdates(ffText, ups, []).replace(/"modified":"[^"]*"/, m => m), 'nothing ticked');
+  const none = JSON.parse(store.applyFfUpdates(ffText, ups, [])); delete none.modified; assert.deepStrictEqual(none, JSON.parse(ffText), 'nothing changes until something is ticked and Accept is clicked');
+  const all = JSON.parse(store.applyFfUpdates(ffText, ups, ups.map(u => u.id)));
+  assert.ok(/^From Overview \d\d\/\d\d\/\d{4}: Allan Gray RA - policy number 500001; start 01\/06\/2015 \(Statement 18\/04\/2024\)\.$/m.test(all.f.n_retire.v), 'a dated note line in the Retirement funding notes box');
+  assert.deepStrictEqual(all.f.ps_risk, { v: 'Policy Schedules saved in Client File', st: 'verify' }, 'the schedules box of our policies');
+  const before = Object.keys(JSON.parse(ffText).f).sort(), after = Object.keys(all.f).filter(k => before.indexOf(k) < 0).sort();
+  assert.deepStrictEqual(after, ['n_cover', 'n_inv', 'n_retire', 'ps_risk'], 'only existing Fact Find boxes (no new id)');
+  const ffIds = require('../app/js/schema.js').fieldsById; after.forEach(k => assert.ok(ffIds[k], k + ' is a Fact Find id'));
+  /* a newer statement value is a box update, marked to verify */
+  const n = settled(), it = n.blocks.investments.items.filter(i => i.provider === 'Satrix')[0];
+  OV.docs.applyInvestment(n, it, { valueDate: '24/11/2026', gross: 41000 }, 'Satrix - 24.11.26.pdf');
+  const u2 = store.ffUpdates(n, ffText).filter(u => u.kind === 'box' && u.list === 'inv' && u.col === 'val')[0];
+  assert.ok(u2 && /Satrix Unit trust value R38,000\.00 → statement 24\/11\/2026 R41,000\.00/.test(u2.text), u2 && u2.text);
+  const w = JSON.parse(store.applyFfUpdates(ffText, [u2], [u2.id])); assert.deepStrictEqual([w.l.inv[1].d.val, w.l.inv[1].st], ['R 41 000.00', 'verify']);
+});
+
+test('acceptance 13 (the link): Other forms open THIS client: the Fact Find with ?from=studio and the whole file, the applications with ?from=factfind; the Fact Find asks first when another client is open', () => {
+  const HF = require('../app/js/handover.js'), mem = {}, win = { localStorage: { getItem: k => mem[k] || null, setItem: (k, v) => { mem[k] = v; }, removeItem: k => { delete mem[k]; } }, location: { search: '?from=studio' } };
+  assert.ok(HF.sendFull(JSON.stringify(DM.FF), 'Fact Find (Audio to Text) - 20.11.26 - (Daniel Marsh).json', win));
+  const r = HF.peekFull(win); assert.deepStrictEqual([r.who.fname, r.who.sname, JSON.parse(r.text).f.dob.v], ['Daniel', 'Marsh', '14/03/1979'], 'the whole Fact Find file, as the Studio read it');
+  assert.ok(HF.wantsStudio(win));
+  const ui = app('js/ov-ui.js'), ffui = app('js/ui.js');
+  assert.ok(/a\.setAttribute\('href', on \? 'index\.html\?from=studio' : 'index\.html'\)/.test(ui) && /\? '\?from=factfind' : ''/.test(ui));
+  assert.ok(/Open ' \+ esc\(fromWho\) \+ '\\u2019s Fact Find instead of ' \+ esc\(otherWho\) \+ '\? \(your open one is saved first\)/.test(ffui), 'the Fact Find\'s question, in the spec\'s words');
+  assert.ok(/return saveJson\(\); \}\)\.then\(function \(\) \{ if \(dirty\)/.test(ffui), 'the open one is saved first; when it cannot be saved the other is not opened');
+  assert.ok(/Fact Find ' \+ esc\(d \|\| ''\) \+ ' linked/.test(ui) && /Link Fact Find&hellip;/.test(ui), 'the header says the Fact Find is linked, or offers the one click');
+  assert.ok(/FU\.factFindFile\(\{ kind: 'factfind', sname: state\.header\.sname, fname: state\.header\.fname \}, !!ask\)/.test(ui) && /linkFactFind\(false\)/.test(ui), 'linked by itself when the folders are allowed (ask false), else one click (Paul, answer f)');
+});
+
+test('spec 14 and Paul\'s answer i: earlier-year documents and History quotes are listed only in the Load window\'s folded "Not used (earlier years)" list, each History quote with Back to this review', () => {
+  const ui = app('js/ov-ui.js');
+  assert.ok(/<details class="pknotused"><summary>Not used \(earlier years\) \(' \+ nUsed \+ '\)<\/summary>/.test(ui));
+  assert.ok(/data-revive="' \+ esc\(x\.block\) \+ '\|' \+ esc\(x\.q\.id\) \+ '">Back to this review<\/button>/.test(ui));
+  assert.ok(/\/\^\(older year\|no year found\)\//.test(ui), 'only an earlier year moves there (a newer date in the same year stays in the list)');
+  const s = settled(); assert.deepStrictEqual(calc.historyList(s).map(x => x.q.number), ['110000009'], 'the 2025 servicing quote is the History Daniel has');
+});
