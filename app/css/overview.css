@@ -399,3 +399,9 @@ ul.svchg li.removed { color: #B3261E; }
 .badge.pend { display: inline-block; padding: 1px 8px; border-radius: 9px; background: #f5a623; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 .zeronote { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 13px; font-weight: 600; }
 .ovt.ret td:first-child { text-align: left; }
+/* round 2.8: the Business section */
+.ovt.bizf th { text-align: left; width: 32%; font-weight: 600; }
+.ovt.bizf td, .ovt.bizpol td, .ovt.bizq td, .ovt.bizp td { text-align: left; }
+.ovt.bizq span.amber { color: var(--warn); font-weight: 600; }
+.ovt.bizq span.ok { color: var(--ok, #2d6a3e); }
+#nav .sep.grp[data-group="biz"] { margin-top: 10px; }
