@@ -557,6 +557,26 @@
     });
     return { policy: pol, bright: true, sentences: out };
   }
+  /* Round 2.7 (the Overview framework rulebook, section 7): an accepted servicing quote that is not in force yet is a Pending change on the current policy it is about.
+     One banner per policy: "Accepted change: from <date> this policy becomes R<premium> a month (<kind> <number>): <what changes>. The new schedule replaces these lines when it arrives."
+     A schedule dated on or after the change's start date has it folded in: no banner. null when there is none. */
+  function pendingChange(state, item) {
+    if (!item) return null; var hit = null;
+    schema.BLOCKS.forEach(function (b) {
+      if (!b.servicing || hit) return;
+      shownQuotes(state, b.id).forEach(function (q) {
+        if (hit || isCounter(state, q) || servicingPolicy(state, q) !== item || quoteRole(state, q).role !== 'pending') return;
+        var live = effectiveQuote(state, q) || q, sd = schema.parseDMY(live.startDate), src = item.src && schema.parseDMY(item.src.date);
+        if (sd && src && (src.y * 10000 + src.m * 100 + src.d) >= (sd.y * 10000 + sd.m * 100 + sd.d)) return;          // the new schedule has arrived: the change is part of it
+        hit = { q: q, live: live, block: b };
+      });
+    });
+    if (!hit) return null;
+    var live = hit.live, ch = servicingChanges(state, hit.q), what = ch.sentences.length ? ch.sentences[0].text + (ch.sentences.length > 1 ? ' (and ' + (ch.sentences.length - 1) + ' more)' : '') : (hit.q.reason || '');
+    var ref = hit.block.one.replace(/ quote$/, '') + (live.number ? ' ' + live.number : '');
+    var text = 'Accepted change: ' + (live.startDate ? 'from ' + live.startDate + ' ' : '') + 'this policy becomes ' + (isNum(live.premium) ? fmtR(live.premium) + ' a month' : 'the new premium') + ' (' + ref + ')' + (what ? ': ' + what : '') + '. The new schedule replaces these lines when it arrives.';
+    return { text: text, quote: hit.q, startDate: live.startDate || null, premium: isNum(live.premium) ? live.premium : null };
+  }
   /* A "+R1,234" or "−R1,234" for a difference; "R0" when there is none. */
   function fmtDiff(n) { if (!isNum(n)) return ''; if (Math.abs(n) < 0.005) return 'R0'; return (n > 0 ? '+' : '−') + fmtR(Math.abs(n)); }
   function pillarOfBlock() { return P; }
@@ -645,7 +665,7 @@
   var PAGE_WHY = { svFna: 'Left out: no servicing FNA quote.', svShortfall: 'Left out: no servicing shortfall quote.', svReduced: 'Left out: no servicing reduced quote.', svIncrease: 'Left out: no straight increase.', svReduction: 'Left out: no straight reduction.', fna: 'Left out: no FNA quote.', shortfallQuote: 'Left out: no shortfall quote.', reduced: 'Left out: no reduced quote.', comparative: 'Left out: no comparative quote.', proposed: 'Left out: there are no proposed investments.', goals: 'Left out: no goal analysis report was asked for.' };
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
-  return { olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

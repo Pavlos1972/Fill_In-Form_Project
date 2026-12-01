@@ -260,6 +260,7 @@
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
       var pn = calc.policyNote(state, e, ri), out = [], mk = function (txt, red) { return [{ content: t(txt), colSpan: 9, styles: { halign: 'left', fontStyle: red ? 'bold' : 'normal', textColor: red ? RED : MUTED, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]; };
+      var pc = calc.pendingChange(state, e.item); if (pc) out.push([{ content: t('Pending: ' + pc.text), colSpan: 9, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]);          // round 2.7: an accepted change not in force yet
       if (!pn) return out;
       out.push(mk(pn.text, true)); if (pn.brokerText) out.push(mk(pn.brokerText, pn.record === 'moves' && !pn.date));
       return out;
@@ -320,12 +321,12 @@
     if (!items.length) return empty(doc, y, 'There are no current investments in place.');
     var rows = items.map(function (i) {
       var vs = i.valueSource || {}, src = vs.kind ? (vs.kind === 'astute' ? 'Astute report' : 'Investment schedule') + (vs.date ? '\n' + vs.date : '') : '-';
-      return [{ content: t((i.provider || 'Investment') + '\n' + (i.product || '')), ov: { tick: !!i.wr }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(i.valueDate || '-'), center(src), right(A(i.gross)), right(A(i.penalty)),
-        right(calc.isNum(i.gross) ? A(calc.r2(i.gross - (calc.isNum(i.penalty) ? i.penalty : 0))) : '-'), right(PC(i.returnRate)), right(PC(i.aci)), right(A(i.monthly))];
+      return [{ content: t((i.provider || 'Investment') + '\n' + [i.product, i.policyNo ? 'Policy ' + i.policyNo : ''].filter(Boolean).join('  |  ')), ov: { tick: !!i.wr }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(i.startDate || '-'), center((i.valueDate || '-') + (vs.kind ? '\n' + (vs.kind === 'astute' ? 'Astute report' : 'Investment schedule') + (vs.date && vs.date !== i.valueDate ? ' ' + vs.date : '') : '')), right(A(i.gross)), right(A(i.penalty)),
+        right(calc.isNum(i.gross) ? A(calc.r2(i.gross - (calc.isNum(i.penalty) ? i.penalty : 0))) : '-'), right(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '\n' + t(i.returnBasis) : '') : '-'), right(PC(i.aci)), right(A(i.monthly))];
     });
     var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: ORANGE }); };
     rows.push([{ content: 'Total investments', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f(''), f(''), f(A(pi.gross)), f(A(pi.penalty)), f(A(pi.net)), f(''), f(''), f(A(pi.monthly))]);
-    return table(doc, y, { head: [['Investment', 'Values at', 'Source', 'Gross fund value', 'Penalties', 'Net fund value', 'Rate of return', 'ACI', 'Premium']], colw: [56, 24, 40, 30, 26, 30, 20, 17, 30], align: ['left'], body: rows, draw: drawOv });
+    return table(doc, y, { head: [['Investment', 'Start date', 'Values at', 'Gross fund value', 'Penalties', 'Net fund value', 'Rate of return', 'ACI', 'Premium']], colw: [56, 22, 40, 30, 26, 30, 24, 15, 30], align: ['left'], body: rows, draw: drawOv });
   }
   function proposedPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), items = calc.active(state.blocks.proposed.items);
