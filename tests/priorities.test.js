@@ -348,7 +348,7 @@ test('the action points follow a schedule choice that was made, with or without 
   set(s, 'ps_risk', ''); assert.ok(!A.local(s).some(l => /personal risk policies/.test(l)));                              // unticked and not a policy the client has: nothing
   set(s, 'has_risk', 'Yes'); assert.ok(A.local(s).includes('Draw the current policy schedules for the personal risk policies from Astute once the signed LOA is back.'), '3.6: the LOA is Yes and the investments say Astute, so the other policies the client has are drawn from Astute too');
   store.addRow(s, 'ret_pp', { prov: 'Sanlam' }); assert.ok(A.local(s).includes('Draw the Sanlam policy schedule from Astute once the signed LOA is back: pension or provident fund.'), A.local(s).join(' | '));       // 5.9: one request per insurer, naming the product
-  const t = fresh(); set(t, 'fname', 'Thandi'); store.addRow(t, 'ret_pp', { prov: 'Sanlam' }); assert.ok(A.local(t).includes('Ask the client Thandi how the Sanlam policy schedule will be provided: pension or provident fund.'), 'without an Astute choice and the LOA the question is still asked');
+  const t = fresh(); set(t, 'fname', 'Thandi'); store.addRow(t, 'ret_pp', { prov: 'Sanlam' }); assert.ok(A.local(t).includes('Request the current Sanlam pension or provident fund statement from the client Thandi.'), 'without an Astute choice and the LOA the question is still asked');
 });
 
 test('the LOA question comes first on the Personal & group risk cover page, with Yes, No and Not now', () => {
@@ -426,11 +426,11 @@ test('the action points follow the schedule choices, the LOA answer, the credit 
   assert.ok(A.local(s).includes('Ask the client Thandi to send the Allan Gray policy schedule directly (there is no signed LOA): retirement annuity.'), A.local(s).join(' | '));      // Astute chosen, no signed LOA: ask the client directly
   assert.ok(!A.local(s).some(l => /^Send Thandi the LOA/.test(l)));
   set(s, 'loa', 'Not now'); assert.ok(A.local(s).includes('Do not send the LOA to the client Thandi yet: not ready to sign. Raise it again at the follow-up appointment.'));
-  set(s, 'ps_ra', ''); set(s, 'ps_risk', ''); assert.ok(A.local(s).includes('Ask the client Thandi how the Liberty policy schedule will be provided: personal risk policy.') && A.local(s).includes('Ask the client Thandi how the Discovery policy schedule will be provided: personal risk policy.'));   // not asked yet
+  set(s, 'ps_ra', ''); set(s, 'ps_risk', ''); assert.ok(A.local(s).includes('Request the current Liberty personal risk policy schedule from the client Thandi.') && A.local(s).includes('Request the current Discovery personal risk policy schedule from the client Thandi.'));   // not asked yet
   set(s, 'pr_life', schema.NOT_PRIORITY); assert.ok(!A.local(s).some(l => /FNA/.test(l)) && !A.local(s).some(l => /Personal Risk Covers/.test(l)));      // a quote of an area that is not a priority is not asked for
   set(s, 'next_appt', ''); assert.strictEqual(A.local(s).pop(), 'Set up a follow-up appointment with the client Thandi (date and time to be agreed).');
   const e = fresh(); assert.deepStrictEqual(A.local(e), ['Set up a follow-up appointment with the client (date and time to be agreed).']);                            // cover not asked about, nothing recorded: nothing to chase
-  set(e, 'has_risk', 'Yes'); assert.strictEqual(A.local(e)[0], 'Ask the client how the current policy schedules for the personal risk policies will be provided.');   // cover said to exist, schedule not asked yet
+  set(e, 'has_risk', 'Yes'); assert.strictEqual(A.local(e)[0], 'Request the current policy schedules for the personal risk policies from the client.');   // cover said to exist, schedule not asked yet
   const k1 = A.key(A.facts(pa())); set(s, 'fname', 'Sipho'); assert.notStrictEqual(A.key(A.facts(s)), k1);
 });
 test('the action points request: only the facts go to Claude, with rules for what to write, and the reply is tidied', async () => {
