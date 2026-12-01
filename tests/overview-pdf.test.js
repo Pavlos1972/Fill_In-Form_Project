@@ -116,7 +116,7 @@ test('Studio 3.0 (spec 7, 10, 11): the pages: policies with their total, group b
   ['2. Group benefits', 'Group life cover', 'Severe illness', 'Lump sum disability', 'Income disability (p.m.)', 'Funeral cover', 'Test Group', 'R810,000', 'To age 70'].forEach(x => assert.ok(grp.includes(x), 'group: ' + x));
   assert.ok(!/Personal investments|Test RA Co/.test(grp), 'Studio 3.0 (spec 7.2): investments and retirement funds are not on the group page');
   assert.ok(page(POS.investments).includes('3. Investments') && page(POS.investments).includes('No personal investments in place.'), 'Studio 3.0 (spec 7.3): discretionary money only: the RA is a retirement fund');
-  ['4. Retirement funds', 'Test RA Co', 'RA', 'R50,000', 'R600 p.m.', 'Total'].forEach(x => assert.ok(page(POS.retire).includes(x), 'retirement funds: ' + x));
+  ['4. Retirement funds', 'Test RA Co', 'RA', 'R50,000', 'R600.00 p.m.', 'Total'].forEach(x => assert.ok(page(POS.retire).includes(x), 'retirement funds (Studio 3.1: contributions with two decimals): ' + x));
   const sf = page(POS.needs);
   ['6. Needs & shortfall', 'Shortfall', 'Group benefits', 'Investments', 'Retirement funds', 'Current cover', 'R3,900,000', 'R810,000'].forEach(x => assert.ok(sf.includes(x), 'needs & shortfall: ' + x));
   assert.ok(sf.includes(calc.fmtR(3900000 - 810000 - 50000)), 'the life cover shortfall is worked out the same as on the screen (Studio 3.0 spec 7.6: the RA counts as a retirement fund)');

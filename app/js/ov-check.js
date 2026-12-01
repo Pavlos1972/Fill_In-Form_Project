@@ -111,6 +111,10 @@
 
     if (facts) {
       calc.active(B.policies.items).forEach(function (it) {
+        if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
+          var lt = calc.totals(it);
+          schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
+        }
         if (!it.ffKey) return;
         var r = (facts.risk || []).filter(function (x) { return x.ffKey === it.ffKey; })[0];
         if (!r) { add('ff.missing', 'policies', it.insurer || 'A policy', 'is not in the Fact Find any more.'); return; }

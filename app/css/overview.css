@@ -441,3 +441,6 @@ ul.svchg li.removed { color: #B3261E; }
 /* Studio 3.0 (Paul 19:52): two sources that disagree, both shown with a button for each */
 #main small.pick { display: block; margin-top: 4px; padding: 3px 6px; border-radius: 6px; background: #FFF4E0; color: #8A5300; white-space: normal; }
 #main small.pick .pickb { display: block; white-space: normal; text-align: left; margin: 3px 0 0; color: #0F6E99; text-decoration: underline; }
+/* Studio 3.1: the ABI list wraps inside its own cell, never into the premium */
+#main .ovt .abil { white-space: normal; overflow-wrap: anywhere; display: inline-block; max-width: 100%; text-align: right; line-height: 1.25; }
+.pres .abil { white-space: normal; display: inline-block; line-height: 1.2; }
