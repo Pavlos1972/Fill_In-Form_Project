@@ -1,4 +1,4 @@
-/* Client Overview Studio 2.1 (25 November, Paul's answers relayed by the Fix Skills chat at 18:36): (1) the five blocks of "Where the client is now" ALWAYS print (an empty one says so in ONE line); every quote page (the five servicing pages and FNA,
+/* Client Overview Studio 2.1 (25 November, Paul's answers relayed by the Fix Skills chat at 18:36): (1) the five blocks of "Where you are now" ALWAYS print (an empty one says so in ONE line); every quote page (the five servicing pages and FNA,
    Shortfall, Reduced and Comparative quotes) prints only when it holds a quote; (2) the new BrightRock quote naming guide:  BR <Type> - <quote no> - R<premium> - dd.mm.yy - (<Initials Surname>)  with the types FNA, Shortfall, Reduced, Quote, Serv FNA, Serv Shortfall,
    Serv Reduced, Serv Increase, Serv Decrease, CMPO (the same quote number as its quote) and  - SIGNED  at the end of a signed copy. Without a screen: the printing rules (calc.pageShown, the Presentation's blockOn), the name table (docs.classify) and the signed-copy
    rule (folders.js signedTwins, which the pick list's tickPlan calls). The PDF and the pick list on a real folder tree are looked at in tests/browser/t-overview-round210.js. Invented clients and numbers only. */
@@ -49,7 +49,7 @@ test('proposed investments and goal reports keep the earlier rule: only when the
   assert.ok(/id === 'proposed'\) return active/.test(src) && /id === 'goals'\) return active/.test(src), 'both are still decided by their own items');
 });
 
-test('every empty page of Where the client is now says so in ONE line, on the page and in the Presentation', () => {
+test('every empty page of Where you are now says so in ONE line, on the page and in the Presentation', () => {
   const pdf = app('js/ov-pdf.js'), pv = app('js/ov-present.js');
   ['There are no current policies in place.', 'There are no current investments in place.'].forEach(t => {
     assert.ok(pv.includes(t), 'the Presentation says: ' + t);
@@ -142,7 +142,7 @@ test('the pick list asks signedTwins, groups a quote with no policy folder by it
 });
 
 test('the page is 2.1 (the decimal after 2.0), the layout stays 0.1, no key is added (contract revision p), and the changed scripts carry new tags', () => {
-  assert.ok(/^2\.[12345]$/.test(schema.pageVersion), 'the page is 2.1 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.0'), 'compared as decimals');
+  assert.ok(/^2\.[123456]$/.test(schema.pageVersion), 'the page is 2.1 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.0'), 'compared as decimals');
   const html = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125[bc]|20261130[a-z]|20261201[a-z])').test(html), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125b|20261130[a-z]|20261201[a-z])/.test(app(f)), f));

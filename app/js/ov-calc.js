@@ -603,7 +603,7 @@
     return { pairs: pairs, missing: missing, extra: debts.filter(function (l) { return !used[l.id]; }) };
   }
 
-  /* Which pages the PDF and the Presentation have (Paul, 25 November, round 2.1, replacing the 22 November rule): the five blocks of "Where the client is now" ALWAYS have a page, and an empty one says so in ONE line (There are no current investments in place.);
+  /* Which pages the PDF and the Presentation have (Paul, 25 November, round 2.1, replacing the 22 November rule): the five blocks of "Where you are now" ALWAYS have a page, and an empty one says so in ONE line (There are no current investments in place.);
      every QUOTE page (the five servicing pages and FNA, Shortfall, Reduced and Comparative quotes) is there only when it holds a quote; Proposed investments and Goal analysis reports keep the 22 November rule (there only when they hold something: a proposal, or a report that was asked for or has figures). */
   function asked(state) { var f = state && state.factFind && state.factFind.facts; return (f && f.asked) || {}; }
   function pageShown(state, id) {

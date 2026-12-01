@@ -385,3 +385,11 @@ ul.svchg li.removed { color: #B3261E; }
 .navhist { margin: 10px 0 4px; font-size: 13px; }
 .navhist summary { cursor: pointer; color: #5b6772; font-weight: 600; padding: 4px 8px; }
 .navhist button small { display: block; color: #8a949c; font-weight: 400; }
+
+/* Studio 2.6: the menu (rulebook section 4) */
+#nav .entry > span { flex-wrap: wrap; }
+#nav .entry small.d { flex-basis: 100%; padding-left: 22px; display: block; color: #8a949c; font-weight: 400; font-size: 11.5px; }
+.navsub { margin: 0 0 4px 14px; font-size: 13px; }
+.navsub summary { cursor: pointer; color: #6b7680; padding: 3px 8px; font-size: 12.5px; }
+.revsec { margin-bottom: 22px; }
+.revsec h3.secth { margin: 6px 0 10px; color: #0F6E99; }

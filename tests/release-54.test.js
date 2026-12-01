@@ -44,12 +44,12 @@ function fnaFilled(s) {
 }
 
 test('the schema: eleven blocks in the fixed order, four pillars, three decisions, seven underwriting steps, Paul\'s standards', () => {
-  assert.deepStrictEqual(schema.BLOCKS.map(b => b.n + ' ' + b.title), ['1 Current policies', '2 Group benefits & personal investments', '3 Current investments', '4 Medical aid, will & short-term', '5 Shortfall (needs calculation)', '6 Servicing FNA quote', '7 Servicing shortfall quote', '8 Servicing reduced quote', '9 Straight increase', '10 Straight reduction', '11 FNA quote', '12 Shortfall quote', '13 Reduced quotes', '14 Comparative quotes', '15 Proposed investments', '16 Goal analysis reports']);
+  assert.deepStrictEqual(schema.BLOCKS.map(b => b.n + ' ' + b.title), ['1 Current personal risk policies', '2 Group benefits & personal investments', '3 Current investments', '4 Medical aid, will & short-term', '5 Shortfall (needs calculation)', '6 Servicing FNA quote', '7 Servicing shortfall quote', '8 Servicing reduced quote', '9 Straight increase', '10 Straight reduction', '11 FNA quote', '12 Shortfall quote', '13 Reduced quotes', '14 Comparative quotes', '15 Proposed investments', '16 Goal analysis reports']);
   assert.deepStrictEqual(schema.PILLARS.map(p => p.id), ['life', 'sev', 'lsd', 'ip']);
   assert.deepStrictEqual(schema.STATUS.map(s => s.l), ['Pending client decision', 'Accepted', 'Not accepted']);
   assert.deepStrictEqual(schema.UW.map(s => s.l), ['Pending underwriting', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)']);
   assert.deepStrictEqual(schema.STANDARDS, { aci: 10, abi: { child: 5, household: 5, debt: 0, death: 3, dread: 3 } });
-  assert.deepStrictEqual(schema.BLOCKS.filter(b => b.ff).map(b => b.id), ['policies', 'group', 'investments'], 'Current policies, Group benefits and Current investments follow the Fact Find');
+  assert.deepStrictEqual(schema.BLOCKS.filter(b => b.ff).map(b => b.id), ['policies', 'group', 'investments'], 'Current personal risk policies, Group benefits and Current investments follow the Fact Find');
   assert.strictEqual(schema.version, '0.1');
 });
 

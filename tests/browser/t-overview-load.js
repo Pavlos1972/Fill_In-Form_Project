@@ -70,15 +70,15 @@ srv.listen(0, async () => {
   ok((await Promise.all(['btnLoad', 'btnFolders', 'btnReview', 'btnSaveAs', 'btnSettings'].map(id => vis(p0, id)))).every(Boolean), '1. the More menu holds Fill from Fact Find, Folders, New review year, Save as and Settings');
   await p0.keyboard.press('Escape'); ok(!(await vis(p0, 'btnSettings')), '1. Escape closes the More menu');
   ok(!top.docs, '1. there is no Documents panel on the right');
-  ok(top.nums.length === 17 && top.nums.every(t => !/^\d/.test(t)) && top.nums[11] === 'FNA quote' && top.nums[13] === 'Reduced quotes' && top.h2 === 'Client details', '1. the menu has no block numbers: ' + top.nums.join(' | '));
+  ok(top.nums.length >= 17 && top.nums.every(t => !/^\d/.test(t)) && top.nums.includes('FNA quote') && top.nums.includes('Reduced quotes') && top.nums.some(t => /^New policies/.test(t)) && top.h2 === 'Client details', '1. the menu has no block numbers: ' + top.nums.join(' | '));
   await p0.evaluate(t => OV.app.fillFactFindText(t, 'ff.json'), JSON.stringify(FFJ)); await p0.evaluate(() => { OV.app.setState(OV.app.state); });
   /* the pager skips a page that does not apply */
   const pager = async id => { await p0.evaluate(i => OV.app.go(i), id); await p0.waitForTimeout(80); return p0.evaluate(() => [...document.querySelectorAll('#main .pagenav button')].map(x => x.textContent.replace(/\s+/g, ' ').trim())); };
-  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: FNA quote \u203a']), '1. Next from Shortfall is the FNA quote: the five servicing pages are passed by while they are empty (round 2.0)');
+  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: New policies \u203a']), '1. Next from Shortfall is New policies (Studio 2.6: the pager follows the menu; there is no servicing quote, so no policy entry)');
   await p0.evaluate(() => { OV.app.state.blocks.group.items.forEach(g => { g.removed = true; }); OV.app.redraw(); });
-  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: FNA quote \u203a']), '1. and without group risk too');
+  ok(JSON.stringify(await pager('shortfall')) === JSON.stringify(['\u2039 Back: Medical aid, will & short-term', 'Next: New policies \u203a']), '1. and without group risk too');
   ok(JSON.stringify(await pager('reduced')) === JSON.stringify(['\u2039 Back: FNA quote', 'Next: Comparative quotes \u203a']), '1. without group risk the Shortfall quote page is skipped, going back too');
-  ok((await pager('_client')).join('|') === 'Next: Current policies \u203a' && (await pager('goals')).join('|') === '\u2039 Back: Proposed investments', '1. Client details has only Next; the last page only Back');
+  ok((await pager('_client')).join('|') === 'Next: Current personal risk policies \u203a' && (await pager('goals')).join('|') === '\u2039 Back: Proposed investments', '1. Client details has only Next; the last page only Back');
   await p0.evaluate(() => { OV.app.state.blocks.group.items.forEach(g => { g.removed = false; }); OV.app.redraw(); });
   /* reading is on, there is no key: said plainly, with a link to Settings */
   await p0.evaluate(() => OV.app.ingest([new File(['FNA11'], 'BR FNA - 100000011 - 19.11.26.pdf', { type: 'application/pdf' })], { block: 'fna' }));
@@ -155,7 +155,7 @@ srv.listen(0, async () => {
   ok(dom.ticks === 5 && dom.ticksTxt === 1, '2. on the screen: five green ticks (the child and the two debts that agree with the Fact Find, and the household and dread lines, which are in the quote), and "to check" on the Mahindra only: ' + dom.ticks + ' / ' + dom.ticksTxt);
   ok(dom.why.some(t => /Mahindra XUV 700 is in the quote, not in the Fact Find\./.test(t)), '2. the reason is on the line: ' + dom.why.join(' | '));
   ok(dom.aci.length === 6 && dom.aci.every(t => t === dom.quoteAci && t === '7.5% + defined age rater'), '2. the ACI on every line carries the same words as the quote\'s: ' + dom.aci.join(' | '));
-  ok(await p.evaluate(() => { const r = document.querySelector('[data-prog=fna]'), q = document.querySelector('[data-prog=reduced]'), po = document.querySelector('[data-prog=policies]'); return [r, q, po].every(e => e && !e.hidden && /done/.test(e.className) && /Downloaded and populated/.test(e.textContent)); }), '2. each block\'s bar is green with "Downloaded and populated" (FNA quote, Reduced quotes, Current policies)');
+  ok(await p.evaluate(() => { const r = document.querySelector('[data-prog=fna]'), q = document.querySelector('[data-prog=reduced]'), po = document.querySelector('[data-prog=policies]'); return [r, q, po].every(e => e && !e.hidden && /done/.test(e.className) && /Downloaded and populated/.test(e.textContent)); }), '2. each block\'s bar is green with "Downloaded and populated" (FNA quote, Reduced quotes, Current personal risk policies)');
   /* the two Liberty schedules */
   const pol = s.blocks.policies.items;
   ok(pol.length === 2 && pol[0].premium === 500 && pol[0].policyNo === 'L-500' && pol[1].premium === 700 && pol[1].policyNo === 'L-700' && pol.every(i => i.lines.length === 1), '2. two Liberty policies: each schedule went to its own policy (by the policy number and the premium): ' + pol.map(i => i.policyNo + ' R' + i.premium).join(', '));

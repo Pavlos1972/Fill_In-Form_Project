@@ -108,7 +108,7 @@ test('a BrightRock line is drawn as the lump sum, the monthly figure under it, a
 test('the other blocks: policies with their totals, group benefits with the personal investments, the shortfall, investments, proposed, goals, other', () => {
   PDF.build(filled());
   const pol = page(1);
-  ['1. Current policies', 'Other Insurer', 'Our Insurer', 'Total: policies where we are the broker', 'Total: other brokers', 'Grand total (all policies)', 'R1,000,000', 'R300,000', 'R500,000', 'R10,000 p.m.', 'R2,100'].forEach(x => assert.ok(pol.includes(x), 'policies: ' + x));
+  ['1. Current personal risk policies', 'Other Insurer', 'Our Insurer', 'Total: policies where we are the broker', 'Total: other brokers', 'Grand total (all policies)', 'R1,000,000', 'R300,000', 'R500,000', 'R10,000 p.m.', 'R2,100'].forEach(x => assert.ok(pol.includes(x), 'policies: ' + x));
   const grp = page(POS.group);
   ['2. Group benefits & personal investments', 'Group risk   Test Group', 'R810,000', 'To age 70', 'Personal investments', 'R50,000', 'Total'].forEach(x => assert.ok(grp.includes(x), 'group: ' + x));
   const sf = page(POS.shortfall);
@@ -126,7 +126,7 @@ const pageOf = (st, id) => PDF.pagesOf(st).ids.indexOf(id);
 test('an empty block says so in plain words; a page with nothing to say is left out and its tab is greyed', () => {
   const s = store.blank(); s.header.fname = 'Test'; s.header.sname = 'Client'; PDF.build(s);
   const ids = PDF.pagesOf(s).ids;
-  assert.deepStrictEqual(ids, ['cover', 'policies', 'group', 'investments', 'other', 'shortfall'], 'round 2.1: the five pages of Where the client is now are always there; no quote page, proposed investments or goal reports: those pages are left out');
+  assert.deepStrictEqual(ids, ['cover', 'policies', 'group', 'investments', 'other', 'shortfall'], 'round 2.1: the five pages of Where you are now are always there; no quote page, proposed investments or goal reports: those pages are left out');
   assert.strictEqual(pages.length, ids.length);
   assert.ok(/There is no FNA quote yet/.test(page(pageOf(s, 'shortfall'))) && /There are no current policies in place\./.test(page(pageOf(s, 'policies'))));
   assert.ok(/No medical aid, gap cover, will, legacy plan or short-term insurance is recorded\./.test(page(pageOf(s, 'other'))) && !/Company & product/.test(page(pageOf(s, 'other'))), 'the Medical aid, will & short-term page says so in one line, with no table');
@@ -148,7 +148,7 @@ test('left-out pages: the tab row has only the pages that exist (cover and the p
   assert.deepStrictEqual(PDF.pagesOf(s).no, [1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'page number of every block in the order cover, the sixteen blocks; 0 = left out');
 });
 
-test('round 2.1: the five blocks of Where the client is now always have a page; every quote page only when it holds a quote; Proposed and Goals need something', () => {
+test('round 2.1: the five blocks of Where you are now always have a page; every quote page only when it holds a quote; Proposed and Goals need something', () => {
   const s = filled();
   assert.ok(calc.pageShown(s, 'shortfallQuote') && calc.pageShown(s, 'comparative') && calc.pageShown(s, 'proposed') && calc.pageShown(s, 'goals'));
   s.factFind.facts.asked = { sf: false, comparative: false };
@@ -160,7 +160,7 @@ test('round 2.1: the five blocks of Where the client is now always have a page; 
   assert.ok(!calc.pageShown(t, 'proposed') && !calc.pageShown(t, 'goals'));
   t.blocks.goals.items[0].currentValuePm = 1000;
   assert.ok(calc.pageShown(t, 'goals'), 'a report with figures is shown');
-  assert.ok(['policies', 'group', 'shortfall', 'investments', 'other'].every(id => calc.pageShown(store.blank(), id)), 'Where the client is now is always there');
+  assert.ok(['policies', 'group', 'shortfall', 'investments', 'other'].every(id => calc.pageShown(store.blank(), id)), 'Where you are now is always there');
   assert.ok(['fna', 'shortfallQuote', 'reduced', 'comparative', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'].every(id => !calc.pageShown(store.blank(), id)), 'no quote, no page');
 });
 

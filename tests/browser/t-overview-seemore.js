@@ -113,7 +113,7 @@ srv.listen(0, async () => {
   const pdfInfo = await pg.evaluate(() => { const st = OV.app.state; st.blocks.fna.quotes[0].removed = false; OV.app.setState(st); const d = OV.app.makePdf(); return { pages: d.internal.getNumberOfPages(), ids: OV.pdf.pagesOf(st).ids }; });
   ok(pdfInfo.pages === pdfInfo.ids.length && pdfInfo.ids.length === 12, '7. with a shortfall quote, a comparative quote, a proposal and a goal report asked for, the PDF has all twelve pages');
   const lean = await pg.evaluate(() => { const st = OV.store.blank(); st.header.fname = 'Lean'; st.header.sname = 'Client'; OV.app.setState(st); const d = OV.app.makePdf(); const pdf = d.output('datauristring'); return { pages: d.internal.getNumberOfPages(), ids: OV.pdf.pagesOf(st).ids, pdf }; });
-  ok(lean.pages === 6 && lean.ids.join(',') === 'cover,policies,group,investments,other,shortfall', '7. with none of those (round 2.1: no quote, no proposal, no goal report) only the cover and the five pages of Where the client is now are printed: ' + lean.ids.join(', '));
+  ok(lean.pages === 6 && lean.ids.join(',') === 'cover,policies,group,investments,other,shortfall', '7. with none of those (round 2.1: no quote, no proposal, no goal report) only the cover and the five pages of Where you are now are printed: ' + lean.ids.join(', '));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'seemore-')), pf = path.join(tmp, 'lean.pdf'); fs.writeFileSync(pf, Buffer.from(lean.pdf.split(',')[1], 'base64'));
   const txt = cp.execFileSync('pdftotext', ['-layout', pf, '-'], { encoding: 'utf8' });
   ok(/There are no group benefits in place\./.test(txt) && /There are no personal investments in place\./.test(txt) && /There are no current investments in place\./.test(txt), '7. the empty group page and the empty investments page say so');
@@ -140,10 +140,10 @@ srv.listen(0, async () => {
   });
   ok(pr.bg === 'rgb(255, 255, 255)', '8. the Presentation has a white background: ' + pr.bg);
   ok(pr.logo, '8. the Wealth Revolution logo is in the bar');
-  ok(pr.tabs === 'Overview,Current policies,Group benefits,Investments,Other,Shortfall' && pr.off === 0 && pr.cards === 0, '8. with nothing in the overview the Overview tab and the five tabs of Where the client is now are there and open (round 2.1; the quote and investment headings are not shown), and (round 2.4) the Overview shows no card, only its heading and one small line naming what is left off: ' + JSON.stringify(pr));
+  ok(pr.tabs === 'Overview,Current personal risk policies,Group benefits,Investments,Other,Shortfall' && pr.off === 0 && pr.cards === 0, '8. with nothing in the overview the Overview tab and the five tabs of Where you are now are there and open (round 2.1; the quote and investment headings are not shown), and (round 2.4) the Overview shows no card, only its heading and one small line naming what is left off: ' + JSON.stringify(pr));
   await pg.screenshot({ path: out + '/seemore-present-map.png' });
   await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => OV.present.ps.tab === 'policies'), '8. next goes to Current policies: the five pages of Where the client is now are always open (round 2.1)');
+  ok(await pg.evaluate(() => OV.present.ps.tab === 'policies'), '8. next goes to Current personal risk policies: the five pages of Where you are now are always open (round 2.1)');
   await pg.keyboard.press('ArrowLeft'); await pg.waitForTimeout(150);
   ok(await pg.evaluate(() => OV.present.ps.tab === 'map' && document.querySelectorAll('.pcard').length === 0 && /^Not part of this review: /.test((document.querySelector('.pleft') || {}).textContent || '')), '8. back returns to the Overview, which (round 2.4) has no card for what is not in the file and says so in one small line: no quote, no card for a quote');
   await pg.keyboard.press('Escape');

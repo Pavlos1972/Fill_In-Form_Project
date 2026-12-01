@@ -84,7 +84,7 @@ srv.listen(0, async () => {
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist');
   const list = await p.evaluate(() => [...document.querySelectorAll('dialog.fdlg .flist label')].map(l => ({ t: l.textContent.replace(/\s+/g, ' ').trim(), on: l.querySelector('input').checked })));
   const lf = n => list.filter(x => x.t.indexOf(n) >= 0)[0];
-  ok(lf('Lifestyle Protector') && lf('Lifestyle Protector').on && /Current policies/.test(lf('Lifestyle Protector').t), '9. a schedule whose name does not say what it is is ticked as a policy because of its folder (6. Policy Schedules): ' + (lf('Lifestyle Protector') || {}).t);
+  ok(lf('Lifestyle Protector') && lf('Lifestyle Protector').on && /Current personal risk policies/.test(lf('Lifestyle Protector').t), '9. a schedule whose name does not say what it is is ticked as a policy because of its folder (6. Policy Schedules): ' + (lf('Lifestyle Protector') || {}).t);
   ok(lf('Astute') && lf('Astute').on, '5. the Astute report is ticked');
   ok(lf('Re BrightRock quotes.eml') && lf('Re BrightRock quotes.eml').on && /BrightRock email/.test(lf('Re BrightRock quotes.eml').t), '3. the e-mail saved in the quotes folder is listed and ticked: ' + (lf('Re BrightRock quotes.eml') || {}).t);
   await p.click('dialog.fdlg [data-yes]'); await waitDone(); await p.waitForTimeout(600);
