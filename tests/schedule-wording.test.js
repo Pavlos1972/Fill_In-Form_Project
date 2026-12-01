@@ -35,23 +35,24 @@ test('a file saved with the old wording opens with the wording of each area, tic
   const again = store.fromJSON(store.toJSON(s)); assert.strictEqual(again.f.ps_risk.v, s.f.ps_risk.v);                      // opening it again changes nothing
 });
 
-test('the action point for a request made in the meeting says to await the client\'s response, in each area', () => {
+test('the action point for a request made in the meeting is a follow-up, never "await client response" (5.9: waiting is not a task), in each area', () => {
   const what = { risk: 'personal risk policies', grp: 'group risk benefits', ra: 'retirement annuities', pp: 'pension and provident funds', inv: 'investments' };
   Object.keys(AREAS).forEach(k => {
     const s = fresh(); set(s, 'fname', 'Thandi'); set(s, 'ps_' + k, schema.psClient[k]);
-    assert.ok(A.local(s).includes('Follow up with the client Thandi for the current policy schedules, asked for in the meeting, for the ' + what[k] + ': await client response.'), k + ': ' + A.local(s).join(' | '));
+    assert.ok(A.local(s).includes('Follow up with the client Thandi for the current policy schedules for the ' + what[k] + ', asked for in the meeting.'), k + ': ' + A.local(s).join(' | '));
+    assert.ok(!A.local(s).some(p => /await client response/i.test(p)), k);
   });
   const a = fresh(); set(a, 'fname', 'Thandi'); set(a, 'loa', 'Yes'); set(a, 'ps_inv', ASTUTE);
   assert.ok(!A.local(a).some(p => /await client response/.test(p)));                                                        // Astute alone: nothing to await from the client
   const both = fresh(); set(both, 'fname', 'Thandi'); set(both, 'loa', 'Yes'); set(both, 'ps_ra', schema.psClient.ra + '; ' + ASTUTE);
-  assert.ok(A.local(both).some(p => /asked for in the meeting.*await client response/.test(p)) && A.local(both).some(p => /Draw the current policy schedules/.test(p)));
+  assert.ok(A.local(both).some(p => /asked for in the meeting\.$/.test(p)) && A.local(both).some(p => /Draw the current policy schedules/.test(p)));
 });
 
-test('the facts for Claude keep one name for the choice, and the Claude instructions say to await the response', () => {
+test('the facts for Claude keep one name for the choice, and the Claude instructions say never to write "await client response" (5.9)', () => {
   const s = fresh(); set(s, 'ps_risk', schema.psClient.risk);
   assert.deepStrictEqual(A.facts(s).schedules[0].requested, [OLD]);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'js', 'voice-ai.js'), 'utf8');
-  assert.ok(src.includes('await client response'));
+  assert.ok(/never write "await client response"/.test(src));
 });
 
 test('voice ticks the first choice of the box that is being asked about', () => {

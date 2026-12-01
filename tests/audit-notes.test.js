@@ -13,7 +13,7 @@ const points = s => { set(s, 'fname', 'Thandi'); return A.local(s); };
 
 test('each BrightRock Fractured quote block has a note under it saying what it is based on; the standard blocks have none', () => {
   const br = life().filter(b => b.lane === 'br'), std = life().filter(b => b.lane === 'std');
-  assert.deepStrictEqual(br.map(b => [b.row, b.note]), [['fna', 'BR FNA Quote based on Fact Find'], ['sf', 'BR Shortfall Quote based on BR FNA Quote minus Group Risk'], ['red', 'BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)']]);
+  assert.deepStrictEqual(br.map(b => [b.row, b.note]), [['fna', 'BR FNA Quote based on Fact Find'], ['sf', 'BR Shortfall Quote based on BR FNA Quote minus Group Risk'], ['lfl', 'BR Like-for-like Quote based on the current policy schedule'], ['red', 'BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)']]);
   assert.ok(std.every(b => !b.note));
   assert.deepStrictEqual(schema.brBasis, { fna: 'BR FNA Quote based on Fact Find', sf: 'BR Shortfall Quote based on BR FNA Quote minus Group Risk', red: 'BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)' });
 });

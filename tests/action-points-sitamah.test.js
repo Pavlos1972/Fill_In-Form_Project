@@ -12,7 +12,7 @@ const set = (s, id, v) => store.setField(s, id, v);
 test('the box opens with a line to Sitamah, naming the client in full with the role', () => {
   const s = fresh(); set(s, 'fname', 'Thandi'); set(s, 'sname', 'Dlamini');
   assert.strictEqual(A.header(s), 'Sitamah, please action these for the client Thandi Dlamini:');
-  assert.strictEqual(A.text(['Send the LOA.'], s), 'Sitamah, please action these for the client Thandi Dlamini:\n- Send the LOA.');
+  assert.strictEqual(A.text(['Send the LOA.'], s), 'Sitamah, please action these for the client Thandi Dlamini:\n1. Paperwork\n- Send the LOA.');       // 5.9: under the heading of its group
   assert.strictEqual(A.text(['Send the LOA.']), '- Send the LOA.', 'with no form, only the points');
   assert.strictEqual(A.header(fresh()), 'Sitamah, please action these for the client:');
   const t = fresh(); set(t, 'fname', 'Thandi'); assert.strictEqual(A.header(t), 'Sitamah, please action these for the client Thandi:');
@@ -34,10 +34,10 @@ test('every point is an order: it starts with a verb, not with a report about th
   const s = fresh(); set(s, 'fname', 'Thandi'); set(s, 'loa', 'Not now'); set(s, 'pref_spend', 'R 1 000.00'); set(s, 'fna_req', 'Request a quote'); set(s, 'ps_grp', 'Other'); set(s, 'ps_grp_ot', 'Employer will send'); set(s, 'has_group', 'Yes'); store.addRow(s, 'grp', { prov: 'Old Mutual' });
   const lines = A.local(s);
   assert.ok(lines.some(l => /^Do not send the LOA to the client Thandi yet: not ready to sign\./.test(l)));
-  assert.ok(lines.some(l => /^Await the current policy schedules for the group risk benefits \(Old Mutual\): Employer will send\./.test(l)));
+  assert.ok(lines.some(l => /^Get the Old Mutual policy schedule \(Employer will send\): group risk benefits\./.test(l)), lines.join(' | '));       // 5.9: one request per insurer, naming the product
   assert.ok(lines.some(l => /^Note for the life quotes that the client Thandi prefers to spend R 1 000 p\.m\./.test(l)));
   const firstWords = lines.map(l => l.split(' ')[0]);
-  const verbs = ['Send', 'Do', 'Ask', 'Follow', 'Draw', 'Await', 'Request', 'Note', 'Set'];
+  const verbs = ['Send', 'Do', 'Ask', 'Follow', 'Draw', 'Await', 'Get', 'Request', 'Note', 'Set', 'Once'];
   firstWords.forEach(w => assert.ok(verbs.includes(w), 'not an order: ' + w));
 });
 

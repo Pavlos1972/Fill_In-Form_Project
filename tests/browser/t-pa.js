@@ -28,7 +28,7 @@ srv.listen(0, async () => {
   ok(asked >= 1, 'Claude was asked to write the points');
   ok(/Written by Claude/.test(await status()), 'the status says Claude wrote them: ' + (await status()));
   ok(t.split('\n')[0] === 'Sitamah, please action these for the client Sitimah Nathoo:', 'the line to Sitamah is still first (added by the form)');
-  ok(/^- Follow up with the client Sitimah for the current policy schedules, await client response\./m.test(t), 'a point addressed to Sitamah is straightened, and the client has the role: ' + JSON.stringify(t.split('\n')[1]));
+  ok(/^- Follow up with the client Sitimah for the current policy schedules\.$/m.test(t), 'a point addressed to Sitamah is straightened, the client has the role, and (5.9) the waiting is taken off: ' + JSON.stringify(t.split('\n').slice(1, 3)));
   ok(/^- Ask Valerie to contact the client Sitimah about medical aid\./m.test(t), 'the client has the role in every point');
   ok(!/^- Sitamah/m.test(t), 'no point starts with Sitamah');
   ok(errs.length === 0, 'no page errors ' + errs.join('|'));

@@ -13,14 +13,14 @@ const set = (s, id, v) => store.setField(s, id, v);
 const GO = schema.PRIORITY, NO = schema.NOT_PRIORITY;
 const prio = schema.sections.find(x => x.id === 'prio');
 
-test('the eight priority areas are numbered 1 to 8 in the order they appear, and Business assurance has no number', () => {
+test('the nine priority areas are numbered 1 to 9 in the order they appear; Business Assurance is number 2 with a decision of its own (5.9)', () => {
   const dec = schema.panels.filter(p => p.dec);
-  assert.deepStrictEqual(dec.map(p => [p.n, p.id]), [[1, 'life'], [2, 'ra'], [3, 'rgar'], [4, 'inv'], [5, 'egar'], [6, 'med'], [7, 'will'], [8, 'st']]);
+  assert.deepStrictEqual(dec.map(p => [p.n, p.id]), [[1, 'life'], [2, 'biz'], [3, 'ra'], [4, 'rgar'], [5, 'inv'], [6, 'egar'], [7, 'med'], [8, 'will'], [9, 'st']]);
   assert.strictEqual(schema.areaTitle(schema.panelsById.life), '1. Personal Risk Covers');
-  assert.strictEqual(schema.areaTitle(schema.panelsById.st), '8. Short Term');
-  assert.strictEqual(schema.areaTitle(schema.panelsById.biz), 'Business assurance');
+  assert.strictEqual(schema.areaTitle(schema.panelsById.st), '9. Short Term');
+  assert.strictEqual(schema.areaTitle(schema.panelsById.biz), '2. Business Assurance');
   const order = prio.blocks.map(b => b.pri).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i);
-  assert.deepStrictEqual(order.filter(x => x !== 'biz'), dec.map(p => p.id), 'the areas are on the page in the order of their numbers');
+  assert.deepStrictEqual(order, dec.map(p => p.id), 'the areas are on the page in the order of their numbers');
 });
 
 test('the Priorities to be Focused on box is the first thing on the Client priorities page, and is not a voice box', () => {
@@ -38,18 +38,18 @@ test('only the green priorities are in it, numbered, in order, each with what is
   store.addRow(s, 'invq', { req: 'Request a quote', ins: 'Allan Gray', monthly: 'R 5 000.00' });
   set(s, 'pr_life_cm', 'Wants to replace the old Liberty cover.');
   const f = A.focusFacts(s);
-  assert.deepStrictEqual(f.areas.map(a => [a.number, a.area]), [[1, 'Personal Risk Covers'], [8, 'Short Term']], 'green only (not the red, the yellow or the undecided), in number order');
+  assert.deepStrictEqual(f.areas.map(a => [a.number, a.area]), [[1, 'Personal Risk Covers'], [9, 'Short Term']], 'green only (not the red, the yellow or the undecided), in number order');
   const text = A.focusLocal(s);
   assert.strictEqual(text.split('\n')[0], '1. Personal Risk Covers');
   assert.match(text, /Recommend: Request a BrightRock Fractured FNA quote \(New Business\): BR FNA Quote based on Fact Find\./);
   assert.match(text, /Client: Wants to replace the old Liberty cover\./);
-  assert.match(text, /\n\n8\. Short Term\nRecommend: Referral: Cameron to contact the client about short-term insurance\.\nClient: Agrees\./);
+  assert.match(text, /\n\n9\. Short Term\nRecommend: Referral: Cameron to contact the client about short-term insurance\.\nClient: Agrees\./);
   assert.ok(!/Valerie|Allan Gray|Investment/.test(text), 'the yellow and red areas are never in it');
 });
 
 test('the box fills as the client agrees and empties again when no priority is green', () => {
   const s = fresh(); set(s, 'pr_will', GO);
-  assert.strictEqual(A.focusLocal(s), '7. Will\nRecommend: Nothing asked for yet: decide what to quote or refer.\nClient: Agrees.');
+  assert.strictEqual(A.focusLocal(s), '8. Will\nRecommend: Nothing asked for yet: decide what to quote or refer.\nClient: Agrees.');
   set(s, 'ref_will', 'Capital Legacy to contact client'); assert.match(A.focusLocal(s), /Recommend: Referral: Capital Legacy to contact the client about the will\./);
   set(s, 'pr_will', NO); assert.strictEqual(A.focusLocal(s), '');
 });
@@ -67,15 +67,15 @@ test('schedules of a green area are a Come back with line; credit life stays wit
 test('the facts for Claude: green areas only, with the form\'s own wording, and the headings are put in by the form', async () => {
   const s = fresh(); set(s, 'fname', 'Thandi'); set(s, 'pr_life', GO); set(s, 'pr_ra', GO); set(s, 'pr_rgar', GO);
   store.addRow(s, 'raq', { req: 'Request a quote', ins: 'Old Mutual', monthly: 'R 5 000.00' }); set(s, 'rgar_req', 'Request an RGAR'); set(s, 'ret_age', '65');
-  const f = A.focusFacts(s); assert.deepStrictEqual(f.areas.map(a => a.number), [1, 2, 3]);
+  const f = A.focusFacts(s); assert.deepStrictEqual(f.areas.map(a => a.number), [1, 3, 4]);
   assert.deepStrictEqual(f.areas[1].quotes_to_request, ['Request a retirement annuity quote from Old Mutual for R 5 000 p.m.']);
   let sent = null;
-  const by = await AI.focusPoints({ ask: (system, content) => { sent = { system, content: JSON.parse(content) }; return Promise.resolve('{"areas": {"1": {"recommend": "- Get the BrightRock quote for Thandi", "client": "Agrees", "back": ["The needs analysis"]}, "2": {"recommend": "Request the RA quote from Old Mutual, R 5 000 p.m.", "client": "Wants to know where she stands", "back": ["Check the paid-up RAs", "a", "b", "c"]}, "3": {"recommend": "", "client": "", "back": []}}}'); }, model: 'm', facts: f });
-  assert.deepStrictEqual(by, { 1: { recommend: 'Get the BrightRock quote for the client Thandi', client: 'Agrees', back: ['The needs analysis'] }, 2: { recommend: 'Request the RA quote from Old Mutual, R 5 000 p.m.', client: 'Wants to know where she stands', back: ['Check the paid-up RAs', 'A', 'B'] }, 3: { recommend: '', client: '', back: [] } });
+  const by = await AI.focusPoints({ ask: (system, content) => { sent = { system, content: JSON.parse(content) }; return Promise.resolve('{"areas": {"1": {"recommend": "- Get the BrightRock quote for Thandi", "client": "Agrees", "back": ["The needs analysis"]}, "3": {"recommend": "Request the RA quote from Old Mutual, R 5 000 p.m.", "client": "Wants to know where she stands", "back": ["Check the paid-up RAs", "a", "b", "c"]}, "4": {"recommend": "", "client": "", "back": []}}}'); }, model: 'm', facts: f });
+  assert.deepStrictEqual(by, { 1: { recommend: 'Get the BrightRock quote for the client Thandi', client: 'Agrees', back: ['The needs analysis'] }, 3: { recommend: 'Request the RA quote from Old Mutual, R 5 000 p.m.', client: 'Wants to know where she stands', back: ['Check the paid-up RAs', 'A', 'B'] }, 4: { recommend: '', client: '', back: [] } });
   assert.deepStrictEqual(Object.keys(sent.content).sort(), ['facts', 'today']); assert.match(sent.system, /GREEN/); assert.match(sent.system, /never invent/);
   const t = A.focusText(f, by);
   assert.strictEqual(t.split('\n\n').length, 3);
-  assert.match(t, /^1\. Personal Risk Covers\nRecommend: Get the BrightRock quote for the client Thandi\nClient: Agrees\nCome back with:\n- The needs analysis\n\n2\. Retirement Planning\nRecommend: Request the RA quote from Old Mutual, R 5 000 p\.m\.\nClient: Wants to know where she stands\nCome back with:\n- Check the paid-up RAs\n- A\n- B\n\n3\. RGAR\nRecommend: Request a retirement goal analysis \(RGAR\)/, 'an area Claude gave nothing for keeps the plain version');
+  assert.match(t, /^1\. Personal Risk Covers\nRecommend: Get the BrightRock quote for the client Thandi\nClient: Agrees\nCome back with:\n- The needs analysis\n\n3\. Retirement Planning\nRecommend: Request the RA quote from Old Mutual, R 5 000 p\.m\.\nClient: Wants to know where she stands\nCome back with:\n- Check the paid-up RAs\n- A\n- B\n\n4\. RGAR\nRecommend: Request a retirement goal analysis \(RGAR\)/, 'an area Claude gave nothing for keeps the plain version');
   await assert.rejects(AI.focusPoints({ ask: () => Promise.reject(new Error('no connection')), model: 'm', facts: f }), /no connection/);
 });
 
@@ -134,5 +134,5 @@ test('a green area is sent with the notes of its own pages', () => {
   const s = fresh(); set(s, 'fname', 'Rosalind'); set(s, 'pr_life', GO); set(s, 'pr_will', GO); set(s, 'pr_st', GO);
   set(s, 'n_cover', 'Liberty schedule: client says she emailed it'); set(s, 'n_will', 'Draft not signed'); set(s, 'n_sti', ''); set(s, 'n_inv', 'No need to send through');
   const a = A.focusFacts(s).areas;
-  assert.deepStrictEqual(a.map(x => [x.number, x.notes]), [[1, ['Liberty schedule: client says she emailed it']], [7, ['Draft not signed']], [8, undefined]]);
+  assert.deepStrictEqual(a.map(x => [x.number, x.notes]), [[1, ['Liberty schedule: client says she emailed it']], [8, ['Draft not signed']], [9, undefined]]);
 });

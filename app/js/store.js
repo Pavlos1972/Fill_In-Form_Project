@@ -104,6 +104,7 @@
   }
   function setField(state, id, v, st) {
     var def = schema.fieldsById[id];
+    if (id === 'next_appt' && state.apptPurpose && state.apptPurpose.date != null && String(v == null ? '' : v).trim() !== state.apptPurpose.date) delete state.apptPurpose;       // 5.9: the purpose was the old appointment's
     if (def && def.pct) { v = util.formatPct(v); if (v === '?') v = ''; }                                      // a number typed alone in a percentage box gets its %; the "?" placeholder is gone (4.0): a "?" is an empty box
     if (def && def.time) { var pt = util.parseTime(v); if (pt) v = util.formatTime(pt); }                  // "2pm" and "2:30 pm" are kept as 14:30, however they got here
     var was = id === 'sname' || id === 'gender' ? fatherSurname(state) : null, prevBox = state.f[id];
@@ -356,6 +357,7 @@
     s.focus = cleanPa(j.focus);
     legacyNotes(s, j);
     s.unplaced = (Array.isArray(j.unplaced) ? j.unplaced : []).map(cleanUnplaced).filter(Boolean).slice(0, 60);
+    if (j.apptPurpose && typeof j.apptPurpose === 'object' && String(j.apptPurpose.text || '').trim()) { s.apptPurpose = { text: String(j.apptPurpose.text).trim().slice(0, 90), said: String(j.apptPurpose.said || '').slice(0, 200), at: String(j.apptPurpose.at || '') }; if (j.apptPurpose.date != null) s.apptPurpose.date = String(j.apptPurpose.date); }       // 5.9: why the next appointment is (heard, for the action points)
     s.claude = tallyFrom(j.claude);
     s.openai = speechFrom(j.openai);
     tidyAmounts(s);
@@ -637,6 +639,7 @@
     var date = String(state.f.next_appt && state.f.next_appt.v || '').trim(); if (!date) return null;
     var row = addRow(state, 'appts', { date: date, time: String(state.f.next_appt && state.f.next_time && state.f.next_time.v || ''), outcome: outcome });
     setField(state, 'next_appt', ''); setField(state, 'next_time', '');
+    delete state.apptPurpose;                                                        // 5.9: the purpose was that appointment's
     return row;
   }
   function counts(state, sec) {

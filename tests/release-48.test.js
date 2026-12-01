@@ -76,12 +76,13 @@ test('the two boxes ask for headings; the Current Client notes keep theirs; no i
 test('in the text the form writes, the heading lines are exactly the area titles and the opening line, and nothing else', () => {
   const s = sample();
   const focus = s.f.focus.v.split(/\r?\n/), heads = focus.filter(l => util.headingKind('focus', l));
-  assert.deepStrictEqual(heads, ['1. Personal Risk Covers', '3. RGAR', '8. Short Term'], 'the three green areas, and no point or label taken for a heading');
+  assert.deepStrictEqual(heads, ['1. Personal Risk Covers', '4. RGAR', '9. Short Term'], 'the three green areas, and no point or label taken for a heading');       // 5.9: Business Assurance is 2, the others one on
   assert.ok(focus.some(l => /^Recommend: /.test(l)) && focus.some(l => /^Come back with:$/.test(l)) && focus.some(l => /^- /.test(l)), 'the points are there, and are not headings');
   const pa = s.f.pa_actions.v.split(/\r?\n/);
   assert.strictEqual(pa[0], 'Sitamah, please action these for the client Elmer Jonker:');
-  assert.deepStrictEqual(pa.filter(l => util.headingKind('pa', l)), [pa[0]], 'only the opening line is a heading');
-  assert.ok(pa.length > 2 && pa.slice(1).every(l => /^- /.test(l)), 'every other line is a point: ' + pa.slice(1, 3).join(' | '));
+  const paHeads = pa.filter(l => util.headingKind('pa', l));
+  assert.strictEqual(paHeads[0], pa[0]); assert.ok(paHeads.slice(1).length >= 2 && paHeads.slice(1).every(l => /^(?:[1-9]|10)\. /.test(l)), '5.9: the opening line, then the headings of the groups that have points: ' + paHeads.join(' | '));
+  assert.ok(pa.length > 2 && pa.slice(1).every(l => /^- /.test(l) || paHeads.indexOf(l) >= 0), 'every other line is a point: ' + pa.slice(1, 3).join(' | '));
 });
 
 test('the saved file keeps both boxes as plain text, exactly as written (nothing about bold or size)', () => {
@@ -95,7 +96,7 @@ test('the saved file keeps both boxes as plain text, exactly as written (nothing
 test('the PDF prints the headings of both boxes larger and bold, with room under them, and the points in the plain style', () => {
   const s = sample(); build(s);
   const base = 8.5;
-  [['1. Personal Risk Covers'], ['3. RGAR'], ['8. Short Term'], ['Sitamah, please action these for the client Elmer Jonker:']].forEach(([h]) => {
+  [['1. Personal Risk Covers'], ['4. RGAR'], ['9. Short Term'], ['Sitamah, please action these for the client Elmer Jonker:'], ['1. Paperwork'], ['10. Next meeting']].forEach(([h]) => {
     const c = cell(h);
     assert.ok(c, 'the PDF has the heading: ' + h);
     assert.strictEqual(c.styles.fontStyle, 'bold', h + ' is bold');
@@ -103,7 +104,7 @@ test('the PDF prints the headings of both boxes larger and bold, with room under
   });
   const point = s.f.focus.v.split('\n').find(l => /^Recommend: /.test(l));
   const p = cell(point); assert.ok(p, 'the Recommend line is in the PDF'); assert.strictEqual(p.styles.fontStyle, 'normal'); assert.strictEqual(p.styles.fontSize, undefined, 'a point has no size of its own');
-  const second = cell('3. RGAR'), first = cell('1. Personal Risk Covers');
+  const second = cell('4. RGAR'), first = cell('1. Personal Risk Covers');
   assert.ok(second.styles.cellPadding.top > first.styles.cellPadding.top, 'more room above a heading that follows another area than above the first');
   assert.ok(first.styles.cellPadding.bottom >= 1.6, 'and room under it');
   assert.ok(cells.some(c => /Priorities to be Focused|What is needed for each green priority/.test(c.content)), 'the label of the box is still there');

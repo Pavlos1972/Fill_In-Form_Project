@@ -183,8 +183,8 @@
         }
         return b.fields.filter(function (f) { return calc.showIf(f.cond, ctx); }).map(function (f, i) { var v = fieldValue(f, state, ctx); return i === 0 ? v : (v || '') && (f.sl || f.l) + ': ' + v; }).filter(function (x) { return x !== '' && x != null; }).join('\n');
       }
-      var body = ['fna', 'sf', 'red'].map(function (row) {
-        var a = pick('br', row), b = pick('std', row), name = { fna: 'FNA quote', sf: 'Shortfall quote', red: 'Reduced quotes' }[row];
+      var body = ['fna', 'sf', 'lfl', 'red'].map(function (row) {
+        var a = pick('br', row), b = pick('std', row), name = { fna: 'FNA quote', sf: 'Shortfall quote', lfl: 'Like-for-like quote', red: 'Reduced quotes' }[row];
         if (gone(a) && gone(b)) return [{ content: name, styles: { fontStyle: 'bold' } }, { content: t(a.condMsg), colSpan: 2, styles: { fontStyle: 'italic', textColor: MUTED } }];
         return [{ content: name, styles: { fontStyle: 'bold' } }, t(cell(a)), t(cell(b))];
       });
@@ -204,7 +204,7 @@
       table({ head: [['Cover', 'Amount (R)', 'Term / age', 'ACI', 'ABI', 'Waiting', 'Comments']], body: body, columnStyles: { 0: { cellWidth: 38, textColor: MUTED, fillColor: PALE, fontSize: 8 } } });
     }
     /* One area of the Client priorities and quotes needed page, as on the screen: its name and what the client decided, the decision and comments boxes (with a short area's referral or request in the same row),
-       what the client has (the summary), then its quotes and referrals. Business assurance is one line until the client is a business owner. */
+       what the client has (the summary), then its quotes and referrals. Business Assurance (number 2 since 5.9, with a decision) is one line, Not applicable, until the client is a business owner. */
     function panelPdf(sec, id) {
       var P = schema.panelsById[id], applies = calc.showIf(P.cond, ctx);
       var v = P.dec ? state.f[P.dec].v : '', on = v === schema.PRIORITY, off = v === schema.NOT_PRIORITY, maybe = v === schema.UNSURE || v === schema.BUDGET;
@@ -214,7 +214,7 @@
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor.apply(doc, INK); doc.text(t(schema.areaTitle(P)), M + 2.5, y + 4.9);
       var tw = doc.getTextWidth(t(schema.areaTitle(P)));
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, MUTED); doc.text(t(P.sub), M + 2.5 + tw + 3, y + 4.9);
-      if (P.dec) { doc.setFontSize(8.5); doc.setTextColor.apply(doc, on ? GO : off ? STOP : maybe ? MAYBE : MUTED); doc.text(t(v || 'Not yet discussed'), M + CW - 2.5, y + 4.9, { align: 'right' }); }
+      if (P.dec && applies) { doc.setFontSize(8.5); doc.setTextColor.apply(doc, on ? GO : off ? STOP : maybe ? MAYBE : MUTED); doc.text(t(v || 'Not yet discussed'), M + CW - 2.5, y + 4.9, { align: 'right' }); }
       else { doc.setFontSize(8.5); doc.setTextColor.apply(doc, MUTED); doc.text(applies ? 'Business owner' : 'Not applicable', M + CW - 2.5, y + 4.9, { align: 'right' }); }      // business assurance: no decision box, so what the client is
       y += 10;
       if (!applies) { noteText(P.condMsg); return; }

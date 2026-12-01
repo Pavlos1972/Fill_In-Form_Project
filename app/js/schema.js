@@ -27,7 +27,8 @@
   var WHO = ['Client', 'Spouse', 'Joint', 'Business', 'Ex-Spouse/Partner'];
   var ACI = ['Fixed', 'CPI', 'None'], REQ = ['Request a quote', 'Not required'];       // the answer of every quote request, and of every row of a quote list (version 3.4: Cannot afford now and Not interested are gone from the lists; an older file keeps what it says)
   var N = function (id, l, rows) { var f = { id: id, l: l || 'Notes', t: 'area', wide: 1, opt: 1 }; if (rows) f.rows = rows; return f; };
-  var BIZ = { f: 'bizowner', eq: 'Yes' }, HAS_BIZPOL = { all: [BIZ, { f: 'biz_assur', nin: ['No'] }] };
+  /* 5.9 (Paul, 12:31): BIZ_AREA: Business Assurance shows for a business owner, or when business assurance is held or asked for. */
+  var BIZ = { f: 'bizowner', eq: 'Yes' }, BIZ_AREA = { any: [{ f: 'bizowner', eq: 'Yes' }, { f: 'biz_assur', eq: 'Yes' }, { f: 'bs_req', eq: 'Request a quote' }, { f: 'cl_req', eq: 'Request a quote' }, { f: 'km_req', eq: 'Request a quote' }, { rows: 'bizpol' }] }, HAS_BIZPOL = { all: [BIZ, { f: 'biz_assur', nin: ['No'] }] };
   var MED_SCHEMES = ['Discovery Health', 'Momentum Medical Scheme', 'Bonitas Medical Fund', 'Bestmed Medical Scheme', 'Fedhealth Medical Scheme', 'Medihelp Medical Scheme', 'KeyHealth Medical Scheme', 'Medshield Medical Scheme', 'CompCare Medical Scheme', 'GEMS (Government Employees Medical Scheme)', 'POLMED (SA Police Service)', 'SAMWUMED (Municipal Workers)', 'Transmed (Transport industry)', 'LA Health (Local Authorities)', 'Bankmed (Banking sector)', 'Sizwe Hosmed Medical Scheme', 'Profmed (Professionals only)', 'Anglovaal Group Medical Scheme (AGMS)', 'Sasolmed', 'Cape Medical Plan (Cape Medical Scheme)', 'Hosmed Medical Scheme', 'Genesis Medical Scheme', 'Suremed Health', 'Resolution Health Medical Scheme', 'Makoti Medical Scheme', 'BMW Medical Aid Scheme', 'Anglo Medical Scheme', 'Other'];
   var GAP_PROVIDERS = ['TRA (Total Risk Administrators)', 'Turnberry', 'Ambledown Financial Services', 'Stratum Benefits', 'Kaelo', 'Zestlife', 'GapCover', 'Oneplan', 'Discovery', 'Momentum', 'Sanlam', 'Old Mutual', 'Dis-Chem Health', 'NetcarePlus', 'Other'];
   var INV_PROVIDERS = ['Old Mutual', 'Momentum', 'Sanlam', 'Liberty', 'Discovery Invest', 'Allan Gray', 'Coronation', 'Ninety One', 'PSG', 'Sygnia', 'Satrix', '10X Investments', 'Glacier by Sanlam', 'Investec', 'Nedgroup Investments', 'STANLIB', 'Absa', 'FNB', 'Nedbank', 'Standard Bank', 'Capitec', 'EasyEquities', 'Other'];
@@ -37,7 +38,7 @@
   var STAGES = ['Not Yet in School', 'Pre-school', 'Primary', 'High School', 'Tertiary'];
   var ADVISOR = 'Paul Kafentzis';                                                                // printed in the PDF header; there is no Advisor box on the form
   var PRIORITY = 'Priority: client agrees', NOT_PRIORITY = 'Not a priority', NOT_PRIORITY_OLD = 'Not a priority: client not interested';     // the answers of a priority's decision box (empty = not discussed yet). Version 3.4: the one no is plain "Not a priority" and the reason is in the Comments (the form writes it when it sets the decision itself); a file saved earlier opens with the old words changed to the new
-  var UNSURE = 'Client not sure, needs to think about it', BUDGET = 'Client needs to check their budget', CAN_THINK = { life: 1, ra: 1, inv: 1 };        // two more answers (both yellow) for the areas where a client often wants time
+  var UNSURE = 'Client not sure, needs to think about it', BUDGET = 'Client needs to check their budget', CAN_THINK = { life: 1, biz: 1, ra: 1, inv: 1 };        // two more answers (both yellow) for the areas where a client often wants time
   var SPOUSE = { f: 'marital', nin: ['Single', 'Divorced', 'Widowed'] }, HAS_PARTNERS = { all: [BIZ, { f: 'biz_partners', eq: 'Yes' }] };      // a spouse or partner to ask about; business partners to ask about
   var HAS_RISK = { f: 'has_risk', nin: ['No'] }, HAS_GROUP = { f: 'has_group', nin: ['No', 'Not sure'] };
   var HAS_DEBTS = { f: 'has_debts', nin: ['No'] }, HAS_KIDS = { f: 'has_kids', nin: ['No'] }, HAS_INV = { f: 'has_inv', nin: ['No'] }, HAS_RA = { f: 'has_ra', nin: ['No'] }, HAS_PP = { f: 'has_pp', nin: ['No'] };      // the Yes/No answer that opens a list
@@ -50,7 +51,7 @@
   var NO_GROUP = 'No Group exists for a Shortfall Quote to be compiled. (Group risk through employer, on the Personal & group risk cover page, is No or Not sure.)';
 
   /* The first block of a priority area: the client's decision (empty until discussed) and the box for the reason or the adviser's instructions. */
-  var TITLES = { life: 'Life', ra: 'RA', rgar: 'RGAR', inv: 'Invest', egar: 'EGAR', med: 'Medical Aid', will: 'Will', st: 'Short Term' };
+  var TITLES = { life: 'Life', biz: 'Business Assurance', ra: 'RA', rgar: 'RGAR', inv: 'Invest', egar: 'EGAR', med: 'Medical Aid', will: 'Will', st: 'Short Term' };
   function HEAD(id) {
     return { pri: id, head: 1, layout: 'g12', fields: [
       { id: 'pr_' + id, l: TITLES[id] + ': client decision', sl: 'Client decision', t: 'sel', o: CAN_THINK[id] ? [PRIORITY, UNSURE, BUDGET, NOT_PRIORITY] : [PRIORITY, NOT_PRIORITY], s: 6 },
@@ -311,6 +312,16 @@
         { id: 'sf_type', l: 'Type of quote', vl: 'Standard shortfall type of quote', t: 'sel', o: QTYPE, cond: SF_ON, s: 6 },
         { id: 'sf_ins', l: 'Insurer(s)', vl: 'Standard shortfall insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: SF_ON, s: 12 }
       ] },
+      /* 5.9 (Paul, 13:22; option A chosen 13:52): a like-for-like quote matches the client's current policy schedule (the cover as it stands now). */
+      { pri: 'life', lane: 'br', row: 'lfl', title: 'Like-for-like quote', note: 'BR Like-for-like Quote based on the current policy schedule', layout: 'g12', fields: [
+        { id: 'bf_lfl_req', l: 'Like-for-like quote', vl: 'BrightRock Fractured like-for-like quote', t: 'sel', o: REQ, s: 6 },
+        { id: 'bf_lfl_type', l: 'Type of quote', vl: 'BrightRock Fractured like-for-like type of quote', t: 'sel', o: QTYPE, cond: { f: 'bf_lfl_req', eq: 'Request a quote' }, s: 6 }
+      ] },
+      { pri: 'life', lane: 'std', row: 'lfl', title: 'Like-for-like quote', layout: 'g12', fields: [
+        { id: 'lfl_req', l: 'Like-for-like quote', vl: 'Standard like-for-like quote', t: 'sel', o: REQ, s: 6 },
+        { id: 'lfl_type', l: 'Type of quote', vl: 'Standard like-for-like type of quote', t: 'sel', o: QTYPE, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 6 },
+        { id: 'lfl_ins', l: 'Insurer(s)', vl: 'Standard like-for-like insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 12 }
+      ] },
       { pri: 'life', lane: 'br', row: 'red', title: 'Reduced quotes', note: BR_BASIS.red, list: 'bfred' },
       { pri: 'life', lane: 'std', row: 'red', title: 'Reduced quotes', list: 'redq' },
       /* What to ask for in a standard quote (it used to be the second half of the Risk Calculation page): shown as one table, a row for each cover (sqd groups the four blocks). */
@@ -343,6 +354,28 @@
       ] },
       { pri: 'life', sqd: 'dd', sq: { name: 'Dread disease', amt: 'dds_cover', term: ['dds_term', 'dds_termv'], aci: ['dds_aci', 'dds_aciv'], abi: 'dds_abiv', cmt: 'dds_cmt' }, title: 'Dread disease: standard', fields: dread('dds', 'R 0.00') },
       { pri: 'life', fields: [{ id: 'pref_spend', money: 1, l: 'Preferred monthly spend (R)', t: 'txt', opt: 1, voice: 1 }] },
+      /* 5.9 (Paul, 1 December): Business assurance is a priority area of its own, number 2, right after Personal Risk Covers: the client decides it like the others, and it has its own group in the action points. */
+      Object.assign(HEAD('biz'), { cond: BIZ_AREA, grey: 1, nomsg: 1 }),          // review of the finished build: the decision is there only for a business owner, like the area
+      { pri: 'biz', cond: HAS_PARTNERS, grey: 1, nomsg: 1, title: 'Buy & Sell', help: 'Partner names, ID numbers, cell numbers and shareholding % come from the Partners and shareholders list on the Occupation page.', fields: [
+        { id: 'bs_req', l: 'Buy & Sell quote', t: 'sel', o: REQ },
+        { id: 'bs_ins', l: 'Insurer', t: 'sel', free: 1, o: INS },
+        { id: 'bs_value', money: 1, l: 'Agreed cover value (R)', t: 'txt' },
+        { id: 'bs_basis', l: 'Basis of value', t: 'sel', o: ['Formal valuation', 'Shareholders agreement', 'Agreed between parties'] },
+        { id: 'bs_own', l: 'Partner completes own Fact Find', t: 'sel', o: YN }
+      ] },
+      { pri: 'biz', cond: BIZ_AREA, grey: 1, nomsg: 1, title: 'Contingent liability', fields: [
+        { id: 'cl_req', l: 'Contingent liability quote', t: 'sel', o: REQ },
+        { id: 'cl_lender', l: 'Lender / credit provider', t: 'txt' },
+        { id: 'cl_bal', money: 1, l: 'Loan account balance (R)', t: 'txt' },
+        { id: 'cl_life', l: 'Life to be insured', t: 'txt' }
+      ] },
+      { pri: 'biz', cond: BIZ_AREA, grey: 1, nomsg: 1, title: 'Keyman', fields: [
+        { id: 'km_req', l: 'Keyman quote', t: 'sel', o: REQ },
+        { id: 'km_name', l: 'Keyman name', t: 'txt' },
+        { id: 'km_role', l: 'Keyman role', t: 'txt' },
+        { id: 'km_amt', money: 1, l: 'Cover amount (R)', t: 'txt' },
+        { id: 'km_basis', l: 'Basis of cover amount', t: 'sel', o: ['Multiple of salary', 'Profit contribution', 'Replacement cost', 'Other'] }
+      ] },
       HEAD('ra'),
       { pri: 'ra', title: 'Retirement annuity quotes', list: 'raq' },
       HEAD('rgar'),
@@ -366,26 +399,6 @@
       HEAD('st'),
       { pri: 'st', title: 'Referral', fields: [
         { id: 'ref_sti', l: 'Short-term (Cameron)', t: 'sel', o: ['Cameron to contact client', 'Not required'] }
-      ] },
-      { pri: 'biz', cond: HAS_PARTNERS, grey: 1, nomsg: 1, title: 'Buy & Sell', help: 'Partner names, ID numbers, cell numbers and shareholding % come from the Partners and shareholders list on the Occupation page.', fields: [
-        { id: 'bs_req', l: 'Buy & Sell quote', t: 'sel', o: REQ },
-        { id: 'bs_ins', l: 'Insurer', t: 'sel', free: 1, o: INS },
-        { id: 'bs_value', money: 1, l: 'Agreed cover value (R)', t: 'txt' },
-        { id: 'bs_basis', l: 'Basis of value', t: 'sel', o: ['Formal valuation', 'Shareholders agreement', 'Agreed between parties'] },
-        { id: 'bs_own', l: 'Partner completes own Fact Find', t: 'sel', o: YN }
-      ] },
-      { pri: 'biz', cond: BIZ, grey: 1, nomsg: 1, title: 'Contingent liability', fields: [
-        { id: 'cl_req', l: 'Contingent liability quote', t: 'sel', o: REQ },
-        { id: 'cl_lender', l: 'Lender / credit provider', t: 'txt' },
-        { id: 'cl_bal', money: 1, l: 'Loan account balance (R)', t: 'txt' },
-        { id: 'cl_life', l: 'Life to be insured', t: 'txt' }
-      ] },
-      { pri: 'biz', cond: BIZ, grey: 1, nomsg: 1, title: 'Keyman', fields: [
-        { id: 'km_req', l: 'Keyman quote', t: 'sel', o: REQ },
-        { id: 'km_name', l: 'Keyman name', t: 'txt' },
-        { id: 'km_role', l: 'Keyman role', t: 'txt' },
-        { id: 'km_amt', money: 1, l: 'Cover amount (R)', t: 'txt' },
-        { id: 'km_basis', l: 'Basis of cover amount', t: 'sel', o: ['Multiple of salary', 'Profit contribution', 'Replacement cost', 'Other'] }
       ] },
       { fields: [N('n_prio')] }
     ] },
@@ -464,24 +477,24 @@
     { id: 'life', n: 1, title: 'Personal Risk Covers', sub: 'Life cover, disability, dread disease, income protection', src: 'Personal risk cover, group risk cover, credit life, total debt and childcare to be covered',
       sum: { f: ['has_risk', 'joint', 'has_group', 'pref_spend', 'bf_fna_req', 'bf_fna_type', 'bf_sf_req', 'bf_sf_type', 'fna_req', 'fna_type', 'fna_ins', 'sf_req', 'sf_type', 'sf_ins'], l: { risk: 0, grp: 0, debts: ['type', 'prov', 'desc', 'cl'], bfred: 0, redq: 0 },
         t: [['Total debt to be covered (balances)', [['debts', 'bal']]], ['Total monthly debt repayments', [['debts', 'inst']]], ['Total childcare cost to be covered, per month', [['kids', 'cost']]]] } },
-    { id: 'ra', n: 2, title: 'Retirement Planning', sub: 'Retirement Annuities', src: 'Retirement funding: retirement annuities, pension and provident funds',
+    { id: 'biz', n: 2, title: 'Business Assurance', sub: 'Buy & sell, contingent liability, keyman', src: 'Occupation: the business and its existing business assurance policies', cond: BIZ_AREA, condMsg: 'Business Assurance applies when the client is a business owner, or business assurance is in place or asked for (Occupation page).',
+      sum: { f: ['biz_assur', 'biz_struct', 'biz_partners', 'biz_pct', 'biz_loans'], l: { bizpol: 0, shares: ['name', 'pct'] } } },
+    { id: 'ra', n: 3, title: 'Retirement Planning', sub: 'Retirement Annuities', src: 'Retirement funding: retirement annuities, pension and provident funds',
       sum: { f: [], l: { ret_ra: 0, ret_pp: 0, raq: 0 } } },
-    { id: 'rgar', n: 3, title: 'RGAR', sub: 'Retirement goal analysis', src: 'Retirement funding totals, retirement age and income goal',
+    { id: 'rgar', n: 4, title: 'RGAR', sub: 'Retirement goal analysis', src: 'Retirement funding totals, retirement age and income goal',
       sum: { f: ['rgar_req', 'ret_age', 'ret_net'], l: {}, t: [['Total saved across all retirement funds (including living annuities)', [['ret_ra', 'val'], ['ret_pp', 'val'], ['inv', 'val', 'type', 'Living annuity']]], ['Total monthly contributions to retirement funds', [['ret_ra', 'contrib'], ['ret_pp', 'contrib']]]] } },
-    { id: 'inv', n: 4, title: 'Investment Planning', sub: 'Investments', src: 'Investments',
+    { id: 'inv', n: 5, title: 'Investment Planning', sub: 'Investments', src: 'Investments',
       sum: { f: [], l: { inv: 0, invq: 0 } } },
-    { id: 'egar', n: 5, inline: 1, title: 'EGAR', sub: 'Education goal analysis', src: 'Children (education stage and cost)',
+    { id: 'egar', n: 6, inline: 1, title: 'EGAR', sub: 'Education goal analysis', src: 'Children (education stage and cost)',
       sum: { f: ['egar_req'], l: { kids: ['age', 'stage', 'cost'] } } },
-    { id: 'med', n: 6, inline: 1, title: 'Medical Aid', sub: 'Medical aid and gap cover', src: 'Medical aid and gap cover',
+    { id: 'med', n: 7, inline: 1, title: 'Medical Aid', sub: 'Medical aid and gap cover', src: 'Medical aid and gap cover',
       sum: { f: ['ma', 'ma_prov', 'ma_plan', 'ma_broker', 'gap', 'gap_prov', 'gap_broker', 'ref_med'], l: {} } },
-    { id: 'will', n: 7, inline: 1, title: 'Will', sub: 'Will and estate planning', src: 'Will',
+    { id: 'will', n: 8, inline: 1, title: 'Will', sub: 'Will and estate planning', src: 'Will',
       sum: { f: ['will', 'will_up', 'will_where', 'will_where_other', 'will_broker', 'will_date', 'ref_will'], l: {} } },
-    { id: 'st', n: 8, inline: 1, title: 'Short Term', sub: 'Short-term insurance', src: 'Short-term insurance',
+    { id: 'st', n: 9, inline: 1, title: 'Short Term', sub: 'Short-term insurance', src: 'Short-term insurance',
       sum: { f: ['sti', 'sti_broker', 'sti_car', 'sti_house', 'sti_struct', 'sti_personal', 'sti_biz', 'sti_biz_spend', 'ref_sti'], l: {} } },
-    { id: 'biz', title: 'Business assurance', sub: 'Buy & sell, contingent liability, keyman', src: 'Occupation: the business and its existing business assurance policies', nodec: 1, cond: BIZ, condMsg: 'Business assurance applies only when Business owner is set to Yes on the Occupation page.',
-      sum: { f: ['biz_assur', 'biz_struct', 'biz_partners', 'biz_pct', 'biz_loans'], l: { bizpol: 0, shares: ['name', 'pct'] } } }
   ];
-  /* The eight priority areas are numbered 1 to 8 in the order they are on the page (n); the heading, in the PDF as well, is "1. Personal Risk Covers". Business assurance has no number: it is not a priority the client decides. */
+  /* The nine priority areas are numbered 1 to 9 in the order they are on the page (n); the heading, in the PDF as well, is "1. Personal Risk Covers". 5.9: Business Assurance is number 2 and the client decides it like the others (until 5.8 it had no number and no decision). */
   function areaTitle(P) { return (P.n ? P.n + '. ' : '') + P.title; }
   var panelsById = {};
   panels.forEach(function (p) { panelsById[p.id] = p; if (!p.nodec) { p.dec = 'pr_' + p.id; p.cm = 'pr_' + p.id + '_cm'; } });
@@ -536,10 +549,10 @@
       { k: 'stage', l: 'Education stage', o: STAGES }, { k: 'cost', money: 1, l: 'Childcare (R p.m.)', num: 1 }
     ], sum: { cost: 'Total childcare' } },
     bfred: { dense: 1, cards: 'Reduced quote', title: 'Reduced quotes (BrightRock Fractured)', add: 'Add reduced quote', cols: [
-      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }
+      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'size', l: 'Sized at', o: ['A specific spend', 'The client\'s current spend'] }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }
     ], sum: {} },
     redq: { dense: 1, cards: 'Reduced quote', title: 'Reduced quotes (Standard)', add: 'Add reduced quote', cols: [
-      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'ins', l: 'Insurer', o: INS_STD, free: 1 }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }
+      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'ins', l: 'Insurer', o: INS_STD, free: 1 }, { k: 'size', l: 'Sized at', o: ['A specific spend', 'The client\'s current spend'] }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }
     ], sum: {} },
     raq: { dense: 1, cards: 'RA quote', title: 'Retirement annuity quotes', add: 'Add RA quote', cols: [
       { k: 'req', l: 'Request', o: REQ }, { k: 'ins', l: 'Insurer', o: INS_INV, free: 1 },
@@ -566,5 +579,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '5.8', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '5.9', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
 });

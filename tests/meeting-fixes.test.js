@@ -49,7 +49,7 @@ test('a quote that is not required loses its type and insurer: the boxes go and 
   store.setField(s, 'fna_type', 'Servicing'); store.setField(s, 'fna_req', 'No FNA done'); assert.strictEqual(s.f.fna_type.v, '');
   store.addRow(s, 'redq', { req: 'Request a quote', type: 'New Business', ins: 'Liberty', amt: 'R 1 000.00' });
   store.setCell(s, 'redq', 0, 'req', 'Not required');
-  assert.deepStrictEqual(s.l.redq[0].d, { req: 'Not required', type: '', ins: '', amt: '' });
+  assert.deepStrictEqual(s.l.redq[0].d, { req: 'Not required', type: '', ins: '', size: '', amt: '' });
   // the voice does not ask about boxes that are gone
   assert.ok(idx.byId.sf_type.cond && idx.byId.fna_ins.cond);
 });

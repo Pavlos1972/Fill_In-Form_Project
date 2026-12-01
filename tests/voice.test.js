@@ -695,7 +695,7 @@ test('Type of quote: the FNA, shortfall and reduced quote each have one, with th
   ['fna_type', 'sf_type', 'redq.type', 'bf_fna_type', 'bf_sf_type', 'bfred.type'].forEach(id => assert.deepStrictEqual(f(id).options, ['New Business', 'Servicing', 'N/A'], id));
   const order = schema.sections.find(s => s.id === 'prio').blocks.filter(b => b.pri === 'life' && !b.head).map(b => (b.fields || []).map(x => x.id).join());
   assert.deepStrictEqual(order.slice(0, 4), ['bf_fna_req,bf_fna_type', 'fna_req,fna_type,fna_ins', 'bf_sf_req,bf_sf_type', 'sf_req,sf_type,sf_ins']);      // the BrightRock Fractured one first, then the standard one, for each of the FNA and the shortfall
-  assert.deepStrictEqual(schema.lists.redq.cols.map(c => c.k), ['req', 'type', 'ins', 'amt']);
+  assert.deepStrictEqual(schema.lists.redq.cols.map(c => c.k), ['req', 'type', 'ins', 'size', 'amt']);
 });
 
 test('Type of quote: answers in the words people use', () => {

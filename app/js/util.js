@@ -186,7 +186,7 @@
   function headingKind(kind, line) {
     var s = String(line == null ? '' : line).trim();
     if (kind === 'focus') return /^\d{1,2}\.\s+[^\s:][^:]{0,56}$/.test(s);
-    if (kind === 'pa') return /^[A-Z][A-Za-z'\-]*, please action these for .+:$/.test(s);
+    if (kind === 'pa') return /^[A-Z][A-Za-z'\-]*, please action these for .+:$/.test(s) || /^(?:[1-9]|10)\.\s+(?:Paperwork|Personal risk|Business assurance|Retirement|Investments|Education|Medical aid and gap|Will|Short-term|Next meeting)$/.test(s);      // 5.9: the headings of the seven groups too
     return isHeadingLine(s);
   }
   /* The headings of Priorities to be Focused on and of the Action Points are larger as well as bold (4.8); the Current Client notes' stay bold at the size of the text. */

@@ -17,8 +17,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   let p = await fresh();
   await nav(p, 'prio');
   const heads = await p.evaluate(() => [...document.querySelectorAll('.prio > header h3')].map(e => e.textContent.trim()));
-  ok(heads.slice(0, 8).join(' | ') === '1. Personal Risk Covers | 2. Retirement Planning | 3. RGAR | 4. Investment Planning | 5. EGAR | 6. Medical Aid | 7. Will | 8. Short Term', 'the eight areas are numbered 1 to 8: ' + heads.join(' | '));
-  ok(heads[8] === 'Business assurance', 'Business assurance has no number');
+  ok(heads.slice(0, 9).join(' | ') === '1. Personal Risk Covers | 2. Business Assurance | 3. Retirement Planning | 4. RGAR | 5. Investment Planning | 6. EGAR | 7. Medical Aid | 8. Will | 9. Short Term', 'the nine areas are numbered 1 to 9 (5.9: Business Assurance is 2): ' + heads.join(' | '));
+  ok(heads.length === 9, 'no area without a number: ' + heads.length);
   const pos = await p.evaluate(() => { const t = [...document.querySelectorAll('.block-title')].find(e => /Priorities to be Focused on/.test(e.textContent)), a = document.querySelector('.prio'); return t && a ? t.getBoundingClientRect().top < a.getBoundingClientRect().top : null; });
   ok(pos === true, 'the Priorities to be Focused on box is above the first area');
   ok((await val(p, 'focus')) === '' && /No priority is green yet/.test(await p.evaluate(() => document.getElementById('focusStatus').textContent)), 'it is empty at first, and says why');
@@ -31,7 +31,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.selectOption('[data-f="pr_inv"]', 'Client not sure, needs to think about it');
   await p.waitForTimeout(2000);
   let t = await val(p, 'focus');
-  ok(/^1\. Personal Risk Covers\nRecommend: Request a BrightRock Fractured FNA quote/.test(t) && /\n\n6\. Medical Aid\n/.test(t), 'only the green areas are in it, with their numbers: ' + JSON.stringify(t.slice(0, 120)));
+  ok(/^1\. Personal Risk Covers\nRecommend: Request a BrightRock Fractured FNA quote/.test(t) && /\n\n7\. Medical Aid\n/.test(t), 'only the green areas are in it, with their numbers: ' + JSON.stringify(t.slice(0, 120)));
   ok(!/Will|Investment/.test(t), 'the red and the yellow areas are not');
   ok(/Plain points from the green priorities/.test(await p.evaluate(() => document.getElementById('focusStatus').textContent)), 'with no Anthropic key the plain points stay, and the status says so');
   await p.screenshot({ path: process.argv[4] + '/priorities-focus.png', clip: { x: 0, y: 100, width: 1500, height: 760 } });
@@ -53,7 +53,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok((await val(p, 'focus')) === 'My own words', 'what you typed is left alone when the form changes');
   await p.click('#focusRefresh'); await p.waitForTimeout(2500);
   t = await val(p, 'focus');
-  ok(/^1\. Personal Risk Covers\n/.test(t) && /\n\n6\. Medical Aid\n/.test(t) && !/My own words/.test(t), 'one tap on Refresh writes it again over what was typed: ' + JSON.stringify(t.slice(0, 80)));
+  ok(/^1\. Personal Risk Covers\n/.test(t) && /\n\n7\. Medical Aid\n/.test(t) && !/My own words/.test(t), 'one tap on Refresh writes it again over what was typed: ' + JSON.stringify(t.slice(0, 80)));
 
   // ---- Broker on record ----
   p = await fresh();
@@ -85,7 +85,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok((await Promise.all(['d_desk', 'd_supo', 'd_trav', 'd_sups', 'd_light', 'd_mod', 'd_heavy'].map(id => val(p, id)))).join(',') === '90,0,10,0,0,0,0', 'an older file opens with 0 in the empty duties when the others add up to 100%');
   await nav(p, 'prio'); await p.waitForTimeout(2200);
   t = await val(p, 'focus');
-  ok(/^1\. Personal Risk Covers\n/.test(t) && /\n\n6\. Medical Aid\n/.test(t), 'on arriving at the priorities page the box writes itself for the green areas, with no Refresh and no change: ' + JSON.stringify(t.slice(0, 60)));
+  ok(/^1\. Personal Risk Covers\n/.test(t) && /\n\n7\. Medical Aid\n/.test(t), 'on arriving at the priorities page the box writes itself for the green areas, with no Refresh and no change: ' + JSON.stringify(t.slice(0, 60)));
   ok(await p.evaluate(() => FF.app.state.l.risk[0].d.broker === 'Other broker' && FF.app.state.l.inv[0].d.broker === 'Other broker' && FF.app.state.f.ma_broker.v === 'Other broker'), 'and the empty Broker on record in its policy rows, and in the Medical aid box, are Other broker');
 
   // ---- Lump Sum Disability on the BrightRock Risk Calculation page ----
