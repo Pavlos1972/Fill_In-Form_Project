@@ -944,8 +944,8 @@
     if (pid === RETIRE) { var f = calc.retirementFunds(state).length; return f ? plural(f, 'fund') : 'None'; }
     if (pid === 'other') { var o = calc.active(B.other.items).filter(holdsOther).length; return o ? o + ' in place' : 'None recorded'; }
     if (pid === NEEDS) { var fs = calc.fnaShown(state), y = schema.reviewYear(state); if (!fs) return 'No FNA on file'; var d = schema.parseDMY(fs.quote.date); return fs.last ? (d ? d.y + ' FNA (no ' + y + ' FNA)' : 'Last FNA (no ' + y + ' FNA)') : (d ? d.y : y) + ' FNA'; }
-    if (pid === SVQ) { var s = svPolicies().reduce(function (t, e) { return t + e.n; }, 0); return s ? plural(s, 'quote') : 'None this review'; }
-    if (pid === NBQ) { var nb = nbQuotes().length; return nb ? plural(nb, 'quote') : 'None this review'; }          // the same words as Servicing quotes; what was asked for and not loaded is said on the page
+    if (pid === SVQ) { var s = svPolicies().reduce(function (t, e) { return t + e.n; }, 0); return s ? plural(s, 'quote') : (askedNotLoaded(pid) ? 'Asked for: not loaded yet' : 'None this review'); }
+    if (pid === NBQ) { var nb = nbQuotes().length; return nb ? plural(nb, 'quote') : (askedNotLoaded(pid) ? 'Asked for: not loaded yet' : 'None this review'); }          // Studio 3.1: the one grey line says when a quote was asked for and none is loaded          // the same words as Servicing quotes; what was asked for and not loaded is said on the page
     if (pid === GOALS) { var pr = calc.shownProposed(state).length, gl = calc.active(B.goals.items).filter(function (x) { return x.requested; }).map(function (x) { return x.kind.toUpperCase(); }); return [pr ? plural(pr, 'proposal') : '', gl.join(', ')].filter(Boolean).join(' · ') || 'None requested'; }
     if (pid === BIZ) return calc.business(state).name || 'The business';
     return '';
@@ -1170,7 +1170,8 @@
   }
   function paintProg(id) {
     var el = document.querySelector('[data-prog="' + id + '"]'), p = prog[id]; if (!el || !p) return;
-    el.hidden = !p.st || p.st === 'done' || p.st === 'checked'; el.className = 'prog ' + p.st;          // Studio 3.1 (spec 2): a finished bar is not drawn under a menu entry (the dot, the count and one grey line say it); only a bar of work under way, or a failure, shows el.querySelector('i').style.width = Math.round(p.pct) + '%'; el.querySelector('em').textContent = p.text; if (p.title) el.title = p.title; else el.removeAttribute('title');
+    /* Studio 3.1 (spec 2): a finished bar is not drawn under a menu entry (the dot, the count and one grey line say it); only a bar of work under way, or a failure, shows */
+    el.hidden = !p.st || p.st === 'done' || p.st === 'checked'; el.className = 'prog ' + p.st; el.querySelector('i').style.width = Math.round(p.pct) + '%'; el.querySelector('em').textContent = p.text; if (p.title) el.title = p.title; else el.removeAttribute('title');
   }
   function tick() {
     var any = false;
@@ -1219,6 +1220,7 @@
   function endSearch() { loading = Math.max(0, loading - 1); if (loading) return Promise.resolve(); deferred = false; var all = searchedAll; searchedAll = false; return checkPass({ search: all }); }
   /* Round 2.2: under a quote line the checklist line already says "Not asked for" and "Asked for · outstanding", so the comment that says the same is not drawn twice. */
   function shownNote(id) { var n = busy(id) ? null : noteOf(id), bd = schema.blocksById[id]; if (n && bd && bd.need && (n.text === 'Not asked for' || n.text === 'Asked for: not loaded yet')) return null; return n; }
+  function askedNotLoaded(pid) { var p = schema.pagesById[pid]; return !!p && p.blocks.some(function (b) { var n = noteOf(b); return n && n.text === 'Asked for: not loaded yet'; }); }
   function pageNote(id) { var n = shownNote(id); return n && n.kind === 'part' ? n : null; }          // Studio 3.1 (spec 3): under a page title only a note that asks for something to be done, on its own line; "not requested" and "none found" are the menu's dot and grey line
   function noteHTML(id) { var n = pageNote(id); return '<small class="navnote' + (n ? ' ' + n.kind : '') + '" data-note="' + id + '"' + (n ? '' : ' hidden') + '>' + esc(n ? n.text : '') + '</small>'; }
   /* The dot, its hover text and the comment under the name of every block, brought up to date without drawing the menu again. */

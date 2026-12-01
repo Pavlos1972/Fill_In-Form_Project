@@ -75,7 +75,7 @@ srv.listen(0, async () => {
 
   /* ---- 0. the version ---- */
   let p = await fresh({});
-  ok(/Version (0\.9[6-9]|1\.[0123456789]|2\.[0123456789]|3\.0)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 0.96 or later');
+  ok(/Version (0\.9[6-9]|1\.[0123456789]|2\.[0123456789]|3\.[01])/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 0.96 or later');
 
   /* ---- 1. nothing walks the folders by itself (0.95 did, as soon as a View button was on the screen) ---- */
   /* Studio 3.0 (Paul's answer f): once the client is known the page reads the client's Fact Find by itself when the folders are allowed (one look for the client's 2. Fact Find folder, once per client); nothing else lists a folder */

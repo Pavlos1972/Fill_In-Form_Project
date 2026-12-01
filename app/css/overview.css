@@ -447,7 +447,7 @@ ul.svchg li.removed { color: #B3261E; }
 /* Studio 3.1: a page note is a line of its own, never run into the next */
 #main small.navnote { display: block; margin: 2px 0 6px; }
 /* Studio 3.1: the ABI list has room at 1440 px (the ACI points keep enough) */
-.ovt.pols .p-aci { width: 12%; } .ovt.pols .p-s { width: 9%; } .ovt.pols .p-name { width: 17%; }
+.ovt.pols .p-aci { width: 17%; } .ovt.pols .p-s { width: 8%; } .ovt.pols .p-name { width: 14%; }          /* Studio 3.1: room for the ABI list (fault 8) and the ACI points (round 4) */
 /* Studio 3.1 (fault 10): no figure or word cut at 1440 px; the line inputs take less padding and the columns are shared so the longest real value fits */
 .ovt.lines input, .ovt.lines select { padding-left: 3px; padding-right: 3px; font-size: 12px; letter-spacing: -0.1px; }
 .ovt.lines .c-need, .ovt.lines.qlines .c-need, .ovt.lines:not(.qlines) .c-need { width: 16%; }

@@ -206,7 +206,7 @@ test('the Presentation\'s tables: a figure never runs into the next column (it i
   assert.ok(/function fitAmounts\(sl\)/.test(pr) && /fitAmounts\(sl\); var h = sl\.offsetHeight/.test(pr), 'measured at the slide\'s own size, before it is scaled');
   assert.ok(/fs > 10/.test(pr) && /w > room \+ 0\.5/.test(pr) && /nextElementSibling\.getBoundingClientRect\(\)\.width/.test(pr), 'down to 10px, never overflowing; "R25,000" and its "p.m." are measured as one line');
   const ui = app('js/ov-ui.js'); assert.ok(/function fitTables\(\)/.test(ui) && /fs > 9/.test(ui) && /fitTables\(\);( paintView\(\);)?\s*\n\s*\}/.test(ui), 'the entry screen has the same rule (down to 9px), after every draw and every redraw of a row');
-  assert.ok(/tbl\(\[18, 13, 11, 13, 13, 7, 12, 5, 8\]/.test(pr), 'the policies table gives its money columns more room');
+  assert.ok(/tbl\(\[(18, 13, 11, 13, 13, 7, 12, 5, 8|21, 12, 10, 12, 12, 7, 13, 6, 7)\]/.test(pr), 'the policies table gives its money columns more room');
 });
 
 /* ---------- the contract ---------- */

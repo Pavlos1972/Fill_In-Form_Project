@@ -127,7 +127,7 @@ srv.listen(0, async () => {
   await open(['NB', 'Docs, Dina', '4. Goal Analysis Reports', 'RGAR - Dina Docs.pdf']); await kinds({ goal: GOAL });
   await p.click('[data-upc=goals]'); await p.waitForTimeout(1200);
   s = await st(); const rg = s.blocks.goals.items.filter(g => g.kind === 'rgar')[0];
-  ok((await picks())[1].startIn === '4. Goal Analysis Reports' && rg.currentValuePm === 31000 && rg.futureValuePm === 52000 && rg.aci === 10 && rg.premium === 1200 && rg.requested === true && rg.st === 'verify' && rg.src.kind === 'goal', '5. the goal analysis report was read from the goal analysis folder into the RGAR row, amber');
+  ok((await picks())[1].startIn === '4. Goal Analysis Reports' && rg.currentValuePm === 31000 && rg.futureValuePm === 52000 && rg.aci === 10 && rg.premium === 1200 && rg.requested === true && rg.st === 'confirmed' && rg.src.kind === 'goal', '5. the goal analysis report was read from the goal analysis folder into the RGAR row (Studio 3.1, fault 2: a document with nothing to compare is a green tick)');
   ok(/The Fact Find said it was not requested/.test(await side()), '5. and it says the Fact Find had it as not requested');
   await p.evaluate(() => OV.app.go('proposed'));
   await open(['NB', 'Docs, Dina', '8. Proposals', 'OM Optimal RA quote 12345678.pdf']); await kinds({ proposal: PROP });

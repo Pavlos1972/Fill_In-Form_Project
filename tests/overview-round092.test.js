@@ -145,7 +145,7 @@ test('the reading is told: the income portion of every need, the debt\'s instalm
 /* ---------- 8: the Presentation ---------- */
 test('the Presentation\'s current policies table is roomy: its own class, taller rows, more padding, the ACI wording small and cut at four lines with the whole wording as the hover text', () => {
   const pr = app('js/ov-present.js'), css = app('css/present.css');
-  assert.ok(/tbl\(\[18, 13, 11, 13, 13, 7, 12, 5, 8\][^\n]*rows, 'pols'\)/.test(pr), 'the class and the wider ACI column'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
+  assert.ok(/tbl\(\[(18, 13, 11, 13, 13, 7, 12, 5, 8|21, 12, 10, 12, 12, 7, 13, 6, 7)\][^\n]*rows, 'pols'\)/.test(pr), 'the class and the wider ACI column'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
   assert.ok(/\.pres \.ptbl\.pols td \{ padding: 15px 10px; height: 96px; \}/.test(css) && /\.pres \.ptbl\.pols \.a\.aci \{[^}]*font-size: 11\.5px[^}]*-webkit-line-clamp: 4/.test(css), 'padding, height and the small clamped ACI');
 });
 
