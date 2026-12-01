@@ -57,7 +57,17 @@
     });
   }
   /* The number a page carries in its title: its place among the pages that are there (round 2.0: a page with nothing in it is left out, so the numbers follow what is printed). */
-  function pn(state, b) { return schema.BLOCKS.filter(function (x) { return calc.pageShown(state, x.id); }).indexOf(b) + 1; }
+  /* Round 2.9 (rulebook step 5): the pages in order: every block whose page has something to say, Retirement funds after Current investments (when there is a pension or provident fund) and the Business at the end
+     (for a business owner or business cover). Retirement funds and the Business are not Studio blocks: they are pages of their own here. */
+  var EXTRA = { retire: { id: 'retire', title: 'Retirement funds', group: 'now' }, business: { id: 'business', title: 'Business', group: null } };
+  function seqOf(state) {
+    var out = [];
+    schema.BLOCKS.forEach(function (b) { if (!calc.pageShown(state, b.id)) return; out.push(b); if (b.id === 'investments' && retireFunds(state).length) out.push(EXTRA.retire); });
+    if (calc.business(state).shown) out.push(EXTRA.business);
+    return out;
+  }
+  function retireFunds(state) { return calc.groupItems(state).filter(function (g) { return g.kind === 'pension' || g.kind === 'provident'; }); }
+  function pn(state, b) { return seqOf(state).map(function (x) { return x.id; }).indexOf(b.id) + 1; }
   function pageTitle(doc, text) { setText(doc, DEEP, FS.h1, true); doc.text(t(text), M, TOP + 6); return TOP + 14; }
   var AMBERTXT = [179, 107, 0];
   function note(doc, y, text, color) {
@@ -350,21 +360,43 @@
         return [{ content: t(nm), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t([i.company, i.product].filter(Boolean).join('   ') || '-'), styles: { halign: 'left' } }, { content: t(i.policyNo || '-'), styles: { halign: 'left' } }, (i.company || i.product || i.note ? { content: '', ov: { tick: !!i.wr, center: true } } : center('-')), right(A(i.premium)), { content: t(i.note || ''), styles: { halign: 'left' } }];
       }) });
   }
-  var PAGES = { policies: policiesPage, fna: quotesPage, group: groupPage, shortfall: shortfallPage, shortfallQuote: quotesPage, reduced: quotesPage, comparative: quotesPage, investments: investmentsPage, proposed: proposedPage, goals: goalsPage, other: otherPage,
+  /* Round 2.9: Retirement funds (rulebook section 5): Fund / Start date / Value / Date (year in brackets when older) / Contributions / Rate of return, with a total. */
+  function retirePage(doc, state, b) {
+    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), fs = retireFunds(state), tv = 0, tc = 0;
+    var rows = fs.map(function (g) {
+      var d = g.statementDate || (g.src && g.src.kind === 'astute' ? g.src.date : ''), yr = calc.olderYear(state, d), con = calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : null;
+      if (calc.isNum(g.value)) tv = calc.r2(tv + g.value); if (calc.isNum(con)) tc = calc.r2(tc + con);
+      return [{ content: t((schema.GROUP_KINDS[g.kind] || g.kind) + '\n' + (g.provider || '')), styles: { halign: 'left', fontStyle: 'bold' } }, center(g.startDate || '-'), right(A(g.value)), center(d ? d + (yr ? '  [' + yr + ']' : '') : '-'), right(calc.isNum(con) ? A(con) : 'POI needed'), right(calc.isNum(g.returnRate) ? PC(g.returnRate) + (g.returnBasis ? '\n' + t(g.returnBasis) : '') : '-')];
+    });
+    var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: ORANGE }); };
+    rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f(''), f(A(tv)), f(''), f(A(tc)), f('')]);
+    return table(doc, y, { head: [['Fund', 'Start date', 'Value', 'Date', 'Contributions (p.m.)', 'Rate of return']], colw: [70, 30, 40, 40, 42, 51], align: ['left'], body: rows });
+  }
+  /* Round 2.9: the Business (rulebook section 9), from the Fact Find: the business, its partners, its policies and this review's business quotes (what is still needed is for the adviser: not printed). */
+  function businessPage(doc, state, b) {
+    var bz = calc.business(state), y = pageTitle(doc, pn(state, b) + '. ' + (bz.name || 'Business'));
+    var facts = [['Type of ownership', bz.structure], ['What it does', bz.does], ['Your shareholding', bz.share ? (/%/.test(bz.share) ? bz.share : bz.share + '%') : ''], ['Business loans / surety signed', bz.loans]].filter(function (x) { return x[1]; });
+    if (facts.length) y = table(doc, y, { head: [['The business', '']], colw: [80, 193], align: ['left', 'left'], body: facts.map(function (x) { return [{ content: t(x[0]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(x[1]), styles: { halign: 'left' } }]; }) }) + 4;
+    if (bz.partners.length) y = table(doc, y, { head: [['Partners and shareholders', 'Shareholding']], colw: [193, 80], align: ['left'], body: bz.partners.map(function (p) { return [{ content: t(p.name), styles: { halign: 'left' } }, right(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '-')]; }) }) + 4;
+    y = bz.policies.length ? table(doc, y, { head: [['Existing business policies', 'Insurer', 'Cover', 'Premium']], colw: [80, 73, 60, 60], align: ['left', 'left'], body: bz.policies.map(function (p) { return [{ content: t(p.type || '-'), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(p.insurer || '-'), styles: { halign: 'left' } }, right(A(p.cover)), right(A(p.premium))]; }) }) + 4 : empty(doc, y, 'There are no business policies in place.');
+    if (bz.quotes.length) y = table(doc, y, { head: [['This review\'s business quotes', 'Amount']], colw: [213, 60], align: ['left'], body: bz.quotes.map(function (q) { return [{ content: t(q.type + (q.keyman ? ' (' + q.keyman + ')' : '') + (q.lender ? ' (' + q.lender + ')' : '')), styles: { halign: 'left', fontStyle: 'bold' } }, right(A(q.amount))]; }) });
+    return y;
+  }
+  var PAGES = { retire: retirePage, business: businessPage, policies: policiesPage, fna: quotesPage, group: groupPage, shortfall: shortfallPage, shortfallQuote: quotesPage, reduced: quotesPage, comparative: quotesPage, investments: investmentsPage, proposed: proposedPage, goals: goalsPage, other: otherPage,
     svFna: quotesPage, svShortfall: quotesPage, svReduced: quotesPage, svIncrease: quotesPage, svReduction: quotesPage };
 
   /* One page, drawn on a page of height H. Returns how far down the content reached (so the page can be made exactly that tall). */
   function drawPage(doc, state, id, H, measuring, pages) {
     if (id === 'cover') return cover(doc, state, H, measuring, pages);
-    var b = schema.blocksById[id];
+    var b = schema.blocksById[id] || EXTRA[id];
     tabRow(doc, id, pages, measuring);
     return PAGES[id](doc, state, b);
   }
   /* The pages there are: the cover and every block whose page has something to say (ov-calc.js pageShown); no[i] is the page number of tab i, 0 for a page that is left out. */
   function pagesOf(state) {
-    var shown = schema.BLOCKS.filter(function (b) { return calc.pageShown(state, b.id); }), ids = ['cover'].concat(shown.map(function (b) { return b.id; })), no = [], all = ['cover'].concat(schema.BLOCKS.map(function (b) { return b.id; }));
+    var shown = seqOf(state), ids = ['cover'].concat(shown.map(function (b) { return b.id; })), no = [], all = ['cover'].concat(schema.BLOCKS.map(function (b) { return b.id; }));
     all.forEach(function (id) { no.push(ids.indexOf(id) + 1); });
-    var tabs = [{ id: 'cover', name: 'Cover', group: null, page: 1 }].concat(shown.map(function (b, k) { return { id: b.id, name: (k + 1) + ' ' + (TAB_SHORT[b.id] || b.title), group: b.group, page: k + 2 }; }));
+    var tabs = [{ id: 'cover', name: 'Cover', group: null, page: 1 }].concat(shown.map(function (b, k) { return { id: b.id, name: (k + 1) + ' ' + (TAB_SHORT[b.id] || (b.id === 'business' ? 'Business' : b.title)), group: b.group, page: k + 2 }; }));
     return { ids: ids, no: no, tabs: tabs };
   }
   function build(state) {

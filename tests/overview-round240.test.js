@@ -170,7 +170,7 @@ test('the front page has three sections: where you are now, this review (the cha
   const c = id => st.sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === id || x.id.indexOf(id + ':') === 0)[0];
   assert.strictEqual(c('policies').text, 'One policy: BrightRock 900100200, R4,399.38 a month.');
   const sv = c('svIncrease'); assert.strictEqual(sv.head, 'Straight increase'); assert.strictEqual(sv.text, 'A new bond was added to the policy: BrightRock 900100200 goes from R4,399.38 to R5,956.47 a month (+R1,557.09).'); assert.deepStrictEqual(sv.chip, { text: 'NEW · 2027', kind: 'new' });
-  assert.strictEqual(c('fna').text, 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025).'); assert.deepStrictEqual(c('fna').chip, { text: '2025', kind: 'old' });
+  assert.strictEqual(c('lastfna').text, 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025).'); assert.deepStrictEqual(c('lastfna').chip, { text: '2025', kind: 'old' }); assert.strictEqual(c('lastfna').head, 'Your last needs analysis');          // round 2.9: the Background FNA is under Where you are now
   assert.strictEqual(c('shortfall').text, 'No shortfall quote this year, because no new FNA was done.');
   assert.ok(/\(statement from 2025\)$/.test(c('group').text) && c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
   assert.ok(!c('reduced') && !c('comparative') && !c('goals'), 'a quote or report nobody has is left off');
@@ -198,9 +198,9 @@ test('the page draws the sections, a year chip on a card and the small line; the
 });
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
-  assert.ok(/^2\.[45678]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g)').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g)').test(html), f + '.css'));
+  assert.ok(/^2\.[456789]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i)').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i)').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');
@@ -287,7 +287,7 @@ test('Paul 13:20: the Instalment Protector slide is there only when a BrightRock
   const q = store.addQuote(s, 'fna'); q.insurer = 'BrightRock'; q.number = '100770301'; q.date = '04/01/2027'; q.lines = [debtLine('Boat loan', 'Sample Bank', 7250), debtLine('Garden loan', 'Sample Bank', 1180.5)];
   const ls = pres.instalmentLines(s); assert.deepStrictEqual(ls.map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.', 'Garden loan, Sample Bank: R1,180.50 p.m.']);
   assert.strictEqual(pres.hasContent(s, 'instalment'), true); assert.strictEqual(pres.tabOn(s, 'instalment'), true);
-  assert.ok(pres.shownOrder(s).indexOf('instalment') === pres.shownOrder(s).length - 1, 'the slide comes last, after Goal analysis');
+  assert.ok(pres.shownOrder(s).indexOf('instalment') === pres.shownOrder(s).indexOf('other') - 1, 'the slide comes after the review (Good to know), just before Also in place (round 2.9)');
   q.lines[0].removed = true; assert.deepStrictEqual(pres.instalmentLines(s).map(x => x.text), ['Garden loan, Sample Bank: R1,180.50 p.m.'], 'a removed line is not listed');
   const dq = store.addQuote(s, 'comparative'); dq.insurer = 'BrightRock'; dq.number = '100770399'; dq.status = 'notaccepted'; dq.lines = [debtLine('Hedge loan', 'Sample Bank', 900)]; assert.ok(!pres.instalmentLines(s).some(x => /Hedge/.test(x.text)), 'a quote the client turned down is not one of his debts with an Instalment Protector');
   const only = fresh(), oq = store.addQuote(only, 'fna'); oq.insurer = 'BrightRock'; oq.number = '100770398'; oq.status = 'notaccepted'; oq.lines = [debtLine('Boat loan', 'Sample Bank', 7250)]; assert.strictEqual(pres.tabOn(only, 'instalment'), false, 'a turned-down quote alone makes no slide');
@@ -304,7 +304,7 @@ test('the Instalment Protector slide: the wording is one table in plain words, t
   assert.ok(/retrenched/.test(w.what[0]) && /straight to your bank or lender/.test(w.what[2]) && /12 months per retrenchment/.test(w.how[2]) && /36 payments/.test(w.how[2]) && /24 months/.test(w.not[0]) && /outside South Africa/.test(w.not[5]));
   assert.strictEqual(w.yours, 'Your debts with an Instalment Protector');
   const pv = app('js/ov-present.js'), css = app('css/present.css');
-  assert.ok(/function instalmentView\(\)/.test(pv) && /instalment: instalmentView/.test(pv) && /P\.instalmentLines\(state\(\)\)/.test(pv) && /tab !== 'instalment'/.test(pv) && /t\.tail && P\.tabOn\(st, t\.id\)/.test(pv), 'a view, a tab that exists only when there is something, reachable by go()');
+  assert.ok(/function instalmentView\(\)/.test(pv) && /instalment: instalmentView/.test(pv) && /P\.instalmentLines\(state\(\)\)/.test(pv) && /!VIEWS\[tab\]/.test(pv) && /t\.tail && P\.tabOn\(st, t\.id\)/.test(pv), 'a view, a tab that exists only when there is something, reachable by go()');
   assert.ok(/\.pres \.ipgrid/.test(css) && /\.pres \.ipc\.not/.test(css) && /\.pres \.ipyours/.test(css) && /\.pres \.ipfoot/.test(css));
   assert.ok(!/ipc|ipgrid|instalmentView/.test(app('js/ov-pdf.js')), 'the slide is a Presentation page only: the PDF is not changed');
   assert.ok(/!t\.group && !t\.tail/.test(pv), 'the slide is not on the front row of tabs when there is nothing to show');

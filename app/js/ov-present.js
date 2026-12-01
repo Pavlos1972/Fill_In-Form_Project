@@ -313,7 +313,28 @@
       '<div class="ipgrid">' + card('what', 'What it is', w.what) + card('when', 'When it applies', w.when) + card('how', 'How it pays', w.how) + card('not', 'When it does not pay', w.not) + '</div>' +
       '<section class="ipyours"><h3>' + esc(w.yours) + '</h3><ul>' + ls.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul></section><p class="pnote ipfoot">' + esc(w.footer) + '</p>';
   }
-  var VIEWS = { instalment: instalmentView, policies: policiesView, fna: quotesView, group: groupView, shortfall: shortfallView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
+  /* Round 2.9 (rulebook sections 5, 9, 10): the last needs analysis (the Background FNA, its quote as it is), the retirement funds, and the business. */
+  function lastFnaView() { return quotesView(Object.assign({}, schema.blocksById.fna, { title: 'Your last needs analysis' })); }
+  function retireView() {
+    var s = state(), fs = calc.groupItems(s).filter(function (g) { return g.kind === 'pension' || g.kind === 'provident'; }), b = { id: 'retire', title: 'Retirement funds' }, tv = 0, tc = 0;
+    if (!fs.length) return head(b) + empty('There are no pension or provident funds in place.');
+    var rows = fs.map(function (g) {
+      var d = g.statementDate || (g.src && g.src.kind === 'astute' ? g.src.date : ''), yr = calc.olderYear(s, d), con = calc.isNum(g.employer) || calc.isNum(g.employee) ? calc.r2((g.employer || 0) + (g.employee || 0)) : null;
+      if (calc.isNum(g.value)) tv = calc.r2(tv + g.value); if (calc.isNum(con)) tc = calc.r2(tc + con);
+      return '<tr>' + td('<b>' + esc(schema.GROUP_KINDS[g.kind] || g.kind) + '</b><small>' + esc(g.provider || '') + '</small>', 'l') + td(esc(g.startDate || '-'), 'c') + td(A(g.value)) + td(esc(d || '-') + (yr ? ' <span class="ychip">' + yr + '</span>' : ''), 'c') + td(calc.isNum(con) ? A(con) : '<span class="na">POI needed</span>') + td(calc.isNum(g.returnRate) ? PC(g.returnRate) + (g.returnBasis ? '<small>' + esc(g.returnBasis) + '</small>' : '') : '-') + '</tr>';
+    }).join('') + '<tr class="tot"><td class="l">Total</td><td></td>' + td(A(tv)) + '<td></td>' + td(A(tc)) + '<td></td></tr>';
+    return head(b) + tbl([28, 12, 14, 16, 15, 15], th('Fund', '', 'l') + th('Start date') + th('Value') + th('Date') + th('Contributions (p.m.)') + th('Rate of return'), rows);
+  }
+  function businessView() {
+    var bz = calc.business(state()), b = { id: 'business', title: bz.name || 'Your business' }, pct = function (x) { return x ? (/%/.test(x) ? x : x + '%') : '-'; };
+    var facts = [['Type of ownership', bz.structure], ['What it does', bz.does], ['Your shareholding', bz.share ? pct(bz.share) : ''], ['Business loans / surety signed', bz.loans]].filter(function (x) { return x[1]; });
+    var h = head(b) + (facts.length ? tbl([35, 65], th('The business', '', 'l') + th('', '', 'l'), facts.map(function (x) { return '<tr>' + td('<b>' + esc(x[0]) + '</b>', 'l') + td(esc(x[1]), 'l') + '</tr>'; }).join('')) : '');
+    if (bz.partners.length) h += tbl([70, 30], th('Partners and shareholders', '', 'l') + th('Shareholding'), bz.partners.map(function (p) { return '<tr>' + td(esc(p.name), 'l') + td(esc(pct(p.pct))) + '</tr>'; }).join(''));
+    h += bz.policies.length ? tbl([30, 30, 20, 20], th('Business policies in place', '', 'l') + th('Insurer', '', 'l') + th('Cover') + th('Premium'), bz.policies.map(function (p) { return '<tr>' + td('<b>' + esc(p.type || '-') + '</b>', 'l') + td(esc(p.insurer || '-'), 'l') + td(A(p.cover)) + td(A(p.premium)) + '</tr>'; }).join('')) : empty('There are no business policies in place.');
+    if (bz.quotes.length) h += tbl([75, 25], th('This review\'s business quotes', '', 'l') + th('Amount'), bz.quotes.map(function (q) { return '<tr>' + td('<b>' + esc(q.type) + '</b>' + (q.keyman ? '<small>' + esc(q.keyman) + '</small>' : '') + (q.lender ? '<small>' + esc(q.lender) + '</small>' : ''), 'l') + td(A(q.amount)) + '</tr>'; }).join(''));
+    return h;
+  }
+  var VIEWS = { lastfna: lastFnaView, retire: retireView, business: businessView, instalment: instalmentView, policies: policiesView, fna: quotesView, group: groupView, shortfall: shortfallView, shortfallQuote: quotesView, reduced: quotesView, comparative: quotesView, investments: investmentsView, proposed: proposedView, goals: goalsView, other: otherView,
     svFna: quotesView, svShortfall: quotesView, svReduced: quotesView, svIncrease: quotesView, svReduction: quotesView };
 
   /* ---------- the Overview page: the client's name in a blue band, and one card for each area with ONE factual sentence (the wording table in js/ov-pres.js); no figures ---------- */
@@ -333,17 +354,18 @@
   /* ---------- drawing ---------- */
   function slide() { return $('#pSlide'); }
   function render() {
-    var sl = slide(), b = schema.blocksById[ps.tab], st = state();
+    var sl = slide(), b = tabBlock(), st = state();
     root.classList.toggle('onmap', ps.tab === 'map');
     sl.className = 'pslide' + (ps.tab === 'map' ? ' pmap' : ''); sl.innerHTML = '<div class="pin">' + (ps.tab === 'map' ? mapView() : VIEWS[ps.tab](b)) + '</div>';
     var tabBtn = function (t) {
       var on = P.tabOn(st, t.id), cur = P.TAB_OF[ps.tab] === t.id || (t.id === 'map' && ps.tab === 'map');
+      if (!on && t.opt) return '';          // round 2.9: a tab only some clients have (Your last needs analysis, Retirement funds, Business) is left off, not greyed
       return '<button type="button" class="ptab' + (cur ? ' on' : '') + (on ? '' : ' off') + '"' + (on ? ' data-act="tab" data-tab="' + t.id + '"' : ' disabled title="Nothing to show here for this client."') + '>' + esc(t.l) + '</button>';
     };
-    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group && !t.tail; }).map(tabBtn).join('') + schema.GROUPS.map(function (g) {          // round 2.0: the tabs under the four headings; a heading none of whose tabs has anything is not shown
+    $('#pTabs').innerHTML = P.TABS.filter(function (t) { return !t.group && !t.tail && !t.after; }).map(tabBtn).join('') + schema.GROUPS.map(function (g) {          // round 2.0: the tabs under the four headings; a heading none of whose tabs has anything is not shown
       var ts = P.TABS.filter(function (t) { return t.group === g.id; }); if (!ts.some(function (t) { return P.tabOn(st, t.id); })) return '';
       return '<span class="ptg" data-group="' + g.id + '"><small class="ptgh">' + esc(g.pdf) + '</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>';
-    }).join('') + (function () { var ts = P.TABS.filter(function (t) { return t.tail && P.tabOn(st, t.id); }); return ts.length ? '<span class="ptg" data-group="extra"><small class="ptgh">Good to know</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>' : ''; })();          // the Instalment Protector tab is there only when the overview holds one, under a small heading of its own so it is not taken for part of the quote group beside it
+    }).join('') + (function () { var ts = P.TABS.filter(function (t) { return t.tail && P.tabOn(st, t.id); }); return ts.length ? '<span class="ptg" data-group="extra"><small class="ptgh">Good to know</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>' : ''; })() + [['biz', 'Business'], ['also', 'Also in place']].map(function (g) { var ts = P.TABS.filter(function (t) { return t.after === g[0] && P.tabOn(st, t.id); }); return ts.length ? '<span class="ptg" data-group="' + g[0] + '"><small class="ptgh">' + g[1] + '</small><span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>' : ''; }).join('');          // round 2.9: Business, then Also in place, last          // the Instalment Protector tab is there only when the overview holds one, under a small heading of its own so it is not taken for part of the quote group beside it
     $('#pWho').innerHTML = '<b>' + esc(schema.clientFull(st) || 'New client') + '</b><small>Client Overview \u00b7 Presentation \u00b7 ' + esc(st.header.overviewDate || schema.todayDMY()) + '</small>';
     syncButtons(); paintHL(); paintPanel(); paintState(); if (OV.view) OV.view.paint(); fit();
   }
@@ -384,7 +406,7 @@
     [].forEach.call(sl.querySelectorAll('.pbtn'), function (bt) { bt.classList.toggle('on', bt.getAttribute('data-p') === ps.pil); });
   }
   function context() {
-    var b = schema.blocksById[ps.tab]; if (!b) return null;
+    var b = tabBlock(); if (!b) return null;
     if (b.kind === 'quotes') { var q = currentQuote(b); return q ? { insurer: q.insurer, product: q.productName || '', quote: q } : null; }
     if (b.id === 'policies' && ps.pol != null) { var e = calc.policies(state())[ps.pol]; return e ? { insurer: e.item.insurer, product: e.item.product } : null; }
     return null;
@@ -442,8 +464,11 @@
   }
 
   /* ---------- moving ---------- */
+  /* Round 2.9: the Studio block a slide shows (Your last needs analysis is the FNA block, shown as it is). */
+  function tabBlock() { return ps.tab === 'lastfna' ? schema.blocksById.fna : schema.blocksById[ps.tab]; }
   function go(tab, qi, pol) {
-    if (!schema.blocksById[tab] && tab !== 'map' && tab !== 'instalment') return;
+    if (tab === 'fna' && !P.blockOn(state(), 'fna') && P.blockOn(state(), 'lastfna')) tab = 'lastfna';          // round 2.9: a Background FNA opens as Your last needs analysis
+    if (!schema.blocksById[tab] && tab !== 'map' && !VIEWS[tab]) return;          // round 2.9: the slides that are not Studio blocks (instalment, lastfna, retire, business)
     if (tab !== 'map' && !P.blockOn(state(), tab)) return;                                         // a page with nothing to show cannot be opened (its tab is greyed)
     if (tab === ps.tab && qi === undefined && pol === undefined) return;
     var same = tab === ps.tab;
@@ -451,7 +476,7 @@
     render();
   }
   function setSub(sub) {
-    var b = schema.blocksById[ps.tab]; if (!b || b.kind !== 'quotes') return false;
+    var b = tabBlock(); if (!b || b.kind !== 'quotes') return false;
     var q = currentQuote(b); if (!q || (sub === 'cmp' && !q.cmp)) return false;
     ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true;
   }

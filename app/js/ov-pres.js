@@ -15,18 +15,21 @@
   var TABS = [
     { id: 'map', l: 'Overview', blocks: ['map'] },
     { id: 'policies', l: 'Current personal risk policies', group: 'now', blocks: ['policies'] },
+    { opt: true, id: 'lastfna', l: 'Your last needs analysis', group: 'now', blocks: ['lastfna'] },          // round 2.9 (rulebook section 10): the Background FNA sits under Where you are now
     { id: 'group', l: 'Group benefits', group: 'now', blocks: ['group'] },
     { id: 'investments', l: 'Investments', group: 'now', blocks: ['investments'] },
-    { id: 'other', l: 'Other', group: 'now', blocks: ['other'] },
+    { opt: true, id: 'retirement', l: 'Retirement funds', group: 'now', blocks: ['retire'] },
     { id: 'shortfall', l: 'Shortfall', group: 'now', blocks: ['shortfall'] },
     { id: 'servicing', l: 'Servicing quotes', group: 'servicing', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'] },
     { id: 'fna', l: 'FNA quote', group: 'newbiz', blocks: ['fna', 'shortfallQuote'] },
     { id: 'reduced', l: 'Reduced quotes', group: 'newbiz', blocks: ['reduced', 'comparative'] },
     { id: 'proposed', l: 'Proposed investments', group: 'inv', blocks: ['proposed'] },
     { id: 'goals', l: 'Goal analysis', group: 'inv', blocks: ['goals'] },
-    { id: 'instalment', l: 'Instalment Protector', tail: true, blocks: ['instalment'] }          // round 2.4 (Paul, 13:20): a slide, not a Studio block: it has a tab only when the overview holds an Instalment Protector
+    { id: 'instalment', l: 'Instalment Protector', tail: true, blocks: ['instalment'] },
+    { opt: true, id: 'business', l: 'Business', after: 'biz', blocks: ['business'] },          // round 2.9: the Business, only for a business owner or business cover
+    { id: 'other', l: 'Medical aid, will & short-term', after: 'also', blocks: ['other'] }          // round 2.9: Also in place comes last          // round 2.4 (Paul, 13:20): a slide, not a Studio block: it has a tab only when the overview holds an Instalment Protector
   ];
-  var ORDER = ['map'].concat(schema.BLOCKS.map(function (b) { return b.id; })).concat(['instalment']);
+  var ORDER = ['map', 'policies', 'lastfna', 'group', 'investments', 'retire', 'shortfall'].concat(schema.BLOCKS.filter(function (b) { return b.group !== 'now'; }).map(function (b) { return b.id; })).concat(['instalment', 'business', 'other']);          // round 2.9: the rulebook's order
   var TAB_OF = {}; TABS.forEach(function (t) { t.blocks.forEach(function (b) { TAB_OF[b] = t.id; }); });
   var KP_FILE = 'wr-keypoints.json', KP_MAX = 8, KP_LONG = 200, KP_SOURCE_LONG = 120;
 
@@ -61,6 +64,9 @@
     var B = (state && state.blocks) || {};
     if (id === 'map') return true;
     if (id === 'instalment') return instalmentLines(state).length > 0;
+    if (id === 'lastfna') return fnaBackground(state);
+    if (id === 'retire') return calc.groupItems(state).some(function (g) { return g.kind === 'pension' || g.kind === 'provident'; });
+    if (id === 'business') return !!calc.business(state).shown;
     if (id === 'policies') return calc.policies(state).length > 0;
     if (id === 'fna' || id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
     if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.quotes(state, id).length > 0;
@@ -74,7 +80,12 @@
   }
   /* A block can be opened when the PDF has a page for it (calc.pageShown) and there is something on it. Round 2.1 (Paul, 25 November): the five blocks of Where you are now are ALWAYS open (an empty one says so in one line);
      a quote page opens only when it holds a quote. */
-  function blockOn(state, id) { var bd = schema.blocksById[id]; return id === 'map' || !!(bd && bd.group === 'now') || (calc.pageShown(state, id) && hasContent(state, id)); }
+  function fnaBackground(state) { var f = calc.shownQuotes(state, 'fna').filter(function (q) { return !calc.parentOf(state, q); })[0]; return !!f && calc.quoteRole(state, f).role === 'background'; }
+  function blockOn(state, id) {
+    if (id === 'lastfna' || id === 'retire' || id === 'business') return hasContent(state, id);
+    if (id === 'fna' && fnaBackground(state)) return false;          // the Background FNA is shown under Where you are now, not as this review's quote
+    var bd = schema.blocksById[id]; return id === 'map' || !!(bd && bd.group === 'now') || (calc.pageShown(state, id) && hasContent(state, id));
+  }
   function tabOn(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return !!t && t.blocks.some(function (b) { return blockOn(state, b); }); }
   function firstBlock(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return t ? (t.blocks.filter(function (b) { return blockOn(state, b); })[0] || null) : null; }
   function tabBlocks(state, blockId) { var t = TABS.filter(function (x) { return x.id === TAB_OF[blockId]; })[0]; return t ? t.blocks.filter(function (b) { return blockOn(state, b); }) : []; }
@@ -228,13 +239,14 @@
     var area = function (id) { return AREAS.filter(function (a) { return a.id === id; })[0]; };
     var viaFF = function (id, suffix, chip) { var ar = area(id), t = sentenceFor(state, id); if (t === W.notDiscussed) { left.push(ar.head); return null; } return card(id, ar.head, ar.icon, t + (suffix || ''), ar.opens, chip); };
     var sections = [];
-    /* A. where you are now */
+    /* A. where you are now (round 2.9, rulebook section 10: the current policies, the last needs analysis when it is Background, group benefits, investments and retirement) */
     var now = [], ps = calc.policies(state);
     if (ps.length) {
       var pt = calc.policyTotals(state), ins = unique(ps.map(function (e) { return e.item.insurer; })), prem = pt.premium.all > 0 ? ', ' + calc.fmtR(pt.premium.all) + ' a month' : '';
       now.push(card('policies', 'Current personal risk policies', 'policies', ps.length === 1 ? 'One policy: ' + ([ps[0].item.insurer, ps[0].item.policyNo].filter(Boolean).join(' ') || 'details to come') + prem + '.' : capital(words(ps.length)) + ' policies' + (ins.length ? ' with ' + listOf(ins) : '') + prem + '.', 'policies'));
     } else { var pn = viaFF('policies'); if (pn) now.push(pn); }
-    if (now.length) sections.push({ id: 'now', title: 'Where you are now', cards: now });
+    var bgq = fnaBackground(state) ? main('fna')[0] : null, bger = bgq ? calc.earlierOf(state, bgq) : null;
+    if (bgq) now.push(card('lastfna', 'Your last needs analysis', 'fna', (bger ? bger.text : 'Your last needs analysis is from an earlier review') + '.', 'lastfna', yearChip(state, bgq.date)));          // no premium: it is Background
     /* B. this review */
     var rv = [], svPol = [], svIds = {};
     SV_IDS.forEach(function (id) {
@@ -247,7 +259,7 @@
       });
     });
     var fq = main('fna')[0], er = fq ? calc.earlierOf(state, fq) : null, noFnaCard = null;
-    if (fq) { var fd = decisionState(state, 'fna'); rv.push(card('fna', 'Life cover: FNA quote', 'fna', er ? er.text + '.' : (W.fna[fd] || W.fna.some), 'fna', yearChip(state, fq.date))); }
+    if (fq && !bgq) { var fd = decisionState(state, 'fna'); rv.push(card('fna', 'Life cover: FNA quote', 'fna', er ? er.text + '.' : (W.fna[fd] || W.fna.some), 'fna', yearChip(state, fq.date))); }
     else if (!calc.anyFna(state)) { noFnaCard = card('fna', 'Life cover: FNA quote', 'fna', 'No FNA on file.', null); rv.push(noFnaCard); }          // a servicing FNA has its own card in the servicing section: the new business FNA is then not named as left off                                   // Paul: with no FNA at all the page says so (never "not discussed"); on a file that holds nothing else it is dropped at the end (no story to tell)
     var sq = main('shortfallQuote')[0];
     if (sq) rv.push(card('shortfall', 'Shortfall', 'shortfall', W.shortfall.some, 'shortfall', yearChip(state, sq.date)));
@@ -265,7 +277,11 @@
     }
     /* C. also in place */
     var also = [], grpDates = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y * 10000 + b.m * 100 + b.d - (a.y * 10000 + a.m * 100 + a.d); }), gy = grpDates[0] && grpDates[0].y < yr ? grpDates[0].y : null;
-    [['group', gy ? ' (statement from ' + gy + ')' : '', gy ? { text: String(gy), kind: 'old' } : null], ['investments'], ['retirement'], ['medical'], ['will'], ['shortterm']].forEach(function (x) { var c = viaFF(x[0], x[1], x[2]); if (c) also.push(c); });
+    [['group', gy ? ' (statement from ' + gy + ')' : '', gy ? { text: String(gy), kind: 'old' } : null], ['investments'], ['retirement']].forEach(function (x) { var c = viaFF(x[0], x[1], x[2]); if (c) now.push(c); });          // round 2.9: where you are now
+    if (now.length) sections.unshift({ id: 'now', title: 'Where you are now', cards: now });
+    var bz = calc.business(state);
+    if (bz.shown) sections.push({ id: 'business', title: 'Business', cards: [card('business', bz.name || 'Your business', 'policies', (bz.policies.length ? capital(words(bz.policies.length)) + ' business ' + (bz.policies.length === 1 ? 'policy' : 'policies') + ' in place' : 'No business policies in place') + (bz.quotes.length ? '; this review looks at ' + listOf(bz.quotes.map(function (q) { return q.type.toLowerCase(); })) + ' cover.' : '.'), 'business')] });
+    [['medical'], ['will'], ['shortterm']].forEach(function (x) { var c = viaFF(x[0]); if (c) also.push(c); });
     if (also.length) sections.push({ id: 'also', title: 'Also in place', cards: also });
     if (noFnaCard && sections.length === 1 && sections[0].cards.length === 1) sections = [];          // a file that holds nothing at all has no cards, not even "No FNA on file"
     return { heading: heading(state), sections: sections, left: left.length ? 'Not part of this review: ' + listOf(left) + '.' : '' };

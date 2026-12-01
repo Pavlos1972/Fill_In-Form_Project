@@ -194,7 +194,7 @@ srv.listen(0, async () => {
   /* ---- 7. the Presentation ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(250);
   const P = await p.evaluate(() => ({ heads: [...document.querySelectorAll('#pTabs .ptgh')].map(e => e.textContent), tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(P.heads.join('|') === 'Where you are now|Servicing your current policies|New business quotes' && /Servicing quotes:on/.test(P.tabs), '7. the tabs sit under the headings, the servicing tab among them: ' + P.heads.join(' | ') + ' // ' + P.tabs);
+  ok(P.heads.join('|') === 'Where you are now|Servicing your current policies|New business quotes|Also in place' && /Servicing quotes:on/.test(P.tabs), '7. the tabs sit under the headings, the servicing tab among them: ' + P.heads.join(' | ') + ' // ' + P.tabs);
   await p.evaluate(() => OV.present.go('svIncrease')); await p.waitForTimeout(200);
   const V = await p.evaluate(() => ({ title: document.querySelector('#pSlide h2.ptitle').textContent, chips: [...document.querySelectorAll('#pSlide .pchips.blk .pchip')].map(x => x.textContent), tab: document.querySelector('#pTabs .ptab.on').textContent, subs: [...document.querySelectorAll('#pSlide .psub')].map(x => x.textContent), repl: !!document.querySelector('#pSlide .replv, #pSlide [data-act=repl]') }));
   ok(V.title === 'Straight increase' && V.tab === 'Servicing quotes' && V.chips.join('|') === 'Servicing FNA|Straight increase|Straight reduction', '7. the Presentation shows the straight increase under the Servicing tab, with a small button for each servicing page that holds a quote: ' + JSON.stringify(V));

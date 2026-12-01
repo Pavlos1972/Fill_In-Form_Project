@@ -172,8 +172,8 @@ test('Load ticks only the needed quotes and lists the others once, each with an 
 });
 
 test('the page is 2.2 (the decimal after 2.1), the layout stays 0.1, and the saved file gains the optional keys of revision q', () => {
-  assert.ok(/^2\.[2345678]$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130[ab]|20261201d|20261201e|20261201f|20261201g)').test(html), f)); assert.ok(/css\/overview\.css\?v=(?:20261125c|20261130b|20261201d|20261201e|20261201f|20261201g)/.test(html), 'overview.css');
+  assert.ok(/^2\.[23456789]$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130[ab]|20261201d|20261201e|20261201f|20261201g|20261201i)').test(html), f)); assert.ok(/css\/overview\.css\?v=(?:20261125c|20261130b|20261201d|20261201e|20261201f|20261201g|20261201i)/.test(html), 'overview.css');
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision q/.test(contract) && /Revision r/.test(contract) && /blocks\.<id>\.needed|`needed`/.test(contract) && /asked\.blocks/.test(contract), 'the contract says revision q and lists the two keys; revision r (2.4) takes the first one away');
 });

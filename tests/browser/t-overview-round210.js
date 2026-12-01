@@ -110,7 +110,7 @@ srv.listen(0, async () => {
   cp.execFileSync('pdftoppm', ['-r', '60', '-f', '2', '-l', '2', '-png', f0, out + '/r21-pdf-empty']);
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   const P0 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(P0.tabs === 'Overview:on|Current personal risk policies:on|Group benefits:on|Investments:on|Other:on|Shortfall:on', '1. the Presentation: the five tabs of Where you are now are open; with no quote at all the headings of the quote pages are not shown: ' + P0.tabs);
+  ok(P0.tabs === 'Overview:on|Current personal risk policies:on|Group benefits:on|Investments:on|Shortfall:on|Medical aid, will & short-term:on', '1. the Presentation: the five tabs of Where you are now are open; with no quote at all the headings of the quote pages are not shown: ' + P0.tabs);
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
   const O0 = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
   ok(/Medical aid/.test(O0) && /This was not discussed in our last meeting\./.test(O0), '1. the Medical aid, will & short-term page of an empty overview still opens and says each cover was not discussed: ' + O0.slice(0, 160));

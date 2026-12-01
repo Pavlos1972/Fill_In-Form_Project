@@ -150,7 +150,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(150);
   await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300);
   const tabs = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent.trim()));
-  ok(tabs[tabs.length - 1] === 'Instalment Protector' && tabs.filter(t => /Instalment/.test(t)).length === 1, '6. the Instalment Protector tab is there, last, once: ' + tabs.join(' | '));
+  ok(tabs[tabs.length - 2] === 'Instalment Protector' && tabs[tabs.length - 1] === 'Medical aid, will & short-term' && tabs.filter(t => /Instalment/.test(t)).length === 1, '6. the Instalment Protector tab is there, once, just before Also in place (round 2.9): ' + tabs.join(' | '));
   ok(await p.evaluate(() => { const g = document.querySelector('#pTabs .ptg[data-group=extra]'); return !!g && /Good to know/.test(g.querySelector('.ptgh').textContent) && g.querySelectorAll('.ptab').length === 1; }), '6. the tab sits under a small heading of its own, apart from the quote tabs'); 
   await p.evaluate(() => OV.present.go('instalment')); await p.waitForTimeout(500);
   const ip = await p.evaluate(() => { const sl = document.querySelector('#pSlide'); return { title: (sl.querySelector('.ptitle') || {}).textContent, heads: [...sl.querySelectorAll('.ipc h3')].map(h => h.textContent), yoursH: (sl.querySelector('.ipyours h3') || {}).textContent, yours: [...sl.querySelectorAll('.ipyours li')].map(li => li.textContent), foot: (sl.querySelector('.ipfoot') || {}).textContent, all: sl.innerText, scale: (m => m ? +m[1] : 0)(/scale\(([\d.]+)\)/.exec(sl.style.transform)), fits: (sl.scrollHeight <= sl.clientHeight + 1 && sl.scrollWidth <= sl.clientWidth + 1) }; });
@@ -162,7 +162,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   await p.screenshot({ path: out + '/r24-present-instalment.png' });
   /* next and back reach it, and the old order is kept */
   const ipOrder = await p.evaluate(() => OV.pres.shownOrder(OV.app.state).slice(-3).join());
-  ok(/instalment$/.test(ipOrder), '6. next and back reach the slide, last in the running order: ' + ipOrder);
+  ok(/instalment,other$/.test(ipOrder), '6. next and back reach the slide, just before Also in place in the running order (round 2.9): ' + ipOrder);
   await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
   /* the quote table is not touched by any of this: the golden test t-overview-golden.js guards it; the PDF has no such page */
   ok(!(await pdfOf('golden-240f.pdf').then(P => P.ids.some(i => /instal/i.test(i)))), '6. the PDF has no extra page for it');

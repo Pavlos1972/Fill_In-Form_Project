@@ -140,7 +140,7 @@ srv.listen(0, async () => {
   });
   ok(pr.bg === 'rgb(255, 255, 255)', '8. the Presentation has a white background: ' + pr.bg);
   ok(pr.logo, '8. the Wealth Revolution logo is in the bar');
-  ok(pr.tabs === 'Overview,Current personal risk policies,Group benefits,Investments,Other,Shortfall' && pr.off === 0 && pr.cards === 0, '8. with nothing in the overview the Overview tab and the five tabs of Where you are now are there and open (round 2.1; the quote and investment headings are not shown), and (round 2.4) the Overview shows no card, only its heading and one small line naming what is left off: ' + JSON.stringify(pr));
+  ok(pr.tabs === 'Overview,Current personal risk policies,Group benefits,Investments,Shortfall,Medical aid, will & short-term' && pr.off === 0 && pr.cards === 0, '8. with nothing in the overview the Overview tab and the five tabs of Where you are now are there and open (round 2.1; the quote and investment headings are not shown), and (round 2.4) the Overview shows no card, only its heading and one small line naming what is left off: ' + JSON.stringify(pr));
   await pg.screenshot({ path: out + '/seemore-present-map.png' });
   await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(150);
   ok(await pg.evaluate(() => OV.present.ps.tab === 'policies'), '8. next goes to Current personal risk policies: the five pages of Where you are now are always open (round 2.1)');

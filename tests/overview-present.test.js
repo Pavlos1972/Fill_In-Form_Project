@@ -40,17 +40,17 @@ const say = (s, id) => pres.cover(s).filter(c => c.id === id)[0].text;
 const W = pres.WORDING;
 
 test('the nine tabs, which page each holds, and a tab with nothing to show is greyed', () => {
-  assert.deepStrictEqual(pres.TABS.map(t => t.l), ['Overview', 'Current personal risk policies', 'Group benefits', 'Investments', 'Other', 'Shortfall', 'Servicing quotes', 'FNA quote', 'Reduced quotes', 'Proposed investments', 'Goal analysis', 'Instalment Protector']);          // round 2.0: under four headings; round 2.4: a tab of its own for the Instalment Protector slide, there only when the overview holds one
-  assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall', 'servicing', 'fna', 'reduced', 'proposed', 'goals', 'instalment']);
-  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'now', 'servicing', 'newbiz', 'newbiz', 'inv', 'inv', null], 'every tab sits under one of the four headings (Overview and the Instalment Protector slide under none)');
+  assert.deepStrictEqual(pres.TABS.map(t => t.l), ['Overview', 'Current personal risk policies', 'Your last needs analysis', 'Group benefits', 'Investments', 'Retirement funds', 'Shortfall', 'Servicing quotes', 'FNA quote', 'Reduced quotes', 'Proposed investments', 'Goal analysis', 'Instalment Protector', 'Business', 'Medical aid, will & short-term']);          // round 2.0: under four headings; round 2.4: a tab of its own for the Instalment Protector slide, there only when the overview holds one
+  assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'lastfna', 'group', 'investments', 'retirement', 'shortfall', 'servicing', 'fna', 'reduced', 'proposed', 'goals', 'instalment', 'business', 'other']);          // round 2.9: the rulebook's order
+  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'now', 'now', 'servicing', 'newbiz', 'newbiz', 'inv', 'inv', null, null, null], 'every tab sits under one of the four headings (Overview and the Instalment Protector slide under none)');
   assert.ok(pres.TABS.every(t => !/\d/.test(t.l)), 'no number on any tab');
   assert.deepStrictEqual(pres.TABS.filter(t => t.blocks.length > 1).map(t => t.blocks), [['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'], ['fna', 'shortfallQuote'], ['reduced', 'comparative']], 'three tabs hold several blocks each, so no block of the Studio is lost');
-  assert.deepStrictEqual(pres.ORDER, ['map'].concat(schema.BLOCKS.map(b => b.id)).concat(['instalment']), 'the Instalment Protector slide comes last');
+  assert.deepStrictEqual(pres.ORDER, ['map', 'policies', 'lastfna', 'group', 'investments', 'retire', 'shortfall'].concat(schema.BLOCKS.filter(b => b.group !== 'now').map(b => b.id)).concat(['instalment', 'business', 'other']), 'round 2.9: Good to know, Business, then Also in place last');
   schema.BLOCKS.forEach(b => assert.ok(pres.TAB_OF[b.id], b.id + ' has a tab'));
   const full = sample();
-  assert.ok(pres.TABS.every(t => t.id === 'goals' || t.id === 'servicing' || t.id === 'proposed' || pres.tabOn(full, t.id) || t.id === 'other' || t.id === 'investments' || t.id === 'instalment'), 'sample: ' + pres.TABS.filter(t => !pres.tabOn(full, t.id)).map(t => t.id));
+  assert.ok(pres.TABS.every(t => t.id === 'goals' || t.id === 'servicing' || t.id === 'lastfna' || t.id === 'retirement' || t.id === 'business' || t.id === 'proposed' || pres.tabOn(full, t.id) || t.id === 'other' || t.id === 'investments' || t.id === 'instalment'), 'sample: ' + pres.TABS.filter(t => !pres.tabOn(full, t.id)).map(t => t.id));
   const b = store.blank();
-  assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map', 'policies', 'group', 'investments', 'other', 'shortfall'], 'an empty overview (round 2.1): the Overview and the five tabs of Where you are now can be opened; every quote and investment tab is greyed');
+  assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map', 'policies', 'group', 'investments', 'shortfall', 'other'], 'an empty overview (round 2.1): the Overview and the five tabs of Where you are now can be opened; every quote and investment tab is greyed');
   assert.strictEqual(pres.firstBlock(b, 'fna'), null); assert.strictEqual(pres.firstBlock(b, 'map'), 'map');
   const s = sample(); assert.strictEqual(pres.firstBlock(s, 'reduced'), 'reduced'); assert.deepStrictEqual(pres.tabBlocks(s, 'reduced'), ['reduced']);
   const c = store.addQuote(s, 'comparative'); c.insurer = 'Old Mutual'; c.number = '5'; assert.deepStrictEqual(pres.tabBlocks(s, 'reduced'), ['reduced', 'comparative'], 'two blocks under one tab, both can be opened');
@@ -58,7 +58,7 @@ test('the nine tabs, which page each holds, and a tab with nothing to show is gr
   const g = answers({ has_group: 'No' }); const gs = stateOf(g); assert.strictEqual(pres.tabOn(gs, 'group'), true, '"no group benefits" is something to show: three red lines');
   assert.strictEqual(pres.tabOn(stateOf(answers({})), 'group'), true, 'the sample has a group row');
   const next = sample(); next.blocks.fna.quotes = []; assert.strictEqual(pres.tabOn(next, 'fna'), false); assert.strictEqual(pres.tabOn(next, 'shortfall'), true, 'round 2.1: the Shortfall tab always opens (it says there is no FNA quote yet)');
-  assert.deepStrictEqual(pres.shownOrder(b), ['map', 'policies', 'group', 'investments', 'other', 'shortfall']); assert.ok(pres.shownOrder(full).indexOf('shortfall') > pres.shownOrder(full).indexOf('group'));
+  assert.deepStrictEqual(pres.shownOrder(b), ['map', 'policies', 'group', 'investments', 'shortfall', 'other']); assert.ok(pres.shownOrder(full).indexOf('shortfall') > pres.shownOrder(full).indexOf('group'));
   const js = app('js/ov-present.js');
   assert.ok(!/b\.n \+ '\. '|bl\.n \+|<i>' \+ b\.n/.test(js), 'no block number is drawn on a page title or card');
   assert.ok(/ptab' \+ \(cur \? ' on' : ''\) \+ \(on \? '' : ' off'\)/.test(js) && /disabled title=/.test(js), 'a tab with nothing to show is a disabled, greyed button');
@@ -285,7 +285,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[012345678])$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789])$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {
