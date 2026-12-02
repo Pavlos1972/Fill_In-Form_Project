@@ -89,7 +89,7 @@ test('item 3 (cause 1): a Momentum group statement filed inside a BrightRock pol
 
 test('item 3 (cause 2): everything a membership certificate holds is kept and shown (salary, the multiple with its amount and cease age, the funeral of spouse and children, the income benefit\'s initial period)', () => {
   const s = marsh(), g = calc.groupItems(s).filter(x => x.kind === 'risk')[0];
-  docs.applyGroup(s, g, { provider: 'Northwind Ltd', date: '06/02/2024', salary: 600000, life: { amount: 2400000, endAge: '65', multiple: 4 }, ip: { amount: 37500, endAge: '65', period: '24 months' }, funeral: { amount: 30000, spouse: 30000, children: 15000, endAge: '65' } }, 'Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf');
+  docs.applyGroup(s, g, { provider: 'Northwind Ltd', statementDate: '06/02/2024', salary: 600000, life: { amount: 2400000, endAge: '65', multiple: 4 }, ip: { amount: 37500, endAge: '65', period: '24 months' }, funeral: { amount: 30000, spouse: 30000, children: 15000, endAge: '65' } }, 'Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf');
   const d = calc.groupDetail(g).map(x => x.text);
   assert.deepStrictEqual(d, ['Annual benefit salary: R600,000', 'Death benefit: 4 x salary = R2,400,000 to age 65', 'Funeral cover: member R30,000, spouse R30,000, children R15,000 to age 65', 'Income disability: R37,500 p.m. initial period 24 months to age 65']);
   assert.ok(calc.groupHasFigures(g));

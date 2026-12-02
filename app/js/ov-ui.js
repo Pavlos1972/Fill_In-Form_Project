@@ -735,7 +735,7 @@
     var sf = shortfallTable();
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
     return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds (personal risk policies are never counted).') +
-      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + '</p>' + linesTable(p, q, false) + '</section>' +
+      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + '</p>' + linesTable(p, q, false) + (q.cmp ? '<div class="under">' + cmpHTML(q, p) + '</div>' : '') + '</section>' +          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
       '<section data-sec="shortfall"><h3 class="secth">Shortfall</h3><div data-comp="sf|">' + sf + '</div><p class="foot">Worked out from the ' + (d ? d.y + ' ' : '') + 'FNA' + (q.date ? ' (' + q.date + ')' : '') + '. Investment and retirement fund values reduce the life cover shortfall only; group benefits reduce their own pillars.</p>' + (sq ? '<p class="foot sqline">Shortfall quote: see ' + esc(sq) + '.</p>' : '') + '</section>';
   }
   function shortfallTable() {

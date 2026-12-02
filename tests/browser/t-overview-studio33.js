@@ -1,0 +1,145 @@
+/* Client Overview Studio 3.3: Paul's final edit (relayed by the Fix Skills chat, 2 December 11:06), on the real page with the INVENTED client "Marsh, Daniel" (tests/fixtures/daniel-marsh.js).
+   Every Total row adds up its column (Studio cards open and closed, the Presentation, the PDF), every total sits under its pillar (2 px), the PDF's totals sit in a line column, the Premium button,
+   group benefits never an empty table, the change moment pay-out block, the pay-out lines. Run against the released 3.2 it fails. Screenshots (deviceScaleFactor 2): s33-*. */
+const { chromium } = require((process.argv[2]) + '/playwright');
+const fs = require('fs'), cp = require('child_process'), path = require('path');
+const dir = process.argv[3], out = process.argv[4];
+const DM = require(path.join(__dirname, '..', 'fixtures', 'daniel-marsh.js'));
+let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
+const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'monthly'], ['lsd', 'monthly'], ['ip', 'monthly']];
+(async () => {
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
+  ok(/Version 3\.3/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.3');
+  await p.evaluate(([src, ff]) => {
+    const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
+    /* the failing case of the relay: a household income portion and a debt instalment filled from an old overview, with the schedule's printed total of the household alone */
+    const po = s.blocks.policies.items.filter(i => i.policyNo === '700000001')[0], hh = po.lines.filter(l => l.type === 'household')[0], d = po.lines.filter(l => l.type === 'debt')[0];
+    hh.lsd.monthly = 53550; d.life.monthly = null; d.lsd.monthly = null; po.printedTotals = { lsd: { monthly: 53550 } };
+    OV.check.settleAll(s); OV.docs.applyOldFigures(s, { date: '01/06/2025', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 15100 }] }, 'Client Overview 2025.xlsx', '01/06/2025');
+    OV.app.setState(s);
+  }, [DM.build.toString(), JSON.stringify({ FF: DM.FF, POLICY_LINES: DM.POLICY_LINES, CHANGE_LINES: DM.CHANGE_LINES, CHANGE_PRINTED: DM.CHANGE_PRINTED, FNA_LINES: DM.FNA_LINES })]);
+  await p.waitForTimeout(400);
+
+  /* item 1: every Total row of every table on every page is the lines of its column added up (worked out here from the lines, not by the page's own function), cards open and closed */
+  for (const open of [false, true]) {
+    const r = await p.evaluate(async ([open, COLS]) => {
+      const s = OV.app.state, items = OV.calc.active(s.blocks.policies.items).concat(OV.calc.allQuotes(s));
+      const sum = x => COLS.map(([pi, k]) => x.lines.filter(l => !l.removed).reduce((a, l) => a + (l[pi] && typeof l[pi][k] === 'number' ? l[pi][k] : 0), 0));
+      const num = c => { const t = (c ? c.textContent : '').replace(/p\.m\./, '').trim(); if (!/R[\d,]/.test(t)) return /N\/A|^$|–|-/.test(t) ? 0 : NaN; return Math.round(parseFloat(t.replace(/[^\d.]/g, ''))); };
+      const res = { seen: 0, bad: [] };
+      for (const g of [...document.querySelectorAll('#nav [data-block]')].map(e => e.dataset.block)) {
+        OV.app.go(g); if (open) OV.app.openAll(); await new Promise(x => setTimeout(x, 100));
+        document.querySelectorAll('#main tbody[data-comp^="qtot|"], #main tbody[data-comp^="ptot|"]').forEach(tb => {
+          if (!tb.offsetParent && !open) return;
+          const id = tb.dataset.comp.split('|')[1], it = items.filter(x => x.id === id)[0]; if (!it) return;
+          const want = sum(it), lump = tb.querySelector('tr.tot.lump'), inc = tb.querySelector('tr.tot.inc'); if (!lump || !inc) return;
+          const off = lump.cells[0].colSpan === 2 ? 1 : 1;          // the label cell is always the first
+          const got = [num(lump.cells[off]), num(lump.cells[off + 1]), num(lump.cells[off + 2]), num(inc.cells[off]), num(inc.cells[off + 2]), num(inc.cells[off + 3])];
+          res.seen++; COLS.forEach((c, i) => { if (got[i] !== Math.round(want[i])) res.bad.push(g + ' ' + id + ' ' + c.join('.') + ': shows ' + got[i] + ', the lines add up to ' + want[i]); });
+        });
+      }
+      return res;
+    }, [open, COLS]);
+    ok(r.seen >= (open ? 3 : 1) && !r.bad.length, '1. ' + (open ? 'cards open' : 'cards closed') + ': every Total row adds up its column (' + r.seen + ' tables) ' + r.bad.slice(0, 4).join(' | '));
+  }
+  await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  ok(/R68,650/.test(await p.evaluate(() => document.querySelector('#main tbody[data-comp^="ptot|"] tr.tot.inc').textContent)), '1. the failing case: 53,550 + 15,100 shows R68,650 under lump sum disability');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#checks *, #main *')].some(e => /The schedule prints R53,550 for lump sum disability \(monthly\); the lines add up to R68,650\./.test(e.textContent))), '1. the printed total is only the amber check, in its words');
+  await p.evaluate(() => document.querySelector('#main tbody[data-comp^="ptot|"]').scrollIntoView({ block: 'center' })); await p.screenshot({ path: out + '/s33-policy-open.png' });
+
+  /* item 2: every total cell under the header cell of its pillar in the table directly above, within 2 px, cards open and closed */
+  for (const open of [false, true]) {
+    const r = await p.evaluate(async (open) => {
+      const res = { seen: 0, bad: [] }, name = c => (c.textContent || '').replace(/\s+/g, ' ').trim();
+      for (const g of [...document.querySelectorAll('#nav [data-block]')].map(e => e.dataset.block)) {
+        OV.app.go(g); if (open) OV.app.openAll(); await new Promise(x => setTimeout(x, 100));
+        document.querySelectorAll('#main tr.tot').forEach(tr => {
+          if (!tr.offsetParent) return;
+          const head = tr.closest('table').querySelector('thead tr'); if (!head) return;
+          const hx = {}; [...head.cells].forEach(c => { const n = name(c), k = /^Life cover/.test(n) ? 'life' : /^Severe/.test(n) ? 'sev' : /^Lump sum/.test(n) ? 'lsd' : /^Income protector/.test(n) ? 'ip' : /^Premium/.test(n) ? 'prem' : null; if (k) { const q = c.getBoundingClientRect(); hx[k] = [q.left, q.right]; } });
+          if (!Object.keys(hx).length) return;
+          if (/Monthly premium/.test(tr.textContent) && !hx.prem) return;          // a quote's premium bar spans two columns: the quote table's layout is not changed (Paul's hard rule)
+          [...tr.cells].forEach(c => { const t = name(c); if (!/R[\d,]|N\/A/.test(t)) return; const q = c.getBoundingClientRect(), cx = (q.left + q.right) / 2, k = Object.keys(hx).filter(k => cx >= hx[k][0] - 2 && cx <= hx[k][1] + 2)[0]; res.seen++;
+            if (!k) res.bad.push(g + ' "' + t.slice(0, 18) + '" under no pillar'); else if (Math.abs((hx[k][0] + hx[k][1]) / 2 - cx) > 2) res.bad.push(g + ' ' + k + ' centre ' + Math.round(cx) + ' vs ' + Math.round((hx[k][0] + hx[k][1]) / 2)); });
+        });
+      }
+      return res;
+    }, open);
+    ok(r.seen >= 10 && !r.bad.length, '2. ' + (open ? 'cards open' : 'cards closed') + ': every total cell sits under its pillar within 2 px (' + r.seen + ' cells) ' + r.bad.slice(0, 4).join(' | '));
+  }
+  /* the open policy card: its lines use the same grid as the policies table */
+  const grid = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const outer = [...document.querySelector('#main table.pols thead tr').cells].map(c => Math.round(c.getBoundingClientRect().left)), inner = document.querySelector('#main table.pgrid thead tr'); return inner ? { outer, inner: [...inner.cells].map(c => Math.round(c.getBoundingClientRect().left)) } : null; });
+  ok(grid && grid.inner.length === grid.outer.length && grid.inner.every((x, i) => Math.abs(x - grid.outer[i]) <= 2), '2. an open policy card\'s lines table has the policies table\'s columns (' + (grid ? grid.inner.join(',') + ' vs ' + grid.outer.join(',') : 'none') + ')');
+
+  /* item 6 and item 1 in the Presentation */
+  await p.evaluate(() => { OV.present.open(); }); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
+  const pb = await p.evaluate(() => { const btn = [...document.querySelectorAll('#pres button')].filter(x => x.textContent.trim() === 'Premium')[0]; if (!btn) return null; btn.click(); return { lit: document.querySelectorAll('#pres .hl[data-pil="prem"], #pres [data-pil="prem"].hl, #pres .pres-hl[data-pil="prem"]').length, any: document.querySelectorAll('#pres [data-pil="prem"]').length, after: [...document.querySelectorAll('#pres button')].map(x => x.textContent.trim()).join('|') }; });
+  ok(pb && pb.any >= 2, '6. a Premium button on the Presentation, and the cells it lights (' + (pb ? pb.any : 0) + ')');
+  await p.waitForTimeout(200); await p.screenshot({ path: out + '/s33-pres-premium.png' });
+  const lit = await p.evaluate(() => { const els = [...document.querySelectorAll('#pres [data-pil="prem"]')]; return els.filter(e => { const st = getComputedStyle(e); return st.backgroundColor !== 'rgba(0, 0, 0, 0)' && st.backgroundColor !== 'rgb(255, 255, 255)'; }).length; });
+  ok(lit >= 1, '6. the Premium column and the Monthly premium rows are lit (' + lit + ' cells)');
+  const prs = await p.evaluate(([COLS]) => {
+    const s = OV.app.state, items = OV.calc.active(s.blocks.policies.items).concat(OV.calc.allQuotes(s)), want = items.map(x => COLS.map(([pi, k]) => x.lines.filter(l => !l.removed).reduce((a, l) => a + (l[pi] && typeof l[pi][k] === 'number' ? l[pi][k] : 0), 0)).slice(0, 3).join(','));
+    const num = c => Math.round(parseFloat((c.textContent || '').replace(/p\.m\./, '').replace(/[^\d.]/g, '')) || 0);
+    return [...document.querySelectorAll('#pres tr[data-keys="total-lump"]')].map(tr => { const c = [...tr.cells].slice(1, 4).map(num).join(','); return { c, ok: want.indexOf(c) >= 0 }; });
+  }, [COLS]);
+  ok(prs.length >= 1 && prs.every(x => x.ok), '1. the Presentation\'s Total lump sum rows add up their columns (' + prs.map(x => x.c).join(' / ') + ')');
+  await p.evaluate(() => OV.present.close && OV.present.close());
+
+  /* item 1 and item 2 in the PDF: the policy's Total income protected says R68,650; every total sits in a column of the lines above it */
+  const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
+  const file = path.join(out, 's33.pdf'); fs.writeFileSync(file, Buffer.from(bytes));
+  const html = cp.execFileSync('pdftotext', ['-bbox', file, '-']).toString();
+  const pages = html.split('<page ').slice(1).map(pg => [...pg.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)].map(m => ({ x0: +m[1], y: +m[2], x1: +m[3], t: m[5] })));
+  let pdfTot = 0, pdfBad = [], pdf68 = false;
+  pages.forEach((ws, pi) => {
+    ws.filter(w => w.t === 'Total' ).forEach(tw => {
+      const row = ws.filter(w => Math.abs(w.y - tw.y) < 2 && w.x0 > tw.x0 && /^R[\d,]/.test(w.t)); if (!row.length) return;
+      if (!ws.some(w => w.t === 'Life' && w.y < tw.y && w.y > tw.y - 400)) return;          // the pillar tables (Life cover ... Income protector): item 2's tables
+      if (row.some(w => w.t === 'R68,650')) pdf68 = true;
+      const edge = w => { const pm = ws.filter(v => Math.abs(v.y - w.y) < 2 && v.t === 'p.m.' && v.x0 > w.x1 && v.x0 - w.x1 < 6)[0]; return pm ? pm.x1 : w.x1; };          // a figure's cell ends after its "p.m."
+      const above = ws.filter(w => w.y < tw.y - 3 && w.y > tw.y - 260 && /^R[\d,]|^N\/A$|^p\.m\.$/.test(w.t));
+      row.forEach(w => { pdfTot++; const e = edge(w); if (!above.some(a => Math.abs(a.x1 - e) <= 2)) pdfBad.push('page ' + (pi + 1) + ' ' + w.t + ' right edge ' + e.toFixed(1)); });
+    });
+  });
+  ok(pdf68, '1. the PDF prints R68,650 in the policy\'s Total income protected');
+  ok(pdfTot >= 6 && !pdfBad.length, '2. every total in the PDF ends in a column of the lines above it, 2 pt (' + pdfTot + ' figures) ' + pdfBad.slice(0, 4).join(' | '));
+
+  /* item 3: group benefits: a certificate's figures shown with the year; none on file is said, never an empty table */
+  await p.evaluate(() => { const s = OV.app.state, g = OV.calc.groupItems(s).filter(x => x.kind === 'risk')[0];
+    OV.docs.applyGroup(s, g, { provider: 'Northwind Ltd', statementDate: '06/02/2024', salary: 600000, life: { amount: 2400000, endAge: '65', multiple: 4 }, ip: { amount: 37500, endAge: '65', period: '24 months' }, funeral: { amount: 30000, spouse: 30000, children: 15000, endAge: '65' } }, 'Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf');
+    OV.app.setState(s); OV.app.go('group'); });
+  await p.waitForTimeout(200);
+  const gp = await p.evaluate(() => ({ text: document.querySelector('#main').innerText, table: !!document.querySelector('#main table') }));
+  ok(gp.table && /2024/.test(gp.text) && /Annual benefit salary: R600,000/.test(gp.text) && /Death benefit: 4 x salary = R2,400,000 to age 65/.test(gp.text) && /spouse R30,000, children R15,000/.test(gp.text) && /initial period 24 months/.test(gp.text), '3. the 2024 certificate shows its figures, its year, the salary, the multiple, the funeral of spouse and children and the income period');
+  await p.screenshot({ path: out + '/s33-group.png' });
+  await p.evaluate(() => { const s = OV.app.state; OV.calc.groupItems(s).forEach(g => { delete g.salary; delete g.lifeMultiple; ['life', 'sev', 'lsd', 'ip', 'funeral'].forEach(k => { if (g[k]) { g[k].amount = null; delete g[k].multiple; delete g[k].period; delete g[k].spouse; delete g[k].children; } }); }); OV.app.setState(s); OV.present.open(); });
+  await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('group')); await p.waitForTimeout(300);
+  const pg = await p.evaluate(() => ({ text: document.querySelector('#pres').innerText, rows: document.querySelectorAll('#pres table tbody tr').length }));
+  ok(/No group benefit figures are on file\./.test(pg.text) && !/You have group benefits through your employer/.test(pg.text), '3. the Presentation says no group benefit figures are on file, never "you have group benefits" over an empty table');
+  await p.evaluate(() => OV.present.close && OV.present.close());
+
+  /* item 4: the change moment pay-out block mirrors the guide */
+  const cm = await p.evaluate(() => { const s = OV.app.state, fna = OV.calc.quotes(s, 'fna')[0];
+    OV.docs.applyCmp(s, { number: fna.number, activationDate: '01/05/2027', activationText: '1 May 2027', asAt: '10 December 2025', growth: '5%', rows: [
+      { key: 'total', label: 'Total for all your needs', today: 1200000, projected: 1900000, payoutDate: null },
+      { key: 'retirement', label: 'Your retirement needs', today: 900000, projected: 1500000, payoutDate: 'From 1 June 2041' },
+      { key: 'child', label: 'Your childcare needs for Mia', name: 'Mia', sname: 'Marsh', today: 300000, projected: 400000, payoutDate: '30 November 2034' }] }, 'BR CMPO - 110000001.pdf');
+    OV.app.setState(s); return null; });
+  const cmText = await p.evaluate(async () => { for (const g of [...document.querySelectorAll('#nav [data-block]')].map(e => e.dataset.block)) { OV.app.go(g); OV.app.openAll(); await new Promise(r => setTimeout(r, 80)); const t = document.querySelector('#main').innerText; if (/Yearly growth rate: 5%/.test(t)) return t; } return ''; });
+  const cmv = await p.evaluate(() => [...document.querySelectorAll('#main table.payout input')].map(i => i.value).join('|'));
+  ok(/Total for all your needs[\s\S]*Your retirement needs[\s\S]*Your childcare needs for Mia/.test(cmText) && /From 1 June 2041/.test(cmv) && /30 November 2034/.test(cmv) && /Pay-out values and projections as at 10 December 2025/.test(cmText) && /Date the pay-out will be activated: 1 May 2027/.test(cmText) && /Yearly growth rate: 5%/.test(cmText), '4. the Studio shows the guide\'s rows in its order with its wording and the guide\'s own lines');
+  await p.evaluate(() => { const e = [...document.querySelectorAll('#main *')].filter(x => /Yearly growth rate: 5%/.test(x.textContent) && !x.children.length)[0]; if (e) e.scrollIntoView({ block: 'center' }); }); await p.screenshot({ path: out + '/s33-cmp.png' });
+  await p.evaluate(() => { OV.present.open(); }); await p.waitForTimeout(400);
+  const pc = await p.evaluate(async () => { OV.present.go('needs'); await new Promise(r => setTimeout(r, 200)); const sub = [...document.querySelectorAll('#pres button')].filter(x => /pay-out/i.test(x.textContent))[0]; if (sub) sub.click(); await new Promise(r => setTimeout(r, 200)); return document.querySelector('#pres').innerText; });
+  ok(/Total for all your needs/.test(pc) && /From 1 June 2041/.test(pc) && /30 November 2034/.test(pc) && /Yearly growth rate: 5%/.test(pc), '4. the Presentation shows the same block, each row\'s pay-out date as printed');
+  await p.evaluate(() => OV.present.close && OV.present.close());
+
+  const cb = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(path.join(out, 's33-cmp.pdf'), Buffer.from(cb));
+  const ct = cp.execFileSync('pdftotext', ['-layout', path.join(out, 's33-cmp.pdf'), '-']).toString();
+  ok(/Total for all your needs[\s\S]*Your retirement needs[\s\S]*Your childcare needs for Mia/.test(ct) && /From 1 June 2041/.test(ct) && /Yearly growth rate: 5%/.test(ct) && /Date the pay-out will be activated: 1 May 2027/.test(ct), '4. the PDF prints the same block with the guide\'s own lines');
+  ok(!errs.length, 'no page errors (' + errs.join(' | ') + ')');
+  await b.close(); console.log(bad ? 'FAILED ' + bad : 'ALL PASS'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
