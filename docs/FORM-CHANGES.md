@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.5.2: 2 December 2026 (Client Overview Studio 3.5.1 to 3.5.2; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
+
+- **Overview (contract revision bb unchanged):** no key added, removed or renamed; display only: `calc.policySummary` / `calc.policySummaryTotals` (the policies summary row and Total row from the standard table: an income protector of R0 or none is N/A), `stdTable` rows carry `mneed` (a death-related line with a lump sum and no income portion: label *Income portion p.m. needed*, red) and a waiting period N/A where the income protector is N/A, the menu's *n to check* counts only checks on a row the page shows, the viewer drops a drawing of an old turn and draws pictures turned on a canvas, the Presentation's key points know the insurer on every standard-table page.
+
 ## Client Overview Studio 3.5.1: 2 December 2026 (Client Overview Studio 3.5 to 3.5.1; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
 - **Overview (contract revision bb):** optional keys only: `cmpStatus` (`"has"` / `"none"` / `"not stated"`) and `cmpReason` on a policy and a quote (read with the schedule or quote: does the document itself say it has a change moment pay-out); `quoteNoFrom` on a policy (the accepted quote file a policy's cover proposal number was taken from, when the schedule printed none). A BrightRock line saved as type `other` with a need's label is saved back with the need's type (`dread`, `household`, `death`). The pay-out's typed boxes (Correct by hand) are gone: `cmp` is written only from a guide.

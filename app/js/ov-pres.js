@@ -353,7 +353,7 @@
     if (!q) return null;
     var t = typeof q.aciText === 'string' ? q.aciText.trim() : '', m = /(\d+(?:[.,]\d+)?)\s*%/.exec(t), x = m ? m[1].replace(',', '.') : (calc.isNum(q.aci) ? String(q.aci) : null);
     if (x == null) return null;
-    return { id: 'aci', section: 'insured', text: 'Premiums rise ' + x + '% a year' + (/age/i.test(t) ? ', plus the age adjuster.' : '.'), source: 'This quote' + (q.number ? ', ' + (/bright/i.test(q.insurer || '') ? 'CP ' : 'quote ') + q.number : ''), generated: true };
+    return { id: 'aci', section: 'insured', text: 'Premiums rise ' + x + '% a year' + (/age/i.test(t) ? ', plus the age adjuster.' : '.'), source: q.policyNo && !q.number ? 'This policy, ' + q.policyNo : 'This quote' + (q.number ? ', ' + (/bright/i.test(q.insurer || '') ? 'CP ' : 'quote ') + q.number : ''), generated: true };          // Studio 3.5.2 (item 6): a policy's ACI card too
   }
 
   /* Placeholder cards (same layout) shown for a BrightRock quote until the checked library is found; they state no fact. Paul's switch (Key points: on / off) hides them like any card. */

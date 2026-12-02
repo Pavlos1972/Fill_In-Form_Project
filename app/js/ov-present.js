@@ -8,6 +8,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var KP_KEY = 'wr-keypoints', SLIDE_W = 1240;
+  var drawn = [];
   var ps = { tab: 'map', qi: 0, sub: 'quote', pol: null, pil: null, rows: [], keys: true, exShut: {} };
   var root = null, open = false, kp = null, kpNote = '', prevOverflow = '', fsOff = 0;
 
@@ -107,7 +108,7 @@
         if (pid === 'ip') return td(PM(cell.monthly) + (cell.instalment ? '<small>Instalment Protector</small><small class="red">To be ceded to the bank</small>' : ''), '', 'ip');
         var hasM = 'monthly' in cell;
         if (!calc.isNum(cell.lump) && !calc.isNum(cell.monthly) && cell.lump !== calc.NOT_ON_DOC && cell.monthly !== calc.NO_INFO) return td('<span class="none">&ndash;</span>', '', pid);
-        return td(A(cell.lump) + (hasM ? A(cell.monthly, 'red') + '<small>' + esc(r.mlabel) + '</small>' : ''), '', pid);
+        return td(A(cell.lump) + (hasM ? A(cell.monthly, 'red') + (r.mneed && pid === 'life' ? '<small class="need">' + esc(r.mlabel) + '</small>' : '<small>' + esc(r.mneed ? 'Income portion p.m.' : r.mlabel) + '</small>') : ''), '', pid);
       };
       return '<tr data-keys="' + esc(P.lineKeys(l).join('|')) + '" data-ben="' + esc(P.lineBenefits(l).join(',')) + '" data-label="' + esc(lineLabel(l)) + '">' +
         td('<b>' + esc(r.need) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + (r.chip ? '<small class="cov">' + esc(r.chip) + '</small>' : ''), 'l') + td(r.termNA ? '<span class="na">N/A</span>' : esc(r.term), 'l term') +
@@ -125,7 +126,8 @@
         (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +          /* Studio 3.2 (item 10) */
         '<tr class="prem" data-keys="total-premium"><td class="l" colspan="9">Monthly premium' + (T.rates ? ' · ' + esc(T.rates) : '') + '</td>' + td(AP(T.premium), '', 'prem') + '</tr>';
     }
-    return tbl(STD_W, stdHeadP(c, age), body, 'lines std' + (isPolicy ? ' pgrid' : ''));
+    drawn.push({ item: c, quote: !isPolicy });          /* Studio 3.5.2 (item 6): every standard table on a slide says whose it is, so the key points know the insurer, the product and the quote on every page */
+    return tbl(STD_W, stdHeadP(c, age), body, 'lines std' + (isPolicy ? ' pgrid' : '')).replace('<div class="ptw">', '<div class="ptw" data-std="' + (drawn.length - 1) + '">');
   }
   function gridLinesTable(c, age) { return linesTable(c, true, age); }
   var POL_W = STD_W;
@@ -246,17 +248,17 @@
     var ageH = ageText(age), ri = calc.replacementInfo(s), rows = ps0.map(function (e, i) {
       var pc = calc.pendingChange(s, e.item), pn = calc.policyNote(s, e, ri), pnote = (pc ? '<small class="pendnote">Pending: ' + esc(pc.text) + '</small>' : '') + (pn ? '<small class="rednote">' + esc(pn.text) + '</small>' + (pn.brokerText ? '<small class="' + (pn.record === 'moves' && !pn.date ? 'rednote' : 'bnote') + '">' + esc(pn.brokerText) + '</small>' : '') : '');
       var it = e.item, tt = calc.totals(it), lines = calc.activeLines(it), has = lines.length, bn = it.benefits || {}, bd = function (k) { return bn[k] ? '<small class="bdesc">' + esc(bn[k]) + '</small>' : ''; };
-      var w = (lines.filter(function (l) { return l.waiting && l.waiting !== 'N/A'; })[0] || {}).waiting;
+      var su = calc.policySummary(it);          /* Studio 3.5.2 (item 3): the row is the policy's own Total covers; an income protector of R0 or none is N/A */
       return '<tr' + (has ? ' data-act="pol" data-i="' + i + '"' : '') + '>' + tickCell('<b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small>' + esc([it.product, it.doc ? 'Start ' + it.doc : '', calc.schedWord(it)].filter(Boolean).join('  |  ')) + '</small>' + pnote + vp(idxOf('policies', 'items', it)), !!it.wr, 2) +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns */
-        td((has ? A(tt.life.lump) : A(null)) + bd('life'), '', 'life') + td((has ? A(tt.sev.lump) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(tt.lsd.lump) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(tt.ip.monthly) : A(null)) + bd('ip'), '', 'ip') + td(esc(w || '-')) + td(AC(it), '', 'aci')          /* Studio 3.4: the document's words, clamped, the whole wording on hover */ + td(calc.abiList(it) ? '<span class="a abil">' + esc(calc.abiList(it)).replace(/ \/ /g, ' /&#8203; ') + '</span>' : PC(it.abi), '', 'abi') + td(AP(it.premium), '', 'prem')          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>';
+        td((has ? A(su.life) : A(null)) + bd('life'), '', 'life') + td((has ? A(su.sev) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(su.lsd) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(su.ip) : A(null)) + bd('ip'), '', 'ip') + td(esc((has && su.wait) || '-')) + td(AC(it), '', 'aci')          /* Studio 3.4: the document's words, clamped, the whole wording on hover */ + td(calc.abiList(it) ? '<span class="a abil">' + esc(calc.abiList(it)).replace(/ \/ /g, ' /&#8203; ') + '</span>' : PC(it.abi), '', 'abi') + td(AP(it.premium), '', 'prem')          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>';
     }).join('');
-    var tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l" colspan="2">' + label + '</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(AP(prem), '', 'prem') + '</tr>'; };
+    var st = calc.policySummaryTotals(s), tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l" colspan="2">' + label + '</td>' + td(A(st.life), '', 'life') + td(A(st.sev), '', 'sev') + td(A(st.lsd), '', 'lsd') + td(PM(st.ip), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(AP(prem), '', 'prem') + '</tr>'; };
     rows += tot('Total', pt.all, pt.premium.all, 'tot');          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return /bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; }); }).map(function (e) {
       var it = e.item; return '<h3 class="plines">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age) + cmpView(it);          /* Studio 3.4 (fault 9): the policy's own pay-out under its lines */
     }).join('');
-    return head(b, hb(false)) + tools('<span class="phint">Click a policy to see it on its own</span>') +
+    return head(b, hb(!!lineTabs)) + tools('<span class="phint">Click a policy to see it on its own</span>') +          /* Studio 3.5.2 (item 6): the page shows every BrightRock policy's lines, so it has the Key points switch too */
       tbl(POL_W, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols') + lineTabs;
   }
   /* ---------- Studio 3.0 (spec 15): the slides of Where you are now, the same tables as the Studio ---------- */
@@ -378,7 +380,7 @@
   /* ---------- drawing ---------- */
   function slide() { return $('#pSlide'); }
   function render() {
-    var sl = slide(), b = tabBlock(), st = state();
+    var sl = slide(), b = tabBlock(), st = state(); drawn = []; ps.at = null;
     root.classList.toggle('onmap', ps.tab === 'map');
     sl.className = 'pslide' + (ps.tab === 'map' ? ' pmap' : ''); sl.innerHTML = '<div class="pin">' + (ps.tab === 'map' ? mapView() : VIEWS[ps.tab](b)) + '</div>';
     /* Studio 3.0 (spec 15): the tabs in the menu's order, real buttons, under their headings; a tab with nothing to show is left off, never greyed. */
@@ -431,11 +433,17 @@
     [].forEach.call(sl.querySelectorAll('tr[data-keys]'), function (r) { r.classList.toggle('on', on.indexOf(r) >= 0); });
     [].forEach.call(sl.querySelectorAll('.pbtn'), function (bt) { bt.classList.toggle('on', bt.getAttribute('data-p') === ps.pil); });
   }
+  /* Studio 3.5.2 (item 6): the key points stopped showing on the pages built from the standard table (Personal risk policies with every policy's lines, Needs & shortfall, Servicing quotes):
+     the page's own block was not a quote block and no single policy was open, so no insurer was known and the panel stayed closed. Now the table that was clicked (a line, or the last table clicked)
+     decides; with no click yet the first BrightRock table on the slide, else the first table. */
+  function ofDrawn(d) { var it = d && d.item; return it && it.insurer ? { insurer: it.insurer, product: it.productName || it.product || '', quote: d.quote ? it : null, src: it } : null; }
   function context() {
     var b = tabBlock(); if (!b) return null;
-    if (b.kind === 'quotes') { var q = currentQuote(b); return q ? { insurer: q.insurer, product: q.productName || '', quote: q } : null; }
-    if (b.id === 'policies' && ps.pol != null) { var e = calc.policies(state())[ps.pol]; return e ? { insurer: e.item.insurer, product: e.item.product } : null; }
-    return null;
+    if (b.kind === 'quotes') { var q = currentQuote(b); if (q) return { insurer: q.insurer, product: q.productName || '', quote: q }; }
+    if (b.id === 'policies' && ps.pol != null) { var e = calc.policies(state())[ps.pol]; if (e) return { insurer: e.item.insurer, product: e.item.product, src: e.item }; }
+    if (ps.at != null && ofDrawn(drawn[ps.at])) return ofDrawn(drawn[ps.at]);
+    var br = drawn.filter(function (d) { return ofDrawn(d) && /bright/i.test(d.item.insurer); })[0] || drawn.filter(ofDrawn)[0];
+    return ofDrawn(br);
   }
   /* The key points of what is highlighted, for this insurer, as small cards that slide in on the right one after another (Severe illness in two sections with blue banners; ACI is one card built from the quote).
      Until the checked library is found, BrightRock quotes show placeholder cards in the same layout. Nothing shows when no card fits; the switch (Key points: on / off) hides the whole column. */
@@ -447,7 +455,7 @@
     if (!on) { pn.innerHTML = ''; return; }
     var ctx = context(), rows = rowsOn(), extra = [], labels = [];
     rows.forEach(function (r) { (r.getAttribute('data-ben') || '').split(',').filter(Boolean).forEach(function (k) { extra.push(k); }); if (r.getAttribute('data-label')) labels.push(r.getAttribute('data-label')); });
-    var res = ps.pil || rows.length ? P.keyCards({ kp: kp, insurer: ctx.insurer, product: ctx.product, pil: ps.pil, extra: extra, quote: ctx.quote }) : { sections: [], total: 0 };
+    var res = ps.pil || rows.length ? P.keyCards({ kp: kp, insurer: ctx.insurer, product: ctx.product, pil: ps.pil, extra: extra, quote: ctx.quote || ctx.src }) : { sections: [], total: 0 };
     if (!res.total) { pn.innerHTML = '<div class="khint">' + (ps.pil || rows.length ? 'No key points for this yet.' : 'Click a column heading or a line to see its key points here.') + '</div>'; return; }
     var pl = (BUTTONS.filter(function (p) { return p[0] === ps.pil; })[0] || [0, ''])[1], what = [labels[0], pl].filter(Boolean).join('  \u00b7  '), n = 0;
     pn.innerHTML = '<div class="kwrap"><div class="kwhat">' + esc(what) + '<small>' + esc(calc.tradeName(ctx.insurer)) + '</small></div>' + res.sections.map(function (sec) {
@@ -538,6 +546,7 @@
       var vw = ev.target.closest('[data-vw]');                                                       // a View button: the document opens inside the page (a click on it never opens the row behind it)
       if (vw) { ev.preventDefault(); ev.stopPropagation(); if (OV.view) OV.view.open(vw.getAttribute('data-vw'), vw, 'pres'); return; }
       var tr = ev.target.closest('tr[data-keys]'), el = ev.target.closest('[data-act]'), hd = ev.target.closest('th[data-pil]'), act = el && el.getAttribute('data-act');
+      var ptw = ev.target.closest('.ptw[data-std]'); if (ptw) ps.at = +ptw.getAttribute('data-std');          // Studio 3.5.2 (item 6): the table clicked decides whose key points show
       if (ev.target.closest('#pBtnClose')) { close(); return; }
       if (ev.target.closest('#pBtnFull')) { toggleFs(); return; }
       if (!act && hd) { setPil(hd.getAttribute('data-pil'), true); return; }

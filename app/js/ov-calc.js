@@ -210,9 +210,11 @@
         if (l.type === 'other' && pid !== 'ip' && 'monthly' in c && c.monthly == null) delete c.monthly;          /* Studio 3.4: another insurer's single benefit line has no monthly part unless the document printed one */
         cells[pid] = c;
       });
-      var w = l.type === 'dread' ? 'N/A' : waitVal(l), ab = abiVal(l, x), tt = termText(l, x, state), tna = l.type === 'household' && cells.life.na;          /* Studio 3.5.1 (fault 1b): a household line with no life cover has no term */
-      return { termNA: tna, line: l, type: l.type, need: l.type === 'other' ? (l.label || '') : lt[l.type] || l.label || '', sub: l.type === 'child' ? [l.name, l.sname].filter(Boolean).join(' ') : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' \u00b7 ') : '',
-        chip: l.type === 'other' ? '' : accText(l), term: tna ? 'N/A' : tt, cells: cells, mlabel: mlab[l.type] || 'Monthly', wait: w === 'N/A' ? { na: true } : { v: w }, abi: ab === 'N/A' ? { na: true } : { v: ab } };
+      var w = l.type === 'dread' || cells.ip.na ? 'N/A' : waitVal(l), ab = abiVal(l, x), tt = termText(l, x, state), tna = l.type === 'household' && cells.life.na;          /* Studio 3.5.1 (fault 1b): a household line with no life cover has no term */
+      /* Studio 3.5.2 (item 5): a line whose income protector is N/A has no waiting period either. (item 4): a death-related line with a lump sum and no income portion (blank, R0, not on the document) is named in red: "Income portion p.m. needed". */
+      var lc = cells.life, mneed = l.type === 'death' && lc && !lc.na && isNum(lc.lump) && lc.lump > 0 && !(isNum(lc.monthly) && lc.monthly > 0);
+      return { mneed: mneed, termNA: tna, line: l, type: l.type, need: l.type === 'other' ? (l.label || '') : lt[l.type] || l.label || '', sub: l.type === 'child' ? [l.name, l.sname].filter(Boolean).join(' ') : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' \u00b7 ') : '',
+        chip: l.type === 'other' ? '' : accText(l), term: tna ? 'N/A' : tt, cells: cells, mlabel: mneed ? 'Income portion p.m. needed' : mlab[l.type] || 'Monthly', wait: w === 'N/A' ? { na: true } : { v: w }, abi: ab === 'N/A' ? { na: true } : { v: ab } };
     });
     var t = shownTotals(x);
     /* Studio 3.5.1 (faults 2 and 3): a totals cell is the lines of its column added up; a column whose lines hold nothing there (every cell N/A, or none at all) is N/A, never an empty cell. Total covers under Income protector = the
@@ -557,6 +559,20 @@
       res.premium[g] = r2(res.premium[g] + pr); res.premium.all = r2(res.premium.all + pr); res.count[g]++; res.count.all++;
     });
     return res;
+  }
+  /* Studio 3.5.2 (item 3): a policy's row in the policies summary (screen, PDF, Presentation) is its standard table's Total covers row: a pillar the lines leave N/A is N/A, and an income protector of R0 or none is N/A,
+     never "R0 p.m."; the waiting period is the first line's whose income protector is not N/A. The Total row adds the policies up; a pillar no policy has is N/A. */
+  function policySummary(it) {
+    var T = stdTable(it), cv = T.totals[0], out = {};
+    ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { var v = cv[k]; out[k] = isNum(v) && !(k === 'ip' && v === 0) ? v : 'N/A'; });
+    out.wait = (T.rows.filter(function (r) { return !r.wait.na && r.wait.v; })[0] || { wait: {} }).wait.v || '';
+    out.lines = T.rows.length;
+    return out;
+  }
+  function policySummaryTotals(state) {
+    var out = { life: 'N/A', sev: 'N/A', lsd: 'N/A', ip: 'N/A' };
+    policies(state).forEach(function (e) { var s = policySummary(e.item); ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { if (isNum(s[k])) out[k] = r2((isNum(out[k]) ? out[k] : 0) + s[k]); }); });
+    return out;
   }
   function groupItems(state) { return active(state && state.blocks && state.blocks.group && state.blocks.group.items); }
   function hasGroupRisk(state) { return groupItems(state).some(function (g) { return g.kind === 'risk'; }); }
@@ -1039,6 +1055,6 @@
     return '';
   }
   return { cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
-    isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
+    policySummary: policySummary, policySummaryTotals: policySummaryTotals, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

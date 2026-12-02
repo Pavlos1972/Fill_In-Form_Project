@@ -167,7 +167,7 @@ srv.listen(0, async () => {
   const i0 = await bt('blocks.investments.items.0'), i1 = await bt('blocks.investments.items.1'), i2 = await bt('blocks.investments.items.2');
   ok(i0 && !i0.dis && i1 === null && i2 && i2.dis && /not in the client.s folder any more/.test(i2.t), '8. an investment that was read from a statement has a button, one with no statement has none, one whose file is gone is greyed with the reason: ' + (i2 || {}).t);
   await p.click('[data-vw="blocks.investments.items.0"]'); await p.waitForSelector('.dvo .dvimg', { timeout: 15000 }); await p.waitForTimeout(300);
-  const im = await p.evaluate(() => { const i = document.querySelector('.dvimg'); return { w: i.naturalWidth, shown: Math.round(i.getBoundingClientRect().width), t: document.querySelector('.dvt').textContent }; });
+  const im = await p.evaluate(() => { const i = document.querySelector('.dvimg'); return { w: i.naturalWidth || i.width, shown: Math.round(i.getBoundingClientRect().width), t: document.querySelector('.dvt').textContent }; });
   ok(im.w === 600 && im.shown > 600 && /Statement: Test Provider Statement\.png/.test(im.t), '9. a picture opens in the same window, fitted to the width (natural ' + im.w + ' px, shown ' + im.shown + ' px)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   await p.evaluate(() => OV.app.go('proposed')); await p.waitForTimeout(500);
