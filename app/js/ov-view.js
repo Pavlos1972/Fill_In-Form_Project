@@ -189,6 +189,11 @@
     return (vs.cache[key] = r.file ? { ok: true, text: (ref.astute ? 'Astute report' : TITLE[ref.role]) + ': ' + r.file.name + ' (opens inside the page)' } : vs.idx.partial ? neutral : { ok: false, code: r.reason, text: r.text });
   }
   /* The HTML of a View button (mode: 'studio' or 'pres'). '' when the item has no document. */
+  /* Studio 3.5.1 (item 15, Paul 16:43): the name of a source document ("Statement 06/02/2024") as a link that opens it with one click; plain text when the document is not on file */
+  function link(state, path, html, mode) {
+    var ref = refFor(state, path); if (!ref || !ref.show) return html;
+    return '<button type="button" class="dvbtn dvlink' + (mode === 'pres' ? ' dvp' : '') + '" data-vw="' + esc(path) + '" data-vm="' + (mode === 'pres' ? 'pres' : 'studio') + '" title="' + esc(statusOf(ref).text) + '">' + html + '</button>';
+  }
   function button(state, path, mode) {
     var ref = refFor(state, path); if (!ref || !ref.show) return '';
     return '<button type="button" class="dvbtn' + (mode === 'pres' ? ' dvp' : '') + '" data-vw="' + esc(path) + '" data-vm="' + (mode === 'pres' ? 'pres' : 'studio') + '" title="' + esc(statusOf(ref).text) + '">' + ICON + esc(ref.astute ? 'View Astute report' : LABEL[ref.role]) + '</button>';
@@ -204,6 +209,7 @@
       var ref = refFor(a.state, b.getAttribute('data-vw')), pres = b.getAttribute('data-vm') === 'pres';
       if (!ref) { b.hidden = true; return; }
       var st = statusOf(ref); b.title = st.text;
+      if (b.classList.contains('dvlink')) { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('nolink', !st.ok); return; }          // a link stays as text when its document is not found
       if (pres || ref.soft) { b.hidden = !st.ok; b.disabled = false; } else { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('off', !st.ok); }          // Studio 3.4: a statement looked for by its number shows no button when none is found
     });
   }
@@ -254,16 +260,19 @@
   }
   function host() { return document.fullscreenElement || document.webkitFullscreenElement || document.body; }
 
+  var ROT = {};
   function show(o) {
     if (cur) cur.close();
     var el = document.createElement('div'); el.className = 'dvo' + (o.mode === 'pres' ? ' dvpres' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', o.title);
     el.innerHTML = '<div class="dvwin"><div class="dvbar"><div class="dvttl"><b class="dvt"></b><span class="dvs"></span></div><div class="dvact">' +
       '<button type="button" class="dvib" data-z="out" aria-label="Zoom out" title="Zoom out (minus key)">&minus;</button><button type="button" class="dvib dvpct" data-z="fit" title="Fit to the width of the window (0)">100%</button>' +
-      '<button type="button" class="dvib" data-z="in" aria-label="Zoom in" title="Zoom in (plus key)">+</button><button type="button" class="dvib dvclose" data-z="close" title="Close (Esc)">Close &#10005;</button></div></div>' +
+      '<button type="button" class="dvib" data-z="in" aria-label="Zoom in" title="Zoom in (plus key)">+</button>' +
+      '<button type="button" class="dvib dvrot" data-z="rotl" aria-label="Rotate left" title="Rotate left (90 degrees)">&#10226;</button><button type="button" class="dvib dvrot" data-z="rotr" aria-label="Rotate right" title="Rotate right (90 degrees)">&#10227;</button><button type="button" class="dvib dvclose" data-z="close" title="Close (Esc)">Close &#10005;</button></div></div>' +
       '<div class="dvpaper" tabindex="-1" role="document"><div class="dvmsg">Opening&hellip;</div></div></div>';
     var paper = el.querySelector('.dvpaper'), pct = el.querySelector('.dvpct'), t = el.querySelector('.dvt'), sub = el.querySelector('.dvs');
     t.textContent = o.title; sub.textContent = o.sub || '';
-    var ctl = { el: el, alive: true, zi: ZOOMS.indexOf(1), pdf: null, pages: [], obs: null, blobUrl: null, opener: o.opener, native: false, ref: o.ref || null };
+    var rkey = String(o.title || '') + '|' + String(o.sub || '');          /* Studio 3.5.1 (Paul 16:32): Rotate left / right, remembered per document for the visit; the file is never changed */
+    var ctl = { el: el, alive: true, rot: ROT[rkey] || 0, zi: ZOOMS.indexOf(1), pdf: null, pages: [], obs: null, blobUrl: null, opener: o.opener, native: false, ref: o.ref || null };
     var scrollY = window.scrollY, mainEl = document.getElementById('main'), mainTop = mainEl ? mainEl.scrollTop : 0;
     ctl.setSub = function (s) { sub.textContent = s || ''; }; ctl.setTitle = function (s) { t.textContent = s; el.setAttribute('aria-label', s); };
     ctl.say = function (text) { var m = paper.querySelector('.dvmsg'); if (m && !m.classList.contains('bad')) m.textContent = text; };
@@ -282,26 +291,28 @@
       ctl.zi = n; layout(); paper.scrollTop = Math.max(0, ratio * paper.scrollHeight - paper.clientHeight / 2); paper.scrollLeft = Math.max(0, rx * paper.scrollWidth - paper.clientWidth / 2);
     }
     function label() { pct.textContent = Math.round(ZOOMS[ctl.zi] * 100) + '%'; el.querySelector('[data-z="out"]').disabled = ctl.zi <= 0; el.querySelector('[data-z="in"]').disabled = ctl.zi >= ZOOMS.length - 1; }
+    ctl.rotate = function (d) { if (!ctl.pdf && !ctl.img) return; ctl.rot = ((ctl.rot + d) % 360 + 360) % 360; ROT[rkey] = ctl.rot; el.setAttribute('data-rot', ctl.rot); layout(); };
     ctl.zoomBy = function (d) { setZoom(ctl.zi + d); }; ctl.zoomFit = function () { setZoom(ZOOMS.indexOf(1)); };
     function avail() { return Math.max(200, paper.clientWidth - 36); }
     function layout() {                                                                          // sizes of every page at this zoom; the visible ones are drawn again
       label(); var w = avail() * ZOOMS[ctl.zi];
-      if (ctl.img) { ctl.img.style.width = w + 'px'; return; }
+      if (ctl.img) { var side = ctl.rot % 180 !== 0; ctl.img.style.width = w + 'px'; ctl.img.style.transform = ctl.rot ? 'rotate(' + ctl.rot + 'deg)' : ''; ctl.img.style.margin = side && ctl.img.naturalWidth ? ((w * ctl.img.naturalHeight / ctl.img.naturalWidth - w) / 2 * -1) + 'px 0' : ''; return; }
       ctl.pages.forEach(function (p) {
         if (p.task) { try { p.task.cancel(); } catch (e) { /* done */ } p.task = null; }
+        var v1 = p.pdfPage.getViewport({ scale: 1, rotation: (p.pdfPage.rotate + ctl.rot) % 360 }); p.w = v1.width; p.h = v1.height;
         p.scale = w / p.w; p.div.style.width = Math.round(w) + 'px'; p.div.style.height = Math.round(p.h * p.scale) + 'px'; p.done = false; if (p.canvas) { p.canvas.remove(); p.canvas = null; }
         if (p.vis) draw(p);
       });
     }
     function draw(p) {
       if (p.done || p.task || !ctl.alive) return;
-      var dpr = Math.min(window.devicePixelRatio || 1, 2), vp = p.pdfPage.getViewport({ scale: p.scale * dpr }); while (vp.width * vp.height > 16e6 && dpr > 1) { dpr = Math.max(1, dpr - .5); vp = p.pdfPage.getViewport({ scale: p.scale * dpr }); }
+      var dpr = Math.min(window.devicePixelRatio || 1, 2), rt = (p.pdfPage.rotate + ctl.rot) % 360, vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); while (vp.width * vp.height > 16e6 && dpr > 1) { dpr = Math.max(1, dpr - .5); vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); }
       var c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = '100%'; c.style.height = '100%';
       var task = p.pdfPage.render({ canvasContext: c.getContext('2d'), viewport: vp }); p.task = task;
       task.promise.then(function () { p.task = null; if (!ctl.alive || p.canvas) return; p.canvas = c; p.done = true; p.div.appendChild(c); p.div.classList.add('rd'); }, function () { p.task = null; });
     }
     ctl.showImage = function (file) {
-      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; paper.appendChild(img); el.classList.remove('nodoc'); layout();
+      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.onload = function () { if (ctl.alive) layout(); }; img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; paper.appendChild(img); el.classList.remove('nodoc'); layout();
     };
     ctl.showNative = function (file) {                                                          // pdf.js could not open it (a password, a damaged file): the browser's own viewer in the same window
       paper.innerHTML = ''; ctl.native = true; el.classList.add('native'); el.classList.remove('nodoc');
@@ -343,7 +354,7 @@
     }
     function onResize() { if (ctl.alive && (ctl.pdf || ctl.img)) layout(); }
     el.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-z]'); if (b) { var z = b.getAttribute('data-z'); if (z === 'close') ctl.close(); else if (z === 'in') ctl.zoomBy(1); else if (z === 'out') ctl.zoomBy(-1); else ctl.zoomFit(); return; }
+      var b = e.target.closest('[data-z]'); if (b) { var z = b.getAttribute('data-z'); if (z === 'close') ctl.close(); else if (z === 'in') ctl.zoomBy(1); else if (z === 'rotl') ctl.rotate(-90); else if (z === 'rotr') ctl.rotate(90); else if (z === 'out') ctl.zoomBy(-1); else ctl.zoomFit(); return; }
       if (e.target === el) ctl.close();
     });
     el.addEventListener('wheel', function (e) {
@@ -407,6 +418,6 @@
 
   return {
     VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    open: open, show: show, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
+    open: open, show: show, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

@@ -108,7 +108,7 @@
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
         return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mlabel, protector: !!cell.instalment }, styles: { minCellHeight: tall } };
       };
-      var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, { content: t(r.term), styles: { halign: 'left' } }, pill('life'), pill('sev'), pill('lsd'), pill('ip'),
+      var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip'),
         r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
       if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontSize: FS.small, textColor: T.aci ? INK : AMBERTXT } });          /* Studio 3.4: the small font keeps whole words in the narrow ACI column */
       row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT, fontSize: FS.small } : undefined));
@@ -149,7 +149,7 @@
     var T = calc.stdTable(c, curState), cv = T.totals[0], iv = T.totals[1];
     var tot = function (label, cells, fill, reds) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (x, i) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
     var red = bal && !bal.ok ? [bal.red.life, false, bal.red.lsd, bal.red.ip] : null;          // Studio 3.2 (item 10): the income balance rule
-    var rows = [tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), ''], ORANGE), tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)], ORANGE, red)];
+    var rows = [tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), PM(cv.ip)], ORANGE), tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)], ORANGE, red)];
     if (red) rows.push([{ content: t(bal.sentence), colSpan: 10, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
     var rf = c && c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (q) { return calc.refsTotal(c, q).map(function (r) { return r.text; }).join('\n'); }) : [];
     if (rf.some(Boolean)) rows.splice(2, 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
@@ -178,6 +178,7 @@
   }
   function cmpTable(doc, y, q, st) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, a grey band over Today / Projected / Pay-out date, the rows as printed, the guide's own lines; a guide not on file says so */
     var m = q.cmp;
+    if (calc.cmpNone(q) && !(m && m.rows && m.rows.length)) { setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); return note(doc, y + 8, calc.cmpNoneLine(q)); }          /* Studio 3.5.1 (Paul 16:23) */
     if (!m) {
       if (!(calc.cmpApplies(q) || q.cmpFile)) return y;
       setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
@@ -185,14 +186,14 @@
     }
     setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
     if (!(m.rows && m.rows.length)) return note(doc, y, m.reason || 'The insurer gave no change moment pay-out for this quote.');
-    var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? calc.cmpAmt(v) : ''; };
-    y = table(doc, y, { head: [[{ content: 'Your change moment pay-out value', colSpan: 4, styles: { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] } }], ['', 'Today', 'Projected value at your change moment date', 'Pay-out date']], colw: [90, 50, 80, 53], align: ['left', 'right', 'right', 'right'],
-      body: cb.rows.map(function (r) { return [{ content: t(r.label), styles: { halign: 'left', fontStyle: r.key === 'total' ? 'bold' : 'normal' } }, right(cv(r.today)), right(cv(r.projected)), right(t(r.payout || ''))]; }) });
+    var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? calc.cmpAmt(v) : ''; }, LGREY = [241, 242, 244], ctr = function (x) { return { content: x, styles: { halign: 'center' } }; };          /* Studio 3.5.1 (Paul 16:15): light grey column headings, figures and dates centred, as the guide prints them */
+    y = table(doc, y, { head: [[{ content: 'Your change moment pay-out value', colSpan: 4, styles: { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] } }], ['', 'Today', 'Projected value at your change moment date', 'Pay-out date'].map(function (x, i) { return { content: x, styles: { halign: i ? 'center' : 'left', fillColor: LGREY, textColor: [40, 48, 58] } }; })], colw: [90, 50, 80, 53], align: ['left', 'center', 'center', 'center'],
+      body: cb.rows.map(function (r) { return [{ content: t(r.label), styles: { halign: 'left', fontStyle: r.key === 'total' ? 'bold' : 'normal' } }, ctr(cv(r.today)), ctr(cv(r.projected)), ctr(t(r.payout || ''))]; }) });
     cb.lines.forEach(function (x, i) { y = note(doc, i ? y - 3.5 : y + 1, x); });          // the guide's own lines, close together as on the guide
     /* Studio 3.5 (Paul 15:37): the monthly payments, then the guide's year-by-year tables printed open (the PDF is the full record) */
     var GREY = { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] };
-    if (cb.monthly.length) y = table(doc, y + 2, { head: [[{ content: 'Monthly payments after the pay-out date', colSpan: 2, styles: GREY }]], colw: [120, 60], align: ['left', 'right'], body: cb.monthly.map(function (r) { return [t(r[0]), right(t(r[1]))]; }) });
-    var pt = function (title, last, rows) { setText(doc, DEEP, FS.small + 1, true); doc.text(t(title), M, y + 6); y = table(doc, y + 8, { head: [['Date', 'Age next', last]], colw: [60, 30, 90], align: ['left', 'right', 'right'], body: rows.map(function (r) { return [t(r.date), right(t(r.age)), right(calc.cmpAmt(r.amount))]; }) }); };
+    if (cb.monthly.length) y = table(doc, y + 2, { head: [[{ content: 'Monthly payments after the pay-out date', colSpan: 2, styles: GREY }]], colw: [120, 60], align: ['left', 'center'], body: cb.monthly.map(function (r) { return [t(r[0]), ctr(t(r[1]))]; }) });
+    var pt = function (title, last, rows) { setText(doc, DEEP, FS.small + 1, true); doc.text(t(title), M, y + 6); y = table(doc, y + 8, { head: [['Date', 'Age next', last].map(function (x) { return { content: x, styles: { halign: 'center', fillColor: LGREY, textColor: [40, 48, 58] } }; })], colw: [60, 30, 90], align: ['center', 'center', 'center'], body: rows.map(function (r) { return [ctr(t(r.date)), ctr(t(r.age)), ctr(calc.cmpAmt(r.amount))]; }) }); };
     if (cb.hasProj) { setText(doc, DEEP, FS.sub, true); doc.text('Year-by-year projections', M, y + 7); y += 8;
       if (cb.proj.growth.length) pt('Growth before the pay-out date', 'Retirement change moment pay-out amount', cb.proj.growth);
       if (cb.proj.monthly.length) pt('Monthly pay-outs after the pay-out date', 'Monthly retirement change moment pay-out', cb.proj.monthly);

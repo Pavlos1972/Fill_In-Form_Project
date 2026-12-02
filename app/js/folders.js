@@ -601,6 +601,15 @@
         else if (e[1].kind === 'directory' && depth < 3 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
+    g.accepted = g.accepted || [];
+    async function lookA(dir, rel, depth) {          /* the accepted / signed quotes: names only, never listed, ticked or read */
+      for await (var e of dir.entries()) {
+        if (st.partial) return;
+        if (++st.seen > st.cap || Date.now() > st.stop) { st.partial = true; return; }
+        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0])) g.accepted.push({ name: e[0], rel: rel }); }
+        else if (e[1].kind === 'directory' && depth < 4 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookA(e[1], rel.concat([e[0]]), depth + 1); });
+      }
+    }
     async function look(dir, rel, depth, strict) {
       for await (var e of dir.entries()) {
         if (st.partial) return;
@@ -622,6 +631,7 @@
         } else if (e[1].kind === 'directory' && depth < 3) {
           if (deadMarked(e[0])) continue;                                                           // round 2.4 (Paul, 14:06 and 14:50): a sub-folder marked Transferred, Cancelled, Lapsed, NTU, Not Taken Up, Declined or Withdrawn is ignored with all its files
           if (REVIEW_DIR.test(low) && !/schedule|statement|valuation/.test(low)) { await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); }); continue; }              // a Review folder is read by its folder: its files are review documents (g.quotes), except a schedule or statement by name (lookQ: the policy's own candidate, 1.8)
+          if (/accept/.test(low) && !/letter|schedule/.test(low)) { await safely(rel.concat([e[0]]), function () { return lookA(e[1], rel.concat([e[0]]), depth + 1); }); continue; }          /* Studio 3.5.1 (Paul 16:32): a Quotes (Accepted) folder is only noted, for the cover proposal the policy was issued from */
           if (SKIP_DIR.test(low) && !/schedule/.test(low)) continue;                              // "Acceptance Letter & Policy Schedules" holds schedules: it is entered
           if (/servic/.test(low)) await safely(rel.concat([e[0]]), function () { return look(e[1], rel.concat([e[0]]), depth + 1, true); });
           else if (YEAR_DIR.test(low) || ENTER_DIR.test(low)) await safely(rel.concat([e[0]]), function () { return look(e[1], rel.concat([e[0]]), depth + 1, strict); });

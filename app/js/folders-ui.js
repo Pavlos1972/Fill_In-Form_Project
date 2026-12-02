@@ -273,7 +273,8 @@
     var unreadable = (fs.unreadable || []).concat(scan.unreadable || [], failed);
     if (scan.error) unreadable.push({ path: client.parts[client.parts.length - 1] || '', why: scan.error });
     flat.forEach(function (f) { if (f && !f.base) { f.base = client.parts; f.rootKey = client.rootKey; } });          // where the file was found, so a failure can say how long its full path is
-    return { unreadable: unreadable, files: flat, groups: scan.groups, notLive: scan.notLive, other: scan.other, partial: !!scan.partial, docsPartial: docsPartial, unfinished: scan.unfinished || [], overview: ov };
+    var accepted = []; scan.groups.forEach(function (g) { (g.accepted || []).forEach(function (f) { accepted.push(f); }); });          // Studio 3.5.1: names of the accepted quotes, for the cover proposal a policy was issued from
+    return { accepted: accepted, unreadable: unreadable, files: flat, groups: scan.groups, notLive: scan.notLive, other: scan.other, partial: !!scan.partial, docsPartial: docsPartial, unfinished: scan.unfinished || [], overview: ov };
   }
   /* The documents of the client's folder for the Client Overview's "Load from client folder": the connected folders are searched for the client, as for a Save, and the files that can be read are listed (the standard folders' and every live policy folder's). Reads only.
      opts.onStage(stage) hears 'permission', 'find' and 'list' as the search goes on; opts.onPerm(states, why) hears what Chrome says about each folder. The list opens as soon as ONE connected folder is open (0.97).

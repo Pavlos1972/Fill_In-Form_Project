@@ -500,3 +500,10 @@ input.noinfo::placeholder { color: #9a6200; opacity: 1; font-size: 11px; }
 .ovt.cmp.monthly td.c { text-align: right; } .ovt.cmp.proj td.c { text-align: right; }
 details.projf { margin: 8px 0 4px; } details.projf > summary { cursor: pointer; font-weight: 600; color: var(--accent-deep, #0F6E99); }
 h5.projh { margin: 10px 0 4px; font-size: 13px; }
+
+/* Studio 3.5.1 (Paul 16:15): the pay-out tables as BrightRock's guide prints them: the column headings in light grey (the band above stays grey), the figures and dates centred */
+.ovt.cmp.guide thead tr:not(.band) th, .ovt.cmp.proj thead th { background: #F1F2F4; color: #28303A; }
+.ovt.cmp.guide td.c, .ovt.cmp.monthly td.c, .ovt.cmp.proj td, .ovt.cmp.proj td.c { text-align: center; }
+#toast.bad { background: #B42318; color: #fff; }          /* Studio 3.5.1: a refused guide, in red */
+p.cmpnone { margin: 6px 0; color: var(--ink); }          /* Studio 3.5.1: a policy or quote with no change moment pay-out: plain */
+.ovt.cmp.proj td:first-child { font-weight: 400; }          /* the guide prints its dates plain */

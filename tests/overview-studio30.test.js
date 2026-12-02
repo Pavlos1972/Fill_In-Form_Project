@@ -59,8 +59,8 @@ test('acceptance 5: terms and insurer names follow spec 4.2 (same words everywhe
   assert.strictEqual(calc.termText(store.newLine('death', { term: 'On my death' }), p, s), 'On death');
   [['NinetyOne', 'Ninety One'], ['Stanlib', 'STANLIB'], ['Alex Forbes', 'Alexander Forbes'], ['Brightrock', 'BrightRock'], ['DISCOVERY HEALTH', 'Discovery Health'], ['Allan Gray Ltd', 'Allan Gray']].forEach(x => assert.strictEqual(calc.tradeName(x[0]), x[1]));
   assert.strictEqual(calc.policyRef({ insurer: 'Brightrock Life', policyNo: '700000001' }), 'BrightRock 700000001', 'always with the number');
-  assert.ok(/term: termText\(l, x, state\)/.test(app('js/ov-calc.js')) && calc.stdTable(p, s).rows.filter(r => r.type === 'debt')[0].term === '230 months', 'Studio 3.4: the standard table carries the standard term');
-  assert.ok(/inpShow\(p \+ '\.term', 'text', 'term', r\.term\)/.test(app('js/ov-ui.js')) && /content: t\(r\.term\)/.test(app('js/ov-pdf.js')) && /td\(esc\(r\.term\), 'l term'\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print the standard term');
+  assert.ok(/tt = termText\(l, x, state\)/.test(app('js/ov-calc.js')) && calc.stdTable(p, s).rows.filter(r => r.type === 'debt')[0].term === '230 months', 'Studio 3.4: the standard table carries the standard term');
+  assert.ok(/inpShow\(p \+ '\.term', 'text', 'term', r\.term\)/.test(app('js/ov-ui.js')) && /content: t\(r\.term\)/.test(app('js/ov-pdf.js')) && /: esc\(r\.term\), 'l term'\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print the standard term');
   assert.ok(!/'On my death'/.test(app('js/ov-schema.js')) || calc.termText(store.newLine('death'), p, s) === 'On death');
 });
 
@@ -107,7 +107,7 @@ test('spec 4.4 (Studio 3.3, item 1: the totals are ALWAYS the lines added up): a
   assert.deepStrictEqual(calc.shownTotals(q).lsd, { lump: 12900000, monthly: 82000 });
   q.printedTotals.life.lump = 7000000; assert.strictEqual(calc.shownTotals(q).life.lump, calc.totals(q).life.lump, 'the lines added up are what is displayed (Studio 3.3)');
   assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'totals.printed' && /R7,000,000/.test(p.message)));
-  assert.ok(/var t = shownTotals\(x\);\s*return \{ cols: STD_COLS/.test(app('js/ov-calc.js')), 'Studio 3.4: the standard table takes its totals from shownTotals');
+  assert.ok(/var t = shownTotals\(x\);[\s\S]{0,700}return \{ cols: STD_COLS/.test(app('js/ov-calc.js')), 'Studio 3.4: the standard table takes its totals from shownTotals');
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/T\.totals\[0\]/.test(app(f)) && /T\.totals\[1\]/.test(app(f)), f + ' draws the standard table\'s totals'));
 });
 
