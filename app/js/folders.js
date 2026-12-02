@@ -331,10 +331,15 @@
         var years = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; });
         if (years.length) await files(years[0].handle, [k.name, years[0].name]);
       } else if (/^\d+\.\s*fact find/.test(nk)) {                                                      // the Follow-Up Appointment Summary Notes of the later meetings (never the Fact Find itself, nor the transcripts)
-        var fu = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0]) && /follow[ _-]?up|summary[ _-]?notes/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } };
+        var fu = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0]) && (/follow[ _-]?up|summary[ _-]?notes/i.test(e[0]) || (/\.pdf$/i.test(e[0]) && /fact ?find/i.test(e[0])))) out.push({ name: e[0], rel: rel, handle: e[1] }); }          /* Studio 3.2 (item 2): an old Fact Find PDF too, read only for a missing figure */ catch (er) { skip(rel.join(' \\ '), er); } };
         await fu(k.handle, [k.name]);
         var fyears = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); });
         for (var fy = 0; fy < fyears.length; fy++) await fu(fyears[fy].handle, [k.name, fyears[fy].name]);
+      } else if (RULES.overview.test(nk)) {                                                          // Studio 3.2 (item 2): the client's OLD overviews (Excel or PDF named Overview), read only for a figure a newer document does not print; never changed
+        var ovf = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && /overview/i.test(e[0]) && /\.(xlsx|xls|pdf)$/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } };
+        await ovf(k.handle, [k.name]);
+        var oys = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); });
+        for (var oy = 0; oy < oys.length; oy++) await ovf(oys[oy].handle, [k.name, oys[oy].name]);
       } else if (isStandard(k.name) && /quote|goal|rgar|egar|proposal|analysis|e-?mail|correspondence/.test(nk)) {
         await files(k.handle, [k.name]);
         if (/quote/.test(nk)) {                                                                                // a quotes folder may keep one folder for each review year ("2026 - Review"): its files are listed too

@@ -162,6 +162,22 @@
       ROW = i.id;
       if (i.st !== 'ff' && i.st !== 'empty' && i.aci == null) add('gaps', 'investments', calc.nameNo(i.provider, i.policyNo) || 'An investment', 'The annual contribution increase is not filled in: look for it on the schedule (type Not on document if it is not there).');
     });
+    /* Studio 3.2 (item 2): a figure taken from an OLD overview or Fact Find stays to check until the adviser ticks its line; two old documents that differ say so (the Use buttons are on the line) */
+    var oldOwners = calc.active(state.blocks.policies.items).map(function (it) { return { o: it, block: 'policies', where: calc.nameNo(it.insurer, it.policyNo) || 'A policy' }; });
+    schema.QUOTE_KINDS.forEach(function (k) { var b = schema.blockOfQuote[k]; calc.quotes(state, b).forEach(function (q) { oldOwners.push({ o: q, block: b, where: qLabel(q) }); }); });
+    oldOwners.forEach(function (ow) {
+      ROW = ow.o.id;
+      calc.activeLines(ow.o).forEach(function (l) {
+        if (!l.via || (l.st === 'confirmed' && l.by === 'person')) return;
+        Object.keys(l.via).forEach(function (key) {
+          var t = l.via[key]; if (typeof t !== 'string' || !/^from the old /.test(t)) return;
+          var list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+          var lab = ((schema.lineTypesById[l.type] || {}).l || l.type) + (l.type === 'debt' && l.debt ? ' ' + l.debt : ''), what = l.type === 'debt' ? 'the monthly instalment' : 'the income portion p.m.';
+          if (key === 'lsd.monthly' && l.via['life.monthly']) return;          // one message for the debt's one instalment
+          add('oldfig', ow.block, ow.where, lab + ': ' + what + ' is not on the document; it was taken ' + t + (vals.length > 1 ? ' (old documents differ: use the buttons on the line)' : '') + '. Tick the line once it is right.', l.id, 'Taken ' + t.replace(/^from /, 'from ') + (vals.length > 1 ? '; old documents differ' : ''));
+        });
+      });
+    });
     ROW = null;
     if (state.factFind && state.factFind.changed > 0) add('ff.changed', null, 'Fact Find', 'The Fact Find changed: ' + state.factFind.changed + (state.factFind.changed === 1 ? ' item' : ' items') + ' since it was last read.');
 

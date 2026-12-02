@@ -251,7 +251,11 @@
     return pts.length > 1 || pts[0] !== full ? '<ul class="aciu" title="' + esc(full) + '">' + pts.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : esc(full);
   }
   function aciShow(x) { var h = aciHTML(x); return h ? '<span class="aci">' + h + '</span>' : '<span class="none">&ndash;</span>'; }
-  function viaNote(l, pid) { var t = l.via && l.via[pid + '.monthly']; return t ? '<small class="via">' + esc(t) + '</small>' : ''; }                    // where a figure the quote did not print came from
+  function viaNote(l, pid, p) {
+    var key = pid + '.monthly', t = l.via && l.via[key], list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var use = p && vals.length > 1 ? list.map(function (c, i) { return '<button type="button" class="lnk pickb" data-oldpick="' + esc(p + '|' + key + '|' + i) + '">Use ' + esc(R(c.value)) + ' (' + esc(c.file) + (c.date ? ' ' + esc(c.date) : '') + ')</button>'; }).join(' ') : '';          /* Studio 3.2 (item 2): two old documents that differ, a button for each */
+    return t ? '<small class="via' + (/^from the old /.test(t) ? ' amber' : '') + '">' + esc(t) + '</small>' + (use ? '<small class="pick amber">' + use + '</small>' : '') : '';
+  }                    // where a figure the quote did not print came from
   function taLines(path, rows) { var v = store.pathGet(state, path); return '<textarea data-p="' + path + '" data-k="lines" rows="' + (rows || 3) + '" placeholder="One short point on each line (up to three)"' + (state.newer ? ' disabled' : '') + '>' + esc(Array.isArray(v) ? v.join('\n') : (v || '')) + '</textarea>'; }
   function inp(path, kind, cls, ph) {
     var v = store.pathGet(state, path), ro = state.newer ? ' disabled' : '';
@@ -328,7 +332,7 @@
       if (l[pid] === 'N/A' || (pid === 'ip' && calc.cellVal(l, 'ip', 'monthly') === 'N/A') || (calc.notPart(l.type, pid) && (!hasLump || calc.cellVal(l, pid, 'lump') === 'N/A') && (!hasMonthly || calc.cellVal(l, pid, 'monthly') === 'N/A'))) return '<td class="c"><span class="na">N/A</span></td>';          // spec 4.1: not part of the need
       var s = '';
       if (hasLump) s += inp(p + '.' + pid + '.lump', 'money');
-      if (hasMonthly) s += inp(p + '.' + pid + '.monthly', 'money') + (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(tt) + '</small>') + viaNote(l, pid);
+      if (hasMonthly) s += inp(p + '.' + pid + '.monthly', 'money') + (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(tt) + '</small>') + viaNote(l, pid, p);
       if (pid === 'ip' && l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0) s += '<small class="ip">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';
       return '<td class="c">' + s + '</td>';
     }
@@ -1395,6 +1399,7 @@
     if (!block) return Promise.resolve({ unknown: true, file: file });
     cls = cls || { number: '', date: '' };
     if (block === 'bremail') return intakeEmail(file, o, cls);
+    if (block === 'oldfig') return intakeOld(file, o, cls);
     if (D.QUOTE_OF[block] && !o.replaces && cls.number) {                                                    // its number says it is a quote that is already loaded and read: it is not read (or paid for) twice
       var have = D.quoteIn(state, block, cls.number);
       if (have && D.quoteRead(have)) {                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
@@ -1490,6 +1495,27 @@
 
   /* A BrightRock e-mail found in the client's folder (or forced into a block): its text is read after the quotes, and the death-related income portion it states goes into the quote it names (round 4, 23 November).
      A text e-mail (.eml, .msg, .txt) that does not mention the CP number of a quote that is loaded is left alone and not sent anywhere. */
+  /* Studio 3.2 (item 2): an OLD overview (Excel or PDF) or an old Fact Find PDF, read only, only while a debt's monthly instalment or an FNA's death-related income portion is missing; it is never changed. */
+  function oldMissingAny() {
+    var miss = function (l, keys) { return keys.some(function (k) { var p = k.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[k]; return v === null || v === undefined || v === '' || v === 'Not found' || (typeof via === 'string' && /^from the old /.test(via)); }); };
+    var any = calc.active(state.blocks.policies.items).some(function (it) { return /bright/i.test(it.insurer || '') && calc.activeLines(it).some(function (l) { return l.type === 'debt' && miss(l, ['life.monthly']); }); });
+    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { calc.activeLines(q).forEach(function (l) { if ((l.type === 'debt' && miss(l, ['life.monthly'])) || (l.type === 'death' && (q.kind === 'fna' || q.kind === 'svfna') && miss(l, ['life.monthly']))) any = true; }); }); });
+    return any;
+  }
+  function inflateRaw(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
+  function intakeOld(file, o, cls) {
+    if (!oldMissingAny()) return Promise.resolve({ skip: true });
+    var key = aiKey(), read = aiOn() && !!key.apiKey, xl = /\.xlsx$/i.test(file.name);
+    if (/\.xls$/i.test(file.name)) return Promise.resolve({ msg: file.name + ': an old overview saved as .xls cannot be read here (save it as .xlsx or PDF); it was not read.', warn: true });
+    if (!read) return Promise.resolve({ msg: file.name + ': an old overview or Fact Find, not read (reading needs your Anthropic key).', warn: true });
+    var call = xl ? file.arrayBuffer().then(function (b) { return D.xlsxText(new Uint8Array(b), inflateRaw); }).then(function (t) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'oldfig', text: t, textLabel: 'THE OLD OVERVIEW (a spreadsheet, row by row)' }); })
+      : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'oldfig' }); });
+    return Promise.resolve(call).then(function (r) { return r.data; }).catch(function () { return null; }).then(function (data) {
+      if (!data || D.isEmptyRead('oldfig', data)) return { msg: file.name + ': read; it gives no missing figure.', warn: false };
+      var r = D.applyOldFigures(state, data, file.name, (cls && cls.date) || ''); check.settleAll(state); D.logDoc(state, file.name, 'oldfig', 'read');
+      return { msg: file.name + ': ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from ' + r.word + (r.date ? ' dated ' + r.date : '') + '; amber until you tick it.' : 'read; it gives no missing figure.'), warn: !!r.filled.length };
+    });
+  }
   function intakeEmail(file, o, cls) {
     var key = aiKey(), read = aiOn() && !!key.apiKey, bq = D.brightQuotes(state), isText = /\.(eml|msg|txt|html?)$/i.test(file.name), failure = '';
     var nbs = bq.map(function (q) { return schema.blockOfQuote[q.kind]; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
@@ -1577,20 +1603,25 @@
     var isGuide = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name); return o.block === 'cmp' || (!o.block && c && c.block === 'cmp'); };
     var isEmail = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o)); return o.block === 'bremail' || (!o.block && c && c.block === 'bremail'); };
     var astuteOf = function (f) { return D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')); };
-    var isAstute = function (f) { if (f.wrBlock) return false; var c = astuteOf(f); return o.block === 'astute' || (!o.block && c && c.block === 'astute'); };          // Astute is the FALLBACK: it is read after the schedules and statements, the newest report last (round 1.1)
+    var isAstute = function (f) { if (f.wrBlock) return false; var c = astuteOf(f); return o.block === 'astute' || (!o.block && c && c.block === 'astute'); };
+    var isOld = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')); return o.block === 'oldfig' || (!o.block && c && c.block === 'oldfig'); };          // Studio 3.2 (item 2): old overviews and old Fact Finds are read LAST, only for a figure still missing          // Astute is the FALLBACK: it is read after the schedules and statements, the newest report last (round 1.1)
     function one(f, oo) {
       var num = (D.classify(f.name) || {}).number;
       if (oo.block === 'cmp' || (!oo.block && isGuide(f))) { if (num && o.guides[num]) { count++; return Promise.resolve(); } }          // its quote has read it already
       return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
     }
     function chain(list, mk) { return list.reduce(function (p, f) { return p.then(function () { return one(f, mk(f)); }); }, Promise.resolve()); }
-    return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f); }), function () { return o; })
+    return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f) && !isOld(f); }), function () { return o; })
       .then(function () { return chain(files.filter(isGuide), function () { return o; }); })
       .then(function () { return chain(files.filter(isEmail), function () { return o; }); })
       .then(function () {                                                                                // only the NEWEST Astute report is read: an older one would fill boxes the newer one then could not change
         var as = files.filter(isAstute).map(function (f, i) { return { f: f, i: i, k: dkey((astuteOf(f) || {}).date) }; }).sort(function (a, b) { return a.k - b.k || a.i - b.i; }).map(function (x) { return x.f; });
         as.slice(0, -1).forEach(function (f) { log.push({ msg: 'Astute report ' + f.name + ' was not read: a newer Astute report (' + as[as.length - 1].name + ') was read instead.', warn: false }); });
         return chain(as.slice(-1), function () { return o; });
+      })
+      .then(function () {                                                                                // Studio 3.2: the old overviews and Fact Finds, newest first, only while a figure is still missing
+        var olds = files.filter(isOld).map(function (f) { return { f: f, k: dkey((D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')) || {}).date) }; }).sort(function (a, b) { return b.k - a.k; }).map(function (x) { return x.f; });
+        return chain(olds, function () { return Object.assign({}, o, { block: 'oldfig' }); });
       })
       .then(function () {
         if (!unknown.length) return null;
@@ -2119,6 +2150,7 @@
   $('#main').addEventListener('click', function (e) {
     var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
+    if (t.hasAttribute('data-oldpick')) { if (state.newer) return; var op = t.getAttribute('data-oldpick').split('|'); if (D.useOldFigure(store.pathGet(state, op[0]), op[1], +op[2])) { check.settleAll(state); dirty = true; onDisk = false; saveDraft(); drawMain(); refreshChrome(); } return; }
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; openSet[gc[1]] = true; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;

@@ -59,7 +59,8 @@
     if (/\.(eml|msg)$/i.test(String(fileName)) || (/\.txt$/i.test(String(fileName)) && /e-?mail|brightrock|\d{6,}/.test(low)) || /e-?mail/.test(low)) block = 'bremail';              // BrightRock's e-mail with the figures a quote does not print (round 4)
     else if (/cmpo|change[ _-]?moment/.test(low)) block = 'cmp';
     else if (SERV_NAMED.test(low)) block = SERV_NAMED_BLOCK[SERV_NAMED.exec(low)[2]];                        // round 2.1: BR Serv FNA / Shortfall / Reduced / Increase / Decrease: a servicing quote wherever it sits
-    else if (/follow[ _-]?up|summary[ _-]?notes/.test(low)) block = 'followup';                           // the Follow-Up Appointment Summary Notes of a later meeting (2. Fact Find folder)
+    else if (/follow[ _-]?up|summary[ _-]?notes/.test(low)) block = 'followup';
+    else if ((/\.(xlsx|xls)$/i.test(String(fileName)) && /overview/.test(low)) || (/\.pdf$/i.test(String(fileName)) && ((/overview/.test(low) && /overview/i.test(dirPath || '')) || (/fact ?find/.test(low) && /fact ?find/i.test(dirPath || ''))))) block = 'oldfig';          // Studio 3.2 (item 2): an OLD overview (Excel or PDF) or an old Fact Find PDF: read only for a figure the schedule or quote does not print                           // the Follow-Up Appointment Summary Notes of a later meeting (2. Fact Find folder)
     else if (/rgar|egar|goal[ _-]?analysis|goal[ _-]?report|retirement goal|education goal/.test(low)) block = 'goals';
     else if (/(^|[^a-z])fna([^a-z]|$)/.test(low)) block = 'fna';
     else if (/shortfall/.test(low)) block = 'shortfallQuote';
@@ -142,6 +143,7 @@
     goal: 'This is a Retirement Goal Analysis Report (RGAR) or an Education Goal Analysis Report (EGAR). Return { "kind": "rgar" | "egar", "note": "a short reason, only if the report says it could not be done or is not applicable, else null", "currentValuePm": n (the current value in rand a month, gross), "futureValuePm": n (the future value in rand a month, gross), "aci": n, "premium": n (the monthly premium) }.',
     ffnotes: 'These are the notes a South African financial adviser typed on a Fact Find about a client\'s medical aid, gap cover, will (the legacy protection plan may be mentioned there) and short-term insurance. Return { "items": { "medical": { "company": "text", "product": "text", "premium": n (a month) }, "gap": { ... }, "will": { ... }, "legacy": { ... }, "shortterm": { ... } } }. ' +
       'Copy ONLY what the notes say about each cover (the company or insurer, the product or plan, the monthly premium as a number); write null for anything they do not say, and leave a cover out when the notes say nothing about it. Never guess.',
+    oldfig: 'This is an OLDER client overview (a spreadsheet or a PDF) or an older Fact Find of the same client, read only for figures a newer document does not print. Return { "date": "dd/mm/yyyy (the date of the document)", "debts": [ { "name": "the debt as written, e.g. Home loan", "bank": "the lender, or null", "instalment": n (the monthly instalment) } ], "deathIncomePortion": n or null (the death-related income portion per month of an FNA in it) }. Only figures the document prints; null for anything that is not there. Never guess. ',
     bremail: 'This is an e-mail from BrightRock (or a copy of one) about quotes it prepared for a client. Return { "quotes": [ { "number": "the CP or quote number the e-mail names for that quote, as printed", "kind": "fna" | "shortfall" | "reduced" | null, "deathIncomePortion": n (the income portion per month of the death-related needs of THAT quote, a plain number), "note": "text or null" } ] }. ' +
       'Give one entry for every quote the e-mail states a death-related income portion for; copy the figure exactly as the e-mail states it; write null when the e-mail does not give it for a quote; never work anything out and never guess.',
     followup: 'These are Follow-Up Appointment Summary Notes written after a later meeting with a client of a South African financial adviser. Return { "date": "dd/mm/yyyy (the date of the meeting or of the notes)", "items": { "medical": "...", "gap": "...", "will": "...", "legacy": "...", "shortterm": "..." } }. ' +
@@ -162,7 +164,7 @@
       'Write null for anything the e-mail does not say. Copy the reason as the e-mail states it; never work anything out, never guess, and never copy the client\'s ID number, telephone number or e-mail address.',
     cmp: 'This is a BrightRock change moment pay-out guide. Return { "number": "the CP number", "activationDate": "dd/mm/yyyy", "reason": "BrightRock\'s reason, only if it gives no pay-out, else null", "rows": [ { "key": "total" | "retirement" | "childcare" | "child", "name": "child first name", "sname": "child surname", "today": n, "projected": n, "payoutDate": "dd/mm/yyyy" or null } ] }.'
   };
-  var SPEC_OF = { fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'quote', svFna: 'quote', svShortfall: 'quote', svReduced: 'quote', svIncrease: 'quote', svReduction: 'quote', svChange: 'quote', policies: 'policy', group: 'group', investments: 'investment', astute: 'astute', cmp: 'cmp', proposed: 'proposal', goals: 'goal', other: 'policy', followup: 'followup', ffnotes: 'ffnotes', bremail: 'bremail', counterletter: 'counterletter', uwemail: 'uwemail' };
+  var SPEC_OF = { oldfig: 'oldfig', fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'quote', svFna: 'quote', svShortfall: 'quote', svReduced: 'quote', svIncrease: 'quote', svReduction: 'quote', svChange: 'quote', policies: 'policy', group: 'group', investments: 'investment', astute: 'astute', cmp: 'cmp', proposed: 'proposal', goals: 'goal', other: 'policy', followup: 'followup', ffnotes: 'ffnotes', bremail: 'bremail', counterletter: 'counterletter', uwemail: 'uwemail' };
   /* What the Fact Find says about the client's debts and children, for the reading of a quote (the quote often prints no bank or the debt's name): Claude is asked to name each debt line from it. '' when there is nothing. */
   function factNote(state) {
     var f = state && state.factFind && state.factFind.facts; if (!f) return '';
@@ -722,10 +724,75 @@
   /* A counter offer quote that has just been read printed its own premium: it is kept in offer.quotePremium (alignPremiums then makes the letter's figure the one used, and premiumWarning compares the two). */
   function notePrinted(c) { if (c && c.counterOf && c.offer && typeof c.offer === 'object' && calc.isNum(c.premium)) c.offer.quotePremium = c.premium; }
   /* What was read has nothing in it (a document that is not the kind said, a scan that could not be read): the caller says so and only records the document. */
+  /* Studio 3.2 (item 2): a figure the schedule or the quote does not print (a debt's monthly instalment, the death-related income portion of an FNA) is taken, read only, from the client's OLD overviews (Excel or PDF) and old Fact
+     Find PDFs, with the file and its date; it stays amber until the adviser ticks it. Two old documents that differ: the newest dated wins and both are offered as Use buttons (a choice made stays). A typed figure is never touched. */
+  var OLD_KEYS = { debt: ['life.monthly', 'lsd.monthly'], death: ['life.monthly'] };
+  function oldMissing(l, key) { var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[key]; return v === null || v === undefined || v === '' || v === 'Not found' || (typeof via === 'string' && /^from the old /.test(via)); }
+  function oldDkey(d) { var x = schema.parseDMY(d || ''); return x ? x.y * 10000 + x.m * 100 + x.d : 0; }
+  function applyOldFigures(state, data, file, fileDate) {
+    data = data || {}; var d = dmy(data.date) || fileDate || '', word = /fact ?find/i.test(String(file)) ? 'the old Fact Find' : 'the old overview', filled = [];
+    var owners = calc.active(state.blocks.policies.items).map(function (it) { return { o: it, fna: false }; });
+    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { owners.push({ o: q, fna: q.kind === 'fna' || q.kind === 'svfna' }); }); });
+    owners.forEach(function (ow) {
+      calc.activeLines(ow.o).forEach(function (l) {
+        var keys = OLD_KEYS[l.type]; if (!keys || (l.type === 'death' && !ow.fna)) return;
+        var v = null;
+        if (l.type === 'debt') { var dd = (Array.isArray(data.debts) ? data.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && calc.sameDebtName(s(x.name), l.debt); })[0]; if (dd) v = n(dd.instalment); }
+        else if (calc.isNum(n(data.deathIncomePortion))) v = n(data.deathIncomePortion);
+        if (!calc.isNum(v)) return;
+        var did = false;
+        keys.forEach(function (key) {
+          if (!oldMissing(l, key)) return;
+          var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};
+          l.oldv = l.oldv || {}; var list = l.oldv[key] = Array.isArray(l.oldv[key]) ? l.oldv[key] : [];
+          if (!list.some(function (c) { return c.file === file; })) list.push({ value: v, file: String(file), date: d });
+          var pick = typeof l.oldv[key + ':chosen'] === 'number' && list[l.oldv[key + ':chosen']] ? list[l.oldv[key + ':chosen']] : list.slice().sort(function (a, b) { return oldDkey(b.date) - oldDkey(a.date); })[0];
+          l[p[0]][p[1]] = pick.value; l.via = l.via || {}; l.via[key] = 'from ' + (/fact ?find/i.test(pick.file) ? 'the old Fact Find' : 'the old overview') + ' ' + pick.file + (pick.date ? ' dated ' + pick.date : '');
+          did = true;
+        });
+        if (did) { if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); }
+      });
+    });
+    return { filled: filled, word: word, date: d };
+  }
+  /* Use one of two old documents that differ (Studio 3.2): the adviser's choice stays when another old document is read. */
+  function useOldFigure(l, key, i) { var list = l && l.oldv && l.oldv[key]; if (!list || !list[i]) return false; var p = key.split('.'); l[p[0]] = l[p[0]] || {}; l[p[0]][p[1]] = list[i].value; l.oldv[key + ':chosen'] = i; l.via = l.via || {}; l.via[key] = 'from ' + (/fact ?find/i.test(list[i].file) ? 'the old Fact Find' : 'the old overview') + ' ' + list[i].file + (list[i].date ? ' dated ' + list[i].date : ''); return true; }
+  /* What an old overview saved as Excel (.xlsx) says, as plain text for the reading: the zip is read in the page, never changed. inflate(bytes) gives a promise of the raw-deflated bytes (DecompressionStream in the browser). */
+  function zipEntries(u8) {
+    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), i = u8.length - 22, out = [];
+    while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+    if (i < 0) return out;
+    var cnt = dv.getUint16(i + 10, true), off = dv.getUint32(i + 16, true), td = new TextDecoder();
+    for (var k = 0; k < cnt; k++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      var method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true), nlen = dv.getUint16(off + 28, true), elen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true), lho = dv.getUint32(off + 42, true);
+      var name = td.decode(u8.subarray(off + 46, off + 46 + nlen)), start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      out.push({ name: name, method: method, data: u8.subarray(start, start + csize) }); off += 46 + nlen + elen + clen;
+    }
+    return out;
+  }
+  function xmlText(t) { return String(t).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+  function xlsxText(buf, inflate) {
+    var u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), es = zipEntries(u8), td = new TextDecoder();
+    var dec = function (e) { return e.method === 0 ? Promise.resolve(e.data) : Promise.resolve(inflate(e.data)).then(function (b) { return b instanceof Uint8Array ? b : new Uint8Array(b); }); };
+    var ss = es.filter(function (e) { return e.name === 'xl/sharedStrings.xml'; })[0], sheets = es.filter(function (e) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name); });
+    if (!sheets.length) return Promise.resolve('');
+    return Promise.all([ss ? dec(ss) : null].concat(sheets.map(dec))).then(function (parts) {
+      var strings = []; if (parts[0]) td.decode(parts[0]).replace(/<si>([\s\S]*?)<\/si>/g, function (m, a) { strings.push(xmlText(a)); return m; });
+      return parts.slice(1).map(function (p) {
+        var rows = []; td.decode(p).replace(/<row[^>]*>([\s\S]*?)<\/row>/g, function (m, r) {
+          var cells = []; r.replace(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, function (mm, at, inner) { inner = inner || ''; var v = /<v>([\s\S]*?)<\/v>/.exec(inner), t = /t="([^"]+)"/.exec(at), val = v ? v[1] : ((/<t[^>]*>([\s\S]*?)<\/t>/.exec(inner) || [])[1] || ''); if (t && t[1] === 's') val = strings[+val] || ''; val = xmlText(val).trim(); if (val) cells.push(val); return mm; });
+          if (cells.length) rows.push(cells.join(' | ')); return m;
+        });
+        return rows.join('\n');
+      }).join('\n\n');
+    });
+  }
   function isEmptyRead(block, data) {
     if (!data || typeof data !== 'object') return true;
     var has = function (v) { return v !== undefined && v !== null && v !== '' && !(typeof v === 'number' && !isFinite(v)); };
     var kind = SPEC_OF[block];
+    if (kind === 'oldfig') return !((Array.isArray(data.debts) && data.debts.some(function (d) { return d && calc.isNum(n(d.instalment)); })) || calc.isNum(n(data.deathIncomePortion)));
     if (kind === 'quote') return !(data.lines && data.lines.length) && !has(data.premium);
     if (kind === 'proposal') return !has(data.lump) && !has(data.monthly) && !has(data.netInvested);
     if (kind === 'goal') return !has(data.currentValuePm) && !has(data.futureValuePm) && !has(data.premium);
@@ -739,6 +806,6 @@
     return !Object.keys(data).some(function (k) { return has(data[k]) && typeof data[k] !== 'object'; }) && !Object.keys(data).some(function (k) { var v = data[k]; return v && typeof v === 'object' && Object.keys(v).some(function (j) { return has(v[j]); }); });
   }
 
-  return { comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { applyOldFigures: applyOldFigures, useOldFigure: useOldFigure, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, matchItem: matchItem, logDoc: logDoc, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

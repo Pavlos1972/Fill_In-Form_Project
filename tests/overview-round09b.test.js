@@ -172,12 +172,12 @@ class Dir {
   add(...names) { let d = this; for (const n of names) d = d.kids.get(n) || (d.kids.set(n, new Dir(n)), d.kids.get(n)); return d; }
   file(n) { this.kids.set(n, new FileH(n)); return this; }
 }
-test('the client\'s folder listing includes the Follow-Up Summary Notes of "2. Fact Find" and of its year folders, and nothing else of it (not the Fact Find, not a transcript)', async () => {
+test('the client\'s folder listing includes the Follow-Up Summary Notes of "2. Fact Find" and of its year folders and (Studio 3.2, item 2) the old Fact Find PDFs, nothing else (not the Fact Find file, not a transcript)', async () => {
   const c = new Dir('Client, Test'); const ff = c.add('2. Fact Find');
   ff.file('Fact Find (Audio to Text) - 20.11.26 - (Test Client).pdf').file('Fact Find (Audio to Text) - 20.11.26 - (Test Client).json').file('Teams transcript 20.11.26.pdf').file('Follow-Up Appointment Summary Notes - 28.11.26 - (Test Client).pdf').file('notes.txt');
   ff.add('2026').file('Follow-Up Summary Notes - 05.12.26 - (Test Client).pdf').file('Transcript 05.12.26.pdf');
   const out = await F.clientDocuments({ rootKey: 'A', parts: ['Client, Test'], handle: c });
-  assert.deepStrictEqual(out.map(f => f.rel.join('/') + '/' + f.name).sort(), ['2. Fact Find/2026/Follow-Up Summary Notes - 05.12.26 - (Test Client).pdf', '2. Fact Find/Follow-Up Appointment Summary Notes - 28.11.26 - (Test Client).pdf']);
+  assert.deepStrictEqual(out.map(f => f.rel.join('/') + '/' + f.name).sort(), ['2. Fact Find/2026/Follow-Up Summary Notes - 05.12.26 - (Test Client).pdf', '2. Fact Find/Fact Find (Audio to Text) - 20.11.26 - (Test Client).pdf', '2. Fact Find/Follow-Up Appointment Summary Notes - 28.11.26 - (Test Client).pdf']);
 });
 
 /* ---------- 7. a description under each benefit amount ---------- */
