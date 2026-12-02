@@ -71,7 +71,7 @@ test('a policy that was just read stays closed (See more); since Studio 3.2 (ite
 
 /* ---------- 4. a line in the quote is confirmed by the quote ---------- */
 const readQuote = (s, lines, o) => docs.applyQuote(s, 'fna', Object.assign({ insurer: 'BrightRock', number: '100000071', date: '20/11/2026', premium: 5000, lines }, o || {}), 'fna.pdf').quote;
-const L = (type, o) => Object.assign({ type, label: type, life: { lump: 100000, monthly: 100 }, abi: 5 }, type === 'household' ? { lsd: { lump: 100000, monthly: 100 } } : {}, o);          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
+const L = (type, o) => Object.assign({ type, label: type, life: { lump: 100000, monthly: 100 }, abi: 5 }, type === 'household' ? { lsd: { lump: 100000, monthly: 100 }, ip: { monthly: 100 } } : {}, o);          // Studio 3.2 (item 10): a household line alone balances (R100 p.m. under all three)          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
 
 test('household needs, death-related needs and additional expense needs read from a quote are confirmed by the quote (green tick, match "quote"); nothing needs the Fact Find', () => {
   const s = withFF({}), q = readQuote(s, [L('household'), L('death'), L('dread', { sev: { lump: 50000 } })]);

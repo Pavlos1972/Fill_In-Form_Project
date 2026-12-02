@@ -469,3 +469,9 @@ ul.svchg li.removed { color: #B3261E; }
 #main .ccard .cico { display: inline-flex; width: 34px; height: 34px; border-radius: 50%; align-items: center; justify-content: center; background: #DDEFF9; font-size: 16px; }
 #main .ccard .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
 #main p.yearnote { margin: 4px 0 10px; padding: 8px 12px; border-radius: 10px; background: #FFF6E5; color: #7A4B00; font-size: 13px; }
+/* Studio 3.2 (item 10): the BrightRock income balance rule */
+.ovt .tot td.unbal, .ovt .tot td.unbal .a, .ovt .tot td.unbal span { color: #b3261e; font-weight: 700; }
+.ovt tr.balnote td { background: #fff; padding: 4px 10px; }
+.ovt tr.balnote small.rednote { color: #b3261e; font-weight: 600; font-size: 12.5px; }
+input.noinfo::placeholder { color: #9a6200; opacity: 1; font-size: 11px; }
+.ovt.lines input.notdoc { font-size: 10.5px; padding-left: 3px; padding-right: 3px; text-overflow: clip; }          /* Studio 3.2: "Not on document" fits a money box in a line */

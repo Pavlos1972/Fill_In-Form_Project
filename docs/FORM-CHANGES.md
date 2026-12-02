@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.2: 2 December 2026 (Client Overview Studio 3.1 to 3.2; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
+
+- **Overview (contract revision x):** optional keys only: `oldv` on a need line (figures read from old overviews and old Fact Find PDFs, with file and date), `documents[].block` `"oldfig"`, a policy's `cession` read from the schedule (`ipAge` 65 unless the schedule says 70, one ACI box writing `aciText`). Display: cards start closed, *n to check* in the menu, Client details shows seven boxes (the other `header` keys stay), the newest group statement with a note of its year, the Presentation shows every BrightRock policy's lines, the policy premium at the right end, *Another broker* on the Keyman row, and **the BrightRock income balance rule** (red totals, *Does not balance: information is missing.*, one amber check, *No information available* for a death-related income portion that is nowhere; never applied to a later quote, never used to work out a figure).
+- **The quote table's golden is unchanged.**
+
 ## Client Overview Studio 3.1: 1 December 2026 (Client Overview Studio 3.0 to 3.1; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
 - **Overview (contract revision w):** ONE optional key, `printedTotals` on a policy item (as on a quote). Display only otherwise: the 13 faults of the audit of 3.0 (totals rows under every policy table, one count of *to check*, no menu bars or stray lines, trade name and number, *Not on document*, two decimals on premiums and monthly amounts, the ABI list, *POI needed*, nothing cut at 1440 px, the legacy plan in the Will row and *Another broker*, the Presentation's row and note, household IP R0 shown N/A, the schedule's own date).

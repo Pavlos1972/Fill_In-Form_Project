@@ -48,8 +48,8 @@
   function ico(id, cls) { return IC[id] ? '<svg class="' + (cls || 'ic') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[id] + '"/></svg>' : ''; }
 
   /* ---------- the little pieces of every table (the same words and figures as the PDF) ---------- */
-  var NA = function (v) { return v === 'N/A' || v === 'Not found' || v === calc.NOT_ON_DOC; };
-  function naText(v) { return v === 'N/A' ? '<span class="na">N/A</span>' : '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>'; }          // Studio 3.0 (spec 4.1): never "Not found"
+  var NA = function (v) { return v === 'N/A' || v === 'Not found' || v === calc.NOT_ON_DOC || v === calc.NO_INFO; };
+  function naText(v) { return v === 'N/A' ? '<span class="na">N/A</span>' : v === calc.NO_INFO ? '<span class="na noinfo">' + calc.NO_INFO + '</span>' : '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>'; }          // Studio 3.2 (item 10): a death-related income portion that is nowhere          // Studio 3.0 (spec 4.1): never "Not found"
   function A(v, cls) { return calc.isNum(v) ? '<span class="a' + (cls ? ' ' + cls : '') + '">' + calc.fmtR(v) + '</span>' : NA(v) ? naText(v) : '<span class="none">&ndash;</span>'; }
   function AP(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPrem(v) + '</span>' : A(v); }
   function PMP(v) { return calc.isNum(v) ? '<span class="a pmv">' + calc.fmtPrem(v) + '</span> <small class="pm">p.m.</small>' : A(v); }          // Studio 3.1: premiums and monthly contributions with two decimals
@@ -103,7 +103,7 @@
     var lumpy = p !== 'ip', mon = p === 'ip' || monthly;
     if (l[p] === 'N/A' || (p === 'ip' && calc.cellVal(l, 'ip', 'monthly') === 'N/A') || (calc.notPart(l.type, p) && (!lumpy || calc.cellVal(l, p, 'lump') === 'N/A') && (!mon || calc.cellVal(l, p, 'monthly') === 'N/A'))) return td('<span class="na">N/A</span>', '', p);          // spec 4.1: the benefit map
     if (p === 'ip') return td(PM(calc.cellVal(l, 'ip', 'monthly')) + (hasIP ? '<small>Instalment Protector</small><small class="red">To be ceded to the bank</small>' : ''), '', 'ip');
-    var L = calc.cellVal(l, p, 'lump'), M = monthly ? calc.cellVal(l, p, 'monthly') : undefined;
+    var L = calc.cellVal(l, p, 'lump'), M = monthly ? calc.cellVal(l, p, 'monthly', q) : undefined;
     if (!calc.isNum(L) && !calc.isNum(M) && L !== calc.NOT_ON_DOC) return td('<span class="none">&ndash;</span>', '', p);
     return td(A(L) + (monthly ? A(M, 'red') + '<small>' + esc(tp.monthly) + '</small>' : ''), '', p);
   }
@@ -119,9 +119,10 @@
   function linesTable(c, isPolicy, age) {
     var lines = calc.activeLines(c), body = lines.map(function (l) { return lineRow(l, c); }).join('');          // spec 4.3: a policy's lines show its ACI too
     if (!isPolicy || lines.length) {          // Studio 3.1 (spec 0.1, 4.4): a policy with lines has the same totals rows as a quote (no totals of nothing)
-      var tt = calc.shownTotals(c), rf = c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
+      var tt = calc.shownTotals(c), bal = calc.incomeBalance(c), rc = function (pid) { return bal && bal.red[pid] ? 'unbal' : ''; }, rf = c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' : '') + '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">Total lump sum</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td('', '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
-        '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">Total income protected</td>' + td(PM(tt.life.monthly), '', 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
+        '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">Total income protected</td>' + td(PM(tt.life.monthly), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), rc('lsd'), 'lsd') + td(PM(tt.ip.monthly), rc('ip'), 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
+        (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +          /* Studio 3.2 (item 10): the initial FNA and the policy schedule must balance */
         '<tr class="prem" data-keys="total-premium"><td class="l" colspan="5">Monthly premium' + (c.rates ? ' \u00b7 ' + esc(c.rates) : '') + '</td><td colspan="4">' + AP(c.premium) + '</td></tr>';
     }
     return tbl(LINE_W, linesHead(age), body, 'lines');

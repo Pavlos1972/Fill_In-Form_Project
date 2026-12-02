@@ -103,3 +103,69 @@ test('item 8 (already the rule since Studio 2.5, kept): from the past only the n
 test('item 9: Another broker on the Business page\'s Keyman row', () => {
   assert.ok(/'Another broker' : p\.broker\) \+ '<\/td><\/tr>'/.test(app('js/ov-ui.js')));
 });
+
+/* Item 10 (Paul, 2 December 09:42): the BrightRock income balance rule, on the initial FNA and the current policy schedule only */
+const fna = s => calc.quotes(s, 'fna')[0];
+const ofType = (x, t) => x.lines.filter(l => l.type === t && !l.removed)[0];
+const balanceChecks = s => check.run(s, { ran: true }).problems.filter(x => x.id === 'balance');
+
+test('item 10: a balanced FNA and policy schedule show no red and no balance check', () => {
+  const s = marsh();
+  assert.strictEqual(typeof calc.incomeBalance, 'function', 'the rule exists');
+  assert.ok(calc.incomeBalance(fna(s)).ok && calc.incomeBalance(policy(s)).ok);
+  assert.deepStrictEqual(calc.incomeBalance(fna(s)).totals, { life: 60000, lsd: 60000, ip: 60000 });
+  assert.strictEqual(balanceChecks(s).length, 0);
+});
+
+test('item 10: an FNA and a schedule with a missing debt instalment are red under life cover AND lump sum disability, with the short sentence and one amber check naming the line', () => {
+  const s = marsh();
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = 'Not found'; });
+  [fna(s), policy(s)].forEach(x => {
+    const b = calc.incomeBalance(x);
+    assert.strictEqual(b.ok, false); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, true); assert.strictEqual(b.red.ip, false);
+    assert.strictEqual(b.sentence, 'Does not balance: information is missing.');
+  });
+  const ch = balanceChecks(s); assert.strictEqual(ch.length, 2, 'one check each');
+  ch.forEach(c => { assert.ok(/Life cover R[\d,]+ p\.m\. \(.+\); Lump sum disability R[\d,]+ p\.m\. \(.+\); Income protector R[\d,]+ p\.m\. \(.+\)\. Missing: the monthly instalment of House - Oakview\./.test(c.message), c.message); });
+  assert.ok(check.realOnes(ch).length === 2, 'they count as to check');
+});
+
+test('item 10: the missing instalment is filled from an old overview into BOTH life cover and lump sum disability, on the schedule and the FNA, with its source; never worked out from the rule', () => {
+  const s = marsh();
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = null; });
+  check.settleAll(s);
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); if (d.life.monthly != null) assert.ok(d.via && d.via['life.monthly'] && !/net income|balance/i.test(d.via['life.monthly']) && d.lsd.monthly === d.life.monthly, 'a figure filled by the page names a document (the one instalment in both cells), never the rule'); });
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = null; delete d.via; });
+  assert.ok(!/incomeBalance|net income/.test(app('js/ov-docs.js').split('function applyOldFigures')[1].split('\n  function ')[0]), 'the old-figure fill never uses the rule');
+  docs.applyOldFigures(s, { date: '01/06/2025', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 11500 }] }, 'Client Overview 2025.xlsx', '01/06/2025');
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); assert.strictEqual(d.life.monthly, 11500); assert.strictEqual(d.lsd.monthly, 11500); assert.ok(/old overview .* 01\/06\/2025/.test(d.via['life.monthly']) && /old overview/.test(d.via['lsd.monthly'])); assert.ok(calc.incomeBalance(x).ok); });
+});
+
+test('item 10: a missing death-related income portion shows "No information available" under life cover only, stays out of the total and keeps the row red; lump sum disability is never asked for it', () => {
+  const s = marsh();
+  [fna(s), policy(s)].forEach(x => {
+    const dl = ofType(x, 'death'); dl.life.monthly = null;
+    assert.strictEqual(calc.cellVal(dl, 'life', 'monthly', x), calc.NO_INFO);
+    assert.strictEqual(calc.NO_INFO, 'No information available');
+    assert.strictEqual(calc.cellVal(dl, 'lsd', 'monthly', x), 'N/A');
+    const b = calc.incomeBalance(x); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, false);
+    assert.deepStrictEqual(b.missing.map(m => m.pillars), [['life']]);
+  });
+  balanceChecks(s).forEach(c => assert.ok(/Missing: the death-related income portion\./.test(c.message) && !/lump sum disability[^;]*death/i.test(c.message)));
+});
+
+test('item 10: a servicing change, a reduced, shortfall or comparative quote and a counter offer are never judged', () => {
+  const s = marsh(), sv = calc.allQuotes(s).filter(q => q.kind === 'svchange')[0], t = calc.shownTotals(sv);
+  assert.ok(t.life.monthly !== t.lsd.monthly, 'its totals differ');
+  assert.strictEqual(calc.incomeBalance(sv), null);
+  ['reduced', 'shortfall', 'comparative', 'svreduced'].forEach(k => assert.strictEqual(calc.balanceApplies({ kind: k, insurer: 'BrightRock', lines: [] }), false, k));
+  assert.strictEqual(calc.balanceApplies({ kind: 'svfna', insurer: 'BrightRock', lines: [] }), true, 'an FNA filed as a Servicing FNA');
+  assert.strictEqual(calc.balanceApplies({ kind: 'fna', insurer: 'BrightRock', counterOf: 'q1', lines: [] }), false);
+  assert.strictEqual(calc.balanceApplies({ insurer: 'Liberty', lines: [] }), false, 'another insurer');
+  assert.strictEqual(balanceChecks(s).length, 0);
+});
+
+test('item 10: the Studio, the PDF and the Presentation draw the red totals and the sentence from the one function', () => {
+  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.incomeBalance\(/.test(app(f)) && /bal\.sentence/.test(app(f)), f));
+  ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.NO_INFO/.test(app(f)), f + ': No information available'));
+});

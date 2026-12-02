@@ -178,6 +178,14 @@
         });
       });
     });
+    /* Studio 3.2 (item 10, Paul): the BrightRock income balance rule, on the initial FNA and the current policy schedule only: ONE amber check with the three totals, the lines behind each and the missing line */
+    oldOwners.forEach(function (ow) {
+      var b = calc.incomeBalance(ow.o); if (!b || b.ok) return;
+      ROW = ow.o.id;
+      var part = function (pid, word) { return word + ' ' + fmtR(b.totals[pid]) + ' p.m. (' + (b.behind[pid].join(' + ') || 'no lines') + ')'; };
+      var miss = b.missing.map(function (m) { return m.text; });
+      add('balance', ow.block, ow.where, 'The income does not balance: ' + part('life', 'Life cover') + '; ' + part('lsd', 'Lump sum disability') + '; ' + part('ip', 'Income protector') + '. ' + (miss.length ? 'Missing: ' + miss.join('; ') + '.' : 'No line is empty: check the income portions (child care, death-related) against the document.'), null, 'Does not balance: ' + (miss.length ? miss.join('; ') + ' missing' : 'check the income portions'));
+    });
     ROW = null;
     if (state.factFind && state.factFind.changed > 0) add('ff.changed', null, 'Fact Find', 'The Fact Find changed: ' + state.factFind.changed + (state.factFind.changed === 1 ? ' item' : ' items') + ' since it was last read.');
 

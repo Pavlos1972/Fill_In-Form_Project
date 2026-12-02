@@ -89,6 +89,36 @@ function xlsx() {
   const ptxt = cp.execFileSync('pdftotext', ['-f', String(pp), '-l', String(pp), '-layout', file, '-']).toString(), prem = ptxt.split('\n').filter(l => /Monthly premium/.test(l)).pop() || '';
   ok(/Monthly premium\s{20,}R4,850\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
 
+  /* item 10 (Paul, 09:42): the BrightRock income balance rule. A fresh Daniel Marsh: balanced first; then the FNA loses its debt instalment and the policy its death-related income portion; the servicing change keeps its own totals */
+  const fresh = async (mod) => p.evaluate(([src, ff, mod]) => {
+    const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
+    OV.check.settleAll(s);
+    if (mod) { const f = OV.calc.quotes(s, 'fna')[0], pol = s.blocks.policies.items[0], d = f.lines.find(l => l.type === 'debt'), dl = pol.lines.find(l => l.type === 'death'); d.life.monthly = 'Not found'; d.lsd.monthly = 'Not found'; dl.life.monthly = null; s.factFind.facts.debts = []; }
+    OV.app.setState(s);
+  }, [DM.build.toString(), JSON.stringify({ FF: DM.FF, POLICY_LINES: DM.POLICY_LINES, CHANGE_LINES: DM.CHANGE_LINES, CHANGE_PRINTED: DM.CHANGE_PRINTED, FNA_LINES: DM.FNA_LINES }), mod]);
+  const studioBal = async (page) => { await p.evaluate(pg => { OV.app.go(pg); OV.app.openAll(); }, page); await p.waitForTimeout(250); return p.evaluate(() => ({ red: [...document.querySelectorAll('#main tr.tot.inc td.unbal')].length, note: [...document.querySelectorAll('#main tr.balnote')].map(e => e.textContent.trim()), noinfo: [...document.querySelectorAll('#main input.noinfo')].map(i => i.dataset.p + '|' + i.placeholder) })); };
+  await fresh(false);
+  const b0f = await studioBal('fna'), b0p = await studioBal('policies');
+  ok(!b0f.red && !b0f.note.length && !b0p.red && !b0p.note.length, '10. a balanced FNA and policy schedule show no red and no sentence');
+  await fresh(true);
+  const b1 = await studioBal('fna');
+  ok(b1.red === 2 && b1.note.length === 1 && b1.note[0] === 'Does not balance: information is missing.', '10. the FNA with a missing instalment: life cover and lump sum disability totals red, one short sentence (' + JSON.stringify(b1) + ')');
+  await p.screenshot({ path: out + '/s32-balance-fna.png' });
+  const b2 = await studioBal('policies');
+  ok(b2.red === 1 && b2.note.length === 1 && b2.noinfo.length === 1 && /\.life\.monthly\|No information available$/.test(b2.noinfo[0]), '10. the policy with no death-related income portion: life cover red only, "No information available" in its life cover cell (' + JSON.stringify(b2) + ')');
+  const chk = await p.evaluate(() => OV.check.realOnes(OV.app.last.problems).filter(x => x.id === 'balance').map(x => x.message));
+  ok(chk.length === 2 && chk.some(m => /Missing: the monthly instalment of House - Oakview\./.test(m)) && chk.some(m => /Missing: the death-related income portion\./.test(m)), '10. one amber check each, naming the missing line');
+  ok(await p.evaluate(() => { const sv = OV.calc.allQuotes(OV.app.state).find(q => q.kind === 'svchange'); return !!sv && OV.calc.incomeBalance(sv) === null; }), '10. the servicing change (totals R32,000 / R82,000 / R50,000) is not judged');
+  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400);
+  await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(300);
+  const pb = await p.evaluate(() => ({ red: document.querySelectorAll('#pres td.unbal').length, note: [...document.querySelectorAll('#pres tr.balnote')].map(e => e.textContent.trim()), noinfo: /No information available/.test(document.querySelector('#pres').innerText) }));
+  ok(pb.red >= 1 && pb.note[0] === 'Does not balance: information is missing.' && pb.noinfo, '10. the Presentation shows the same red total, sentence and words (' + JSON.stringify(pb) + ')');
+  await p.evaluate(() => OV.present.close && OV.present.close());
+  const bb = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
+  const f10 = out + '/s32-balance.pdf'; fs.writeFileSync(f10, Buffer.from(bb));
+  const ids10 = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids), all10 = cp.execFileSync('pdftotext', ['-f', String(ids10.indexOf('policies') + 1), '-l', String(ids10.indexOf('policies') + 1), f10, '-']).toString().replace(/\s+/g, ' ');
+  ok(/Does not balance: information is missing\./.test(all10) && /No information available/.test(all10), '10. the PDF\'s policy page says the same');
+
   ok(!errs.length, 'no page errors (' + errs.join(' | ') + ')');
   console.log(bad ? bad + ' FAILED' : 'all passed'); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });
