@@ -18,7 +18,7 @@ test('fault 1: every policy table has the three totals rows; a schedule\'s print
   p.printedTotals = { life: { lump: calc.r2((lt.life.lump || 0) + 5000) } };
   const probs = check.run(s, { ran: true }).problems.filter(x => x.id === 'totals.printed');
   assert.ok(probs.length >= 1 && probs[0].row === p.id, 'the printed total that differs is a check on that policy');
-  assert.strictEqual(calc.shownTotals(p).life.lump, calc.r2((lt.life.lump || 0) + 5000), 'the totals rows show what the schedule printed');
+  assert.strictEqual(calc.shownTotals(p).life.lump, lt.life.lump, 'the totals rows show the lines added up (Studio 3.3, item 1); the printed figure is only the check');
   p.printedTotals = { life: { lump: calc.r2((lt.life.lump || 0) + 0.5) } };
   assert.strictEqual(check.run(s, { ran: true }).problems.filter(x => x.id === 'totals.printed').length, 0, 'within R1: no check');
   assert.ok(/compHTML\('ptot', c\.id\)/.test(app('js/ov-ui.js')), 'the Studio draws them under a policy');

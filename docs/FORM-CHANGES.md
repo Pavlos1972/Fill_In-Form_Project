@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.3: 2 December 2026 (Client Overview Studio 3.2 to 3.3; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
+
+- **Overview (contract revision y):** optional keys only: on a change moment pay-out `cmp.activationText`, `cmp.asAt`, `cmp.growth` and on each row `label`, `payoutText`; on a group risk item `salary`, `life.multiple`, `ip.period`, `funeral.spouse`, `funeral.children`, `notInFF`; on a pension or provident item `salary`, `lifeMultiple`; a new Update Fact Find item kind `pa` (one point under *2. Personal risk* of `pa_actions`) and a note into `pr_life_cm` (both existing Fact Find boxes).
+- **Sums:** every Total row is the sum of its column's lines; a printed total is only the check `totals.printed`. A new check `group.multiple`.
+- **The quote table's golden is unchanged.**
+
 ## Client Overview Studio 3.2: 2 December 2026 (Client Overview Studio 3.1 to 3.2; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
 - **Overview (contract revision x):** optional keys only: `oldv` on a need line (figures read from old overviews and old Fact Find PDFs, with file and date), `documents[].block` `"oldfig"`, a policy's `cession` read from the schedule (`ipAge` 65 unless the schedule says 70, one ACI box writing `aciText`). Display: cards start closed, *n to check* in the menu, Client details shows seven boxes (the other `header` keys stay), the newest group statement with a note of its year, the Presentation shows every BrightRock policy's lines, the policy premium at the right end, *Another broker* on the Keyman row, and **the BrightRock income balance rule** (red totals, *Does not balance: information is missing.*, one amber check, *No information available* for a death-related income portion that is nowhere; never applied to a later quote, never used to work out a figure).

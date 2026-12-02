@@ -118,7 +118,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/rgb\(242, 140, 40\)/.test(underline) && /rgb\(39, 168, 224\)$/.test(underline), '2. the current tab is WR blue with an orange #F28C28 underline: ' + underline);
 
   /* ---- 3. every view fits the screen with no scroll bar at three sizes ---- */
-  const sizes = [[1280, 720], [1600, 900], [1920, 1080]], worst = {};
+  const sizes = [[1280, 720], [1600, 900], [1920, 1080]], worst = {}, worstAt = {};
   for (const [w, h] of sizes) {
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(120);
     let allOk = true, minScale = 9, where = '';
@@ -127,13 +127,13 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
       const nq = ['fna', 'shortfallQuote', 'reduced', 'comparative'].includes(id) ? await p.evaluate(i => OV.calc.quotes(OV.app.state, i).length, id) : 1;
       for (let q = 0; q < Math.max(1, nq); q++) for (const sub of subs) {
         await p.evaluate(a => { OV.present.go(a[0], a[1]); if (a[2]) OV.present.applyMoves([{ sub: a[2] }]); }, [id, q, sub]); await p.waitForTimeout(id === 'map' ? 1100 : 40);          // the Overview's cards fade in one after another
-        const f = await fits(); if (!(f.sh && f.sw && f.inside && f.doc)) { allOk = false; where += ' ' + id + '/' + q + '/' + sub; } minScale = Math.min(minScale, f.scale);
+        const f = await fits(); if (!(f.sh && f.sw && f.inside && f.doc)) { allOk = false; where += ' ' + id + '/' + q + '/' + sub; } if (f.scale < minScale) { minScale = f.scale; worstAt[w] = id + '/' + q + '/' + sub; }
       }
     }
     worst[w] = minScale;
     ok(allOk, '3. at ' + w + 'x' + h + ' every view fits the screen: no scroll bar, nothing outside it, the page behind does not scroll' + (allOk ? '' : ' (not: ' + where + ')') + '; smallest scale ' + minScale.toFixed(2));
   }
-  ok(worst[1280] >= 0.55, '3. even at 1280x720 the smallest view is drawn at least 55% of its design size (' + worst[1280].toFixed(2) + ')');
+  ok(worst[1280] >= 0.55, '3. even at 1280x720 the smallest view is drawn at least 55% of its design size (' + worst[1280].toFixed(3) + ' at ' + worstAt[1280] + ')');
   await p.setViewportSize({ width: 1600, height: 900 }); await p.waitForTimeout(120);
 
   /* ---- 4. a quote: like the PDF ---- */
@@ -176,7 +176,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
 
   /* ---- 5. highlighting by clicking: six pills, the column headings, a line, the switch; nothing dimmed ---- */
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('fna'); }); await p.waitForTimeout(40);
-  ok((await texts('.pbtn')).join('|') === 'Life cover|Severe illness|Lump sum disability|Income protector|ACI|ABI', '5. the pills: Life cover, Severe illness, Lump sum disability, Income protector, ACI, ABI');
+  ok((await texts('.pbtn')).join('|') === 'Life cover|Severe illness|Lump sum disability|Income protector|ACI|ABI|Premium', '5. the pills: Life cover, Severe illness, Lump sum disability, Income protector, ACI, ABI, Premium (Studio 3.3, item 6)');
   ok(await p.evaluate(() => !!document.querySelector('.pswitch') && /Key points: on/.test(document.querySelector('.pswitch').textContent) && document.querySelector('.pswitch').getAttribute('aria-checked') === 'true'), '5. and the Key points: on switch');
   ok(await p.evaluate(() => !/Highlight/i.test(document.querySelector('#pSlide').innerText + [...document.querySelectorAll('.pbtn')].map(b => b.title).join())), '5. the word Highlight is nowhere');
   for (const [pid, n] of [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector'], ['aci', 'ACI'], ['abi', 'ABI']]) {
@@ -268,7 +268,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
       const nq = await p.evaluate(i => OV.calc.quotes(OV.app.state, i).length, id);
       for (let q = 0; q < nq; q++) for (const sub of ['quote', 'cmp', 'cmpr']) { await p.evaluate(a => { OV.present.go(a[0], a[1]); OV.present.applyMoves([{ sub: a[2] }]); }, [id, q, sub]); await grab(); }
     }
-    if (id === 'shortfall') { for (const sub of ['fna', 'sf']) { await p.evaluate(x => { OV.present.go('map'); OV.present.go('needs'); document.querySelector('.psub[data-act=nsub][data-s=' + x + ']').click(); }, sub); await grab(); } }
+    if (id === 'shortfall') { for (const sub of ['fna', 'sf', 'cmp']) { await p.evaluate(x => { OV.present.go('map'); OV.present.go('needs'); const b = document.querySelector('.psub[data-act=nsub][data-s=' + x + ']'); if (b) b.click(); }, sub); await grab(); }          /* Studio 3.3 (item 4): the FNA's pay-out is a sub-tab of Needs & shortfall */ }
     if (id === 'policies') { const n = await p.evaluate(() => OV.calc.policies(OV.app.state).length); for (let i = 0; i < n; i++) { await p.evaluate(k => OV.present.go('policies', undefined, k), i); await grab(); } }
     tokens[id] = set;
   }

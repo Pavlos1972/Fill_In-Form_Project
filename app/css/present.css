@@ -59,7 +59,7 @@
 .pres .phint { color: var(--muted); font-size: 14px; }
 
 /* the pills that highlight a column (a light orange fill with orange side lines) and the Key points on / off switch */
-.pres .pbtn { display: inline-flex; align-items: center; gap: 5px; background: #fff; color: var(--wr-deep); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 9px; font-size: 13px; font-weight: 600; transition: background .2s, border-color .2s, box-shadow .2s, color .2s; }
+.pres .pbtn { display: inline-flex; align-items: center; gap: 4px; background: #fff; color: var(--wr-deep); border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px 4px 7px; font-size: 12px; font-weight: 600; transition: background .2s, border-color .2s, box-shadow .2s, color .2s; }
 .pres .pbtn svg { width: 15px; height: 15px; flex: none; }
 .pres .pbtn:hover { border-color: var(--wr); background: var(--wr-pale); }
 .pres .pbtn.on { background: var(--or-soft); border-color: var(--or); color: var(--or-deep); box-shadow: 0 0 0 4px rgba(242, 140, 40, .18), 0 0 12px var(--or-glow); }
@@ -286,3 +286,5 @@
 .pres tr.balnote td { background: #fff; text-align: left; }
 .pres tr.balnote small.rednote { color: #b3261e; font-weight: 600; }
 .pres .na.noinfo { color: #9a6200; font-size: 0.82em; white-space: normal; }
+.pres .ptbl.pgrid td small.term { display: block; color: #5b6b78; font-weight: 400; }
+.pres ul.cmplines { margin: 6px 0 0; padding-left: 18px; font-size: 14px; color: #33424d; }

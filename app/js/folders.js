@@ -613,7 +613,10 @@
           var toQ = function () { if (strict && !isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) }); };
           if (NOT_SCHEDULE.test(low)) { toQ(); continue; }
           var other = g.p.insurer ? insurerIn(String(e[0]).replace(/\([^)]*\)/g, ' '), false) : null;                      // a file whose name names ANOTHER insurer than its folder is not this policy's document (an old Liberty schedule kept in a BrightRock folder)
-          if (other && other.c !== g.p.insurer) { g.foreign.push(e[0]); continue; }
+          if (other && other.c !== g.p.insurer) {
+            if (/group|provident|pension|preservation|membership|benefit\s*statement|certificate/i.test(e[0])) { g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) }); continue; }          // Studio 3.3 (item 3): a group statement filed in another insurer's policy folder (Policy Schedules/2024) is the client's group benefits, listed
+            g.foreign.push(e[0]); continue;
+          }
           if ((strict || depth === 0) && !SCHEDULE_NAME.test(low) && !isManual(e[0])) { toQ(); continue; }      // a loose file of the policy folder, or one in Servicing: a schedule candidate only when its name says what it is (the owner's manual is kept, as the last resort); in Servicing the rest is listed (g.quotes)
           g.files.push({ name: e[0], rel: rel, handle: e[1], role: isManual(e[0]) ? 'manual' : 'schedule', key: dateKey(e[0], rel) });
         } else if (e[1].kind === 'directory' && depth < 3) {

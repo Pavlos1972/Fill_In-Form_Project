@@ -107,7 +107,7 @@
     reduced: { some: 'A more affordable way to close that gap.', accepted: 'You accepted this more affordable cover. The insurer is now assessing your application.', standard: 'You accepted this more affordable cover and the insurer approved it at standard rates.',
       terms: 'You accepted this more affordable cover. The insurer has come back with its terms, and we’ll go through them with you.', counter: 'The insurer has sent a counter offer for this more affordable cover, and we’ll go through it with you.', counteraccepted: 'You accepted the insurer’s counter offer for this more affordable cover.',
       counterrefused: 'You decided not to take up the insurer’s counter offer for this more affordable cover.', declined: 'The insurer was not able to offer this more affordable cover.', notaccepted: 'You decided not to take out this more affordable cover.' },
-    group: { none: 'You have no group benefits in place. Your employer doesn’t cover you for anything.', some: 'Your employer covers you for {cover}.', someNoAmounts: 'You have group benefits through your employer.', fundOnly: 'Your employer provides a retirement fund, but no group risk cover.' },
+    group: { none: 'You have no group benefits in place. Your employer doesn’t cover you for anything.', some: 'Your employer covers you for {cover}.', someNoAmounts: 'You have group benefits through your employer.', noFigures: 'No group benefit figures are on file.', fundOnly: 'Your employer provides a retirement fund, but no group risk cover.' },
     groupCover: { life: 'life cover', sev: 'severe illness cover', lsd: 'disability cover', ip: 'income protection' },
     retirement: { has: 'You already have a retirement annuity.', cannotAfford: 'You can’t afford an RA right now.', asked: 'We’ll show you what a retirement annuity could do for you.', none: 'You don’t have a retirement annuity.' },
     investments: { none: 'You don’t have any investments right now.', one: 'You have one investment with {providers} right now.', many: 'You have {count} investments with {providers} right now.', oneNoName: 'You have one investment right now.', manyNoName: 'You have {count} investments right now.' },
@@ -175,7 +175,7 @@
       var gi = calc.groupItems(state), risk = gi.filter(function (g) { return g.kind === 'risk'; });
       if (risk.length) {
         var gt = calc.groupTotals(state), cover = ['life', 'sev', 'lsd', 'ip'].filter(function (k) { return calc.isNum(gt[k]) && gt[k] > 0; }).map(function (k) { return W.groupCover[k]; });
-        return cover.length ? fill(W.group.some, { cover: listOf(cover) }) : W.group.someNoAmounts;
+        return cover.length ? fill(W.group.some, { cover: listOf(cover) }) : (risk.some(calc.groupHasFigures) ? W.group.someNoAmounts : W.group.noFigures);          // Studio 3.3 (item 3)
       }
       if (gi.length) return W.group.fundOnly;
       return a.hasGroup === 'No' ? W.group.none : none;

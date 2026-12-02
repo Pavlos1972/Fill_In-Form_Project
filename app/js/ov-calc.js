@@ -552,11 +552,24 @@
     return { has: true, quote: f, last: fs.last, fna: fna, group: g, pi: pi, rf: rf, cover: { life: r2(g.life + pi.gross + rf.value), sev: g.sev, lsd: g.lsd, ip: g.ip },
       short: { life: floor(fna.life - (g.life + pi.gross + rf.value)), sev: floor(fna.sev - g.sev), lsd: floor(fna.lsd - g.lsd), ip: floor(fna.ip - g.ip) } };
   }
-  /* The totals a table shows (spec 4.4): the document's PRINTED totals where it printed them, otherwise the lines added up (a monthly instalment is in its own pillar only). The check compares the two. */
-  function shownTotals(x) {
-    var t = totals(x), pt = x && x.printedTotals;
-    if (pt && typeof pt === 'object') P.forEach(function (p) { var c = pt[p.id]; if (!c || typeof c !== 'object') return; p.keys.forEach(function (k) { if (isNum(c[k])) t[p.id][k] = c[k]; }); });
-    return t;
+  /* The totals a table shows: Studio 3.3 (item 1, Paul 02/12/2026): ALWAYS the lines of each column added up (income portions and instalments included, a figure filled from an old document too); a document's printed total
+     never replaces the sum: it only feeds the amber check "the schedule prints X; the lines add up to Y" (ov-check.js). */
+  function shownTotals(x) { return totals(x); }
+  /* Studio 3.3 (item 4): the change moment pay-out block exactly as the guide's own summary block: its rows in its order with its wording, Today, Projected value at your change moment date, each row's Pay-out date as the
+     guide prints it (a row that prints none shows none: never invented, never carried from another row), and the guide's own lines (values as at, activation date, yearly growth rate). The Studio, PDF and Presentation all draw this. */
+  var CMP_LBL = { total: 'Total for all your needs', retirement: 'Your retirement needs', childcare: 'Your childcare needs' };
+  function cmpBlock(m) {
+    if (!m) return null;
+    var rows = (m.rows || []).map(function (r) {
+      var lab = r.label ? String(r.label) : r.key === 'child' ? ((r.name || '') + ' ' + (r.sname || '')).trim() : (CMP_LBL[r.key] || r.key);
+      var pay = r.payoutText ? String(r.payoutText) : (r.payoutDate || '');
+      return { key: r.key, label: lab, today: r.today, projected: r.projected, payout: pay };
+    });
+    var lines = [];
+    if (m.asAt) lines.push('Pay-out values and projections as at ' + m.asAt);
+    if (m.activationText || m.activationDate) lines.push('Date the pay-out will be activated: ' + (m.activationText || m.activationDate));
+    if (m.growth) lines.push('Yearly growth rate: ' + m.growth);
+    return { rows: rows, lines: lines };
   }
   /* ---------- Studio 3.2 (item 10, Paul 02/12/2026 09:42): the BrightRock income balance rule ----------
      On the INITIAL BrightRock FNA quote (kind fna or svfna, never a counter offer) and on a current BrightRock policy schedule, the Total income protected under life cover, lump sum disability and income protector must be
@@ -758,6 +771,19 @@
     return { policy: pol, bright: true, sentences: out };
   }
   /* Round 2.8 (the approved boards, relayed by the Fix Skills chat): a group risk item's member funeral cover, shown as a line of its own under the item: amount, the age it ends, its source and a year chip when older. null when there is none. */
+  /* Studio 3.3 (item 3): what a group certificate or fund statement says beyond the four pillars: the annual benefit salary, the death benefit as a multiple of salary, the funeral cover of spouse and children, the income benefit's
+     initial period, and a fund that states its group life ONLY as a multiple (shown as a multiple of salary, to check: the rand amount is never worked out). */
+  function groupDetail(g) {
+    if (!g) return [];
+    var out = [], ends = function (e) { return e == null || e === '' || e === 'Not found' ? '' : (/^\d+$/.test(String(e)) ? ' to age ' + e : ' ' + e); };
+    if (isNum(g.salary)) out.push({ text: 'Annual benefit salary: ' + fmtR(g.salary) });
+    if (g.life && isNum(g.life.multiple)) out.push({ text: 'Death benefit: ' + g.life.multiple + ' x salary' + (isNum(g.life.amount) ? ' = ' + fmtR(g.life.amount) : '') + ends(g.life.endAge) });
+    if (g.funeral && (g.funeral.spouse != null || g.funeral.children != null)) out.push({ text: 'Funeral cover: member ' + (isNum(g.funeral.amount) ? fmtR(g.funeral.amount) : '-') + (g.funeral.spouse != null ? ', spouse ' + (isNum(g.funeral.spouse) ? fmtR(g.funeral.spouse) : g.funeral.spouse) : '') + (g.funeral.children != null ? ', children ' + (isNum(g.funeral.children) ? fmtR(g.funeral.children) : g.funeral.children) : '') + ends(g.funeral.endAge) });
+    if (g.ip && g.ip.period) out.push({ text: 'Income disability: ' + (isNum(g.ip.amount) ? fmtR(g.ip.amount) + ' p.m.' : '') + ' initial period ' + g.ip.period + ends(g.ip.endAge) });
+    if (isNum(g.lifeMultiple)) out.push({ text: 'Group life: ' + g.lifeMultiple + ' x pensionable salary' + (isNum(g.salary) ? ' (salary ' + fmtR(g.salary) + ')' : '') + ' - to check', check: true });
+    return out;
+  }
+  function groupHasFigures(g) { return !!g && (['life', 'sev', 'lsd', 'ip', 'funeral'].some(function (k) { return g[k] && isNum(g[k].amount) && g[k].amount > 0; }) || (g.life && isNum(g.life.multiple)) || isNum(g.lifeMultiple)); }
   function funeralLine(state, g) {
     var c = g && g.kind === 'risk' && g.funeral; if (!c || !(isNum(c.amount) || c.amount === 'Not found')) return null;
     var d = c.from === 'astute' ? c.date : (g.statementDate || (g.src && g.src.kind === 'astute' ? g.src.date : '')), src = c.from === 'astute' || (!g.statementDate && g.src && g.src.kind === 'astute') ? 'Astute ' + (d || '') : (g.statementDate ? 'statement ' + g.statementDate : '');
@@ -902,7 +928,7 @@
     if (s.kind === 'schedule') return s.docDate ? 'Schedule ' + s.docDate : 'Schedule date not printed';
     return '';
   }
-  return { NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

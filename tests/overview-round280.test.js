@@ -62,6 +62,6 @@ test('a group risk item\'s member funeral cover is a line of its own: amount, th
 });
 
 test('the page is 2.8 (the decimal after 2.7), the layout stays 0.1', () => {
-  assert.ok(/^(2\.[89]|3\.[012])$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201g|20261201i|20261201j|20261201k|20261202a)').test(html), f));
+  assert.ok(/^(2\.[89]|3\.[0123])$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201g|20261201i|20261201j|20261201k|20261202a|20261202b)').test(html), f));
 });

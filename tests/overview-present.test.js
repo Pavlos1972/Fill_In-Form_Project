@@ -162,7 +162,7 @@ test('the design: white, the Wealth Revolution blue and orange, rounded 16px cor
 test('the quote table is the PDF\'s: totals always, the premium bar says "Monthly premium · rates" with the total on the right, full terms, the ACI in the quote\'s words, accelerated or standalone', () => {
   const js = app('js/ov-present.js');
   assert.ok(/data-keys="total-lump"/.test(js) && /data-keys="total-ip"/.test(js) && /Total lump sum/.test(js) && /Total income protected/.test(js), 'the two totals rows are always drawn under a quote');
-  assert.ok(/Monthly premium' \+ \(c\.rates \? ' \\u00b7 ' \+ esc\(c\.rates\) : ''\)/.test(js) && /<td colspan="4">' \+ AP?\(c\.premium\)/.test(js), 'the blue premium bar: the label and the rates on the left, the total on the right');
+  assert.ok(/Monthly premium' \+ \(c\.rates \? ' \\u00b7 ' \+ esc\(c\.rates\) : ''\)/.test(js) && /<td colspan="4"( data-pil="prem")?>' \+ AP?\(c\.premium\)/.test(js), 'the blue premium bar: the label and the rates on the left, the total on the right');
   assert.ok(/td\(esc\(calc\.termText\(l, aci, state\(\)\)\), 'l term'\)/.test(js), 'the whole term is printed (it wraps), in the standard words (Studio 3.0 spec 4.2)');
   assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)/.test(js) && /lineRow\(l, c\)/.test(js));
   const q = { aci: 10 }; assert.strictEqual(calc.fmtAci(q), '10% fixed'); q.aciText = '7.5% + age adjuster'; assert.strictEqual(calc.fmtAci(q), '7.5% + age adjuster'); assert.strictEqual(calc.fmtAci({ aci: null }), '');
@@ -282,7 +282,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012])$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123])$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {
