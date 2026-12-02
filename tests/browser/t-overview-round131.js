@@ -105,7 +105,7 @@ srv.listen(0, async () => {
 
   /* ---- Terms checked ---- */
   await p.click(CARD + ' [data-confirmterms]'); await p.waitForTimeout(400);
-  const t1 = await p.evaluate(sel => ({ amber: !!document.querySelector(sel + ' .uwreason.tocheck'), btn: !!document.querySelector(sel + ' [data-confirmterms]'), line: !!document.querySelector(sel + ' p.amberline:not(.premwarn)') }), CARD);
+  const t1 = await p.evaluate(sel => ({ amber: !!document.querySelector(sel + ' .uwreason.tocheck'), btn: !!document.querySelector(sel + ' [data-confirmterms]'), line: !!document.querySelector(sel + ' p.amberline:not(.premwarn):not(.cmpmiss):not(.cmpunread)') }), CARD);
   ok(!t1.amber && !t1.btn && !t1.line, '3. Terms checked confirms the terms AND the reason: no amber, no button');
   const st2 = (await p.evaluate(() => OV.app.state)).blocks.fna.quotes[1].terms.reason; ok(st2.st === 'confirmed' && st2.by === 'person', '3. the reason is now checked by a person');
   await p.fill(CARD + ' textarea[data-uw-text]', reply('400500600 400500777', 'a third note.')); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(800);

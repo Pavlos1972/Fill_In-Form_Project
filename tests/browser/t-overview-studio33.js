@@ -11,13 +11,14 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[34]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.3 or later (3.4)');
+  ok(/Version 3\.[345]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.3 or later (3.5)');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     /* the failing case of the relay: a household income portion and a debt instalment filled from an old overview, with the schedule's printed total of the household alone */
     const po = s.blocks.policies.items.filter(i => i.policyNo === '700000001')[0], hh = po.lines.filter(l => l.type === 'household')[0], d = po.lines.filter(l => l.type === 'debt')[0];
     hh.lsd.monthly = 53550; d.life.monthly = null; d.lsd.monthly = null; po.printedTotals = { lsd: { monthly: 53550 } };
-    OV.check.settleAll(s); OV.docs.applyOldFigures(s, { date: '01/06/2025', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 15100 }] }, 'Client Overview 2025.xlsx', '01/06/2025');
+    s.factFind.facts.debts = [];          /* Studio 3.5 (Paul 14:57): the current Fact Find is source (1); this case is the newest overview's figure, so the Fact Find gives none here */
+    OV.check.settleAll(s); OV.docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 15100 }] }] }, 'Client Overview 2025.xlsx', '01/06/2025');          /* Studio 3.5: the newest overview's policy block */
     OV.app.setState(s);
   }, [DM.build.toString(), JSON.stringify({ FF: DM.FF, POLICY_LINES: DM.POLICY_LINES, CHANGE_LINES: DM.CHANGE_LINES, CHANGE_PRINTED: DM.CHANGE_PRINTED, FNA_LINES: DM.FNA_LINES })]);
   await p.waitForTimeout(400);
@@ -42,7 +43,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
       }
       return res;
     }, [open, COLS]);
-    ok(r.seen >= (open ? 3 : 1) && !r.bad.length, '1. ' + (open ? 'cards open' : 'cards closed') + ': every Total row adds up its column (' + r.seen + ' tables) ' + r.bad.slice(0, 4).join(' | '));
+    ok(r.seen >= (open ? 3 : 0) && !r.bad.length,          /* Studio 3.5: every card, the Needs FNA too, starts closed: a closed page may show no lines table */ '1. ' + (open ? 'cards open' : 'cards closed') + ': every Total row adds up its column (' + r.seen + ' tables) ' + r.bad.slice(0, 4).join(' | '));
   }
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(250);
   ok(/R68,650/.test(await p.evaluate(() => document.querySelector('#main tbody[data-comp^="ptot|"] tr.tot.inc').textContent)), '1. the failing case: 53,550 + 15,100 shows R68,650 under lump sum disability');
@@ -132,18 +133,18 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
       { key: 'retirement', label: 'Your retirement needs', today: 900000, projected: 1500000, payoutDate: 'From 1 June 2041' },
       { key: 'child', label: 'Your childcare needs for Mia', name: 'Mia', sname: 'Marsh', today: 300000, projected: 400000, payoutDate: '30 November 2034' }] }, 'BR CMPO - 110000001.pdf');
     OV.app.setState(s); return null; });
-  const cmText = await p.evaluate(async () => { for (const g of [...document.querySelectorAll('#nav [data-block]')].map(e => e.dataset.block)) { OV.app.go(g); OV.app.openAll(); await new Promise(r => setTimeout(r, 80)); const t = document.querySelector('#main').innerText; if (/Yearly growth rate: 5%/.test(t)) return t; } return ''; });
+  const cmText = await p.evaluate(async () => { for (const g of [...document.querySelectorAll('#nav [data-block]')].map(e => e.dataset.block)) { OV.app.go(g); OV.app.openAll(); await new Promise(r => setTimeout(r, 80)); const t = document.querySelector('#main').innerText; if (/Your current pay-out amount will grow by 5% at each policy anniversary/.test(t)) return t; } return ''; });
   const cmv = await p.evaluate(() => [...document.querySelectorAll('#main table.payout input')].map(i => i.value).join('|'));
-  ok(/Total for all your needs[\s\S]*Your retirement needs[\s\S]*Your childcare needs for Mia/.test(cmText) && /From 1 June 2041/.test(cmv) && /30 November 2034/.test(cmv) && /Pay-out values and projections as at 10 December 2025/.test(cmText) && /Date the pay-out will be activated: 1 May 2027/.test(cmText) && /Yearly growth rate: 5%/.test(cmText), '4. the Studio shows the guide\'s rows in its order with its wording and the guide\'s own lines');
-  await p.evaluate(() => { const e = [...document.querySelectorAll('#main *')].filter(x => /Yearly growth rate: 5%/.test(x.textContent) && !x.children.length)[0]; if (e) e.scrollIntoView({ block: 'center' }); }); await p.screenshot({ path: out + '/s33-cmp.png' });
+  ok(/Total for all your needs[\s\S]*Your retirement needs[\s\S]*Your childcare needs for Mia/.test(cmText) && /From 1 June 2041/.test(cmv) && /30 November 2034/.test(cmv) && /Pay-out values and projections as at 10 December 2025/.test(cmText) && /Date your change moment pay-out will be activated 1 May 2027/.test(cmText) && /Your current pay-out amount will grow by 5% at each policy anniversary/.test(cmText), '4. the Studio shows the guide\'s rows in its order with its wording and the guide\'s own lines');
+  await p.evaluate(() => { const e = [...document.querySelectorAll('#main *')].filter(x => /Your current pay-out amount will grow by 5% at each policy anniversary/.test(x.textContent) && !x.children.length)[0]; if (e) e.scrollIntoView({ block: 'center' }); }); await p.screenshot({ path: out + '/s33-cmp.png' });
   await p.evaluate(() => { OV.present.open(); }); await p.waitForTimeout(400);
   const pc = await p.evaluate(async () => { OV.present.go('needs'); await new Promise(r => setTimeout(r, 200)); const sub = [...document.querySelectorAll('#pres button')].filter(x => /pay-out/i.test(x.textContent))[0]; if (sub) sub.click(); await new Promise(r => setTimeout(r, 200)); return document.querySelector('#pres').innerText; });
-  ok(/Total for all your needs/.test(pc) && /From 1 June 2041/.test(pc) && /30 November 2034/.test(pc) && /Yearly growth rate: 5%/.test(pc), '4. the Presentation shows the same block, each row\'s pay-out date as printed');
+  ok(/Total for all your needs/.test(pc) && /From 1 June 2041/.test(pc) && /30 November 2034/.test(pc) && /Your current pay-out amount will grow by 5% at each policy anniversary/.test(pc), '4. the Presentation shows the same block, each row\'s pay-out date as printed');
   await p.evaluate(() => OV.present.close && OV.present.close());
 
   const cb = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(path.join(out, 's33-cmp.pdf'), Buffer.from(cb));
   const ct = cp.execFileSync('pdftotext', ['-layout', path.join(out, 's33-cmp.pdf'), '-']).toString();
-  ok(/Total for all your needs[\s\S]*Your retirement needs[\s\S]*Your childcare needs for Mia/.test(ct) && /From 1 June 2041/.test(ct) && /Yearly growth rate: 5%/.test(ct) && /Date the pay-out will be activated: 1 May 2027/.test(ct), '4. the PDF prints the same block with the guide\'s own lines');
+  ok(/Total for all your needs[\s\S]*Your retirement needs[\s\S]*Your childcare needs for Mia/.test(ct) && /From 1 June 2041/.test(ct) && /Your current pay-out amount will grow by 5% at each policy anniversary/.test(ct) && /Date your change moment pay-out will be activated 1 May 2027/.test(ct), '4. the PDF prints the same block with the guide\'s own lines');
   ok(!errs.length, 'no page errors (' + errs.join(' | ') + ')');
   await b.close(); console.log(bad ? 'FAILED ' + bad : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

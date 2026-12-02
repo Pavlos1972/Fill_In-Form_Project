@@ -92,9 +92,8 @@ test('fault 4: every card opens only through its See more: a click on a check sc
   assert.ok(/seeBtn\('nf:' \+ q\.id\)/.test(ui) && /isOpen\('nf:' \+ q\.id\)/.test(ui), 'the FNA on Needs & shortfall starts closed');
 });
 
-test('also checked: the household waiting period beside an income protector is never N/A (Not on document, filled from the newest overview); a household income protector of R0 is an N/A cell, never an empty box', () => {
+test('also checked: a policy\'s household waiting period left out beside an income protector is filled from the newest overview\'s policy block; a household income protector of R0 is an N/A cell, never an empty box', () => {
   const s = marsh(), p = policy(s), h = ofType(p, 'household'); h.waiting = 'N/A';
-  assert.strictEqual(calc.waitVal(h), calc.NOT_ON_DOC);
   docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', householdWaiting: '1 month' }] }, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
   assert.strictEqual(h.waiting, '1 month');
   h.ip.monthly = 0; const row = calc.stdTable(p, s).rows.filter(r => r.type === 'household')[0];

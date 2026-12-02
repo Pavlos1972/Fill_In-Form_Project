@@ -60,7 +60,6 @@
   function waitVal(l) {
     if (!l) return '';
     var w = l.waiting;
-    if (l.type === 'household' && l.ip && typeof l.ip === 'object' && isNum(l.ip.monthly) && l.ip.monthly > 0 && (w == null || w === 'N/A' || String(w).trim() === '' || w === 'Not found')) return NOT_ON_DOC;          /* Studio 3.5: a household income protector always has a waiting period: missing, it is Not on document (to check), never N/A */
     if (w === 'N/A') return 'N/A';
     if (notPart(l.type, 'waiting')) return 'N/A';
     var t = w == null ? '' : String(w).trim(); if (t === 'Not found') return NOT_ON_DOC;

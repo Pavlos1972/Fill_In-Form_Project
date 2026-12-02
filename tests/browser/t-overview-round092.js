@@ -86,7 +86,7 @@ srv.listen(0, async () => {
   await waitDone(); await p.waitForTimeout(400);
   const q = (await st()).blocks.fna.quotes[0], by = t => q.lines.filter(l => l.type === t)[0];
   ok(by('household').lsd.lump === 0 && by('household').lsd.monthly === 0, '1. a household need with a lump sum of 0 has an income portion of 0 (not an empty box; Studio 3.0: on lump sum disability, spec 4.1): ' + JSON.stringify(by('household').lsd));
-  ok(by('debt').life.lump === 900000 && by('debt').life.monthly === 9000 && by('debt').via['life.monthly'] === 'from the Fact Find', '1. (0.93) the debt line, whose instalment the quote does not print, is filled from the Fact Find and says so: ' + JSON.stringify(by('debt').life));
+  ok(by('debt').life.lump === 900000 && by('debt').life.monthly === 9000 && by('debt').oldsrc['life.monthly'].kind === 'factfind-json', '1. (0.93; 3.5: the source is kept for the Checks panel, never written on the table) the debt line, whose instalment the quote does not print, is filled from the current Fact Find: ' + JSON.stringify(by('debt').life));
   ok(by('death').life.lump === 300000 && by('death').life.monthly === 'Not found', '1. the death-related line has no income portion on the quote: Not found');
   ok(by('dread').life === 'N/A' && by('dread').sev.lump === 500000, '1. the additional expense line has no life cover (N/A, whatever the reading said) and keeps its severe illness amount');
   ok(by('household').st === 'confirmed' && by('child').st === 'confirmed' && by('child').match === 'factfind' && by('dread').st === 'confirmed', '1. the lines with every figure are confirmed (household, child, additional expense)');

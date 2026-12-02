@@ -51,7 +51,7 @@ const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replac
   const text = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-layout', file, '-']).toString();
   {          // Studio 3.0 (spec 15): the PDF follows the menu: both quotes are on the New policy quotes page, the FNA first, then the comparative quote
     /* the FNA of this fixture is dated 2026 under a 2027 overview: it is the LAST FNA, printed on Needs & shortfall (its table ends where the shortfall begins); the comparative quote is on New policy quotes */
-    for (const [id, page, end] of [['fna', 'needs', /Your change moment pay-out|Shortfall\s*\n/], ['comparative', 'newq', /Your change moment pay-out|Compared with what you have now|What changes/]]) {
+    for (const [id, page, end] of [['fna', 'needs', /(?:Value of y|Y)our change moment pay-out|Shortfall\s*\n/], ['comparative', 'newq', /(?:Value of y|Y)our change moment pay-out|Compared with what you have now|What changes/]]) {
       const t = text(ids.indexOf(page) + 1), a = t.search(/Need\s+Term/), rest = a >= 0 ? t.slice(a) : '', z = rest.search(end);
       G.pdf[id] = a >= 0 && z > 0 ? rest.slice(0, z).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n') : '';
     }

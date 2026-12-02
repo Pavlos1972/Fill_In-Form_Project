@@ -807,7 +807,7 @@
     owners.forEach(function (ow) {
       var b = blockFor(blocks, ow); if (!b) return;
       calc.activeLines(ow.o).forEach(function (l) {
-        if (l.type === 'household' && s(b.householdWaiting) && calc.waitVal(l) === calc.NOT_ON_DOC && !(l.oldsrc && l.oldsrc.waiting)) { l.waiting = s(b.householdWaiting); l.oldsrc = l.oldsrc || {}; l.oldsrc.waiting = { file: String(file), date: d }; if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); return; }          // Studio 3.5: the household waiting period the schedule left out
+        if (l.type === 'household' && !ow.o.kind && s(b.householdWaiting) && l.ip && typeof l.ip === 'object' && calc.isNum(l.ip.monthly) && l.ip.monthly > 0 && (l.waiting == null || l.waiting === 'N/A' || String(l.waiting).trim() === '' || l.waiting === 'Not found') && !(l.oldsrc && l.oldsrc.waiting)) { l.waiting = s(b.householdWaiting); l.oldsrc = l.oldsrc || {}; l.oldsrc.waiting = { file: String(file), date: d }; if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); return; }          // Studio 3.5: the household waiting period the schedule left out
         var keys = OLD_KEYS[l.type]; if (!keys) return;
         var v = null;
         if (l.type === 'debt') { var dd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && calc.sameDebtName(s(x.name), l.debt); })[0]; if (dd) v = n(dd.instalment); }

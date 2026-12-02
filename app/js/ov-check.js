@@ -101,7 +101,7 @@
         }
         if (isNum(q.disabilityAge) && isNum(h.disabilityAge) && q.disabilityAge !== h.disabilityAge) add('age', block, where, 'The quote covers disability to age ' + q.disabilityAge + '; the Fact Find says ' + h.disabilityAge + '.');
         if (kind === 'reduced' && !q.counterOf && isNum(q.premium) && isNum(h.premiumBudget) && q.premium > h.premiumBudget + tol) add('budget', block, where, 'The premium of ' + fmtR(q.premium) + ' is above the client\'s budget of ' + fmtR(h.premiumBudget) + '.');
-        if (kind !== 'comparative' && /bright/i.test(q.insurer) && figures && !q.cmp && calc.quoteRole(state, q).role !== 'background') add('gaps', block, where, 'No change moment pay-out guide found for CP ' + (q.number || '(no number yet)') + '.');
+        if (calc.cmpApplies(q) && figures && !q.cmp && calc.quoteRole(state, q).role !== 'background') add('gaps', block, where, (q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read' : calc.cmpMissing(q)) + '.');          /* Studio 3.5: Paul's words; every BrightRock quote with a household need */
         if (q.counterOf) { var nt = calc.termsToCheck(q); if (nt) add('counter.terms', block, where, nt + (nt === 1 ? ' term' : ' terms') + ' read from the counter offer letter or the underwriters\' e-mail ' + (nt === 1 ? 'is' : 'are') + ' to check (the Terms checked button confirms them).'); }          // round 1.2
         if (q.counterOf && q.offer) { var cpm = calc.counterPremium(state, q), po = q.offer, pw = calc.premiumWarning(state, q);
           if (pw) add('counter.premium', block, where, pw);                                                    // round 1.3 (Paul): the revised Cover Proposal must match the letter exactly: any difference, even a cent, names both figures
@@ -341,7 +341,7 @@
         if (l.type !== 'debt' || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst)) return;
         var did = false;
         ['life', 'lsd'].forEach(function (pid) {
-          if (!l[pid] || typeof l[pid] !== 'object') l[pid] = {};
+          if (!l[pid] || typeof l[pid] !== 'object') return;          // a cell that is N/A on this line is never made into a figure
           var m = l[pid].monthly, was = l.oldsrc && l.oldsrc[pid + '.monthly'];
           if (!(m === null || m === undefined || m === '' || m === 'Not found' || m === calc.NO_INFO) && !(was && was.kind !== 'factfind-json')) return;          // the current Fact Find comes before the overview and the old Fact Find
           l[pid].monthly = ffOf[l.id].inst; l.oldsrc = l.oldsrc || {}; l.oldsrc[pid + '.monthly'] = { file: String(file), date: '', kind: 'factfind-json' };

@@ -493,7 +493,7 @@
   }
   function setSub(sub) {
     var b = tabBlock(); if (!b || b.kind !== 'quotes') return false;
-    var q = currentQuote(b); if (!q || (sub === 'cmp' && !q.cmp)) return false;
+    var q = currentQuote(b); if (!q || (sub === 'cmp' && !(q.cmp || q.cmpFile || calc.cmpApplies(q)))) return false;          // Studio 3.5: the tab opens to say the guide is not on file too
     ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true;
   }
   function setPil(p, toggle) {

@@ -97,7 +97,7 @@ test('the Checks panel: one line for each document read, e.g. "BrightRock FNA CP
   assert.ok(lines().some(l => l.state === 'tocheck' && /^BrightRock FNA CP 100000031: \d+ to check/.test(l.text)), 'amber while the rows are to check: ' + JSON.stringify(lines().map(l => l.text)));
   store.acceptAll(s);
   const open = lines().filter(l => l.block === 'fna');
-  assert.ok(open.length === 1 && open[0].state === 'tocheck' && open[0].flagged === 1 && /No change moment pay-out guide found for CP 100000031/.test(open[0].tip), 'every row is checked, but the change moment pay-out guide is missing: ' + JSON.stringify(open.map(l => [l.text, l.tip])));
+  assert.ok(open.length === 1 && open[0].state === 'tocheck' && open[0].flagged === 1 && /Change moment pay-out guide not on file \(CP 100000031\)/.test(open[0].tip), 'every row is checked, but the change moment pay-out guide is missing: ' + JSON.stringify(open.map(l => [l.text, l.tip])));
   q.cmp = { number: '100000031', activationDate: null, reason: null, rows: [{ key: 'total', today: 1, projected: 2 }], st: 'verify', by: 'page', src: { kind: 'cmp', file: 'cmpo.pdf' } };
   const two = lines().filter(l => l.block === 'fna'); assert.strictEqual(two.length, 2, 'one line for the quote, one for its pay-out');
   assert.ok(two.some(l => l.text === 'BrightRock FNA CP 100000031 checked' && l.state === 'checked'), JSON.stringify(two.map(l => l.text)));
