@@ -19,7 +19,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.waitForTimeout(300);
 
   /* fault 2: one count */
-  const n = await p.evaluate(() => ({ prog: +document.querySelector('#sVerify').textContent.trim(), checks: parseInt(document.querySelector('#checks summary').textContent, 10), menu: [...document.querySelectorAll('#nav [data-ecnt]')].reduce((a, e) => a + (e.hidden ? 0 : (+e.textContent || 0)), 0) }));
+  const n = await p.evaluate(() => ({ prog: +document.querySelector('#sVerify').textContent.trim(), checks: parseInt(document.querySelector('#checks summary').textContent, 10), menu: [...document.querySelectorAll('#nav [data-ecnt]')].reduce((a, e) => a + (e.hidden ? 0 : (parseInt(e.textContent, 10) || 0)), 0) }));
   ok(n.prog > 0 && n.prog === n.checks && n.checks === n.menu, '2. Progress, Checks and the menu count the same (' + JSON.stringify(n) + ')');
   ok(await p.evaluate(() => [...document.querySelectorAll('#main .badge.verify')].every(e => /^To check: .+ - .+/.test(e.textContent.trim()))), '2. every amber chip reads "To check: <what> - <where>"');
   ok(await p.evaluate(() => document.querySelectorAll('#main [data-tickfor] , #main .tick').length > 0), '2. a schedule line that agrees is a green tick');

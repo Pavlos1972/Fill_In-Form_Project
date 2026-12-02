@@ -100,7 +100,7 @@
     var r = new FileReader();
     r.onload = function () {
       try {
-        state = store.fromJSON(r.result); var healed = check.settleAll(state); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = CLIENT; progClear(); rememberHandle(handle || null); saveDraft(); redraw();
+        closeAll(); state = store.fromJSON(r.result); var healed = check.settleAll(state); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = CLIENT; progClear(); rememberHandle(handle || null); saveDraft(); redraw();
         var tidy = [state.dups ? state.dups + (state.dups === 1 ? ' extra copy of a quote was' : ' extra copies of a quote were') + ' removed (each quote is kept once)' : '', state.flattened ? state.flattened + (state.flattened === 1 ? ' policy of another insurer was' : ' policies of other insurers were') + ' put into one row with its benefits' : '', healed ? 'older quote lines were brought up to date (checked by the quote, no empty income portions, no life cover on the additional expense line)' : ''].filter(Boolean).join('; ');
         if (tidy) { dirty = true; onDisk = false; saveDraft(); refreshChrome(); }
         toast(state.newer ? 'Opened ' + file.name + ' read-only: it was made by a newer version.' : 'Opened ' + file.name + (tidy ? '. ' + tidy.charAt(0).toUpperCase() + tidy.slice(1) + '; save to keep it.' : ''), state.newer ? 7000 : tidy ? 9000 : 3500);
@@ -204,7 +204,7 @@
   }
   function newOverview() {
     if (dirty && !window.confirm('Start a new overview? Changes you have not saved will be lost.')) return;
-    state = store.blank(); fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = false; onDisk = true; lastSaved = null; cur = CLIENT; progClear(); saveDraft(); redraw();
+    closeAll(); state = store.blank(); fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = false; onDisk = true; lastSaved = null; cur = CLIENT; progClear(); saveDraft(); redraw();
   }
 
   /* The next review: this overview's client, policies, group benefits, investments and other cover carry over (each to be checked); the quotes start empty. Last year's file is not touched, so it must be saved first. */
@@ -213,7 +213,7 @@
     if (dirty) { toast('Save this overview first, so that last year\'s file is kept as it is.', 6000); return; }
     if (!window.confirm('Start the next review from this overview?\n\nThis overview stays as it is. The new one carries over the client, the policies, group benefits, investments and other cover (each marked to be checked against the latest schedule or statement); the quotes (the new FNA replaces last year\'s), the proposals and the documents start empty. Its date is today.')) return;
     var r = store.startReview(state, schema.todayDMY()), c = r.carried;
-    state = r.state; fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = true; onDisk = false; lastSaved = null; cur = CLIENT; saveDraft(); redraw();
+    closeAll(); state = r.state; fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = true; onDisk = false; lastSaved = null; cur = CLIENT; saveDraft(); redraw();
     toast('A new review is started: ' + (c.policies + c.group + c.investments + c.other + c.goals) + ' items carried over from the overview of ' + (state.header.previous.date || 'last year') + ', waiting for the latest documents. Save it to make its own file.', 8000);
   }
 
@@ -238,6 +238,8 @@
   function fresh(path) { return !!recent[path] && Date.now() - recent[path] < NOTICE_MS; }
   function sweepNotices() { document.querySelectorAll('[data-notice]').forEach(function (el) { if (!fresh(el.getAttribute('data-notice'))) el.remove(); }); }
   function markRemoved(path) { recent[path] = Date.now(); setTimeout(sweepNotices, NOTICE_MS + 150); }
+  /* Studio 3.2 (item 1): every See more card and fold starts CLOSED: on load, on a restored or opened file and when the page changes; the adviser opens what he wants */
+  function closeAll() { openSet = {}; keepOpen = {}; }
   function isOpen(key) { return openSet[key] === undefined ? openDefault : !!openSet[key]; }
   /* A fold inside a card (Correct by hand, Add the underwriter's e-mail) keeps the way the adviser left it across a redraw (typing in it redraws the page); `dflt` is what it does until he has touched it. */
   var keepOpen = {}, allOpen = false, uwText = {}, uwMsg = {}, uwPending = null;
@@ -866,7 +868,7 @@
       '<div class="ovw"><table class="ovt bizf"><tbody>' + facts.map(function (f) { return '<tr><th>' + esc(f[0]) + '</th><td>' + v(f[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (b.partners.length) h += '<h3 class="secth">Partners and shareholders</h3><div class="ovw"><table class="ovt bizp"><thead><tr><th>Name</th><th>Shareholding</th></tr></thead><tbody>' + b.partners.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="c">' + v(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     h += '<h3 class="secth">Existing business policies</h3>' + (b.policies.length ? '<div class="ovw"><table class="ovt bizpol"><thead><tr><th>Type</th><th>Insurer</th><th>Cover</th><th>Premium</th><th>Paid by</th><th>Broker on record</th></tr></thead><tbody>' + b.policies.map(function (p) {
-      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + v(p.broker) + '</td></tr>';
+      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + v(/^other broker$/i.test(String(p.broker || '').trim()) ? 'Another broker' : p.broker) + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
     }).join('') + '</tbody></table></div>' : '<p class="empty-list">' + (b.assurance === 'Yes' ? 'The Fact Find says business assurance is in place but lists no policy.' : 'None.') + '</p>');
     if (b.schedules.length) h += '<p class="amber zeronote">Still needed: the schedule of ' + esc(b.schedules.join('; ')) + '.</p>';
     h += '<h3 class="secth">This review\'s business quotes</h3>' + (b.quotes.length ? '<div class="ovw"><table class="ovt bizq"><thead><tr><th>Quote</th><th>Details</th><th>Amount</th><th>Still needed</th></tr></thead><tbody>' + b.quotes.map(function (q) {
@@ -975,7 +977,7 @@
   function entryHTML(p) {
     var d = pageDot(p.id), prim = p.blocks.filter(function (b) { return schema.pageOfBlock(b) === p.id; });
     if (p.id === NEEDS) prim = ['shortfall'];
-    return '<button type="button" class="entry" data-block="' + p.id + '"' + (p.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(pageTitleText(p.id)) + '"><span><i class="dot ' + d.dot + '" data-edot="' + p.id + '"></i><span class="lbl">' + esc(p.title) + '</span><small class="cnt" data-ecnt="' + p.id + '"' + (d.n ? '' : ' hidden') + '>' + d.n + '</small></span><small class="d esub" data-esub="' + p.id + '">' + esc(pageSub(p.id)) + '</small>' +
+    return '<button type="button" class="entry" data-block="' + p.id + '"' + (p.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(pageTitleText(p.id)) + '"><span><i class="dot ' + d.dot + '" data-edot="' + p.id + '"></i><span class="lbl">' + esc(p.title) + '</span><small class="cnt" data-ecnt="' + p.id + '" data-n="' + d.n + '"' + (d.n ? '' : ' hidden') + '>' + d.n + ' to check</small></span><small class="d esub" data-esub="' + p.id + '">' + esc(pageSub(p.id)) + '</small>' +
       prim.map(function (b) { return progHTML(b) + '<i class="dot hid" data-dot="' + b + '" hidden></i>'; }).join('') + '</button>';
   }
   function drawNav() {
@@ -991,7 +993,7 @@
   function paintEntries() {
     menuPages().forEach(function (p) {
       var d = pageDot(p.id), dot = document.querySelector('[data-edot="' + p.id + '"]'), c = document.querySelector('[data-ecnt="' + p.id + '"]'), sub = document.querySelector('[data-esub="' + p.id + '"]'), btn = dot && dot.closest('button');
-      if (dot) dot.className = 'dot ' + d.dot; if (c) { c.hidden = !d.n; c.textContent = d.n; } if (sub) sub.textContent = pageSub(p.id); if (btn) btn.title = pageTitleText(p.id);
+      if (dot) dot.className = 'dot ' + d.dot; if (c) { c.hidden = !d.n; c.textContent = d.n + ' to check'; c.setAttribute('data-n', d.n); } if (sub) sub.textContent = pageSub(p.id); if (btn) btn.title = pageTitleText(p.id);
     });
   }
   /* Back and Next follow the menu order and pass a dashed (not needed) entry by. */
@@ -1306,7 +1308,7 @@
     if (block === 'counterletter') {
       var nums = D.counterRole(name).numbers, ld = Object.assign({}, data || {}); if (!ld.revisedNumber && nums.length) ld.revisedNumber = nums[nums.length - 1];
       var cr = D.applyCounterLetter(state, o.root, ld, name, { signed: o.signedFor ? o.signedFor(name) : null });
-      openSet[cr.quote.id] = true; openSet[o.root.id] = true; res.counter = cr.quote;
+      res.counter = cr.quote;
       res.msg = name + ': ' + (data ? 'read into the counter offer ' + (cr.quote.number ? 'CP ' + cr.quote.number : '') + ': ' + cr.loadings + (cr.loadings === 1 ? ' loading' : ' loadings') + ' and ' + cr.exclusions + (cr.exclusions === 1 ? ' exclusion' : ' exclusions') + ' for you to check (amber)' + (cr.updated ? ' and ' + cr.updated + (cr.updated === 1 ? ' row that was already there was updated' : ' rows that were already there were updated') : '') + '.' : 'recorded, not read (reading needs your Anthropic key): a counter offer was started from the numbers in the file name; type its terms.');
       if (data && !cr.loadings && !cr.exclusions) { res.msg += ' The letter shows no loading or exclusion.'; res.warn = true; }
     } else if (D.QUOTE_OF[block]) {
@@ -1317,7 +1319,7 @@
       if (r.merged === 'kept') { res.msg = name + ': the quote with this number is already there with its figures read, so nothing was changed (no second copy).'; res.dupe = true; }
       else if (r.merged === 'again') { res.msg = name + ': this quote (' + (r.quote.number ? (/bright/i.test(r.quote.insurer) ? 'CP ' : 'Quote ') + r.quote.number : 'no number') + ') was already there: it was read again into the same quote, so there is still only one.'; res.dupe = true; }
       else if (r.duplicate) { res.msg += ' A quote with this number is already there.'; res.warn = true; }
-      res.quote = r.quote; openSet[r.quote.id] = true;
+      res.quote = r.quote;
       if (schema.isServicingKind(r.quote.kind)) {
         if (!r.quote.onPolicy) { res.msg += ' It could not be tied to a current policy by its folder: choose the policy on the quote.'; res.warn = true; }
         if (r.unsure) { res.msg += ' Its premium could not tell a straight increase from a straight reduction: it is under Straight increase: if it is a reduction, choose the Type of servicing on the quote.'; res.warn = true; }
@@ -1329,16 +1331,16 @@
     } else if (block === 'cmp') {
       if (data) {
         var q = D.applyCmp(state, data, name), num = String((data && data.number) || cls.number || '');
-        if (q) { openSet[q.id] = true; res.msg = name + ': the change moment pay-out is filled in under ' + check.qLabel(q) + '.'; }
+        if (q) { res.msg = name + ': the change moment pay-out is filled in under ' + check.qLabel(q) + '.'; }
         else if (unmatchedGuides[num]) res.skip = true;                                                    // listed once: the same guide is not told twice
         else { unmatchedGuides[num] = true; res.msg = name + ': the change moment pay-out guide for CP ' + (num || '?') + ' matches no quote that is loaded.'; res.warn = true; }
       } else res.msg = name + ': recorded. Its table is filled in when reading is on.';
     } else if (block === 'proposed') {
       if (!data) res.msg = name + ': recorded. Use “type in by hand” and type it from the document (or switch reading on in Settings).';
-      else { var pr = D.applyProposed(state, data, name); openSet[pr.item.id] = true; res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
+      else { var pr = D.applyProposed(state, data, name); res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
     } else if (block === 'goals') {
       if (!data) res.msg = name + ': recorded. Type the figures from the report (or switch reading on in Settings).';
-      else { var gl = D.applyGoal(state, data, name); openSet[gl.item.id] = true; res.msg = name + ': the ' + (gl.item.kind === 'rgar' ? 'RGAR' : 'EGAR') + ' is filled in; amber until it is checked.' + (gl.wasRequested ? '' : ' The Fact Find said it was not requested: it is now marked requested.'); if (!gl.wasRequested) res.warn = true; }
+      else { var gl = D.applyGoal(state, data, name); res.msg = name + ': the ' + (gl.item.kind === 'rgar' ? 'RGAR' : 'EGAR') + ' is filled in; amber until it is checked.' + (gl.wasRequested ? '' : ' The Fact Find said it was not requested: it is now marked requested.'); if (!gl.wasRequested) res.warn = true; }
     } else if (block === 'followup') {
       if (!data) res.msg = name + ': recorded, not read (switch reading on in Settings). Its progress belongs in the notes of block 11.';
       else {
@@ -1348,14 +1350,14 @@
     } else if (block === 'bremail') {
       if (!data) res.msg = name + ': a BrightRock email, recorded, not read (reading needs your Anthropic key).';
       else {
-        var be = D.applyBrEmail(state, data, name, { date: cls.date, quote: o.quote }); be.filled.forEach(function (x) { check.autoMatch(state, x); openSet[x.id] = true; }); res.filled = be.filled.length;
+        var be = D.applyBrEmail(state, data, name, { date: cls.date, quote: o.quote }); be.filled.forEach(function (x) { check.autoMatch(state, x); }); res.filled = be.filled.length;
         res.msg = name + ': ' + (be.filled.length ? 'the death-related income portion was filled into ' + be.filled.map(check.qTitle).join(', ') : 'no death-related income portion was filled in (the quotes have it already, or none is named)') + (be.unmatched.length ? '; the email names ' + be.unmatched.join(', ') + ', which is not a quote that is loaded' : '') + '.'; if (!be.filled.length) res.warn = true;
       }
     } else if (!data) {
       res.msg = name + ': recorded. Use the Upload button on the item it is for, and type its details (or switch reading on in Settings).';
     } else if (block === 'other') {
       if (!o.target) { res.msg = name + ': use the Upload button on the legacy protection plan.'; res.warn = true; }
-      else { D.applyOther(state, o.target, data, name); openSet[o.target.id] = true; res.msg = name + ': the legacy protection plan is filled in; amber until it is checked.'; }
+      else { D.applyOther(state, o.target, data, name); res.msg = name + ': the legacy protection plan is filled in; amber until it is checked.'; }
     } else if (block === 'astute') {
       var a = D.applyAstute(state, data, name);
       res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : ''); if (a.unmatched.length) res.warn = true;
@@ -1376,7 +1378,7 @@
       else if (!item) { res.msg = name + ': this document is for ' + (data.insurer || data.provider || 'an item') + ', which is not in the Fact Find. Add it in the Fact Find first (this page follows the Fact Find).'; res.warn = true; }
       else {
         if (block === 'policies') D.applyPolicy(state, item, data, name); else if (block === 'group') D.applyGroup(state, item, data, name); else D.applyInvestment(state, item, data, name);
-        if (block !== 'policies') openSet[item.id] = true;                                                   // a current policy stays closed (See more): the adviser opens it himself
+        /* Studio 3.2: a document read leaves its card closed (item 1) */                                                   // a current policy stays closed (See more): the adviser opens it himself
         res.msg = name + ': the details of ' + (item.insurer || item.provider || 'the item') + ' are filled in; amber until they are checked.';
       }
     }
@@ -1523,7 +1525,7 @@
     return Promise.resolve().then(function () { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'bremail', text: D.emailText(txt), textLabel: 'THE E-MAIL' }); }).then(function (r) {
       if (D.isEmptyRead('bremail', r.data)) { progEnd(nb, 'done', 'Email read: no income portion in it'); say('The email gives no death-related income portion.', true); return; }
       var a = D.applyBrEmail(state, r.data, 'pasted email', { quote: q });
-      a.filled.forEach(function (x) { check.autoMatch(state, x); openSet[x.id] = true; }); check.settleAll(state); D.logDoc(state, 'pasted BrightRock email', 'bremail', 'read');
+      a.filled.forEach(function (x) { check.autoMatch(state, x); }); check.settleAll(state); D.logDoc(state, 'pasted BrightRock email', 'bremail', 'read');
       lastLog.push({ msg: 'The pasted BrightRock email: ' + (a.filled.length ? 'the death-related income portion was filled into ' + a.filled.map(check.qTitle).join(', ') + '.' : 'nothing new' + (a.unmatched.length ? '; it names ' + a.unmatched.join(', ') + ', which is not a quote that is loaded' : '') + '.'), warn: !a.filled.length });
       touch(); redraw(); progEnd(nb, 'done', a.filled.length ? 'Email read: income portion filled' : 'Email read: nothing new');
       say(a.filled.length ? 'Filled into the death-related line' + (a.filled.length > 1 ? ' of ' + a.filled.length + ' quotes' : '') + '.' : (a.unmatched.length ? 'The email names ' + a.unmatched.join(', ') + ', which is not a quote that is loaded here.' : 'Nothing new: the quote has the figure already.'), !a.filled.length);
@@ -2111,7 +2113,7 @@
   }, true);
   $('#main').addEventListener('click', function (e) {
     var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
-    if (t.hasAttribute('data-block')) { cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
+    if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; openSet[gc[1]] = true; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
@@ -2135,8 +2137,8 @@
     }
     if (t.hasAttribute('data-undo')) { var up = t.getAttribute('data-undo'); store.setRemoved(state, up, false); delete recent[up]; touch(); drawMain(); }
   });
-  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
-  $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { closeAll(); cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { closeAll(); cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('toggle', function (e) { if (e.target && e.target.matches && e.target.matches('details')) { if (e.target.matches('.chkall')) checksOpen = e.target.open; else if (e.target.matches('details.allchecks')) checksInner = e.target.open; } }, true);
   $('#btnAgree').addEventListener('click', function () { var n = store.acceptAll(state); touch(); redraw(); toast(n + (n === 1 ? ' row' : ' rows') + ' marked as checked.'); });
   [['sVerifyBox', 'check'], ['sEmptyBox', 'waiting']].forEach(function (p) {
@@ -2187,7 +2189,7 @@
   try { restoredBase = restored ? (localStorage.getItem(DRAFT_KEY + '-file') || '') : ''; } catch (e) { restoredBase = ''; }
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
-  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, openUpdateFF: openUpdateFF, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, openUpdateFF: openUpdateFF, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
@@ -2205,7 +2207,7 @@
     document.body.appendChild(rd);
     rd.addEventListener('cancel', function (e) { e.preventDefault(); });
     rd.querySelector('#restoreYes').addEventListener('click', function () {
-      state = restored; check.settleAll(state); fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; rd.close(); rd.remove(); recallHandle().then(function (h) { if (h && fileBase) fileHandle = h; });
+      closeAll(); state = restored; check.settleAll(state); fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; rd.close(); rd.remove(); recallHandle().then(function (h) { if (h && fileBase) fileHandle = h; });
       redraw(); toast('Restored your unsaved changes for ' + who + '.'); if (HO && !other) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true);
     });
     rd.querySelector('#restoreNew').addEventListener('click', function () { draftHold = false; rd.close(); rd.remove(); rememberHandle(null); saveDraft(); redraw(); if (HO) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true); });

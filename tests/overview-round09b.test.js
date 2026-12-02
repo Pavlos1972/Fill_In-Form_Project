@@ -62,10 +62,10 @@ test('the "What was loaded" pop-up is gone for good; the Checks panel carries wh
 });
 
 /* ---------- 3. a policy starts closed ---------- */
-test('a policy that was just read stays closed (See more); every other item that was read still opens', () => {
+test('a policy that was just read stays closed (See more); since Studio 3.2 (item 1, Paul) every item that was read stays closed too', () => {
   const ui = app('js/ov-ui.js');
-  assert.ok(/if \(block !== 'policies'\) openSet\[item\.id\] = true;/.test(ui), 'only the policy is held back');
-  assert.ok(/openSet\[pr\.item\.id\] = true/.test(ui) && /openSet\[r\.quote\.id\] = true/.test(ui) && /openSet\[gl\.item\.id\] = true/.test(ui), 'proposals, quotes and goal reports still open');
+  assert.ok(!/openSet\[item\.id\] = true;/.test(ui), 'a policy read is not opened');
+  assert.ok(!/openSet\[pr\.item\.id\] = true/.test(ui) && !/openSet\[r\.quote\.id\] = true/.test(ui) && !/openSet\[gl\.item\.id\] = true/.test(ui), 'proposals, quotes and goal reports read stay closed');
   assert.ok(!/policyOpen|openSet\[e\.item\.id\] = true/.test(ui));
 });
 
