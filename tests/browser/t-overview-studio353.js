@@ -1,7 +1,8 @@
 /* Client Overview Studio 3.5.3 (Fix Skills chat, 2 December, after Paul tested 3.5.2 on a real client at 18:21). On the INVENTED client "Marsh, Daniel" (tests/fixtures/daniel-marsh.js) over a REAL folder tree in the browser's private file system.
    (1) Rotation through EVERY viewer path (the Studio's View policy schedule, View quote, View guide, View statement, View Astute report; the Presentation's View button and its statement link; Chrome's own viewer when pdf.js cannot
-   open the file), with a picture-only PDF shaped like the real one (tests/browser/ryan-like-pdf.js: 8 portrait pages, 612 x 792, /Rotate 0, the picture drawn sideways): one Rotate right and pages 1, 4 and 8 (drawn while scrolling)
-   are upright and landscape on the canvas; left, left is upside down; four rights are back; the angle is shown and Reset goes back to 0.
+   open the file), with a picture-only PDF shaped like the real one (tests/browser/ryan-like-pdf.js: 8 portrait pages, 612 x 792, /Rotate 0) that MIXES orientations as Paul's real Cover Summary does: pages 1, 2, 3, 5, 7, 8
+   upright, page 4 sideways in its pixels (a scan: nothing in the file says it is turned), page 6 sideways by its placement: page 6 opens upright by itself; page 4's own Rotate right turns page 4 upright while 1, 6 and 8 stay as
+   they are; the top Rotate right still turns every page; the page's own turn is remembered when the file is opened again; Reset puts every page back as it opened.
    (2) an accepted check leaves the card and the count and stays in the Checks panel as accepted by Paul, also after Save and Open; a schedule's HOUSEHOLD figure is not a printed total; (3) no "Correct the quote's details";
    (4, 5) the broker on record on every item, green for Wealth Revolution and its specialists (Valerie, Cameron), red for another broker, amber when not known, on the Studio, in the Presentation and in the PDF;
    (6) "Compared with what you have now" says N/A for an income protector the policy does not have. Screenshots s353-*. */
@@ -14,7 +15,7 @@ const OVn = { schema: require(APP + '/js/ov-schema.js'), calc: require(APP + '/j
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript', '.json': 'application/json' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
-const PDF = [...require('./ryan-like-pdf.js')(8)];
+const PDF = [...require('./ryan-like-pdf.js')(8, { upright: [1, 2, 3, 5, 7, 8], pixel: [4] })];          // the real document MIXES orientations: 1, 2, 3, 5, 7, 8 upright; 4 sideways in its pixels (a scan); 6 sideways by its placement
 const FILES = {
   '6. Policy Schedules': ['BR Personal Covers - 700000001 - Schedule - 01.05.26.pdf', 'Coronation TFSA - Statement - 22.10.26.pdf', 'Northwind Ltd - Benefit Statement - 15.12.25.pdf'],
   '3. Quotes': ['BR FNA - 110000001 - R10400.00 - 10.12.25 - (D Marsh).pdf', 'BR CMPO - 110000001.pdf'],
@@ -59,12 +60,12 @@ srv.listen(0, async () => {
   /* ---- item 1: rotation through every viewer path ---- */
   const look = () => p.evaluate(async () => {          // pages 1, 4 and 8, each scrolled into view so it is drawn then (not before)
     const wait = ms => new Promise(r => setTimeout(r, ms)), res = {};
-    for (const n of [1, 4, 8]) {
+    for (const n of [1, 4, 6, 8]) {
       const d = document.querySelector('.dvo .dvpage[data-n="' + n + '"]'); if (!d) { res[n] = null; continue; }
       d.scrollIntoView({ block: 'center' }); let cv = null; for (let k = 0; k < 40 && !(cv = d.querySelector('canvas')); k++) await wait(80);
       if (!cv) { res[n] = { none: true }; continue; }
       const g = cv.getContext('2d'), W = cv.width, H = cv.height, dk = (x, y) => { const q = g.getImageData(Math.floor(x), Math.floor(y), 1, 1).data; return q[0] + q[1] + q[2] < 200; };
-      res[n] = { wide: W > H, top: dk(W / 2, H * 0.04), bottom: dk(W / 2, H * 0.96), left: dk(W * 0.03, H * 0.6), right: dk(W * 0.97, H / 2), tl: dk(W * 0.06, H * 0.22), br: dk(W * 0.94, H * 0.78), box: d.style.width + 'x' + d.style.height };
+      res[n] = { rot: +d.getAttribute('data-rot'), auto: +(d.getAttribute('data-auto') || 0), ang: (d.querySelector('.dvpang') || {}).textContent, wide: W > H, top: dk(W / 2, H * 0.04), bottom: dk(W / 2, H * 0.96), left: dk(W * 0.03, H * 0.6), right: dk(W * 0.97, H / 2), tl: dk(W * 0.06, H * 0.22), br: dk(W * 0.94, H * 0.78), box: d.style.width + 'x' + d.style.height };
     }
     return res;
   });
@@ -73,19 +74,29 @@ srv.listen(0, async () => {
   const sideways = r => r && !r.wide && r.left && !r.right;
   const click = async z => { const el = await p.$('.dvo [data-z="' + z + '"]:not([disabled])'); if (!el) { ok(false, 'item 1: the window has its ' + z + ' button'); return; } await el.click(); await p.waitForTimeout(250); };
   const angle = () => p.evaluate(() => { const a = document.querySelector('.dvo .dvang'); return a ? a.textContent : null; });
-  async function rotatePath(name, opener) {
+  const uprightP = r => r && !r.wide && r.top && !r.bottom && r.tl && !r.br;          // a normal upright portrait page
+  const turnedR = r => r && r.wide && r.right && !r.left;                               // an upright portrait page after one turn right
+  const pageBtn = async (n, d) => { const b = await p.$('.dvo .dvpage[data-n="' + n + '"] [data-pr="' + d + '"]'); if (!b) { ok(false, 'item 1: page ' + n + ' has its own rotate button'); return; } await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(300); };
+  const shots = async tag => { await p.evaluate(() => { const c = OV.view.current(); c.zoomBy(-1); c.zoomBy(-1); c.zoomBy(-1); }); await p.waitForTimeout(500); for (const n of [1, 4, 6, 8]) { const d = await p.$('.dvo .dvpage[data-n="' + n + '"]'); if (!d) continue; await d.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await d.screenshot({ path: out + '/s353-' + tag + '-page' + n + '.png' }); } await p.evaluate(() => OV.view.current().zoomFit()); await p.waitForTimeout(400); };
+  async function rotatePath(name, opener, first) {
     await opener(); await p.waitForSelector('.dvo .dvpage canvas', { timeout: 15000 }).catch(() => null); await p.waitForTimeout(300);
     const eng = await p.evaluate(() => document.querySelector('.dvo') && document.querySelector('.dvo').getAttribute('data-engine'));
-    const r0 = await look(); await click('rotr'); const a1 = await angle(); const r1 = await look();
-    if (name === 'Studio View policy schedule') await p.screenshot({ path: out + '/s353-rotate-studio.png', fullPage: false });
-    await click('rotl'); await click('rotl'); const a2 = await angle(); const r2 = await look();          // from upright, left, left: upside down
-    await click('rotr'); await click('rotr'); await click('rotr'); await click('rotr'); const r3 = await look();
-    await click('rot0'); const a4 = await angle(); const r4 = await look();
-    ok(eng === 'pdfjs' && [1, 4, 8].every(n => sideways(r0[n])), 'item 1: ' + name + ': opens sideways in a portrait box (pages 1, 4, 8): ' + JSON.stringify(r0[4]));
-    ok([1, 4, 8].every(n => upright(r1[n])) && /^90/.test(a1), 'item 1: ' + name + ': ONE Rotate right: pages 1, 4 and 8 upright and landscape on the canvas, the angle says ' + a1 + ': ' + JSON.stringify(r1));
-    ok([1, 4, 8].every(n => upside(r2[n])) && /^270/.test(a2), 'item 1: ' + name + ': left, left: upside down (angle ' + a2 + '): ' + JSON.stringify(r2[8]));
-    ok([1, 4, 8].every(n => upside(r3[n])), 'item 1: ' + name + ': four more rights: back where it was (upside down)');
-    ok([1, 4, 8].every(n => sideways(r4[n])) && /^0/.test(a4), 'item 1: ' + name + ': Reset: back to the file as it is, angle ' + a4);
+    const r0 = await look();
+    ok(eng === 'pdfjs' && uprightP(r0[1]) && uprightP(r0[8]) && sideways(r0[4]), 'item 1: ' + name + ': opens as the file is: pages 1 and 8 upright, page 4 (sideways in its pixels, as a scan) sideways in a portrait box: ' + JSON.stringify([r0[1], r0[4]]));
+    ok(upright(r0[6]) && r0[6].auto === 90, 'item 1: ' + name + ': page 6 (its picture placed sideways) opens turned upright by itself: ' + JSON.stringify(r0[6]));
+    await pageBtn(4, 90); const r1 = await look(), a1 = await angle();
+    ok(upright(r1[4]) && r1[4].ang === '90°' && uprightP(r1[1]) && uprightP(r1[8]) && upright(r1[6]) && /^0/.test(a1), 'item 1: ' + name + ': page 4\'s own Rotate right: page 4 upright, pages 1, 6 and 8 unchanged, every page\'s angle still 0: ' + JSON.stringify([r1[4], r1[1].rot, r1[8].rot, a1]));
+    if (first) await shots('perpage');
+    await click('rotr'); const r2 = await look(), a2 = await angle();
+    ok(r2[1].rot === 90 && r2[8].rot === 90 && r2[4].rot === 180 && r2[6].rot === 180 && turnedR(r2[1]) && turnedR(r2[8]) && /^90/.test(a2), 'item 1: ' + name + ': the top Rotate right still turns EVERY page (1 and 8 now sideways, 4 and 6 upside down): ' + JSON.stringify([r2[1].rot, r2[4].rot, r2[6].rot, r2[8].rot, a2]));
+    await click('rotl'); const r3 = await look();
+    ok(uprightP(r3[1]) && upright(r3[4]) && upright(r3[6]) && uprightP(r3[8]), 'item 1: ' + name + ': Rotate left: back to every page upright');
+    if (first) {          // the page's own turn is remembered for the visit, per file
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200); await opener(); await p.waitForSelector('.dvo .dvpage canvas', { timeout: 15000 }).catch(() => null); await p.waitForTimeout(300);
+      const rr = await look(); ok(upright(rr[4]) && uprightP(rr[1]), 'item 1: ' + name + ': closed and opened again: page 4 keeps its own turn (remembered for the visit)');
+    }
+    await click('rot0'); const r4 = await look(), a4 = await angle();
+    ok(sideways(r4[4]) && r4[4].ang === '0°' && upright(r4[6]) && uprightP(r4[1]) && /^0/.test(a4), 'item 1: ' + name + ': Reset: every page back as it opened (page 4 sideways again, page 6 still upright by itself), angle ' + a4);
     await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   }
   const idx = (blk, list, pred) => p.evaluate(([b, l, src]) => OV.app.state.blocks[b][l].findIndex(new Function('x', 'return ' + src)), [blk, list, pred]);
@@ -93,7 +104,7 @@ srv.listen(0, async () => {
   const studioBtn = (pages, pth) => async () => { const sel = '#main .dvbtn[data-vw="' + pth + '"]'; for (const pg of [].concat(pages)) { await p.evaluate(x => OV.app.go(x), pg); await p.waitForTimeout(300); if (await vis(sel)) break; }
     if (await vis(sel)) await p.evaluate(x => [...document.querySelectorAll(x)].filter(e => e.checkVisibility())[0].click(), sel); else { ok(false, 'item 1: the Studio button ' + pth + ' is on the page'); await p.evaluate(x => OV.view.open(x, null, 'studio'), pth); } };
   const iP = await idx('policies', 'items', "x.policyNo === '700000001'"), iC = await idx('investments', 'items', "x.provider === 'Coronation'"), iS = await idx('investments', 'items', "x.provider === 'Satrix'");
-  await rotatePath('Studio View policy schedule', studioBtn('policies', 'blocks.policies.items.' + iP));
+  await rotatePath('Studio View policy schedule', studioBtn('policies', 'blocks.policies.items.' + iP), true);
   await rotatePath('Studio View quote', studioBtn(['now:needs', 'review:new'], 'blocks.fna.quotes.0'));
   await rotatePath('Studio View guide', async () => { await p.evaluate(() => OV.app.go('now:needs')); await p.waitForTimeout(250); const see = await p.$('#main [data-see^="nf:"]'); if (see) { await see.click(); await p.waitForTimeout(300); } await studioBtn(['now:needs'], 'blocks.fna.quotes.0.cmp')(); });
   await rotatePath('Studio View statement', studioBtn(['investments', 'now:retire'], 'blocks.investments.items.' + iC));

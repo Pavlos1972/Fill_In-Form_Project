@@ -38,6 +38,31 @@ test('item 1: rotation works in every way a document is drawn (pdf.js pages, a p
   assert.ok(/Shown in Chrome’s own viewer/.test(v), 'the window says which viewer drew the file');
 });
 
+test('item 1 (the real Cover Summary MIXES orientations): each page has its own Rotate left / right; the top buttons turn every page; a page whose picture or text lies sideways opens upright by itself', async () => {
+  const v = app('js/ov-view.js');
+  assert.ok(/data-pr="-90"/.test(v) && /data-pr="90"/.test(v) && /ctl\.rotatePage = function \(n, d\)/.test(v), 'each page has its own Rotate left / right (3.5.2 and the first 3.5.3 build turned every page only)');
+  assert.ok(/function rotOf\(p\) \{ return \(\(p\.pdfPage\.rotate \|\| 0\) \+ ctl\.rot \+ \(p\.auto \|\| 0\) \+ \(p\.man \|\| 0\)\) % 360; \}/.test(v), 'a page is turned by the file, by every page\'s turn, by itself and by its own turn');
+  assert.ok(/PROT\[rkey\]/.test(v), 'a page\'s own turn is remembered per file for the visit');
+  global.window = global.window || {}; const prevLib = global.window.pdfjsLib;
+  const OPS = { save: 10, restore: 11, transform: 12, paintImageXObject: 85, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75 };
+  global.window.pdfjsLib = { OPS };
+  delete require.cache[require.resolve(APP + '/js/ov-view.js')]; const VIEW = require(APP + '/js/ov-view.js');
+  const page = (ops, text, rotate) => ({ rotate: rotate || 0, view: [0, 0, 612, 792], getOperatorList: async () => ({ fnArray: ops.map(o => o[0]), argsArray: ops.map(o => o[1]) }), getTextContent: async () => ({ items: text || [] }) });
+  const pic = m => [[OPS.save], [OPS.transform, m], [OPS.paintImageXObject, ['img']], [OPS.restore]];
+  assert.strictEqual(await VIEW.autoTurn(page(pic([612, 0, 0, 792, 0, 0]))), 0, 'an upright picture: left as it is');
+  assert.strictEqual(await VIEW.autoTurn(page(pic([0, 792, -612, 0, 612, 0]))), 90, 'a picture whose top runs down the LEFT edge: turned right once');
+  assert.strictEqual(await VIEW.autoTurn(page(pic([0, -792, 612, 0, 0, 792]))), 270, 'its top on the right: turned left once');
+  assert.strictEqual(await VIEW.autoTurn(page(pic([-612, 0, 0, -792, 612, 792]))), 180, 'upside down: turned twice');
+  assert.strictEqual(await VIEW.autoTurn(page([[OPS.paintFormXObjectBegin, [[0, 1, -1, 0, 612, 0], [0, 0, 1, 1]]], ...pic([792, 0, 0, 612, 0, 0]), [OPS.paintFormXObjectEnd]])), 90, 'a picture inside a turned form is seen too');
+  assert.strictEqual(await VIEW.autoTurn(page(pic([0, 100, -80, 0, 300, 300]))), 0, 'a small turned picture (a logo) does not turn the page');
+  assert.strictEqual(await VIEW.autoTurn(page(pic([0, 792, -612, 0, 612, 0]), null, 90)), 0, 'the file already turns the page (/Rotate 90): nothing more');
+  const words = (t, n) => Array.from({ length: n }, () => ({ str: 'Underwriting terms', transform: t }));
+  assert.strictEqual(await VIEW.autoTurn(page([], words([0, 10, -10, 0, 50, 50], 5))), 90, 'text running up the page: turned right once');
+  assert.strictEqual(await VIEW.autoTurn(page([], words([10, 0, 0, 10, 50, 50], 5))), 0, 'ordinary text: left as it is');
+  assert.strictEqual(await VIEW.autoTurn(page([], words([0, 10, -10, 0, 50, 50], 1))), 0, 'too little text to say: left as it is');
+  global.window.pdfjsLib = prevLib;
+});
+
 test('item 2: a check Paul accepts leaves the card, the count and the dot, stays in the Checks panel as accepted, survives Save and Open, and comes back when its figures change', () => {
   const s = marsh(), p = policy(s);
   p.printedTotals = { life: { lump: 9999999 } };
@@ -113,6 +138,6 @@ test('item 6: "Compared with what you have now": an income protector nobody has 
 test('the page is 3.5.3, the layout stays 0.1; the changed files carry new tags', () => {
   assert.strictEqual(OV.schema.pageVersion, '3.5.3'); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261202g').test(html), f));
-  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261202g').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261202[gh]').test(html), f));
+  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261202[gh]').test(html), f + '.css'));
 });

@@ -72,3 +72,9 @@
 .nodoc .dvang { display: none; }
 .dvo.native .dvpaper { overflow: hidden; }
 .dvo.native .dvframe { transform-origin: 50% 50%; }
+/* Studio 3.5.3: each page's own Rotate left / right, in the page's top-right corner (faint until the page is pointed at) */
+.dvpctl { position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; align-items: center; gap: 2px; background: rgba(15, 23, 42, .78); color: #fff; border-radius: 999px; padding: 2px 4px; opacity: .55; transition: opacity .15s; }
+.dvpage:hover .dvpctl, .dvpctl:focus-within { opacity: 1; }
+.dvpb { border: 0; background: transparent; color: #fff; font-size: 15px; line-height: 1; width: 26px; height: 24px; border-radius: 999px; cursor: pointer; }
+.dvpb:hover, .dvpb:focus-visible { background: rgba(255, 255, 255, .22); outline: none; }
+.dvpang { font-size: 11px; min-width: 26px; text-align: center; }
