@@ -293,12 +293,41 @@
       note('grp', calc.tradeName(g.provider) || 'Group scheme', [a('life', 'group life'), a('sev', 'severe illness'), a('lsd', 'lump sum disability'), a('ip', 'income disability'), a('funeral', 'funeral')], 'Statement' + (g.statementDate ? ' ' + g.statementDate : ''));
     });
     calc.active(B.policies.items).filter(function (x) { return x.notInFF; }).forEach(function (it) { note('risk', calc.nameNo(it.insurer, it.policyNo) || 'A policy', ['found in the client\'s folder, not in the Fact Find: add it to Personal & group risk cover'], srcOf(it)); });
+    /* Studio 3.3 (item 5, Paul 02/12/2026): each quote decision goes beside the quote that was asked for, in the Fact Find's Personal Risk Covers comments box (pr_life_cm, an existing box: no Fact Find id is added), and the
+       same facts into the action points for Sitamah (pa_actions, as one point under its heading "2. Personal risk", the heading words untouched): this quote accepted, the others not taken up, with the date. */
+    var dec = quoteDecisions(state);
+    if (dec.length) {
+      out.push({ id: 'note:decisions', kind: 'note', box: 'pr_life_cm', label: 'Quote decisions', what: 'Client decision', src: 'Overview', line: 'Client decisions (Overview ' + when + '): ' + dec.join('; ') + '.', text: 'Quote decisions: ' + dec.join('; ') + ' (into the Personal Risk Covers comments)' });
+      out.push({ id: 'pa:decisions', kind: 'pa', box: 'pa_actions', label: 'Quote decisions for Sitamah', what: 'Action points', src: 'Overview', line: '- Client decisions (Overview ' + when + '): ' + dec.join('; ') + '.', text: 'The same decisions as a point under 2. Personal risk in the action points for Sitamah' });
+    }
     /* the "Schedule(s) requested" box of an area whose policies are ours and whose schedules have been read */
     var wrRead = calc.active(B.policies.items).filter(function (x) { return x.wr && docRead(x) && x.src.kind === 'schedule'; });
     if (wrRead.length) { var cur = j.f && j.f.ps_risk ? str(j.f.ps_risk.v) : ''; if (cur !== schema.psSaved && cur.indexOf('Policy Schedules saved in Client File') < 0) out.push({ id: 'field:ps_risk', kind: 'field', field: 'ps_risk', label: 'Personal risk cover', what: 'Schedule(s) requested', from: cur || 'empty', to: 'Policy Schedules saved in Client File', value: 'Policy Schedules saved in Client File', src: 'Overview', text: 'Personal risk cover: Schedule(s) requested ' + (cur ? '"' + cur + '"' : '(empty)') + ' → Policy Schedules saved in Client File' }); }
     return out;
   }
   /* The Fact Find file with the ticked updates written in: a box is set and marked to verify; a note line is added at the end of the page's notes box. Nothing else changes. */
+  /* Studio 3.3 (item 5): the decisions on this review's risk quotes (FNA, shortfall, reduced, servicing): an accepted quote "accepted", a quote the client turned down "not taken up", and, once one is accepted, every other
+     quote still pending "not taken up" too. Counter offers follow their quote. */
+  var DEC_BLOCKS = ['fna', 'shortfallQuote', 'reduced', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'];
+  function quoteDecisions(state) {
+    var qs = []; DEC_BLOCKS.forEach(function (b) { if (state.blocks[b]) calc.quotes(state, b).forEach(function (q) { if (!q.counterOf) qs.push(q); }); });
+    var acc = qs.filter(function (q) { var e = calc.effectiveQuote ? calc.effectiveQuote(state, q) : q; return calc.accepted(e || q); });
+    var name = function (q) { return (calc.tradeName(q.insurer) || 'Quote') + ' ' + (calc.kindLabel ? calc.kindLabel(q) : q.kind) + (q.number ? ' CP ' + q.number : ''); };
+    return qs.map(function (q) {
+      if (acc.indexOf(q) >= 0) return name(q) + ' accepted';
+      if (q.status === 'notaccepted' || acc.length) return name(q) + ' not taken up';
+      return '';
+    }).filter(Boolean);
+  }
+  function paInsert(text, line) {
+    var t = str(text); if (t.indexOf(line.replace(/^- /, '')) >= 0) return t;
+    var lines = t ? t.split('\n') : [], h = -1;
+    lines.forEach(function (l, i) { if (h < 0 && /^\s*2\.\s*Personal risk\b/i.test(l)) h = i; });
+    if (h < 0) return (t ? t + '\n' : '') + line;
+    var k = h + 1; while (k < lines.length && !/^\s*\d+\.\s/.test(lines[k])) k++;
+    while (k > h + 1 && !String(lines[k - 1]).trim()) k--;
+    lines.splice(k, 0, line); return lines.join('\n');
+  }
   function applyFfUpdates(ffText, updates, ids) {
     var j = JSON.parse(ffText), take = {}; (ids || []).forEach(function (i) { take[i] = 1; }); j.f = j.f || {}; j.l = j.l || {};
     updates.forEach(function (u) {
@@ -306,6 +335,7 @@
       if (u.kind === 'box') { var row = j.l[u.list] && j.l[u.list][u.idx]; if (!row) return; row.d = row.d || {}; row.d[u.col] = u.value; row.st = 'verify'; }
       else if (u.kind === 'field') j.f[u.field] = { v: u.value, st: 'verify' };
       else if (u.kind === 'note') { var c = j.f[u.box] || { v: '', st: 'empty' }, t = str(c.v); if (t.indexOf(u.line) < 0) j.f[u.box] = { v: (t ? t + '\n' : '') + u.line, st: 'verify' }; }
+      else if (u.kind === 'pa') { var cp = j.f[u.box] || { v: '', st: 'empty' }; j.f[u.box] = { v: paInsert(cp.v, u.line), st: cp.st && cp.st !== 'empty' ? cp.st : 'verify' }; }          // Studio 3.3 (item 5)
     });
     j.modified = new Date().toISOString();
     return JSON.stringify(j);
@@ -659,6 +689,6 @@
   }
 
   return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
-    setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
+    setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

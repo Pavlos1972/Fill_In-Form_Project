@@ -49,3 +49,18 @@ test('item 6: a Premium button on the Presentation highlights the Premium column
   assert.ok(/\['prem', 'Premium'\]/.test(pr), 'the button');
   assert.ok((pr.match(/'prem'\)/g) || []).length >= 4 && /data-pil="prem"/.test(pr), 'the cells it lights');
 });
+
+test('item 5: Update Fact Find writes each quote decision beside the quote asked for (Personal Risk Covers comments) and the same facts into the action points for Sitamah; no Fact Find id is added', () => {
+  const s = marsh(), fna = calc.quotes(s, 'fna')[0]; fna.status = 'accepted';
+  const ff = JSON.parse(JSON.stringify(DM.FF)); ff.f = ff.f || {}; ff.f.pa_actions = { v: '1. Paperwork\n- Send the LOA.\n2. Personal risk\n- Request the BrightRock schedule.\n10. Next meeting\n- Book it.', st: 'confirmed' };
+  const ups = store.ffUpdates(s, JSON.stringify(ff)), dec = ups.filter(u => /decisions/.test(u.id));
+  assert.strictEqual(dec.length, 2, 'one for the comments box, one for the action points');
+  const out = JSON.parse(store.applyFfUpdates(JSON.stringify(ff), ups, dec.map(u => u.id)));
+  const cm = out.f.pr_life_cm.v;
+  assert.ok(/^Client decisions \(Overview \d\d\/\d\d\/\d{4}\): BrightRock FNA CP 110000001 accepted; BrightRock .*CP 120000002 not taken up\.$/m.test(cm), cm);
+  const pa = out.f.pa_actions.v.split('\n');
+  const h2 = pa.indexOf('2. Personal risk'), h10 = pa.indexOf('10. Next meeting'), at = pa.findIndex(l => /^- Client decisions \(Overview/.test(l));
+  assert.ok(h2 >= 0 && at > h2 && at < h10, 'a point under 2. Personal risk, before the next heading: ' + pa.join(' | '));
+  assert.ok(pa.includes('1. Paperwork') && pa.includes('10. Next meeting'), 'the heading words are untouched');
+  assert.deepStrictEqual(Object.keys(out.f).filter(k => !(k in ff.f) && !['pr_life_cm'].includes(k)), [], 'no new Fact Find id');
+});
