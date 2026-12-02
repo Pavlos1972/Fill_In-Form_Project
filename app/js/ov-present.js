@@ -128,6 +128,26 @@
     return tbl(LINE_W, linesHead(age), body, 'lines');
   }
 
+  /* Studio 3.3 (item 2): a policy's lines on the Policies slide use the summary table's own nine columns (Need with its term under it, the four pillars, Waiting period, ACI, ABI, Premium), so every pillar and every
+     total sits under the summary's column. A quote's table is not touched (the quote table never changes). */
+  var POL_W = [21, 12, 10, 12, 12, 7, 13, 6, 7];
+  function gridLinesTable(c, age) {
+    var lines = calc.activeLines(c);
+    var body = lines.map(function (l) {
+      var wv = calc.waitVal(l), need = needCell(l).replace(/<\/td>$/, '<small class="term">' + esc(calc.termText(l, c, state())) + '</small></td>');
+      return '<tr data-keys="' + esc(P.lineKeys(l).join('|')) + '" data-ben="' + esc(P.lineBenefits(l).join(',')) + '" data-label="' + esc(lineLabel(l)) + '">' + need + pillCell(l, 'life', true, c) + pillCell(l, 'sev', false, c) + pillCell(l, 'lsd', true, c) + pillCell(l, 'ip', true, c) +
+        td(wv === 'N/A' ? '<span class="na">N/A</span>' : esc(wv || '-')) + td(AC(c), '', 'aci') + td(PC(calc.abiVal(l, c)), '', 'abi') + '<td></td></tr>';
+    }).join('');
+    if (lines.length) {
+      var tt = calc.shownTotals(c), bal = calc.incomeBalance(c), rc = function (pid) { return bal && bal.red[pid] ? 'unbal' : ''; };
+      body += '<tr class="tot" data-keys="total-lump"><td class="l">Total lump sum</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td('', '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '<td></td></tr>' +
+        '<tr class="tot" data-keys="total-ip"><td class="l">Total income protected</td>' + td(PM(tt.life.monthly), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), rc('lsd'), 'lsd') + td(PM(tt.ip.monthly), rc('ip'), 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '<td></td></tr>' +
+        (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
+        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="8">Monthly premium</td>' + td(AP(c.premium)) + '</tr>';
+    }
+    return tbl(POL_W, th('Need', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageText(age), 'lsd') + th('Income protector / sickness benefit' + ageText(age), 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium'), body, 'lines pgrid');
+  }
+
   /* ---------- a quote: its tabs ---------- */
   var KIND = { fna: 'FNA', shortfall: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', svfna: 'Servicing FNA quote', svshortfall: 'Servicing shortfall quote', svreduced: 'Servicing reduced quote', svincrease: 'Straight increase', svreduction: 'Straight reduction' };
   function quoteHead(q, right) {          // Studio 3.0 (spec 8 parts 1 and 2): the kind chip and "<Insurer> <kind> <number> · <date> · R<premium> p.m."
@@ -243,10 +263,10 @@
     rows += tot('Total', pt.all, pt.premium.all, 'tot');          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return /bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; }); }).map(function (e) {
-      var it = e.item; return '<h3 class="plines">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product].filter(Boolean).join(' \u00b7 ')) + '</h3>' + linesTable(it, true, it.ipAge || age);
+      var it = e.item; return '<h3 class="plines">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age);          /* Studio 3.3 (item 2) */
     }).join('');
     return head(b, hb(false)) + tools('<span class="phint">Click a policy to see it on its own</span>') +
-      tbl([21, 12, 10, 12, 12, 7, 13, 6, 7], th('Policy', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector / sickness benefit' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium'), rows, 'pols') + lineTabs;
+      tbl(POL_W, th('Policy', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector / sickness benefit' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium'), rows, 'pols') + lineTabs;
   }
   /* ---------- Studio 3.0 (spec 15): the slides of Where you are now, the same tables as the Studio ---------- */
   function srcTxt(vs, date) { var k = vs && vs.kind, d = (vs && vs.date) || date || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k ? 'Statement' : '', y = calc.olderYear(state(), d); return w ? esc(w + (d ? ' ' + d : '')) + (y ? ' <span class="ychip">' + y + '</span>' : '') : '<span class="none">&ndash;</span>'; }

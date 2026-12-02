@@ -286,3 +286,4 @@
 .pres tr.balnote td { background: #fff; text-align: left; }
 .pres tr.balnote small.rednote { color: #b3261e; font-weight: 600; }
 .pres .na.noinfo { color: #9a6200; font-size: 0.82em; white-space: normal; }
+.pres .ptbl.pgrid td small.term { display: block; color: #5b6b78; font-weight: 400; }
