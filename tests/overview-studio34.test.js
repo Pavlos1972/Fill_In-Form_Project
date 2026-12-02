@@ -42,9 +42,9 @@ test('ABI per need = the yearly base increase plus that need\'s tracker (3% + 2%
 
 test('fault 1: a policy\'s death-related income portion missing on its schedule is filled from an old overview (every owner, not only an FNA)', () => {
   const s = marsh(), p = policy(s), dl = ofType(p, 'death'); dl.life.monthly = null;
-  docs.applyOldFigures(s, { date: '01/06/2025', deaths: [{ policyNo: '700000001', value: 38500 }] }, 'Client Overview 2025.xlsx', '01/06/2025');
+  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500 }] }, 'Client Overview 2025.xlsx', '01/06/2025');
   assert.strictEqual(dl.life.monthly, 38500);
-  assert.ok(/old overview/.test(dl.via['life.monthly']));
+  assert.strictEqual(dl.oldsrc['life.monthly'].file, 'Client Overview 2025.xlsx', 'Studio 3.5: the source is kept for the Checks panel only');
   assert.strictEqual(dl.st, 'verify', 'amber until Paul ticks it');
 });
 
@@ -71,7 +71,7 @@ test('fault 9: a current BrightRock policy\'s own pay-out guide is matched by it
   const got = docs.applyCmp(s, { number: '999999999', policyNo: '700000001', activationDate: '01/05/2033', rows: [{ key: 'total', today: 100000, projected: 250000, payoutDate: '01/05/2033' }] }, 'BR CMPO - 700000001.pdf');
   assert.strictEqual(got, p); assert.ok(p.cmp && p.cmp.rows.length === 1);
   assert.ok(/"policyNo": "the policy number when the guide prints one/.test(app('js/ov-docs.js')));
-  assert.ok(/it\.cmp \? '<h3 class="plines">Your change moment pay-out<\/h3>' \+ cmpView\(it\)/.test(app('js/ov-present.js')), 'the Presentation shows it under the policy');
+  assert.ok(/gridLinesTable\(it, it\.ipAge \|\| age\) \+ cmpView\(it\)/.test(app('js/ov-present.js')), 'the Presentation shows it under the policy (Studio 3.5: or says it is not on file)');
 });
 
 test('item 10: when one front-page card shows its year, every card does', () => {

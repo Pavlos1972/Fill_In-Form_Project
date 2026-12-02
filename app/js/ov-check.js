@@ -16,7 +16,7 @@
   }
   /* Checks that stay in the Checks panel as notes but never hold a block's dot or a quote's row amber (Paul, 23 November: only real line differences, a missing pay-out guide or missing figures do): the quote's income against the client's net income,
      an increase that differs from the standard settings, a premium above the budget. */
-  var NOTE_IDS = { 'fna.income': 1, standards: 1, budget: 1 };
+  var NOTE_IDS = { 'fna.income': 1, standards: 1, budget: 1, 'src.note': 1 };          // Studio 3.5: where a figure came from the current Fact Find is said, never counted
   function realOnes(problems) { return (problems || []).filter(function (p) { return !NOTE_IDS[p.id]; }); }
   function hasFigures(x) { return calc.activeLines(x).some(function (l) { return ['life', 'sev', 'lsd', 'ip'].some(function (p) { var c = l[p]; return c && typeof c === 'object' && Object.keys(c).some(function (k) { return isNum(c[k]) && c[k] !== 0; }); }); }); }
 
@@ -163,21 +163,33 @@
       ROW = i.id;
       if (i.st !== 'ff' && i.st !== 'empty' && i.aci == null) add('gaps', 'investments', calc.nameNo(i.provider, i.policyNo) || 'An investment', 'The annual contribution increase is not filled in: look for it on the schedule (type Not on document if it is not there).');
     });
-    /* Studio 3.2 (item 2): a figure taken from an OLD overview or Fact Find stays to check until the adviser ticks its line; two old documents that differ say so (the Use buttons are on the line) */
+    /* Studio 3.5 (Paul 14:57): a figure taken from the newest overview or the newest old Fact Find stays to check until the adviser ticks its line; one from the current Fact Find is said as a note */
     var oldOwners = calc.active(state.blocks.policies.items).map(function (it) { return { o: it, block: 'policies', where: calc.nameNo(it.insurer, it.policyNo) || 'A policy' }; });
     schema.QUOTE_KINDS.forEach(function (k) { var b = schema.blockOfQuote[k]; calc.quotes(state, b).forEach(function (q) { oldOwners.push({ o: q, block: b, where: qLabel(q) }); }); });
+    /* Studio 3.5 (Paul 14:47): the source of a figure taken from the newest overview is ONE line per document here, and nowhere on the tables */
+    var bySrc = {}, order = [];
     oldOwners.forEach(function (ow) {
-      ROW = ow.o.id;
       calc.activeLines(ow.o).forEach(function (l) {
-        if (!l.via || (l.st === 'confirmed' && l.by === 'person')) return;
-        Object.keys(l.via).forEach(function (key) {
-          var t = l.via[key]; if (typeof t !== 'string' || !/^from the old /.test(t)) return;
-          var list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-          var lab = ((schema.lineTypesById[l.type] || {}).l || l.type) + (l.type === 'debt' && l.debt ? ' ' + l.debt : ''), what = l.type === 'debt' ? 'the monthly instalment' : 'the income portion p.m.';
-          if (key === 'lsd.monthly' && l.via['life.monthly']) return;          // one message for the debt's one instalment
-          add('oldfig', ow.block, ow.where, lab + ': ' + what + ' is not on the document; it was taken ' + t + (vals.length > 1 ? ' (old documents differ: use the buttons on the line)' : '') + '. Tick the line once it is right.', l.id, 'Taken ' + t.replace(/^from /, 'from ') + (vals.length > 1 ? '; old documents differ' : ''));
+        if (l.via) Object.keys(l.via).forEach(function (key) {          // another source of a figure (the quote's BrightRock e-mail): named here too, never on the table
+          var t = l.via[key]; if (typeof t !== 'string' || !t || (l.oldsrc && l.oldsrc[key]) || (key === 'lsd.monthly' && l.via['life.monthly'])) return;
+          var k2 = 'via|' + t; if (!bySrc[k2]) { bySrc[k2] = { src: { file: '', date: '' }, via: t, ow: ow, line: l, items: [] }; order.push(k2); }
+          bySrc[k2].items.push(ow.where + ': ' + ((schema.lineTypesById[l.type] || {}).l || l.type) + (l.type === 'debt' && l.debt ? ' ' + l.debt : ''));
+        });
+        if (!l.oldsrc) return;
+        Object.keys(l.oldsrc).forEach(function (key) {
+          if (key === 'lsd.monthly' && l.oldsrc['life.monthly']) return;          // the debt's one instalment is one figure
+          var src = l.oldsrc[key] || {}, done = l.st === 'confirmed' || src.kind === 'factfind-json', k = (src.file || '') + '|' + (src.date || '') + '|' + (src.kind || '') + '|' + (done ? 'n' : 'c');
+          if (!bySrc[k]) { bySrc[k] = { src: src, done: done, ow: ow, line: l, items: [] }; order.push(k); }
+          var lab = ((schema.lineTypesById[l.type] || {}).l || l.type) + (l.type === 'debt' && l.debt ? ' ' + l.debt : '');
+          bySrc[k].items.push(ow.where + ': ' + lab + ' ' + (key === 'waiting' ? 'waiting period' : l.type === 'debt' ? 'monthly instalment' : 'income portion p.m.'));
         });
       });
+    });
+    order.forEach(function (k) {
+      var g = bySrc[k], n = g.items.length; ROW = g.ow.o.id;
+      if (g.src.kind === 'factfind-json') { add('src.note', g.ow.block, g.ow.where, n + (n === 1 ? ' figure' : ' figures') + ' not on the document taken from the current Fact Find ' + (g.src.file || '') + ': ' + g.items.join('; ') + '.', g.line.id, 'From the Fact Find'); return; }
+      if (g.via) { add('src.note', g.ow.block, g.ow.where, n + (n === 1 ? ' figure' : ' figures') + ' not on the document taken ' + g.via + ': ' + g.items.join('; ') + '.', g.line.id, 'Taken ' + g.via); return; }          // the quote's own e-mail: said, not counted
+      add(g.done ? 'src.note' : 'oldfig', g.ow.block, g.ow.where, n + (n === 1 ? ' figure' : ' figures') + ' not on the document taken from ' + (/fact ?find/i.test(g.src.file || '') ? 'the newest old Fact Find ' : 'the newest overview ') + (g.src.file || '') + (g.src.date ? ' (' + g.src.date + ')' : '') + ': ' + g.items.join('; ') + (g.done ? '.' : '. Tick each line once it is right.'), g.line.id, 'From the ' + (/fact ?find/i.test(g.src.file || '') ? 'old Fact Find' : 'overview'));          // to check until the adviser ticks the line; afterwards still named, as a note
     });
     /* Studio 3.2 (item 10, Paul): the BrightRock income balance rule, on the initial FNA and the current policy schedule only: ONE amber check with the three totals, the lines behind each and the missing line */
     oldOwners.forEach(function (ow) {
@@ -282,9 +294,10 @@
      The quote's own row is confirmed too (st only, no key) when nothing at all is flagged for it. Returns how many lines were checked. */
   function autoMatch(state, q) {
     var res = run(state), n = 0, flagged = {}, where = qLabel(q), block = schema.blockOfQuote[q.kind], hold = 0;
-    res.problems.forEach(function (p) { if (p.line) flagged[p.line] = 1; });
+    realOnes(res.problems).forEach(function (p) { if (p.line) flagged[p.line] = 1; });          // a note (where a figure came from) never holds a line amber
     calc.activeLines(q).forEach(function (l) {
       if (l.st !== 'verify' || l.by !== 'page') return;
+      if (l.oldsrc && Object.keys(l.oldsrc).some(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind !== 'factfind-json'; })) return;          // Studio 3.5: a figure from the newest overview or old Fact Find stays to check until the adviser ticks it
       if (l.type === 'child' || l.type === 'debt') { if (res.matched[l.id] && !flagged[l.id]) { l.st = 'confirmed'; l.match = 'factfind'; n++; } }
       else if (!flagged[l.id]) { l.st = 'confirmed'; l.match = 'quote'; n++; }
     });
@@ -314,28 +327,28 @@
     });
     return n;
   }
+  /* Studio 3.5 (Paul 14:57): source (1) of a missing figure is the client's CURRENT Fact Find (the JSON the Studio reads): a debt's monthly instalment it holds fills the empty cell (life cover and lump sum disability, the debt's
+     one instalment) of every BrightRock policy and quote, with ONE source kept (`oldsrc`, named only in the Checks panel). Then the newest overview, then the newest old Fact Find (ov-docs.js applyOldFigures). No other quote is a source. */
   function fillInstalments(state) {
-    var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], all = [];
-    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (q.kind !== 'comparative' && /bright/i.test(q.insurer || '')) all.push(q); }); });
+    var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], all = calc.active(state.blocks.policies.items).filter(function (it) { return /bright/i.test(it.insurer || ''); });
+    if (!ffDebts.length) return 0;
+    var file = (state.factFind && state.factFind.file) || 'the current Fact Find';
+    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (/bright/i.test(q.insurer || '')) all.push(q); }); });
     all.forEach(function (q) {
       var lines = calc.activeLines(q), ffOf = {};
       calc.matchDebts(lines, ffDebts).pairs.forEach(function (p) { ffOf[p.line.id] = p.ff; });
       lines.forEach(function (l) {
-        if (l.type !== 'debt' || !l.src || l.src.kind !== 'quote' || !l.life || typeof l.life !== 'object') return;
-        var m = l.life.monthly; if (calc.isNum(m) || !(m === null || m === undefined || m === '' || m === 'Not found')) return;
-        var cands = [];
-        all.forEach(function (o) {
-          if (o === q) return;
-          calc.activeLines(o).forEach(function (x) { if (x.type === 'debt' && x.life && calc.isNum(x.life.monthly) && x.debt && l.debt && calc.sameDebtName(x.debt, l.debt)) cands.push({ v: x.life.monthly, lump: x.life.lump, o: o }); });
+        if (l.type !== 'debt' || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst)) return;
+        var did = false;
+        ['life', 'lsd'].forEach(function (pid) {
+          if (!l[pid] || typeof l[pid] !== 'object') l[pid] = {};
+          var m = l[pid].monthly, was = l.oldsrc && l.oldsrc[pid + '.monthly'];
+          if (!(m === null || m === undefined || m === '' || m === 'Not found' || m === calc.NO_INFO) && !(was && was.kind !== 'factfind-json')) return;          // the current Fact Find comes before the overview and the old Fact Find
+          l[pid].monthly = ffOf[l.id].inst; l.oldsrc = l.oldsrc || {}; l.oldsrc[pid + '.monthly'] = { file: String(file), date: '', kind: 'factfind-json' };
+          if (l.via) { delete l.via[pid + '.monthly']; if (!Object.keys(l.via).length) delete l.via; }
+          did = true;
         });
-        var pick = null, distinct = cands.map(function (c) { return c.v; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-        if (distinct.length === 1) pick = cands[0];
-        else if (cands.length) pick = cands.filter(function (c) { return calc.isNum(c.lump) && calc.isNum(l.life.lump) && Math.abs(c.lump - l.life.lump) < 1; })[0] || null;
-        var v = null, from = '';
-        if (pick) { v = pick.v; from = 'from the ' + (pick.o.counterOf ? 'counter offer' : (KIND_WORD[pick.o.kind] || 'other quote')) + (pick.o.number ? ' CP ' + pick.o.number : ''); }
-        else if (ffOf[l.id] && calc.isNum(ffOf[l.id].inst)) { v = ffOf[l.id].inst; from = 'from the Fact Find'; }
-        if (v == null) return;
-        l.life.monthly = v; l.via = l.via || {}; l.via['life.monthly'] = from; n++;
+        if (did) n++;          // the adviser's own Fact Find: the line is checked against it as before (autoMatch)
       });
     });
     return n;
@@ -348,7 +361,8 @@
     var probs = realOnes(run(state, { ran: true }).problems), n = 0, onLine = {}, onRow = {};
     probs.forEach(function (p) { if (p.line) onLine[p.line] = true; else if (p.row) onRow[p.row] = true; });
     var docRow = function (r) { var k = r && r.src && r.src.kind; return !!k && !!DOC_KINDS[k]; };
-    var ok = function (r) { return r && r.st === 'verify' && r.by !== 'person'; };
+    var fromOld = function (l) { return l.oldsrc && Object.keys(l.oldsrc).some(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind !== 'factfind-json'; }); };          // Studio 3.5: a figure from the newest overview or old Fact Find waits for the adviser's tick
+    var ok = function (r) { return r && r.st === 'verify' && r.by !== 'person' && !fromOld(r); };
     ['policies', 'investments', 'group', 'proposed', 'goals'].forEach(function (bid) {
       calc.active((state.blocks[bid] || {}).items).forEach(function (it) {
         var ls = calc.activeLines(it);
@@ -359,7 +373,8 @@
     return n;
   }
   function settleAll(state) {
-    var n = fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
+    var n = fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check
       (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {
         if (q.removed) return; var k = calc.linesKind(state, q); if (!k || k === q.kind) return;

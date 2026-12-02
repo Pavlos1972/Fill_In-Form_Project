@@ -51,14 +51,17 @@
     if (owner && noInfo(owner, l, pid, k)) return NO_INFO;          // Studio 3.2 (item 10): never R0, never Not found
     if (v === 'N/A') return 'N/A';
     if (l && notPart(l.type, pid) && (!isNum(v) || v === 0)) return 'N/A';
-    if (l && l.type === 'household' && pid === 'ip' && v === 0) return 'N/A';          // Studio 3.1 (ruling 13a, spec 4.1): a household income protector printed as R0 is shown N/A, never R0
+    if (l && l.type === 'household' && pid === 'ip' && v === 0) return 'N/A';
+    if (l && l.type === 'household' && pid === 'ip' && k === 'monthly' && owner && Array.isArray(owner.lines) && (v === null || v === undefined || v === '') && !activeLines(owner).some(function (x) { var c = x.ip; return c && typeof c === 'object' && isNum(c.monthly) && c.monthly > 0; })) return 'N/A';          /* Studio 3.5: a policy with no income protector at all: N/A, never an empty box */          // Studio 3.1 (ruling 13a, spec 4.1): a household income protector printed as R0 is shown N/A, never R0
     if (v === 'Not found') return NOT_ON_DOC;
     return v;
   }
   /* The waiting period: as the document prints it; N/A where it is not part of the need, or where the document prints none on a need line. */
   function waitVal(l) {
     if (!l) return '';
-    var w = l.waiting; if (w === 'N/A') return 'N/A';
+    var w = l.waiting;
+    if (l.type === 'household' && l.ip && typeof l.ip === 'object' && isNum(l.ip.monthly) && l.ip.monthly > 0 && (w == null || w === 'N/A' || String(w).trim() === '' || w === 'Not found')) return NOT_ON_DOC;          /* Studio 3.5: a household income protector always has a waiting period: missing, it is Not on document (to check), never N/A */
+    if (w === 'N/A') return 'N/A';
     if (notPart(l.type, 'waiting')) return 'N/A';
     var t = w == null ? '' : String(w).trim(); if (t === 'Not found') return NOT_ON_DOC;
     return t || (l.type && l.type !== 'other' ? 'N/A' : '');
@@ -191,7 +194,8 @@
       var cells = {};
       ['life', 'sev', 'lsd', 'ip'].forEach(function (pid) {
         if (stdNA(l, pid)) { cells[pid] = { na: true }; return; }
-        var c = {}; STD_KEYS[pid].forEach(function (k) { var v = cellVal(l, pid, k, x); c[k] = v === 'N/A' ? null : v; });
+        var c = {}, nas = 0; STD_KEYS[pid].forEach(function (k) { var v = cellVal(l, pid, k, x); if (v === 'N/A') nas++; c[k] = v === 'N/A' ? null : v; });
+        if (nas && nas === STD_KEYS[pid].length) { cells[pid] = { na: true }; return; }          /* Studio 3.5: a cell the rule makes N/A (a household income protector printed R0, or none on the policy) shows N/A, never an empty white box */
         if (pid === 'ip' && l.type === 'debt' && isNum(c.monthly) && c.monthly > 0) c.instalment = true;
         if (l.type === 'other' && pid !== 'ip' && 'monthly' in c && c.monthly == null) delete c.monthly;          /* Studio 3.4: another insurer's single benefit line has no monthly part unless the document printed one */
         cells[pid] = c;
@@ -611,6 +615,12 @@
   /* Studio 3.3 (item 4): the change moment pay-out block exactly as the guide's own summary block: its rows in its order with its wording, Today, Projected value at your change moment date, each row's Pay-out date as the
      guide prints it (a row that prints none shows none: never invented, never carried from another row), and the guide's own lines (values as at, activation date, yearly growth rate). The Studio, PDF and Presentation all draw this. */
   var CMP_LBL = { total: 'Total for all your needs', retirement: 'Your retirement needs', childcare: 'Your childcare needs' };
+  /* Studio 3.5 (Paul 14:47, the real guide's page 2 Summary): amounts as the guide prints them (R77,992: whole rands stay whole, no cents added) */
+  function cmpAmt(v) { if (!isNum(v)) return ''; return Math.round(v) === v ? 'R' + String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : fmtR(v); }
+  function cmpHeading(state) { var h = (state && state.header) || {}, who = ((h.fname || '') + ' ' + (h.sname || '')).trim(); return 'Value of your change moment pay-out' + (who ? ' - ' + who : ''); }
+  /* which documents carry the block: every BrightRock quote with a household (retirement) need, and a current BrightRock policy */
+  function cmpApplies(x) { return !!(x && !x.removed && /bright/i.test(String(x.insurer || '')) && (!x.kind || activeLines(x).some(function (l) { return l.type === 'household'; }))); }
+  function cmpMissing(x) { var cp = String((x.kind ? x.number : x.quoteNo) || '').trim(); return 'Change moment pay-out guide not on file (' + (cp ? 'CP ' + cp : x.policyNo ? 'policy ' + x.policyNo : 'no CP number') + ')'; }
   function cmpBlock(m) {
     if (!m) return null;
     var rows = (m.rows || []).map(function (r) {
@@ -619,9 +629,10 @@
       return { key: r.key, label: lab, today: r.today, projected: r.projected, payout: pay };
     });
     var lines = [];
+    if (m.generated) lines.push('Date this document was generated ' + m.generated);
     if (m.asAt) lines.push('Pay-out values and projections as at ' + m.asAt);
-    if (m.activationText || m.activationDate) lines.push('Date the pay-out will be activated: ' + (m.activationText || m.activationDate));
-    if (m.growth) lines.push('Yearly growth rate: ' + m.growth);
+    if (m.activationText || m.activationDate) lines.push('Date your change moment pay-out will be activated ' + (m.activationText || m.activationDate));
+    if (m.growthText) lines.push(String(m.growthText)); else if (m.growth) lines.push('Your current pay-out amount will grow by ' + m.growth + ' at each policy anniversary');
     return { rows: rows, lines: lines };
   }
   /* ---------- Studio 3.2 (item 10, Paul 02/12/2026 09:42): the BrightRock income balance rule ----------
@@ -629,14 +640,34 @@
      exactly equal: the quote protects the client's net income, and the income protector total IS the net income. Any later quote (servicing change, reduced, shortfall, comparative) may differ and is never judged. The rule only
      flags: it never works out a missing figure. A death-related income portion that is nowhere shows "No information available" (life cover only: lump sum disability has no whole of life income portion). */
   var NO_INFO = 'No information available';
+  /* Studio 3.5 (Paul 14:47): a missing figure is taken ONLY from the client's NEWEST overview (never an older one, never an old Fact Find). The rank of an overview is its date, else the year of its folder or name;
+     an older file's pick lists (oldv) are dropped when it opens (the figure shown keeps ONE source, `oldsrc`, which only the Checks panel names). */
+  function oldDkey(d) { var x = schema.parseDMY(d || ''); return x ? x.y * 10000 + x.m * 100 + x.d : 0; }
+  function overviewRank(name, date, dir) {
+    var k = oldDkey(date); if (k) return k;
+    var ys = (String(name || '') + ' ' + String(dir || '')).match(/\b(19|20)\d{2}\b/g); if (ys) return Math.max.apply(null, ys.map(Number)) * 10000;
+    var m = /(\d{2})[.\-](\d{2})[.\-](\d{2})\b/.exec(String(name || '')); return m ? (2000 + +m[3]) * 10000 + +m[2] * 100 + +m[1] : 0;
+  }
+  function oldRank(file, date) { return oldDkey(date); }
+  function oldWord() { return 'the overview'; }
+  function settleOldv(l) {
+    if (!l || !l.oldv) return;
+    Object.keys(l.oldv).forEach(function (key) { var list = l.oldv[key]; if (!Array.isArray(list) || !list.length) return; var top = list.slice().sort(function (a, b) { return oldDkey(b.date) - oldDkey(a.date); })[0]; l.oldsrc = l.oldsrc || {}; if (!l.oldsrc[key]) l.oldsrc[key] = { file: String(top.file || ''), date: top.date || '' }; });
+    delete l.oldv;
+  }
   function blank(v) { return v === null || v === undefined || v === '' || v === 'Not found' || v === NOT_ON_DOC; }
   function balanceApplies(x) {
     if (!x || x.removed || !/bright/i.test(String(x.insurer || ''))) return false;
-    if (x.kind) return (x.kind === 'fna' || x.kind === 'svfna') && !x.counterOf;
-    return Array.isArray(x.lines) && !x.servicing;
+    return !!x.kind && (x.kind === 'fna' || x.kind === 'svfna') && !x.counterOf;          /* Studio 3.5 (Paul): ONLY the initial BrightRock FNA; a current policy schedule is never judged (its protected income legitimately differs from pillar to pillar) */
   }
-  /* the death-related cell of a document the rule applies to, when no document gave it */
-  function noInfo(owner, l, pid, k) { return !!(l && l.type === 'death' && pid === 'life' && k === 'monthly' && balanceApplies(owner) && blank(lineVal(l, 'life', 'monthly'))); }
+  function noInfoApplies(x) { return !!(x && !x.removed && Array.isArray(x.lines) && /bright/i.test(String(x.insurer || ''))); }          /* Studio 3.5 (Paul 14:47): every BrightRock policy and quote: a figure neither the document nor the newest overview gives reads No information available, in plain amber */
+  /* the cells the newest overview may fill (a debt's monthly instalment, the death-related income portion), when no document gave them */
+  function noInfo(owner, l, pid, k) {
+    if (!l || k !== 'monthly' || !noInfoApplies(owner)) return false;
+    if (l.type === 'death') return pid === 'life' && blank(lineVal(l, 'life', 'monthly'));
+    if (l.type === 'debt') return (pid === 'life' || pid === 'lsd') && blank(lineVal(l, pid, 'monthly'));
+    return false;
+  }
   function incomeBalance(x) {
     if (!balanceApplies(x)) return null;
     var lines = activeLines(x).filter(function (l) { return l.type === 'household' || l.type === 'child' || l.type === 'debt' || l.type === 'death'; });
@@ -981,7 +1012,7 @@
     if (s.kind === 'schedule') return s.docDate ? 'Schedule ' + s.docDate : 'Schedule date not printed';
     return '';
   }
-  return { stdTable: stdTable, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

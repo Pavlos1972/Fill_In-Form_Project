@@ -51,7 +51,7 @@ test('a figure the reading did not find says "Not found" in its box (never an em
 test('an older line with an EMPTY box (read by 0.91 or before) is flagged "Empty" until the page fills it (0.93: from another quote of the same debt, else from the Fact Find, and says so)', () => {
   const s = withFF(), q = readFna(s, FULL); q.lines.filter(l => l.type === 'debt')[0].life.monthly = null; q.lines.forEach(l => { l.st = 'verify'; delete l.match; });
   const p = check.run(s).problems.filter(x => x.id === 'figures'); assert.strictEqual(p.length, 1); assert.match(p[0].short, /^Empty: monthly instalment \(Fact Find: R14,000\)\.$/);
-  check.settleAll(s); const debts = q.lines.filter(l => l.type === 'debt'); assert.strictEqual(debts[0].life.monthly, 14000, '0.93: the page fills it from the Fact Find (no other quote has it)'); assert.strictEqual(debts[0].via['life.monthly'], 'from the Fact Find');
+  check.settleAll(s); const debts = q.lines.filter(l => l.type === 'debt'); assert.strictEqual(debts[0].life.monthly, 14000, '0.93: the page fills it from the Fact Find (no other quote has it)'); assert.strictEqual(debts[0].oldsrc['life.monthly'].kind, 'factfind-json', 'Studio 3.5: the source is kept for the Checks panel, never as text on the table');
   assert.ok(debts.every(l => l.st === 'confirmed'), 'with every figure there, every debt line is ticked');
 });
 
@@ -71,7 +71,7 @@ test('the additional expense (dread) line has no life cover cell: N/A when made,
 test('the quote\'s dot and row: the income-against-net-income check, a standard that differs and a premium above budget are notes; with every figure there and a pay-out guide the quote is green', () => {
   const s = withFF({ net: v('R 90 000.00') }), q = readFna(s, FULL); q.cmp = { number: '100000081', rows: [], st: 'verify' };
   check.autoMatch(s, q); const r = check.run(s);
-  assert.ok(r.problems.some(p => p.id === 'fna.income'), 'the income check still says its piece (in the Checks panel)'); assert.ok(Object.keys(check.NOTE_IDS).sort().join() === 'budget,fna.income,standards');
+  assert.ok(r.problems.some(p => p.id === 'fna.income'), 'the income check still says its piece (in the Checks panel)'); assert.ok(Object.keys(check.NOTE_IDS).sort().join() === 'budget,fna.income,src.note,standards');
   q.lines.forEach(l => assert.strictEqual(l.st, 'confirmed', l.type)); assert.strictEqual(q.st, 'confirmed', 'the row is accepted'); assert.strictEqual(r.dots.fna, 'green', 'and so is the menu dot');
   assert.strictEqual(check.docLines(s, r.problems).filter(l => l.block === 'fna' && !/pay-out/.test(l.title))[0].state, 'checked', 'the quote\'s own Checks line: checked (the pay-out row has its own line)');
 });
@@ -154,6 +154,6 @@ test('the Presentation\'s current policies table is roomy: its own class, taller
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

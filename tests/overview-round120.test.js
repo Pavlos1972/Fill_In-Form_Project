@@ -29,7 +29,7 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 const accepted = (s, q, uw) => { store.setStatus(s, qpath(s, q), 'accepted'); store.setUw(s, qpath(s, q), uw || 'both'); return q; };
 
 test('the page is 1.2 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[012345])$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.1'), 'compared as decimals');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202)[a-z])').test(app('overview.html')), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202)[a-z])/.test(app(f)), f));
@@ -381,7 +381,7 @@ test('Paul 19:12: a counter offer is shown EXACTLY like every other quote of its
   const shape = x => calc.activeLines(x).map(l => [l.type, l.name || l.debt || '', l.src && l.src.kind, l.accelerated, !!(l.ip && l.ip.monthly), l.st]);
   assert.deepStrictEqual(shape(c), shape(Object.assign({}, q, { lines: q.lines })), 'every line is read into the counter offer the way the original\u2019s was: child care per child, each debt with its lender, Accelerated / Standalone, the instalment protector');
   check.settleAll(s);
-  assert.ok(calc.activeLines(c).some(l => l.type === 'debt' && l.life.monthly === 14000 && l.via && /Fact Find|quote/.test(l.via['life.monthly'])), 'a debt instalment the counter offer quote did not print is filled like any quote\u2019s (from the other quote or the Fact Find)');
+  assert.ok(calc.activeLines(c).some(l => l.type === 'debt' && l.life.monthly === 14000 && l.oldsrc && l.oldsrc['life.monthly'] && l.oldsrc['life.monthly'].kind === 'factfind-json'), 'a debt instalment the counter offer quote did not print is filled like any quote\u2019s (Studio 3.5: from the current Fact Find)');
   assert.deepStrictEqual(calc.totals(c), calc.totals(q)); assert.strictEqual(c.aciText, 'Premiums rise with the age adjuster');
   // its change moment pay-out: found and filled like any quote's
   const m = docs.applyCmp(s, { number: '400500777', rows: [{ key: 'total', today: 1000000, projected: 2000000 }] }, 'BR CMPO - 400500777.pdf');
@@ -400,8 +400,8 @@ test('Paul 19:12: a counter offer of ANOTHER insurer\u2019s quote is shown the w
 
 test('Paul 19:12: nothing in the three views is a summary: the screen, the PDF and the Presentation draw a counter offer with the same functions as every other quote', () => {
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/linesTable\(p, q, false\)/.test(ui) && /cmpHTML\(q, p\)/.test(ui) && !/q\.counterOf \? ''\s*:\s*cmpHTML/.test(ui), 'the screen: the same lines table and pay-out');
-  assert.ok(/y = linesTable\(doc, y, q, false/.test(pdf) && /y = cmpTable\(doc, y \+ 2, q\)/.test(pdf) && /y = uwBlock\(doc, y \+ 3, q\)/.test(pdf), 'the PDF: the same table, pay-out and terms for every quote');
+  assert.ok(/linesTable\(p, q, false\)/.test(ui) && /payoutBlock\(q, p\)/.test(ui) && !/q\.counterOf \? ''\s*:\s*cmpHTML/.test(ui), 'the screen: the same lines table and pay-out');
+  assert.ok(/y = linesTable\(doc, y, q, false/.test(pdf) && /y = cmpTable\(doc, y \+ 2, q, state\)/.test(pdf) && /y = uwBlock\(doc, y \+ 3, q\)/.test(pdf), 'the PDF: the same table, pay-out and terms for every quote');
   assert.ok(/\+ linesTable\(q, false, age0\)/.test(pr) && /hasCmp \? \[\['cmp', 'Your change moment pay-out'\]\]/.test(pr), 'the Presentation: the same lines table and pay-out tab');
-  const i1 = pdf.indexOf("y = linesTable(doc, y, q, false"), i2 = pdf.indexOf('counterHead(doc, y + 2, state, q)'), i3 = pdf.indexOf('y = cmpTable(doc, y + 2, q)'); assert.ok(i1 > 0 && i1 < i2 && i2 < i3, 'the premium before and after sits under the table, before the pay-out');
+  const i1 = pdf.indexOf("y = linesTable(doc, y, q, false"), i2 = pdf.indexOf('counterHead(doc, y + 2, state, q)'), i3 = pdf.indexOf('y = cmpTable(doc, y + 2, q, state)'); assert.ok(i1 > 0 && i1 < i2 && i2 < i3, 'the premium before and after sits under the table, before the pay-out');
 });

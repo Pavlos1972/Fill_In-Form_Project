@@ -488,3 +488,10 @@ input.noinfo::placeholder { color: #9a6200; opacity: 1; font-size: 11px; }
 .ovt.std td.aci1c .aci { white-space: normal; overflow-wrap: break-word; font-size: 11.5px; }
 /* Studio 3.4: a long ACI wording (over 40 characters) is clamped to four lines; the whole wording is the hover text */
 .ovt .acil { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: break-word; font-size: 11px; line-height: 1.2; }
+/* Studio 3.5: the change moment pay-out looks like BrightRock's own table: a grey header band, plain read-only cells */
+.ovt.cmp.guide thead tr.band th { background: #E4E7EB; color: #28303A; text-align: left; font-size: 13px; padding: 7px 10px; }
+.ovt.cmp.guide td { padding: 7px 10px; }
+.ovt.cmp.guide td.l { text-align: left; }
+.amberline.cmpunread { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Studio 3.5: a long "To check: ..." badge in a card's header wraps inside the card, never past its edge */
+.qcard .badge:not(.short) { white-space: normal; max-width: 100%; overflow-wrap: anywhere; display: inline-block; line-height: 1.35; }

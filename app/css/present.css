@@ -300,3 +300,5 @@
 .pres .ptbl.std td { padding-top: 6px; padding-bottom: 6px; }
 .pres .ptbl.std small.cov { margin-top: 2px; padding: 0 8px; font-size: 11.5px; }
 .pres .ptbl.std td.l small { font-size: 11.5px; }
+/* Studio 3.5: the change moment pay-out's header band, as on BrightRock's own table */
+.pres .ptbl.payout.guide thead tr.band th { background: #E4E7EB; color: #28303A; text-align: left; }

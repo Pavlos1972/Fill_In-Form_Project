@@ -36,20 +36,21 @@ test('a debt\'s Life cover instalment is carried into an empty Lump sum disabili
 });
 
 /* ---------- 7: a missing instalment comes from the other quote, else the Fact Find ---------- */
-test('a debt\'s missing instalment is taken from the client\'s other BrightRock quote of the same debt, else from the Fact Find, and the line says so; a typed figure and a quote\'s own figure are kept', () => {
+test('a debt\'s missing instalment is taken from the client\'s current Fact Find (Studio 3.5, Paul 14:57: never from another quote); a typed figure and a quote\'s own figure are kept; the source is never text on the table', () => {
   const s = withFF();
-  const fna = quote(s, 'fna', '100000081', [HOME(9000), { type: 'debt', debt: 'Revolving credit', life: { lump: 72000, monthly: 1873 }, lsd: { lump: 72000, monthly: null }, abi: 0 }]);
+  const fna = quote(s, 'fna', '100000081', [HOME(9500), { type: 'debt', debt: 'Revolving credit', life: { lump: 72000, monthly: 1999 }, lsd: { lump: 72000, monthly: null }, abi: 0 }]);
   const red = quote(s, 'reduced', '100000083', [HOME(null, 700000), { type: 'debt', debt: 'FNB Rev Credit', life: { lump: 72000, monthly: null }, lsd: { lump: 72000, monthly: null }, abi: 0 }]);
   assert.strictEqual(red.lines[0].life.monthly, 'Not found', 'the reduced quote printed no instalment');
   const n = check.settleAll(s); assert.ok(n >= 2);
   const home = red.lines[0], rev = red.lines[1];
-  assert.strictEqual(home.life.monthly, 9000); assert.strictEqual(home.via['life.monthly'], 'from the FNA quote CP 100000081'); assert.strictEqual(home.lsd.monthly, 9000, 'and the Lump sum disability box carries it');
-  assert.strictEqual(rev.life.monthly, 1873, '"FNB Rev Credit" is the FNA\'s "Revolving credit": same debt'); assert.match(rev.via['life.monthly'], /^from the FNA quote CP 100000081$/);
-  const s2 = withFF(), only = quote(s2, 'reduced', '100000083', [HOME(null)]); check.settleAll(s2);
-  assert.strictEqual(only.lines[0].life.monthly, 9000); assert.strictEqual(only.lines[0].via['life.monthly'], 'from the Fact Find', 'no other quote has it: the Fact Find\'s instalment');
-  assert.ok(calc.activeLines(only).every(l => l.st === 'confirmed'), 'with every figure there the line is ticked');
+  assert.strictEqual(home.life.monthly, 9000, 'the Fact Find\'s R9,000, never the FNA quote\'s R9,500'); assert.strictEqual(home.oldsrc['life.monthly'].kind, 'factfind-json'); assert.strictEqual(home.lsd.monthly, 9000, 'and the Lump sum disability box carries it');
+  assert.ok(!home.via || !home.via['life.monthly'], 'no reference text');
+  assert.strictEqual(rev.life.monthly, 1873, '"FNB Rev Credit" is the Fact Find\'s "Revolving credit": same debt');
+  assert.strictEqual(fna.lines[0].life.monthly, 9500, 'a quote\'s own figure is kept');
+  const notes = check.run(s, { ran: true }).problems.filter(p => p.id === 'src.note'); assert.ok(notes.length >= 1 && /current Fact Find ff\.json/.test(notes[0].message), 'one line in the Checks panel for the document');
+  assert.strictEqual(check.realOnes(notes).length, 0, 'said, never counted');
   const typed = quote(withFF(), 'reduced', '100000084', [Object.assign(HOME(null), { life: { lump: 900000, monthly: null } })]); typed.lines[0].life.monthly = 7777; typed.lines[0].by = 'person';
-  check.fillInstalments({ blocks: { reduced: { quotes: [typed] }, fna: { quotes: [] }, shortfallQuote: { quotes: [] }, comparative: { quotes: [] } }, factFind: { facts: { debts: [] } } }); assert.strictEqual(typed.lines[0].life.monthly, 7777);
+  check.fillInstalments({ blocks: { policies: { items: [] }, reduced: { quotes: [typed] }, fna: { quotes: [] }, shortfallQuote: { quotes: [] }, comparative: { quotes: [] } }, factFind: { facts: { debts: [] } } }); assert.strictEqual(typed.lines[0].life.monthly, 7777);
 });
 
 /* ---------- 10: the same debt under another spelling ---------- */
@@ -140,7 +141,7 @@ test('the BrightRock e-mail: text is made readable (quoted-printable, base64, HT
   const s = withFF(), fna = quote(s, 'fna', '100000081', [{ type: 'death', life: { lump: 300000 }, abi: 3 }]), sf = quote(s, 'shortfallQuote', '100000082', [{ type: 'death', life: { lump: 200000 }, abi: 3 }]), other = quote(s, 'reduced', '100000083', [{ type: 'death', life: { lump: 100000, monthly: 2000 }, abi: 3 }]);
   assert.strictEqual(fna.lines[0].life.monthly, 'Not found');
   const a = docs.applyBrEmail(s, { quotes: [{ number: 'CP 100000081', deathIncomePortion: 4500 }, { number: '100000082', deathIncomePortion: 'R 2 250' }, { number: '100000083', deathIncomePortion: 9999 }, { number: '100000099', deathIncomePortion: 1 }, { number: '100000081', deathIncomePortion: null }] }, 'mail.eml', { date: '19/11/2026' });
-  assert.strictEqual(fna.lines[0].life.monthly, 4500); assert.strictEqual(fna.lines[0].via['life.monthly'], 'from the BrightRock email 19/11'); assert.strictEqual(sf.lines[0].life.monthly, 2250);
+  assert.strictEqual(fna.lines[0].life.monthly, 4500); assert.strictEqual(fna.lines[0].via['life.monthly'], 'from the BrightRock email 19/11', 'kept in the file; Studio 3.5: shown only in the Checks panel'); assert.strictEqual(sf.lines[0].life.monthly, 2250);
   assert.strictEqual(other.lines[0].life.monthly, 2000, 'the quote printed it: kept'); assert.deepStrictEqual(a.unmatched, ['100000099']); assert.strictEqual(a.nofigure, 1); assert.strictEqual(a.filled.length, 2);
   check.autoMatch(s, fna); assert.strictEqual(fna.lines[0].st, 'confirmed', 'with the figure there the line is ticked');
   const s2 = withFF(), q2 = quote(s2, 'fna', '100000081', [{ type: 'death', life: { lump: 300000 }, abi: 3 }]); const b = docs.applyBrEmail(s2, { quotes: [{ number: null, deathIncomePortion: 3100 }] }, 'pasted', { quote: q2 });
@@ -184,9 +185,9 @@ test('every need line (household, child, debt, death-related, additional expense
 
 /* ---------- the contract ---------- */
 test('the contract: revision l, the page version 0.95, the layout still 0.1; new keys are only aciPoints (policy, quote) and via (line)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision l/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
   const s = withFF(), q = quote(s, 'fna', '100000081', [HOME(null)]); check.settleAll(s); const back = store.fromJSON(store.toJSON(s));
-  assert.strictEqual(back.blocks.fna.quotes[0].lines[0].via['life.monthly'], 'from the Fact Find', 'via survives a save and an open');
+  assert.strictEqual(back.blocks.fna.quotes[0].lines[0].oldsrc['life.monthly'].kind, 'factfind-json', 'Studio 3.5: the source (oldsrc) survives a save and an open');
   docs.logDoc(s, 'mail.eml', 'bremail', 'read'); assert.strictEqual(s.documents[s.documents.length - 1].block, 'bremail');
 });

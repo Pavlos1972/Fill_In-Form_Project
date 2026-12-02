@@ -22,23 +22,22 @@ test('item 1: every See more card and fold starts closed: on load, on an opened 
   assert.ok(!/openSet\[r\.quote\.id\] = true/.test(ui) && !/openSet\[pr\.item\.id\] = true/.test(ui) && !/openSet\[gl\.item\.id\] = true/.test(ui), 'a quote, proposal or goal report read stays closed');
 });
 
-test('item 2: a missing debt instalment and an FNA\'s death-related income portion are filled from old overviews and Fact Finds, with file and date, amber until ticked; the newest dated wins; a choice stays', () => {
+test('item 2 (Studio 3.5, Paul 14:57): a missing debt instalment and an FNA\'s death-related income portion come from the newest overview\'s matching block, then the newest old Fact Find; one figure, no candidates, amber until ticked', () => {
   const s = marsh(), q = calc.quotes(s, 'fna')[0], d = q.lines.find(l => l.type === 'debt'), de = q.lines.find(l => l.type === 'death');
-  d.life.monthly = 'Not found'; de.life.monthly = 'Not found';
-  assert.deepStrictEqual(docs.classify('Client Overview - 2024.xlsx', '1. Overview').block, 'oldfig', 'an old overview in Excel');
-  assert.deepStrictEqual(docs.classify('WR Overview - 10.12.25 - (Marsh, Daniel).pdf', '1. Overview \\ 2025').block, 'oldfig', 'an old overview PDF');
+  d.life.monthly = 'Not found'; d.lsd.monthly = 'Not found'; de.life.monthly = 'Not found'; delete d.oldsrc;
+  assert.deepStrictEqual(docs.classify('Client Overview - 2024.xlsx', '1. Overview').block, 'oldfig', 'an overview in Excel');
+  assert.deepStrictEqual(docs.classify('WR Overview - 10.12.25 - (Marsh, Daniel).pdf', '1. Overview \\ 2025').block, 'oldfig', 'an overview PDF');
   assert.deepStrictEqual(docs.classify('Fact Find (Audio to Text) - 01.06.25 - (Daniel Marsh).pdf', '2. Fact Find \\ 2025').block, 'oldfig', 'an old Fact Find PDF');
-  let r = docs.applyOldFigures(s, { date: '01/03/2024', debts: [{ name: d.debt, instalment: 11000 }], deathIncomePortion: 15000 }, 'Client Overview - 2024.xlsx', '');
-  assert.strictEqual(d.life.monthly, 11000); assert.strictEqual(de.life.monthly, 15000); assert.match(d.via['life.monthly'], /^from the old overview Client Overview - 2024\.xlsx dated 01\/03\/2024$/);
-  const probs = check.run(s, { ran: true }).problems.filter(p => p.id === 'oldfig'); assert.ok(probs.length >= 2 && probs.every(p => p.line), 'amber, one check per line, until ticked');
-  docs.applyOldFigures(s, { date: '01/06/2025', debts: [{ name: d.debt, instalment: 11800 }] }, 'Fact Find (Audio to Text) - 01.06.25 - (Daniel Marsh).pdf', '');
-  assert.strictEqual(d.life.monthly, 11800, 'the newest dated old document wins');
-  assert.ok(/old documents differ/.test(check.run(s, { ran: true }).problems.filter(p => p.id === 'oldfig' && p.line === d.id)[0].message), 'two that differ say so');
-  docs.useOldFigure(d, 'life.monthly', 0); docs.applyOldFigures(s, { date: '01/09/2025', debts: [{ name: d.debt, instalment: 12000 }] }, 'Overview 09.25.pdf', '');
-  assert.strictEqual(d.life.monthly, 11000, 'the adviser\'s Use choice stays');
+  docs.applyOldFigures(s, { date: '01/03/2025', blocks: [{ kind: 'policy', number: '700000001', debts: [{ name: d.debt, instalment: 99 }], deathIncomePortion: 1 }, { kind: 'fna', number: q.number, debts: [{ name: d.debt, instalment: 11000 }], deathIncomePortion: 15000 }] }, 'Client Overview - 2025.xlsx', '');
+  assert.strictEqual(d.life.monthly, 11000, 'from the FNA block, never the policy block'); assert.strictEqual(de.life.monthly, 15000); assert.strictEqual(d.oldsrc['life.monthly'].file, 'Client Overview - 2025.xlsx');
+  assert.ok(!d.via || !d.via['life.monthly'], 'no reference text on the table');
+  const probs = check.run(s, { ran: true }).problems.filter(p => p.id === 'oldfig'); assert.strictEqual(probs.length, 1, 'ONE line in the Checks panel per document'); assert.match(probs[0].message, /newest overview Client Overview - 2025\.xlsx/);
+  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'factfind', debts: [{ name: d.debt, instalment: 11800 }] }] }, 'Fact Find - 01.06.25.pdf', '');
+  assert.strictEqual(d.life.monthly, 11000, 'the old Fact Find only gives what the overview did not');
+  const ui = app('js/ov-ui.js'); assert.ok(!/data-oldpick|useOldFigure|old documents differ/.test(ui + app('js/ov-check.js') + app('js/ov-docs.js')), 'the pick-list code is gone');
   store.accept(s, 'blocks.fna.quotes.0.lines.' + q.lines.indexOf(d)); assert.ok(!check.run(s, { ran: true }).problems.some(p => p.id === 'oldfig' && p.line === d.id), 'ticked: no longer to check');
   const typed = marsh(), tq = calc.quotes(typed, 'fna')[0], td = tq.lines.find(l => l.type === 'debt'), before = td.life.monthly;
-  docs.applyOldFigures(typed, { date: '01/03/2024', debts: [{ name: td.debt, instalment: 99 }] }, 'Client Overview - 2024.xlsx', ''); assert.strictEqual(td.life.monthly, before, 'a figure the quote printed is never replaced');
+  docs.applyOldFigures(typed, { date: '01/03/2024', blocks: [{ kind: 'fna', debts: [{ name: td.debt, instalment: 99 }] }] }, 'Client Overview - 2024.xlsx', ''); assert.strictEqual(td.life.monthly, before, 'a figure the quote printed is never replaced');
 });
 
 test('item 2: an old overview saved as Excel is read in the page as text, read only', async () => {
@@ -109,49 +108,44 @@ const fna = s => calc.quotes(s, 'fna')[0];
 const ofType = (x, t) => x.lines.filter(l => l.type === t && !l.removed)[0];
 const balanceChecks = s => check.run(s, { ran: true }).problems.filter(x => x.id === 'balance');
 
-test('item 10: a balanced FNA and policy schedule show no red and no balance check', () => {
+test('item 10: a balanced FNA shows no red and no balance check; Studio 3.5 (Paul): a current policy schedule is never judged', () => {
   const s = marsh();
-  assert.strictEqual(typeof calc.incomeBalance, 'function', 'the rule exists');
-  assert.ok(calc.incomeBalance(fna(s)).ok && calc.incomeBalance(policy(s)).ok);
+  assert.ok(calc.incomeBalance(fna(s)).ok); assert.strictEqual(calc.incomeBalance(policy(s)), null, 'the policy is never judged');
   assert.deepStrictEqual(calc.incomeBalance(fna(s)).totals, { life: 60000, lsd: 60000, ip: 60000 });
   assert.strictEqual(balanceChecks(s).length, 0);
 });
 
-test('item 10: an FNA and a schedule with a missing debt instalment are red under life cover AND lump sum disability, with the short sentence and one amber check naming the line', () => {
+test('item 10: an FNA with a missing debt instalment is red under life cover AND lump sum disability, with the short sentence and one amber check; the schedule is not', () => {
   const s = marsh();
-  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = 'Not found'; });
-  [fna(s), policy(s)].forEach(x => {
-    const b = calc.incomeBalance(x);
-    assert.strictEqual(b.ok, false); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, true); assert.strictEqual(b.red.ip, false);
-    assert.strictEqual(b.sentence, 'Does not balance: information is missing.');
-  });
-  const ch = balanceChecks(s); assert.strictEqual(ch.length, 2, 'one check each');
-  ch.forEach(c => { assert.ok(/Life cover R[\d,]+ p\.m\. \(.+\); Lump sum disability R[\d,]+ p\.m\. \(.+\); Income protector R[\d,]+ p\.m\. \(.+\)\. Missing: the monthly instalment of House - Oakview\./.test(c.message), c.message); });
-  assert.ok(check.realOnes(ch).length === 2, 'they count as to check');
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = 'Not found'; delete d.oldsrc; });
+  const b = calc.incomeBalance(fna(s));
+  assert.strictEqual(b.ok, false); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, true); assert.strictEqual(b.red.ip, false);
+  assert.strictEqual(b.sentence, 'Does not balance: information is missing.');
+  assert.strictEqual(calc.incomeBalance(policy(s)), null);
+  const ch = balanceChecks(s); assert.strictEqual(ch.length, 1, 'one check, the FNA\'s');
+  assert.ok(/Missing: the monthly instalment of House - Oakview\./.test(ch[0].message), ch[0].message);
+  assert.strictEqual(calc.cellVal(ofType(policy(s), 'debt'), 'life', 'monthly', policy(s)), calc.NO_INFO, 'the schedule\'s missing instalment reads No information available');
 });
 
-test('item 10: the missing instalment is filled from an old overview into BOTH life cover and lump sum disability, on the schedule and the FNA, with its source; never worked out from the rule', () => {
+test('item 10: the missing instalment is filled from the newest overview into BOTH life cover and lump sum disability, each from its own block; never worked out from the rule', () => {
   const s = marsh();
-  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = null; });
-  check.settleAll(s);
-  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); if (d.life.monthly != null) assert.ok(d.via && d.via['life.monthly'] && !/net income|balance/i.test(d.via['life.monthly']) && d.lsd.monthly === d.life.monthly, 'a figure filled by the page names a document (the one instalment in both cells), never the rule'); });
-  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = null; delete d.via; });
-  assert.ok(!/incomeBalance|net income/.test(app('js/ov-docs.js').split('function applyOldFigures')[1].split('\n  function ')[0]), 'the old-figure fill never uses the rule');
-  docs.applyOldFigures(s, { date: '01/06/2025', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 11500 }] }, 'Client Overview 2025.xlsx', '01/06/2025');
-  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); assert.strictEqual(d.life.monthly, 11500); assert.strictEqual(d.lsd.monthly, 11500); assert.ok(/old overview .* 01\/06\/2025/.test(d.via['life.monthly']) && /old overview/.test(d.via['lsd.monthly'])); assert.ok(calc.incomeBalance(x).ok); });
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = null; delete d.via; delete d.oldsrc; });
+  assert.ok(!/incomeBalance|net income/.test(app('js/ov-docs.js').split('function applyOldFigures')[1].split('\n  function ')[0]), 'the fill never uses the rule');
+  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', debts: [{ name: 'House - Oakview', instalment: 11500 }] }, { kind: 'fna', debts: [{ name: 'House - Oakview', instalment: 11500 }] }] }, 'Client Overview 2025.xlsx', '01/06/2025');
+  [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); assert.strictEqual(d.life.monthly, 11500); assert.strictEqual(d.lsd.monthly, 11500); assert.strictEqual(d.oldsrc['lsd.monthly'].file, 'Client Overview 2025.xlsx'); });
+  assert.ok(calc.incomeBalance(fna(s)).ok);
 });
 
-test('item 10: a missing death-related income portion shows "No information available" under life cover only, stays out of the total and keeps the row red; lump sum disability is never asked for it', () => {
+test('item 10: a missing death-related income portion shows "No information available" under life cover only (plain amber), out of the total; the FNA row stays red, the schedule is never judged', () => {
   const s = marsh();
   [fna(s), policy(s)].forEach(x => {
     const dl = ofType(x, 'death'); dl.life.monthly = null;
     assert.strictEqual(calc.cellVal(dl, 'life', 'monthly', x), calc.NO_INFO);
-    assert.strictEqual(calc.NO_INFO, 'No information available');
     assert.strictEqual(calc.cellVal(dl, 'lsd', 'monthly', x), 'N/A');
-    const b = calc.incomeBalance(x); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, false);
-    assert.deepStrictEqual(b.missing.map(m => m.pillars), [['life']]);
   });
-  balanceChecks(s).forEach(c => assert.ok(/Missing: the death-related income portion\./.test(c.message) && !/lump sum disability[^;]*death/i.test(c.message)));
+  const b = calc.incomeBalance(fna(s)); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, false); assert.deepStrictEqual(b.missing.map(m => m.pillars), [['life']]);
+  assert.strictEqual(calc.incomeBalance(policy(s)), null);
+  balanceChecks(s).forEach(c => assert.ok(/Missing: the death-related income portion\./.test(c.message)));
 });
 
 test('item 10: a servicing change, a reduced, shortfall or comparative quote and a counter offer are never judged', () => {
