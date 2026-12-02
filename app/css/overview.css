@@ -475,3 +475,6 @@ ul.svchg li.removed { color: #B3261E; }
 .ovt tr.balnote small.rednote { color: #b3261e; font-weight: 600; font-size: 12.5px; }
 input.noinfo::placeholder { color: #9a6200; opacity: 1; font-size: 11px; }
 .ovt.lines input.notdoc { font-size: 10.5px; padding-left: 3px; padding-right: 3px; text-overflow: clip; }          /* Studio 3.2: "Not on document" fits a money box in a line */
+#main .ccard .cgrid > * { min-width: 0; }
+#main .ccard input { width: 100%; box-sizing: border-box; max-width: none; }          /* Studio 3.2: a name such as the broker's is never cut in a card */
+#main .ccard .f input:not([list]) { padding-right: 10px; }          /* the Fact Find's room for a status pill: the Studio's header boxes have none */

@@ -1726,6 +1726,15 @@
     if (row.ff === 'unclear') return { cls: '', text: 'The page cannot tell which insurer this folder is' };
     return { cls: '', text: 'The Fact Find has not been read into this overview yet, so nothing is compared with it' };
   }
+  /* Studio 3.2 (item 2): the Fact Find this overview was filled from (its PDF beside the .json), or a Fact Find PDF dated on or after it, is not an OLD Fact Find */
+  function currentFactFindPdf(name) {
+    if (!/\.pdf$/i.test(name || '') || !/fact ?find/i.test(name || '')) return false;
+    var ff = state.factFind && state.factFind.file ? String(state.factFind.file).replace(/\.json$/i, '') : '';
+    if (ff && String(name).replace(/\.pdf$/i, '') === ff) return true;
+    var dk = function (t) { var m = /(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/.exec(t || ''); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); };
+    var hd = state.factFind && state.factFind.facts && state.factFind.facts.header && state.factFind.facts.header.date, mine = dk(ff) || dkey(hd) || dkey(state.header && state.header.meetingDate), it = dk(name);          // the Fact Find's own date, else its Date completed, else the meeting
+    return !!(mine && it && it >= mine);
+  }
   function pickList(res, plan) {
     var F = window.FF && FF.folders, groups = res.groups || [], tp = tickPlan(res, plan), tick = tp.tick, prior = res.priorRead, rowOf = function (i) { return plan && plan.live ? plan.live[i] : null; };
     var fileRow = function (f, i, label, cls, warn, add) {
@@ -1899,7 +1908,7 @@
       else toastLink((why ? why + ' ' : '') + 'Nothing was loaded.', 'Open the normal file window', function () { $('#docIn').click(); }, 60000);
     }
     function showList(res, click) {
-      res.files = uniqueFiles(res.files);
+      res.files = uniqueFiles(res.files).filter(function (f) { return !currentFactFindPdf(f.name); });          // Studio 3.2 (item 2): only an OLDER Fact Find PDF is read for a missing figure, never this review's own
       (res.groups || []).forEach(function (g) { g.files = g.files.filter(function (f) { return res.files.indexOf(f) >= 0; }); if (window.FF && FF.folders) g.pick = FF.folders.newestOf(g.files); });          // a copy that was dropped as a duplicate is not in its group either
       if (!res.files.length) { normal('No documents were found in ' + res.label + '.', click); return; }
       $('#toast').hidden = true; searching();

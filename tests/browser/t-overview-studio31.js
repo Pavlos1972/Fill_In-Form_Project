@@ -66,7 +66,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(250);
   const pl = await p.evaluate(() => document.querySelector('#pres').innerText);
   ok(!/\bDOC\b/.test(pl) && /BrightRock 700000001/.test(pl), '12. the policy row says Start, never DOC, with the trade name and number');
-  ok(/\d+% \/ \d+%/.test(pl), '8. the Presentation\'s policy row shows the same ABI list');
+  ok(/\d+% \/ \d+%/.test(pl.replace(/\u200b/g, '')), '8. the Presentation\'s policy row shows the same ABI list');          // Studio 3.2: the list may wrap at its slashes (zero-width spaces)
   await p.screenshot({ path: out + '/s31-pres-policies.png' });
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
   ok(!/Other broker/.test(await p.evaluate(() => document.querySelector('#pres').innerText)), '11. Another broker, never Other broker');
