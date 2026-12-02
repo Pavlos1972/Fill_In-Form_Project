@@ -87,11 +87,11 @@ test('the cover: the client\'s name, "Your financial overview", the date, the br
   assert.ok(/Test Client/.test(c) && /Your financial overview/.test(c) && /Prepared 05\/01\/2027/.test(c) && /by Broker Paul Kafentzis/.test(c) && /Astute report: 20\/12\/2026/.test(c), c.slice(0, 300));
 });
 
-test('the quote: its status, CP number, lines, totals, premium, and the change moment pay-out and comparison on the SAME page', () => {
+test('the quote: its status, CP number, lines, totals, premium, and the change moment pay-out and comparison on the SAME page (Studio 3.4: the standard table: "Total covers", debt and bank joined by a middle dot)', () => {
   PDF.build(filled());
   const t = page(FNA);
-  ['7. New policy quotes', 'Pending client decision', 'BrightRock FNA 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan - Test Bank', 'Death-related needs',
-    'Total lump sum', 'R3,900,000', 'R500,000', 'R3,280,000', 'Total income protected', 'R40,000 p.m.', 'N/A', 'Monthly premium', 'R2,900'].forEach(x => assert.ok(t.includes(x), 'the FNA page has: ' + x));
+  ['7. New policy quotes', 'Pending client decision', 'BrightRock FNA 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan \u00b7 Test Bank', 'Death-related needs',
+    'Total covers', 'R3,900,000', 'R500,000', 'R3,280,000', 'Total income protected', 'R40,000 p.m.', 'N/A', 'Monthly premium', 'R2,900'].forEach(x => assert.ok(t.includes(x), 'the FNA page has: ' + x));
   ['Your change moment pay-out', 'Total for all your needs', 'Your retirement needs', 'Amy Client', 'R80,000', 'R60,000', '31/12/2046', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', '+R2,900,000', '+R800']
     .forEach(x => assert.ok(t.includes(x), 'the same page has: ' + x));
   assert.ok(/Instalment Protector: if you are retrenched/.test(t), 'the Instalment Protector explanation sits under the quote');
@@ -175,7 +175,7 @@ test('round 2.1: the five blocks of Where you are now always have a page; every 
 test('the PDF always holds the full policies and quotes: nothing of the screen\'s See more / See less reaches it', () => {
   const s = filled(); PDF.build(s);
   const t = all();
-  assert.ok(t.includes('Child care\nAmy Client') && t.includes('Debt\nHome loan - Test Bank') && t.includes('Our Insurer') && t.includes('R1,000,000'), 'every line of every quote and policy is printed');
+  assert.ok(t.includes('Child care\nAmy Client') && t.includes('Debt\nHome loan \u00b7 Test Bank') && t.includes('Our Insurer') && t.includes('R1,000,000'), 'every line of every quote and policy is printed');
   assert.ok(!/See more|See less/.test(t));
 });
 
@@ -198,7 +198,7 @@ test('what is for Sitamah and Paul only is never printed: the checks, the amber 
 test('a removed quote is not printed; a second quote of the same kind gets its own table, status and comparison (round 2.4: not an FNA, of which only the latest is shown)', () => {
   const s = filled(); const q2 = store.addQuote(s, 'reduced'); q2.number = '100000002'; q2.status = 'accepted'; q2.uw = 'standard'; q2.premium = 3100;
   PDF.build(s);
-  const RED = POS.newq, t = page(RED), n = x => (x.match(/Total lump sum/g) || []).length;                // Studio 3.0 (spec 10): every new business quote is a block on the one New policy quotes page
+  const RED = POS.newq, t = page(RED), n = x => (x.match(/Total covers/g) || []).length;                // Studio 3.0 (spec 10): every new business quote is a block on the one New policy quotes page
   PDF.build(filled()); const base = n(page(RED)), baseCmp = (page(RED).match(/Compared with what you have now/g) || []).length;
   assert.ok(t.includes('BrightRock Reduced 100000002') && (t.match(/Compared with what you have now/g) || []).length === baseCmp + 1 && n(t) === base + 1);
   q2.uw = 'declinedOther'; PDF.build(s); assert.ok(!page(RED).includes('100000002'), 'Studio 2.5: a quote the insurer declined is History: not printed');

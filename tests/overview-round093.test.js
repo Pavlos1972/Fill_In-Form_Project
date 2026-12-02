@@ -114,15 +114,15 @@ test('block 11: a box that is still empty gets the Fact Find\'s answer whatever 
 });
 
 /* ---------- 1: the ACI as short points ---------- */
-test('the ACI is 1 to 3 short points: the reading\'s points, else cut from the wording (3 at most, 56 characters each); one clause stays whole; every screen uses them', () => {
+test('the ACI is 1 to 3 short points: the reading\'s points, else cut from the wording (3 at most, 56 characters each); one clause stays whole (Studio 3.4: the screen, the PDF and the Presentation show only the document\'s ACI words, never the points)', () => {
   assert.deepStrictEqual(calc.aciPoints({ aciText: 'x'.repeat(200), aciPoints: ['Reviewed yearly after year 1', 'Extra cover priced pro rata', 'c', 'd'] }), ['Reviewed yearly after year 1', 'Extra cover priced pro rata', 'c']);
   assert.deepStrictEqual(calc.aciPoints({ aciText: '7.5% + age rater' }), ['7.5% + age rater']); assert.deepStrictEqual(calc.aciPoints({ aci: 10 }), ['10% fixed']); assert.deepStrictEqual(calc.aciPoints({}), []);
   const long = 'The premium is reviewed every year on the policy anniversary. Cover for children is priced pro rata from the second year; waiver of premium is not indexed. Further wording follows here and continues.';
   const pts = calc.aciPoints({ aciText: long }); assert.ok(pts.length >= 2 && pts.length <= 3 && pts.every(p => p.length <= 56), JSON.stringify(pts));
   assert.deepStrictEqual(calc.aciPoints({ aciText: 'EACH YEAR WITH AGE AND BENEFIT INCREASES on policy anniversary' }), ['EACH YEAR WITH AGE AND BENEFIT INCREASES on policy anniversary'], 'one clause of a normal length stays whole');
   const ui = app('js/ov-ui.js'), pr = app('js/ov-present.js'), pdf = app('js/ov-pdf.js'), css = app('css/present.css');
-  assert.ok(/function aciHTML\(x\)/.test(ui) && /<ul class="aciu" title="/.test(ui), 'the entry screen: points, the whole wording on hover'); assert.ok(/ACI in short points/.test(ui) && /taLines\(p \+ '\.aciPoints'\)/.test(ui), 'a box for the points in the policy and quote cards');
-  assert.ok(/class="a aci pts"/.test(pr) && /calc\.aciPoints\(x\)/.test(pr) && /\.pres \.ptbl \.a\.aci\.pts/.test(css), 'the Presentation'); assert.ok(/calc\.aciPoints\(x\)/.test(pdf) && /'- ' \+ t/.test(pdf), 'the PDF');
+  assert.ok(/function aciHTML\(x\) \{ var full = calc\.fmtAci\(x\); return full \? esc\(full\) : ''; \}/.test(ui) && !/<ul class="aciu"/.test(ui), 'the entry screen: the document\'s ACI words, no points (Studio 3.4)'); assert.ok(!/ACI in short points/.test(ui) && !/taLines\(p \+ '\.aciPoints'\)/.test(ui), 'Studio 3.4: no box for the points any more (the ACI is the document\'s words only)');
+  assert.ok(!/class="a aci pts"/.test(pr) && !/calc\.aciPoints\(/.test(pr) && /function AC\(x\) \{ var t = calc\.fmtAci\(x\)/.test(pr) && /T\.aci \? '<span class="a aci"/.test(pr), 'the Presentation: the ACI words in one merged cell (Studio 3.4)'); assert.ok(!/\bAC\(/.test(pdf) && /content: t\(T\.aci \|\| calc\.NOT_ON_DOC\), rowSpan: n/.test(pdf), 'the PDF: the ACI words in one merged cell, no points drawn (Studio 3.4)');
   const s = withFF(), item = s.blocks.policies.items[0]; docs.applyPolicy(s, item, { insurer: 'Liberty', aciText: long, aciPoints: ['Reviewed yearly after year 1', 'Extra cover priced pro rata'] }, 'sched.pdf');
   assert.deepStrictEqual(item.aciPoints, ['Reviewed yearly after year 1', 'Extra cover priced pro rata']); assert.strictEqual(item.aciText, long, 'the whole wording is kept');
   assert.deepStrictEqual(store.parseCell('one\ntwo\n\nthree\nfour', 'lines'), ['one', 'two', 'three']); assert.strictEqual(store.parseCell('  ', 'lines'), null);
@@ -176,13 +176,15 @@ test('every need line (household, child, debt, death-related, additional expense
   assert.deepStrictEqual(item.lines.map(l => l.accelerated), [false, true], 'our BrightRock policies too');
   assert.match(docs.promptFor('fna'), /EVERY need line \(household, each child, each debt, death-related needs, additional expense needs \/ dread\) says whether its cover is ACCELERATED/); assert.match(docs.promptFor('fna'), /HOUSEHOLD \(Standalone\), CHILD CARE - name \(Standalone\), DEATH RELATED NEEDS \(WOL - Standalone\)/);
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/l\.type === 'household' \|\| l\.type === 'child' \|\| l\.type === 'death' \|\| l\.type === 'dread'\) need \+= '<div class="accsel">' \+ accSel\(p \+ '\.accelerated'/.test(ui), 'the entry screen: a choice under every need');
-  assert.ok(/if \(l\.type !== 'other'\) need \+= '\\n' \+ calc\.accText\(l\)/.test(pdf), 'the PDF'); assert.ok(/var cov = l\.type !== 'other' \? '<small class="cov">' \+ calc\.accText\(l\)/.test(pr), 'the Presentation');
+  assert.deepStrictEqual(calc.stdTable(q).rows.map(r => r.chip), calc.stdRows(q).map(l => calc.accText(l)), 'Studio 3.4: the standard table carries every need\'s type, Standalone unless accelerated');
+  assert.strictEqual(calc.stdTable({ lines: [store.newLine('other', { label: 'Cover' })] }).rows[0].chip, '', 'another insurer\'s benefit line has none');
+  assert.ok(/if \(r\.chip\) need \+= '<div class="accsel">' \+ accSel\(p \+ '\.accelerated'\)/.test(ui), 'the entry screen: a choice under every need');
+  assert.ok(/\(r\.chip \? '\\n' \+ r\.chip : ''\)/.test(pdf), 'the PDF'); assert.ok(/r\.chip \? '<small class="cov">' \+ esc\(r\.chip\)/.test(pr), 'the Presentation');
 });
 
 /* ---------- the contract ---------- */
 test('the contract: revision l, the page version 0.95, the layout still 0.1; new keys are only aciPoints (policy, quote) and via (line)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision l/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
   const s = withFF(), q = quote(s, 'fna', '100000081', [HOME(null)]); check.settleAll(s); const back = store.fromJSON(store.toJSON(s));
   assert.strictEqual(back.blocks.fna.quotes[0].lines[0].via['life.monthly'], 'from the Fact Find', 'via survives a save and an open');

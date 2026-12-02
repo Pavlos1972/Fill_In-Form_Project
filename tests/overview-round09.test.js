@@ -135,9 +135,11 @@ test('the reading is told: the need-by-need lines are for BrightRock only; every
   assert.match(p, /ONLY to a BrightRock policy/); assert.match(p, /exactly ONE line of type "other"/); assert.match(p, /NEVER use the types household, child, debt, death or dread for a policy that is not BrightRock/);
 });
 
-test('the screen: a policy of another insurer is "Benefits" with only "+ A benefit"; a BrightRock policy keeps its needs and their buttons', () => {
+test('the screen: a policy of another insurer is "Benefits" with only "+ A benefit"; a BrightRock policy keeps its needs and their buttons (Studio 3.4: one standard table, the column is "Need" for every insurer, another insurer\'s benefits are its own rows)', () => {
   const ui = app('js/ov-ui.js');
-  assert.match(ui, /flat = isPolicy && !!String\(c\.insurer \|\| ''\)\.trim\(\) && !store\.isBright\(c\.insurer\)/); assert.match(ui, /flat \? 'Benefits' : 'Need'/); assert.ok(!/data-addl/.test(ui), 'round 2.0: no "+ A benefit" or any other add-line button: a schedule is added whole');
+  const T = calc.stdTable({ insurer: 'Liberty', lines: [store.newLine('other', { label: 'Cover', life: { lump: 1000000 } })] });
+  assert.strictEqual(T.head.need, 'Need', 'the standard table has one Need column for every insurer'); assert.deepStrictEqual([T.rows[0].need, T.rows[0].chip], ['Cover', ''], 'another insurer\'s benefit is a row of its own, named as the document names it, with no type chip');
+  assert.match(ui, /else if \(l\.type === 'other'\) need = inp\(p \+ '\.label'/); assert.ok(!/data-addl/.test(ui), 'round 2.0: no "+ A benefit" or any other add-line button: a schedule is added whole');
 });
 
 /* ---------- 3. a quote once ---------- */
@@ -214,7 +216,7 @@ test('the change moment pay-out table: no x on a row, no "+ A child row", four c
 
 test('every table of the entry screen is inside a rounded wrapper (16px): lines, totals, comparison, pay-out, policies, group, investments, shortfall, proposed', () => {
   const ui = app('js/ov-ui.js'), css = app('css/overview.css');
-  const tables = (ui.match(/<table class="ovt/g) || []).length, wrapped = (ui.match(/<div class="ovw"><table class="ovt/g) || []).length + (ui.match(/<table class="ovt lines pgrid"/g) || []).length;          // Studio 3.3 (item 2): the policy lines' grid table sits inside the policies table's own row, which is wrapped
+  const tables = (ui.match(/<table class="ovt/g) || []).length, wrapped = (ui.match(/<div class="ovw"><table class="ovt/g) || []).length + ((/if \(grid\) return table;/.test(ui) && /return '<div class="ovw">' \+ table/.test(ui)) ? (ui.match(/var table = '<table class="ovt lines std/g) || []).length : 0);          /* Studio 3.4: the standard lines table is wrapped unless it sits in the policies table's own row */          // Studio 3.3 (item 2): the policy lines' grid table sits inside the policies table's own row, which is wrapped
   assert.ok(tables >= 8 && tables === wrapped, 'every <table class="ovt"> is wrapped: ' + tables + ' tables, ' + wrapped + ' wrapped');
   assert.match(css, /\.ovw \{ border: 1px solid var\(--line\); border-radius: 16px; overflow: hidden;/); assert.match(css, /\.qcard \{ border: 1px solid var\(--line\); border-radius: 16px;/);
 });

@@ -22,7 +22,6 @@
   var PM = function (v) { return calc.isNum(v) ? calc.fmtR(v) + ' p.m.' : A(v); };
   var AP = function (v) { return calc.isNum(v) ? calc.fmtPrem(v) : A(v); }, PMP = function (v) { return calc.isNum(v) ? calc.fmtPrem(v) + ' p.m.' : A(v); };          // Studio 3.1: premiums and monthly contributions with two decimals
   var PC = function (v) { return calc.isNum(v) ? calc.fmtPct(v) : (v === 'N/A' ? v : v === 'Not found' || v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : '-'); };
-  var AC = function (x) { var p = calc.aciPoints(x); return !p.length ? '-' : (p.length === 1 && p[0] === calc.fmtAci(x) ? p[0] : p.map(function (t) { return '- ' + t; }).join('\n')); };          // the ACI as 1 to 3 short points (round 4), or the short wording itself                                          // the ACI as the document words it, or "10% fixed"
   var right = function (s, extra) { return Object.assign({ content: t(s), styles: Object.assign({ halign: 'right' }, extra || {}) }); };
   var center = function (s, extra) { return { content: t(s), styles: Object.assign({ halign: 'center' }, extra || {}) }; };
 
@@ -99,21 +98,23 @@
     return H;
   }
 
-  /* ---------- the lines of a quote or a policy ---------- */
-  function lineCells(l, aci, owner) {
-    var tp = schema.lineTypesById[l.type] || schema.lineTypesById.other, need = l.type === 'child' ? 'Child care\n' + ((l.name || '') + ' ' + (l.sname || '')).trim() : l.type === 'debt' ? 'Debt\n' + [l.debt, l.bank].filter(Boolean).join(' - ') : l.type === 'other' ? (l.label || '') : tp.l;
-    if (l.type !== 'other') need += '\n' + calc.accText(l);                  // spec 4.3: every need line says Accelerated or Standalone (Standalone unless the document says accelerated)
-    var isNA = function (p, lump, monthly) { return l[p] === 'N/A' || (p === 'ip' && calc.cellVal(l, 'ip', 'monthly') === 'N/A') || (calc.notPart(l.type, p) && (!lump || calc.cellVal(l, p, 'lump') === 'N/A') && (!monthly || calc.cellVal(l, p, 'monthly') === 'N/A')); };          // spec 4.1: the benefit map
-    var hasIP = l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0, any = !isNA('life', true, true) || !isNA('lsd', true, true);
-    var tall = any ? (hasIP ? 22 : 17) : 9; if (l.type !== 'other') tall = Math.max(tall, 17);
-    var pill = function (p, lump, monthly) {
-      if (isNA(p, lump, monthly)) return right('N/A', { textColor: MUTED });
-      var o = { p: p, lump: lump ? calc.cellVal(l, p, 'lump') : undefined, monthly: monthly ? calc.cellVal(l, p, 'monthly', owner) : undefined, label: tp.monthly, protector: p === 'ip' && hasIP };
-      return { content: '', ov: o, styles: { minCellHeight: tall } };
-    };
-    var w = calc.waitVal(l), ab = calc.abiVal(l, owner || aci);
-    return [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, { content: t(calc.termText(l, owner || aci, curState)), styles: { halign: 'left' } }, pill('life', true, true), pill('sev', true, false), pill('lsd', true, true), pill('ip', false, true),
-      w === 'N/A' ? right('N/A', { textColor: MUTED }) : right(w || '-'), right(aci ? AC(aci) : '-'), right(PC(ab), ab === calc.NOT_ON_DOC ? { textColor: AMBERTXT } : undefined)];
+  /* ---------- the lines of a quote or a policy: Studio 3.4, THE STANDARD TABLE, drawn from calc.stdTable as the screen and the Presentation draw it ---------- */
+  function stdBody(c) {
+    var T = calc.stdTable(c, curState), n = T.rows.length;
+    return T.rows.map(function (r, k) {
+      var need = r.need + (r.sub ? '\n' + r.sub : '') + (r.chip ? '\n' + r.chip : '');
+      var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 22 : 17) : 9, r.chip ? 17 : 9);
+      var pill = function (pid) {
+        var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
+        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mlabel, protector: !!cell.instalment }, styles: { minCellHeight: tall } };
+      };
+      var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, { content: t(r.term), styles: { halign: 'left' } }, pill('life'), pill('sev'), pill('lsd'), pill('ip'),
+        r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
+      if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', textColor: T.aci ? INK : AMBERTXT } });
+      row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT } : undefined));
+      if (k === 0) row.push({ content: t(AP(T.premium)), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontStyle: 'bold' } });
+      return row;
+    });
   }
   /* The amounts of a BrightRock line are drawn by hand, in the cell: the lump sum, the monthly figure under it (in red) and what the monthly figure is called; an income protector amount ends in p.m., and a debt's carries the Instalment Protector note. */
   /* A green tick (we are the broker) or a red cross (another broker), drawn with lines: the standard PDF fonts have neither. */
@@ -137,36 +138,30 @@
     if (o.monthly === calc.NO_INFO) { one('No information', FS.small, RED, true); one('available', FS.small, RED, true); one(o.label, FS.small, MUTED, false); return; }          // Studio 3.2 (item 10)
     if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, MUTED, false); }
   }
-  var LINES_W = [54, 30, 32, 26, 31, 33, 20, 29, 18];
+  /* Studio 3.4: the ten columns of the standard table, the same widths as the screen's (Need 13%, Term 11%, Life 11%, Severe 10%, Lump sum 11%, Income 10%, Waiting 9%, ACI 9%, ABI 6%, Premium 10%) */
+  var STD_W = [35, 30, 30, 27, 30, 27, 25, 25, 16, 28];
   function ageHead(age) { return age ? '\nAge ' + age : ''; }
-  function linesHead(age) { return [['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disability' + ageHead(age), 'Income protector / sickness benefit' + ageHead(age), 'Waiting period', 'ACI', 'ABI']]; }
-  function totalRows(tt, premium, rates, q, policy, bal) {
-    var lc = policy === 'grid' ? 1 : 2;          // Studio 3.3 (item 2): the policy grid's label sits in its first column only
-    var tot = function (label, cells, fill, reds) { return [{ content: t(label), colSpan: lc, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (c, i) { return { content: t(c), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
+  function stdHeadRow(c, age, first) {
+    var h = calc.stdHead(c, curState), ag = age ? ageHead(age) : '\n' + h.age;
+    return [[first || h.need, h.term, h.life, h.sev, h.lsd + ag, h.ip + ag, h.wait, h.aci, h.abi, h.prem].map(function (x, i) { return i > 1 ? { content: x, styles: { halign: 'right' } } : x; })];
+  }
+  function totalRows(c, bal) {
+    var T = calc.stdTable(c, curState), cv = T.totals[0], iv = T.totals[1];
+    var tot = function (label, cells, fill, reds) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (x, i) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
     var red = bal && !bal.ok ? [bal.red.life, false, bal.red.lsd, bal.red.ip] : null;          // Studio 3.2 (item 10): the income balance rule
-    var rows = [tot('Total lump sum', [A(tt.life.lump), A(tt.sev.lump), A(tt.lsd.lump), ''], ORANGE), tot('Total income protected', [PM(tt.life.monthly), 'N/A', PM(tt.lsd.monthly), PM(tt.ip.monthly)], ORANGE, red)];
-    if (red) rows.push([{ content: t(bal.sentence), colSpan: 9, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
-    var rf = q && q.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (p) { return calc.refsTotal(q, p).map(function (r) { return r.text; }).join('\n'); }) : [];
-    if (rf.some(Boolean)) rows.splice(2, 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (c) { return { content: t(c), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
-    if (policy === 'grid') { rows.push([{ content: t('Monthly premium'), colSpan: 8, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]); return rows; }
-    if (policy) { rows.push([{ content: t('Monthly premium'), colSpan: 7, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(premium)), colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]); return rows; }          /* Studio 3.2 (item 3): a policy's premium at the right end */
-    rows.push([{ content: t('Monthly premium' + (rates ? '   ' + rates : '')), colSpan: 3, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(premium)), colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }, { content: '', colSpan: 4, styles: { fillColor: BLUE } }]);
+    var rows = [tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), ''], ORANGE), tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)], ORANGE, red)];
+    if (red) rows.push([{ content: t(bal.sentence), colSpan: 10, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
+    var rf = c && c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (q) { return calc.refsTotal(c, q).map(function (r) { return r.text; }).join('\n'); }) : [];
+    if (rf.some(Boolean)) rows.splice(2, 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
+    rows.push([{ content: t('Monthly premium' + (T.rates ? '   ' + T.rates : '')), colSpan: 9, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(T.premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]);
     return rows;
   }
-  /* Studio 3.3 (item 2): a policy's lines use the policies table's own nine columns (Need with its term under it, the four pillars, Waiting period, ACI, ABI, Premium), so every pillar and total sits under that table's
-     column; a quote's table is not touched (the quote table never changes). */
-  var POL_W = [48, 32, 32, 32, 34, 19, 24, 14, 38];
-  function gridRow(cells) { var need = cells[0], term = cells[1]; var n = Object.assign({}, need, { content: need.content + (term && term.content ? '\n' + term.content : '') }); return [n].concat(cells.slice(2), [right('')]); }
+  var POL_W = STD_W;
   function linesTable(doc, y, c, isPolicy, age) {
-    var lines = calc.activeLines(c), body = lines.map(function (l) { return isPolicy ? gridRow(lineCells(l, c, c)) : lineCells(l, c, c); });
-    if (isPolicy) {
-      if (lines.length) body = body.concat(totalRows(calc.shownTotals(c), c.premium, null, c, 'grid', calc.incomeBalance(c)));
-      if (!body.length) return y;
-      return table(doc, y, { head: [['Need\nTerm', 'Life cover', 'Severe illness', 'Lump sum disability' + ageHead(age), 'Income protector / sickness benefit' + ageHead(age), 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h, i) { return i ? { content: h, styles: { halign: 'right' } } : h; })], body: body, colw: POL_W, align: ['left'], draw: drawOv });
-    }          // spec 4.3: a policy's lines show its ACI too
-    if (!isPolicy || lines.length) body = body.concat(totalRows(calc.shownTotals(c), c.premium, isPolicy ? null : c.rates, c, isPolicy, calc.incomeBalance(c)));          // spec 4.4 (Studio 3.1: a policy too): the printed totals where the document printed them
+    var body = stdBody(c);
+    if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c)));          // spec 4.4: every table has its totals rows
     if (!body.length) return y;
-    return table(doc, y, { head: linesHead(age), body: body, colw: LINES_W, align: ['left', 'left'], draw: drawOv });
+    return table(doc, y, { head: stdHeadRow(c, age), body: body, colw: STD_W, align: ['left', 'left'], draw: drawOv });
   }
 
   /* ---------- quotes ---------- */
@@ -267,8 +262,8 @@
     };
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
-      var pn = calc.policyNote(state, e, ri), out = [], mk = function (txt, red) { return [{ content: t(txt), colSpan: 9, styles: { halign: 'left', fontStyle: red ? 'bold' : 'normal', textColor: red ? RED : MUTED, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]; };
-      var pc = calc.pendingChange(state, e.item); if (pc) out.push([{ content: t('Pending: ' + pc.text), colSpan: 9, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]);          // round 2.7: an accepted change not in force yet
+      var pn = calc.policyNote(state, e, ri), out = [], mk = function (txt, red) { return [{ content: t(txt), colSpan: 10, styles: { halign: 'left', fontStyle: red ? 'bold' : 'normal', textColor: red ? RED : MUTED, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]; };
+      var pc = calc.pendingChange(state, e.item); if (pc) out.push([{ content: t('Pending: ' + pc.text), colSpan: 10, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]);          // round 2.7: an accepted change not in force yet
       if (!pn) return out;
       out.push(mk(pn.text, true)); if (pn.brokerText) out.push(mk(pn.brokerText, pn.record === 'moves' && !pn.date));
       return out;
@@ -276,15 +271,15 @@
     var rows = ps.map(function (e) {
       var tt = calc.totals(e.item), has = calc.activeLines(e.item).length, w = (calc.activeLines(e.item).filter(function (l) { return l.waiting && l.waiting !== 'N/A'; })[0] || {}).waiting;
       /* a very short description of each benefit, read from the schedule, in small grey under its amount (up to three short lines, never cut mid-word) */
-      var bn = e.item.benefits || {}, cw = { life: 32, sev: 32, lsd: 32, ip: 34 }, dl = {}, most = 0;
+      var bn = e.item.benefits || {}, cw = { life: 30, sev: 27, lsd: 30, ip: 27 }, dl = {}, most = 0;
       ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { dl[k] = []; if (bn[k]) { setText(doc, MUTED, FS.small, false); dl[k] = doc.splitTextToSize(t(bn[k]), cw[k] - 3.5); if (dl[k].length > 3) { dl[k] = dl[k].slice(0, 3); dl[k][2] = dl[k][2].replace(/\s*\S*$/, '') + '...'; } } most = Math.max(most, dl[k].length); });
       var amtCell = function (k, txt) { return most ? { content: '', ov: { pol: txt, desc: dl[k] }, styles: { minCellHeight: 7.6 + 3.4 * most } } : right(txt); };
-      return [[tickCell(e), amtCell('life', has ? A(tt.life.lump) : '-'), amtCell('sev', has ? A(tt.sev.lump) : '-'), amtCell('lsd', has ? A(tt.lsd.lump) : '-'), amtCell('ip', has ? PM(tt.ip.monthly) : '-'), right(w || '-'), right(AC(e.item)), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
+      return [[tickCell(e), right(''), amtCell('life', has ? A(tt.life.lump) : '-'), amtCell('sev', has ? A(tt.sev.lump) : '-'), amtCell('lsd', has ? A(tt.lsd.lump) : '-'), amtCell('ip', has ? PM(tt.ip.monthly) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-'), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
-    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(AP(prem))]; };
+    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(''), f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(AP(prem))]; };
     rows.push(tot('Total', pt.all, pt.premium.all, ORANGE));          // Studio 3.0 (spec 3): one Total row
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
-    y = table(doc, y, { head: [['Policy', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector / sickness benefit' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h, i) { return i ? { content: h, styles: { halign: 'right' } } : h; })], colw: POL_W, align: ['left'], body: rows, draw: drawOv });
+    y = table(doc, y, { head: [['Policy', 'Term', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h, i) { return i > 1 ? { content: h, styles: { halign: 'right' } } : h; })], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
       setText(doc, DEEP, FS.sub, true); doc.text(t(calc.nameNo(e.item.insurer, e.item.policyNo) + (e.item.product ? ' \u00b7 ' + e.item.product : '')), M, y + 10);

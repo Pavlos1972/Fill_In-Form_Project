@@ -24,7 +24,7 @@
   /* A premium, a monthly amount or a value (spec 4.2): R, thousands comma, 2 decimals. */
   function fmtPrem(n) { if (!isNum(n)) return ''; var p = Math.abs(n).toFixed(2).split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (n < 0 ? '-' : '') + 'R' + p.join('.'); }
   /* Studio 3.1: the ABI of a policy or quote as ONE text, the same in the Studio, the PDF and the Presentation: the item's own ABI, else each line's ABI in turn ("5% / 0% / 3% / 3%"), else empty. */
-  function abiList(it) { if (!it) return ''; if (isNum(it.abi)) return fmtPct(it.abi); var v = activeLines(it).map(function (l) { return abiVal(l, it); }).filter(isNum); return v.map(fmtPct).join(' / '); }
+  function abiList(it) { if (!it) return ''; var v = stdRows(it).map(function (l) { return abiVal(l, it); }).filter(isNum); return v.length ? v.map(fmtPct).join(' / ') : (isNum(it.abi) ? fmtPct(it.abi) : ''); }          /* Studio 3.4: each need's ABI (base + tracker), in the standard order; a debt has none */
   /* Studio 3.1: a contributions total when a fund has no payslip: "POI needed" when nothing is known, else the amount p.m. and the note. */
   function poiTotal(v, poi, note) { return poi && !(isNum(v) && v > 0) ? 'POI needed' : fmtPrem(isNum(v) ? v : 0) + ' p.m.' + (poi ? note : ''); }
   function fmtPct(n) { return isNum(n) ? String(Math.round(n * 100) / 100) + '%' : ''; }
@@ -77,8 +77,17 @@
     return raw;
   }
   /* The ABI of a line (4.3): its own; when the document gave one ABI for the whole policy or quote, that one; else "Not on document" for a line read from a document (blank for one nobody has read yet). */
+  /* Studio 3.4 (Paul, 2 December): the ABI of a need = the policy's or quote's yearly base increase PLUS that need's own tracker (base 3% + tracker 2% = 5%; tracker 0% = 3%), the same on a policy, a servicing quote, an FNA and in the
+     Presentation; a debt has no ABI (N/A). The base is `baseIncrease` (else the ABI the document gave once for the whole item); the tracker is a line's `tracker`. An older file kept one figure per line in `abi`: a figure below the
+     base is a tracker (the base is added), the base or more is already the whole ABI. The base increase is never the ACI. */
+  function abiBase(owner) { return owner ? (isNum(owner.baseIncrease) ? owner.baseIncrease : (isNum(owner.abi) ? owner.abi : null)) : null; }
   function abiVal(l, owner) {
     if (!l) return null;
+    if (l.type === 'debt') return 'N/A';
+    var base = l.type === 'other' ? null : abiBase(owner);
+    if (base != null && isNum(l.tracker)) return base + l.tracker;
+    if (base != null && isNum(l.abi)) return l.abi < base ? base + l.abi : l.abi;
+    if (base != null && l.abi !== 'N/A') return base;
     if (isNum(l.abi) || l.abi === 'N/A') return l.abi;
     if (owner && isNum(owner.abi)) return owner.abi;
     if (l.abi === 'Not found') return NOT_ON_DOC;
@@ -152,6 +161,49 @@
   }
   /* Total lump sum and total income protected of a quote or a policy, from the lines that are not removed (never from the totals a document printed). */
   function totals(x) { return sumLines(activeLines(x)); }
+  /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE ----------
+     Every policy schedule, FNA, servicing quote and new quote, on the screen, in the PDF and in the Presentation, is drawn from this ONE model: the same ten columns, the same row order, the same words, the same N/A cells; only
+     the content changes with the client (children, debts). Columns: Need | Term | Life cover | Severe illness | Lump sum disability | Income protector | Waiting period | ACI | ABI | Premium. ACI is ONE text for the whole table in
+     the document's words (never the base increase); Premium is ONE merged cell beside the needs, with the Monthly premium bar under the totals. Rows: Household, each child, each debt, Death-related, Additional expense, then
+     another insurer's benefit lines. A cell that is not part of the need is N/A (no box); the additional expense need has ONE cell, severe illness. Totals: "Total covers" and "Total income protected". */
+  var STD_COLS = ['need', 'term', 'life', 'sev', 'lsd', 'ip', 'wait', 'aci', 'abi', 'prem'];
+  var STD_ORDER = { household: 0, child: 1, debt: 2, death: 3, dread: 4, other: 5 };
+  var STD_KEYS = { life: ['lump', 'monthly'], sev: ['lump'], lsd: ['lump', 'monthly'], ip: ['monthly'] };
+  var DREAD_ONLY = ['sev'];
+  function stdHead(owner, state) {
+    var a = (owner && (owner.disabilityAge || owner.ipAge)) || (state && state.header && state.header.disabilityAge) || 65;
+    return { need: 'Need', term: 'Term', life: 'Life cover', sev: 'Severe illness', lsd: 'Lump sum disability', ip: 'Income protector', wait: 'Waiting period', aci: 'ACI', abi: 'ABI', prem: 'Premium', age: 'Age ' + a };
+  }
+  function stdNA(l, pid) {
+    if (!l) return false;
+    if (l.type === 'dread') return DREAD_ONLY.indexOf(pid) < 0;                                                        // the additional expense need: severe illness only
+    if (l.type === 'other') return false;
+    if (l[pid] === 'N/A') return true;
+    return STD_KEYS[pid].every(function (k) { return cellVal(l, pid, k) === 'N/A'; });
+  }
+  function stdRows(x) {
+    return activeLines(x).map(function (l, i) { return { l: l, i: i }; }).sort(function (a, b) { return ((STD_ORDER[a.l.type] == null ? 9 : STD_ORDER[a.l.type]) - (STD_ORDER[b.l.type] == null ? 9 : STD_ORDER[b.l.type])) || (a.i - b.i); }).map(function (o) { return o.l; });
+  }
+  function stdTable(x, state) {
+    var head = stdHead(x, state), lt = { household: 'Household needs', child: 'Child care', debt: 'Debt', death: 'Death-related needs', dread: 'Additional expense needs (dread)' };
+    var mlab = { household: 'Income portion p.m.', child: 'Income portion p.m.', debt: 'Monthly instalment', death: 'Income portion p.m.', dread: 'Monthly', other: 'Monthly' };
+    var rows = stdRows(x).map(function (l) {
+      var cells = {};
+      ['life', 'sev', 'lsd', 'ip'].forEach(function (pid) {
+        if (stdNA(l, pid)) { cells[pid] = { na: true }; return; }
+        var c = {}; STD_KEYS[pid].forEach(function (k) { var v = cellVal(l, pid, k, x); c[k] = v === 'N/A' ? null : v; });
+        if (pid === 'ip' && l.type === 'debt' && isNum(c.monthly) && c.monthly > 0) c.instalment = true;
+        cells[pid] = c;
+      });
+      var w = l.type === 'dread' ? 'N/A' : waitVal(l), ab = abiVal(l, x);
+      return { line: l, type: l.type, need: l.type === 'other' ? (l.label || '') : lt[l.type] || l.label || '', sub: l.type === 'child' ? [l.name, l.sname].filter(Boolean).join(' ') : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' \u00b7 ') : '',
+        chip: l.type === 'other' ? '' : accText(l), term: termText(l, x, state), cells: cells, mlabel: mlab[l.type] || 'Monthly', wait: w === 'N/A' ? { na: true } : { v: w }, abi: ab === 'N/A' ? { na: true } : { v: ab } };
+    });
+    var t = shownTotals(x);
+    return { cols: STD_COLS, head: head, rows: rows, aci: fmtAci(x), premium: x ? x.premium : null, rates: x ? x.rates : null,
+      totals: [{ key: 'covers', label: 'Total covers', life: t.life.lump, sev: t.sev.lump, lsd: t.lsd.lump, ip: null },
+               { key: 'income', label: 'Total income protected', life: t.life.monthly, sev: 'N/A', lsd: t.lsd.monthly, ip: t.ip.monthly }] };
+  }
   /* Every quote of a block that is not removed, whether or not it is shown (round 2.4: an older FNA is kept in the file and never shown). `quotes` below is what EVERY consumer asks (the screen, the PDF, the Presentation, the checks, the counts, the acceptance rule,
      the replacements): the quotes a section SHOWS, so a quote that is not shown can hold no dot amber, add no "to check" row and decide no card's wording. */
   function rawQuotes(state, blockId) { return active(state && state.blocks && state.blocks[blockId] && state.blocks[blockId].quotes); }
@@ -928,7 +980,7 @@
     if (s.kind === 'schedule') return s.docDate ? 'Schedule ' + s.docDate : 'Schedule date not printed';
     return '';
   }
-  return { groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { stdTable: stdTable, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

@@ -21,9 +21,10 @@ test('fault 1: every policy table has the three totals rows; a schedule\'s print
   assert.strictEqual(calc.shownTotals(p).life.lump, lt.life.lump, 'the totals rows show the lines added up (Studio 3.3, item 1); the printed figure is only the check');
   p.printedTotals = { life: { lump: calc.r2((lt.life.lump || 0) + 0.5) } };
   assert.strictEqual(check.run(s, { ran: true }).problems.filter(x => x.id === 'totals.printed').length, 0, 'within R1: no check');
-  assert.ok(/compHTML\('ptot', c\.id\)/.test(app('js/ov-ui.js')), 'the Studio draws them under a policy');
-  assert.ok(/if \(!isPolicy \|\| lines\.length\) body = body\.concat\(totalRows/.test(app('js/ov-pdf.js')), 'the PDF');
-  assert.ok(/if \(!isPolicy \|\| lines\.length\) \{/.test(app('js/ov-present.js')), 'the Presentation');
+  assert.ok(/kind = isPolicy \? 'ptot' : 'qtot'/.test(app('js/ov-ui.js')) && /compHTML\(kind, c\.id\)/.test(app('js/ov-ui.js')) && /if \(name === 'ptot'\)[^\n]*stdTotRowsHTML\(po, calc\.stdTable\(po/.test(app('js/ov-ui.js')), 'the Studio draws them under a policy (Studio 3.4: the standard table\'s totals rows)');
+  assert.ok(/if \(body\.length \|\| !isPolicy\) body = body\.concat\(totalRows\(c, /.test(app('js/ov-pdf.js')), 'the PDF');
+  assert.ok(/if \(n \|\| !isPolicy\) \{/.test(app('js/ov-present.js')), 'the Presentation');
+  assert.deepStrictEqual(calc.stdTable(p, s).totals.map(r => r.label), ['Total covers', 'Total income protected'], 'Studio 3.4: "Total covers" and "Total income protected", with the Monthly premium bar under them');
 });
 
 test('fault 2: one source of truth for "to check": a document line that agrees or has nothing to compare is a green tick; every check names its row; the counts agree', () => {

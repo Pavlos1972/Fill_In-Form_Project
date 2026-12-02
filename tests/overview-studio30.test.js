@@ -26,19 +26,25 @@ test('acceptance 3: no R0 on a benefit that is not part of its need, never "Not 
   const child = store.newLine('child', { life: { lump: 500000, monthly: 5000 }, ip: { monthly: 0 } }); assert.strictEqual(calc.cellVal(child, 'ip', 'monthly'), 'N/A', 'R0 printed on a benefit that is not part of the need: N/A'); assert.strictEqual(calc.waitVal(child), 'N/A');
   const real = store.newLine('household', { life: { lump: 800000, monthly: 5000 } }); assert.strictEqual(calc.cellVal(real, 'life', 'lump'), 800000, 'a real amount the document prints is always shown');
   const nf = store.newLine('death', { life: { lump: 'Not found', monthly: null } }); assert.strictEqual(calc.cellVal(nf, 'life', 'lump'), 'Not on document');
-  ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.cellVal\(l, p, 'lump'\)/.test(app(f)) && !/o\.lump !== 'Not found'|L !== 'Not found'/.test(app(f)), f + ' draws the cells through the one rule'));
-  assert.ok(/calc\.cellVal\(l, pid, 'lump'\) === 'N\/A'/.test(app('js/ov-ui.js')) && /calc\.NOT_ON_DOC/.test(app('js/ov-ui.js')), 'the screen too');
+  assert.ok(/var v = cellVal\(l, pid, k, x\)/.test(app('js/ov-calc.js')), 'Studio 3.4: the one standard table reads every cell through the one rule');
+  ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.stdTable\(c, /.test(app(f)) && !/o\.lump !== 'Not found'|L !== 'Not found'/.test(app(f)), f + ' draws the cells through the one rule (Studio 3.4: calc.stdTable)'));
+  assert.ok(/calc\.stdTable\(c, state\)/.test(app('js/ov-ui.js')) && /calc\.NOT_ON_DOC/.test(app('js/ov-ui.js')), 'the screen too');
+  const T = calc.stdTable(p, s), row = ty => T.rows.filter(r => r.type === ty)[0];
+  assert.ok(row('household').cells.life.na && row('household').cells.sev.na && !row('household').cells.lsd.na && row('death').cells.lsd.na && row('death').cells.ip.na && row('dread').cells.life.na && !row('dread').cells.sev.na && row('debt').cells.sev.na, 'Studio 3.4: the standard table marks the same cells N/A');
 });
 
 test('acceptance 4: every need line has its ACI, its own ABI, a type (Standalone by default) and the debt bank where the Fact Find has it (spec 4.3)', () => {
   const s = marsh(), p = policy(s);
-  assert.deepStrictEqual(p.lines.map(l => calc.abiVal(l, p)), [5, 0, 3, 3], 'each line its own ABI from the document');
+  assert.deepStrictEqual(p.lines.map(l => calc.abiVal(l, p)), [5, 'N/A', 3, 3], 'each line its own ABI from the document (Studio 3.4: a debt has no ABI)');
+  assert.strictEqual(calc.abiList(p), '5% / 3% / 3%', 'Studio 3.4: the ABI list names each need\'s ABI in the standard order, debts skipped');
+  const tr = { baseIncrease: 3, lines: [store.newLine('household', { tracker: 2 }), store.newLine('death', { tracker: 0 }), Object.assign(store.newLine('child'), { abi: 1 }), Object.assign(store.newLine('dread'), { abi: 5 }), store.newLine('debt')] };
+  assert.deepStrictEqual(tr.lines.map(l => calc.abiVal(l, tr)), [5, 3, 4, 5, 'N/A'], 'Studio 3.4: base increase + tracker; an older ABI below the base is a tracker, the base or more is the whole ABI; a debt N/A');
   const one = { abi: 4, src: { kind: 'schedule' }, st: 'verify', lines: [store.newLine('household'), store.newLine('death')] };
   assert.deepStrictEqual(one.lines.map(l => calc.abiVal(l, one)), [4, 4], 'one ABI for the whole policy: every line shows it');
   const none = { src: { kind: 'quote' }, st: 'verify', lines: [store.newLine('household')] }; assert.strictEqual(calc.abiVal(none.lines[0], none), 'Not on document');
   assert.deepStrictEqual(p.lines.map(l => calc.accText(l)), ['Standalone', 'Accelerated', 'Standalone', 'Standalone'], 'Standalone unless the document says accelerated');
   assert.strictEqual(line(p, 'death').accelerated, null, 'the saved file is not rewritten (decision c)');
-  assert.ok(/data-aci="' \+ c\.id/.test(app('js/ov-ui.js')) && /lineCells\(l, c, c\)/.test(app('js/ov-pdf.js')) && /lineRow\(l, c\)/.test(app('js/ov-present.js')), 'a policy\'s lines show its ACI too, on the screen, in the PDF and in the Presentation');
+  assert.ok(/data-aci="' \+ c\.id/.test(app('js/ov-ui.js')) && /content: t\(T\.aci \|\| calc\.NOT_ON_DOC\)/.test(app('js/ov-pdf.js')) && /T\.aci \? '<span class="a aci"/.test(app('js/ov-present.js')) && calc.stdTable(p, s).aci === calc.fmtAci(p), 'a policy\'s lines show its ACI too (Studio 3.4: one merged cell of the standard table), on the screen, in the PDF and in the Presentation');
   const q = OV.docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '130000001', date: '20/11/2026', lines: [{ type: 'debt', debt: '', bank: '', life: { lump: 1100000, monthly: 11500 } }] }, 'q.pdf').quote;
   line(q, 'debt').debt = ''; line(q, 'debt').bank = ''; check.fillDebtNames(s);
   assert.deepStrictEqual([line(q, 'debt').debt, line(q, 'debt').bank], ['House - Oakview', 'Nedbank'], 'the debt name and bank from the matching Fact Find debt, when the document lacks them');
@@ -53,7 +59,8 @@ test('acceptance 5: terms and insurer names follow spec 4.2 (same words everywhe
   assert.strictEqual(calc.termText(store.newLine('death', { term: 'On my death' }), p, s), 'On death');
   [['NinetyOne', 'Ninety One'], ['Stanlib', 'STANLIB'], ['Alex Forbes', 'Alexander Forbes'], ['Brightrock', 'BrightRock'], ['DISCOVERY HEALTH', 'Discovery Health'], ['Allan Gray Ltd', 'Allan Gray']].forEach(x => assert.strictEqual(calc.tradeName(x[0]), x[1]));
   assert.strictEqual(calc.policyRef({ insurer: 'Brightrock Life', policyNo: '700000001' }), 'BrightRock 700000001', 'always with the number');
-  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.termText\(l, /.test(app(f)), f + ' prints the standard term'));
+  assert.ok(/term: termText\(l, x, state\)/.test(app('js/ov-calc.js')) && calc.stdTable(p, s).rows.filter(r => r.type === 'debt')[0].term === '230 months', 'Studio 3.4: the standard table carries the standard term');
+  assert.ok(/inpShow\(p \+ '\.term', 'text', 'term', r\.term\)/.test(app('js/ov-ui.js')) && /content: t\(r\.term\)/.test(app('js/ov-pdf.js')) && /td\(esc\(r\.term\), 'l term'\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print the standard term');
   assert.ok(!/'On my death'/.test(app('js/ov-schema.js')) || calc.termText(store.newLine('death'), p, s) === 'On death');
 });
 
@@ -100,7 +107,8 @@ test('spec 4.4 (Studio 3.3, item 1: the totals are ALWAYS the lines added up): a
   assert.deepStrictEqual(calc.shownTotals(q).lsd, { lump: 12900000, monthly: 82000 });
   q.printedTotals.life.lump = 7000000; assert.strictEqual(calc.shownTotals(q).life.lump, calc.totals(q).life.lump, 'the lines added up are what is displayed (Studio 3.3)');
   assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'totals.printed' && /R7,000,000/.test(p.message)));
-  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.shownTotals\(/.test(app(f)), f));
+  assert.ok(/var t = shownTotals\(x\);\s*return \{ cols: STD_COLS/.test(app('js/ov-calc.js')), 'Studio 3.4: the standard table takes its totals from shownTotals');
+  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/T\.totals\[0\]/.test(app(f)) && /T\.totals\[1\]/.test(app(f)), f + ' draws the standard table\'s totals'));
 });
 
 test('Astute R0 for a group benefit is "Not supplied", never no cover (spec 4.1), also on an empty box', () => {

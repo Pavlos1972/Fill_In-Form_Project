@@ -39,7 +39,8 @@ test('severe illness is N/A on every line of a quote except where the quote has 
   assert.strictEqual(q.lines[1].waiting, 'N/A', 'Paul\'s rule beats the document'); assert.strictEqual(q.lines[0].waiting, null);
   assert.strictEqual(calc.totals(q).sev.lump, 500000 + 10, 'N/A cells are not added');
   const typed = store.fromJSON(store.toJSON(Object.assign(filled(), {}))); const k = store.newLine('child'); assert.strictEqual(k.waiting, 'N/A');
-  const ui = app('js/ov-ui.js'); assert.ok(/\(calc\.waitVal\(l\) === 'N\/A' \? '<td class="c"><span class="na">N\/A<\/span><\/td>'/.test(ui), 'the screen shows N/A (not a box) for it');
+  const ui = app('js/ov-ui.js'); assert.ok(/var NA_TD = '<td class="c"><span class="na">N\/A<\/span><\/td>'/.test(ui) && /\(r\.wait\.na \? NA_TD/.test(ui), 'the screen shows N/A (not a box) for it (Studio 3.4: one standard table)');
+  assert.deepStrictEqual(calc.stdTable(q).rows.filter(r => r.type === 'child')[0].wait, { na: true }, 'the standard table says the child care waiting cell is N/A');
 });
 
 test('the Fact Find\'s debts and children help the reading: the quote\'s debt lines get their names and banks, every debt field is matched', () => {
@@ -107,7 +108,7 @@ test('the lines show the SAME ACI words as the quote\'s own (also when the words
   assert.strictEqual(calc.fmtAci({ aci: 7.5, lines: [] }), '7.5% fixed');
   const s = filled(); const r = read(s, [Object.assign({}, HOUSE, { aciText: '10% + age rater' })], { aciText: null });
   assert.strictEqual(r.aciText, '10% + age rater', 'reading: the words a line carries become the quote\'s');
-  assert.ok(/data-aci="' \+ c\.id \+ '">' \+ \(aciHTML\(c\)/.test(app('js/ov-ui.js')), 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too)');
+  assert.ok(/data-aci="' \+ c\.id \+ '">' \+ \(T\.aci \? esc\(T\.aci\)/.test(app('js/ov-ui.js')) && calc.stdTable(r).aci === '10% + age rater', 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too; Studio 3.4: ONE merged ACI cell from calc.stdTable)');
 });
 
 test('the page: one load button, a More menu, Settings, no Documents panel, no block numbers, a bar under a block\'s name', () => {
@@ -138,7 +139,7 @@ test('quotes are read before their pay-out guides in a bulk load; a guide is loo
 });
 
 test('the contract: revision g, the page version 0.92, the layout still 0.1; new keys are only the line\'s match', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = filled(), q = read(s, [{ type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }]); check.autoMatch(s, q);
   const j = JSON.parse(store.toJSON(s)); assert.strictEqual(j.blocks.fna.quotes[0].lines[0].match, 'factfind');
   assert.ok(/Revision g/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');

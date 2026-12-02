@@ -19,7 +19,7 @@ test('the version is 5.6 or later and the build matches in all four pages', () =
 
 test('the changed scripts have a new ?v= tag in the Fact Find page', () => {
   const h = app('index.html');
-  ['voice.js', 'voice-ai.js', 'schema.js', 'build.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261130c|20261201a|20261201b|20261201c|20261201h|20261201j|20261201k|20261202a|20261202b)'), f));
+  ['voice.js', 'voice-ai.js', 'schema.js', 'build.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261130c|20261201a|20261201b|20261201c|20261201h|20261201j|20261201k|20261202a|20261202b|20261202c)'), f));
 });
 
 test('the voice prompt tells Claude that a repeated, superseded value is not a correction', () => {

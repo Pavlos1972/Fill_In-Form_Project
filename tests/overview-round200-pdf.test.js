@@ -60,11 +60,11 @@ test('Studio 3.0 (spec 2, 9): with no servicing quote the PDF has no servicing p
   names = PDF.pagesOf(s).tabs.map(t => t.name); assert.deepStrictEqual(names, ['Cover', '1 Risk policies', '2 Group', '3 Investments', '4 Retirement', '5 Medical aid etc.', '6 Needs & shortfall', '7 Servicing', '8 New policies']);
 });
 
-test('Studio 3.0 (spec 8, 9): the servicing page: grouped by policy, the heading, On policy, the quote table, the comparison with that one policy, and What changes in plain sentences; no replacement lines', () => {
+test('Studio 3.0 (spec 8, 9): the servicing page: grouped by policy, the heading, On policy, the quote table, the comparison with that one policy, and What changes in plain sentences; no replacement lines (Studio 3.4: "Total covers")', () => {
   const s = filled(); withServicing(s); PDF.build(s);
   const t = page(PDF.pagesOf(s).ids.indexOf('servicing'));
   ['7. Servicing quotes', 'BrightRock 900100200', 'BrightRock Straight increase 300000001 · 17/10/2026 · R1,450.00 p.m.', 'On BrightRock 900100200',
-    'Need', 'Household needs', 'Total lump sum', 'Total income protected', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', 'Monthly premium', 'R1,000', 'R1,450', '+R450',
+    'Need', 'Household needs', 'Total covers', 'Total income protected', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', 'Monthly premium', 'R1,000', 'R1,450', '+R450',
     'What changes', '- Changes household needs: life cover from R500,000 to R700,000.', '- Adds debt Car finance R300,000.'].forEach(x => assert.ok(t.includes(x), 'the servicing page has: ' + x));
   assert.ok(!t.includes('What changes on the current policy') && !t.includes('now to new'), 'no table of what changes, no arrows');
   assert.ok(!t.includes('Replacing your existing policies'), 'a servicing quote replaces nothing');
