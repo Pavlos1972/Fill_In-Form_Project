@@ -139,7 +139,7 @@ srv.listen(0, async () => {
   ok(fna.cmp && fna.cmp.number === '100000011' && fna.cmp.st === 'verify' && fna.cmp.src.file === 'BR CMPO - 100000011.pdf', '2. the FNA\'s change moment pay-out was found and filled by itself (no "+ Add")');
   ok(red && !red.cmp, '2. the reduced quote has no guide');
   const res = await p.evaluate(() => document.querySelector('.loadlog').textContent.replace(/\s+/g, ' '));
-  ok((res.match(/Change moment pay-out guide not on file \(CP 100000022\)/g) || []).length === 1, '2. "Change moment pay-out guide not on file (CP 100000022)" is said once (Studio 3.5: Paul\'s words)');
+  ok((res.match(/No change moment pay-out guide on file, and the quote does not say whether it has one \(CP 100000022\)/g) || []).length === 1, '2. "No change moment pay-out guide on file, and the quote does not say whether it has one (CP 100000022)" is said once (Studio 3.5.1: Paul\'s words of 16:23)');
   ok((res.match(/guide for CP 100000099 matches no quote/g) || []).length === 1, '2. a guide that matches no quote is listed once: ' + (res.match(/[^.]*100000099[^.]*\./g) || []).join(' '));
   /* every line, every box */
   ok(fna.lines.length === 6 && fna.lines.every(l => l.abi !== null && l.abi !== undefined && l.abi !== ''), '2. every line of the FNA has an ABI: ' + fna.lines.map(l => l.abi).join());
@@ -160,9 +160,9 @@ srv.listen(0, async () => {
   const pol = s.blocks.policies.items;
   ok(pol.length === 2 && pol[0].premium === 500 && pol[0].policyNo === 'L-500' && pol[1].premium === 700 && pol[1].policyNo === 'L-700' && pol.every(i => i.lines.length === 1), '2. two Liberty policies: each schedule went to its own policy (by the policy number and the premium): ' + pol.map(i => i.policyNo + ' R' + i.premium).join(', '));
   /* the pay-out is on the screen without anything to add */
-  ok(await p.evaluate(() => !!document.querySelector('#main [data-sec="fna"] table.payout') && !document.querySelector('#main [data-sec="fna"] [data-addcmp]')), '2. the FNA shows its change moment pay-out and no "+ Add" button');
+  ok(await p.evaluate(() => !!document.querySelector('#main [data-sec="fna"] table.payout') && !document.querySelector('#main [data-sec="fna"] [data-addguide]')), '2. the FNA shows its change moment pay-out and no Add guide button (Studio 3.5.1)');
   await p.evaluate(() => OV.app.go('reduced')); await p.waitForTimeout(100);
-  ok(await p.evaluate(() => /Change moment pay-out guide not on file/.test(document.querySelector('#main').textContent) && /Type it in by hand/.test(document.querySelector('#main').textContent)), '2. the reduced quote says there is no pay-out yet and offers to type it by hand');
+  ok(await p.evaluate(() => /No change moment pay-out guide on file/.test(document.querySelector('#main').textContent) && !!document.querySelector('#main [data-addguide]') && !/Type it in by hand/.test(document.querySelector('#main').textContent)), '2. the reduced quote says there is no guide on file and offers Add guide; nothing is typed (Studio 3.5.1)');
   await p.screenshot({ path: out + '/load-reduced.png' });
   ok(errs2.length === 0, '2. no page error: ' + errs2.join(' | '));
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);

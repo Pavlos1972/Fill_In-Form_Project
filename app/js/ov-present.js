@@ -14,6 +14,7 @@
   function state() { return OV.app.state; }
   /* The View buttons (0.95): the same button as the entry screen's, larger; one that cannot open its file is hidden here (nothing greyed in front of a client). */
   function vp(path) { return OV.view && path ? OV.view.button(state(), path, 'pres') : ''; }
+  function vl(path, html) { return OV.view && OV.view.link && path ? OV.view.link(state(), path, html, 'pres') : html; }          /* Studio 3.5.1 (item 15): a named source document opens with one click */
   function idxOf(block, list, o) { var i = state().blocks[block][list].indexOf(o); return i >= 0 ? 'blocks.' + block + '.' + list + '.' + i : ''; }
   function loadKP() { try { var j = JSON.parse(localStorage.getItem(KP_KEY) || 'null'); return j && Array.isArray(j.points) ? j : null; } catch (e) { return null; } }
   function saveKP(o) { try { if (o) localStorage.setItem(KP_KEY, JSON.stringify(o)); else localStorage.removeItem(KP_KEY); } catch (e) { /* kept for this visit only */ } kp = o; }
@@ -109,7 +110,7 @@
         return td(A(cell.lump) + (hasM ? A(cell.monthly, 'red') + '<small>' + esc(r.mlabel) + '</small>' : ''), '', pid);
       };
       return '<tr data-keys="' + esc(P.lineKeys(l).join('|')) + '" data-ben="' + esc(P.lineBenefits(l).join(',')) + '" data-label="' + esc(lineLabel(l)) + '">' +
-        td('<b>' + esc(r.need) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + (r.chip ? '<small class="cov">' + esc(r.chip) + '</small>' : ''), 'l') + td(esc(r.term), 'l term') +
+        td('<b>' + esc(r.need) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + (r.chip ? '<small class="cov">' + esc(r.chip) + '</small>' : ''), 'l') + td(r.termNA ? '<span class="na">N/A</span>' : esc(r.term), 'l term') +
         pill('life') + pill('sev') + pill('lsd') + pill('ip') + td(r.wait.na ? '<span class="na">N/A</span>' : esc(r.wait.v || '-')) +
         (k === 0 ? td(T.aci ? '<span class="a aci" title="' + esc(T.aci) + '">' + esc(T.aci) + '</span>' : '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>', 'mid', 'aci', ' rowspan="' + n + '"') : '') +
         td(r.abi.na ? '<span class="na">N/A</span>' : PC(r.abi.v), '', 'abi') +
@@ -119,7 +120,7 @@
       var cv = T.totals[0], iv = T.totals[1], bal = calc.incomeBalance(c), rc = function (pid) { return bal && bal.red[pid] ? 'unbal' : ''; }, rf = c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
       var tail = '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td('', '', 'prem');
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + tail + '</tr>' : '') +
-        '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">' + esc(cv.label) + '</td>' + td(A(cv.life), '', 'life') + td(A(cv.sev), '', 'sev') + td(A(cv.lsd), '', 'lsd') + td('', '', 'ip') + tail + '</tr>' +
+        '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">' + esc(cv.label) + '</td>' + td(A(cv.life), '', 'life') + td(A(cv.sev), '', 'sev') + td(A(cv.lsd), '', 'lsd') + td(PM(cv.ip), '', 'ip') + tail + '</tr>' +
         '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">' + esc(iv.label) + '</td>' + td(PM(iv.life), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(iv.lsd), rc('lsd'), 'lsd') + td(PM(iv.ip), rc('ip'), 'ip') + tail + '</tr>' +
         (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +          /* Studio 3.2 (item 10) */
         '<tr class="prem" data-keys="total-premium"><td class="l" colspan="9">Monthly premium' + (T.rates ? ' · ' + esc(T.rates) : '') + '</td>' + td(AP(T.premium), '', 'prem') + '</tr>';
@@ -136,6 +137,7 @@
   }
   function cmpView(q) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, the grey band over Today / Projected / Pay-out date, the rows as printed (amounts as printed, a date only where the guide prints one), the guide's own lines */
     var m = q.cmp, H = '<h3 class="plines cmph">' + esc(calc.cmpHeading(state())) + '</h3>';
+    if (calc.cmpNone(q) && !(m && m.rows && m.rows.length)) return H + '<p class="pnote cmpnone">' + esc(calc.cmpNoneLine(q)) + '</p>';          /* Studio 3.5.1 (Paul 16:23) */
     if (!m) return calc.cmpApplies(q) || q.cmpFile ? H + '<p class="pnote amberline">' + esc(q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read.' : calc.cmpMissing(q)) + '</p>' : '';
     if (!(m.rows && m.rows.length)) return H + note(m.reason || 'The insurer gave no change moment pay-out for this quote.');
     var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? '<span class="a">' + esc(calc.cmpAmt(v)) + '</span>' : ''; };
@@ -270,16 +272,17 @@
       var lines = function (f) { return gs.map(function (g) { return '<div class="gl">' + f(g) + '</div>'; }).join(''); };
       var cell = function (g) { var c = g[r[0]], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(r[0]) >= 0; return c && calc.isNum(c.amount) && c.amount > 0 ? (r[0] === 'ip' ? PM(c.amount) : A(c.amount)) : (zero ? '<span class="na notdoc">Not supplied</span>' : '<span class="none">&ndash;</span>'); };
       var ends = function (g) { var c = g[r[0]]; return c && c.endAge != null && c.endAge !== '' && c.endAge !== 'Not found' ? esc(/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : c.endAge) : '<span class="none">&ndash;</span>'; };
-      var src = function (g) { var c = g[r[0]]; if (!(c && calc.isNum(c.amount) && c.amount > 0)) return '<span class="none">&ndash;</span>'; return c.from === 'astute' ? srcTxt({ kind: 'astute', date: c.date }) : srcTxt({ kind: 'group', date: g.statementDate }); };
+      var src = function (g) { var c = g[r[0]]; if (!(c && calc.isNum(c.amount) && c.amount > 0)) return '<span class="none">&ndash;</span>'; return c.from === 'astute' ? srcTxt({ kind: 'astute', date: c.date }) : vl(idxOf('group', 'items', g), srcTxt({ kind: 'group', date: g.statementDate })); };
       return '<tr data-keys="g-' + r[0] + '">' + td('<b>' + esc(r[1]) + '</b>', 'l') + td(lines(function (g) { return esc(calc.tradeName(g.provider) || 'Group scheme'); }), 'l') + td(lines(cell)) + td(lines(ends)) + td(lines(function (g) { return r[0] === 'ip' ? esc(g.ipWaiting || '-') : '<span class="na">N/A</span>'; })) + td(lines(src), 'l') + '</tr>';
     }).join('');
-    return head(b) + (calc.groupYearNote(s) ? '<p class="pnote yearnote">' + esc(calc.groupYearNote(s)) + '</p>' : '') + (det.length ? '<ul class="cmplines grpdetail">' + det.join('') + '</ul>' : '') + tbl([22, 18, 16, 14, 12, 18], th('Benefit', '', 'l') + th('Provider', '', 'l') + th('Amount') + th('Ends at') + th('Waiting period') + th('Source and date', '', 'l'), rows);
+    var views = gs.map(function (g) { var v = vp(idxOf('group', 'items', g)); return v ? '<span class="grpview"><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + '</b> ' + v + '</span>' : ''; }).join('');          /* Studio 3.5.1 (item 15): View statement for each provider whose statement is on file */
+    return head(b) + (calc.groupYearNote(s) ? '<p class="pnote yearnote">' + esc(calc.groupYearNote(s)) + '</p>' : '') + (views ? '<p class="pnote grpviews">' + views + '</p>' : '') + (det.length ? '<ul class="cmplines grpdetail">' + det.join('') + '</ul>' : '') + tbl([22, 18, 16, 14, 12, 18], th('Benefit', '', 'l') + th('Provider', '', 'l') + th('Amount') + th('Ends at') + th('Waiting period') + th('Source and date', '', 'l'), rows);
   }
   function investmentsView(b) {
     var items = calc.discretionary(state()), pi = calc.personalInvestments(state());
     if (!items.length) return head(b) + empty('No personal investments in place.');
     var rows = items.map(function (i) {
-      return '<tr>' + tickCell('<b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small>' + esc(i.product || '') + '</small>' + vp(idxOf('investments', 'items', i)), !!i.wr) + td(esc(i.policyNo || '-'), 'c') + td(esc(i.startDate || '-'), 'c') + td(A(i.gross)) + td(srcTxt(i.valueSource, i.valueDate), 'l') + td(calc.isNum(i.monthly) ? PMP(i.monthly) : A(null)) + td(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '<small>' + esc(i.returnBasis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
+      return '<tr>' + tickCell('<b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small>' + esc(i.product || '') + '</small>' + vp(idxOf('investments', 'items', i)), !!i.wr) + td(esc(i.policyNo || '-'), 'c') + td(esc(i.startDate || '-'), 'c') + td(A(i.gross)) + td(vl(idxOf('investments', 'items', i), srcTxt(i.valueSource, i.valueDate)), 'l') + td(calc.isNum(i.monthly) ? PMP(i.monthly) : A(null)) + td(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '<small>' + esc(i.returnBasis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
     }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td>' + td(A(pi.gross)) + '<td></td>' + td(PMP(pi.monthly)) + '<td></td></tr>';
     return head(b) + tbl([22, 12, 11, 13, 16, 13, 13], th('Investment', '', 'l') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Contribution p.m.') + th('Rate of return'), rows);
   }
@@ -288,7 +291,7 @@
     if (!fs.length) return head(b) + empty('No retirement funds in place.');
     var rows = fs.map(function (f) {
       var ee = calc.isNum(f.employee) ? PMP(f.employee) : (f.employerFund ? poi : A(null)), er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? PMP(f.employer) : poi);
-      return '<tr>' + td('<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small>' + esc(f.product || '') + (f.employerFund ? ' · Through employer' : '') + '</small>' + vp(idxOf(f.block, 'items', f.item)), 'l')          /* Studio 3.4 (item 12): every fund has its View button (its schedule or statement, or the Astute report at its page) */ + td(esc(f.type), 'c') + td(esc(f.policyNo || '-'), 'c') + td(esc(f.startDate || '-'), 'c') + td(A(f.value)) + td(srcTxt(f.source, f.date), 'l') + td(ee + (f.words ? '<small class="wrapw">' + esc(f.words) + '</small>' : '')) + td(er) + td(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '<small>' + esc(f.basis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
+      return '<tr>' + td('<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small>' + esc(f.product || '') + (f.employerFund ? ' · Through employer' : '') + '</small>' + vp(idxOf(f.block, 'items', f.item)), 'l')          /* Studio 3.4 (item 12): every fund has its View button (its schedule or statement, or the Astute report at its page) */ + td(esc(f.type), 'c') + td(esc(f.policyNo || '-'), 'c') + td(esc(f.startDate || '-'), 'c') + td(A(f.value)) + td(vl(idxOf(f.block, 'items', f.item), srcTxt(f.source, f.date)), 'l') + td(ee + (f.words ? '<small class="wrapw">' + esc(f.words) + '</small>' : '')) + td(er) + td(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '<small>' + esc(f.basis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
     }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td>' + td(A(tt.value)) + '<td></td>' + td(poiP(tt.employee, tt.poiNeeded)) + td(poiP(tt.employer, tt.poiNeeded)) + '<td></td></tr>';
     return head(b) + tbl([17, 8, 10, 10, 11, 14, 11, 10, 9], th('Fund', '', 'l') + th('Type') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Employee contribution p.m.') + th('Employer contribution p.m.') + th('Rate of return'), rows);
   }

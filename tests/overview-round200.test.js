@@ -213,7 +213,7 @@ test('the PDF and the Presentation put the pages and tabs under the same four he
 });
 
 test('the page is 2.0 or later (the layout stays 0.1), the contract says revision p with the new keys, the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[0123456789]|3\.[012345])$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
+  assert.ok(/^(2\.[0123456789]|3\.[012345](?:\.1)?)$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
   const html = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130|20261201|20261202)[a-z]').test(html), f));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130|20261201|20261202)[a-z]').test(html), f + '.css'));

@@ -157,7 +157,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/What you have now/.test(cmpr) && /This quote/.test(cmpr) && /Difference/.test(cmpr) && /[+−]R/.test(cmpr), '4. "Compared with what you have now": three rows with + / − differences');
   await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(40);
   ok(await p.evaluate(() => [...document.querySelectorAll('#pSlide .qhead .pchip')].map(x => x.textContent).join('|')) === 'BrightRock 2|Discovery 77', '4. several reduced quotes: one button for each');
-  let nopay = true; if (await p.$('.psub[data-s=cmp]')) { await p.click('.psub[data-s=cmp]'); await p.waitForTimeout(80); const tx = await p.evaluate(() => document.querySelector('#pSlide').innerText); nopay = /Change moment pay-out guide not on file|on file but could not be read/.test(tx) || tx.slice(0, 300); }
+  let nopay = true; if (await p.$('.psub[data-s=cmp]')) { await p.click('.psub[data-s=cmp]'); await p.waitForTimeout(80); const tx = await p.evaluate(() => document.querySelector('#pSlide').innerText); nopay = /No change moment pay-out guide on file|guide not on file|on file but could not be read/.test(tx) || tx.slice(0, 300); }
   ok(nopay === true, '4. a quote that has no pay-out: no tab, or (Studio 3.5, a BrightRock quote with a household need) a tab that says the guide is not on file' + (nopay === true ? '' : ': ' + nopay));
   await p.evaluate(() => { const t = document.querySelector('.psub[data-s=quote]'); if (t) t.click(); });
   await p.click('#pSlide .qhead .pchip[data-i="1"]'); ok(/Discovery/.test(await p.evaluate(() => document.querySelector('.qhead').innerText)) && /R400,000/.test(await view()), '4. the second quote is shown on its button');

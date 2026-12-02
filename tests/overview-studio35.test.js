@@ -93,7 +93,7 @@ test('B: the block in BrightRock\'s own format: heading, amounts as printed (R77
   assert.ok(/<details class="projf"/.test(app('js/ov-ui.js')) && /<details class="projf"><summary>Year-by-year projections/.test(app('js/ov-present.js')), 'the fold, closed until clicked, on the screen and in the Presentation');
   assert.strictEqual(calc.cmpHeading(s), 'Value of your change moment pay-out - Daniel Marsh');
   const p = policy(s); p.cmp = null; p.quoteNo = '990000700';
-  assert.ok(calc.cmpApplies(p) && calc.cmpApplies(q)); assert.strictEqual(calc.cmpMissing(p), 'Change moment pay-out guide not on file (CP 990000700)');
+  assert.ok(calc.cmpApplies(p) && calc.cmpApplies(q)); assert.strictEqual(calc.cmpMissing(p), 'No change moment pay-out guide on file, and the schedule does not say whether this policy has one (CP 990000700)');          // Studio 3.5.1 (Paul 16:23)
   const ui = app('js/ov-ui.js'); assert.ok(/<details class="fixq"/.test(ui) && /Your change moment pay-out value<\/th>/.test(ui), 'the entry boxes only in a closed Correct by hand fold, under the grey band');
   assert.ok(/background: #E4E7EB/.test(app('css/overview.css')), 'a grey header band, as on the guide');
 });

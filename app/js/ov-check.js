@@ -101,7 +101,7 @@
         }
         if (isNum(q.disabilityAge) && isNum(h.disabilityAge) && q.disabilityAge !== h.disabilityAge) add('age', block, where, 'The quote covers disability to age ' + q.disabilityAge + '; the Fact Find says ' + h.disabilityAge + '.');
         if (kind === 'reduced' && !q.counterOf && isNum(q.premium) && isNum(h.premiumBudget) && q.premium > h.premiumBudget + tol) add('budget', block, where, 'The premium of ' + fmtR(q.premium) + ' is above the client\'s budget of ' + fmtR(h.premiumBudget) + '.');
-        if (calc.cmpApplies(q) && figures && !q.cmp && calc.quoteRole(state, q).role !== 'background') add('gaps', block, where, (q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read' : calc.cmpMissing(q)) + '.');          /* Studio 3.5: Paul's words; every BrightRock quote with a household need */
+        if (calc.cmpApplies(q) && figures && !q.cmp && !calc.cmpNone(q) && calc.quoteRole(state, q).role !== 'background') add('gaps', block, where, (q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read' : calc.cmpMissing(q)) + '.');          /* Studio 3.5: Paul's words; every BrightRock quote with a household need */
         if (q.counterOf) { var nt = calc.termsToCheck(q); if (nt) add('counter.terms', block, where, nt + (nt === 1 ? ' term' : ' terms') + ' read from the counter offer letter or the underwriters\' e-mail ' + (nt === 1 ? 'is' : 'are') + ' to check (the Terms checked button confirms them).'); }          // round 1.2
         if (q.counterOf && q.offer) { var cpm = calc.counterPremium(state, q), po = q.offer, pw = calc.premiumWarning(state, q);
           if (pw) add('counter.premium', block, where, pw);                                                    // round 1.3 (Paul): the revised Cover Proposal must match the letter exactly: any difference, even a cent, names both figures
@@ -373,7 +373,10 @@
     return n;
   }
   function settleAll(state) {
-    var n = fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    var n = 0;
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
+    calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
+    n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check
       (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {

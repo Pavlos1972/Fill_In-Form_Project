@@ -306,3 +306,8 @@
 .pres .ptbl.monthly thead tr.band th { background: #E4E7EB; color: #28303A; text-align: left; }
 .pres details.projf { margin: 8px 0; } .pres details.projf > summary { cursor: pointer; font-weight: 600; color: #0F6E99; }
 .pres h5.projh { margin: 8px 0 4px; font-size: 14px; }
+
+/* Studio 3.5.1 (Paul 16:15): the pay-out tables as the guide prints them: light grey column headings, the figures and dates centred */
+.pres .ptbl.payout.guide thead tr:not(.band) th, .pres .ptbl.proj thead th { background: #F1F2F4; color: #28303A; }
+.pres .ptbl.payout.guide td:not(.l), .pres .ptbl.proj td { text-align: center; }
+.pres .pnote.cmpnone { color: #28303A; }

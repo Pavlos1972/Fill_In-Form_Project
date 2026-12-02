@@ -211,7 +211,7 @@ test('the change moment pay-out table: no x on a row, no "+ A child row", four c
   assert.ok(!/data-delcmprow|data-addcmpchild|Remove this row|A child row/.test(ui), 'no x and no add button on the page');
   assert.match(ui, /<th>Pay-out date<\/th><\/tr><\/thead>/); assert.match(ui, /colspan="4" class="empty">No rows: the guide gives no pay-out/); assert.match(ui, /<summary>Correct by hand<\/summary>/, 'Studio 3.5: the entry boxes live only in a closed Correct by hand fold');
   assert.strictEqual(store.addCmpChild, undefined); assert.strictEqual(store.removeCmpRow, undefined);
-  assert.ok(/data-delcmp="/.test(ui) && /data-addcmp="/.test(ui), 'removing the whole table and typing one by hand when there is no guide are unchanged');
+  assert.ok(/data-delguide="/.test(ui) && /data-addguide="/.test(ui) && !/data-addcmp="/.test(ui), 'Studio 3.5.1 (Paul 16:21): Remove guide removes the whole block; Add guide adds a guide document; nothing is typed');
 });
 
 test('every table of the entry screen is inside a rounded wrapper (16px): lines, totals, comparison, pay-out, policies, group, investments, shortfall, proposed', () => {

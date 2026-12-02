@@ -36,7 +36,8 @@
   function loadDraft() { try { var t = localStorage.getItem(DRAFT_KEY); return t ? store.fromJSON(t) : null; } catch (e) { return null; } }
   function touch() { dirty = true; onDisk = false; saveDraft(); refreshChrome(); }
   var toastAct = null, toastActs = [];
-  function toast(msg, ms) { var t = $('#toast'); toastAct = null; toastActs = []; t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3500); }
+  function toastBad(msg, ms) { toast(msg, ms || 9000); $('#toast').classList.add('bad'); }          /* Studio 3.5.1: a refusal in red */
+  function toast(msg, ms) { var t = $('#toast'); t.classList.remove('bad'); toastAct = null; toastActs = []; t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3500); }
   /* A message with a link in it (reading needs the key: "Add the key in Settings"). */
   function toastLinks(msg, links, ms) { var t = $('#toast'); t.innerHTML = esc(msg) + links.map(function (l, i) { return ' <button type="button" class="lnk" data-toastlink="' + i + '">' + esc(l.text) + '</button>'; }).join(''); toastAct = null; toastActs = links.map(function (l) { return l.fn; }); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, ms || 8000); }
   function toastLink(msg, linkText, fn, ms) { toastLinks(msg, [{ text: linkText, fn: fn }], ms); }
@@ -340,17 +341,17 @@
     }
     var flag = lineFlag(l.id);
     return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td>' +
-      '<td>' + inpShow(p + '.term', 'text', 'term', r.term) + '</td>' + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
+      (r.termNA ? NA_TD : '<td>' + inpShow(p + '.term', 'text', 'term', r.term) + '</td>') + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
       (r.wait.na ? NA_TD : '<td>' + inpShow(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
       (k === 0 ? '<td class="c aci1c" rowspan="' + n + '"><span class="aci" data-aci="' + c.id + '">' + (T.aci ? esc(T.aci) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td>' : '') +
-      (r.abi.na ? NA_TD : '<td>' + inpShow(p + '.abi', 'pct', '', r.abi.v) + '</td>') +
+      (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShow(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
       (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td>' : '') + '</tr>';
   }
   function stdTotRowsHTML(c, T, bal) {
     var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; }, cv = T.totals[0], iv = T.totals[1];
     var refs = c && c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
     return (refs.some(Boolean) ? '<tr class="tot refs"><td colspan="2">Loadings and exclusions</td><td class="c">' + refs[0] + '</td><td class="c">' + refs[1] + '</td><td class="c">' + refs[2] + '</td><td class="c">' + refs[3] + '</td><td colspan="4"></td></tr>' : '') +
-      '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c"></td><td colspan="4"></td></tr>' +
+      '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td><td colspan="4"></td></tr>' +
       '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' +
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
       '<tr class="tot prem"><td colspan="9">Monthly premium' + (T.rates ? ' <small>' + esc(T.rates) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
@@ -393,32 +394,25 @@
   }
   /* Studio 3.5 (Paul, 2 December): the change moment pay-out LOOKS LIKE BrightRock's own table: read-only text under a header band "Your change moment pay-out value", the columns Today | Projected value at your change
      moment date | Pay-out date, the guide's rows in its order and wording, a cell the guide leaves blank a plain blank cell (never an empty box), the guide's own lines under it. The entry boxes live only inside a closed
-     "Correct by hand" fold. A guide that was found but could not be read says so in amber, with View guide. The same block on every page that shows a quote or a BrightRock policy (the PDF and the Presentation draw it too). */
+     closed fold. Studio 3.5.1 (Paul 16:19, 16:21): nothing is typed: View guide and Remove guide on a block, Add guide on a missing one; one guide per quote, its CP number must match. A guide found but unreadable says so in amber. The same block on every page (the PDF and the Presentation draw it too). */
   function payoutBlock(o, p) {
     var m = o.cmp, bright = calc.cmpApplies(o), cell = function (v) { return calc.isNum(v) ? '<span class="a">' + esc(calc.cmpAmt(v)) + '</span>' : ''; }, H = '<h4 class="cmph">' + esc(calc.cmpHeading(state)) + '</h4>';
+    var noneL = '<p class="cmpnone">' + esc(calc.cmpNoneLine(o)) + (m && !state.newer ? ' ' + vb(p + '.cmp') + ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>' : '') + '</p>';          /* Studio 3.5.1 (Paul 16:23): the schedule, the quote or its guide says there is none: one plain line */
+    if (calc.cmpNone(o) && !(m && m.rows && m.rows.length)) return H + noneL;
     if (!m) {
-      if (o.cmpFile) return H + '<p class="amberline cmpunread">The change moment pay-out guide ' + esc(o.cmpFile) + ' is on file but could not be read (a scanned guide needs your Anthropic key). ' + vb(p + '.cmp') + '</p>' + (state.newer ? '' : '<small class="foot"><button type="button" class="lnk" data-addcmp="' + p + '">Type it in by hand</button></small>');
-      return bright ? H + '<p class="amberline cmpmiss">' + esc(calc.cmpMissing(o)) + (state.newer ? '' : ' <button type="button" class="lnk" data-addcmp="' + p + '">Type it in by hand</button>') + '</p>' : '';          /* Studio 3.5 (Paul 14:47): never silent, never an empty block */
+      if (o.cmpFile) return H + '<p class="amberline cmpunread">The change moment pay-out guide ' + esc(o.cmpFile) + ' is on file but could not be read (a scanned guide needs your Anthropic key). ' + vb(p + '.cmp') + (state.newer ? '' : ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>') + '</p>';
+      return bright ? H + '<p class="amberline cmpmiss">' + esc(calc.cmpMissing(o)) + (state.newer ? '' : ' <button type="button" class="btn small" data-addguide="' + p + '">Add guide&hellip;</button>') + '</p>' : '';          /* Studio 3.5.1 (Paul 16:19, 16:21): nothing typed: a guide is added as a document */          /* Studio 3.5 (Paul 14:47): never silent, never an empty block */
     }
     var b = calc.cmpBlock(m);
     var rows = b.rows.map(function (r) { return '<tr><td class="l"><b>' + esc(r.label) + '</b></td><td class="c">' + cell(r.today) + '</td><td class="c">' + cell(r.projected) + '</td><td class="c">' + esc(r.payout || '') + '</td></tr>'; }).join('');
-    var lbl = { total: 'Total for all your needs', retirement: 'Your retirement needs', childcare: 'Your childcare needs' };
-    var fixRows = (m.rows || []).map(function (r, i) {
-      var rp = p + '.cmp.rows.' + i, nm = r.label ? '<b>' + esc(r.label) + '</b>' : r.key === 'child' ? '<div class="two">' + inp(rp + '.name', 'text', '', 'Name') + inp(rp + '.sname', 'text', '', 'Surname') + '</div>' : '<b>' + esc(lbl[r.key] || r.key) + '</b>';
-      return '<tr data-row="' + rp + '"><td>' + nm + '</td><td class="c">' + inp(rp + '.today', 'money') + '</td><td class="c">' + inp(rp + '.projected', 'money') + '</td><td class="c">' + inp(rp + '.payoutText', 'text', '', 'as printed, or blank') + '</td></tr>';
-    }).join('');
-    var fk = 'cmpfix:' + (o.id || p);
-    return '<h4 class="cmph">' + esc(calc.cmpHeading(state)) + ' ' + vb(p + '.cmp') + '</h4>' +
+    return '<h4 class="cmph">' + esc(calc.cmpHeading(state)) + ' ' + vb(p + '.cmp') + (state.newer ? '' : ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>') + '</h4>' +
       '<div class="ovw"><table class="ovt cmp payout guide"><thead><tr class="band"><th colspan="4">Your change moment pay-out value</th></tr><tr><th></th><th>Today</th><th>Projected value at your change moment date</th><th>Pay-out date</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="empty">No rows: the guide gives no pay-out.</td></tr>') + '</tbody></table></div>' +
       (b.lines.length ? '<ul class="cmplines">' + b.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + cmpMore(b, 'cmpproj:' + (o.id || p)) +
-      (m.st === 'verify' ? '<p class="foot amber">Read from ' + esc((m.src && m.src.file) || 'the guide') + ': check the figures against the guide.</p>' : '') +
-      (state.newer ? '' : '<details class="fixq"' + (foldOpen(fk) ? ' open' : '') + ' data-keep="' + esc(fk) + '"><summary>Correct by hand</summary><div class="ovw"><table class="ovt cmp payout"><thead><tr><th></th><th>Today</th><th>Projected value at your change moment date</th><th>Pay-out date</th></tr></thead><tbody>' + fixRows + '</tbody></table></div>' +
-        '<div class="grid qh">' + lab('CP number of the guide', inp(p + '.cmp.number', 'text')) + lab('Date this document was generated', inp(p + '.cmp.generated', 'text', '', 'as the guide prints it')) + lab('Values and projections as at', inp(p + '.cmp.asAt', 'text', '', 'as the guide prints it')) + lab('Date the pay-out will be activated', inp(p + '.cmp.activationText', 'text', '', 'as the guide prints it')) + lab('Yearly growth rate', inp(p + '.cmp.growth', 'text', '', 'as the guide prints it')) + lab('Retirement age', inp(p + '.cmp.retirementAge', 'text', '', 'as the guide prints it')) + lab('Monthly payments begin', inp(p + '.cmp.monthlyBegin', 'text', '', 'as the guide prints it')) + lab('First monthly payment', inp(p + '.cmp.firstMonthly', 'money')) + lab('Yearly increase of the monthly payment', inp(p + '.cmp.monthlyIncrease', 'text', '', 'as the guide prints it')) + lab('Monthly payments end', inp(p + '.cmp.monthlyEnd', 'text', '', 'as the guide prints it')) + '</div>' +
-        '<p class="foot"><button type="button" class="lnk" data-delcmp="' + p + '">Remove the pay-out</button></p></details>');
+      '';          /* Studio 3.5.1: no "Read from" line (Paul 16:15) and no Correct by hand fold (Paul 16:19): the pay-out comes only from the guide */
   }
   var cmpHTML = payoutBlock;
   /* Studio 3.5 (Paul 15:37): the monthly payments after the pay-out date, and the guide's year-by-year tables in a fold that stays closed until clicked; read only, as printed */
-  function projTable(title, last, rows) { return '<h5 class="projh">' + esc(title) + '</h5><div class="ovw"><table class="ovt cmp proj"><thead><tr><th>Date</th><th>Age next</th><th>' + esc(last) + '</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td>' + esc(r.date) + '</td><td class="c">' + esc(r.age) + '</td><td class="c"><span class="a">' + esc(calc.cmpAmt(r.amount)) + '</span></td></tr>'; }).join('') + '</tbody></table></div>'; }
+  function projTable(title, last, rows) { return '<h5 class="projh">' + esc(title) + '</h5><div class="ovw"><table class="ovt cmp proj"><thead><tr><th>Date</th><th>Age next</th><th>' + esc(last) + '</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td class="c">' + esc(r.date) + '</td><td class="c">' + esc(r.age) + '</td><td class="c"><span class="a">' + esc(calc.cmpAmt(r.amount)) + '</span></td></tr>'; }).join('') + '</tbody></table></div>'; }
   function cmpMore(b, fk) {
     var h = '';
     if (b.monthly.length) h += '<div class="ovw"><table class="ovt cmp monthly"><thead><tr class="band"><th colspan="2">Monthly payments after the pay-out date</th></tr></thead><tbody>' + b.monthly.map(function (r) { return '<tr><td class="l">' + esc(r[0]) + '</td><td class="c">' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -622,13 +616,15 @@
   function policyTable() {
     var ps = calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state);
     if (!ps.length) return emptyLine('No personal risk policies in place.');
+    var dtl = '';          /* Studio 3.5.1 (Paul 16:18): the Total row stays directly under the policy rows; an opened policy's detail opens below it */
     var rows = ps.map(function (e, i) {
       var at = state.blocks.policies.items.indexOf(e.item);
-      return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri) + (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl"><tr><td colspan="10">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="10" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr>' +
+      dtl += (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl" data-dtl="' + esc(e.item.id) + '"><tr><td colspan="10">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="10" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr>' +
         (policyUnder(e.item, 'blocks.policies.items.' + at) ? '<tr><td colspan="10">' + policyUnder(e.item, 'blocks.policies.items.' + at) + '</td></tr>' : '') + '</tbody>' : '');          /* Studio 3.3 (item 2) */
+      return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri);
     }).join('');
     return '<div class="ovw"><table class="ovt pols std">' + STD_COLGROUP + '<thead><tr><th colspan="2">Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +          /* Studio 3.4: the standard table's columns */
-      '<tbody data-comp="poltot|">' + policyTots() + '</tbody></table></div>';
+      '<tbody data-comp="poltot|">' + policyTots() + '</tbody>' + dtl + '</table></div>';
   }
   function policiesBlock() {
     return pnote('Each policy from its newest schedule (Astute where there is none); a policy the Fact Find lists waits for its schedule.') + policyTable() +
@@ -688,8 +684,9 @@
   function invTable() {
     var items = calc.discretionary(state);
     if (!items.length) return emptyLine('No personal investments in place.');
-    var rows = items.map(function (i) { return '<tbody data-comp="invrow|' + i.id + '">' + invRow(i) + '</tbody>' + (isOpen(i.id) ? '<tbody class="dtl"><tr><td colspan="7">' + invCard(i, state.blocks.investments.items.indexOf(i)) + '</td></tr></tbody>' : ''); }).join('');
-    return '<div class="ovw"><table class="ovt inv"><thead><tr><th>Investment</th><th>Policy number</th><th>Start date</th><th>Value</th><th>Value date and source</th><th>Contribution p.m.</th><th>Rate of return</th></tr></thead>' + rows + '<tbody data-comp="invtot|">' + invTots() + '</tbody></table></div>';
+    var rows = items.map(function (i) { return '<tbody data-comp="invrow|' + i.id + '">' + invRow(i) + '</tbody>'; }).join('');          /* Studio 3.5.1: the detail opens below the Total row */
+    var dtl = items.map(function (i) { return isOpen(i.id) ? '<tbody class="dtl" data-dtl="' + esc(i.id) + '"><tr><td colspan="7">' + invCard(i, state.blocks.investments.items.indexOf(i)) + '</td></tr></tbody>' : ''; }).join('');
+    return '<div class="ovw"><table class="ovt inv"><thead><tr><th>Investment</th><th>Policy number</th><th>Start date</th><th>Value</th><th>Value date and source</th><th>Contribution p.m.</th><th>Rate of return</th></tr></thead>' + rows + '<tbody data-comp="invtot|">' + invTots() + '</tbody>' + dtl + '</table></div>';
   }
   function investmentsBlock() { return pnote('Discretionary investments, each value from its newest statement. Retirement annuities are on Retirement funds.') + invTable(); }
 
@@ -705,11 +702,12 @@
   function retireHTML() {
     var fs = calc.retirementFunds(state), t = calc.fundTotals(state);
     if (!fs.length) return pnote('Retirement annuities, pension, provident and preservation funds.') + emptyLine('No retirement funds in place.');
-    var rows = fs.map(function (f) { var it = f.item, at = state.blocks[f.block].items.indexOf(it); return '<tbody>' + fundRow(f) + '</tbody>' + (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="9">' + (f.block === 'investments' ? invCard(it, at) : groupCard(it, at)) + '</td></tr></tbody>' : ''); }).join('');
+    var rows = fs.map(function (f) { return '<tbody>' + fundRow(f) + '</tbody>'; }).join('');          /* Studio 3.5.1: the detail opens below the Total row */
+    var dtl = fs.map(function (f) { var it = f.item, at = state.blocks[f.block].items.indexOf(it); return isOpen(it.id) ? '<tbody class="dtl" data-dtl="' + esc(it.id) + '"><tr><td colspan="9">' + (f.block === 'investments' ? invCard(it, at) : groupCard(it, at)) + '</td></tr></tbody>' : ''; }).join('');
     var poiTxt = '<span class="na notdoc">POI needed</span>';
     return pnote('Retirement annuities, pension, provident and preservation funds. A fund\'s contributions come from the payslip (POI); an RA\'s from the client.') +
       '<div class="ovw"><table class="ovt ret"><thead><tr><th>Fund</th><th>Type</th><th>Policy number</th><th>Start date</th><th>Value</th><th>Value date and source</th><th>Employee contribution p.m.</th><th>Employer contribution p.m.</th><th>Rate of return</th></tr></thead>' + rows +
-      '<tbody><tr class="tot grand"><td>Total</td><td></td><td></td><td></td><td class="c">' + amt(t.value) + '</td><td></td><td class="c">' + poiCell(t.employee, t.poiNeeded) + '</td><td class="c">' + poiCell(t.employer, t.poiNeeded) + '</td><td></td></tr></tbody></table></div>' +
+      '<tbody><tr class="tot grand"><td>Total</td><td></td><td></td><td></td><td class="c">' + amt(t.value) + '</td><td></td><td class="c">' + poiCell(t.employee, t.poiNeeded) + '</td><td class="c">' + poiCell(t.employer, t.poiNeeded) + '</td><td></td></tr></tbody>' + dtl + '</table></div>' +
       '<p class="foot sumline">Total employee contributions: ' + esc(calc.poiTotal(t.employee, t.poiNeeded, ' (POI needed for a fund with no payslip)')) + '</p><p class="foot sumline">Total employer contributions: ' + esc(calc.poiTotal(t.employer, t.poiNeeded, ' (POI needed)')) + '</p>';
   }
 
@@ -1399,8 +1397,24 @@
         res.msg += rc.text + (nm ? ' ' + nm + (nm === 1 ? ' line matches' : ' lines match') + ' the Fact Find and ' + (nm === 1 ? 'is' : 'are') + ' checked.' : ''); if (rc.diffs) res.warn = true;
       }
     } else if (block === 'cmp') {
+      /* Studio 3.5.1 (Paul 16:21): ONE guide per quote or policy, and its Cover Proposal number must match the quote's (a policy: the cover proposal it was issued from); a guide whose number cannot be read is refused. The same rules for
+         the button (o.owner) and for the automatic Load. */
+      var gno = digits((data && data.number) || cls.number || ((name.match(/\d{6,12}/) || [])[0]) || '');
+      if (data && !digits(data.number) && gno) data.number = gno;
+      var ow = o.owner || null;
+      if (ow) {
+        var own = ownGuideNo(ow), word = ow.kind ? 'this quote' : 'this policy';
+        if (ow.cmp && !(o.refresh && calc.cmpStale(ow.cmp))) { res.msg = word.charAt(0).toUpperCase() + word.slice(1) + ' already has its change moment pay-out guide (CP ' + (digits(ow.cmp.number) || own || '?') + '). Remove it first.'; res.bad = true; return res; }
+        if (!gno) { res.msg = name + ': the Cover Proposal number of this guide cannot be read (not in its name or on page 1). Not added.'; res.bad = true; return res; }
+        if (own.indexOf(gno) < 0) { res.msg = 'This guide is for CP ' + gno + ', not ' + word + ' (CP ' + (own[0] || 'none') + '). Not added.'; res.bad = true; return res; }
+        if (!data && o.refresh) { res.msg = name + ': the guide could not be read again; the pay-out already on file stays.'; return res; }
+        if (!data) { ow.cmpFile = name; res.msg = name + ': the guide is attached but could not be read (a scanned guide needs your Anthropic key).'; res.warn = true; return res; }
+      }
+      if (data && !gno) { res.msg = name + ': the Cover Proposal number of this guide cannot be read, so it is not attached to any quote.'; res.warn = true; return res; }
+      var tgt = ow || D.findGuideOwner(state, gno);
+      if (data && tgt && tgt.cmp && !calc.cmpStale(tgt.cmp) && !ow) { res.msg = name + ': ' + (tgt.kind ? check.qLabel(tgt) : 'the policy ' + calc.nameNo(tgt.insurer, tgt.policyNo)) + ' already has its change moment pay-out guide; not added a second time.'; res.skip = true; return res; }
       if (data) {
-        var q = D.applyCmp(state, data, name), num = String((data && data.number) || cls.number || '');
+        var q = D.applyCmp(state, data, name, tgt), num = String((data && data.number) || cls.number || '');
         if (q) { res.msg = name + ': the change moment pay-out is filled in under ' + (q.kind ? check.qLabel(q) : 'the policy ' + calc.nameNo(q.insurer, q.policyNo)) + '.'; }          /* Studio 3.4 (fault 9): a policy's own guide */
         else if (unmatchedGuides[num]) res.skip = true;                                                    // listed once: the same guide is not told twice
         else { unmatchedGuides[num] = true; res.msg = name + ': the change moment pay-out guide for CP ' + (num || '?') + ' matches no quote that is loaded.'; res.warn = true; }
@@ -1508,6 +1522,8 @@
   }
   /* The change moment pay-out guide of a BrightRock quote (FNA, shortfall, reduced; servicing or new business): "BR CMPO - <CP number>" is looked for among the files of the client's folder that were listed, beside the quote that was picked,
      or in the client's quotes folder, and read like any document. Resolves { msg, warn } or null (not a BrightRock quote, one that has its pay-out already, or reading is off). */
+  function digits(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function ownGuideNo(x) { return x.kind ? [digits(x.number)].filter(Boolean) : [digits(x.quoteNo), digits(x.policyNo)].filter(Boolean); }          /* the number a guide must carry: a quote's CP number; a policy's cover proposal (else its policy number, as 3.5 looked it up) */
   var GUIDE_RE = /cmpo|change[ _-]?moment/i, DOC_RE = /\.(pdf|png|jpe?g)$/i;
   function guideIn(files, num) {          /* Studio 3.5: only its own CP number; the newest of several for that number (by the date in the name, else the latest file) */
     var hits = files.filter(function (f) { return GUIDE_RE.test(f.name) && (f.name.match(/\d{6,12}/g) || []).indexOf(num) >= 0; });
@@ -1516,14 +1532,15 @@
   }
   function autoGuide(q, o) {
     var num = String(q.number || '').replace(/\D/g, '');
-    if (!calc.cmpApplies(q) || q.cmp) return Promise.resolve(null);          /* Studio 3.5: every BrightRock quote with a household need, and a BrightRock policy */
+    if (!calc.cmpApplies(q) || (q.cmp && !calc.cmpStale(q.cmp))) return Promise.resolve(null);          /* Studio 3.5.1: a block saved before the guide's other figures were read is read again from its guide */          /* Studio 3.5: every BrightRock quote with a household need, and a BrightRock policy */
+    if (!q.kind && !q.quoteNo) { var isf = D.issuedFrom(q, (o.pool || []).concat(o.accepted || []).map(function (f) { return { name: f.name, rel: f.rel || (f.wrDir ? String(f.wrDir).split(/\s*\\\s*/) : []) }; })); if (isf) { q.quoteNo = isf.number; q.quoteNoFrom = isf.file; } }          /* Studio 3.5.1 (Paul 16:32, 16:35): the accepted quote the policy shows */
     if (!q.kind) { num = String(q.quoteNo || '').replace(/\D/g, '') || String(q.policyNo || '').replace(/\D/g, ''); if (!num) return Promise.resolve(null); }          /* Studio 3.5: the guide of the cover proposal the schedule is built on (its CP number), else the policy number */          /* Studio 3.4 (fault 9): a current BrightRock policy's own guide, found by its policy number */
     if (!num) return Promise.resolve({ msg: 'The quote has no CP number, so its change moment pay-out guide cannot be looked for.', warn: true });
     var noKey = !aiOn() || !aiKey().apiKey, word = q.kind ? 'CP ' + q.number : 'policy ' + q.policyNo;
-    var none = { msg: calc.cmpMissing(q) + '.', warn: true }, FU = window.FF && FF.foldersUI, FL = window.FF && FF.folders;
+    var none = calc.cmpNone(q) ? null : { msg: calc.cmpMissing(q) + '.', warn: true }, FU = window.FF && FF.foldersUI, FL = window.FF && FF.folders;
     function read(hit) {
       if (o.guides) o.guides[num] = true;
-      return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q }); }).then(function (r) { if (q.cmp) delete q.cmpFile; else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; return none; });
+      return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q, owner: q, refresh: !!(q.cmp && calc.cmpStale(q.cmp)) }); }).then(function (r) { if (q.cmp) delete q.cmpFile; else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; return none; });
     }
     var pool = (o.pool || []).filter(function (f) { return DOC_RE.test(f.name); }), hit = guideIn(pool, num);
     if (hit) return read(hit);
@@ -1704,6 +1721,11 @@
         var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }));
         pk.skipped.forEach(function (x) { log.push({ msg: x.name + ': not read for figures: ' + x.why + '.', warn: false }); });
         return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); });
+      })
+      .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
+        if (!o.pool && !files.length) return null;
+        var pool = (o.pool || []).concat(files), stale = calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).filter(function (x) { return x.cmp && calc.cmpStale(x.cmp) && calc.cmpApplies(x) && ownGuideNo(x).some(function (n) { return !o.guides[n]; }); });
+        return stale.reduce(function (pr, x) { return pr.then(function () { return autoGuide(x, Object.assign({}, o, { pool: pool })).then(function (m) { if (m) log.push({ msg: m.msg, warn: !!m.warn }); }); }); }, Promise.resolve());
       })
       .then(function () {
         if (!unknown.length) return null;
@@ -2019,7 +2041,7 @@
           (res.groups || []).forEach(function (g) { if (g.done && !g.files.some(function (f) { return f.role !== 'manual'; })) notes.push({ msg: g.name + ': ' + (g.files.length ? 'only the owner’s manual was found, no schedule.' : 'no schedule or statement was found in the folder.'), warn: true }); });
           if (res.docsPartial) notes.push({ msg: 'The search of the client’s other folders stopped at its time limit, so some documents may be missing.', warn: true });
           if (res.partial) notes.push({ msg: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ' (not fully read: ' + res.unfinished.join('; ') + ')' : '') + '.', warn: true });
-          ingest(fs, { pool: res.files, counted: true, dirs: dirs, notes: notes });
+          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });
       }).catch(function (e) { abandonSearch(); toast('Something went wrong while listing the documents (' + ((e && e.message) || e) + ').', 8000); });
     }
@@ -2241,7 +2263,7 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
@@ -2256,8 +2278,8 @@
     if (t.hasAttribute('data-upc')) { fromClientFolder(t.getAttribute('data-upc')); return; }
     if (t.hasAttribute('data-replace')) { var rp = pathOf(t.getAttribute('data-replace')); pending = { block: rp[0], replaces: rp[1] }; $('#docOne').click(); return; }
     if (t.hasAttribute('data-upi')) { var ui = pathOf(t.getAttribute('data-upi')); pending = { block: ui[1], target: store.pathGet(state, ui[0]) }; $('#docOne').click(); return; }
-    if (t.hasAttribute('data-addcmp')) { store.addCmp(state, t.getAttribute('data-addcmp')); touch(); drawMain(); return; }
-    if (t.hasAttribute('data-delcmp')) { if (!window.confirm('Remove this change moment pay-out table?')) return; store.removeCmp(state, t.getAttribute('data-delcmp')); touch(); drawMain(); return; }
+    if (t.hasAttribute('data-addguide')) { var go = store.pathGet(state, t.getAttribute('data-addguide')); if (!go) return; if (go.cmp || go.cmpFile) { toastBad((go.kind ? 'This quote' : 'This policy') + ' already has its change moment pay-out guide (CP ' + (digits(go.cmp && go.cmp.number) || ownGuideNo(go)[0] || '?') + '). Remove it first.'); return; } pending = { block: 'cmp', owner: go, quote: go, guide: true }; $('#docOne').click(); return; }
+    if (t.hasAttribute('data-delguide')) { if (!window.confirm('Remove this change moment pay-out guide and its whole block?')) return; var dg = store.pathGet(state, t.getAttribute('data-delguide')); if (dg) { dg.cmp = null; delete dg.cmpFile; } touch(); drawMain(); return; }
     if (t.hasAttribute('data-addq')) { var nq = store.addQuote(state, t.getAttribute('data-addq')); openSet[nq.id] = true; touch(); drawMain(); var cards = document.querySelectorAll('.qcard'); if (cards.length) cards[cards.length - 1].scrollIntoView({ block: 'start' }); return; }
     if (t.hasAttribute('data-addp')) { var np = store.newProposed(); state.blocks.proposed.items.push(np); openSet[np.id] = true; touch(); drawMain(); return; }
     if (t.hasAttribute('data-del')) {
@@ -2303,7 +2325,14 @@
   });
   $('#main').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-bre-read]'); if (b) readPastedEmail(b.getAttribute('data-bre-read')); });
   $('#docIn').addEventListener('change', function (e) { var fs = [].slice.call(e.target.files); e.target.value = ''; if (fs.length) ingest(fs, {}); });
-  $('#docOne').addEventListener('change', function (e) { var f = e.target.files[0], o = pending || {}; e.target.value = ''; pending = null; if (f) ingest([f], o); });
+  $('#docOne').addEventListener('change', function (e) { var f = e.target.files[0], o = pending || {}; e.target.value = ''; pending = null; if (!f) return; if (o.guide) { addGuide(f, o.owner); return; } ingest([f], o); });
+  /* Studio 3.5.1 (Paul 16:21): Add guide: one document, read whole; refused in red when the quote has one already, when the guide's Cover Proposal number is another, or when it cannot be read */
+  function addGuide(f, owner) {
+    return intakeOne(f, { block: 'cmp', owner: owner, quote: owner }).then(function (r) {
+      if (r.bad) { toastBad(r.msg); return; }
+      check.settleAll(state); touch(); redraw(); toast(r.msg, 7000);
+    }, function (e) { toastBad('The guide could not be added: ' + ((e && e.message) || 'an error') + '.'); });
+  }
   /* the More menu closes after a click on one of its buttons, on a click outside it and on Escape; the toast's link opens Settings */
   var more = $('#moreMenu');
   document.addEventListener('click', function (e) { if (more.open && (!more.contains(e.target) || (e.target.closest && e.target.closest('.ofmenu button')))) more.open = false; });

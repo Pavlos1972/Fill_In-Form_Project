@@ -108,6 +108,8 @@
     'a figure, write null, never a guess. Write "N/A" only where the document marks a cell as not applicable. Do not add, work out or round anything.';
   var LINE = '{ "type": "household" | "child" | "debt" | "death" | "dread" | "other", "label": "text", "term": "text as printed", "name": "child first name", "sname": "child surname", "debt": "debt name as printed", "bank": "bank", "accelerated": true | false | null, ' +
     '"life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n }, "waiting": "text as printed", "abi": n | "Not found", "tracker": n (this need\'s OWN need-specific tracker or extra benefit increase as printed, 0 when it has none; null when not printed) }';
+  /* Studio 3.5.1 (Paul 16:23): whether the document itself says it has a change moment pay-out; the glossary's definition is never a statement */
+  var CMP_Q = 'CHANGE MOMENT PAY-OUT (BrightRock): search EVERY page of the document for an explicit statement about THIS document\'s change moment pay-out; the glossary or a definition of what a change moment pay-out is, is NOT a statement. Give "cmpStatus": "has" when it says the pay-out applies or prints its value, "none" when it says there is no change moment pay-out or that the cover does not qualify for one, "not stated" when it says neither; and "cmpReason": the reason it gives when there is none, as printed, else null.';
   var SPECS = {
     quote: 'This is an insurance quote (BrightRock or another insurer). Return { "insurer": "text", "number": "the quote or CP number as printed", "date": "dd/mm/yyyy", "rates": "e.g. Non-smoker rates", "aci": n (the yearly premium increase as a number), "aciText": "the yearly premium increase EXACTLY as the quote words it, for example 7.5% + age rater, or CPI + 2%; null when the quote only gives a figure", "premium": n (the total monthly premium), ' +
       '"abi": n (only when the quote prints ONE annual benefit increase for the whole quote), "baseIncrease": n (the yearly BASE benefit increase printed once for the whole quote, e.g. 3; never the yearly premium increase), "servicing": true | false (true when the quote is for a policy the client already has, a review or servicing quote; false for new business), "disabilityAge": n (the age lump sum disability and the income protector run to), "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } }. ' +
@@ -119,13 +121,15 @@
       'EVERY line has its own "abi": the annual benefit increase of that need, as a number, and its own "tracker" (the need-specific tracker on top of the base increase: the ABI of a need is the base increase plus its tracker, e.g. 3% + 2% = 5%; a tracker of 0% gives 3%). The yearly premium increase is the ACI, never the base increase. BrightRock prints it for each need, or once for the whole quote: when it is printed once, copy it onto every line it covers (and also give it as "abi" of the quote). ' +
       'When the quote prints no annual benefit increase for a line, write "Not found" in that line\'s "abi", never null. Severe illness has an amount only on the lines where the quote gives one (the additional expense needs line); leave it null on the others. ' +
       'For a quote that does not list needs separately (other insurers), give one line of type "other" for each benefit with its label. printedTotals is only what the document itself prints as totals; leave it null if it prints none. ' +
-      'A quote\'s own Underwriting terms grid (additional charge, exclusions) is never read here: loadings and exclusion numbers come from the insurer\'s counter offer letter only.',
+      'A quote\'s own Underwriting terms grid (additional charge, exclusions) is never read here: loadings and exclusion numbers come from the insurer\'s counter offer letter only. ' +
+      CMP_Q,
     policy: 'This is a policy schedule from ANY insurer. Return { "insurer": "text", "product": "text", "policyNo": "text", "quoteNo": "the cover proposal (CP) number the policy was issued from, when the schedule prints one, else null", "doc": "dd/mm/yyyy (date of commencement)", "scheduleDate": "dd/mm/yyyy (the date printed on the schedule itself, or null)", "premium": n (monthly), "aci": n, "aciText": "the yearly premium increase as the schedule words it: a fixed increase as e.g. 10% fixed, an age-rated one as e.g. 7.5% + age rated, or null (never the yearly base increase)", "abi": n, "baseIncrease": n (the yearly BASE benefit increase printed for the policy, e.g. 3), "ipAge": n (the age disability and income cover run to: 65 unless the schedule says 70), "ceded": true only when the schedule says the policy or a benefit is ceded, else false, "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } or null (only the totals the schedule itself prints) }. ' +
       '"aciPoints" is the yearly premium increase in ONE to THREE very short points, at most 40 characters each, the gist only (for example "Reviewed yearly after year 1", "Extra cover priced pro rata"); NEVER a paragraph; null when the schedule only gives a percentage. ' +
       'The four "benefits" are a very short description of each benefit, read from the schedule, for ANY insurer: ONE or TWO short lines each (about 60 characters), no amounts, null for a benefit the policy does not have. ' +
       'Life cover: whole of life or term, and to what age. Severe illness: the product name and type (for example Living Lifestyle Plus), standalone or accelerated, a top-up and an extended option if there are any, whole of life. ' +
       'Lump sum disability: the product name (for example Absolute Protector Plus), OOD (own occupation) or AOD/OD, accelerated or standalone, to what age (for example 65). ' +
       'Income protector: for example payable for the first 24 months, or after 24 months to age 65, with the waiting period. Say only what the schedule says. ' +
+      CMP_Q + ' ' +
       'The need-by-need lines (types household, child, debt, death, dread) belong ONLY to a BrightRock policy: for a BrightRock policy give one line for each need. For EVERY OTHER insurer (Liberty, Discovery, Old Mutual, Momentum, Sanlam, Hollard ...) a policy is ONE row with its benefits: give exactly ONE line of type "other", labelled with the product name, whose "life", "sev", "lsd" and "ip" cells hold the amounts of that policy\'s benefits (the lump sums, and the income protector a month). ' +
       'NEVER use the types household, child, debt, death or dread for a policy that is not BrightRock, whatever the schedule lists.',
     group: 'This is a group risk benefit statement, a membership certificate or a pension / provident fund statement (it may be a scan or a print made of pictures: read the page images). Return { "provider": "text", "statementDate": "dd/mm/yyyy", "basis": "e.g. 1.5 x insurance salary", "paidBy": "employer" | "employee" | "both" | null, "monthlyCost": n, "ipWaiting": "text", "aci": n, "abi": n, ' +
@@ -283,7 +287,7 @@
     if (s(data.insurer)) q.insurer = s(data.insurer);
     q.number = s(data.number) || ''; q.date = dmy(data.date); if (s(data.rates)) q.rates = s(data.rates);
     if (data.aci !== undefined) q.aci = n(data.aci);
-    if (s(data.aciText)) q.aciText = s(data.aciText);
+    if (s(data.aciText)) q.aciText = s(data.aciText); cmpStatusOf(q, data);
     if (data.baseIncrease !== undefined && data.baseIncrease !== null && calc.isNum(n(data.baseIncrease))) q.baseIncrease = n(data.baseIncrease);          // Studio 3.4: the yearly base increase (the ABI of a need = it + the need's tracker)
     if (Array.isArray(data.aciPoints)) { var qp = data.aciPoints.map(s).filter(Boolean).slice(0, 3); if (qp.length) q.aciPoints = qp; }
     if (data.premium !== undefined && !o.nameOnly) q.premium = n(data.premium);
@@ -346,7 +350,8 @@
   function applyPolicy(state, item, data, file) {
     var src = srcOf('schedule', file);
     ['insurer', 'product', 'policyNo'].forEach(function (k) { if (s(data[k])) item[k] = s(data[k]); });
-    if (s(data.quoteNo)) item.quoteNo = String(s(data.quoteNo)).replace(/\D/g, '');          /* Studio 3.5: the cover proposal the schedule is built on (its change moment pay-out guide carries this number) */
+    if (s(data.quoteNo)) item.quoteNo = String(s(data.quoteNo)).replace(/\D/g, '');
+    cmpStatusOf(item, data);          /* Studio 3.5.1 (Paul 16:23) */          /* Studio 3.5: the cover proposal the schedule is built on (its change moment pay-out guide carries this number) */
     if (dmy(data.doc)) item.doc = dmy(data.doc);
     if (dmy(data.scheduleDate)) src.docDate = dmy(data.scheduleDate);          // Studio 3.0 (spec 5.1): the date on the schedule, shown with its figures
     ['premium', 'aci', 'abi', 'baseIncrease'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });          // Studio 3.4: baseIncrease
@@ -630,26 +635,48 @@
     var cp = after(/cover proposal(?: number)?\s*[:#]?\s*(\d{6,12})/i) || after(/\bCP\s*[:#]?\s*(\d{6,12})/) || null;
     var growth = after(/grow by\s*([\d.,]+\s*%)/i), gs = /your current pay-out amount will grow by[^\n]*?anniversary/i.exec(t.replace(/\s+/g, ' '));
     /* Studio 3.5 (Paul 15:37): the retirement age, the monthly payments after the pay-out date and the guide's year-by-year tables (Date | Age next | amount), row for row as printed; a childcare section under its own heading */
-    var LD = '\\d{1,2} (?:' + CMP_MONTHS + ') \\d{4}', ROW = new RegExp('^(' + LD + ')\\s+(\\d{1,3})\\s+(R\\s?\\d{1,3}(?:[ ,]\\d{3})*(?:\\.\\d{2})?)\\s*$');
+    var LD = '\\d{1,2} (?:' + CMP_MONTHS + ') \\d{4}', ROW = new RegExp('^(' + LD + ')\\s+(\\d{1,3})\\s+(R\\s?\\d{1,3}(?:[ ,]\\d{3})*(?:\\.\\d{2})?)\\s*$'), ROWG = new RegExp('(' + LD + ')\\s+(\\d{1,3})\\s+(R\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2})?)', 'g');
     var dk = function (x) { var m = new RegExp('^(\\d{1,2}) (' + CMP_MONTHS + ') (\\d{4})$').exec(x || ''); return m ? +m[3] * 10000 + (CMP_MONTHS.split('|').indexOf(m[2]) + 1) * 100 + +m[1] : 0; };
-    var begin = (new RegExp('monthly pay-?outs will begin\\s*(' + LD + ')', 'i').exec(t) || [])[1] || null, end = (new RegExp('monthly payments will end\\s*(' + LD + ')', 'i').exec(t) || [])[1] || null;
+    var begin = (new RegExp('monthly pay-?outs will begin[\\s:]*(' + LD + ')', 'i').exec(t) || [])[1] || null, end = (new RegExp('monthly payments will end[\\s:]*(' + LD + ')', 'i').exec(t) || [])[1] || null;
     var pg = [], pm = [], pc = [], sec = null;
     lines.forEach(function (ln) {
-      var m = ROW.exec(ln);
+      var m = ROW.exec(ln), all = [], g; ROWG.lastIndex = 0; while ((g = ROWG.exec(ln))) all.push(g);
+      if (!m && all.length > 1) { all.forEach(function (x) { var r = { date: x[1], age: x[2], amount: num(x[3]) }; if (begin && dk(r.date) >= dk(begin)) pm.push(r); else pg.push(r); }); return; }          /* Studio 3.5.1: a layout that prints the two tables side by side */
       if (!m) { if (/^date\b/i.test(ln)) return;          // a column header row, never a section heading
         if (/child ?care/i.test(ln) && !/total for all/i.test(ln) && !/R\s?\d/.test(ln)) { sec = { title: ln.replace(/\s+/g, ' ').trim(), rows: [] }; pc.push(sec); } else if (/monthly/i.test(ln) && /pay-?out|payment/i.test(ln) && !/will (begin|end)/i.test(ln)) sec = 'monthly'; else if (/growth|before/i.test(ln) && !/grow by/i.test(ln)) sec = 'growth'; return; }
       var r = { date: m[1], age: m[2], amount: num(m[3]) };
       if (sec && typeof sec === 'object') sec.rows.push(r); else if (sec === 'monthly' || (begin && dk(r.date) >= dk(begin))) pm.push(r); else pg.push(r);
     });
     pc = pc.filter(function (c) { return c.rows.length; });
-    var ra = after(/re\w*ment age:?\s*(\d{2,3})\b/i), inc = after(/yearly pay-?out increase\s*([\d.,]+\s*%)/i);
+    var ra = after(/re\w*ment age[\s:]*(\d{2,3})\b/i), inc = after(/yearly pay-?out increase[\s:]*([\d.,]+\s*%)/i);
     return { number: cp, policyNo: null, retirementAge: ra, monthlyBegin: begin, monthlyEnd: end, monthlyIncrease: inc ? inc.replace(/\s+/g, '') : null, firstMonthly: pm.length ? pm[0].amount : null, projGrowth: pg, projMonthly: pm, projChild: pc,
-      generated: after(/generated\s*(\d{2}\/\d{2}\/\d{4})/i), asAt: after(/as at\s*(\d{2}\/\d{2}\/\d{4})/i), activationText: after(/pay-out will be [a-z]*\s*(\d{2}\/\d{2}\/\d{4})/i), activationDate: after(/pay-out will be [a-z]*\s*(\d{2}\/\d{2}\/\d{4})/i),
+      generated: after(/generated[\s:]*(\d{2}\/\d{2}\/\d{4})/i), asAt: after(/as at[\s:]*(\d{2}\/\d{2}\/\d{4})/i), activationText: after(/pay-out will be[\s:]*[a-z]*[\s:]*(\d{2}\/\d{2}\/\d{4})/i), activationDate: after(/pay-out will be[\s:]*[a-z]*[\s:]*(\d{2}\/\d{2}\/\d{4})/i),          /* Studio 3.5.1: a label may end in a colon and run over two lines ("will be" / "acvated:") */
       growth: growth ? growth.replace(/\s+/g, '') : null, growthText: gs ? gs[0] : null, rows: rows };
   }
   function projRows(a) { return (Array.isArray(a) ? a : []).map(function (r) { return { date: s(r && r.date) || '', age: s(r && r.age) || '', amount: n(r && r.amount) }; }).filter(function (r) { return r.date && calc.isNum(r.amount); }); }
-  function applyCmp(state, data, file) {
-    var q = findQuoteByNumber(state, data.number) || findPolicyByNumber(state, [data.number, data.policyNo]); if (!q) return null;
+  /* Studio 3.5.1 (Paul 16:32, corrected 16:35): the cover proposal a current BrightRock policy was issued from, when the schedule does not print it: the newest ACCEPTED or SIGNED BrightRock quote of THAT policy's folder that the policy
+     already shows. A quote filed under Servicing (or named Serv) is a servicing change: it counts only once a policy schedule dated on or after it is on file (the date a guide prints decides nothing). A quote dated by its year folder only
+     counts as dated 31 December of that year. files: [{ name, rel: [folder names] }]. Returns { number, file } or null. */
+  function issuedFrom(it, files) {
+    if (!it || !/bright/i.test(String(it.insurer || ''))) return null;
+    var pno = String(it.policyNo || '').replace(/\D/g, ''), sd = schema.parseDMY((it.src && it.src.docDate) || it.scheduleDate || ''), sk = sd ? sd.y * 10000 + sd.m * 100 + sd.d : 0;
+    var best = null;
+    (files || []).forEach(function (f) {
+      var name = String(f && f.name || ''), path = ((f && f.rel) || []).join(' \\ ');
+      if (!/accepted|signed/i.test(name + ' ' + path) || /cmpo|change[ _-]?moment|consent|letter|roa\b/i.test(name)) return;
+      if (pno && path.replace(/\D+/g, ' ').split(' ').indexOf(pno) < 0) return;                                            // only the folder of THIS policy
+      var nums = (withoutClient(name).match(/\d{6,12}/g) || []).filter(function (n) { return n !== pno; }); if (!nums.length) return;
+      var c = classify(name) || {}, d = schema.parseDMY(c.date || ''), ym = /(?:^| )(20\d\d)(?: |$)/.exec(path.replace(/[^\w]+/g, ' ')), k = d ? d.y * 10000 + d.m * 100 + d.d : ym ? +ym[1] * 10000 + 1231 : 0;
+      var serv = /servic/i.test(path) || /\bserv/i.test(name);
+      if (serv && !(sk && k && k <= sk)) return;                                                                            // a servicing change the policy does not show yet
+      if (!best || k > best.k) best = { number: nums[0], file: name, k: k };
+    });
+    return best ? { number: best.number, file: best.file } : null;
+  }
+  function cmpStatusOf(x, data) { var v = String((data && data.cmpStatus) || '').toLowerCase().trim(); if (v === 'has' || v === 'none') { x.cmpStatus = v; x.cmpReason = v === 'none' ? (s(data.cmpReason) || null) : null; } else if (v) { x.cmpStatus = 'not stated'; x.cmpReason = null; } }
+  function findGuideOwner(state, num) { return findQuoteByNumber(state, num) || findPolicyByNumber(state, [num]); }
+  function applyCmp(state, data, file, owner) {
+    var q = owner || findQuoteByNumber(state, data.number) || findPolicyByNumber(state, [data.number, data.policyNo]); if (!q) return null;          /* Studio 3.5.1: the Add guide button gives the quote or policy (its CP number was checked first) */
     var rows = (data.rows || []).map(function (r) { return { key: ['total', 'retirement', 'childcare', 'child'].indexOf(r.key) >= 0 ? r.key : 'total', name: s(r.name) || undefined, sname: s(r.sname) || undefined, today: n(r.today), projected: n(r.projected), payoutDate: dmy(r.payoutDate), label: s(r.label) || undefined, payoutText: s(r.payoutDate) || undefined }; });          /* Studio 3.3 (item 4): the row's own wording and its pay-out date exactly as printed (a row with none keeps none) */
     q.cmp = { number: s(data.number) || q.number, activationDate: dmy(data.activationDate), activationText: s(data.activationText) || undefined, asAt: s(data.asAt) || undefined, generated: s(data.generated) || undefined, growthText: s(data.growthText) || undefined, retirementAge: s(data.retirementAge) || undefined, monthlyBegin: s(data.monthlyBegin) || undefined, monthlyEnd: s(data.monthlyEnd) || undefined, monthlyIncrease: s(data.monthlyIncrease) || undefined, firstMonthly: calc.isNum(n(data.firstMonthly)) ? n(data.firstMonthly) : undefined,
       projGrowth: projRows(data.projGrowth), projMonthly: projRows(data.projMonthly), projChild: (Array.isArray(data.projChild) ? data.projChild : []).map(function (c) { return { title: s(c && c.title) || 'Childcare', rows: projRows(c && c.rows) }; }).filter(function (c) { return c.rows.length; }), growth: s(data.growth) || undefined, reason: s(data.reason), rows: rows, st: 'verify', by: 'page', src: srcOf('cmp', file) };
@@ -894,6 +921,6 @@
     return !Object.keys(data).some(function (k) { return has(data[k]) && typeof data[k] !== 'object'; }) && !Object.keys(data).some(function (k) { var v = data[k]; return v && typeof v === 'object' && Object.keys(v).some(function (j) { return has(v[j]); }); });
   }
 
-  return { pickOldSources: pickOldSources, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });
