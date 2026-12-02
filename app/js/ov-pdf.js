@@ -106,7 +106,7 @@
       var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 22 : 17) : 9, r.chip ? 17 : 9);
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
-        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mlabel, protector: !!cell.instalment }, styles: { minCellHeight: tall } };
+        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment }, styles: { minCellHeight: tall } };
       };
       var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip'),
         r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
@@ -135,8 +135,8 @@
     if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, MUTED, false); one('To be ceded to the bank', FS.small, RED, true); } return; }
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
-    if (o.monthly === calc.NO_INFO) { one('No information', FS.small, AMBERTXT, true); one('available', FS.small, AMBERTXT, true); one(o.label, FS.small, MUTED, false); return; }          // Studio 3.2 (item 10)
-    if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, MUTED, false); }
+    if (o.monthly === calc.NO_INFO) { one('No information', FS.small, AMBERTXT, true); one('available', FS.small, AMBERTXT, true); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); return; }          // Studio 3.2 (item 10)
+    if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); }          // Studio 3.5.2 (item 4): Income portion p.m. needed, in red
   }
   /* Studio 3.4: the ten columns of the standard table, the same widths as the screen's (Need 13%, Term 11%, Life 11%, Severe 10%, Lump sum 11%, Income 10%, Waiting 9%, ACI 9%, ABI 6%, Premium 10%) */
   var STD_W = [41, 30, 33, 30, 33, 28, 25, 16, 13, 24];
@@ -283,14 +283,14 @@
       return out;
     };
     var rows = ps.map(function (e) {
-      var tt = calc.totals(e.item), has = calc.activeLines(e.item).length, w = (calc.activeLines(e.item).filter(function (l) { return l.waiting && l.waiting !== 'N/A'; })[0] || {}).waiting;
+      var su = calc.policySummary(e.item), has = calc.activeLines(e.item).length, w = su.wait;          /* Studio 3.5.2 (item 3) */
       /* a very short description of each benefit, read from the schedule, in small grey under its amount (up to three short lines, never cut mid-word) */
       var bn = e.item.benefits || {}, cw = { life: 30, sev: 27, lsd: 30, ip: 27 }, dl = {}, most = 0;
       ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { dl[k] = []; if (bn[k]) { setText(doc, MUTED, FS.small, false); dl[k] = doc.splitTextToSize(t(bn[k]), cw[k] - 3.5); if (dl[k].length > 3) { dl[k] = dl[k].slice(0, 3); dl[k][2] = dl[k][2].replace(/\s*\S*$/, '') + '...'; } } most = Math.max(most, dl[k].length); });
       var amtCell = function (k, txt) { return most ? { content: '', ov: { pol: txt, desc: dl[k] }, styles: { minCellHeight: 7.6 + 3.4 * most } } : right(txt); };
-      return [[tickCell(e), amtCell('life', has ? A(tt.life.lump) : '-'), amtCell('sev', has ? A(tt.sev.lump) : '-'), amtCell('lsd', has ? A(tt.lsd.lump) : '-'), amtCell('ip', has ? PM(tt.ip.monthly) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
+      return [[tickCell(e), amtCell('life', has ? A(su.life) : '-'), amtCell('sev', has ? A(su.sev) : '-'), amtCell('lsd', has ? A(su.lsd) : '-'), amtCell('ip', has ? PM(su.ip) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
-    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(AP(prem))]; };
+    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(st.life)), f(A(st.sev)), f(A(st.lsd)), f(PM(st.ip)), f(''), f(''), f(''), f(AP(prem))]; }, st = calc.policySummaryTotals(state);
     rows.push(tot('Total', pt.all, pt.premium.all, ORANGE));          // Studio 3.0 (spec 3): one Total row
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns

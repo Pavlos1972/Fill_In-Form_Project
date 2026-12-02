@@ -278,7 +278,19 @@
   function stb(path) { return '<span class="stb" data-stfor="' + path + '"></span>'; }
   var STB = { empty: ['', ''], ff: ['from Fact Find, waiting for document', 'ff'], verify: ['to check', 'verify'], confirmed: ['checked', 'confirmed'] };
   var STB_SHORT = { ff: 'Fact Find', verify: 'to check', confirmed: '\u2713' };
+  /* Studio 3.5.2 (item 2): every check a page counts sits on a row that page shows; a row whose own tick is green (or empty) but which a check names gets an amber "To check" chip too, so the menu's
+     count is always something you can see and click. */
+  function rowProblems(o) { var pr = last && last.problems ? check.realOnes(last.problems) : []; return o ? pr.filter(function (p) { return p.line === o.id || p.row === o.id; }) : []; }
+  function chkChip(path, o, short) {
+    var ps = rowProblems(o); if (!ps.length) return '';
+    var f = ps[0], t = short ? 'to check' + (ps.length > 1 ? ' (' + ps.length + ')' : '') : 'To check' + (ps.length > 1 ? ' (' + ps.length + ')' : '') + ': ' + (f.short || f.message).replace(/\.$/, '') + (f.where ? ' - ' + f.where : '');
+    return '<button type="button" class="badge verify chk' + (short ? ' short' : '') + '" data-chkrow="' + path + '" title="' + esc(ps.map(function (p) { return (p.where ? p.where + ': ' : '') + p.message; }).join('\n')) + '">' + esc(t) + '</button>';
+  }
   function badgeHTML(path, st, short, o) {
+    if (st !== 'verify') { var cc = chkChip(path, o, short); if (cc) return (badgeCore(path, st, short, o) || '') + cc; }
+    return badgeCore(path, st, short, o);
+  }
+  function badgeCore(path, st, short, o) {
     var b = STB[st] || STB.empty; if (!b[0]) return '';
     if (st === 'confirmed' && o && o.match === 'factfind') return '<span class="tickok" title="The Fact Find and the quote agree: checked by the page">&#10003;</span>';
     if (st === 'confirmed' && o && o.match === 'document') return '<span class="tickok" title="Read from the document, and no check names it: checked by the page">&#10003;</span>';          // Studio 3.1
@@ -287,7 +299,7 @@
     var own = /^blocks\.other\./.test(path) && st === 'ff', label = own ? 'from Fact Find' : rp ? 'To check: ' + (rp.short || rp.message).replace(/\.$/, '') + ' - ' + rp.where : b[0], text = short ? STB_SHORT[st] : label, cls = b[1] + (short ? ' short' : ''), tip = own ? 'From the Fact Find (there is no document for this)' : b[0];
     return st === 'verify' || st === 'ff' ? '<button type="button" class="badge ' + cls + '" data-accept="' + path + '" title="' + esc(tip) + '. Click when this has been checked.">' + text + '</button>' : '<span class="badge ' + cls + '" title="' + esc(tip) + '">' + text + '</span>';
   }
-  function rowProblem(o) { var pr = last && last.problems ? check.realOnes(last.problems) : []; return pr.filter(function (p) { return p.line === o.id; })[0] || pr.filter(function (p) { return !p.line && p.row === o.id; })[0] || null; }
+  function rowProblem(o) { var pr = last && last.problems ? check.realOnes(last.problems) : []; return pr.filter(function (p) { return p.line === o.id; })[0] || pr.filter(function (p) { return !p.line && p.row === o.id; })[0] || pr.filter(function (p) { return p.row === o.id; })[0] || null; }
   function R(n) { return calc.fmtR(n); }
   function RP(n) { return calc.isNum(n) ? calc.fmtPrem(n) : calc.fmtR(n); }          // Studio 3.1: every premium and monthly contribution with two decimals (R4,850.00)
   function amt(v) { return v === 'N/A' || v === 'Not found' ? '<span class="na">' + (v === 'N/A' ? v : calc.NOT_ON_DOC) + '</span>' : (calc.isNum(v) ? '<span class="a">' + R(v) + '</span>' : '<span class="none">&ndash;</span>'); }
@@ -335,7 +347,7 @@
       var x = '';
       if ('lump' in cell) x += inp(p + '.' + pid + '.lump', 'money');
       if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +
-        (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(r.mlabel) + '</small>') + viaNote(l, pid, p);
+        (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm' + (r.mneed && pid === 'life' ? ' need' : '') + '">' + esc(pid === 'life' || !r.mneed ? r.mlabel : 'Income portion p.m.') + '</small>') + viaNote(l, pid, p);
       if (cell.instalment) x += '<small class="ip">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';
       return '<td class="c">' + x + '</td>';
     }
@@ -601,17 +613,17 @@
 
   /* ---------- 7.1 Personal risk policies ---------- */
   function policyRow(e, idx) {
-    var it = e.item, t = calc.totals(it), has = calc.activeLines(it).length, tick = it.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>', wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
+    var it = e.item, su = calc.policySummary(it), has = calc.activeLines(it).length, tick = it.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>', wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
     var b = it.benefits || {}, bd = function (k) { return b[k] ? '<small class="d bd">' + esc(b[k]) + '</small>' : ''; }, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at;
     return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small class="d">' + esc([it.product, it.doc ? 'Start ' + it.doc : ''].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
-      '<td class="c">' + (has ? amt(t.life.lump) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(t.sev.lump) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(t.lsd.lump) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(t.ip.monthly) : amt(null)) + bd('ip') + '</td>' +
-      '<td class="c">' + esc(wl || '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
+      '<td class="c">' + (has ? amt(su.life) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(su.sev) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(su.lsd) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(su.ip) : amt(null)) + bd('ip') + '</td>' +
+      '<td class="c">' + esc(has ? su.wait : '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
   }
   /* The ABI column of a policy row (spec 7.1): the policy's own, else each line's (5% / 0% / 3% / 3%). */
   function abiSummary(it) { var v = calc.abiList(it); return v ? '<span class="a abil">' + esc(v).replace(/ \/ /g, ' /&#8203; ') + '</span>' : pctShow(null); }
   function policyTots() {
-    var pt = calc.policyTotals(state);
-    return '<tr class="tot grand"><td colspan="2">Total</td><td class="c">' + amt(pt.all.life.lump) + '</td><td class="c">' + amt(pt.all.sev.lump) + '</td><td class="c">' + amt(pt.all.lsd.lump) + '</td><td class="c">' + pm(pt.all.ip.monthly) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>';
+    var pt = calc.policyTotals(state), st = calc.policySummaryTotals(state);          /* Studio 3.5.2 (item 3) */
+    return '<tr class="tot grand"><td colspan="2">Total</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>';
   }
   function policyTable() {
     var ps = calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state);
@@ -1006,10 +1018,16 @@
     });
   }
   /* The dot of a menu entry: amber with a count when something is to check; green when what is there is checked; grey when nothing is there yet; dashed when not needed. */
+  /* Studio 3.5.2 (item 2): the checks of a page that sit on a row the page shows (each has its amber chip); a check tied to no row stays in the Checks panel and is not counted here. */
+  function pageChecks(pid) {
+    var probs = pageProblems(pid); if (!probs.length) return [];
+    var rows = store.problemRows(state, probs);
+    return rows.filter(function (r) { return r.path; });
+  }
   function pageDot(pid) {
     var blocks = (schema.pagesById[pid] || { blocks: [] }).blocks.slice(); ['fna', 'svFna'].forEach(function (f) { if (!fnaBackground(f)) return; if (pid === NEEDS) blocks.push(f); if (pid === NBQ || pid === SVQ) blocks = blocks.filter(function (x) { return x !== f; }); });
     var probs = pageProblems(pid), ds = blocks.map(function (b) { return last.dots[b] || 'grey'; }).filter(function (d) { return d !== 'na'; });
-    if (probs.length || ds.indexOf('amber') >= 0) return { dot: 'amber', n: probs.length };
+    if (probs.length || ds.indexOf('amber') >= 0) return { dot: 'amber', n: pageChecks(pid).length };
     if (pid === BIZ) return { dot: 'green', n: 0 };
     if (!ds.length) return { dot: 'na', n: 0 };
     return { dot: ds.indexOf('green') >= 0 ? 'green' : 'grey', n: 0 };
@@ -1049,10 +1067,23 @@
     if (cur !== pageOf(cur)) { want = cur; cur = pageOf(cur); }          // Studio 3.0: a block id (an old link, a check, the Progress walk) opens the page it is on
     var keepTop = $('#main').scrollTop, keepY = window.scrollY, title = pageName(cur);
     $('#main').innerHTML = (state.newer ? '<p class="bad-note">This file was made by a newer version of the Overview, so it is open read-only: nothing can be changed or saved here.</p>' : '') +
-      '<header><h2>' + esc(title) + '</h2></header>' + pageNotes(cur) + blockHTML(cur) + pagerHTML();
+      '<header><h2>' + esc(title) + '</h2></header>' + chkListHTML(cur) + pageNotes(cur) + blockHTML(cur) + pagerHTML();
     paintStatuses(); fitTables(); paintView();
     if (toTop) $('#main').scrollTop = 0; else { $('#main').scrollTop = keepTop; window.scrollTo(0, keepY); }
     if (want) { var sec = document.querySelector('#main [data-sec="' + want + '"]'); want = null; if (sec && toTop) sec.scrollIntoView({ block: 'start' }); }
+  }
+  /* Studio 3.5.2 (item 2): a click on a page's "n to check" opens this list at the top of the page; a click on an item goes to its row (scrolled to, flashed; a closed card stays closed). */
+  var chkOpen = null;
+  function chkListHTML(pid) {
+    if (chkOpen !== pid) return '';
+    var rows = pageChecks(pid);
+    return '<div class="pgchecks" role="region" aria-label="To check on this page"><b>To check on this page (' + rows.length + ')</b><button type="button" class="lnk chkx" data-chkclose="1">Close</button>' +
+      (rows.length ? '<ol>' + rows.map(function (r) { return '<li><button type="button" class="lnk" data-chkgo="' + esc(r.path) + '">' + esc((r.problem.where ? r.problem.where + ': ' : '') + r.problem.message) + '</button></li>'; }).join('') + '</ol>' : '<p>Nothing to check here.</p>') + '</div>';
+  }
+  function goChkRow(path) {
+    var el = document.querySelector('#main [data-row="' + path + '"]') || document.querySelector('#main [data-row="' + path.replace(/\.lines\.\d+$/, '') + '"]');
+    if (!el) return false;
+    el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1700); if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); return true;
   }
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
@@ -2289,7 +2320,13 @@
     }
     if (t.hasAttribute('data-undo')) { var up = t.getAttribute('data-undo'); store.setRemoved(state, up, false); delete recent[up]; touch(); drawMain(); }
   });
-  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { closeAll(); cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { var cn = e.target.closest('[data-ecnt]'); closeAll(); cur = b.getAttribute('data-block'); chkOpen = cn && +cn.getAttribute('data-n') ? cur : null; drawNav(); drawMain(true); refreshChrome(); } });          // Studio 3.5.2 (item 2): a click on the count opens the list
+  $('#main').addEventListener('click', function (e) {
+    var g = e.target.closest('[data-chkgo]'), x = e.target.closest('[data-chkclose]'), r = e.target.closest('[data-chkrow]');
+    if (x) { chkOpen = null; var pc = document.querySelector('#main .pgchecks'); if (pc) pc.remove(); return; }
+    if (g) { goChkRow(g.getAttribute('data-chkgo')); return; }
+    if (r) { e.stopPropagation(); toast(r.getAttribute('title'), 6000); }
+  });
   $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { closeAll(); cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('toggle', function (e) { if (e.target && e.target.matches && e.target.matches('details')) { if (e.target.matches('.chkall')) checksOpen = e.target.open; else if (e.target.matches('details.allchecks')) checksInner = e.target.open; } }, true);
   $('#btnAgree').addEventListener('click', function () { var n = store.acceptAll(state); touch(); redraw(); toast(n + (n === 1 ? ' row' : ' rows') + ' marked as checked.'); });

@@ -95,6 +95,7 @@
 .ovt small.pm { display: inline-block; margin-left: 3px; }
 .ovt small.ip { color: var(--muted); }
 .ovt small.ced { color: var(--bad); font-weight: 600; }
+.ovt small.sm.need { color: var(--bad); font-weight: 700; }          /* Studio 3.5.2 (item 4): Income portion p.m. needed */
 .ovt input, .ovt select { width: 100%; min-width: 0; min-height: 30px; padding: 3px 6px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
 .ovt input.amt { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ovt input + input { margin-top: 3px; }
@@ -507,3 +508,11 @@ h5.projh { margin: 10px 0 4px; font-size: 13px; }
 #toast.bad { background: #B42318; color: #fff; }          /* Studio 3.5.1: a refused guide, in red */
 p.cmpnone { margin: 6px 0; color: var(--ink); }          /* Studio 3.5.1: a policy or quote with no change moment pay-out: plain */
 .ovt.cmp.proj td:first-child { font-weight: 400; }          /* the guide prints its dates plain */
+/* Studio 3.5.2 (item 2): the list a click on a page's "n to check" opens, and the amber chip of a row a check names */
+.pgchecks { margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f0c36d; background: #fff8e6; border-radius: 12px; }
+.pgchecks b { color: #8a5a00; }
+.pgchecks .chkx { float: right; }
+.pgchecks ol { margin: 6px 0 0 18px; padding: 0; }
+.pgchecks li { margin: 3px 0; }
+.pgchecks li .lnk { text-align: left; white-space: normal; }
+.badge.chk { white-space: normal; text-align: left; margin-left: 4px; }

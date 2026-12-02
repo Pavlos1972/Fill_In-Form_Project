@@ -296,9 +296,15 @@
     function avail() { return Math.max(200, paper.clientWidth - 36); }
     function layout() {                                                                          // sizes of every page at this zoom; the visible ones are drawn again
       label(); var w = avail() * ZOOMS[ctl.zi];
-      if (ctl.img) { var side = ctl.rot % 180 !== 0; ctl.img.style.width = w + 'px'; ctl.img.style.transform = ctl.rot ? 'rotate(' + ctl.rot + 'deg)' : ''; ctl.img.style.margin = side && ctl.img.naturalWidth ? ((w * ctl.img.naturalHeight / ctl.img.naturalWidth - w) / 2 * -1) + 'px 0' : ''; return; }
+      if (ctl.img) {          /* Studio 3.5.2 (item 1): a picture is drawn turned onto a canvas (its pixels are upright, not a CSS turn), as wide as the window */
+        var im = ctl.img, cv = ctl.icv, side = ctl.rot % 180 !== 0, nw = im.naturalWidth, nh = im.naturalHeight; if (!cv || !nw) return;
+        var ow = side ? nh : nw, oh = side ? nw : nh, k = Math.min(1, 4096 / Math.max(ow, oh)); cv.width = Math.round(ow * k); cv.height = Math.round(oh * k); cv.style.width = w + 'px'; cv.style.height = Math.round(w * oh / ow) + 'px';
+        var g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.translate(cv.width / 2, cv.height / 2); g.rotate(ctl.rot * Math.PI / 180); g.drawImage(im, -nw * k / 2, -nh * k / 2, nw * k, nh * k);
+        cv.setAttribute('data-rot', ctl.rot); return;
+      }
       ctl.pages.forEach(function (p) {
         if (p.task) { try { p.task.cancel(); } catch (e) { /* done */ } p.task = null; }
+        p.gen = (p.gen || 0) + 1;          /* Studio 3.5.2 (item 1): a drawing begun before this turn or zoom may still finish (a big scanned page draws slowly); its picture belongs to the old turn and is thrown away */
         var v1 = p.pdfPage.getViewport({ scale: 1, rotation: (p.pdfPage.rotate + ctl.rot) % 360 }); p.w = v1.width; p.h = v1.height;
         p.scale = w / p.w; p.div.style.width = Math.round(w) + 'px'; p.div.style.height = Math.round(p.h * p.scale) + 'px'; p.done = false; if (p.canvas) { p.canvas.remove(); p.canvas = null; }
         if (p.vis) draw(p);
@@ -308,11 +314,11 @@
       if (p.done || p.task || !ctl.alive) return;
       var dpr = Math.min(window.devicePixelRatio || 1, 2), rt = (p.pdfPage.rotate + ctl.rot) % 360, vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); while (vp.width * vp.height > 16e6 && dpr > 1) { dpr = Math.max(1, dpr - .5); vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); }
       var c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = '100%'; c.style.height = '100%';
-      var task = p.pdfPage.render({ canvasContext: c.getContext('2d'), viewport: vp }); p.task = task;
-      task.promise.then(function () { p.task = null; if (!ctl.alive || p.canvas) return; p.canvas = c; p.done = true; p.div.appendChild(c); p.div.classList.add('rd'); }, function () { p.task = null; });
+      var task = p.pdfPage.render({ canvasContext: c.getContext('2d'), viewport: vp }), gen = p.gen; p.task = task; c.setAttribute('data-rot', rt);
+      task.promise.then(function () { if (gen !== p.gen) return; p.task = null; if (!ctl.alive || p.canvas) return; p.canvas = c; p.done = true; p.div.appendChild(c); p.div.classList.add('rd'); }, function () { if (gen === p.gen) p.task = null; });
     }
     ctl.showImage = function (file) {
-      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.onload = function () { if (ctl.alive) layout(); }; img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; paper.appendChild(img); el.classList.remove('nodoc'); layout();
+      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.onload = function () { if (ctl.alive) layout(); }; img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; ctl.icv = document.createElement('canvas'); ctl.icv.className = 'dvimg'; ctl.icv.setAttribute('role', 'img'); ctl.icv.setAttribute('aria-label', o.title); paper.appendChild(ctl.icv); el.classList.remove('nodoc'); layout();
     };
     ctl.showNative = function (file) {                                                          // pdf.js could not open it (a password, a damaged file): the browser's own viewer in the same window
       paper.innerHTML = ''; ctl.native = true; el.classList.add('native'); el.classList.remove('nodoc');
