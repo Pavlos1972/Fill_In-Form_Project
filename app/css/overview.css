@@ -461,3 +461,11 @@ ul.svchg li.removed { color: #B3261E; }
 .ovt.lines .c-lsd, .ovt.lines.qlines .c-lsd { width: 12%; }
 .ovt.lines .c-need, .ovt.lines.qlines .c-need, .ovt.lines:not(.qlines) .c-need { width: 15%; }
 .ovt.lines .c-abi, .ovt.lines.qlines .c-abi { width: 8%; }
+/* Studio 3.2 (item 7): Client details as cards, in the Presentation's style */
+#main .ccards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+#main .ccards > .sub { grid-column: 1 / -1; }
+#main .ccard { background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 18px rgba(15, 110, 153, .08); padding: 16px 18px; }
+#main .ccard .ch { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 16px; color: #0F6E99; }
+#main .ccard .cico { display: inline-flex; width: 34px; height: 34px; border-radius: 50%; align-items: center; justify-content: center; background: #DDEFF9; font-size: 16px; }
+#main .ccard .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+#main p.yearnote { margin: 4px 0 10px; padding: 8px 12px; border-radius: 10px; background: #FFF6E5; color: #7A4B00; font-size: 13px; }

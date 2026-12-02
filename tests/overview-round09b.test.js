@@ -219,7 +219,7 @@ test('the contract: revision j, the page version 0.92, the layout still 0.1; new
 test('the "Paul\'s standard settings" panel is gone from the Client details screen; the values are still stored, saved and used by the checks', () => {
   const ui = app('js/ov-ui.js'), client = ui.slice(ui.indexOf('function clientHTML()'), ui.indexOf('/* ---------- the lines of a quote or a policy ---------- */')).replace(/\/\*[\s\S]*?\*\//g, '');   // the comment may name the panel
   assert.ok(!/standard settings/i.test(client) && !/settings\.standards/.test(client) && !/settings\.tolerance/.test(client) && !/Difference allowed in a check/.test(client), 'no panel, no box for the increases or the difference allowed');
-  assert.ok(/lab\('First names'/.test(client) && /Premium budget for the reduced quote/.test(client), 'the client\'s own boxes are still there');
+  assert.ok(/lab\('First names'/.test(client) && /Astute report date/.test(client) && !/Premium budget for the reduced quote/.test(client), 'the client\'s own boxes are still there (Studio 3.2: the budget box is off the page, its key kept)');
   const s = store.blank(); assert.strictEqual(s.settings.standards.aci, 10); assert.strictEqual(s.settings.tolerance, 1); assert.deepStrictEqual(s.settings.standards.abi, { child: 5, household: 5, debt: 0, death: 3, dread: 3 });
   const back = store.fromJSON(store.toJSON(s)); assert.strictEqual(back.settings.standards.aci, 10); assert.strictEqual(back.settings.tolerance, 1);
   const t = withFF({}); docs.applyQuote(t, 'fna', { insurer: 'BrightRock', number: '100000099', premium: 1, aci: 7, lines: [L('household', { abi: 6 })] }, 'x.pdf');

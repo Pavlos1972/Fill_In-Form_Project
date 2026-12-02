@@ -322,6 +322,7 @@
   function groupPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), gs = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; });
     if (!gs.length) return empty(doc, y, 'No group benefits in place.');
+    if (calc.groupYearNote(state)) y = note(doc, y, calc.groupYearNote(state), INK);          /* Studio 3.2 (item 4): which year these benefits are */
     var ROWS = [['life', 'Group life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income disability (p.m.)'], ['funeral', 'Funeral cover']];
     var cellOf = function (g, k) {
       var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;

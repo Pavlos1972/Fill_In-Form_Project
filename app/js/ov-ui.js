@@ -301,12 +301,11 @@
   function clientHTML() {
     /* Paul's standard settings (the ACI and the ABI of each need, the difference allowed in a check) are NOT shown any more (Paul, 23 November: they serve no purpose on the screen). They stay in the state and in the saved file
        (state.settings), and the checks still use them: a line that differs is flagged amber. */
-    return '<section class="sec"><div class="block-title">The client</div><div class="grid">' +
-      lab('First names', inp('header.fname', 'text')) + lab('Surname', inp('header.sname', 'text')) + lab('Date of birth', inp('header.dob', 'date')) + lab('Broker', inp('header.broker', 'text')) +
-      lab('Overview date', inp('header.overviewDate', 'date')) + lab('Date of the meeting', inp('header.meetingDate', 'date')) + lab('Astute report date', inp('header.astuteDate', 'date')) +
-      lab('Net income (R p.m.)', inp('header.netIncome', 'money')) + lab('Gross income (R p.m.)', inp('header.grossIncome', 'money')) +
-      lab('Disability and income protector to age', sel('header.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('Severe illness requested (R)', inp('header.sevRequest', 'money')) +
-      lab('Premium budget for the reduced quote (R p.m.)', inp('header.premiumBudget', 'money')) + '</div>' +
+    /* Studio 3.2 (item 7): only who the client is and the three dates, as cards like the Presentation's; the income, disability age, severe illness requested and premium budget keys stay in the file (the Fact Find fills them) */
+    var card = function (icon, title, body) { return '<article class="ccard"><div class="ch"><span class="cico">' + icon + '</span><b>' + esc(title) + '</b></div><div class="cgrid">' + body + '</div></article>'; };
+    return '<section class="sec ccards">' +
+      card('&#128100;', 'The client', lab('First names', inp('header.fname', 'text')) + lab('Surname', inp('header.sname', 'text')) + lab('Date of birth', inp('header.dob', 'date')) + lab('Broker', inp('header.broker', 'text'))) +
+      card('&#128197;', 'This overview', lab('Overview date', inp('header.overviewDate', 'date')) + lab('Date of the meeting', inp('header.meetingDate', 'date')) + lab('Astute report date', inp('header.astuteDate', 'date'))) +
       '<p class="sub">These start from the Fact Find. A figure a document gives wins over the Fact Find.</p></section>';
   }
 
@@ -627,7 +626,7 @@
   }
   function groupBlock() {
     var items = state.blocks.group.items;
-    return pnote('The five group benefits, each from its newest statement (Astute where it is newer). Investments and retirement funds have their own pages.') + '<div data-comp="grouptab|">' + groupTable() + '</div>' + groupFlag() + zeroNotes() +
+    return pnote('The five group benefits, each from its newest statement (Astute where it is newer). Investments and retirement funds have their own pages.') + (calc.groupYearNote(state) ? '<p class="yearnote">' + esc(calc.groupYearNote(state)) + '</p>' : '') + '<div data-comp="grouptab|">' + groupTable() + '</div>' + groupFlag() + zeroNotes() +
       items.map(function (it, i) { if (it.removed || it.kind !== 'risk') return ''; var o = isOpen(it.id); return '<div class="seemorerow"><b>' + esc(calc.tradeName(it.provider) || 'Group scheme') + '</b> ' + seeBtn(it.id) + '</div>' + (o ? groupCard(it, i) : ''); }).join('');
   }
 
@@ -1676,6 +1675,9 @@
       if (base && notAsked.has(f)) return false;                                                               // round 2.2: a quote nobody asked for is listed, not ticked
       return base && (!kn.tick.has(f) || kn.tick.get(f));
     });
+    /* Studio 3.2 (item 4): the Group benefits page is never empty when a statement exists: when no group statement is ticked, the newest found is (a statement of this year first, else the newest of any year) */
+    var grp = res.files.filter(function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); return c && c.block === 'group' && !(F && F.isManual && F.isManual(f.name)); });
+    if (grp.length && !grp.some(function (f) { return tick[res.files.indexOf(f)]; })) { var gk = function (f) { var k = F && F.dateKey ? F.dateKey(f.name, f.rel) : null; return k ? (k.sort || 0) : 0; }; tick[res.files.indexOf(grp.slice().sort(function (x, y) { return gk(y) - gk(x); })[0])] = true; }
     var tied = kn.tied.slice(); groups.forEach(function (g) { if (g.pick && g.pick.tie) tied.push(g.pick.tied); });
     return { tick: tick, tied: tied, older: older, signed: signedTwin, notAsked: notAsked };
   }
