@@ -246,7 +246,7 @@
   function foldOpen(key, dflt) { return keepOpen[key] !== undefined ? keepOpen[key] : (allOpen || !!dflt); }                 // folded unless the adviser (or a document just read) opened it
   function seeBtn(key) { var o = isOpen(key); return '<button type="button" class="see' + (o ? ' open' : '') + '" data-see="' + esc(key) + '" aria-expanded="' + o + '">' + (o ? 'See less' : 'See more') + '</button>'; }
   /* The ACI as 1 to 3 short points (round 4): the whole wording is the hover text. */
-  function aciHTML(x) { var full = calc.fmtAci(x); return full ? esc(full) : ''; }          // Studio 3.4 (fault 2): the ACI is the document's own words only, never points built from the base increase
+  function aciHTML(x) { var full = calc.fmtAci(x); return full ? (full.length > 40 ? '<span class="acil" title="' + esc(full) + '">' + esc(full) + '</span>' : esc(full)) : ''; }          /* Studio 3.4: a long wording is clamped to four lines, the whole wording on hover */          // Studio 3.4 (fault 2): the ACI is the document's own words only, never points built from the base increase
   function aciShow(x) { var h = aciHTML(x); return h ? '<span class="aci">' + h + '</span>' : '<span class="none">&ndash;</span>'; }
   function viaNote(l, pid, p) {
     var key = pid + '.monthly', t = l.via && l.via[key], list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
@@ -1040,10 +1040,12 @@
   }
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
+  var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;
-      var w = [].map.call(hs.cells, function (c) { return c.getBoundingClientRect().width; });
+      var w = [], k0 = 0;          /* Studio 3.4: a heading that spans columns (Policy over Need and Term) is split over them by the standard widths */
+      [].forEach.call(hs.cells, function (c) { var n = c.colSpan || 1, wd = c.getBoundingClientRect().width, part = STD_PCT.slice(k0, k0 + n), sum = part.reduce(function (a, b) { return a + b; }, 0) || n; for (var j = 0; j < n; j++) w.push(wd * (part[j] || 1) / sum); k0 += n; });
       [].forEach.call(outer.querySelectorAll('table.pgrid'), function (t) {
         var cols = t.querySelectorAll('col'); if (cols.length !== w.length) return;
         t.style.tableLayout = 'fixed'; t.style.width = Math.round(w.reduce(function (a, b) { return a + b; }, 0) * 100) / 100 + 'px';

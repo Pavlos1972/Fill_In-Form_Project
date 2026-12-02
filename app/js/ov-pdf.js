@@ -110,8 +110,8 @@
       };
       var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, { content: t(r.term), styles: { halign: 'left' } }, pill('life'), pill('sev'), pill('lsd'), pill('ip'),
         r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
-      if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', textColor: T.aci ? INK : AMBERTXT } });
-      row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT } : undefined));
+      if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontSize: FS.small, textColor: T.aci ? INK : AMBERTXT } });          /* Studio 3.4: the small font keeps whole words in the narrow ACI column */
+      row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT, fontSize: FS.small } : undefined));
       if (k === 0) row.push({ content: t(AP(T.premium)), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontStyle: 'bold' } });
       return row;
     });
@@ -274,7 +274,7 @@
       var bn = e.item.benefits || {}, cw = { life: 30, sev: 27, lsd: 30, ip: 27 }, dl = {}, most = 0;
       ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { dl[k] = []; if (bn[k]) { setText(doc, MUTED, FS.small, false); dl[k] = doc.splitTextToSize(t(bn[k]), cw[k] - 3.5); if (dl[k].length > 3) { dl[k] = dl[k].slice(0, 3); dl[k][2] = dl[k][2].replace(/\s*\S*$/, '') + '...'; } } most = Math.max(most, dl[k].length); });
       var amtCell = function (k, txt) { return most ? { content: '', ov: { pol: txt, desc: dl[k] }, styles: { minCellHeight: 7.6 + 3.4 * most } } : right(txt); };
-      return [[tickCell(e), amtCell('life', has ? A(tt.life.lump) : '-'), amtCell('sev', has ? A(tt.sev.lump) : '-'), amtCell('lsd', has ? A(tt.lsd.lump) : '-'), amtCell('ip', has ? PM(tt.ip.monthly) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-'), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
+      return [[tickCell(e), amtCell('life', has ? A(tt.life.lump) : '-'), amtCell('sev', has ? A(tt.sev.lump) : '-'), amtCell('lsd', has ? A(tt.lsd.lump) : '-'), amtCell('ip', has ? PM(tt.ip.monthly) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
     var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(AP(prem))]; };
     rows.push(tot('Total', pt.all, pt.premium.all, ORANGE));          // Studio 3.0 (spec 3): one Total row

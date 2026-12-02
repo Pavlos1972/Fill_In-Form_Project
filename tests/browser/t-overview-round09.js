@@ -72,7 +72,7 @@ srv.listen(0, async () => {
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(true); });
   const view = await p.evaluate(() => { const c = [...document.querySelectorAll('tbody.dtl')]; const lib = c.filter(x => /Liberty/.test(x.querySelector('h3').textContent))[0], br = c.filter(x => /BrightRock/.test(x.querySelector('h3').textContent))[0];          /* Studio 3.3 (item 2): a policy's lines sit in its detail rows, under the card */
     const adders = a => a ? [...a.querySelectorAll('[data-addl]')].map(x => x.textContent.trim()) : null; return { libHead: lib.querySelector('th.need').textContent, libRows: lib.querySelectorAll('table.lines tbody:first-of-type tr.ln').length, libAdd: adders(lib), brHead: br.querySelector('th.need').textContent, brAdd: adders(br), libNeedRows: lib.querySelectorAll('tr.ln b').length }; });
-  ok(/^Benefits/.test(view.libHead) && view.libRows === 1 && view.libAdd.length === 0, '3. the Liberty policy shows "Benefits", one row, and no add button (round 2.0: a schedule is added whole): ' + JSON.stringify(view));
+  ok(/^Need/.test(view.libHead) && view.libRows === 1 && view.libAdd.length === 0, '3. the Liberty policy shows one row under the standard "Need" heading (Studio 3.4: one table layout for every insurer) and no add button (round 2.0: a schedule is added whole): ' + JSON.stringify(view));
   ok(/^Need/.test(view.brHead) && view.brAdd.length === 0, '3. a BrightRock policy keeps "Need" and has no add-line buttons either');
   await p.evaluate(() => { OV.app.go('policies'); document.querySelector('#toast').hidden = true; }); await p.waitForTimeout(3600);
   await p.setViewportSize({ width: 1440, height: 1500 }); await p.waitForTimeout(150);

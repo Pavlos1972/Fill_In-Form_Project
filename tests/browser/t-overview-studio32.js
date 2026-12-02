@@ -19,7 +19,7 @@ function xlsx() {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[23]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.2');
+  ok(/Version 3\.[234]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.2 or later (3.4)');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     OV.check.settleAll(s); OV.app.setState(s); OV.app.linkFactFindText(JSON.stringify(D.FF), 'Fact Find (Audio to Text) - 20.11.26 - (Daniel Marsh).json');
@@ -76,7 +76,7 @@ function xlsx() {
   /* item 6: the Presentation shows the BrightRock policy's lines */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
   const pres = await p.evaluate(() => ({ h: [...document.querySelectorAll('#pres h3.plines')].map(e => e.textContent), lines: document.querySelectorAll('#pres table.lines tbody tr').length, txt: document.querySelector('#pres').innerText }));
-  ok(pres.h.some(t => /BrightRock 700000001/.test(t)) && pres.lines >= 4 && /Household needs/.test(pres.txt) && /Total lump sum/.test(pres.txt), '6. the policies slide shows the BrightRock policy\'s lines and totals without a click');
+  ok(pres.h.some(t => /BrightRock 700000001/.test(t)) && pres.lines >= 4 && /Household needs/.test(pres.txt) && /Total covers/.test(pres.txt), '6. the policies slide shows the BrightRock policy\'s lines and totals (Studio 3.4: Total covers) without a click');
   await p.screenshot({ path: out + '/s32-pres.png' });
   await p.evaluate(() => OV.present.close && OV.present.close());
 

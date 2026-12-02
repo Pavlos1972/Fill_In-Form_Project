@@ -10,7 +10,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[123]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.1');
+  ok(/Version 3\.[1234]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.1 or later (3.4)');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     OV.check.settleAll(s); OV.app.setState(s); OV.app.linkFactFindText(JSON.stringify(D.FF), 'Fact Find (Audio to Text) - 20.11.26 - (Daniel Marsh).json'); OV.app.go('policies'); OV.app.openAll();
@@ -31,7 +31,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* faults 1, 5, 7, 13b on the Studio's policy page */
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(250);
   const pol = await p.evaluate(() => document.querySelector('#main').innerText);
-  ok(/Total lump sum/.test(pol) && /Total income protected/.test(pol) && /Monthly premium/.test(pol), '1. the policy table has its three totals rows');
+  ok(/Total covers/.test(pol) && /Total income protected/.test(pol) && /Monthly premium/.test(pol), '1. the policy table has its three totals rows (Studio 3.4: Total covers)');
   ok(/BrightRock 700000001/.test(pol), '5. the trade name and number');
   ok(/Schedule date not printed|Schedule \d\d\/\d\d\/\d{4}/.test(pol) && !/\(read /.test(pol), '13b. the schedule\'s own date (never the date it was read)');
   await p.screenshot({ path: out + '/s31-policies.png' });
@@ -51,8 +51,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const file = out + '/s31.pdf'; fs.writeFileSync(file, Buffer.from(bytes));
   const ids = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids), pg = ids.indexOf('policies') + 1;
   const txt = cp.execFileSync('pdftotext', ['-f', String(pg), '-l', String(pg), '-layout', file, '-']).toString();
-  ok(/Total lump sum/.test(txt) && /Total income protected/.test(txt), '1. the PDF\'s policy table has its totals rows');
-  ok(/R[\d,]+\.\d\d/.test(txt) && !/Premium[\s\S]{0,400}R\d[\d,]*\s*$/m.test(txt.split('Total lump sum')[0] || ''), '7. the PDF\'s premiums have two decimals');
+  ok(/Total covers/.test(txt) && /Total income protected/.test(txt), '1. the PDF\'s policy table has its totals rows (Studio 3.4: Total covers)');
+  ok(/R[\d,]+\.\d\d/.test(txt) && !/Premium[\s\S]{0,400}R\d[\d,]*\s*$/m.test(txt.split(/\n\s*Total\s/)[0] || ''), '7. the PDF\'s premiums have two decimals (Studio 3.4: the summary rows, up to their Total row)');
   ok(/BrightRock 700000001/.test(txt) && /Schedule\s+date\s+not\s+printed|Schedule\s+\d\d\/\d\d\/\d{4}/.test(cp.execFileSync('pdftotext', ['-f', String(pg), '-l', String(pg), file, '-']).toString().replace(/\s+/g, ' ')), '5 / 13b. the PDF\'s policy row: name and number, the schedule\'s date');
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString();
   ok(!/Not found|Other broker|\bfactfind\b/.test(all), '6 / 11. the PDF never says Not found, Other broker or factfind');
@@ -62,7 +62,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await p.evaluate(() => { const e = document.querySelector('#pKpState'); return !e || !e.checkVisibility(); }), '12. no adviser note about the key points file');
   await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(300);
   const ps = await p.evaluate(() => document.querySelector('#pres').innerText);
-  ok(/Total lump sum/.test(ps) && /Monthly premium/.test(ps), '1. the Presentation\'s policy has its totals rows');
+  ok(/Total covers/.test(ps) && /Monthly premium/.test(ps), '1. the Presentation\'s policy has its totals rows (Studio 3.4: Total covers)');
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(250);
   const pl = await p.evaluate(() => document.querySelector('#pres').innerText);
   ok(!/\bDOC\b/.test(pl) && /BrightRock 700000001/.test(pl), '12. the policy row says Start, never DOC, with the trade name and number');

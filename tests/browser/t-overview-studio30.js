@@ -32,7 +32,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const lines = await p.evaluate(() => [...document.querySelectorAll('#main tr[data-row^="blocks.policies.items.0.lines"]')].map(r => r.innerText.replace(/\s+/g, ' ') + ' ' + [...r.querySelectorAll('input')].map(i => i.value).join(' ') + ' ' + [...r.querySelectorAll('select')].map(x => x.options[x.selectedIndex] ? x.options[x.selectedIndex].text : '').join(' ')));
   ok(lines.length >= 4, '3. the policy\'s lines are drawn (' + lines.length + ')');
   ok(lines.some(l => /Household/.test(l) && /N\/A/.test(l)) && lines.some(l => /Death/.test(l) && /On death/.test(l)), '3/5. household shows N/A where not part of the need; death-related says "On death"');
-  ok(lines.every(l => /10% fixed/.test(l)) && lines.some(l => /House - Oakview/.test(l) && /Nedbank/.test(l) && /Accelerated/.test(l)) && lines.some(l => /Standalone/.test(l)), '4. every line has its ACI and a type; the debt carries its name, bank and Accelerated (as the schedule says)');
+  ok(lines.filter(l => /10% fixed/.test(l)).length === 1 && /10% fixed/.test(lines[0]) && lines.some(l => /House - Oakview/.test(l) && /Nedbank/.test(l) && /Accelerated/.test(l)) && lines.some(l => /Standalone/.test(l)), '4. Studio 3.4: the ACI is ONE cell for the whole table (in the first row), every line has a type; the debt carries its name, bank and Accelerated (as the schedule says): ' + lines.join(' || '));
   /* 6. the RA uses the Fact Find's R410,000 (2026), not the 2024 statement */
   await p.evaluate(() => OV.app.go('now:retire')); await p.waitForTimeout(250);
   const ret = await p.evaluate(() => document.querySelector('#main').innerText);

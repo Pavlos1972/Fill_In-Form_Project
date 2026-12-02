@@ -288,7 +288,7 @@
 
 /* Studio 3.4: the standard table: the ACI and the Premium are one cell beside the needs */
 .pres .ptbl.std td.mid { vertical-align: middle; text-align: center; }
-.pres .ptbl.std td.mid .aci { white-space: normal; overflow-wrap: anywhere; }
+.pres .ptbl.std td.mid .aci { white-space: normal; overflow-wrap: break-word; font-size: 12px; }
 /* Studio 3.4 (item 10): a card with no dated document of its own carries this review's year */
 .pres .pyr.cur { background: #E6F3FB; color: #0F6E99; }
 /* Studio 3.4 (item 11): room between the group benefit lines above the table */

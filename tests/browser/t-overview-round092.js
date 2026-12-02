@@ -184,11 +184,11 @@ srv.listen(0, async () => {
     const rows = [...t.querySelectorAll('tbody tr')].map(tr => Math.round(tr.getBoundingClientRect().height));
     const aci = t.querySelector('.a.aci'); const cs = aci ? getComputedStyle(aci) : null, td = aci && aci.closest('td');
     const r = aci && aci.getBoundingClientRect(), tr = td && td.getBoundingClientRect();
-    return { rows, pad: getComputedStyle(t.querySelector('td')).paddingTop, fs: cs && cs.fontSize, clamp: cs && (cs.webkitLineClamp || cs.getPropertyValue('-webkit-line-clamp')), title: aci && aci.title, inside: r && tr && r.left >= tr.left - 0.5 && r.right <= tr.right + 0.5 && r.bottom <= tr.bottom + 0.5, aciH: r && Math.round(r.height) };
+    return { rows, pad: getComputedStyle(t.querySelector('td')).paddingTop, fs: cs && cs.fontSize, clamp: cs && (cs.webkitLineClamp || cs.getPropertyValue('-webkit-line-clamp')), title: aci && aci.title, txt: aci && aci.textContent, whole: aci && aci.scrollHeight <= aci.clientHeight + 1, inside: r && tr && r.left >= tr.left - 0.5 && r.right <= tr.right + 0.5 && r.bottom <= tr.bottom + 0.5, aciH: r && Math.round(r.height) };
   });
   ok(pr && pr.rows.every(h => h >= 90), '6. the policies rows are roomy: ' + (pr && pr.rows.join(' ')) + ' px (the least is 90)');
   ok(pr && pr.pad === '15px' && parseFloat(pr.fs) <= 12 && pr.clamp === '4', '6. more padding, the ACI wording small and cut at four lines: padding ' + (pr && pr.pad) + ', ' + (pr && pr.fs) + ', clamp ' + (pr && pr.clamp));
-  ok(pr && pr.inside && /AGE AND BENEFIT INCREASES on policy anniversary/.test(pr.title), '6. the long wording stays inside its cell and the whole wording is the hover text: ' + (pr && pr.title));
+  ok(pr && pr.inside && (/AGE AND BENEFIT INCREASES on policy anniversary/.test(pr.title) || (pr.whole && /AGE AND BENEFIT INCREASES on policy anniversary/.test(pr.txt))), '6. the long wording stays inside its cell and the whole wording is readable (the hover text, or, Studio 3.4, shown whole with nothing cut): ' + JSON.stringify(pr && { title: pr.title, txt: pr.txt, whole: pr.whole }));
   ok(pr && Math.max.apply(null, pr.rows) - Math.min.apply(null, pr.rows) <= 60, '6. a long wording does not stretch its row (rows ' + (pr && pr.rows.join(' ')) + ')');
   await p.screenshot({ path: out + '/r3-pres-policies.png' });
   await p.click('#pBtnClose'); await p.waitForTimeout(300);

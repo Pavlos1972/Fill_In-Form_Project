@@ -73,7 +73,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await set(q0 + 'lines.0.life.lump', '800000'); await set(q0 + 'lines.0.life.monthly', '5000'); await set(q0 + 'lines.0.lsd.lump', '900000'); await set(q0 + 'lines.0.lsd.monthly', '12500'); await set(q0 + 'lines.0.ip.monthly', '22500');
   await set(q0 + 'lines.6.life.lump', '600000'); await set(q0 + 'lines.6.life.monthly', '7500'); await set(q0 + 'lines.7.sev.lump', '500000');
   const tot = await p.evaluate(() => document.querySelector('[data-comp^="qtot"]').innerText.replace(/\s+/g, ' '));
-  ok(/Total lump sum R3,900,000 R500,000 R3,280,000/.test(tot), '3. total lump sum is worked out by the page: ' + tot.slice(0, 80));
+  ok(/Total covers R3,900,000 R500,000 R3,280,000/.test(tot), '3. the total covers (Studio 3.4: was Total lump sum) are worked out by the page: ' + tot.slice(0, 80));
   ok(/Total income protected R40,000\s?p\.m\. N\/A R40,000\s?p\.m\. R40,000\s?p\.m\./.test(tot), '3. total income protected: R40,000 p.m. in each income-linked pillar, N/A for severe illness: ' + tot.slice(60, 160));
   ok(/Monthly premium.*R2,900/.test(tot), '3. the monthly premium is the bottom row');
   ok(await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent) === 'BrightRock FNA 100000001 · R2,900.00 p.m.', '3. the title follows the CP number (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.; no date typed here): ' + await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent));
@@ -103,7 +103,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await p.evaluate(() => OV.app.go('fna')); await p.screenshot({ path: out + '/release54-fna.png', fullPage: true });
 
   /* ---- 5. remove and undo; save file and open it again; unsaved work offered back ---- */
-  ok(await p.evaluate(() => !document.querySelector('.qcard table.lines .xbtn') && document.querySelectorAll('.qcard table.lines thead th').length === 9), '5. a quote\'s lines have no remove column (they come from the quote)');
+  ok(await p.evaluate(() => !document.querySelector('.qcard table.lines .xbtn') && document.querySelectorAll('.qcard table.lines thead th').length === 10), '5. a quote\'s lines have no remove column (they come from the quote; Studio 3.4: the ten standard columns end in Premium)');
   await p.evaluate(() => { OV.store.setRemoved(OV.app.state, 'blocks.fna.quotes.0.lines.1', true); OV.app.redraw(); }); await p.waitForTimeout(100);
   ok(/R3,400,000/.test(await p.evaluate(() => document.querySelector('[data-comp^="qtot"]').textContent.replace(/\s+/g, ''))), '5. a line that is marked removed (an older file) is left out of the totals');
   await p.evaluate(() => { OV.store.setRemoved(OV.app.state, 'blocks.fna.quotes.0.lines.1', false); OV.app.redraw(); }); await p.waitForTimeout(100);
