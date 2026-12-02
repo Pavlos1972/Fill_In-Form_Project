@@ -123,7 +123,7 @@
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' : '') + '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">Total lump sum</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td('', '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
         '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">Total income protected</td>' + td(PM(tt.life.monthly), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), rc('lsd'), 'lsd') + td(PM(tt.ip.monthly), rc('ip'), 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
         (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +          /* Studio 3.2 (item 10): the initial FNA and the policy schedule must balance */
-        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="5">Monthly premium' + (c.rates ? ' \u00b7 ' + esc(c.rates) : '') + '</td><td colspan="4" data-pil="prem">' + AP(c.premium) + '</td></tr>';
+        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="5">Monthly premium' + (c.rates ? ' \u00b7 ' + esc(c.rates) : '') + '</td><td colspan="4">' + AP(c.premium) + '</td></tr>';
     }
     return tbl(LINE_W, linesHead(age), body, 'lines');
   }
@@ -428,12 +428,13 @@
   /* A button is shown only where its column is on the page (the shortfall and the comparison have no ACI or ABI). */
   function syncButtons() {
     var sl = slide(); if (!sl) return;
-    [].forEach.call(sl.querySelectorAll('.pbtn'), function (bt) { bt.hidden = !sl.querySelector('[data-pil="' + bt.getAttribute('data-p') + '"]'); });
+    [].forEach.call(sl.querySelectorAll('.pbtn'), function (bt) { bt.hidden = !sl.querySelector('[data-pil="' + bt.getAttribute('data-p') + '"]') && !(bt.getAttribute('data-p') === 'prem' && sl.querySelector('tr[data-keys="total-premium"]')); });
   }
   function rowsOn() { var sl = slide(); return sl ? [].slice.call(sl.querySelectorAll('tr[data-keys]')).filter(function (r) { return ps.rows.some(function (k) { return ('|' + r.getAttribute('data-keys') + '|').indexOf('|' + k + '|') >= 0; }); }) : []; }
   function paintHL() {
     var sl = slide(); if (!sl) return;
     [].forEach.call(sl.querySelectorAll('[data-pil]'), function (el) { el.classList.toggle('hl', !!ps.pil && el.getAttribute('data-pil') === ps.pil); });
+    [].forEach.call(sl.querySelectorAll('tr[data-keys="total-premium"] td:last-child'), function (el) { el.classList.toggle('hl', ps.pil === 'prem'); });          // Studio 3.3 (item 6): the Premium button also lights every quote's Monthly premium bar, with no change to the quote table's markup (Paul's hard rule)
     var on = rowsOn();
     [].forEach.call(sl.querySelectorAll('tr[data-keys]'), function (r) { r.classList.toggle('on', on.indexOf(r) >= 0); });
     [].forEach.call(sl.querySelectorAll('.pbtn'), function (bt) { bt.classList.toggle('on', bt.getAttribute('data-p') === ps.pil); });
@@ -514,7 +515,7 @@
     ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true;
   }
   function setPil(p, toggle) {
-    var sl = slide(); if (!sl || !sl.querySelector('[data-pil="' + p + '"]')) return false;
+    var sl = slide(); if (!sl || (!sl.querySelector('[data-pil="' + p + '"]') && !(p === 'prem' && sl.querySelector('tr[data-keys="total-premium"]')))) return false;
     ps.pil = toggle && ps.pil === p ? null : p; paintHL(); paintPanel(); return true;
   }
   function setRows(keys, toggle) {

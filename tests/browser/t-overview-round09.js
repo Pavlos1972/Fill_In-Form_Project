@@ -70,10 +70,10 @@ srv.listen(0, async () => {
   const pol = await p.evaluate(() => { const it = OV.app.state.blocks.policies.items.filter(i => i.insurer === 'Liberty')[0]; return { n: it.lines.length, t: it.lines.map(l => l.type), life: it.lines[0].life.lump, ip: it.lines[0].ip.monthly, label: it.lines[0].label }; });
   ok(pol.n === 1 && pol.t[0] === 'other' && pol.life === 1800000 && pol.ip === 15000 && pol.label === 'Liberty Life Plan', '3. a Liberty schedule that came back with household, child and debt lines is ONE "other" line: ' + JSON.stringify(pol));
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(true); });
-  const view = await p.evaluate(() => { const c = [...document.querySelectorAll('article.qcard')]; const lib = c.filter(x => /Liberty/.test(x.querySelector('h3').textContent))[0], br = c.filter(x => /BrightRock/.test(x.querySelector('h3').textContent))[0];
+  const view = await p.evaluate(() => { const c = [...document.querySelectorAll('tbody.dtl')]; const lib = c.filter(x => /Liberty/.test(x.querySelector('h3').textContent))[0], br = c.filter(x => /BrightRock/.test(x.querySelector('h3').textContent))[0];          /* Studio 3.3 (item 2): a policy's lines sit in its detail rows, under the card */
     const adders = a => a ? [...a.querySelectorAll('[data-addl]')].map(x => x.textContent.trim()) : null; return { libHead: lib.querySelector('th.need').textContent, libRows: lib.querySelectorAll('table.lines tbody:first-of-type tr.ln').length, libAdd: adders(lib), brHead: br.querySelector('th.need').textContent, brAdd: adders(br), libNeedRows: lib.querySelectorAll('tr.ln b').length }; });
-  ok(view.libHead === 'Benefits' && view.libRows === 1 && view.libAdd.length === 0, '3. the Liberty policy shows "Benefits", one row, and no add button (round 2.0: a schedule is added whole): ' + JSON.stringify(view));
-  ok(view.brHead === 'Need' && view.brAdd.length === 0, '3. a BrightRock policy keeps "Need" and has no add-line buttons either');
+  ok(/^Benefits/.test(view.libHead) && view.libRows === 1 && view.libAdd.length === 0, '3. the Liberty policy shows "Benefits", one row, and no add button (round 2.0: a schedule is added whole): ' + JSON.stringify(view));
+  ok(/^Need/.test(view.brHead) && view.brAdd.length === 0, '3. a BrightRock policy keeps "Need" and has no add-line buttons either');
   await p.evaluate(() => { OV.app.go('policies'); document.querySelector('#toast').hidden = true; }); await p.waitForTimeout(3600);
   await p.setViewportSize({ width: 1440, height: 1500 }); await p.waitForTimeout(150);
   await p.screenshot({ path: out + '/r09-policies.png', fullPage: false });
@@ -127,7 +127,8 @@ srv.listen(0, async () => {
   const tabs = ['policies', 'fna', 'group', 'shortfall', 'investments', 'proposed', 'reduced'];
   for (const t of tabs) {
     await p.evaluate(id => { OV.app.go(id); OV.app.openAll(true); }, t); await p.waitForTimeout(120);
-    const r = await p.evaluate(() => { const ts = [...document.querySelectorAll('#main table.ovt')]; return { n: ts.length, wrapped: ts.filter(x => x.parentElement.classList.contains('ovw')).length, radius: [...new Set([...document.querySelectorAll('#main .ovw')].map(w => getComputedStyle(w).borderTopLeftRadius))], clip: [...new Set([...document.querySelectorAll('#main .ovw')].map(w => getComputedStyle(w).overflow))] }; });
+    const r = await p.evaluate(() => { const ts = [...document.querySelectorAll('#main table.ovt')].filter(x => !x.parentElement.closest('table.ovt'));          /* Studio 3.3 (item 2): a policy's lines table sits inside the wrapped policies table */
+      return { n: ts.length, wrapped: ts.filter(x => x.parentElement.classList.contains('ovw')).length, radius: [...new Set([...document.querySelectorAll('#main .ovw')].map(w => getComputedStyle(w).borderTopLeftRadius))], clip: [...new Set([...document.querySelectorAll('#main .ovw')].map(w => getComputedStyle(w).overflow))] }; });
     ok(r.n === r.wrapped && (r.n === 0 || (r.radius.length === 1 && r.radius[0] === '16px' && r.clip[0] === 'hidden')), '6. ' + t + ': ' + r.n + ' table(s), all rounded 16px: ' + JSON.stringify(r));
   }
   await p.evaluate(() => { OV.app.go('goals'); }); const gr = await p.evaluate(() => [...new Set([...document.querySelectorAll('#main article.qcard')].map(c => getComputedStyle(c).borderTopLeftRadius))]);

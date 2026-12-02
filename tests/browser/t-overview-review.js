@@ -57,8 +57,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
 
   /* ---- 3. one of our BrightRock policies ---- */
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(60);
-  ok(await p.evaluate(() => [...document.querySelectorAll('.qcard')].filter(c => /BrightRock/.test(c.querySelector('h3').textContent) && c.querySelector('[data-addcmp]')).length) === 1, '3. one of our BrightRock policies offers the pay-out; another broker\'s policy does not');
-  await p.click('.qcard [data-addcmp]'); await p.fill('.qcard table.payout tbody tr:nth-child(1) input[data-p$=".today"]', '12000'); await p.fill('.qcard table.payout tbody tr:nth-child(1) input[data-p$=".projected"]', '33000');
+  ok(await p.evaluate(() => [...document.querySelectorAll('tbody.dtl')].filter(c => /BrightRock/.test(c.querySelector('h3').textContent) && c.querySelector('[data-addcmp]')).length) === 1, '3. one of our BrightRock policies offers the pay-out; another broker\'s policy does not');
+  await p.click('tbody.dtl [data-addcmp]'); await p.fill('tbody.dtl table.payout tbody tr:nth-child(1) input[data-p$=".today"]', '12000'); await p.fill('tbody.dtl table.payout tbody tr:nth-child(1) input[data-p$=".projected"]', '33000');          /* Studio 3.3 (item 2): a policy's pay-out sits under its lines in the policy's detail rows */
 
   /* ---- 4. the PDF and the Presentation show them, with the same figures ---- */
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));

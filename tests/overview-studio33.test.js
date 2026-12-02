@@ -47,7 +47,8 @@ test('item 4: the change moment pay-out mirrors the guide: its rows, wording and
 test('item 6: a Premium button on the Presentation highlights the Premium column and every Monthly premium row', () => {
   const pr = app('js/ov-present.js');
   assert.ok(/\['prem', 'Premium'\]/.test(pr), 'the button');
-  assert.ok((pr.match(/'prem'\)/g) || []).length >= 4 && /data-pil="prem"/.test(pr), 'the cells it lights');
+  assert.ok((pr.match(/'prem'\)/g) || []).length >= 4, 'the policy cells it lights');
+  assert.ok(/tr\[data-keys="total-premium"\] td:last-child[\s\S]{0,80}ps\.pil === 'prem'/.test(pr), 'every quote\'s Monthly premium bar too, without changing the quote table\'s markup');
 });
 
 test('item 5: Update Fact Find writes each quote decision beside the quote asked for (Personal Risk Covers comments) and the same facts into the action points for Sitamah; no Fact Find id is added', () => {
