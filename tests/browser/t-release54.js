@@ -19,7 +19,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const ov = watch(await ctx.newPage());
   await ov.goto('file://' + dir + '/overview.html'); await ov.waitForTimeout(400); await ov.evaluate(() => OV.app.openAll());          // the page starts folded (See more); this test is about what is inside
   ok(!(await ov.$('#buildBanner')), '1. no "Mixed versions" bar');
-  ok(await ov.evaluate(() => document.title) === 'Client Overview Studio' && /Version (0\.9|1\.[0123456789]|2\.[0123456789]|3\.[0123])/.test(await ov.evaluate(() => document.querySelector('#verLine').textContent)), '1. the page says it is the Client Overview Studio, version 0.9');
+  ok(await ov.evaluate(() => document.title) === 'Client Overview Studio' && /Version (0\.9|1\.[0123456789]|2\.[0123456789]|3\.[01234])/.test(await ov.evaluate(() => document.querySelector('#verLine').textContent)), '1. the page says it is the Client Overview Studio, version 0.9');
   /* Studio 3.0 (spec section 2): Client details, then the menu pages (no quote-kind sub-lists), under the spec's headings; Business only for a business owner */
   const nav = await ov.evaluate(() => [...document.querySelectorAll('#nav > button')].map(x => (x.querySelector('.lbl') || x).textContent.replace(/\s+/g, ' ').trim()));
   ok(nav.join('|') === 'Client details|Personal risk policies|Group benefits|Investments|Retirement funds|Medical aid, will & short-term|Needs & shortfall|Servicing quotes|New policy quotes|Investments & goals', '1. the menu: Client details and the pages of spec section 2, in order (Studio 3.0): ' + nav.join(' | '));
@@ -73,7 +73,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await set(q0 + 'lines.0.life.lump', '800000'); await set(q0 + 'lines.0.life.monthly', '5000'); await set(q0 + 'lines.0.lsd.lump', '900000'); await set(q0 + 'lines.0.lsd.monthly', '12500'); await set(q0 + 'lines.0.ip.monthly', '22500');
   await set(q0 + 'lines.6.life.lump', '600000'); await set(q0 + 'lines.6.life.monthly', '7500'); await set(q0 + 'lines.7.sev.lump', '500000');
   const tot = await p.evaluate(() => document.querySelector('[data-comp^="qtot"]').innerText.replace(/\s+/g, ' '));
-  ok(/Total lump sum R3,900,000 R500,000 R3,280,000/.test(tot), '3. total lump sum is worked out by the page: ' + tot.slice(0, 80));
+  ok(/Total covers R3,900,000 R500,000 R3,280,000/.test(tot), '3. the total covers (Studio 3.4: was Total lump sum) are worked out by the page: ' + tot.slice(0, 80));
   ok(/Total income protected R40,000\s?p\.m\. N\/A R40,000\s?p\.m\. R40,000\s?p\.m\./.test(tot), '3. total income protected: R40,000 p.m. in each income-linked pillar, N/A for severe illness: ' + tot.slice(60, 160));
   ok(/Monthly premium.*R2,900/.test(tot), '3. the monthly premium is the bottom row');
   ok(await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent) === 'BrightRock FNA 100000001 · R2,900.00 p.m.', '3. the title follows the CP number (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.; no date typed here): ' + await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent));
@@ -103,7 +103,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await p.evaluate(() => OV.app.go('fna')); await p.screenshot({ path: out + '/release54-fna.png', fullPage: true });
 
   /* ---- 5. remove and undo; save file and open it again; unsaved work offered back ---- */
-  ok(await p.evaluate(() => !document.querySelector('.qcard table.lines .xbtn') && document.querySelectorAll('.qcard table.lines thead th').length === 9), '5. a quote\'s lines have no remove column (they come from the quote)');
+  ok(await p.evaluate(() => !document.querySelector('.qcard table.lines .xbtn') && document.querySelectorAll('.qcard table.lines thead th').length === 10), '5. a quote\'s lines have no remove column (they come from the quote; Studio 3.4: the ten standard columns end in Premium)');
   await p.evaluate(() => { OV.store.setRemoved(OV.app.state, 'blocks.fna.quotes.0.lines.1', true); OV.app.redraw(); }); await p.waitForTimeout(100);
   ok(/R3,400,000/.test(await p.evaluate(() => document.querySelector('[data-comp^="qtot"]').textContent.replace(/\s+/g, ''))), '5. a line that is marked removed (an older file) is left out of the totals');
   await p.evaluate(() => { OV.store.setRemoved(OV.app.state, 'blocks.fna.quotes.0.lines.1', false); OV.app.redraw(); }); await p.waitForTimeout(100);

@@ -34,13 +34,13 @@ const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replac
     await p.evaluate(i => { OV.app.go(i); OV.app.openAll(); }, id); await p.waitForTimeout(150);
     G.screen[key] = norm(await p.evaluate(i => { const t = document.querySelector('#main [data-row="blocks.' + i + '.quotes.0"] table.ovt.lines.qlines'); return t ? t.outerHTML : ''; }, id));
   }
-  ok(G.screen.fna.length > 500 && /Total lump sum/.test(G.screen.fna) && /Monthly premium/.test(G.screen.fna) && /Instalment/.test(G.screen.fna), '1. the screen\'s FNA quote table is found (' + G.screen.fna.length + ' characters)');
-  ok(G.screen.comparative.length > 300 && /Total lump sum/.test(G.screen.comparative), '1. the screen\'s comparative quote table is found (' + G.screen.comparative.length + ' characters)');
+  ok(G.screen.fna.length > 500 && /Total covers/.test(G.screen.fna) && /Monthly premium/.test(G.screen.fna) && /Instalment/.test(G.screen.fna), '1. the screen\'s FNA quote table is found (' + G.screen.fna.length + ' characters)');
+  ok(G.screen.comparative.length > 300 && /Total covers/.test(G.screen.comparative), '1. the screen\'s comparative quote table is found (' + G.screen.comparative.length + ' characters)');
   /* ---- the Presentation: the tables that hold the quote's lines and totals ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   for (const [id, key] of [['fna', 'fna'], ['comparative', 'comparative']]) {
     await p.evaluate(i => OV.present.go(i), id); await p.waitForTimeout(150);
-    G.present[key] = norm(await p.evaluate(() => [...document.querySelectorAll('#pSlide .ptbl')].filter(t => /Total lump sum/.test(t.textContent)).map(t => t.outerHTML).join('')));
+    G.present[key] = norm(await p.evaluate(() => [...document.querySelectorAll('#pSlide .ptbl')].filter(t => /Total covers/.test(t.textContent)).map(t => t.outerHTML).join('')));
   }
   ok(G.present.fna.length > 500 && G.present.comparative.length > 300, '2. the Presentation\'s quote tables are found (' + G.present.fna.length + ' and ' + G.present.comparative.length + ' characters)');
   await p.evaluate(() => OV.present.close());
@@ -56,14 +56,14 @@ const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replac
       G.pdf[id] = a >= 0 && z > 0 ? rest.slice(0, z).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n') : '';
     }
   }
-  ok(G.pdf.fna.length > 300 && /Total lump sum/.test(G.pdf.fna) && /Monthly premium/.test(G.pdf.fna), '3. the PDF\'s FNA quote table is found (' + G.pdf.fna.length + ' characters)');
-  ok(G.pdf.comparative.length > 100 && /Total lump sum/.test(G.pdf.comparative), '3. the PDF\'s comparative quote table is found (' + G.pdf.comparative.length + ' characters)');
+  ok(G.pdf.fna.length > 300 && /Total covers/.test(G.pdf.fna) && /Monthly premium/.test(G.pdf.fna), '3. the PDF\'s FNA quote table is found (' + G.pdf.fna.length + ' characters)');
+  ok(G.pdf.comparative.length > 100 && /Total covers/.test(G.pdf.comparative), '3. the PDF\'s comparative quote table is found (' + G.pdf.comparative.length + ' characters)');
   if (process.env.GOLDEN === 'write') { fs.mkdirSync(path.dirname(GOLD), { recursive: true }); fs.writeFileSync(GOLD, JSON.stringify(G, null, 1) + '\n'); console.log('golden written: ' + GOLD); }
   else {
     const W = JSON.parse(fs.readFileSync(GOLD, 'utf8'));
     for (const r of ['screen', 'present', 'pdf']) for (const k of ['fna', 'comparative']) {
       const same = W[r][k] === G[r][k];
-      ok(same, '4. the ' + r + '\'s ' + k + ' quote table is exactly the 2.3 table' + (same ? '' : ' (differs at character ' + [...W[r][k]].findIndex((c, i) => c !== G[r][k][i]) + ')'));
+      ok(same, '4. the ' + r + '\'s ' + k + ' quote table is exactly the golden table (written from 3.4 on the word of Paul, 2 December: the standard table)' + (same ? '' : ' (differs at character ' + [...W[r][k]].findIndex((c, i) => c !== G[r][k][i]) + ')'));
       if (!same) { fs.writeFileSync(out + '/golden-' + r + '-' + k + '.expected.txt', W[r][k]); fs.writeFileSync(out + '/golden-' + r + '-' + k + '.actual.txt', G[r][k]); }
     }
   }

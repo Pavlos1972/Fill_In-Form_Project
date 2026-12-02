@@ -193,9 +193,6 @@
 .pres:fullscreen { width: 100vw; height: 100vh; background: #fff; }
 .pres:-webkit-full-screen { width: 100vw; height: 100vh; background: #fff; }
 /* the ACI as 1 to 3 short points (round 4, 23 November): a small list, never a paragraph; the row does not stretch */
-.pres .ptbl .a.aci.pts { display: block; -webkit-line-clamp: unset; overflow: visible; font-weight: 600; font-size: 11.5px; line-height: 1.25; text-align: left; }
-.pres .ptbl .a.aci.pts ul { margin: 0; padding-left: 14px; }
-.pres .ptbl .a.aci.pts li { margin: 0 0 1px; }
 
 /* Client Overview Studio 1.1: the red notes under a current policy, the underwriting terms and the replacements under a quote */
 .pres .rednote { color: var(--red); font-weight: 600; }
@@ -288,3 +285,18 @@
 .pres .na.noinfo { color: #9a6200; font-size: 0.82em; white-space: normal; }
 .pres .ptbl.pgrid td small.term { display: block; color: #5b6b78; font-weight: 400; }
 .pres ul.cmplines { margin: 6px 0 0; padding-left: 18px; font-size: 14px; color: #33424d; }
+
+/* Studio 3.4: the standard table: the ACI and the Premium are one cell beside the needs */
+.pres .ptbl.std td.mid { vertical-align: middle; text-align: center; }
+.pres .ptbl.std td.mid .aci { white-space: normal; overflow-wrap: break-word; font-size: 12px; }
+/* Studio 3.4 (item 10): a card with no dated document of its own carries this review's year */
+.pres .pyr.cur { background: #E6F3FB; color: #0F6E99; }
+/* Studio 3.4 (item 11): room between the group benefit lines above the table */
+.pres ul.grpdetail { margin: 10px 0 14px; }
+.pres ul.grpdetail li { margin: 0 0 8px; line-height: 1.45; }
+/* Studio 3.4 (item 12): a statement's contribution words wrap inside their column */
+.pres .ptbl td small.wrapw { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+/* Studio 3.4: the standard table keeps a 1280x720 slide above its 55% floor (ten columns, a child and several debts) */
+.pres .ptbl.std td { padding-top: 6px; padding-bottom: 6px; }
+.pres .ptbl.std small.cov { margin-top: 2px; padding: 0 8px; font-size: 11.5px; }
+.pres .ptbl.std td.l small { font-size: 11.5px; }

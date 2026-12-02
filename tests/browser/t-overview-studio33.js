@@ -11,7 +11,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.3/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.3');
+  ok(/Version 3\.[34]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.3 or later (3.4)');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     /* the failing case of the relay: a household income portion and a debt instalment filled from an old overview, with the schedule's printed total of the household alone */
@@ -71,7 +71,9 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
   }
   /* the open policy card: its lines use the same grid as the policies table */
   const grid = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const outer = [...document.querySelector('#main table.pols thead tr').cells].map(c => Math.round(c.getBoundingClientRect().left)), inner = document.querySelector('#main table.pgrid thead tr'); return inner ? { outer, inner: [...inner.cells].map(c => Math.round(c.getBoundingClientRect().left)) } : null; });
-  ok(grid && grid.inner.length === grid.outer.length && grid.inner.every((x, i) => Math.abs(x - grid.outer[i]) <= 2), '2. an open policy card\'s lines table has the policies table\'s columns (' + (grid ? grid.inner.join(',') + ' vs ' + grid.outer.join(',') : 'none') + ')');
+  /* Studio 3.4: the summary's "Policy" heading spans Need and Term (colspan 2), so its 9 headings stand over the lines table's 10: Policy over Need, then one for one from Life cover */
+  const gridIdx = grid ? grid.outer.map((x, i) => i === 0 ? 0 : i + 1) : [];
+  ok(grid && grid.inner.length === 10 && grid.outer.length === 9 && grid.outer.every((x, i) => Math.abs(x - grid.inner[gridIdx[i]]) <= 2), '2. an open policy card\'s lines table has the policies table\'s columns (Studio 3.4: Policy spans Need and Term) (' + (grid ? grid.inner.join(',') + ' vs ' + grid.outer.join(',') : 'none') + ')');
 
   /* item 6 and item 1 in the Presentation */
   await p.evaluate(() => { OV.present.open(); }); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);

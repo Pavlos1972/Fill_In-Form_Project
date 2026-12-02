@@ -62,8 +62,8 @@ test('item 3: one ACI box on a policy (10% fixed or 7.5% + age rated); disabilit
   store.setPath(s, 'blocks.policies.items.' + at + '.aciText', '10% fixed', 'text'); assert.strictEqual(p.aci, 10);
   const pol = { lines: [], benefits: {} }; docs.applyPolicy(s, pol, { insurer: 'BrightRock', lines: [] }, 'BR schedule.pdf'); assert.strictEqual(pol.ipAge, 65); assert.strictEqual(pol.cession, false);
   docs.applyPolicy(s, pol, { insurer: 'BrightRock', ipAge: 70, ceded: true, lines: [] }, 'BR schedule.pdf'); assert.strictEqual(pol.ipAge, 70); assert.strictEqual(pol.cession, true);
-  assert.ok(/policy \? '<tr class="tot prem"><td colspan="7">Monthly premium/.test(ui), 'the Studio');
-  assert.ok(/if \(policy\) \{ rows\.push\(\[\{ content: t\('Monthly premium'\), colSpan: 7/.test(app('js/ov-pdf.js')), 'the PDF');
+  assert.ok(/'<tr class="tot prem"><td colspan="9">Monthly premium'[^\n]*'<\/td><td class="c">' \+ \(calc\.isNum\(T\.premium\)/.test(ui), 'the Studio (Studio 3.4: the label over nine columns, the premium in the Premium column at the right end, for a policy and a quote alike)');
+  assert.ok(/rows\.push\(\[\{ content: t\('Monthly premium' \+ \(T\.rates \? '   ' \+ T\.rates : ''\)\), colSpan: 9[^\n]*\{ content: t\(AP\(T\.premium\)\), styles: \{ halign: 'right'/.test(app('js/ov-pdf.js')), 'the PDF');
 });
 
 test('item 4: the group benefits come from the newest statement found, with a plain note of its year until this review\'s statement replaces it', () => {

@@ -56,13 +56,13 @@ srv.listen(0, async () => {
   const q = await pg.evaluate(() => {
     const c = __card('100000001'), t = c.querySelector('table.lines'), heads = [...t.querySelectorAll('thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
     const abi = [...t.querySelectorAll('[data-p$=".abi"]')].map(i => i.value), money = [...t.querySelectorAll('input.amt[data-k="money"]')].map(i => i.value).filter(Boolean);
-    const kid = [...t.querySelectorAll('tr.ln')].find(r => /Child care/.test(r.textContent));
-    return { heads, xbtn: t.querySelectorAll('.xbtn').length, adders: c.querySelectorAll('.adders .addrow').length, abi, moneyOk: money.length > 5 && money.every(v => /^R[\d,.]+$/.test(v) || v === 'Not on document'), /* Studio 3.0 (spec 4.1): a figure the document did not print says Not on document */ aci: t.querySelector('tbody td .aci').textContent, kidWait: kid.cells[6].textContent.trim(),
+    const kid = [...t.querySelectorAll('tr.ln')].find(r => /Child care/.test(r.textContent)), debtRow = [...t.querySelectorAll('tr.ln')].find(r => /Debt/.test(r.textContent) || /Home loan/.test([...r.querySelectorAll('input')].map(i => i.value).join(' ')));
+    return { debtAbi: debtRow ? debtRow.cells[debtRow.cells.length - 1].textContent.trim() + (debtRow.cells[debtRow.cells.length - 1].querySelector('input') ? ' (box)' : '') : null, heads, xbtn: t.querySelectorAll('.xbtn').length, adders: c.querySelectorAll('.adders .addrow').length, abi, moneyOk: money.length > 5 && money.every(v => /^R[\d,.]+$/.test(v) || v === 'Not on document'), /* Studio 3.0 (spec 4.1): a figure the document did not print says Not on document */ aci: t.querySelector('tbody td .aci').textContent, kidWait: kid.cells[6].textContent.trim(),
       totals: t.querySelector('tr.tot.lump').textContent, cols: t.querySelectorAll('colgroup col').length };
   });
-  ok(q.heads.length === 9 && q.heads[8] === 'ABI' && q.xbtn === 0 && q.cols === 9, '2. a quote\'s lines have nine columns: no remove (X) column to the right of ABI: ' + JSON.stringify(q.heads));
+  ok(q.heads.length === 10 && q.heads[8] === 'ABI' && q.heads[9] === 'Premium' && q.xbtn === 0 && q.cols === 10, '2. Studio 3.4: a quote\'s lines have the ten standard columns (ABI, then the merged Premium): no remove (X) column: ' + JSON.stringify(q.heads));
   ok(q.adders === 0, '2. no + Household needs / + Child care / + Debt / + Death-related needs / + Additional expense needs / + Other line buttons under a filled quote');
-  ok(q.abi.length >= 5 && q.abi.every(v => /%$/.test(v)) && q.abi.includes('3%') && q.abi.includes('0%'), '2. ABI always shows its % sign: ' + JSON.stringify(q.abi));
+  ok(q.abi.length >= 4 && q.abi.every(v => /%$/.test(v)) && q.abi.includes('3%') && q.abi.includes('5%') && q.debtAbi === 'N/A', '2. ABI always shows its % sign; a debt\'s ABI is N/A with no box (Studio 3.4): ' + JSON.stringify(q.abi) + ' / debt: ' + q.debtAbi);
   ok(q.aci === '7.5% + age rater', '2. the ACI copies the quote\'s own words: ' + q.aci);
   ok(q.kidWait === 'N/A', '2. a child care line\'s waiting period is N/A by default: ' + q.kidWait);
   ok(q.moneyOk, '2. every rand amount in the boxes shows the R in front (a figure not on the document says so)');

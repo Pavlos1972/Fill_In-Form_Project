@@ -137,12 +137,13 @@ test('opening a file settles every line (a current policy that says R0 for sever
   assert.strictEqual(ls[0].sev, 'N/A'); assert.deepStrictEqual(ls[1].sev, { lump: 300000 });
   assert.strictEqual(calc.totals(o.blocks.policies.items[0]).sev.lump, 300000, 'a total adds only real amounts');
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/l\[pid\] === 'N\/A'/.test(ui) && /'N\/A'/.test(pdf) && /N\/A/.test(pr), 'each renderer prints N/A for a cell that holds it');
+  assert.ok(/if \(l\[pid\] === 'N\/A'\) return true;/.test(app('js/ov-calc.js')) && calc.stdTable(o.blocks.policies.items[0]).rows[0].cells.sev.na === true, 'Studio 3.4: the one standard table says the cell is N/A');
+  assert.ok(/if \(cell\.na\) return NA_TD;/.test(ui) && /if \(cell\.na\) return right\('N\/A'/.test(pdf) && /if \(cell\.na\) return td\('<span class="na">N\/A<\/span>'/.test(pr), 'each renderer prints N/A for a cell that holds it');
 });
 
 test('the heading of each figure column of the current policies table is aligned like its figures, on the screen, in the PDF and in the Presentation', () => {
   assert.ok(/\.ovt\.pols > thead > tr > th:not\(:first-child\) \{ text-align: right; \}/.test(app('css/overview.css')), 'screen');
-  assert.ok(/'Premium'\]\.map\(function \(h, i\) \{ return i \? \{ content: h, styles: \{ halign: 'right' \} \} : h; \}\)/.test(app('js/ov-pdf.js')), 'PDF');
+  assert.ok(/\[\{ content: 'Policy', colSpan: 2 \}\]\.concat\(\['Life cover', [^\]]*'Premium'\]\.map\(function \(h\) \{ return \{ content: h, styles: \{ halign: 'right' \} \}; \}\)\)/.test(app('js/ov-pdf.js')), 'PDF (Studio 3.4: the ten standard columns; a policy name spans Need and Term)');
   assert.ok(/\.pres \.ptbl\.pols th:not\(\.l\) \{ text-align: right; \}/.test(app('css/present.css')), 'Presentation');
 });
 
@@ -199,9 +200,9 @@ test('the page draws the sections, a year chip on a card and the small line; the
 });
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
-  assert.ok(/^(2\.[456789]|3\.[0123])$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b)').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b)').test(html), f + '.css'));
+  assert.ok(/^(2\.[456789]|3\.[01234])$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c)').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c)').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');

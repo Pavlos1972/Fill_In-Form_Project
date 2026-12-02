@@ -29,7 +29,7 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 const accepted = (s, q, uw) => { store.setStatus(s, qpath(s, q), 'accepted'); store.setUw(s, qpath(s, q), uw || 'both'); return q; };
 
 test('the page is 1.2 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123])$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.1'), 'compared as decimals');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202)[a-z])').test(app('overview.html')), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202)[a-z])/.test(app(f)), f));
@@ -239,9 +239,9 @@ test('the Overview card follows the client’s decisions (FNA and reduced): the 
 
 test('the screen, the PDF and the Presentation use the one set of functions: references in the totals row only, the counter offer head, the Counter offers page', () => {
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
-  assert.ok(/data-addcounter/.test(ui) && /data-confirmterms/.test(ui) && /calc\.canCounter\(state, q\)/.test(ui) && !/refsAt|lineRefs/.test(ui) && /calc\.refsTotal\(q, pid\)/.test(ui), 'the screen');
+  assert.ok(/data-addcounter/.test(ui) && /data-confirmterms/.test(ui) && /calc\.canCounter\(state, q\)/.test(ui) && !/refsAt|lineRefs/.test(ui) && /calc\.refsTotal\(c, pid\)/.test(ui), 'the screen (Studio 3.4: the standard table\'s totals rows)');
   assert.ok(!/var COUNTERS = 'counters'/.test(ui) && !/function countersHTML\(\)/.test(ui), 'Studio 3.0 (spec 2): no Counter offers page in the menu: each counter offer is shown under its quote');
-  assert.ok(!/refsAt|refsOf/.test(pdf) && /calc\.refsTotal\(q, p\)/.test(pdf) && /function counterHead\(/.test(pdf) && /calc\.counterPremium\(state, q\)/.test(pdf), 'the PDF');
+  assert.ok(!/refsAt|refsOf/.test(pdf) && /calc\.refsTotal\(c, q\)/.test(pdf) && /function counterHead\(/.test(pdf) && /calc\.counterPremium\(state, q\)/.test(pdf), 'the PDF');
   assert.ok(!/refsAt|cellRefs/.test(pr) && /calc\.refsTotal\(c, pid\)/.test(pr) && /function counterView\(/.test(pr) && /calc\.counterPremium\(state\(\), q\)/.test(pr), 'the Presentation');
   assert.ok(!/ calc\.statusText\(q\)/.test(ui), 'every badge on the screen asks statusText with the state');
   assert.ok(/'Counter offer received'/.test(pdf), 'the PDF says "Counter offer received" in the line beside the badge');

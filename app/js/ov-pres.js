@@ -260,6 +260,9 @@
     /* D. also in place */
     [['medical', 'Medical aid', 'medical'], ['will', 'Will', 'will'], ['shortterm', 'Short-term insurance', 'home']].forEach(function (x) { var t = sentenceFor(state, x[0]); if (t !== W.notDiscussed) also.push(card(x[0], x[1], x[2], t, 'other')); });
     if (also.length) sections.push({ id: 'also', title: 'Also in place', cards: also });
+    /* Studio 3.4 (item 10; Paul, 2 December): if one card shows its year, every card does; a card with no dated document of its own carries this review's year */
+    var all = []; sections.forEach(function (sc) { all = all.concat(sc.cards); });
+    if (all.some(function (c) { return c.chip; })) all.forEach(function (c) { if (!c.chip) c.chip = { text: String(yr), kind: 'cur' }; });
     return { heading: heading(state), sections: sections, left: left.length && !rv.length ? 'Nothing was quoted in this review.' : '' };
   }
   function heading(state) {

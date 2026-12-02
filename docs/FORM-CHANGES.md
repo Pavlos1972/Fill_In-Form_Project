@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.4: 2 December 2026 (Client Overview Studio 3.3 to 3.4; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
+
+- **Overview (contract revision z):** optional keys only: `baseIncrease` on a quote and a policy (the yearly base benefit increase), `tracker` on a line (the need's own tracker; the ABI shown is base + tracker), `deaths` [{ policyNo, value }] in an old overview's reading, `policyNo` in a pay-out guide's reading.
+- **Labels:** the totals row *Total lump sum* is now *Total covers* (screen, PDF, Presentation). The *ACI in short points* box is gone (the ACI is the document's words only).
+- **The quote table's golden was rewritten once, on Paul's word (the standard table).**
+
 ## Client Overview Studio 3.3: 2 December 2026 (Client Overview Studio 3.2 to 3.3; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
 - **Overview (contract revision y):** optional keys only: on a change moment pay-out `cmp.activationText`, `cmp.asAt`, `cmp.growth` and on each row `label`, `payoutText`; on a group risk item `salary`, `life.multiple`, `ip.period`, `funeral.spouse`, `funeral.children`, `notInFF`; on a pension or provident item `salary`, `lifeMultiple`; a new Update Fact Find item kind `pa` (one point under *2. Personal risk* of `pa_actions`) and a note into `pr_life_cm` (both existing Fact Find boxes).

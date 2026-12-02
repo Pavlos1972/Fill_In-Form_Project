@@ -246,10 +246,7 @@
   function foldOpen(key, dflt) { return keepOpen[key] !== undefined ? keepOpen[key] : (allOpen || !!dflt); }                 // folded unless the adviser (or a document just read) opened it
   function seeBtn(key) { var o = isOpen(key); return '<button type="button" class="see' + (o ? ' open' : '') + '" data-see="' + esc(key) + '" aria-expanded="' + o + '">' + (o ? 'See less' : 'See more') + '</button>'; }
   /* The ACI as 1 to 3 short points (round 4): the whole wording is the hover text. */
-  function aciHTML(x) {
-    var pts = calc.aciPoints(x), full = calc.fmtAci(x); if (!pts.length) return '';
-    return pts.length > 1 || pts[0] !== full ? '<ul class="aciu" title="' + esc(full) + '">' + pts.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : esc(full);
-  }
+  function aciHTML(x) { var full = calc.fmtAci(x); return full ? (full.length > 40 ? '<span class="acil" title="' + esc(full) + '">' + esc(full) + '</span>' : esc(full)) : ''; }          /* Studio 3.4: a long wording is clamped to four lines, the whole wording on hover */          // Studio 3.4 (fault 2): the ACI is the document's own words only, never points built from the base increase
   function aciShow(x) { var h = aciHTML(x); return h ? '<span class="aci">' + h + '</span>' : '<span class="none">&ndash;</span>'; }
   function viaNote(l, pid, p) {
     var key = pid + '.monthly', t = l.via && l.via[key], list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
@@ -322,62 +319,64 @@
   function lineFlag(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id; }).map(function (p) { return p.message; }).join(' '); }
   /* The red references a quote's terms put on a PILLAR (derived from the terms: +10% loading, Exclusion 3*): in the Loadings and exclusions row under the totals, never on a line (Paul, 25 November). */
   function refSmall(r) { return '<small class="rednote ref" title="' + (r.kind === 'loading' ? 'A premium loading from the insurer' : 'An exclusion from the insurer') + '">' + esc(r.text) + '</small>'; }
-  function lineHTML(cpath, c, l, i, isPolicy, grid) {
-    var p = cpath + '.lines.' + i, t = schema.lineTypesById[l.type] || schema.lineTypesById.other, tt = t.monthly, cols = grid ? 9 : isPolicy ? 10 : 9;
-    if (l.removed) return fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="' + cols + '"><span class="gone">' + esc((l.label || t.l) + (l.name ? ' · ' + l.name + ' ' + (l.sname || '') : '') + (l.debt ? ' · ' + l.debt : '')) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : '';
-    var need = '<b>' + esc(l.type === 'other' ? '' : t.l) + '</b>';
-    if (l.type === 'child') need = '<b>Child care</b><div class="two">' + inp(p + '.name', 'text', '', 'Name') + inp(p + '.sname', 'text', '', 'Surname') + '</div>';
-    else if (l.type === 'debt') need = '<b>Debt</b><div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div><div class="accsel">' + accSel(p + '.accelerated') + '</div>';
+  /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE, drawn from calc.stdTable for every policy schedule, FNA, servicing quote and new quote ----------
+     The same ten columns, the same row order and the same words as the PDF and the Presentation; only the content changes with the client. A cell that is not part of the need is N/A with no box. */
+  var STD_COLGROUP = '<colgroup><col class="s-need"><col class="s-term"><col class="s-life"><col class="s-sev"><col class="s-lsd"><col class="s-ip"><col class="s-wait"><col class="s-aci"><col class="s-abi"><col class="s-prem"></colgroup>';
+  function stdHeadHTML(T) {
+    var h = T.head;
+    return '<thead><tr><th class="need">' + esc(h.need) + '</th><th>' + esc(h.term) + '</th><th>' + esc(h.life) + '</th><th>' + esc(h.sev) + '</th><th>' + esc(h.lsd) + '<small>' + esc(h.age) + '</small></th><th>' + esc(h.ip) + '<small>' + esc(h.age) + '</small></th><th>' + esc(h.wait) + '</th><th>' + esc(h.aci) + '</th><th>' + esc(h.abi) + '</th><th>' + esc(h.prem) + '</th></tr></thead>';
+  }
+  var NA_TD = '<td class="c"><span class="na">N/A</span></td>';
+  function stdRowHTML(cpath, c, T, r, k) {
+    var l = r.line, i = (c.lines || []).indexOf(l), p = cpath + '.lines.' + i, n = T.rows.length;
+    var need = '<b>' + esc(r.need) + '</b>';
+    if (l.type === 'child') need += '<div class="two">' + inp(p + '.name', 'text', '', 'Name') + inp(p + '.sname', 'text', '', 'Surname') + '</div>';
+    else if (l.type === 'debt') need += '<div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div>';
     else if (l.type === 'other') need = inp(p + '.label', 'text', '', 'Description');
-    if (l.type === 'household' || l.type === 'child' || l.type === 'death' || l.type === 'dread') need += '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // every need line says Accelerated or Standalone, like a debt
-    function pillar(pid, hasLump, hasMonthly) {
-      if (l[pid] === 'N/A' || (pid === 'ip' && calc.cellVal(l, 'ip', 'monthly') === 'N/A') || (calc.notPart(l.type, pid) && (!hasLump || calc.cellVal(l, pid, 'lump') === 'N/A') && (!hasMonthly || calc.cellVal(l, pid, 'monthly') === 'N/A'))) return '<td class="c"><span class="na">N/A</span></td>';          // spec 4.1: not part of the need
-      var s = '';
-      if (hasLump) s += inp(p + '.' + pid + '.lump', 'money');
-      if (hasMonthly) s += (calc.noInfo(c, l, pid, 'monthly') ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +          /* Studio 3.2 (item 10) */ (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(tt) + '</small>') + viaNote(l, pid, p);
-      if (pid === 'ip' && l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0) s += '<small class="ip">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';
-      return '<td class="c">' + s + '</td>';
+    if (r.chip) need += '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // the type chip: Accelerated or Standalone
+    function pillar(pid) {
+      var cell = r.cells[pid]; if (cell.na) return NA_TD;
+      var x = '';
+      if ('lump' in cell) x += inp(p + '.' + pid + '.lump', 'money');
+      if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +
+        (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(r.mlabel) + '</small>') + viaNote(l, pid, p);
+      if (cell.instalment) x += '<small class="ip">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';
+      return '<td class="c">' + x + '</td>';
     }
     var flag = lineFlag(l.id);
-    return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + (grid ? '<div class="gterm">' + inpShow(p + '.term', 'text', 'term', calc.termText(l, c, state)) + '</div>' : '') + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td>' + (grid ? '' : '<td>' + inpShow(p + '.term', 'text', 'term', calc.termText(l, c, state)) + '</td>') + pillar('life', true, true) + pillar('sev', true, false) + pillar('lsd', true, true) + pillar('ip', false, true) +
-      (calc.waitVal(l) === 'N/A' ? '<td class="c"><span class="na">N/A</span></td>' : '<td>' + inpShow(p + '.waiting', 'text', 'wait', calc.waitVal(l)) + '</td>') + '<td class="c"><span class="aci" data-aci="' + c.id + '">' + (aciHTML(c) || '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td><td>' + inpShow(p + '.abi', 'pct', '', calc.abiVal(l, c)) + '</td>' + (grid ? '<td></td>' : '') +
-      '</tr>';          // round 2.0: no x on a line (a schedule or a quote is added, replaced or removed WHOLE)
+    return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td>' +
+      '<td>' + inpShow(p + '.term', 'text', 'term', r.term) + '</td>' + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
+      (r.wait.na ? NA_TD : '<td>' + inpShow(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
+      (k === 0 ? '<td class="c aci1c" rowspan="' + n + '"><span class="aci" data-aci="' + c.id + '">' + (T.aci ? esc(T.aci) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td>' : '') +
+      (r.abi.na ? NA_TD : '<td>' + inpShow(p + '.abi', 'pct', '', r.abi.v) + '</td>') +
+      (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td>' : '') + '</tr>';
   }
-  /* The lines of a quote come only from the quote (read from the document): no remove column and no add buttons. A quote with nothing in it yet (a quote started by hand) may still be given its lines. A policy keeps both. */
+  function stdTotRowsHTML(c, T, bal) {
+    var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; }, cv = T.totals[0], iv = T.totals[1];
+    var refs = c && c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
+    return (refs.some(Boolean) ? '<tr class="tot refs"><td colspan="2">Loadings and exclusions</td><td class="c">' + refs[0] + '</td><td class="c">' + refs[1] + '</td><td class="c">' + refs[2] + '</td><td class="c">' + refs[3] + '</td><td colspan="4"></td></tr>' : '') +
+      '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c"></td><td colspan="4"></td></tr>' +
+      '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' +
+      (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
+      '<tr class="tot prem"><td colspan="9">Monthly premium' + (T.rates ? ' <small>' + esc(T.rates) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
+  }
   function linesTable(cpath, c, isPolicy, grid) {
-    var ages = (c.disabilityAge || c.ipAge || (state.header.disabilityAge)) || '', age = ages ? 'Age ' + ages : '', cols = 9, flat = isPolicy && !!String(c.insurer || '').trim() && !store.isBright(c.insurer);
-    if (grid) {          /* Studio 3.3 (item 2): an open policy card shares the summary table's column grid, so every pillar and every total sits under the summary's own column */
-      var gh = '<thead><tr><th class="need">' + (flat ? 'Benefits' : 'Need') + '<small>Term</small></th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability<small>' + esc(age) + '</small></th><th>Income protector / sickness benefit<small>' + esc(age) + '</small></th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>';
-      var gb = (c.lines || []).map(function (l, i) { return lineHTML(cpath, c, l, i, true, true); }).join('') || '<tr><td colspan="9" class="empty">No lines yet.</td></tr>';
-      return '<table class="ovt lines pgrid"><colgroup><col class="p-name"><col><col><col><col><col class="p-w"><col class="p-aci"><col class="p-s"><col></colgroup>' + gh + '<tbody>' + gb + '</tbody>' +
-        (calc.activeLines(c).length ? '<tbody data-comp="ptot|' + c.id + '">' + compHTML('ptot', c.id) + '</tbody>' : '') + '</table>';
-    }
-    var head = '<thead><tr><th class="need">' + (flat ? 'Benefits' : 'Need') + '</th><th>Term</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability<small>' + esc(age) + '</small></th><th>Income protector / sickness benefit<small>' + esc(age) + '</small></th><th>Waiting period</th><th>ACI</th><th>ABI</th></tr></thead>';
-    var body = (c.lines || []).map(function (l, i) { return lineHTML(cpath, c, l, i, isPolicy); }).join('') || '<tr><td colspan="' + cols + '" class="empty">No lines yet.</td></tr>';
-    var ced = (c.lines || []).some(function (l) { return !l.removed && l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; });
-    return '<div class="ovw"><table class="ovt lines' + (isPolicy ? '' : ' qlines') + '"><colgroup><col class="c-need"><col class="c-term"><col class="c-life"><col class="c-sev"><col class="c-lsd"><col class="c-ip"><col class="c-wait"><col class="c-aci"><col class="c-abi"></colgroup>' + head + '<tbody>' + body + '</tbody>' +
-      (isPolicy ? (calc.activeLines(c).length ? '<tbody data-comp="ptot|' + c.id + '">' + compHTML('ptot', c.id) + '</tbody>' : '') : '<tbody data-comp="qtot|' + c.id + '">' + compHTML('qtot', c.id) + '</tbody>')          /* Studio 3.1 (spec 0.1, 4.4): every policy table has the same three totals rows as a quote */ + '</table></div>' +
-      (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') + (!isPolicy && !(c.lines || []).length ? '<small class="foot">Nothing was read into this quote yet: use Replace quote to load its document.</small>' : '<p class="foot lnnote">Lines come from the document only: to change a line, replace the document.</p>');
+    var T = calc.stdTable(c, state), kind = isPolicy ? 'ptot' : 'qtot';
+    var body = T.rows.map(function (r, k) { return stdRowHTML(cpath, c, T, r, k); }).join('') || '<tr><td colspan="10" class="empty">No lines yet.</td></tr>';
+    var gone = (c.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, t = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="10"><span class="gone">' + esc((l.label || t.l) + (l.name ? ' · ' + l.name + ' ' + (l.sname || '') : '') + (l.debt ? ' · ' + l.debt : '')) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
+    var tot = isPolicy && !calc.activeLines(c).length ? '' : '<tbody data-comp="' + kind + '|' + c.id + '">' + compHTML(kind, c.id) + '</tbody>';
+    var table = '<table class="ovt lines std' + (isPolicy ? '' : ' qlines') + (grid ? ' pgrid' : '') + '">' + STD_COLGROUP + stdHeadHTML(T) + '<tbody>' + body + gone + '</tbody>' + tot + '</table>';
+    if (grid) return table;          // Studio 3.3 (item 2): an open policy card sits in the policies table's own grid
+    var ced = T.rows.some(function (r) { return r.cells.ip && r.cells.ip.instalment; });
+    return '<div class="ovw">' + table + '</div>' + (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') +
+      (!isPolicy && !(c.lines || []).length ? '<small class="foot">Nothing was read into this quote yet: use Replace quote to load its document.</small>' : '<p class="foot lnnote">Lines come from the document only: to change a line, replace the document.</p>');
   }
 
   /* ---------- the figures the page works out ---------- */
-  function totRows(t, premium, rates, q, policy, bal) {
-    var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; };
-    if (policy === 'grid') return '<tr class="tot lump"><td>Total lump sum</td><td class="c">' + amt(t.life.lump) + '</td><td class="c">' + amt(t.sev.lump) + '</td><td class="c">' + amt(t.lsd.lump) + '</td><td class="c"></td><td colspan="4"></td></tr>' +
-      '<tr class="tot inc"><td>Total income protected</td><td class="' + bc('life') + '">' + pm(t.life.monthly) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(t.lsd.monthly) + '</td><td class="' + bc('ip') + '">' + pm(t.ip.monthly) + '</td><td colspan="4"></td></tr>' +
-      (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
-      '<tr class="tot prem"><td colspan="8">Monthly premium</td><td class="c">' + (calc.isNum(premium) ? '<span class="a">' + RP(premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';          /* Studio 3.3 (item 2): the premium under the summary's Premium column */          /* Studio 3.2 (item 10): a figure that does not balance is red, with one short sentence under the row */
-    var refs = q && q.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(q, pid).map(refSmall).join(''); }) : [];
-    return (refs.some(Boolean) ? '<tr class="tot refs"><td colspan="2">Loadings and exclusions</td><td class="c">' + refs[0] + '</td><td class="c">' + refs[1] + '</td><td class="c">' + refs[2] + '</td><td class="c">' + refs[3] + '</td><td colspan="3"></td></tr>' : '') + '<tr class="tot lump"><td colspan="2">Total lump sum</td><td class="c">' + amt(t.life.lump) + '</td><td class="c">' + amt(t.sev.lump) + '</td><td class="c">' + amt(t.lsd.lump) + '</td><td class="c"></td><td colspan="3"></td></tr>' +
-      '<tr class="tot inc"><td colspan="2">Total income protected</td><td class="' + bc('life') + '">' + pm(t.life.monthly) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(t.lsd.monthly) + '</td><td class="' + bc('ip') + '">' + pm(t.ip.monthly) + '</td><td colspan="3"></td></tr>' +
-      (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
-      (policy ? '<tr class="tot prem"><td colspan="7">Monthly premium</td><td colspan="2" class="c">' + (calc.isNum(premium) ? '<span class="a">' + RP(premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>'          /* Studio 3.2 (item 3): a policy's premium sits at the right end, as Premium does in the policies table */
-        : '<tr class="tot prem"><td colspan="2">Monthly premium' + (rates ? ' <small>' + esc(rates) + '</small>' : '') + '</td><td colspan="2" class="c">' + (calc.isNum(premium) ? '<span class="a">' + RP(premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td><td colspan="5"></td></tr>');
-  }
   function compHTML(name, id) {
     var q;
-    if (name === 'qtot') { q = store.findQuote(state, id); return q ? totRows(calc.shownTotals(q), q.premium, q.rates, q, false, calc.incomeBalance(q)) : ''; }          // spec 4.4: the document's printed totals where it printed them
-    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? totRows(calc.shownTotals(po), po.premium, null, null, 'grid', calc.incomeBalance(po)) : ''; }          // Studio 3.1: the schedule's printed totals where it printed them, else the sum of the lines
+    if (name === 'qtot') { q = store.findQuote(state, id); return q ? stdTotRowsHTML(q, calc.stdTable(q, state), calc.incomeBalance(q)) : ''; }          // Studio 3.4: the standard table's totals          // spec 4.4: the document's printed totals where it printed them
+    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? stdTotRowsHTML(po, calc.stdTable(po, state), calc.incomeBalance(po)) : ''; }
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
     if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
@@ -592,25 +591,25 @@
   function policyRow(e, idx) {
     var it = e.item, t = calc.totals(it), has = calc.activeLines(it).length, tick = it.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>', wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
     var b = it.benefits || {}, bd = function (k) { return b[k] ? '<small class="d bd">' + esc(b[k]) + '</small>' : ''; }, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at;
-    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td>' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small class="d">' + esc([it.product, it.doc ? 'Start ' + it.doc : ''].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +
+    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small class="d">' + esc([it.product, it.doc ? 'Start ' + it.doc : ''].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
       '<td class="c">' + (has ? amt(t.life.lump) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(t.sev.lump) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(t.lsd.lump) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(t.ip.monthly) : amt(null)) + bd('ip') + '</td>' +
       '<td class="c">' + esc(wl || '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
   }
   /* The ABI column of a policy row (spec 7.1): the policy's own, else each line's (5% / 0% / 3% / 3%). */
-  function abiSummary(it) { if (calc.isNum(it.abi)) return pctShow(it.abi); var v = calc.abiList(it); return v ? '<span class="a abil">' + esc(v).replace(/ \/ /g, ' /&#8203; ') + '</span>' : pctShow(null); }
+  function abiSummary(it) { var v = calc.abiList(it); return v ? '<span class="a abil">' + esc(v).replace(/ \/ /g, ' /&#8203; ') + '</span>' : pctShow(null); }
   function policyTots() {
     var pt = calc.policyTotals(state);
-    return '<tr class="tot grand"><td>Total</td><td class="c">' + amt(pt.all.life.lump) + '</td><td class="c">' + amt(pt.all.sev.lump) + '</td><td class="c">' + amt(pt.all.lsd.lump) + '</td><td class="c">' + pm(pt.all.ip.monthly) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>';
+    return '<tr class="tot grand"><td colspan="2">Total</td><td class="c">' + amt(pt.all.life.lump) + '</td><td class="c">' + amt(pt.all.sev.lump) + '</td><td class="c">' + amt(pt.all.lsd.lump) + '</td><td class="c">' + pm(pt.all.ip.monthly) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>';
   }
   function policyTable() {
     var ps = calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state);
     if (!ps.length) return emptyLine('No personal risk policies in place.');
     var rows = ps.map(function (e, i) {
       var at = state.blocks.policies.items.indexOf(e.item);
-      return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri) + (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl"><tr><td colspan="9">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="9" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr>' +
-        (policyUnder(e.item, 'blocks.policies.items.' + at) ? '<tr><td colspan="9">' + policyUnder(e.item, 'blocks.policies.items.' + at) + '</td></tr>' : '') + '</tbody>' : '');          /* Studio 3.3 (item 2) */
+      return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri) + (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl"><tr><td colspan="10">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="10" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr>' +
+        (policyUnder(e.item, 'blocks.policies.items.' + at) ? '<tr><td colspan="10">' + policyUnder(e.item, 'blocks.policies.items.' + at) + '</td></tr>' : '') + '</tbody>' : '');          /* Studio 3.3 (item 2) */
     }).join('');
-    return '<div class="ovw"><table class="ovt pols"><colgroup><col class="p-name"><col><col><col><col><col class="p-w"><col class="p-aci"><col class="p-s"><col></colgroup><thead><tr><th>Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector / sickness benefit' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +
+    return '<div class="ovw"><table class="ovt pols std">' + STD_COLGROUP + '<thead><tr><th colspan="2">Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +          /* Studio 3.4: the standard table's columns */
       '<tbody data-comp="poltot|">' + policyTots() + '</tbody></table></div>';
   }
   function policiesBlock() {
@@ -822,7 +821,7 @@
     if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + '</article>';
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : 'ACI ' + calc.NOT_ON_DOC, calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     var fix = '<details class="fixq"' + (foldOpen('fix:' + q.id) ? ' open' : '') + ' data-keep="fix:' + q.id + '"><summary>Correct the quote\'s details</summary><div class="grid qh">' + lab('Insurer', inp(p + '.insurer', 'text', '', 'e.g. BrightRock')) + lab(/bright/i.test(q.insurer) ? 'CP number' : 'Quote number', inp(p + '.number', 'text')) + lab('Quote date', inp(p + '.date', 'date')) +
-      lab('Rates', inp(p + '.rates', 'text')) + lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('ACI in short points', taLines(p + '.aciPoints')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) + '</div></details>';
+      lab('Rates', inp(p + '.rates', 'text')) + lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) + '</div></details>';
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
@@ -1041,10 +1040,12 @@
   }
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
+  var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;
-      var w = [].map.call(hs.cells, function (c) { return c.getBoundingClientRect().width; });
+      var w = [], k0 = 0;          /* Studio 3.4: a heading that spans columns (Policy over Need and Term) is split over them by the standard widths */
+      [].forEach.call(hs.cells, function (c) { var n = c.colSpan || 1, wd = c.getBoundingClientRect().width, part = STD_PCT.slice(k0, k0 + n), sum = part.reduce(function (a, b) { return a + b; }, 0) || n; for (var j = 0; j < n; j++) w.push(wd * (part[j] || 1) / sum); k0 += n; });
       [].forEach.call(outer.querySelectorAll('table.pgrid'), function (t) {
         var cols = t.querySelectorAll('col'); if (cols.length !== w.length) return;
         t.style.tableLayout = 'fixed'; t.style.width = Math.round(w.reduce(function (a, b) { return a + b; }, 0) * 100) / 100 + 'px';
@@ -1184,6 +1185,17 @@
     return 'Could not open ' + f.name + where + ': ' + ((why && why.text) || 'it could not be opened') + '.' + (hint ? ' ' + hint : '') + ' It was skipped.';
   }
   /* The block a listed file belongs to (its policy folder says, else its name), so a failed file can be told on the block that asked for it. */
+  /* Studio 3.4 (fault 8; Paul, 2 December): only the quotes of THIS review are looked for and named: a servicing, reduced, shortfall or comparative quote or a pay-out guide whose
+     date (else its year folder) is before the year this review started is history (the policy's inception quotes, an older review). The FNA is not ruled here: the latest FNA is shown
+     even when it is from an earlier year (Studio 3.2, item 8). A file with no year at all is not ruled. */
+  var PAST_KIND = { shortfallQuote: 1, reduced: 1, comparative: 1, cmp: 1, svShortfall: 1, svReduced: 1, svIncrease: 1, svReduction: 1, svChange: 1 };
+  function earlierReview(f) {
+    var F = window.FF && FF.folders; if (!F || !F.dateKey) return false;
+    var c = D.classify(f.name, (f.rel || []).join(' \\ ')); if (!c || !PAST_KIND[c.block]) return false;
+    var k = F.dateKey(f.name, f.rel), y = k.exact ? Math.floor(k.exact / 10000) : k.year;
+    return !!(y && y < calc.startYear(state));
+  }
+  function earlierReviewMap(files) { var m = new Map(); (files || []).forEach(function (f) { if (f.group == null && earlierReview(f)) m.set(f, true); }); return m; }
   function blockOfListed(f, res) {
     var g = f.group != null ? (res.groups || [])[f.group] : null, b = g && g.block && f.role !== 'manual' ? g.block : null;
     if (!b) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); b = c && c.block; }
@@ -1371,7 +1383,7 @@
     } else if (block === 'cmp') {
       if (data) {
         var q = D.applyCmp(state, data, name), num = String((data && data.number) || cls.number || '');
-        if (q) { res.msg = name + ': the change moment pay-out is filled in under ' + check.qLabel(q) + '.'; }
+        if (q) { res.msg = name + ': the change moment pay-out is filled in under ' + (q.kind ? check.qLabel(q) : 'the policy ' + calc.nameNo(q.insurer, q.policyNo)) + '.'; }          /* Studio 3.4 (fault 9): a policy's own guide */
         else if (unmatchedGuides[num]) res.skip = true;                                                    // listed once: the same guide is not told twice
         else { unmatchedGuides[num] = true; res.msg = name + ': the change moment pay-out guide for CP ' + (num || '?') + ' matches no quote that is loaded.'; res.warn = true; }
       } else res.msg = name + ': recorded. Its table is filled in when reading is on.';
@@ -1425,7 +1437,7 @@
       }
       else if (!item) { res.msg = name + ': this document is for ' + (data.insurer || data.provider || 'an item') + ', which is not in the Fact Find. Add it in the Fact Find first (this page follows the Fact Find).'; res.warn = true; }
       else {
-        if (block === 'policies') D.applyPolicy(state, item, data, name); else if (block === 'group') D.applyGroup(state, item, data, name); else D.applyInvestment(state, item, data, name);
+        if (block === 'policies') { D.applyPolicy(state, item, data, name); res.item = item; } else if (block === 'group') D.applyGroup(state, item, data, name); else D.applyInvestment(state, item, data, name);
         /* Studio 3.2: a document read leaves its card closed (item 1) */                                                   // a current policy stays closed (See more): the adviser opens it himself
         res.msg = name + ': the details of ' + (item.insurer || item.provider || 'the item') + ' are filled in; amber until they are checked.';
       }
@@ -1463,7 +1475,7 @@
       progStep(nb, 80, 'Filling it in…');
       var r = put(file, block, cls, data, o);
       if (failure) { r.msg = file.name + ': ' + failure + ' It was recorded; type the figures from it.'; r.warn = true; }
-      var then = r.quote && data ? autoGuide(r.quote, o).then(function (m) { if (m) { r.msg += ' ' + m.msg; if (m.warn) r.warn = true; } }) : Promise.resolve();
+      var then = (r.quote || (r.item && block === 'policies' && /bright/i.test(r.item.insurer || '') && !r.item.cmp ? r.item : null)) && data ? autoGuide(r.quote || r.item, o).then(function (m) { if (m) { r.msg += ' ' + m.msg; if (m.warn) r.warn = true; } }) : Promise.resolve();
       return then.then(function () { progEnd(nb, failure ? 'error' : data ? 'done' : 'recorded', failure ? 'Could not read it: ' + failure : notice); return r; });
     });
   }
@@ -1482,7 +1494,7 @@
   function autoGuide(q, o) {
     var num = String(q.number || '').replace(/\D/g, '');
     if (q.kind === 'comparative' || !/bright/i.test(q.insurer || '') || q.cmp) return Promise.resolve(null);
-    if (!num) return Promise.resolve({ msg: 'The quote has no CP number, so its change moment pay-out guide cannot be looked for.', warn: true });
+    if (!q.kind) { num = String(q.policyNo || '').replace(/\D/g, ''); if (!num) return Promise.resolve(null); }          // Studio 3.4 (fault 9): a current BrightRock policy's own guide, found by its policy number Promise.resolve({ msg: 'The quote has no CP number, so its change moment pay-out guide cannot be looked for.', warn: true });
     if (!aiOn() || !aiKey().apiKey) return Promise.resolve(null);                                           // nothing is read: the notice about the key was given already
     var none = { msg: 'No change moment pay-out guide found for CP ' + q.number + '.', warn: true }, FU = window.FF && FF.foldersUI, FL = window.FF && FF.folders;
     function read(hit) {
@@ -1537,11 +1549,12 @@
 
   /* A BrightRock e-mail found in the client's folder (or forced into a block): its text is read after the quotes, and the death-related income portion it states goes into the quote it names (round 4, 23 November).
      A text e-mail (.eml, .msg, .txt) that does not mention the CP number of a quote that is loaded is left alone and not sent anywhere. */
-  /* Studio 3.2 (item 2): an OLD overview (Excel or PDF) or an old Fact Find PDF, read only, only while a debt's monthly instalment or an FNA's death-related income portion is missing; it is never changed. */
+  /* Studio 3.2 (item 2): an OLD overview (Excel or PDF) or an old Fact Find PDF, read only, only while a debt's monthly instalment or a death-related income portion is missing on any policy or quote (Studio 3.4); it is never changed. */
   function oldMissingAny() {
     var miss = function (l, keys) { return keys.some(function (k) { var p = k.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[k]; return v === null || v === undefined || v === '' || v === 'Not found' || (typeof via === 'string' && /^from the old /.test(via)); }); };
-    var any = calc.active(state.blocks.policies.items).some(function (it) { return /bright/i.test(it.insurer || '') && calc.activeLines(it).some(function (l) { return l.type === 'debt' && miss(l, ['life.monthly']); }); });
-    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { calc.activeLines(q).forEach(function (l) { if ((l.type === 'debt' && miss(l, ['life.monthly'])) || (l.type === 'death' && (q.kind === 'fna' || q.kind === 'svfna') && miss(l, ['life.monthly']))) any = true; }); }); });
+    var need = function (x) { return calc.activeLines(x).some(function (l) { return (l.type === 'debt' || l.type === 'death') && miss(l, ['life.monthly']); }); };          /* Studio 3.4 (fault 1): every owner (a current policy, a servicing quote, an FNA, a new quote) and every missing figure */
+    var any = calc.active(state.blocks.policies.items).some(function (it) { return /bright/i.test(it.insurer || '') && need(it); });
+    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (need(q)) any = true; }); });
     return any;
   }
   function inflateRaw(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
@@ -1723,7 +1736,8 @@
       var k = F.dateKey(f.name, f.rel), nd = F.nameDate ? F.nameDate(f.name) : k.exact;                         // nd: the date, the month or the bare year the NAME carries (0 when none)
       entries.push({ id: f, kind: kd, sub: schema.blocksById[kd] && schema.blocksById[kd].servicing ? (D.servicingFolder && D.servicingFolder((f.rel || []).join(' \\ ')) ? F.norm((f.rel || [])[0] || '') : 'loose:' + (nkOf(f) || F.norm(f.name))) : (F.quoteSub ? F.quoteSub(kd, f.name) : ''), y: k.year || (nd ? Math.floor(nd / 10000) : 0), fy: k.year, ex: nd, no: nkOf(f) });          // sub: the product of a proposal or the kind of a goal report (1.8): the newest of EACH is ticked
     });
-    var older = F && F.ageQuotes ? F.ageQuotes(entries) : new Map();                                            // which are not the newest of their kind, and why (folders.js: the year rule, the date rule of 1.7, a guide follows its quote)
+    var older = F && F.ageQuotes ? F.ageQuotes(entries) : new Map();
+    var past = earlierReviewMap(others);          // Studio 3.4 (fault 8): a quote of an earlier review (the policy's inception year, an older review folder) is never ticked or named                                            // which are not the newest of their kind, and why (folders.js: the year rule, the date rule of 1.7, a guide follows its quote)
     /* Round 2.1 (the BrightRock naming guide, "- SIGNED" at the end of a signed copy's name): a signed copy is listed, and ticked only when it is the ONLY copy of its quote: when an unsigned copy of the same quote (the same kind of document and number, else the same name without
        "signed") is in the list, the signed one is left unticked and says so. A signed copy never decides the client's decision (the adviser sets it). */
     var clsOf = new Map(); others.forEach(function (f) { clsOf.set(f, D.classify(f.name, (f.rel || []).join(' \\ '))); });
@@ -1743,6 +1757,7 @@
       var c = D.classify(f.name, (f.rel || []).join(' \\ '));
       var base = !!(c && !c.viaReview && (c.block !== 'followup' || f === tickFu) && (c.block !== 'astute' || !tickAs.best || f === tickAs.best));          // a document that is a quote only because it sits in a Review folder (1.6) is listed as one and left for the adviser to tick: nothing says it IS a quote
       if (base && F && F.isManual && F.isManual(f.name)) return false;                                         // the owner's manual is never ticked, wherever it is found
+      if (base && past.has(f)) return false;                                                                   // Studio 3.4 (fault 8): only quotes of THIS review (the latest FNA keeps its own rule)
       if (base && older.has(f)) return false;                                                                  // an older year's quote (round 1.6: every kind, the latest year folder first)
       if (base && signedTwin.get(f) === true) return false;                                                    // round 2.1: a signed copy beside its unsigned quote
       if (base && notAsked.has(f)) return false;                                                               // round 2.2: a quote nobody asked for is listed, not ticked
@@ -1752,7 +1767,7 @@
     var grp = res.files.filter(function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); return c && c.block === 'group' && !(F && F.isManual && F.isManual(f.name)); });
     if (grp.length && !grp.some(function (f) { return tick[res.files.indexOf(f)]; })) { var gk = function (f) { var k = F && F.dateKey ? F.dateKey(f.name, f.rel) : null; return k ? (k.sort || 0) : 0; }; tick[res.files.indexOf(grp.slice().sort(function (x, y) { return gk(y) - gk(x); })[0])] = true; }
     var tied = kn.tied.slice(); groups.forEach(function (g) { if (g.pick && g.pick.tie) tied.push(g.pick.tied); });
-    return { tick: tick, tied: tied, older: older, signed: signedTwin, notAsked: notAsked };
+    return { tick: tick, tied: tied, older: older, signed: signedTwin, notAsked: notAsked, past: past };
   }
   /* The sentences of the comparison: what the three sources say about each policy folder, and what no folder explains. */
   function ffChip(row, g) {
@@ -1806,7 +1821,7 @@
     if (groups.length && rest.length) html += '<div class="pkh"><b>Other documents</b><span class="pkt">Astute reports, quotes, the schedules of the Policy Schedules folder, notes</span></div>';
     /* Studio 3.0 (spec 14.2 and 6): a document of an earlier year is not read; it is listed only in the folded "Not used (earlier years)" list at the end, with the quotes of this overview that are History (each can come back:
        Back to this review, Paul's answer i) and the folders that are not live. */
-    var earlier = function (x) { var w = tp.older && tp.older.get(x.f); return !!w && /^(older year|no year found)/.test(String(w)); }, restOld = rest.filter(earlier); rest = rest.filter(function (x) { return !earlier(x); });
+    var earlier = function (x) { var w = tp.older && tp.older.get(x.f); return (tp.past && tp.past.has(x.f)) || (!!w && /^(older year|no year found)/.test(String(w))); }          /* Studio 3.4 (fault 8): a quote of an earlier review goes to the folded list only */, restOld = rest.filter(earlier); rest = rest.filter(function (x) { return !earlier(x); });
     var restNot = rest.filter(function (x) { return tp.notAsked && tp.notAsked.has(x.f); }), restAsked = rest.filter(function (x) { return !(tp.notAsked && tp.notAsked.has(x.f)); });          // round 2.2
     var rowOf2 = function (x) {
       var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ '));
@@ -1818,7 +1833,7 @@
     var hist = calc.historyList(state), dead = res.notLive || [], nUsed = restOld.length + hist.length + dead.length;
     if (nUsed) {
       html += '<details class="pknotused"><summary>Not used (earlier years) (' + nUsed + ')</summary>';
-      restOld.forEach(function (x) { html += fileRow(x.f, x.i, String(tp.older.get(x.f))); });
+      restOld.forEach(function (x) { html += fileRow(x.f, x.i, tp.older.get(x.f) ? String(tp.older.get(x.f)) : 'an earlier review: not this review\'s quote'); });
       hist.forEach(function (x) { html += '<div class="pkhist"><span>' + esc(calc.quoteHeading(x.q)) + ' <i>(' + esc(x.why) + ')</i></span> <button type="button" class="btn ghost small" data-revive="' + esc(x.block) + '|' + esc(x.q.id) + '">Back to this review</button></div>'; });
       dead.forEach(function (x) { html += '<div class="pkhist"><span>' + esc(x.name) + ' <i>(not live: never read)</i></span></div>'; });
       html += '</details>';
@@ -1964,7 +1979,7 @@
             return file;
         }).then(function (op) {
           var fs = op.files, opened = op.failed.map(function (x) { return { msg: openFailNote(x.f, x.why), warn: true }; });
-          unopened = {}; op.failed.forEach(function (x) { var b = blockOfListed(x.f, res); if (b) (unopened[b] = unopened[b] || []).push(x.f.name); });          // the block that asked for it says "found, could not be opened", never "none found"
+          unopened = {}; op.failed.forEach(function (x) { if (earlierReview(x.f)) return; var b = blockOfListed(x.f, res); if (b) (unopened[b] = unopened[b] || []).push(x.f.name); });          // the block that asked for it says "found, could not be opened", never "none found"
           if (!fs.length) { lastLog = opened.concat(folderNotes(res).map(function (t) { return { msg: t, warn: true }; })); abandonSearch(); toast('None of the ' + op.failed.length + ' ticked ' + (op.failed.length === 1 ? 'file' : 'files') + ' could be opened. ' + opened[0].msg, 20000); return; }
           var dirs = {}; res.files.forEach(function (f) { if (f.group == null) dirs[String(f.name).toLowerCase()] = (f.rel || []).join(' \\ '); });
           var notes = opened.slice(); folderNotes(res).forEach(function (t) { notes.push({ msg: t, warn: true }); });

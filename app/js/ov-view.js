@@ -77,10 +77,11 @@
     } else if (role === 'guide') {
       var cs = o.cmp.src || {}; ref.name = String(cs.file || ''); ref.number = String(o.cmp.number || o.number || ''); ref.insurer = String(o.insurer || ''); ref.label = 'the change moment pay-out of ' + (o.number || o.policyNo || o.insurer || 'this quote');
     } else if (role === 'statement') {
-      var vs = o.valueSource || {};
-      ref.name = String(src.kind === 'group' || src.kind === 'schedule' || src.kind === 'astute' ? (vs.file || src.file || '') : (vs.file || '')); ref.insurer = String(o.provider || ''); ref.product = String(o.product || ''); ref.policyNo = String(o.policyNo || '');
+      var vs = o.valueSource || {}, real = function (f, kind) { f = String(f || ''); return f && kind !== 'factfind' && !/\.json$/i.test(f) ? f : ''; };          /* Studio 3.4 (fault 6): never the Fact Find's JSON: the statement or schedule PDF, or the Astute report at its page, or no button */
+      ref.name = src.kind === 'group' || src.kind === 'schedule' || src.kind === 'astute' ? (real(vs.file, vs.kind) || real(src.file, src.kind)) : real(vs.file, vs.kind); ref.insurer = String(o.provider || ''); ref.product = String(o.product || ''); ref.policyNo = String(o.policyNo || '');
       ref.label = [o.provider, o.product].filter(Boolean).join(' ') || 'this item';
       if ((vs.kind || src.kind) === 'astute') { ref.astute = true; ref.page = parseInt(vs.page || src.page, 10) >= 1 ? parseInt(vs.page || src.page, 10) : null; }
+      if (!ref.name && ref.policyNo) { ref.required = true; ref.soft = true; }          // Studio 3.4 (item 12): a fund with no file named is looked for by its number; no button at all when nothing is found
     } else if (role === 'report') {
       ref.name = src.kind === 'goal' ? String(src.file || '') : ''; ref.kind = o.kind === 'egar' ? 'egar' : 'rgar'; ref.label = ref.kind === 'rgar' ? 'the retirement goal analysis report' : 'the education goal analysis report';
     }
@@ -203,7 +204,7 @@
       var ref = refFor(a.state, b.getAttribute('data-vw')), pres = b.getAttribute('data-vm') === 'pres';
       if (!ref) { b.hidden = true; return; }
       var st = statusOf(ref); b.title = st.text;
-      if (pres) { b.hidden = !st.ok; b.disabled = false; } else { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('off', !st.ok); }
+      if (pres || ref.soft) { b.hidden = !st.ok; b.disabled = false; } else { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('off', !st.ok); }          // Studio 3.4: a statement looked for by its number shows no button when none is found
     });
   }
   /* Lists the client's files for the buttons WITHOUT asking Chrome anything. Started by a click (the Presentation opens), never by the page by itself; stops after the walk's time limit (folders-ui TIMEOUTS.walk). */

@@ -62,7 +62,9 @@ test('the additional expense (dread) line has no life cover cell: N/A when made,
   const old = JSON.parse(store.toJSON(s)); old.blocks.fna.quotes[0].lines[0].life = { lump: 0, monthly: 0 };
   const back = store.fromJSON(JSON.stringify(old)); assert.strictEqual(back.blocks.fna.quotes[0].lines[0].life, 'N/A', 'an older file: no life cover on the dread line');
   assert.strictEqual(calc.totals(back.blocks.fna.quotes[0]).sev.lump, 500000); assert.strictEqual(calc.totals(back.blocks.fna.quotes[0]).life.lump, 0);
-  const ui = app('js/ov-ui.js'); assert.ok(/pillar\('life', true, true\)/.test(ui), 'the screen draws the cells from the line, so N/A shows');
+  const ui = app('js/ov-ui.js'); assert.ok(/var cell = r\.cells\[pid\]; if \(cell\.na\) return NA_TD;/.test(ui), 'the screen draws the cells from the standard table, so N/A shows (Studio 3.4)');
+  const row = calc.stdTable(back.blocks.fna.quotes[0]).rows.filter(r => r.type === 'dread')[0];
+  assert.ok(row.cells.life.na && row.cells.lsd.na && row.cells.ip.na && row.wait.na && !row.cells.sev.na, 'Studio 3.4: the additional expense line has ONE valid cell, severe illness');
 });
 
 /* ---------- 2: amber only for real reasons ---------- */
@@ -144,14 +146,14 @@ test('the reading is told: the income portion of every need, the debt\'s instalm
 });
 
 /* ---------- 8: the Presentation ---------- */
-test('the Presentation\'s current policies table is roomy: its own class, taller rows, more padding, the ACI wording small and cut at four lines with the whole wording as the hover text', () => {
+test('the Presentation\'s current policies table is roomy: its own class, taller rows, more padding, the ACI wording small and cut at four lines with the whole wording as the hover text (Studio 3.4: the ten standard columns)', () => {
   const pr = app('js/ov-present.js'), css = app('css/present.css');
-  assert.ok(/(?:tbl\(\[(18, 13, 11, 13, 13, 7, 12, 5, 8|21, 12, 10, 12, 12, 7, 13, 6, 7)\]|POL_W = \[21, 12, 10, 12, 12, 7, 13, 6, 7\][\s\S]*tbl\(POL_W)[^\n]*rows, 'pols'\)/.test(pr), 'the class and the wider ACI column'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
+  assert.ok(/var STD_W = \[15, 11, 12, 11, 12, 10, 9, 6, 5, 9\];/.test(pr) && /POL_W = STD_W;/.test(pr) && /tbl\(POL_W,[^\n]*rows, 'pols'\)/.test(pr), 'the class and the columns (Studio 3.4: the ten standard columns, the same widths as every lines table)'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
   assert.ok(/\.pres \.ptbl\.pols td \{ padding: 15px 10px; height: 96px; \}/.test(css) && /\.pres \.ptbl\.pols \.a\.aci \{[^}]*font-size: 11\.5px[^}]*-webkit-line-clamp: 4/.test(css), 'padding, height and the small clamped ACI');
 });
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

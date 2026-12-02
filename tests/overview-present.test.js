@@ -159,15 +159,15 @@ test('the design: white, the Wealth Revolution blue and orange, rounded 16px cor
   assert.ok(!/class="lbl">Highlight|>Highlight</.test(js), 'the word Highlight is not on the screen');
 });
 
-test('the quote table is the PDF\'s: totals always, the premium bar says "Monthly premium · rates" with the total on the right, full terms, the ACI in the quote\'s words, accelerated or standalone', () => {
-  const js = app('js/ov-present.js');
-  assert.ok(/data-keys="total-lump"/.test(js) && /data-keys="total-ip"/.test(js) && /Total lump sum/.test(js) && /Total income protected/.test(js), 'the two totals rows are always drawn under a quote');
-  assert.ok(/Monthly premium' \+ \(c\.rates \? ' \\u00b7 ' \+ esc\(c\.rates\) : ''\)/.test(js) && /<td colspan="4"( data-pil="prem")?>' \+ AP?\(c\.premium\)/.test(js), 'the blue premium bar: the label and the rates on the left, the total on the right');
-  assert.ok(/td\(esc\(calc\.termText\(l, aci, state\(\)\)\), 'l term'\)/.test(js), 'the whole term is printed (it wraps), in the standard words (Studio 3.0 spec 4.2)');
-  assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)/.test(js) && /lineRow\(l, c\)/.test(js));
+test('the quote table is the PDF\'s: totals always, the premium bar says "Monthly premium · rates" with the total on the right, full terms, the ACI in the quote\'s words, accelerated or standalone (Studio 3.4: drawn from the one standard table)', () => {
+  const js = app('js/ov-present.js'), cj = app('js/ov-calc.js');
+  assert.ok(/data-keys="total-lump"/.test(js) && /data-keys="total-ip"/.test(js) && /esc\(cv\.label\)/.test(js) && /esc\(iv\.label\)/.test(js) && /label: 'Total covers'/.test(cj) && /label: 'Total income protected'/.test(cj), 'the two totals rows are always drawn under a quote (Studio 3.4: "Total covers" and "Total income protected", from calc.stdTable)');
+  assert.ok(/Monthly premium' \+ \(T\.rates \? ' \u00b7 ' \+ esc\(T\.rates\) : ''\)/.test(js) && /<td class="l" colspan="9">Monthly premium/.test(js) && /td\(AP\(T\.premium\), '', 'prem'\)/.test(js), 'the blue premium bar: the label and the rates on the left (nine columns), the total in the Premium column');
+  assert.ok(/td\(esc\(r\.term\), 'l term'\)/.test(js) && /term: termText\(l, x, state\)/.test(cj), 'the whole term is printed (it wraps), in the standard words (Studio 3.0 spec 4.2)');
+  assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)|calc\.fmtAci\(it\)/.test(js) && /calc\.stdTable\(c, state\(\)\)/.test(js) && /T\.aci \? '<span class="a aci"/.test(js) && /'aci', ' rowspan="' \+ n \+ '"'/.test(js), 'the ACI is ONE merged cell in the document\'s words');
   const q = { aci: 10 }; assert.strictEqual(calc.fmtAci(q), '10% fixed'); q.aciText = '7.5% + age adjuster'; assert.strictEqual(calc.fmtAci(q), '7.5% + age adjuster'); assert.strictEqual(calc.fmtAci({ aci: null }), '');
-  assert.ok(/calc\.accText\(l\)/.test(js) && /'Standalone'/.test(app('js/ov-calc.js')), 'the cover type is shown under every need (Standalone unless the document says accelerated)');
-  assert.ok(/waiting === 'N\/A'|isNA\('waiting'\)/.test(js), 'a child line shows N/A for the waiting period (the store makes it so)');
+  assert.ok(/r\.chip \? '<small class="cov">' \+ esc\(r\.chip\)/.test(js) && /chip: l\.type === 'other' \? '' : accText\(l\)/.test(app('js/ov-calc.js')) && /'Standalone'/.test(app('js/ov-calc.js')), 'the cover type is shown under every need (Standalone unless the document says accelerated)');
+  assert.ok(/r\.wait\.na \? '<span class="na">N\/A<\/span>'/.test(js), 'a child line shows N/A for the waiting period (the store makes it so)');
   assert.ok(/th\('Need'\) \+ th\('Group benefits'\) \+ th\('Investments'\) \+ th\('Retirement funds'\) \+ th\('Current cover'\) \+ th\('Shortfall'\)/.test(js) && /td\(v\(sf\.short\[p\]\), 'sf'\)/.test(js), 'Studio 3.0 (spec 7.6): the shortfall is Need | Group benefits | Investments | Retirement funds | Current cover | Shortfall, the shortfall in red (td.sf)');
   assert.ok(/empty\('No group benefits in place\.'\)/.test(js), 'Studio 3.0 (spec 7.2): no group benefits: one line');
   assert.ok(/'<p><span>Broker<\/span>/.test(js) && /class="ocards"/.test(js), 'the other page is cards');
@@ -252,7 +252,7 @@ test('a debt line says whether its cover is accelerated or standalone: starts un
   assert.strictEqual(read(true), true); assert.strictEqual(read(false), false); assert.strictEqual(read('Standalone'), false); assert.strictEqual(read('accelerated'), true); assert.strictEqual(read('maybe'), null); assert.strictEqual(read(undefined), null);
   assert.ok(/"accelerated": true \| false \| null/.test(app('js/ov-docs.js')) && /ACCELERATED/.test(app('js/ov-docs.js')), 'the reading is asked for it');
   assert.ok(/accSel\(p \+ '\.accelerated'\)/.test(app('js/ov-ui.js')) && /<option value="true"' \+ \(acc \? ' selected' : ''\) \+ '>Accelerated<\/option><option value="false"' \+ \(acc \? '' : ' selected'\) \+ '>Standalone/.test(app('js/ov-ui.js')), 'a choice on the entry screen, Standalone unless the document says accelerated (Studio 3.0)');
-  assert.ok(/need \+= '\\n' \+ calc\.accText\(l\)/.test(app('js/ov-pdf.js')), 'the PDF says so under the debt');
+  assert.ok(/\(r\.chip \? '\\n' \+ r\.chip : ''\)/.test(app('js/ov-pdf.js')) && calc.stdTable({ lines: [Object.assign(store.newLine('debt'), { accelerated: true })] }).rows[0].chip === 'Accelerated', 'the PDF says so under the debt (Studio 3.4: the standard table\'s chip)');
 });
 
 test('no key points live in the repository (the library is private)', () => {
@@ -282,7 +282,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123])$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234])$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {
