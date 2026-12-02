@@ -46,8 +46,9 @@
   var NOT_ON_DOC = 'Not on document';
   function notPart(type, pid) { return (NOT_PART[type] || []).indexOf(pid) >= 0; }
   /* What one cell of a need line shows: a number, "N/A", "Not on document", or null (blank). */
-  function cellVal(l, pid, k) {
+  function cellVal(l, pid, k, owner) {
     var v = lineVal(l, pid, k);
+    if (owner && noInfo(owner, l, pid, k)) return NO_INFO;          // Studio 3.2 (item 10): never R0, never Not found
     if (v === 'N/A') return 'N/A';
     if (l && notPart(l.type, pid) && (!isNum(v) || v === 0)) return 'N/A';
     if (l && l.type === 'household' && pid === 'ip' && v === 0) return 'N/A';          // Studio 3.1 (ruling 13a, spec 4.1): a household income protector printed as R0 is shown N/A, never R0
@@ -557,6 +558,40 @@
     if (pt && typeof pt === 'object') P.forEach(function (p) { var c = pt[p.id]; if (!c || typeof c !== 'object') return; p.keys.forEach(function (k) { if (isNum(c[k])) t[p.id][k] = c[k]; }); });
     return t;
   }
+  /* ---------- Studio 3.2 (item 10, Paul 02/12/2026 09:42): the BrightRock income balance rule ----------
+     On the INITIAL BrightRock FNA quote (kind fna or svfna, never a counter offer) and on a current BrightRock policy schedule, the Total income protected under life cover, lump sum disability and income protector must be
+     exactly equal: the quote protects the client's net income, and the income protector total IS the net income. Any later quote (servicing change, reduced, shortfall, comparative) may differ and is never judged. The rule only
+     flags: it never works out a missing figure. A death-related income portion that is nowhere shows "No information available" (life cover only: lump sum disability has no whole of life income portion). */
+  var NO_INFO = 'No information available';
+  function blank(v) { return v === null || v === undefined || v === '' || v === 'Not found' || v === NOT_ON_DOC; }
+  function balanceApplies(x) {
+    if (!x || x.removed || !/bright/i.test(String(x.insurer || ''))) return false;
+    if (x.kind) return (x.kind === 'fna' || x.kind === 'svfna') && !x.counterOf;
+    return Array.isArray(x.lines) && !x.servicing;
+  }
+  /* the death-related cell of a document the rule applies to, when no document gave it */
+  function noInfo(owner, l, pid, k) { return !!(l && l.type === 'death' && pid === 'life' && k === 'monthly' && balanceApplies(owner) && blank(lineVal(l, 'life', 'monthly'))); }
+  function incomeBalance(x) {
+    if (!balanceApplies(x)) return null;
+    var lines = activeLines(x).filter(function (l) { return l.type === 'household' || l.type === 'child' || l.type === 'debt' || l.type === 'death'; });
+    if (!lines.length) return null;
+    var t = shownTotals(x), tot = { life: r2(t.life.monthly || 0), lsd: r2(t.lsd.monthly || 0), ip: r2(t.ip.monthly || 0) };
+    var name = function (l) { var tp = schema.lineTypesById[l.type] || {}; return l.type === 'debt' ? (l.debt || l.bank || 'a debt') : l.type === 'child' ? 'child care ' + ((l.name || '') + ' ' + (l.sname || '')).trim() : (tp.l || l.type).toLowerCase(); };
+    var behind = { life: [], lsd: [], ip: [] }, missing = [];
+    lines.forEach(function (l) {
+      [['life', 'monthly'], ['lsd', 'monthly'], ['ip', 'monthly']].forEach(function (pk) {
+        var v = lineVal(l, pk[0], 'monthly'); if (isNum(v) && v !== 0) behind[pk[0]].push(name(l) + ' ' + fmtR(v));
+      });
+      if (l.type === 'debt' && (blank(lineVal(l, 'life', 'monthly')) || blank(lineVal(l, 'lsd', 'monthly')))) missing.push({ line: l.id, pillars: ['life', 'lsd'], text: 'the monthly instalment of ' + name(l) });
+      if (l.type === 'death' && blank(lineVal(l, 'life', 'monthly'))) missing.push({ line: l.id, pillars: ['life'], text: 'the death-related income portion' });
+      if (l.type === 'household' && blank(lineVal(l, 'lsd', 'monthly'))) missing.push({ line: l.id, pillars: ['lsd'], text: 'the household income portion under lump sum disability' });
+      if (l.type === 'household' && blank(lineVal(l, 'ip', 'monthly'))) missing.push({ line: l.id, pillars: ['ip'], text: 'the household income protector' });
+      if (l.type === 'child' && blank(lineVal(l, 'life', 'monthly'))) missing.push({ line: l.id, pillars: ['life'], text: 'the income portion of ' + name(l) });
+    });
+    var eq = function (a, b) { return Math.abs(a - b) < 0.005; }, ok = eq(tot.life, tot.ip) && eq(tot.lsd, tot.ip);
+    var red = { life: !ok && (!eq(tot.life, tot.ip) || !tot.ip), lsd: !ok && (!eq(tot.lsd, tot.ip) || !tot.ip), ip: !ok && !tot.ip };
+    return { ok: ok, totals: tot, red: red, behind: behind, missing: missing, sentence: ok ? '' : 'Does not balance: information is missing.' };
+  }
   /* ---------- Studio 3.0: where a figure comes from and which one wins (spec 5.2) ----------
      An item keeps what each source said: ffv (the Fact Find: { date, v: { key: n } }) and docv (the newest document read for it: { date, kind, file, page, v }). For each figure the source with the LATEST date wins; on the same
      date the document wins; a document with no date counts as the newest. A figure a person checked by hand is never replaced (the check still names both). settleSources writes the winners into the item; sourceConflicts lists every
@@ -855,13 +890,19 @@
   function pageWhy(id) { return PAGE_WHY[id] || ''; }
 
   /* Studio 3.1 ruling 13b: a policy row names the schedule's own date; the date it was read is never called the schedule's date. */
+  /* Studio 3.2 (item 4): the group benefits come from the newest statement found, even an older year's; a plain note says which year they are until a statement of this review's year replaces them */
+  function groupYearNote(state) {
+    var best = null; groupItems(state).filter(function (g) { return g.kind === 'risk'; }).forEach(function (g) { var d = schema.parseDMY(g.statementDate || (g.src && g.src.docDate) || ''); if (d && (!best || d.y * 10000 + d.m * 100 + d.d > best.k)) best = { k: d.y * 10000 + d.m * 100 + d.d, y: d.y, t: g.statementDate || g.src.docDate }; });
+    if (!best || best.y >= startYear(state)) return '';
+    return 'These are ' + best.y + ' benefits (the newest group statement found, dated ' + best.t + '); a ' + startYear(state) + ' statement will replace them.';
+  }
   function schedWord(it) {
     var s = (it && it.src) || {};
     if (s.kind === 'astute') return 'Astute' + (s.date ? ' ' + s.date : '');
     if (s.kind === 'schedule') return s.docDate ? 'Schedule ' + s.docDate : 'Schedule date not printed';
     return '';
   }
-  return { schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

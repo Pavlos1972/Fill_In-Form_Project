@@ -94,9 +94,9 @@ srv.listen(0, async () => {
   ok(await dot('fna') === 'amber' && q.st === 'verify', '1. the FNA is amber, because figures are missing');
   const probs = await p.evaluate(() => OV.check.run(OV.app.state).problems.filter(x => x.id === 'figures').map(x => x.message));
   ok(!probs.some(m => /^Debt Home loan/.test(m)) && probs.some(m => /^Death-related needs: the income portion p\.m\. is not on the quote: see the BrightRock email\.$/.test(m)), '1. the Checks say which figure and where to look: ' + probs.join(' | '));
-  await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(200); await quiet();
+  await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(200); await quiet();          // Studio 3.2 (item 1): cards start closed
   const cells = await p.evaluate(() => { const t = [...document.querySelectorAll('#main .ovt tbody tr')].map(tr => tr.textContent.replace(/\s+/g, ' ').trim()); return { nf: document.querySelectorAll('#main .ovt input[value="Not found"], #main .ovt [data-v="Not found"]').length, rows: t.length, txt: document.querySelector('#main').textContent }; });
-  ok(await p.evaluate(() => [...document.querySelectorAll('#main input[data-p="blocks.fna.quotes.0.lines.3.life.monthly"]')].some(i => i.value === 'Not on document') && ![...document.querySelectorAll('#main input')].some(i => i.value === 'Not found')) && /N\/A/.test(cells.txt), '1. the boxes show "Not on document" for the death-related income portion (Studio 3.0, spec 4: never "Not found" in a figure cell) and N/A on the screen');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#main input[data-p="blocks.fna.quotes.0.lines.3.life.monthly"]')].some(i => i.value === '' && i.placeholder === 'No information available') && ![...document.querySelectorAll('#main input')].some(i => i.value === 'Not found')) && /N\/A/.test(cells.txt), '1. the boxes show "No information available" for the death-related income portion (Studio 3.0, spec 4: never "Not found" in a figure cell) and N/A on the screen');
   const dreadRow = await p.evaluate(() => { const rows = [...document.querySelectorAll('#main .ovt tbody tr')].filter(tr => /Additional expense/.test(tr.textContent)); return rows.length ? rows[0].cells[2].textContent.trim() + '|' + rows[0].querySelectorAll('input').length : ''; });
   ok(/N\/A/.test(dreadRow), '1. the additional expense line has N/A in its life cover cell: ' + dreadRow);
   await p.screenshot({ path: out + '/r3-fna.png', fullPage: false });
@@ -126,8 +126,9 @@ srv.listen(0, async () => {
     return { n, st: nq.lines.map(l => l.type[0] + ':' + l.st), dread: nq.lines.filter(l => l.type === 'dread')[0].life, hh: nq.lines.filter(l => l.type === 'household')[0].lsd.monthly, row: nq.st };
   });
   ok(healed.n > 0 && healed.dread === 'N/A' && healed.hh === 0, '3. an older file: the additional expense line loses its life cover and the household income portion becomes 0: ' + JSON.stringify(healed));
-  ok(healed.st.every(s => /confirmed$/.test(s)) && healed.row === 'confirmed', '3. every line is ticked by the quote and the row is accepted: ' + healed.st.join(' '));
-  await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(250); await quiet();
+  const rowWhy = await p.evaluate(() => { const q = OV.app.state.blocks.fna.quotes[0]; return OV.check.realOnes(OV.check.run(OV.app.state, { ran: true }).problems).filter(x => x.row === q.id).map(x => x.id); });
+  ok(healed.st.every(s => /confirmed$/.test(s)) && (healed.row === 'confirmed' || rowWhy.every(id => id === 'balance')), '3. every line is ticked by the quote; the row is accepted unless the income does not balance (Studio 3.2, item 10): ' + healed.st.join(' ') + ' ' + rowWhy.join(','));
+  await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250); await quiet();
   ok(await p.evaluate(() => document.querySelectorAll('#main .tickok').length) >= 4, '3. the lines show the green tick');
   await p.screenshot({ path: out + '/r3-healed.png', fullPage: false });
 

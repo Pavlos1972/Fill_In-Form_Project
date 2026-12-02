@@ -80,6 +80,6 @@ test('Studio 3.0 (spec 7.3, 7.4): the investment tables (screen, PDF, Presentati
 });
 
 test('the page is 2.7 (the decimal after 2.6), the layout stays 0.1; the quote table is untouched', () => {
-  assert.ok(/^(2\.[789]|3\.[01])$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.7') > parseFloat('2.6'));
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201f|20261201g|20261201i|20261201j|20261201k)').test(html), f));
+  assert.ok(/^(2\.[789]|3\.[012])$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.7') > parseFloat('2.6'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201f|20261201g|20261201i|20261201j|20261201k|20261202a)').test(html), f));
 });

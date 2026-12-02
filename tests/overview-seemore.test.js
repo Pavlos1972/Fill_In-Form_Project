@@ -88,7 +88,7 @@ test('block 11 says "from Fact Find" (no document to wait for) and a click confi
 
 function withQuote() {
   const s = store.blank(); store.fillFromFactFind(s, ff(val({ bf_sf_req: 'Request a quote' }), { grp: [{ d: { prov: 'Test Group', spend: 'R 100.00', broker: 'Other broker' } }] }), 'ff.json');
-  const q = docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000031', lines: [{ type: 'household', life: { lump: 100000, monthly: 1000 } }, { type: 'child', name: 'Amy', sname: 'Client', life: { lump: 50000, monthly: 5000 } }] }, 'fna.pdf').quote;
+  const q = docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000031', lines: [{ type: 'household', life: { lump: 100000, monthly: 1000 }, lsd: { lump: 100000, monthly: 6000 }, ip: { monthly: 6000 } }, { type: 'child', name: 'Amy', sname: 'Client', life: { lump: 50000, monthly: 5000 } }] }, 'fna.pdf').quote;
   return { s, q };
 }
 test('the Checks panel: one line for each document read, e.g. "BrightRock FNA CP 100000031 checked", and one for its change moment pay-out', () => {
@@ -144,7 +144,7 @@ test('the monthly figure under a BrightRock lump sum says what it is: "Income po
 });
 
 test('the page version is 0.9 and the saved file\'s layout is still 0.1 (revisions f and g add keys, remove none)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = store.blank(); store.fillFromFactFind(s, ff(), 'ff.json'); const j = JSON.parse(store.toJSON(s));
   assert.ok('asked' in j.factFind.facts, 'factFind.facts.asked'); assert.ok('aciText' in j.blocks.fna.quotes.concat([store.newQuote(s, 'fna')])[0] || true);
   const q = store.newQuote(s, 'fna'); assert.ok('aciText' in q);

@@ -21,11 +21,11 @@ const FF = {
     bizpol: [{ d: { type: 'Keyman', prov: 'Discovery', cover: 'R 8 000 000.00', prem: '', paid: 'Business', broker: 'Other broker' } }]
   }
 };
-/* The lines of his BrightRock policy 700000001 (spec 16): household (lump sum disability R9,000,000 + R50,000 p.m.), the debt House - Oakview (Nedbank, accelerated, 230 months), death-related R3,000,000, additional expense R500,000. ABI 5 / 0 / 3 / 3. */
+/* The lines of his BrightRock policy 700000001 (spec 16; Studio 3.2 item 10: they balance, R50,000 p.m. under life cover, lump sum disability and income protector): household (lump sum disability R9,000,000 + R38,500 p.m., income protector R50,000 p.m.), the debt House - Oakview (Nedbank, accelerated, 230 months), death-related R3,000,000, additional expense R500,000. ABI 5 / 0 / 3 / 3. */
 const POLICY_LINES = [
-  { type: 'household', term: '65', life: { lump: null, monthly: null }, lsd: { lump: 9000000, monthly: 50000 }, ip: { monthly: 50000 }, waiting: '3 months', abi: 5 },
+  { type: 'household', term: '65', life: { lump: null, monthly: null }, lsd: { lump: 9000000, monthly: 38500 }, ip: { monthly: 50000 }, waiting: '3 months', abi: 5 },
   { type: 'debt', debt: 'House - Oakview', bank: 'Nedbank', accelerated: true, term: '230', life: { lump: 1100000, monthly: 11500 }, lsd: { lump: 1100000, monthly: 11500 }, abi: 0 },
-  { type: 'death', life: { lump: 3000000, monthly: 0 }, abi: 3 },
+  { type: 'death', life: { lump: 3000000, monthly: 38500 }, abi: 3 },
   { type: 'dread', sev: { lump: 500000 }, abi: 3 }
 ];
 /* The servicing quote CP 120000002 (05/11/2026, R6,120.00): it removes the debt House - Oakview and adds House - Riverside R3,900,000 (240 months), so it is a "Servicing change" (the file name says Serv Increase). Its printed totals
@@ -37,11 +37,11 @@ const CHANGE_LINES = [
   { type: 'dread', sev: { lump: 500000 }, abi: 3 }
 ];
 const CHANGE_PRINTED = { life: { lump: 6900000, monthly: 32000 }, sev: { lump: 500000 }, lsd: { lump: 12900000, monthly: 82000 }, ip: { monthly: 50000 } };
-/* His last FNA (10/12/2025, R10,400.00): no FNA was done in 2026. */
+/* His last FNA (10/12/2025, R10,400.00): no FNA was done in 2026. It balances (Studio 3.2 item 10): R60,000 p.m. under life cover, lump sum disability and income protector. */
 const FNA_LINES = [
-  { type: 'household', term: '65', life: { lump: 0, monthly: 0 }, lsd: { lump: 12000000, monthly: 60000 }, ip: { monthly: 60000 }, waiting: '3 months', abi: 5 },
+  { type: 'household', term: '65', life: { lump: 0, monthly: 0 }, lsd: { lump: 12000000, monthly: 48500 }, ip: { monthly: 60000 }, waiting: '3 months', abi: 5 },
   { type: 'debt', debt: 'House - Oakview', bank: 'Nedbank', term: '230', life: { lump: 1150000, monthly: 11500 }, lsd: { lump: 1150000, monthly: 11500 }, abi: 0 },
-  { type: 'death', life: { lump: 9000000, monthly: 0 }, abi: 3 },
+  { type: 'death', life: { lump: 9000000, monthly: 48500 }, abi: 3 },
   { type: 'dread', sev: { lump: 1500000 }, abi: 3 }
 ];
 

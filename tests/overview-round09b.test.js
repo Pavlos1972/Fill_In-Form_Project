@@ -62,16 +62,16 @@ test('the "What was loaded" pop-up is gone for good; the Checks panel carries wh
 });
 
 /* ---------- 3. a policy starts closed ---------- */
-test('a policy that was just read stays closed (See more); every other item that was read still opens', () => {
+test('a policy that was just read stays closed (See more); since Studio 3.2 (item 1, Paul) every item that was read stays closed too', () => {
   const ui = app('js/ov-ui.js');
-  assert.ok(/if \(block !== 'policies'\) openSet\[item\.id\] = true;/.test(ui), 'only the policy is held back');
-  assert.ok(/openSet\[pr\.item\.id\] = true/.test(ui) && /openSet\[r\.quote\.id\] = true/.test(ui) && /openSet\[gl\.item\.id\] = true/.test(ui), 'proposals, quotes and goal reports still open');
+  assert.ok(!/openSet\[item\.id\] = true;/.test(ui), 'a policy read is not opened');
+  assert.ok(!/openSet\[pr\.item\.id\] = true/.test(ui) && !/openSet\[r\.quote\.id\] = true/.test(ui) && !/openSet\[gl\.item\.id\] = true/.test(ui), 'proposals, quotes and goal reports read stay closed');
   assert.ok(!/policyOpen|openSet\[e\.item\.id\] = true/.test(ui));
 });
 
 /* ---------- 4. a line in the quote is confirmed by the quote ---------- */
 const readQuote = (s, lines, o) => docs.applyQuote(s, 'fna', Object.assign({ insurer: 'BrightRock', number: '100000071', date: '20/11/2026', premium: 5000, lines }, o || {}), 'fna.pdf').quote;
-const L = (type, o) => Object.assign({ type, label: type, life: { lump: 100000, monthly: 100 }, abi: 5 }, type === 'household' ? { lsd: { lump: 100000, monthly: 100 } } : {}, o);          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
+const L = (type, o) => Object.assign({ type, label: type, life: { lump: 100000, monthly: 100 }, abi: 5 }, type === 'household' ? { lsd: { lump: 100000, monthly: 100 }, ip: { monthly: 100 } } : {}, o);          // Studio 3.2 (item 10): a household line alone balances (R100 p.m. under all three)          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
 
 test('household needs, death-related needs and additional expense needs read from a quote are confirmed by the quote (green tick, match "quote"); nothing needs the Fact Find', () => {
   const s = withFF({}), q = readQuote(s, [L('household'), L('death'), L('dread', { sev: { lump: 50000 } })]);
@@ -172,12 +172,12 @@ class Dir {
   add(...names) { let d = this; for (const n of names) d = d.kids.get(n) || (d.kids.set(n, new Dir(n)), d.kids.get(n)); return d; }
   file(n) { this.kids.set(n, new FileH(n)); return this; }
 }
-test('the client\'s folder listing includes the Follow-Up Summary Notes of "2. Fact Find" and of its year folders, and nothing else of it (not the Fact Find, not a transcript)', async () => {
+test('the client\'s folder listing includes the Follow-Up Summary Notes of "2. Fact Find" and of its year folders and (Studio 3.2, item 2) the old Fact Find PDFs, nothing else (not the Fact Find file, not a transcript)', async () => {
   const c = new Dir('Client, Test'); const ff = c.add('2. Fact Find');
   ff.file('Fact Find (Audio to Text) - 20.11.26 - (Test Client).pdf').file('Fact Find (Audio to Text) - 20.11.26 - (Test Client).json').file('Teams transcript 20.11.26.pdf').file('Follow-Up Appointment Summary Notes - 28.11.26 - (Test Client).pdf').file('notes.txt');
   ff.add('2026').file('Follow-Up Summary Notes - 05.12.26 - (Test Client).pdf').file('Transcript 05.12.26.pdf');
   const out = await F.clientDocuments({ rootKey: 'A', parts: ['Client, Test'], handle: c });
-  assert.deepStrictEqual(out.map(f => f.rel.join('/') + '/' + f.name).sort(), ['2. Fact Find/2026/Follow-Up Summary Notes - 05.12.26 - (Test Client).pdf', '2. Fact Find/Follow-Up Appointment Summary Notes - 28.11.26 - (Test Client).pdf']);
+  assert.deepStrictEqual(out.map(f => f.rel.join('/') + '/' + f.name).sort(), ['2. Fact Find/2026/Follow-Up Summary Notes - 05.12.26 - (Test Client).pdf', '2. Fact Find/Fact Find (Audio to Text) - 20.11.26 - (Test Client).pdf', '2. Fact Find/Follow-Up Appointment Summary Notes - 28.11.26 - (Test Client).pdf']);
 });
 
 /* ---------- 7. a description under each benefit amount ---------- */
@@ -211,7 +211,7 @@ test('the Presentation\'s tables: a figure never runs into the next column (it i
 
 /* ---------- the contract ---------- */
 test('the contract: revision j, the page version 0.92, the layout still 0.1; new: benefits.sev, match "quote", src.kind "followup"', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision j/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });
 
@@ -219,7 +219,7 @@ test('the contract: revision j, the page version 0.92, the layout still 0.1; new
 test('the "Paul\'s standard settings" panel is gone from the Client details screen; the values are still stored, saved and used by the checks', () => {
   const ui = app('js/ov-ui.js'), client = ui.slice(ui.indexOf('function clientHTML()'), ui.indexOf('/* ---------- the lines of a quote or a policy ---------- */')).replace(/\/\*[\s\S]*?\*\//g, '');   // the comment may name the panel
   assert.ok(!/standard settings/i.test(client) && !/settings\.standards/.test(client) && !/settings\.tolerance/.test(client) && !/Difference allowed in a check/.test(client), 'no panel, no box for the increases or the difference allowed');
-  assert.ok(/lab\('First names'/.test(client) && /Premium budget for the reduced quote/.test(client), 'the client\'s own boxes are still there');
+  assert.ok(/lab\('First names'/.test(client) && /Astute report date/.test(client) && !/Premium budget for the reduced quote/.test(client), 'the client\'s own boxes are still there (Studio 3.2: the budget box is off the page, its key kept)');
   const s = store.blank(); assert.strictEqual(s.settings.standards.aci, 10); assert.strictEqual(s.settings.tolerance, 1); assert.deepStrictEqual(s.settings.standards.abi, { child: 5, household: 5, debt: 0, death: 3, dread: 3 });
   const back = store.fromJSON(store.toJSON(s)); assert.strictEqual(back.settings.standards.aci, 10); assert.strictEqual(back.settings.tolerance, 1);
   const t = withFF({}); docs.applyQuote(t, 'fna', { insurer: 'BrightRock', number: '100000099', premium: 1, aci: 7, lines: [L('household', { abi: 6 })] }, 'x.pdf');

@@ -24,7 +24,7 @@ srv.listen(0, async () => {
     const S = OV.store, D = OV.docs, st = S.blank(); S.fillFromFactFind(st, JSON.stringify(ff), 'ff.json');
     D.applyPolicy(st, st.blocks.policies.items[0], { insurer: 'Other Insurer', policyNo: 'P-100', premium: 1200, aci: 10, aciText: 'CPI + 2%', abi: 5, lines: [{ type: 'other', label: 'Cover', life: { lump: 1000000 }, ip: { monthly: 10000 } }] }, 'sched.pdf');
     const fna = D.applyQuote(st, 'fna', { insurer: 'BrightRock', number: '100000001', date: '19/11/2026', aci: 7.5, aciText: '7.5% + age rater', premium: 2900, lines: [
-      { type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 }, { type: 'child', name: 'Amy', sname: 'See', life: { lump: 500000, monthly: 5000 }, abi: 5 }, { type: 'debt', debt: 'Home loan', bank: 'Test Bank', life: { lump: 1200000, monthly: 12000 }, ip: { monthly: 12000 }, abi: 0 },
+      { type: 'household', life: { lump: 800000, monthly: 5000 }, lsd: { lump: 800000, monthly: 17500 }, ip: { monthly: 17500 }, abi: 5 }, { type: 'child', name: 'Amy', sname: 'See', life: { lump: 500000, monthly: 5000 }, abi: 5 }, { type: 'debt', debt: 'Home loan', bank: 'Test Bank', life: { lump: 1200000, monthly: 12000 }, ip: { monthly: 12000 }, abi: 0 },          // Studio 3.2 (item 10): it balances, R29,500 p.m. under all three
       { type: 'death', life: { lump: 600000, monthly: 7500 }, abi: 3 }, { type: 'dread', sev: { lump: 500000 }, abi: 3 }] }, 'fna.pdf').quote;
     D.applyQuote(st, 'reduced', { insurer: 'BrightRock', number: '100000002', aci: 10, premium: 1400, lines: [{ type: 'household', life: { lump: 300000, monthly: 2000 }, abi: 5 }] }, 'red.pdf');
     const cmp = S.addQuote(st, 'comparative'); cmp.insurer = 'Other Co'; cmp.number = '555';
@@ -42,7 +42,7 @@ srv.listen(0, async () => {
   await pg.fill('#main table.pols tbody.dtl [data-p$=".premium"]', '1500'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => document.activeElement && /\.premium$/.test(document.activeElement.getAttribute('data-p') || '') && /R1,500/.test(document.querySelector('table.pols tr.pol').textContent)), '1. typing in the open detail updates the summary row and keeps the cursor in the box');
   await pg.evaluate(() => document.activeElement.blur()); await pg.waitForTimeout(100);
-  ok(await pg.evaluate(() => document.querySelector('table.pols tbody.dtl [data-p$=".premium"]').value === 'R1,500.00' && document.querySelector('table.pols tbody.dtl [data-p$=".aci"]').value === '10%'), '1. an amount box shows its R and a percentage its % when the box is left (R1,500.00 for a premium since Studio 3.1, 10%)');
+  ok(await pg.evaluate(() => document.querySelector('table.pols tbody.dtl [data-p$=".premium"]').value === 'R1,500.00' && document.querySelector('table.pols tbody.dtl [data-p$=".aciText"]').value === 'CPI + 2%')          /* the schedule's own words */          /* Studio 3.2 (item 3): ONE ACI box on the policy */, '1. an amount box shows its R and a percentage its % when the box is left (R1,500.00 for a premium since Studio 3.1, 10%): ' + await pg.evaluate(() => [...document.querySelectorAll('table.pols tbody.dtl [data-p*="aci"], table.pols tbody.dtl [data-p$=".premium"]')].map(i => i.dataset.p + '=' + i.value).join(' ')));
   await pg.screenshot({ path: out + '/seemore-policies.png' });
   await pg.click('table.pols button.see.open'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => !document.querySelector('table.pols tbody.dtl') && document.querySelector('table.pols button.see').textContent === 'See more'), '1. See less folds it again');

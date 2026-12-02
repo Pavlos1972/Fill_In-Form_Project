@@ -10,7 +10,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.1/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.1');
+  ok(/Version 3\.[12]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.1');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     OV.check.settleAll(s); OV.app.setState(s); OV.app.linkFactFindText(JSON.stringify(D.FF), 'Fact Find (Audio to Text) - 20.11.26 - (Daniel Marsh).json'); OV.app.go('policies'); OV.app.openAll();
@@ -19,7 +19,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.waitForTimeout(300);
 
   /* fault 2: one count */
-  const n = await p.evaluate(() => ({ prog: +document.querySelector('#sVerify').textContent.trim(), checks: parseInt(document.querySelector('#checks summary').textContent, 10), menu: [...document.querySelectorAll('#nav [data-ecnt]')].reduce((a, e) => a + (e.hidden ? 0 : (+e.textContent || 0)), 0) }));
+  const n = await p.evaluate(() => ({ prog: +document.querySelector('#sVerify').textContent.trim(), checks: parseInt(document.querySelector('#checks summary').textContent, 10), menu: [...document.querySelectorAll('#nav [data-ecnt]')].reduce((a, e) => a + (e.hidden ? 0 : (parseInt(e.textContent, 10) || 0)), 0) }));
   ok(n.prog > 0 && n.prog === n.checks && n.checks === n.menu, '2. Progress, Checks and the menu count the same (' + JSON.stringify(n) + ')');
   ok(await p.evaluate(() => [...document.querySelectorAll('#main .badge.verify')].every(e => /^To check: .+ - .+/.test(e.textContent.trim()))), '2. every amber chip reads "To check: <what> - <where>"');
   ok(await p.evaluate(() => document.querySelectorAll('#main [data-tickfor] , #main .tick').length > 0), '2. a schedule line that agrees is a green tick');
@@ -66,7 +66,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(250);
   const pl = await p.evaluate(() => document.querySelector('#pres').innerText);
   ok(!/\bDOC\b/.test(pl) && /BrightRock 700000001/.test(pl), '12. the policy row says Start, never DOC, with the trade name and number');
-  ok(/\d+% \/ \d+%/.test(pl), '8. the Presentation\'s policy row shows the same ABI list');
+  ok(/\d+% \/ \d+%/.test(pl.replace(/\u200b/g, '')), '8. the Presentation\'s policy row shows the same ABI list');          // Studio 3.2: the list may wrap at its slashes (zero-width spaces)
   await p.screenshot({ path: out + '/s31-pres-policies.png' });
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
   ok(!/Other broker/.test(await p.evaluate(() => document.querySelector('#pres').innerText)), '11. Another broker, never Other broker');

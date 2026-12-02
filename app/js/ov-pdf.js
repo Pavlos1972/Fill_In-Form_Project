@@ -18,7 +18,7 @@
       .replace(/[​‌‍﻿]/g, '').replace(/…/g, '...').replace(/[•‣◦⁃▪●]/g, '-').replace(/→/g, '->').replace(/←/g, '<-')
       .replace(/[^\x09\x0a\x0d\x20-\x7e\xa1-\xff]/g, '?');
   }
-  var A = function (v) { return calc.isNum(v) ? calc.fmtR(v) : (v === 'N/A' ? v : v === 'Not found' || v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : '-'); };          // Studio 3.0 (spec 4.1): "Not on document", never "Not found"
+  var A = function (v) { return calc.isNum(v) ? calc.fmtR(v) : (v === 'N/A' || v === calc.NO_INFO ? v : v === 'Not found' || v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : '-'); };          // Studio 3.2 (item 10): "No information available" as it is          // Studio 3.0 (spec 4.1): "Not on document", never "Not found"
   var PM = function (v) { return calc.isNum(v) ? calc.fmtR(v) + ' p.m.' : A(v); };
   var AP = function (v) { return calc.isNum(v) ? calc.fmtPrem(v) : A(v); }, PMP = function (v) { return calc.isNum(v) ? calc.fmtPrem(v) + ' p.m.' : A(v); };          // Studio 3.1: premiums and monthly contributions with two decimals
   var PC = function (v) { return calc.isNum(v) ? calc.fmtPct(v) : (v === 'N/A' ? v : v === 'Not found' || v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : '-'); };
@@ -108,7 +108,7 @@
     var tall = any ? (hasIP ? 22 : 17) : 9; if (l.type !== 'other') tall = Math.max(tall, 17);
     var pill = function (p, lump, monthly) {
       if (isNA(p, lump, monthly)) return right('N/A', { textColor: MUTED });
-      var o = { p: p, lump: lump ? calc.cellVal(l, p, 'lump') : undefined, monthly: monthly ? calc.cellVal(l, p, 'monthly') : undefined, label: tp.monthly, protector: p === 'ip' && hasIP };
+      var o = { p: p, lump: lump ? calc.cellVal(l, p, 'lump') : undefined, monthly: monthly ? calc.cellVal(l, p, 'monthly', owner) : undefined, label: tp.monthly, protector: p === 'ip' && hasIP };
       return { content: '', ov: o, styles: { minCellHeight: tall } };
     };
     var w = calc.waitVal(l), ab = calc.abiVal(l, owner || aci);
@@ -134,22 +134,26 @@
     if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, MUTED, false); one('To be ceded to the bank', FS.small, RED, true); } return; }
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
+    if (o.monthly === calc.NO_INFO) { one('No information', FS.small, RED, true); one('available', FS.small, RED, true); one(o.label, FS.small, MUTED, false); return; }          // Studio 3.2 (item 10)
     if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, MUTED, false); }
   }
   var LINES_W = [54, 30, 32, 26, 31, 33, 20, 29, 18];
   function ageHead(age) { return age ? '\nAge ' + age : ''; }
   function linesHead(age) { return [['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disability' + ageHead(age), 'Income protector / sickness benefit' + ageHead(age), 'Waiting period', 'ACI', 'ABI']]; }
-  function totalRows(tt, premium, rates, q) {
-    var tot = function (label, cells, fill, bold) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (c) { return { content: t(c), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
-    var rows = [tot('Total lump sum', [A(tt.life.lump), A(tt.sev.lump), A(tt.lsd.lump), ''], ORANGE), tot('Total income protected', [PM(tt.life.monthly), 'N/A', PM(tt.lsd.monthly), PM(tt.ip.monthly)], ORANGE)];
+  function totalRows(tt, premium, rates, q, policy, bal) {
+    var tot = function (label, cells, fill, reds) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (c, i) { return { content: t(c), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
+    var red = bal && !bal.ok ? [bal.red.life, false, bal.red.lsd, bal.red.ip] : null;          // Studio 3.2 (item 10): the income balance rule
+    var rows = [tot('Total lump sum', [A(tt.life.lump), A(tt.sev.lump), A(tt.lsd.lump), ''], ORANGE), tot('Total income protected', [PM(tt.life.monthly), 'N/A', PM(tt.lsd.monthly), PM(tt.ip.monthly)], ORANGE, red)];
+    if (red) rows.push([{ content: t(bal.sentence), colSpan: 9, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
     var rf = q && q.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (p) { return calc.refsTotal(q, p).map(function (r) { return r.text; }).join('\n'); }) : [];
     if (rf.some(Boolean)) rows.splice(2, 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (c) { return { content: t(c), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
+    if (policy) { rows.push([{ content: t('Monthly premium'), colSpan: 7, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(premium)), colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]); return rows; }          /* Studio 3.2 (item 3): a policy's premium at the right end */
     rows.push([{ content: t('Monthly premium' + (rates ? '   ' + rates : '')), colSpan: 3, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(premium)), colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }, { content: '', colSpan: 4, styles: { fillColor: BLUE } }]);
     return rows;
   }
   function linesTable(doc, y, c, isPolicy, age) {
     var lines = calc.activeLines(c), body = lines.map(function (l) { return lineCells(l, c, c); });          // spec 4.3: a policy's lines show its ACI too
-    if (!isPolicy || lines.length) body = body.concat(totalRows(calc.shownTotals(c), c.premium, isPolicy ? null : c.rates, c));          // spec 4.4 (Studio 3.1: a policy too): the printed totals where the document printed them
+    if (!isPolicy || lines.length) body = body.concat(totalRows(calc.shownTotals(c), c.premium, isPolicy ? null : c.rates, c, isPolicy, calc.incomeBalance(c)));          // spec 4.4 (Studio 3.1: a policy too): the printed totals where the document printed them
     if (!body.length) return y;
     return table(doc, y, { head: linesHead(age), body: body, colw: LINES_W, align: ['left', 'left'], draw: drawOv });
   }
@@ -321,6 +325,7 @@
   function groupPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), gs = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; });
     if (!gs.length) return empty(doc, y, 'No group benefits in place.');
+    if (calc.groupYearNote(state)) y = note(doc, y, calc.groupYearNote(state), INK);          /* Studio 3.2 (item 4): which year these benefits are */
     var ROWS = [['life', 'Group life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income disability (p.m.)'], ['funeral', 'Funeral cover']];
     var cellOf = function (g, k) {
       var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;

@@ -126,7 +126,7 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => /Severe illness description/.test(document.querySelector('#main tbody.dtl').textContent)), '7. See more opens the policy: it has a box for each of the four descriptions');
 
   /* ---- 4. a line in the quote is confirmed by the quote ---- */
-  await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(150);
+  await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(150);          // Studio 3.2 (item 1): cards start closed
   const q = (await st()).blocks.fna.quotes[0], by = t => q.lines.filter(l => l.type === t)[0];
   ok(['household', 'death', 'dread'].every(t => by(t).st === 'confirmed' && by(t).match === 'quote' && by(t).by === 'page'), '5. household, death-related and additional expense lines are confirmed by the quote');
   ok(by('child').st === 'verify', '5. a child that is not in the Fact Find stays to check');
@@ -163,8 +163,8 @@ srv.listen(0, async () => {
 
   /* ---- 6b. the standard settings panel is gone from Client details (11:41) ---- */
   await p.evaluate(() => OV.app.go('_client')); await p.waitForTimeout(200);
-  const cd = await p.evaluate(() => ({ txt: document.querySelector('#main').textContent, boxes: document.querySelectorAll('#main [data-p^="settings."]').length, titles: [...document.querySelectorAll('#main .block-title')].map(e => e.textContent) }));
-  ok(!/standard settings/i.test(cd.txt) && cd.boxes === 0 && !/Difference allowed in a check/.test(cd.txt) && cd.titles.length === 1 && /The client/.test(cd.titles[0]), '10. Client details has no "Paul\'s standard settings" panel and no box for the increases or the difference allowed: ' + cd.titles.join(' | '));
+  const cd = await p.evaluate(() => ({ txt: document.querySelector('#main').textContent, boxes: document.querySelectorAll('#main [data-p^="settings."]').length, titles: [...document.querySelectorAll('#main .block-title, #main .ccard .ch b')].map(e => e.textContent) }));
+  ok(!/standard settings/i.test(cd.txt) && cd.boxes === 0 && !/Difference allowed in a check/.test(cd.txt) && cd.titles.some(t => /The client/.test(t))          /* Studio 3.2 (item 7): two cards, The client and This overview */, '10. Client details has no "Paul\'s standard settings" panel and no box for the increases or the difference allowed: ' + cd.titles.join(' | '));
   ok(await p.evaluate(() => OV.app.state.settings.standards.aci === 10 && OV.app.state.settings.tolerance === 1 && OV.app.state.settings.standards.abi.household === 5), '10. the values are still stored in the overview\'s data');
   await quiet(); await p.screenshot({ path: out + '/r2-client-details.png', fullPage: false });
 

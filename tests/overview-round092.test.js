@@ -20,7 +20,8 @@ const FFJ = (f) => ({ app: 'wr-fact-find', schema: '5.4', f: Object.assign({ fna
   l: { kids: ['Ann', 'Ben'].map(n => ({ d: { name: n, sname: 'Test', cost: 'R 3 000.00' } })), debts: DEBTS.map(d => ({ d: { type: d[0], prov: d[1], desc: d[0], inst: d[2], bal: d[3], term: '60' } })), risk: [{ d: { prov: 'BrightRock', spend: 'R 2 000.00', broker: 'Paul K' } }] } });
 const withFF = f => { const s = store.blank(); store.fillFromFactFind(s, JSON.stringify(FFJ(f)), 'ff.json'); return s; };
 const readFna = (s, lines, o) => docs.applyQuote(s, 'fna', Object.assign({ insurer: 'BrightRock', number: '100000081', date: '19/11/2026', premium: 5000, lines }, o || {}), 'fna.pdf').quote;
-const FULL = [{ type: 'household', life: { lump: 800000, monthly: 5000 }, lsd: { lump: 900000, monthly: 5000 }, abi: 5 },          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
+const FULL = [{ type: 'household', life: { lump: 800000, monthly: 5000 }, lsd: { lump: 900000, monthly: 13500 }, ip: { monthly: 37400 }, abi: 5 },          // Studio 3.2 (item 10): it balances, R37,400 p.m. under life cover, lump sum disability and income protector
+          // Studio 3.0 (spec 4.1): a household need's figures are lump sum disability and its income portion
   { type: 'child', name: 'Ann', sname: 'Test', life: { lump: 100000, monthly: 3000 }, abi: 5 }, { type: 'child', name: 'Ben', sname: 'Test', life: { lump: 100000, monthly: 3000 }, abi: 5 },
   { type: 'debt', debt: 'Home loan', life: { lump: 1000000, monthly: 14000 }, abi: 0 }, { type: 'debt', debt: 'Vehicle finance', life: { lump: 300000, monthly: 5000 }, abi: 0 }, { type: 'debt', debt: 'Vehicle finance', life: { lump: 200000, monthly: 4000 }, abi: 0 }, { type: 'debt', debt: 'Credit card', life: { lump: 20000, monthly: 900 }, abi: 0 },
   { type: 'death', life: { lump: 500000, monthly: 2500 }, abi: 3 }, { type: 'dread', sev: { lump: 500000 }, abi: 3 }];
@@ -84,7 +85,7 @@ test('a real difference still holds it amber: a child that differs, a debt only 
 test('a quote read by 0.9 (lines to check, a dread line with life cover, a household line with an empty income portion) is brought up to date when the file opens or a draft is restored', () => {
   const s = withFF(), q = readFna(s, FULL); q.cmp = { number: '100000081', rows: [], st: 'verify' };
   q.lines.forEach(l => { l.st = 'verify'; delete l.match; }); q.st = 'verify';
-  const dread = q.lines.filter(l => l.type === 'dread')[0]; dread.life = { lump: null, monthly: null }; const hh = q.lines.filter(l => l.type === 'household')[0]; hh.life = { lump: 0, monthly: null };
+  const dread = q.lines.filter(l => l.type === 'dread')[0]; dread.life = { lump: null, monthly: null }; const hh = q.lines.filter(l => l.type === 'household')[0]; hh.life = { lump: 0, monthly: null }; hh.lsd.monthly = 8500; hh.ip.monthly = 32400;          /* Studio 3.2 (item 10): still balanced once the household's life income portion is 0 */
   const text = store.toJSON(s), opened = store.fromJSON(text); const n = check.settleAll(opened), oq = opened.blocks.fna.quotes[0];
   assert.ok(n > 0); assert.strictEqual(oq.lines.filter(l => l.type === 'dread')[0].life, 'N/A'); assert.strictEqual(oq.lines.filter(l => l.type === 'household')[0].life.monthly, 0);
   assert.ok(oq.lines.every(l => l.st === 'confirmed'), 'every line is ticked: ' + oq.lines.map(l => l.type[0] + l.st[0]).join(' ')); assert.strictEqual(oq.st, 'confirmed');
@@ -151,6 +152,6 @@ test('the Presentation\'s current policies table is roomy: its own class, taller
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

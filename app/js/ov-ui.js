@@ -100,7 +100,7 @@
     var r = new FileReader();
     r.onload = function () {
       try {
-        state = store.fromJSON(r.result); var healed = check.settleAll(state); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = CLIENT; progClear(); rememberHandle(handle || null); saveDraft(); redraw();
+        closeAll(); state = store.fromJSON(r.result); var healed = check.settleAll(state); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = CLIENT; progClear(); rememberHandle(handle || null); saveDraft(); redraw();
         var tidy = [state.dups ? state.dups + (state.dups === 1 ? ' extra copy of a quote was' : ' extra copies of a quote were') + ' removed (each quote is kept once)' : '', state.flattened ? state.flattened + (state.flattened === 1 ? ' policy of another insurer was' : ' policies of other insurers were') + ' put into one row with its benefits' : '', healed ? 'older quote lines were brought up to date (checked by the quote, no empty income portions, no life cover on the additional expense line)' : ''].filter(Boolean).join('; ');
         if (tidy) { dirty = true; onDisk = false; saveDraft(); refreshChrome(); }
         toast(state.newer ? 'Opened ' + file.name + ' read-only: it was made by a newer version.' : 'Opened ' + file.name + (tidy ? '. ' + tidy.charAt(0).toUpperCase() + tidy.slice(1) + '; save to keep it.' : ''), state.newer ? 7000 : tidy ? 9000 : 3500);
@@ -204,7 +204,7 @@
   }
   function newOverview() {
     if (dirty && !window.confirm('Start a new overview? Changes you have not saved will be lost.')) return;
-    state = store.blank(); fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = false; onDisk = true; lastSaved = null; cur = CLIENT; progClear(); saveDraft(); redraw();
+    closeAll(); state = store.blank(); fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = false; onDisk = true; lastSaved = null; cur = CLIENT; progClear(); saveDraft(); redraw();
   }
 
   /* The next review: this overview's client, policies, group benefits, investments and other cover carry over (each to be checked); the quotes start empty. Last year's file is not touched, so it must be saved first. */
@@ -213,7 +213,7 @@
     if (dirty) { toast('Save this overview first, so that last year\'s file is kept as it is.', 6000); return; }
     if (!window.confirm('Start the next review from this overview?\n\nThis overview stays as it is. The new one carries over the client, the policies, group benefits, investments and other cover (each marked to be checked against the latest schedule or statement); the quotes (the new FNA replaces last year\'s), the proposals and the documents start empty. Its date is today.')) return;
     var r = store.startReview(state, schema.todayDMY()), c = r.carried;
-    state = r.state; fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = true; onDisk = false; lastSaved = null; cur = CLIENT; saveDraft(); redraw();
+    closeAll(); state = r.state; fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = true; onDisk = false; lastSaved = null; cur = CLIENT; saveDraft(); redraw();
     toast('A new review is started: ' + (c.policies + c.group + c.investments + c.other + c.goals) + ' items carried over from the overview of ' + (state.header.previous.date || 'last year') + ', waiting for the latest documents. Save it to make its own file.', 8000);
   }
 
@@ -238,6 +238,8 @@
   function fresh(path) { return !!recent[path] && Date.now() - recent[path] < NOTICE_MS; }
   function sweepNotices() { document.querySelectorAll('[data-notice]').forEach(function (el) { if (!fresh(el.getAttribute('data-notice'))) el.remove(); }); }
   function markRemoved(path) { recent[path] = Date.now(); setTimeout(sweepNotices, NOTICE_MS + 150); }
+  /* Studio 3.2 (item 1): every See more card and fold starts CLOSED: on load, on a restored or opened file and when the page changes; the adviser opens what he wants */
+  function closeAll() { openSet = {}; keepOpen = {}; }
   function isOpen(key) { return openSet[key] === undefined ? openDefault : !!openSet[key]; }
   /* A fold inside a card (Correct by hand, Add the underwriter's e-mail) keeps the way the adviser left it across a redraw (typing in it redraws the page); `dflt` is what it does until he has touched it. */
   var keepOpen = {}, allOpen = false, uwText = {}, uwMsg = {}, uwPending = null;
@@ -249,13 +251,21 @@
     return pts.length > 1 || pts[0] !== full ? '<ul class="aciu" title="' + esc(full) + '">' + pts.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : esc(full);
   }
   function aciShow(x) { var h = aciHTML(x); return h ? '<span class="aci">' + h + '</span>' : '<span class="none">&ndash;</span>'; }
-  function viaNote(l, pid) { var t = l.via && l.via[pid + '.monthly']; return t ? '<small class="via">' + esc(t) + '</small>' : ''; }                    // where a figure the quote did not print came from
+  function viaNote(l, pid, p) {
+    var key = pid + '.monthly', t = l.via && l.via[key], list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var kind = function (f) { return /fact ?find/i.test(f) ? 'old Fact Find' : 'old overview'; };
+    var use = p && vals.length > 1 ? list.map(function (c, i) { return '<button type="button" class="lnk pickb" data-oldpick="' + esc(p + '|' + key + '|' + i) + '" title="' + esc(c.file) + '">Use ' + esc(R(c.value)) + ' (' + kind(c.file) + (c.date ? ' ' + esc(c.date) : '') + ')</button>'; }).join(' ') : '';          /* Studio 3.2 (item 2): two old documents that differ, a button for each */
+    var m = typeof t === 'string' ? /^from the (old (?:overview|Fact Find)) (.*?)(?: dated (\S+))?$/.exec(t) : null;
+    return t ? '<small class="via' + (m ? ' amber' : '') + '"' + (m ? ' title="' + esc(m[2]) + '"' : '') + '>' + esc(m ? 'from the ' + m[1] + (m[3] ? ', ' + m[3] : '') : t) + '</small>' + (use ? '<small class="pick amber">' + use + '</small>' : '') : '';
+  }                    // where a figure the quote did not print came from
   function taLines(path, rows) { var v = store.pathGet(state, path); return '<textarea data-p="' + path + '" data-k="lines" rows="' + (rows || 3) + '" placeholder="One short point on each line (up to three)"' + (state.newer ? ' disabled' : '') + '>' + esc(Array.isArray(v) ? v.join('\n') : (v || '')) + '</textarea>'; }
   function inp(path, kind, cls, ph) {
     var v = store.pathGet(state, path), ro = state.newer ? ' disabled' : '';
     return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'money' || kind === 'pct' || kind === 'num' ? ' amt' : '') + (v === 'N/A' ? ' isna' : v === 'Not found' ? ' isna notdoc' : '') + '" value="' + esc(dispIn(v, kind, path)) + '"' +
       (ph ? ' placeholder="' + esc(ph) + '"' : (kind === 'date' ? ' placeholder="dd/mm/yyyy"' : '')) + ' autocomplete="off"' + ro + '>';
   }
+  /* Studio 3.2 (item 3): a policy's ONE ACI box, a fixed increase ("10% fixed") or an age-rated one ("7.5% + age rated"), as the schedule words it; the stored aci, aciText and aciPoints keys stay in the file */
+  function aciBox(p, it) { return '<input type="text" data-p="' + p + '.aciText" data-k="text" class="aci1" value="' + esc(calc.fmtAci(it)) + '" placeholder="e.g. 10% fixed or 7.5% + age rated" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>'; }
   function inpShow(path, kind, cls, shown, title) {
     var ro = state.newer ? ' disabled' : '', nd = shown === calc.NOT_ON_DOC;
     return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'pct' || kind === 'money' ? ' amt' : '') + (nd ? ' isna notdoc' : '') + '" value="' + esc(dispIn(shown, kind, path)) + '"' + (title ? ' title="' + esc(title) + '"' : '') + ' autocomplete="off"' + ro + '>';
@@ -297,12 +307,11 @@
   function clientHTML() {
     /* Paul's standard settings (the ACI and the ABI of each need, the difference allowed in a check) are NOT shown any more (Paul, 23 November: they serve no purpose on the screen). They stay in the state and in the saved file
        (state.settings), and the checks still use them: a line that differs is flagged amber. */
-    return '<section class="sec"><div class="block-title">The client</div><div class="grid">' +
-      lab('First names', inp('header.fname', 'text')) + lab('Surname', inp('header.sname', 'text')) + lab('Date of birth', inp('header.dob', 'date')) + lab('Broker', inp('header.broker', 'text')) +
-      lab('Overview date', inp('header.overviewDate', 'date')) + lab('Date of the meeting', inp('header.meetingDate', 'date')) + lab('Astute report date', inp('header.astuteDate', 'date')) +
-      lab('Net income (R p.m.)', inp('header.netIncome', 'money')) + lab('Gross income (R p.m.)', inp('header.grossIncome', 'money')) +
-      lab('Disability and income protector to age', sel('header.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('Severe illness requested (R)', inp('header.sevRequest', 'money')) +
-      lab('Premium budget for the reduced quote (R p.m.)', inp('header.premiumBudget', 'money')) + '</div>' +
+    /* Studio 3.2 (item 7): only who the client is and the three dates, as cards like the Presentation's; the income, disability age, severe illness requested and premium budget keys stay in the file (the Fact Find fills them) */
+    var card = function (icon, title, body) { return '<article class="ccard"><div class="ch"><span class="cico">' + icon + '</span><b>' + esc(title) + '</b></div><div class="cgrid">' + body + '</div></article>'; };
+    return '<section class="sec ccards">' +
+      card('&#128100;', 'The client', lab('First names', inp('header.fname', 'text')) + lab('Surname', inp('header.sname', 'text')) + lab('Date of birth', inp('header.dob', 'date')) + lab('Broker', inp('header.broker', 'text'))) +
+      card('&#128197;', 'This overview', lab('Overview date', inp('header.overviewDate', 'date')) + lab('Date of the meeting', inp('header.meetingDate', 'date')) + lab('Astute report date', inp('header.astuteDate', 'date'))) +
       '<p class="sub">These start from the Fact Find. A figure a document gives wins over the Fact Find.</p></section>';
   }
 
@@ -325,7 +334,7 @@
       if (l[pid] === 'N/A' || (pid === 'ip' && calc.cellVal(l, 'ip', 'monthly') === 'N/A') || (calc.notPart(l.type, pid) && (!hasLump || calc.cellVal(l, pid, 'lump') === 'N/A') && (!hasMonthly || calc.cellVal(l, pid, 'monthly') === 'N/A'))) return '<td class="c"><span class="na">N/A</span></td>';          // spec 4.1: not part of the need
       var s = '';
       if (hasLump) s += inp(p + '.' + pid + '.lump', 'money');
-      if (hasMonthly) s += inp(p + '.' + pid + '.monthly', 'money') + (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(tt) + '</small>') + viaNote(l, pid);
+      if (hasMonthly) s += (calc.noInfo(c, l, pid, 'monthly') ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +          /* Studio 3.2 (item 10) */ (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm">' + esc(tt) + '</small>') + viaNote(l, pid, p);
       if (pid === 'ip' && l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0) s += '<small class="ip">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';
       return '<td class="c">' + s + '</td>';
     }
@@ -346,16 +355,19 @@
   }
 
   /* ---------- the figures the page works out ---------- */
-  function totRows(t, premium, rates, q) {
+  function totRows(t, premium, rates, q, policy, bal) {
+    var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; };          /* Studio 3.2 (item 10): a figure that does not balance is red, with one short sentence under the row */
     var refs = q && q.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(q, pid).map(refSmall).join(''); }) : [];
     return (refs.some(Boolean) ? '<tr class="tot refs"><td colspan="2">Loadings and exclusions</td><td class="c">' + refs[0] + '</td><td class="c">' + refs[1] + '</td><td class="c">' + refs[2] + '</td><td class="c">' + refs[3] + '</td><td colspan="3"></td></tr>' : '') + '<tr class="tot lump"><td colspan="2">Total lump sum</td><td class="c">' + amt(t.life.lump) + '</td><td class="c">' + amt(t.sev.lump) + '</td><td class="c">' + amt(t.lsd.lump) + '</td><td class="c"></td><td colspan="3"></td></tr>' +
-      '<tr class="tot inc"><td colspan="2">Total income protected</td><td class="c">' + pm(t.life.monthly) + '</td><td class="c"><span class="na">N/A</span></td><td class="c">' + pm(t.lsd.monthly) + '</td><td class="c">' + pm(t.ip.monthly) + '</td><td colspan="3"></td></tr>' +
-      '<tr class="tot prem"><td colspan="2">Monthly premium' + (rates ? ' <small>' + esc(rates) + '</small>' : '') + '</td><td colspan="2" class="c">' + (calc.isNum(premium) ? '<span class="a">' + RP(premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td><td colspan="5"></td></tr>';
+      '<tr class="tot inc"><td colspan="2">Total income protected</td><td class="' + bc('life') + '">' + pm(t.life.monthly) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(t.lsd.monthly) + '</td><td class="' + bc('ip') + '">' + pm(t.ip.monthly) + '</td><td colspan="3"></td></tr>' +
+      (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
+      (policy ? '<tr class="tot prem"><td colspan="7">Monthly premium</td><td colspan="2" class="c">' + (calc.isNum(premium) ? '<span class="a">' + RP(premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>'          /* Studio 3.2 (item 3): a policy's premium sits at the right end, as Premium does in the policies table */
+        : '<tr class="tot prem"><td colspan="2">Monthly premium' + (rates ? ' <small>' + esc(rates) + '</small>' : '') + '</td><td colspan="2" class="c">' + (calc.isNum(premium) ? '<span class="a">' + RP(premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td><td colspan="5"></td></tr>');
   }
   function compHTML(name, id) {
     var q;
-    if (name === 'qtot') { q = store.findQuote(state, id); return q ? totRows(calc.shownTotals(q), q.premium, q.rates, q) : ''; }          // spec 4.4: the document's printed totals where it printed them
-    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? totRows(calc.shownTotals(po), po.premium, null, null) : ''; }          // Studio 3.1: the schedule's printed totals where it printed them, else the sum of the lines
+    if (name === 'qtot') { q = store.findQuote(state, id); return q ? totRows(calc.shownTotals(q), q.premium, q.rates, q, false, calc.incomeBalance(q)) : ''; }          // spec 4.4: the document's printed totals where it printed them
+    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? totRows(calc.shownTotals(po), po.premium, null, null, true, calc.incomeBalance(po)) : ''; }          // Studio 3.1: the schedule's printed totals where it printed them, else the sum of the lines
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
     if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
@@ -622,7 +634,7 @@
   }
   function groupBlock() {
     var items = state.blocks.group.items;
-    return pnote('The five group benefits, each from its newest statement (Astute where it is newer). Investments and retirement funds have their own pages.') + '<div data-comp="grouptab|">' + groupTable() + '</div>' + groupFlag() + zeroNotes() +
+    return pnote('The five group benefits, each from its newest statement (Astute where it is newer). Investments and retirement funds have their own pages.') + (calc.groupYearNote(state) ? '<p class="yearnote">' + esc(calc.groupYearNote(state)) + '</p>' : '') + '<div data-comp="grouptab|">' + groupTable() + '</div>' + groupFlag() + zeroNotes() +
       items.map(function (it, i) { if (it.removed || it.kind !== 'risk') return ''; var o = isOpen(it.id); return '<div class="seemorerow"><b>' + esc(calc.tradeName(it.provider) || 'Group scheme') + '</b> ' + seeBtn(it.id) + '</div>' + (o ? groupCard(it, i) : ''); }).join('');
   }
 
@@ -830,7 +842,7 @@
     return '<article class="qcard" data-row="' + p + '"><header><span class="' + (it.wr ? 'tick' : 'cross') + '">' + (it.wr ? '&#10003;' : '&#10007;') + '</span><h3>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</h3>' + stb(p) + vb(p) +
       '<span class="grow"></span><span class="src">' + (it.notInFF ? '<b class="rednote">Not in the Fact Find - add it there too</b> \u00b7 ' : '') + (it.wr ? 'We are the broker' : 'Another broker: ' + esc(it.broker || '')) + (it.src && it.src.kind === 'astute' ? ' · figures from the Astute report' + (it.src.date ? ' ' + esc(it.src.date) : '') : '') + '</span><button type="button" class="x" data-upi="' + p + '|policies">Upload policy schedule&hellip;</button></header><div class="grid qh">' +
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
-      lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the schedule words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('ACI in short points', taLines(p + '.aciPoints')) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
+      lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
       lab('Life cover description', inp(p + '.benefits.life', 'text', '', 'e.g. Whole of life')) + lab('Severe illness description', inp(p + '.benefits.sev', 'text', '', 'e.g. Living Lifestyle Plus, standalone')) + lab('Lump sum disability description', inp(p + '.benefits.lsd', 'text', '', 'e.g. Absolute Protector Plus, OOD, to age 65')) + lab('Income protector description', inp(p + '.benefits.ip', 'text', '', 'e.g. after 24 months, to age 65')) +
       lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + linesTable(p, it, true) + (it.cmp || (it.wr && /bright/i.test(it.insurer || '')) ? '<div class="under">' + cmpHTML(it, p) + '</div>' : '') + '</article>';
   }
@@ -866,7 +878,7 @@
       '<div class="ovw"><table class="ovt bizf"><tbody>' + facts.map(function (f) { return '<tr><th>' + esc(f[0]) + '</th><td>' + v(f[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (b.partners.length) h += '<h3 class="secth">Partners and shareholders</h3><div class="ovw"><table class="ovt bizp"><thead><tr><th>Name</th><th>Shareholding</th></tr></thead><tbody>' + b.partners.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="c">' + v(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     h += '<h3 class="secth">Existing business policies</h3>' + (b.policies.length ? '<div class="ovw"><table class="ovt bizpol"><thead><tr><th>Type</th><th>Insurer</th><th>Cover</th><th>Premium</th><th>Paid by</th><th>Broker on record</th></tr></thead><tbody>' + b.policies.map(function (p) {
-      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + v(p.broker) + '</td></tr>';
+      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + v(/^other broker$/i.test(String(p.broker || '').trim()) ? 'Another broker' : p.broker) + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
     }).join('') + '</tbody></table></div>' : '<p class="empty-list">' + (b.assurance === 'Yes' ? 'The Fact Find says business assurance is in place but lists no policy.' : 'None.') + '</p>');
     if (b.schedules.length) h += '<p class="amber zeronote">Still needed: the schedule of ' + esc(b.schedules.join('; ')) + '.</p>';
     h += '<h3 class="secth">This review\'s business quotes</h3>' + (b.quotes.length ? '<div class="ovw"><table class="ovt bizq"><thead><tr><th>Quote</th><th>Details</th><th>Amount</th><th>Still needed</th></tr></thead><tbody>' + b.quotes.map(function (q) {
@@ -975,7 +987,7 @@
   function entryHTML(p) {
     var d = pageDot(p.id), prim = p.blocks.filter(function (b) { return schema.pageOfBlock(b) === p.id; });
     if (p.id === NEEDS) prim = ['shortfall'];
-    return '<button type="button" class="entry" data-block="' + p.id + '"' + (p.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(pageTitleText(p.id)) + '"><span><i class="dot ' + d.dot + '" data-edot="' + p.id + '"></i><span class="lbl">' + esc(p.title) + '</span><small class="cnt" data-ecnt="' + p.id + '"' + (d.n ? '' : ' hidden') + '>' + d.n + '</small></span><small class="d esub" data-esub="' + p.id + '">' + esc(pageSub(p.id)) + '</small>' +
+    return '<button type="button" class="entry" data-block="' + p.id + '"' + (p.id === cur ? ' aria-current="true"' : '') + ' title="' + esc(pageTitleText(p.id)) + '"><span><i class="dot ' + d.dot + '" data-edot="' + p.id + '"></i><span class="lbl">' + esc(p.title) + '</span><small class="cnt" data-ecnt="' + p.id + '" data-n="' + d.n + '"' + (d.n ? '' : ' hidden') + '>' + d.n + ' to check</small></span><small class="d esub" data-esub="' + p.id + '">' + esc(pageSub(p.id)) + '</small>' +
       prim.map(function (b) { return progHTML(b) + '<i class="dot hid" data-dot="' + b + '" hidden></i>'; }).join('') + '</button>';
   }
   function drawNav() {
@@ -991,7 +1003,7 @@
   function paintEntries() {
     menuPages().forEach(function (p) {
       var d = pageDot(p.id), dot = document.querySelector('[data-edot="' + p.id + '"]'), c = document.querySelector('[data-ecnt="' + p.id + '"]'), sub = document.querySelector('[data-esub="' + p.id + '"]'), btn = dot && dot.closest('button');
-      if (dot) dot.className = 'dot ' + d.dot; if (c) { c.hidden = !d.n; c.textContent = d.n; } if (sub) sub.textContent = pageSub(p.id); if (btn) btn.title = pageTitleText(p.id);
+      if (dot) dot.className = 'dot ' + d.dot; if (c) { c.hidden = !d.n; c.textContent = d.n + ' to check'; c.setAttribute('data-n', d.n); } if (sub) sub.textContent = pageSub(p.id); if (btn) btn.title = pageTitleText(p.id);
     });
   }
   /* Back and Next follow the menu order and pass a dashed (not needed) entry by. */
@@ -1306,7 +1318,7 @@
     if (block === 'counterletter') {
       var nums = D.counterRole(name).numbers, ld = Object.assign({}, data || {}); if (!ld.revisedNumber && nums.length) ld.revisedNumber = nums[nums.length - 1];
       var cr = D.applyCounterLetter(state, o.root, ld, name, { signed: o.signedFor ? o.signedFor(name) : null });
-      openSet[cr.quote.id] = true; openSet[o.root.id] = true; res.counter = cr.quote;
+      res.counter = cr.quote;
       res.msg = name + ': ' + (data ? 'read into the counter offer ' + (cr.quote.number ? 'CP ' + cr.quote.number : '') + ': ' + cr.loadings + (cr.loadings === 1 ? ' loading' : ' loadings') + ' and ' + cr.exclusions + (cr.exclusions === 1 ? ' exclusion' : ' exclusions') + ' for you to check (amber)' + (cr.updated ? ' and ' + cr.updated + (cr.updated === 1 ? ' row that was already there was updated' : ' rows that were already there were updated') : '') + '.' : 'recorded, not read (reading needs your Anthropic key): a counter offer was started from the numbers in the file name; type its terms.');
       if (data && !cr.loadings && !cr.exclusions) { res.msg += ' The letter shows no loading or exclusion.'; res.warn = true; }
     } else if (D.QUOTE_OF[block]) {
@@ -1317,7 +1329,7 @@
       if (r.merged === 'kept') { res.msg = name + ': the quote with this number is already there with its figures read, so nothing was changed (no second copy).'; res.dupe = true; }
       else if (r.merged === 'again') { res.msg = name + ': this quote (' + (r.quote.number ? (/bright/i.test(r.quote.insurer) ? 'CP ' : 'Quote ') + r.quote.number : 'no number') + ') was already there: it was read again into the same quote, so there is still only one.'; res.dupe = true; }
       else if (r.duplicate) { res.msg += ' A quote with this number is already there.'; res.warn = true; }
-      res.quote = r.quote; openSet[r.quote.id] = true;
+      res.quote = r.quote;
       if (schema.isServicingKind(r.quote.kind)) {
         if (!r.quote.onPolicy) { res.msg += ' It could not be tied to a current policy by its folder: choose the policy on the quote.'; res.warn = true; }
         if (r.unsure) { res.msg += ' Its premium could not tell a straight increase from a straight reduction: it is under Straight increase: if it is a reduction, choose the Type of servicing on the quote.'; res.warn = true; }
@@ -1329,16 +1341,16 @@
     } else if (block === 'cmp') {
       if (data) {
         var q = D.applyCmp(state, data, name), num = String((data && data.number) || cls.number || '');
-        if (q) { openSet[q.id] = true; res.msg = name + ': the change moment pay-out is filled in under ' + check.qLabel(q) + '.'; }
+        if (q) { res.msg = name + ': the change moment pay-out is filled in under ' + check.qLabel(q) + '.'; }
         else if (unmatchedGuides[num]) res.skip = true;                                                    // listed once: the same guide is not told twice
         else { unmatchedGuides[num] = true; res.msg = name + ': the change moment pay-out guide for CP ' + (num || '?') + ' matches no quote that is loaded.'; res.warn = true; }
       } else res.msg = name + ': recorded. Its table is filled in when reading is on.';
     } else if (block === 'proposed') {
       if (!data) res.msg = name + ': recorded. Use “type in by hand” and type it from the document (or switch reading on in Settings).';
-      else { var pr = D.applyProposed(state, data, name); openSet[pr.item.id] = true; res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
+      else { var pr = D.applyProposed(state, data, name); res.msg = name + ': ' + (pr.matched ? 'filled into the ' + pr.item.type.toLowerCase() + ' of ' + (pr.item.provider || 'the Fact Find') + ' that the Fact Find asked for' : 'added as a new proposed investment') + '; amber until it is checked.'; if (!pr.matched) res.warn = true; }
     } else if (block === 'goals') {
       if (!data) res.msg = name + ': recorded. Type the figures from the report (or switch reading on in Settings).';
-      else { var gl = D.applyGoal(state, data, name); openSet[gl.item.id] = true; res.msg = name + ': the ' + (gl.item.kind === 'rgar' ? 'RGAR' : 'EGAR') + ' is filled in; amber until it is checked.' + (gl.wasRequested ? '' : ' The Fact Find said it was not requested: it is now marked requested.'); if (!gl.wasRequested) res.warn = true; }
+      else { var gl = D.applyGoal(state, data, name); res.msg = name + ': the ' + (gl.item.kind === 'rgar' ? 'RGAR' : 'EGAR') + ' is filled in; amber until it is checked.' + (gl.wasRequested ? '' : ' The Fact Find said it was not requested: it is now marked requested.'); if (!gl.wasRequested) res.warn = true; }
     } else if (block === 'followup') {
       if (!data) res.msg = name + ': recorded, not read (switch reading on in Settings). Its progress belongs in the notes of block 11.';
       else {
@@ -1348,14 +1360,14 @@
     } else if (block === 'bremail') {
       if (!data) res.msg = name + ': a BrightRock email, recorded, not read (reading needs your Anthropic key).';
       else {
-        var be = D.applyBrEmail(state, data, name, { date: cls.date, quote: o.quote }); be.filled.forEach(function (x) { check.autoMatch(state, x); openSet[x.id] = true; }); res.filled = be.filled.length;
+        var be = D.applyBrEmail(state, data, name, { date: cls.date, quote: o.quote }); be.filled.forEach(function (x) { check.autoMatch(state, x); }); res.filled = be.filled.length;
         res.msg = name + ': ' + (be.filled.length ? 'the death-related income portion was filled into ' + be.filled.map(check.qTitle).join(', ') : 'no death-related income portion was filled in (the quotes have it already, or none is named)') + (be.unmatched.length ? '; the email names ' + be.unmatched.join(', ') + ', which is not a quote that is loaded' : '') + '.'; if (!be.filled.length) res.warn = true;
       }
     } else if (!data) {
       res.msg = name + ': recorded. Use the Upload button on the item it is for, and type its details (or switch reading on in Settings).';
     } else if (block === 'other') {
       if (!o.target) { res.msg = name + ': use the Upload button on the legacy protection plan.'; res.warn = true; }
-      else { D.applyOther(state, o.target, data, name); openSet[o.target.id] = true; res.msg = name + ': the legacy protection plan is filled in; amber until it is checked.'; }
+      else { D.applyOther(state, o.target, data, name); res.msg = name + ': the legacy protection plan is filled in; amber until it is checked.'; }
     } else if (block === 'astute') {
       var a = D.applyAstute(state, data, name);
       res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : ''); if (a.unmatched.length) res.warn = true;
@@ -1376,7 +1388,7 @@
       else if (!item) { res.msg = name + ': this document is for ' + (data.insurer || data.provider || 'an item') + ', which is not in the Fact Find. Add it in the Fact Find first (this page follows the Fact Find).'; res.warn = true; }
       else {
         if (block === 'policies') D.applyPolicy(state, item, data, name); else if (block === 'group') D.applyGroup(state, item, data, name); else D.applyInvestment(state, item, data, name);
-        if (block !== 'policies') openSet[item.id] = true;                                                   // a current policy stays closed (See more): the adviser opens it himself
+        /* Studio 3.2: a document read leaves its card closed (item 1) */                                                   // a current policy stays closed (See more): the adviser opens it himself
         res.msg = name + ': the details of ' + (item.insurer || item.provider || 'the item') + ' are filled in; amber until they are checked.';
       }
     }
@@ -1391,6 +1403,7 @@
     if (!block) return Promise.resolve({ unknown: true, file: file });
     cls = cls || { number: '', date: '' };
     if (block === 'bremail') return intakeEmail(file, o, cls);
+    if (block === 'oldfig') return intakeOld(file, o, cls);
     if (D.QUOTE_OF[block] && !o.replaces && cls.number) {                                                    // its number says it is a quote that is already loaded and read: it is not read (or paid for) twice
       var have = D.quoteIn(state, block, cls.number);
       if (have && D.quoteRead(have)) {                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
@@ -1486,6 +1499,27 @@
 
   /* A BrightRock e-mail found in the client's folder (or forced into a block): its text is read after the quotes, and the death-related income portion it states goes into the quote it names (round 4, 23 November).
      A text e-mail (.eml, .msg, .txt) that does not mention the CP number of a quote that is loaded is left alone and not sent anywhere. */
+  /* Studio 3.2 (item 2): an OLD overview (Excel or PDF) or an old Fact Find PDF, read only, only while a debt's monthly instalment or an FNA's death-related income portion is missing; it is never changed. */
+  function oldMissingAny() {
+    var miss = function (l, keys) { return keys.some(function (k) { var p = k.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[k]; return v === null || v === undefined || v === '' || v === 'Not found' || (typeof via === 'string' && /^from the old /.test(via)); }); };
+    var any = calc.active(state.blocks.policies.items).some(function (it) { return /bright/i.test(it.insurer || '') && calc.activeLines(it).some(function (l) { return l.type === 'debt' && miss(l, ['life.monthly']); }); });
+    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { calc.activeLines(q).forEach(function (l) { if ((l.type === 'debt' && miss(l, ['life.monthly'])) || (l.type === 'death' && (q.kind === 'fna' || q.kind === 'svfna') && miss(l, ['life.monthly']))) any = true; }); }); });
+    return any;
+  }
+  function inflateRaw(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
+  function intakeOld(file, o, cls) {
+    if (!oldMissingAny()) return Promise.resolve({ skip: true });
+    var key = aiKey(), read = aiOn() && !!key.apiKey, xl = /\.xlsx$/i.test(file.name);
+    if (/\.xls$/i.test(file.name)) return Promise.resolve({ msg: file.name + ': an old overview saved as .xls cannot be read here (save it as .xlsx or PDF); it was not read.', warn: true });
+    if (!read) return Promise.resolve({ msg: file.name + ': an old overview or Fact Find, not read (reading needs your Anthropic key).', warn: true });
+    var call = xl ? file.arrayBuffer().then(function (b) { return D.xlsxText(new Uint8Array(b), inflateRaw); }).then(function (t) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'oldfig', text: t, textLabel: 'THE OLD OVERVIEW (a spreadsheet, row by row)' }); })
+      : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'oldfig' }); });
+    return Promise.resolve(call).then(function (r) { return r.data; }).catch(function () { return null; }).then(function (data) {
+      if (!data || D.isEmptyRead('oldfig', data)) return { msg: file.name + ': read; it gives no missing figure.', warn: false };
+      var r = D.applyOldFigures(state, data, file.name, (cls && cls.date) || ''); check.settleAll(state); D.logDoc(state, file.name, 'oldfig', 'read');
+      return { msg: file.name + ': ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from ' + r.word + (r.date ? ' dated ' + r.date : '') + '; amber until you tick it.' : 'read; it gives no missing figure.'), warn: !!r.filled.length };
+    });
+  }
   function intakeEmail(file, o, cls) {
     var key = aiKey(), read = aiOn() && !!key.apiKey, bq = D.brightQuotes(state), isText = /\.(eml|msg|txt|html?)$/i.test(file.name), failure = '';
     var nbs = bq.map(function (q) { return schema.blockOfQuote[q.kind]; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
@@ -1523,7 +1557,7 @@
     return Promise.resolve().then(function () { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'bremail', text: D.emailText(txt), textLabel: 'THE E-MAIL' }); }).then(function (r) {
       if (D.isEmptyRead('bremail', r.data)) { progEnd(nb, 'done', 'Email read: no income portion in it'); say('The email gives no death-related income portion.', true); return; }
       var a = D.applyBrEmail(state, r.data, 'pasted email', { quote: q });
-      a.filled.forEach(function (x) { check.autoMatch(state, x); openSet[x.id] = true; }); check.settleAll(state); D.logDoc(state, 'pasted BrightRock email', 'bremail', 'read');
+      a.filled.forEach(function (x) { check.autoMatch(state, x); }); check.settleAll(state); D.logDoc(state, 'pasted BrightRock email', 'bremail', 'read');
       lastLog.push({ msg: 'The pasted BrightRock email: ' + (a.filled.length ? 'the death-related income portion was filled into ' + a.filled.map(check.qTitle).join(', ') + '.' : 'nothing new' + (a.unmatched.length ? '; it names ' + a.unmatched.join(', ') + ', which is not a quote that is loaded' : '') + '.'), warn: !a.filled.length });
       touch(); redraw(); progEnd(nb, 'done', a.filled.length ? 'Email read: income portion filled' : 'Email read: nothing new');
       say(a.filled.length ? 'Filled into the death-related line' + (a.filled.length > 1 ? ' of ' + a.filled.length + ' quotes' : '') + '.' : (a.unmatched.length ? 'The email names ' + a.unmatched.join(', ') + ', which is not a quote that is loaded here.' : 'Nothing new: the quote has the figure already.'), !a.filled.length);
@@ -1573,20 +1607,25 @@
     var isGuide = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name); return o.block === 'cmp' || (!o.block && c && c.block === 'cmp'); };
     var isEmail = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o)); return o.block === 'bremail' || (!o.block && c && c.block === 'bremail'); };
     var astuteOf = function (f) { return D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')); };
-    var isAstute = function (f) { if (f.wrBlock) return false; var c = astuteOf(f); return o.block === 'astute' || (!o.block && c && c.block === 'astute'); };          // Astute is the FALLBACK: it is read after the schedules and statements, the newest report last (round 1.1)
+    var isAstute = function (f) { if (f.wrBlock) return false; var c = astuteOf(f); return o.block === 'astute' || (!o.block && c && c.block === 'astute'); };
+    var isOld = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')); return o.block === 'oldfig' || (!o.block && c && c.block === 'oldfig'); };          // Studio 3.2 (item 2): old overviews and old Fact Finds are read LAST, only for a figure still missing          // Astute is the FALLBACK: it is read after the schedules and statements, the newest report last (round 1.1)
     function one(f, oo) {
       var num = (D.classify(f.name) || {}).number;
       if (oo.block === 'cmp' || (!oo.block && isGuide(f))) { if (num && o.guides[num]) { count++; return Promise.resolve(); } }          // its quote has read it already
       return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
     }
     function chain(list, mk) { return list.reduce(function (p, f) { return p.then(function () { return one(f, mk(f)); }); }, Promise.resolve()); }
-    return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f); }), function () { return o; })
+    return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f) && !isOld(f); }), function () { return o; })
       .then(function () { return chain(files.filter(isGuide), function () { return o; }); })
       .then(function () { return chain(files.filter(isEmail), function () { return o; }); })
       .then(function () {                                                                                // only the NEWEST Astute report is read: an older one would fill boxes the newer one then could not change
         var as = files.filter(isAstute).map(function (f, i) { return { f: f, i: i, k: dkey((astuteOf(f) || {}).date) }; }).sort(function (a, b) { return a.k - b.k || a.i - b.i; }).map(function (x) { return x.f; });
         as.slice(0, -1).forEach(function (f) { log.push({ msg: 'Astute report ' + f.name + ' was not read: a newer Astute report (' + as[as.length - 1].name + ') was read instead.', warn: false }); });
         return chain(as.slice(-1), function () { return o; });
+      })
+      .then(function () {                                                                                // Studio 3.2: the old overviews and Fact Finds, newest first, only while a figure is still missing
+        var olds = files.filter(isOld).map(function (f) { return { f: f, k: dkey((D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')) || {}).date) }; }).sort(function (a, b) { return b.k - a.k; }).map(function (x) { return x.f; });
+        return chain(olds, function () { return Object.assign({}, o, { block: 'oldfig' }); });
       })
       .then(function () {
         if (!unknown.length) return null;
@@ -1671,6 +1710,9 @@
       if (base && notAsked.has(f)) return false;                                                               // round 2.2: a quote nobody asked for is listed, not ticked
       return base && (!kn.tick.has(f) || kn.tick.get(f));
     });
+    /* Studio 3.2 (item 4): the Group benefits page is never empty when a statement exists: when no group statement is ticked, the newest found is (a statement of this year first, else the newest of any year) */
+    var grp = res.files.filter(function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); return c && c.block === 'group' && !(F && F.isManual && F.isManual(f.name)); });
+    if (grp.length && !grp.some(function (f) { return tick[res.files.indexOf(f)]; })) { var gk = function (f) { var k = F && F.dateKey ? F.dateKey(f.name, f.rel) : null; return k ? (k.sort || 0) : 0; }; tick[res.files.indexOf(grp.slice().sort(function (x, y) { return gk(y) - gk(x); })[0])] = true; }
     var tied = kn.tied.slice(); groups.forEach(function (g) { if (g.pick && g.pick.tie) tied.push(g.pick.tied); });
     return { tick: tick, tied: tied, older: older, signed: signedTwin, notAsked: notAsked };
   }
@@ -1683,6 +1725,15 @@
     if (row.ff === 'none') return { cls: 'warn', text: 'In a folder, but not in the Fact Find' };
     if (row.ff === 'unclear') return { cls: '', text: 'The page cannot tell which insurer this folder is' };
     return { cls: '', text: 'The Fact Find has not been read into this overview yet, so nothing is compared with it' };
+  }
+  /* Studio 3.2 (item 2): the Fact Find this overview was filled from (its PDF beside the .json), or a Fact Find PDF dated on or after it, is not an OLD Fact Find */
+  function currentFactFindPdf(name) {
+    if (!/\.pdf$/i.test(name || '') || !/fact ?find/i.test(name || '')) return false;
+    var ff = state.factFind && state.factFind.file ? String(state.factFind.file).replace(/\.json$/i, '') : '';
+    if (ff && String(name).replace(/\.pdf$/i, '') === ff) return true;
+    var dk = function (t) { var m = /(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/.exec(t || ''); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); };
+    var hd = state.factFind && state.factFind.facts && state.factFind.facts.header && state.factFind.facts.header.date, mine = dk(ff) || dkey(hd) || dkey(state.header && state.header.meetingDate), it = dk(name);          // the Fact Find's own date, else its Date completed, else the meeting
+    return !!(mine && it && it >= mine);
   }
   function pickList(res, plan) {
     var F = window.FF && FF.folders, groups = res.groups || [], tp = tickPlan(res, plan), tick = tp.tick, prior = res.priorRead, rowOf = function (i) { return plan && plan.live ? plan.live[i] : null; };
@@ -1857,7 +1908,7 @@
       else toastLink((why ? why + ' ' : '') + 'Nothing was loaded.', 'Open the normal file window', function () { $('#docIn').click(); }, 60000);
     }
     function showList(res, click) {
-      res.files = uniqueFiles(res.files);
+      res.files = uniqueFiles(res.files).filter(function (f) { return !currentFactFindPdf(f.name); });          // Studio 3.2 (item 2): only an OLDER Fact Find PDF is read for a missing figure, never this review's own
       (res.groups || []).forEach(function (g) { g.files = g.files.filter(function (f) { return res.files.indexOf(f) >= 0; }); if (window.FF && FF.folders) g.pick = FF.folders.newestOf(g.files); });          // a copy that was dropped as a duplicate is not in its group either
       if (!res.files.length) { normal('No documents were found in ' + res.label + '.', click); return; }
       $('#toast').hidden = true; searching();
@@ -2110,8 +2161,9 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
-    if (t.hasAttribute('data-block')) { cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
+    var t = e.target.closest('[data-oldpick],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
+    if (t.hasAttribute('data-oldpick')) { if (state.newer) return; var op = t.getAttribute('data-oldpick').split('|'); if (D.useOldFigure(store.pathGet(state, op[0]), op[1], +op[2])) { check.settleAll(state); dirty = true; onDisk = false; saveDraft(); drawMain(); refreshChrome(); } return; }
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; openSet[gc[1]] = true; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
@@ -2135,8 +2187,8 @@
     }
     if (t.hasAttribute('data-undo')) { var up = t.getAttribute('data-undo'); store.setRemoved(state, up, false); delete recent[up]; touch(); drawMain(); }
   });
-  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
-  $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { closeAll(); cur = b.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { closeAll(); cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('toggle', function (e) { if (e.target && e.target.matches && e.target.matches('details')) { if (e.target.matches('.chkall')) checksOpen = e.target.open; else if (e.target.matches('details.allchecks')) checksInner = e.target.open; } }, true);
   $('#btnAgree').addEventListener('click', function () { var n = store.acceptAll(state); touch(); redraw(); toast(n + (n === 1 ? ' row' : ' rows') + ' marked as checked.'); });
   [['sVerifyBox', 'check'], ['sEmptyBox', 'waiting']].forEach(function (p) {
@@ -2187,7 +2239,7 @@
   try { restoredBase = restored ? (localStorage.getItem(DRAFT_KEY + '-file') || '') : ''; } catch (e) { restoredBase = ''; }
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
-  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, openUpdateFF: openUpdateFF, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, openUpdateFF: openUpdateFF, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
@@ -2205,7 +2257,7 @@
     document.body.appendChild(rd);
     rd.addEventListener('cancel', function (e) { e.preventDefault(); });
     rd.querySelector('#restoreYes').addEventListener('click', function () {
-      state = restored; check.settleAll(state); fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; rd.close(); rd.remove(); recallHandle().then(function (h) { if (h && fileBase) fileHandle = h; });
+      closeAll(); state = restored; check.settleAll(state); fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; rd.close(); rd.remove(); recallHandle().then(function (h) { if (h && fileBase) fileHandle = h; });
       redraw(); toast('Restored your unsaved changes for ' + who + '.'); if (HO && !other) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true);
     });
     rd.querySelector('#restoreNew').addEventListener('click', function () { draftHold = false; rd.close(); rd.remove(); rememberHandle(null); saveDraft(); redraw(); if (HO) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true); });

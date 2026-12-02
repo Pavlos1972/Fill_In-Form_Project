@@ -120,14 +120,14 @@ srv.listen(0, async () => {
   const chk = () => p.evaluate(() => { const d = document.querySelector('#checks details.chkall'), dl = document.querySelector('#checks .docline'); return { has: !!d, open: !!(d && d.open), vis: dl ? dl.checkVisibility() : null, sum: d ? d.querySelector('summary').textContent : '' }; });
   let c1 = await chk();
   ok(c1.has && !c1.open && c1.vis === false && /to look at|All checked/.test(c1.sum), '4. after the load the Checks card is closed: ' + JSON.stringify(c1));
-  await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(250); await quiet();
+  await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250); await quiet();          // Studio 3.2 (item 1): cards start closed
   await p.click('#checks details.chkall > summary'); await p.waitForTimeout(150);
   ok((await chk()).open, '4. one click opens it');
   await p.setInputFiles('#ffIn', { name: 'ff.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(FFJ)) }); await p.waitForTimeout(700); await quiet();
   ok(!(await chk()).open, '4. a fill from the Fact Find closes it again');
 
   /* ---- 5. the entry screen: the FNA's debts, the points, the e-mail box ---- */
-  await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(250); await quiet();
+  await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(250); await quiet();          // Studio 3.2 (item 1): cards start closed
   const fl = await p.evaluate(() => { const rows = [...document.querySelectorAll('#main [data-sec="fna"] .ovt tbody tr.ln')], debt = rows.filter(r => /Debt/.test(r.cells[0].textContent)); return { n: debt.length, lsd: debt.map(r => r.cells[4].querySelector('input[data-p$=".lsd.monthly"]').value), life: debt.map(r => r.cells[2].querySelector('input[data-p$=".life.monthly"]').value), bre: !!document.querySelector('details.bre') }; });
   ok(fl.n === 2 && fl.lsd.join() === fl.life.join() && fl.lsd.every(x => /R/.test(x)), '2. on the screen the Lump sum disability instalment of each debt equals its Life cover instalment: ' + fl.life.join(' / ') + ' | ' + fl.lsd.join(' / '));
   ok(fl.bre, '3. a BrightRock quote has a Paste BrightRock email box');
