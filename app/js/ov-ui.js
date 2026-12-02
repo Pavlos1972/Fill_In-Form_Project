@@ -253,8 +253,10 @@
   function aciShow(x) { var h = aciHTML(x); return h ? '<span class="aci">' + h + '</span>' : '<span class="none">&ndash;</span>'; }
   function viaNote(l, pid, p) {
     var key = pid + '.monthly', t = l.via && l.via[key], list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    var use = p && vals.length > 1 ? list.map(function (c, i) { return '<button type="button" class="lnk pickb" data-oldpick="' + esc(p + '|' + key + '|' + i) + '">Use ' + esc(R(c.value)) + ' (' + esc(c.file) + (c.date ? ' ' + esc(c.date) : '') + ')</button>'; }).join(' ') : '';          /* Studio 3.2 (item 2): two old documents that differ, a button for each */
-    return t ? '<small class="via' + (/^from the old /.test(t) ? ' amber' : '') + '">' + esc(t) + '</small>' + (use ? '<small class="pick amber">' + use + '</small>' : '') : '';
+    var kind = function (f) { return /fact ?find/i.test(f) ? 'old Fact Find' : 'old overview'; };
+    var use = p && vals.length > 1 ? list.map(function (c, i) { return '<button type="button" class="lnk pickb" data-oldpick="' + esc(p + '|' + key + '|' + i) + '" title="' + esc(c.file) + '">Use ' + esc(R(c.value)) + ' (' + kind(c.file) + (c.date ? ' ' + esc(c.date) : '') + ')</button>'; }).join(' ') : '';          /* Studio 3.2 (item 2): two old documents that differ, a button for each */
+    var m = typeof t === 'string' ? /^from the (old (?:overview|Fact Find)) (.*?)(?: dated (\S+))?$/.exec(t) : null;
+    return t ? '<small class="via' + (m ? ' amber' : '') + '"' + (m ? ' title="' + esc(m[2]) + '"' : '') + '>' + esc(m ? 'from the ' + m[1] + (m[3] ? ', ' + m[3] : '') : t) + '</small>' + (use ? '<small class="pick amber">' + use + '</small>' : '') : '';
   }                    // where a figure the quote did not print came from
   function taLines(path, rows) { var v = store.pathGet(state, path); return '<textarea data-p="' + path + '" data-k="lines" rows="' + (rows || 3) + '" placeholder="One short point on each line (up to three)"' + (state.newer ? ' disabled' : '') + '>' + esc(Array.isArray(v) ? v.join('\n') : (v || '')) + '</textarea>'; }
   function inp(path, kind, cls, ph) {
@@ -2148,7 +2150,7 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-oldpick],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     if (t.hasAttribute('data-oldpick')) { if (state.newer) return; var op = t.getAttribute('data-oldpick').split('|'); if (D.useOldFigure(store.pathGet(state, op[0]), op[1], +op[2])) { check.settleAll(state); dirty = true; onDisk = false; saveDraft(); drawMain(); refreshChrome(); } return; }
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
