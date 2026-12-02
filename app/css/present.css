@@ -312,3 +312,8 @@
 .pres .ptbl.payout.guide thead tr:not(.band) th, .pres .ptbl.proj thead th { background: #F1F2F4; color: #28303A; }
 .pres .ptbl.payout.guide td:not(.l), .pres .ptbl.proj td { text-align: center; }
 .pres .pnote.cmpnone { color: #28303A; }
+
+/* Studio 3.5.3 (items 4, 5): the broker on record: amber when not known; the line under the name */
+.pres .ptbl td.tick i.unk, .pres .ocard .orows b.unk, .pres i.bkg.unk { color: #b07800; }
+.pres i.bkg { font-style: normal; font-weight: 700; } .pres i.bkg.yes { color: var(--green); } .pres i.bkg.no { color: var(--red); }
+.pres .ptbl small.bkt { display: block; font-size: 11.5px; } .pres .ptbl small.bkt.yes { color: var(--green); } .pres .ptbl small.bkt.no { color: var(--red); } .pres .ptbl small.bkt.unk { color: #b07800; }

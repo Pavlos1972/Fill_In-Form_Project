@@ -524,3 +524,12 @@ p.cmpnone { margin: 6px 0; color: var(--ink); }          /* Studio 3.5.1: a poli
 .chkline { display: flex; gap: 6px; align-items: flex-start; }
 .chkline > button.amber, .chkline > .okd { flex: 1; text-align: left; }
 .accd .okd { color: #3d5566; font-size: 12.5px; } .accd .okd i { color: #23704a; font-style: normal; font-weight: 600; }
+
+/* Studio 3.5.3 (items 4, 5): the broker on record: green tick (Wealth Revolution and its specialists), red cross (another broker), amber when not known */
+.bk { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 800; line-height: 1; vertical-align: middle; flex: none; }
+.bk.bk-wr { background: #e3f4ea; color: #1f7a45; border: 1px solid #8fcfa8; }
+.bk.bk-not { background: #fdecea; color: #b3261e; border: 1px solid #f0a9a3; }
+.bk.bk-unknown { background: #fff4dc; color: #8a5a00; border: 1px solid #f0c66c; }
+small.bkt { display: block; } small.bkt.bk-wr { color: #1f7a45; } small.bkt.bk-not { color: #b3261e; } small.bkt.bk-unknown { color: #8a5a00; }
+.bkc { display: inline-flex; gap: 5px; align-items: center; } .bkc.bk-wr { color: #1f7a45; } .bkc.bk-not { color: #b3261e; } .bkc.bk-unknown { color: #8a5a00; }
+.bkro { min-height: 34px; display: flex; align-items: center; }

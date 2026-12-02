@@ -72,9 +72,9 @@ test('item 6: the key points know whose table it is on every Presentation page (
   assert.ok(/quote: ctx\.quote \|\| ctx\.src \}\)/.test(pr), 'a policy\'s ACI card too');
 });
 
-test('the page is 3.5.2, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.strictEqual(OV.schema.pageVersion, '3.5.2'); assert.strictEqual(OV.schema.version, '0.1');
+test('the page is 3.5.2 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
+  assert.ok(/^3\.5\.[23]$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261202f').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261202f').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261202[fg]').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261202[fg]').test(html), f + '.css'));
 });

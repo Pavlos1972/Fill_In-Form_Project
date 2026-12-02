@@ -539,6 +539,16 @@
       Object.keys(pick).forEach(function (k) { if (pick[k] != null && pick[k] !== '') it[k] = pick[k]; });
       if (JSON.stringify(it) !== prev || it.st === 'empty') { var had = Object.keys(pick).some(function (k) { return pick[k] != null && pick[k] !== '' && !(k === 'wr' && pick[k] === false); }); if (had) { it.st = 'ff'; it.src = src; it.by = 'page'; rep.updated++; } }
     });
+    /* Studio 3.5.3 (items 4, 5): the broker on record the Fact Find gives for every item, kept as it is said (ffBroker) whatever the item's status: it is not a figure of a document, so a schedule read later never hides it.
+       calc.brokerOf decides green (Wealth Revolution or one of its specialists), red (another broker) or amber (not known) from it, the policy folder's name and the document. Kept quietly: not an update. */
+    var bk = function (list, rows) { rows.forEach(function (r) { var it = findByKey(list, r.ffKey); if (it && r.broker && it.ffBroker !== r.broker) it.ffBroker = r.broker; }); };
+    bk(B.policies.items, facts.risk); bk(B.group.items, facts.grp); bk(B.group.items, facts.ret_pp); bk(B.investments.items, facts.ret_ra); bk(B.investments.items, facts.inv);
+    var o2 = facts.other || {}, wl2 = o2.will || {}, cap2 = /capital legacy/i.test(wl2.where || '');
+    B.other.items.forEach(function (it) {
+      var b = it.key === 'medical' ? (o2.ma && o2.ma.value && o2.ma.value !== 'None' ? o2.ma.broker : '') : it.key === 'gap' ? (o2.gap && o2.gap.value && o2.gap.value !== 'No' ? o2.gap.broker : '') : it.key === 'will' ? (wl2.value === 'Yes' ? wl2.broker : '') :
+        it.key === 'legacy' ? (cap2 && wl2.value === 'Yes' ? wl2.broker : '') : it.key === 'shortterm' ? (o2.shortterm && o2.shortterm.value === 'Yes' ? o2.shortterm.broker : '') : '';
+      if (b) it.ffBroker = b; else delete it.ffBroker;
+    });
     return rep;
   }
 

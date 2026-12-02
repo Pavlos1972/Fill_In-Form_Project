@@ -24,6 +24,6 @@ test('Studio 3.0 (spec 2): the menu is ten pages at most under Where the client 
 });
 
 test('the page is 2.6 (the decimal after 2.5), the layout stays 0.1, no key is added, the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[6789]|3\.[012345](?:\.[12])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  const html = app('overview.html'); ['ov-schema', 'ov-ui', 'ov-pres', 'ov-docs'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|20261202[def])').test(html), f));
+  assert.ok(/^(2\.[6789]|3\.[012345](?:\.[123])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  const html = app('overview.html'); ['ov-schema', 'ov-ui', 'ov-pres', 'ov-docs'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|20261202[defg])').test(html), f));
 });

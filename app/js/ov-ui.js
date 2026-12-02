@@ -613,13 +613,18 @@
     if (it.st === 'ff' || (s.kind === 'factfind')) return 'from Fact Find, waiting for schedule';
     return '';
   }
-  function brokerCell(wr, name) { return wr ? '<span class="tick">&#10003;</span> WR (Paul K)' : '<span class="cross">&#10007;</span> ' + esc(name || 'Another broker'); }
+  /* Studio 3.5.3 (items 4, 5, Paul): the broker on record on every item: a green tick for Wealth Revolution (and its specialists, named), a red cross for another broker, amber when it is not known (never a guess). calc.brokerOf decides. */
+  var BK_ICON = { wr: '&#10003;', not: '&#10007;', unknown: '?' };
+  function bkTip(b) { return 'Broker on record: ' + b.text + (b.from ? ' (from ' + b.from + ')' : ''); }
+  function bkIcon(it, key) { var b = calc.brokerOf(it, key); return '<span class="bk bk-' + b.st + '" data-bk="' + b.st + '" title="' + esc(bkTip(b)) + '" aria-label="' + esc(bkTip(b)) + '">' + BK_ICON[b.st] + '</span>'; }
+  function bkText(it, key) { var b = calc.brokerOf(it, key); return '<small class="d bkt bk-' + b.st + '" data-bkt="' + b.st + '">' + esc(b.st === 'unknown' ? b.text : 'Broker on record: ' + b.text) + '</small>'; }
+  function bkCell(it, key) { var b = calc.brokerOf(it, key); return '<span class="bkc bk-' + b.st + '" data-bk="' + b.st + '" title="' + esc(bkTip(b)) + '"><span class="bk bk-' + b.st + '">' + BK_ICON[b.st] + '</span> ' + esc(b.text) + '</span>'; }
 
   /* ---------- 7.1 Personal risk policies ---------- */
   function policyRow(e, idx) {
-    var it = e.item, su = calc.policySummary(it), has = calc.activeLines(it).length, tick = it.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>', wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
+    var it = e.item, su = calc.policySummary(it), has = calc.activeLines(it).length, tick = bkIcon(it), wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
     var b = it.benefits || {}, bd = function (k) { return b[k] ? '<small class="d bd">' + esc(b[k]) + '</small>' : ''; }, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at;
-    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small class="d">' + esc([it.product, it.doc ? 'Start ' + it.doc : ''].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
+    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small class="d">' + esc([it.product, it.doc ? 'Start ' + it.doc : ''].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
       '<td class="c">' + (has ? amt(su.life) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(su.sev) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(su.lsd) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(su.ip) : amt(null)) + bd('ip') + '</td>' +
       '<td class="c">' + esc(has ? su.wait : '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
   }
@@ -663,7 +668,7 @@
     if (!gs.length) return emptyLine('No group benefits in place.');
     var rows = GROUP_ROWS.map(function (r) {
       var cells = gs.map(function (g) { return { g: g, c: groupCell(g, r[0]) }; }), lines = function (f) { return cells.map(function (x) { return '<div class="gl">' + f(x) + '</div>'; }).join(''); };
-      return '<tr data-gben="' + r[0] + '"><td><b>' + esc(r[1]) + '</b></td><td>' + lines(function (x) { return esc(calc.tradeName(x.g.provider) || 'Group scheme'); }) + '</td><td class="c">' + lines(function (x) { return x.c.amount; }) + '</td><td class="c">' + lines(function (x) { return esc(x.c.ends) || '<span class="none">&ndash;</span>'; }) + '</td><td class="c">' +
+      return '<tr data-gben="' + r[0] + '"><td><b>' + esc(r[1]) + '</b></td><td>' + lines(function (x) { return bkIcon(x.g) + ' ' + esc(calc.tradeName(x.g.provider) || 'Group scheme'); }) + '</td><td class="c">' + lines(function (x) { return x.c.amount; }) + '</td><td class="c">' + lines(function (x) { return esc(x.c.ends) || '<span class="none">&ndash;</span>'; }) + '</td><td class="c">' +
         lines(function (x) { return x.c.wait === 'N/A' ? '<span class="na">N/A</span>' : (esc(x.c.wait) || '<span class="none">&ndash;</span>'); }) + '</td><td>' + lines(function (x) { return x.c.src || '<span class="none">&ndash;</span>'; }) + '</td></tr>';
     }).join('');
     return '<div class="ovw"><table class="ovt grp"><thead><tr><th>Benefit</th><th>Provider</th><th>Amount</th><th>Ends at</th><th>Waiting period</th><th>Source and date</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
@@ -693,7 +698,7 @@
   }
   function invRow(i) {
     var at = state.blocks.investments.items.indexOf(i), p = 'blocks.investments.items.' + at, vs = i.valueSource || {};
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + (i.wr ? '<span class="tick">&#10003;</span>' : '<span class="cross">&#10007;</span>') + ' <b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small><span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + (i.policyNo ? esc(i.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none">&ndash;</span>') +
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(i) + ' <b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small>' + bkText(i) + '<span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + (i.policyNo ? esc(i.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none">&ndash;</span>') +
       '</td><td class="c">' + amt(i.gross) + '</td><td>' + srcText(vs, i.valueDate) + pickHTML(i, p, ['gross', 'monthly']) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + RP(i.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) + '</td><td class="c">' + rorShow(i) + '</td></tr>';
   }
   function invTots() { var pi = calc.personalInvestments(state); return '<tr class="tot grand"><td>Total</td><td></td><td></td><td class="c">' + amt(pi.gross) + '</td><td></td><td class="c"><span class="a">' + RP(pi.monthly) + '</span><small class="pm">p.m.</small></td><td></td></tr>'; }
@@ -711,7 +716,7 @@
     var it = f.item, p = 'blocks.' + f.block + '.items.' + state.blocks[f.block].items.indexOf(it), poi = '<span class="na notdoc" title="No payslip on file">R p.m. - POI needed</span>';
     var ee = calc.isNum(f.employee) ? '<span class="a">' + RP(f.employee) + '</span><small class="pm">p.m.</small>' + (f.type === 'RA' && calc.isNum(f.increase) ? '<small class="d">+' + esc(calc.fmtPct(f.increase)) + ' a year</small>' : '') : (f.employerFund ? poi : amt(null));
     var er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? '<span class="a">' + RP(f.employer) + '</span><small class="pm">p.m.</small>' : poi);
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + (f.policyNo ? esc(f.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none">&ndash;</span>') +
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(it) + ' <b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + bkText(it) + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + (f.policyNo ? esc(f.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none">&ndash;</span>') +
       '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + pickHTML(it, p, f.block === 'investments' ? ['gross', 'monthly'] : ['value']) + '</td><td class="c">' + ee + (f.words ? '<small class="d src">' + esc(f.words) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
   }
   function poiCell(v, poi) { return poi && !(calc.isNum(v) && v > 0) ? '<span class="na notdoc">POI needed</span>' : '<span class="a">' + RP(v) + '</span>' + (poi ? '<small class="d"><span class="na notdoc">POI needed</span></small>' : ''); }          // Studio 3.1: with no payslip a total of nothing says POI needed, never R0
@@ -746,15 +751,15 @@
       var bname = it.broker || (ffb && !/^(other broker|paul k)$/i.test(ffb) ? ffb : '');          // spec 4.2: the other broker's name (short-term: Cameron Maritz)
       var plan = [it.product, it.policyNo].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
       var note = String(it.note || '') + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : '');
-      return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + (it.key === 'legacy' || w ? vb(w ? 'blocks.other.items.' + state.blocks.other.items.indexOf(w) : p) : '') + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname ? brokerCell(it.wr, bname) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
+      return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + (it.key === 'legacy' || w ? vb(w ? 'blocks.other.items.' + state.blocks.other.items.indexOf(w) : p) : '') + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');
     }).join('');
     return pnote('From what the Fact Find asked and answered, and the newest Follow-Up Summary Notes; a legacy protection plan is the only document read here.') + '<div class="ovw"><table class="ovt oth"><thead><tr><th>Item</th><th>Provider</th><th>Plan / detail</th><th>Broker</th><th>Note</th></tr></thead>' + body + '</table></div>';
   }
   function otherCard(it, i) {
     var p = 'blocks.other.items.' + i, nm = (schema.OTHER_KEYS.filter(function (k) { return k.key === it.key; })[0] || { l: it.key }).l;
-    return '<article class="qcard" data-row="' + p + '"><header><span class="' + (it.wr ? 'tick' : 'cross') + '" data-tickfor="' + p + '">' + (it.wr ? '&#10003;' : '&#10007;') + '</span><h3>' + esc(nm) + '</h3>' + stb(p) + (it.key === 'legacy' ? vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|other">Upload policy schedule&hellip;</button>' : '') + '</header><div class="grid qh">' +
-      lab('Company', inp(p + '.company', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Broker', boolSel(p + '.wr', 'We are the broker', 'Another broker')) + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + lab('Note', area(p + '.note', 3), 'wide') + '</div></article>';
+    return '<article class="qcard" data-row="' + p + '"><header><span data-tickfor="' + p + '">' + bkIcon(it, it.key) + '</span><h3>' + esc(nm) + '</h3>' + stb(p) + (it.key === 'legacy' ? vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|other">Upload policy schedule&hellip;</button>' : '') + '</header><div class="grid qh">' +
+      lab('Company', inp(p + '.company', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Broker on record', '<div class="bkro">' + bkCell(it, it.key) + '</div>')          /* Studio 3.5.3 (items 4, 5): the same broker on record as the row (calc.brokerOf: the folder, the document, the Fact Find), never a second answer that could disagree */ + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + lab('Note', area(p + '.note', 3), 'wide') + '</div></article>';
   }
 
   /* ---------- 7.6 Needs & shortfall: the FNA shown and the shortfall worked from it ---------- */
@@ -852,7 +857,7 @@
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
     if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + '</article>';
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : 'ACI ' + calc.NOT_ON_DOC, calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
-    /* Studio 3.5.3 (item 3, Paul): no "Correct the quote's details": a quote is never corrected by hand; everything comes from the document (Replace quote / Remove quote to change it) */
+    /* Studio 3.5.3 (item 3, Paul): the fold to correct a quote's details by hand is gone: a quote is never corrected by hand; everything comes from the document (Replace quote / Remove quote to change it) */
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
@@ -884,7 +889,7 @@
   /* The summary stays at the top; a row's See more opens that policy's whole detail directly under it. Each row and the totals are redrawn as you type; the detail you are typing in is not. */
   function policyCard(it, i, split) {
     var p = 'blocks.policies.items.' + i;
-    return '<article class="qcard" data-row="' + p + '"><header><span class="' + (it.wr ? 'tick' : 'cross') + '">' + (it.wr ? '&#10003;' : '&#10007;') + '</span><h3>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</h3>' + stb(p) + vb(p) +
+    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</h3>' + stb(p) + vb(p) +
       '<span class="grow"></span><span class="src">' + (it.notInFF ? '<b class="rednote">Not in the Fact Find - add it there too</b> \u00b7 ' : '') + (it.wr ? 'We are the broker' : 'Another broker: ' + esc(it.broker || '')) + (it.src && it.src.kind === 'astute' ? ' · figures from the Astute report' + (it.src.date ? ' ' + esc(it.src.date) : '') : '') + '</span><button type="button" class="x" data-upi="' + p + '|policies">Upload policy schedule&hellip;</button></header><div class="grid qh">' +
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
@@ -924,7 +929,7 @@
       '<div class="ovw"><table class="ovt bizf"><tbody>' + facts.map(function (f) { return '<tr><th>' + esc(f[0]) + '</th><td>' + v(f[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (b.partners.length) h += '<h3 class="secth">Partners and shareholders</h3><div class="ovw"><table class="ovt bizp"><thead><tr><th>Name</th><th>Shareholding</th></tr></thead><tbody>' + b.partners.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="c">' + v(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     h += '<h3 class="secth">Existing business policies</h3>' + (b.policies.length ? '<div class="ovw"><table class="ovt bizpol"><thead><tr><th>Type</th><th>Insurer</th><th>Cover</th><th>Premium</th><th>Paid by</th><th>Broker on record</th></tr></thead><tbody>' + b.policies.map(function (p) {
-      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + v(/^other broker$/i.test(String(p.broker || '').trim()) ? 'Another broker' : p.broker) + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
+      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + bkCell({ ffBroker: p.broker }, 'business') + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
     }).join('') + '</tbody></table></div>' : '<p class="empty-list">' + (b.assurance === 'Yes' ? 'The Fact Find says business assurance is in place but lists no policy.' : 'None.') + '</p>');
     if (b.schedules.length) h += '<p class="amber zeronote">Still needed: the schedule of ' + esc(b.schedules.join('; ')) + '.</p>';
     h += '<h3 class="secth">This review\'s business quotes</h3>' + (b.quotes.length ? '<div class="ovw"><table class="ovt bizq"><thead><tr><th>Quote</th><th>Details</th><th>Amount</th><th>Still needed</th></tr></thead><tbody>' + b.quotes.map(function (q) {
@@ -942,7 +947,7 @@
   function rorShow(i) { return calc.isNum(i.returnRate) ? pctShow(i.returnRate) + (i.returnBasis ? '<small class="d">' + esc(i.returnBasis) + '</small>' : '') : '<span class="none" title="Filled only when the provider states a rate of return">&ndash;</span>'; }
   function invCard(it, i) {
     var p = 'blocks.investments.items.' + i; if (!it.valueSource) it.valueSource = { kind: null, date: null, file: null };
-    return '<article class="qcard" data-row="' + p + '"><header><span class="' + (it.wr ? 'tick' : 'cross') + '">' + (it.wr ? '&#10003;' : '&#10007;') + '</span><h3>' + esc(calc.nameNo(it.provider, it.policyNo) || 'Investment') + (it.product ? ' · ' + esc(it.product) : '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|investments">Upload statement&hellip;</button></header><div class="grid qh">' +
+    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.nameNo(it.provider, it.policyNo) || 'Investment') + (it.product ? ' · ' + esc(it.product) : '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|investments">Upload statement&hellip;</button></header><div class="grid qh">' +
       lab('Provider', inp(p + '.provider', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date')) + lab('Values at (date)', inp(p + '.valueDate', 'date')) +
       lab('Source', sel(p + '.valueSource.kind', [{ id: 'schedule', l: 'Investment schedule' }, { id: 'astute', l: 'Astute report' }, { id: 'factfind', l: 'Fact Find' }, { id: 'group', l: 'Statement' }], 'text')          /* Studio 3.1: the source in words, never the raw word */) + lab('Source date', inp(p + '.valueSource.date', 'date')) + lab('Source file', inp(p + '.valueSource.file', 'text'), 'wide') +
       lab('Gross fund value (R)', inp(p + '.gross', 'money')) + lab('Section 14 transfer penalty (R)', inp(p + '.penalty', 'money')) + lab('Rate of return (%), only as the provider states it', inp(p + '.returnRate', 'pct')) + lab('Rate of return basis (e.g. p.a. (IRR to 30/09/2026))', inp(p + '.returnBasis', 'text')) +
@@ -1130,7 +1135,7 @@
     });
     document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { el.textContent = calc.statusText(q, state); el.className = 'statusbadge s-' + calc.statusClass(q, state); } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q); });          // Studio 3.0 (spec 8 part 1)
-    document.querySelectorAll('[data-tickfor]').forEach(function (el) { var o = store.pathGet(state, el.getAttribute('data-tickfor')); if (o) { el.className = o.wr ? 'tick' : 'cross'; el.innerHTML = o.wr ? '&#10003;' : '&#10007;'; } });
+    document.querySelectorAll('[data-tickfor]').forEach(function (el) { var o = store.pathGet(state, el.getAttribute('data-tickfor')); if (o) el.innerHTML = bkIcon(o, o.key); });
   }
   /* One line for each document read ("BrightRock FNA CP 100000031 checked") and one for its change moment pay-out; every individual check is still there, folded, one click away. */
   function drawChecks() {
@@ -1491,7 +1496,7 @@
       var item = o.target || D.matchItem(listOf(block), data, nameOf(block));
       if (item && item.ambiguous) { res.msg = name + ': more than one item could be this one (' + item.ambiguous.map(function (x) { return (x.insurer || x.provider || 'item') + (x.policyNo ? ' ' + x.policyNo : '') + (calc.isNum(x.premium) ? ' R' + x.premium : ''); }).join(', ') + '). Use the Upload button on the right item.'; res.warn = true; }
       else if (!item && block === 'policies' && data) {                                                    // round 2.0 (Paul, 25 November): a schedule the Fact Find does not list is ADDED and marked "Not in the Fact Find - add it there too"
-        item = store.addItem(state, 'policies', { id: 'sch-' + Math.random().toString(36).slice(2, 9), ffKey: null, notInFF: true, wr: true, insurer: '', product: '', policyNo: '', doc: null, broker: '', premium: null, aci: null, aciText: null, abi: null, ipAge: null, benefits: {}, cession: null, lines: [], cmp: null, st: 'empty', src: null, by: 'page', removed: false });
+        item = store.addItem(state, 'policies', { id: 'sch-' + Math.random().toString(36).slice(2, 9), ffKey: null, notInFF: true, wr: null, insurer: '', product: '', policyNo: '', doc: null, broker: '', premium: null, aci: null, aciText: null, abi: null, ipAge: null, benefits: {}, cession: null, lines: [], cmp: null, st: 'empty', src: null, by: 'page', removed: false });
         D.applyPolicy(state, item, data, name);
         res.msg = name + ': this schedule is for ' + (data.insurer || 'a policy') + ', which is not in the Fact Find: it was added to Current personal risk policies and marked \u201cNot in the Fact Find - add it there too\u201d. Amber until it is checked.'; res.warn = true;
       }
@@ -1506,6 +1511,7 @@
       else if (!item) { res.msg = name + ': this document is for ' + (data.insurer || data.provider || 'an item') + ', which is not in the Fact Find. Add it in the Fact Find first (this page follows the Fact Find).'; res.warn = true; }
       else {
         if (block === 'policies') { D.applyPolicy(state, item, data, name); res.item = item; } else if (block === 'group') D.applyGroup(state, item, data, name); else D.applyInvestment(state, item, data, name);
+        if (file.wrLinked) item.brokerFolder = file.wrLinked;          /* Studio 3.5.3 (item 4) */
         /* Studio 3.2: a document read leaves its card closed (item 1) */                                                   // a current policy stays closed (See more): the adviser opens it himself
         res.msg = name + ': the details of ' + (item.insurer || item.provider || 'the item') + ' are filled in; amber until they are checked.';
       }
@@ -2060,7 +2066,7 @@
         var picked = pp.picked, plan = pp.plan;
         if (!picked.length) { abandonSearch(); return; }
         openPicked(picked, function (file, f) {                                                  // the file carries where it was found and the block its policy folder says, so two files with one name are never mixed up
-            file.wrDir = (f.rel || []).join(' \\ '); if (f.group != null) { file.wrGroup = f.group; var g = (res.groups || [])[f.group]; if (g && g.block && f.role !== 'manual') { file.wrBlock = g.block; if (g.special === 'legacy') file.wrTarget = state.blocks.other.items.filter(function (i) { return i.key === 'legacy'; })[0] || null; } }
+            file.wrDir = (f.rel || []).join(' \\ '); if (f.group != null) { file.wrGroup = f.group; var g = (res.groups || [])[f.group]; var gp = g && (g.p || g); if (gp && (gp.linked || gp.notLinked)) file.wrLinked = gp.linked ? 'pk' : 'not';          /* Studio 3.5.3 (item 4): "(Linked to PK)" in the folder's name */ if (g && g.block && f.role !== 'manual') { file.wrBlock = g.block; if (g.special === 'legacy') file.wrTarget = state.blocks.other.items.filter(function (i) { return i.key === 'legacy'; })[0] || null; } }
             return file;
         }).then(function (op) {
           var fs = op.files, opened = op.failed.map(function (x) { return { msg: openFailNote(x.f, x.why), warn: true }; });

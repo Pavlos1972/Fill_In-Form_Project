@@ -25,6 +25,9 @@ const FILES = {
 const s = DM.build(OVn); OVn.check.settleAll(s);
 const B = s.blocks, pol = B.policies.items[0], fna = B.fna.quotes[0];
 fna.cmpFile = 'BR CMPO - 110000001.pdf';
+pol.printedTotals = { life: { lump: 9999999 } };          // a real printed total the lines do not add up to: a check on the policy's own row (item 2)
+pol.lines.forEach(l => { if (l.ip && typeof l.ip === 'object') l.ip.monthly = 0; });          // the policy has no income protector (item 6)
+B.other.items.filter(i => i.key === 'medical')[0].ffBroker = 'Paul K'; B.other.items.filter(i => i.key === 'will')[0].ffBroker = 'Paul K';          // items 4, 5: medical aid with us (Valerie), the will with Capital Legacy where we are broker
 const sat = B.investments.items.filter(i => i.provider === 'Satrix')[0]; sat.valueSource = { kind: 'astute', date: '01/12/2026', file: 'Astute Report - 500003 - 01.12.26.pdf', page: 4 };
 const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(s));
 
@@ -112,7 +115,78 @@ srv.listen(0, async () => {
   const lab = await p.evaluate(() => { OV.view.show({ title: 'x' }); const q = z => document.querySelector('.dvo [data-z="' + z + '"]'); const r = { l: q('rotl').getAttribute('aria-label') + '|' + q('rotl').title, r: q('rotr').getAttribute('aria-label') + '|' + q('rotr').title, reset: !!q('rot0') }; OV.view.current().close(); return r; });
   ok(/^Rotate left\|Rotate left/.test(lab.l) && /^Rotate right\|Rotate right/.test(lab.r) && lab.reset, 'item 1: the buttons say Rotate left / Rotate right (label and tooltip) and there is a Reset: ' + JSON.stringify(lab));
 
-  /* ITEMS 2 TO 6 */
+  /* ---- item 2: Accept a check: it leaves the card and the count, stays in the Checks panel as accepted by Paul, also after Save and Open ---- */
+  await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(300);
+  const cnt = () => p.evaluate(() => { const c = document.querySelector('[data-ecnt="policies"]'); return c && !c.hidden ? +c.getAttribute('data-n') : 0; });
+  const rowSel = '#main tr.pol[data-row="blocks.policies.items.' + iP + '"]';
+  const k0 = await cnt(), c0 = await p.evaluate(sel => { const r = document.querySelector(sel); return { ok: !!(r && r.querySelector('.chkok')), chip: r ? [...r.querySelectorAll('.badge.chk')].map(x => x.title).join(' | ') : '' }; }, rowSel);
+  ok(k0 >= 1 && c0.ok && /prints R9,999,999/.test(c0.chip), 'item 2: the policy row has its amber To check (the printed total) with an Accept tick; Personal risk policies counts ' + k0 + ': ' + c0.chip);
+  await p.screenshot({ path: out + '/s353-accept-before.png', fullPage: false });
+  await p.click(rowSel + ' .chkok'); await p.waitForTimeout(400);
+  const k1 = await cnt(), c1 = await p.evaluate(sel => { const r = document.querySelector(sel); return r ? [...r.querySelectorAll('.badge.chk')].map(x => x.title).join(' | ') : ''; }, rowSel);
+  ok(k1 === k0 - 1 && !/prints R9,999,999/.test(c1), 'item 2: after Accept the message leaves the card and the count goes down (' + k0 + ' -> ' + k1 + ')');
+  const pan = await p.evaluate(() => { const d = document.querySelector('#checks details.chkall'); if (d) d.open = true; const a = document.querySelector('#checks details.accd'); return a ? a.textContent : ''; });
+  ok(/1 check accepted by Paul/.test(pan) && /prints R9,999,999/.test(pan) && /Accepted by Paul/.test(pan), 'item 2: the Checks panel keeps it as accepted by Paul: ' + pan.slice(0, 160));
+  await p.screenshot({ path: out + '/s353-accept-after.png', fullPage: false });
+  await p.evaluate(() => { const j = OV.store.toJSON(OV.app.state); const st = OV.store.fromJSON(j); OV.check.settleAll(st); OV.app.setState(st); OV.app.go('policies'); }); await p.waitForTimeout(400);
+  ok(await cnt() === k1 && await p.evaluate(() => /accepted by Paul/.test((document.querySelector('#checks details.accd') || {}).textContent || '')), 'item 2: still accepted after Save and Open (the count stays ' + k1 + ')');
+
+  /* ---- item 3: no "Correct the quote's details" on any quote ---- */
+  await p.evaluate(() => OV.app.openAll());
+  let fix = 0, quotes = 0;
+  for (const pg of ['review:servicing', 'review:new', 'now:needs']) { await p.evaluate(x => OV.app.go(x), pg); await p.waitForTimeout(300); const r = await p.evaluate(() => ({ f: document.querySelectorAll('#main details.fixq').length + (/Correct the quote/.test(document.querySelector('#main').textContent) ? 1 : 0), q: document.querySelectorAll('#main article.qcard').length })); fix += r.f; quotes += r.q; }
+  ok(quotes >= 1 && fix === 0, 'item 3: no "Correct the quote\'s details" on any quote (' + quotes + ' quote cards looked at)');
+
+  /* ---- item 6: the servicing quote's "Compared with what you have now": What you have now has no income protector: N/A ---- */
+  await p.evaluate(() => OV.app.go('review:servicing')); await p.waitForTimeout(300);
+  const cmpRow = await p.evaluate(() => { const t = document.querySelector('#main [data-comp^="cmp|"] table.cmp'); if (!t) return null; const r = [...t.rows].filter(x => /What you have now/.test(x.cells[0].textContent))[0]; return r ? [...r.cells].map(c => c.textContent.trim()) : null; });
+  ok(cmpRow && cmpRow[4] === 'N/A', 'item 6: What you have now: Income protector N/A (not R0): ' + JSON.stringify(cmpRow));
+  await p.evaluate(() => { const t = document.querySelector('#main [data-comp^="cmp|"]'); if (t) t.scrollIntoView({ block: 'center' }); }); await p.screenshot({ path: out + '/s353-compare.png', fullPage: false });
+
+  /* ---- items 4, 5: the broker on record on every item, Studio ---- */
+  const studio = {};
+  await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(250);
+  studio.pol = await p.evaluate(sel => { const r = document.querySelector(sel); return r ? { bk: (r.querySelector('[data-bk]') || {}).getAttribute && r.querySelector('[data-bk]').getAttribute('data-bk'), t: (r.querySelector('.bkt') || {}).textContent } : null; }, rowSel);
+  await p.evaluate(() => OV.app.go('now:retire')); await p.waitForTimeout(250);
+  studio.ret = await p.evaluate(() => [...document.querySelectorAll('#main table.ret tr.pol')].map(r => [(r.querySelector('[data-bk]') || { getAttribute: () => null }).getAttribute('data-bk'), (r.querySelector('.bkt') || {}).textContent]));
+  await p.screenshot({ path: out + '/s353-broker-retire.png', fullPage: false });
+  await p.evaluate(() => OV.app.go('investments')); await p.waitForTimeout(250);
+  studio.inv = await p.evaluate(() => [...document.querySelectorAll('#main table.inv tr.pol')].map(r => (r.querySelector('[data-bk]') || { getAttribute: () => null }).getAttribute('data-bk')));
+  await p.evaluate(() => OV.app.go('group')); await p.waitForTimeout(250);
+  studio.grp = await p.evaluate(() => document.querySelectorAll('#main table.grp [data-bk]').length);
+  await p.evaluate(() => OV.app.go('other')); await p.waitForTimeout(250);
+  studio.oth = await p.evaluate(() => [...document.querySelectorAll('#main table.oth tr.pol')].map(r => r.cells[0].textContent.replace(/See (more|less)|View.*$/g, '').trim().split(/\s{2,}/)[0] + ': ' + ((r.querySelector('.bkc') || {}).textContent || '')));
+  await p.screenshot({ path: out + '/s353-broker-other.png', fullPage: false });
+  await p.evaluate(() => OV.app.go('biz:main')); await p.waitForTimeout(250);
+  studio.biz = await p.evaluate(() => [...document.querySelectorAll('#main table.bizpol [data-bk]')].map(x => x.getAttribute('data-bk') + ' ' + x.textContent.trim()));
+  ok(studio.pol && studio.pol.bk === 'wr' && /Broker on record: Wealth Revolution/.test(studio.pol.t), 'items 4: Personal risk policies: green tick, Broker on record: Wealth Revolution: ' + JSON.stringify(studio.pol));
+  ok(studio.ret.length >= 2 && studio.ret.every(r => r[0] && r[1]), 'item 4: Retirement funds: every fund has its broker on record: ' + JSON.stringify(studio.ret));
+  ok(studio.inv.length >= 1 && studio.inv.every(x => x === 'not'), 'item 4: Investments: another broker, a red cross: ' + JSON.stringify(studio.inv));
+  ok(studio.grp >= 1, 'item 4: Group benefits: the provider has its broker mark (' + studio.grp + ')');
+  ok(studio.oth.some(x => /Wealth Revolution \(Valerie\)/.test(x)) && studio.oth.some(x => /Wealth Revolution \(Cameron\)/.test(x)) && studio.oth.some(x => /Will.*Wealth Revolution/.test(x)), 'item 5: medical aid with Valerie, short-term with Cameron, the will with Capital Legacy where we are broker: ' + JSON.stringify(studio.oth));
+  ok(studio.biz.length === 1 && /^not .*Another broker/.test(studio.biz[0]), 'item 4: Business cover: the Keyman policy with another broker: ' + JSON.stringify(studio.biz));
+  /* an item whose broker is not known is amber, never a guess */
+  const unk = await p.evaluate(() => { const st = OV.app.state, it = st.blocks.investments.items.filter(i => i.provider === 'Coronation')[0]; delete it.ffBroker; it.wr = false; OV.app.setState(st); OV.app.go('investments'); return 1; }); await p.waitForTimeout(300);
+  const unkRow = await p.evaluate(() => [...document.querySelectorAll('#main table.inv tr.pol')].map(r => [(r.querySelector('[data-bk]') || { getAttribute: () => null }).getAttribute('data-bk'), (r.querySelector('.bkt') || {}).textContent]).filter(x => x[0] === 'unknown')[0]);
+  ok(unk && unkRow && /Broker on record not known/.test(unkRow[1]), 'item 4: a broker nobody gave: amber "Broker on record not known": ' + JSON.stringify(unkRow));
+
+  /* ---- items 4, 5 in the Presentation ---- */
+  await p.click('#btnPresent'); await p.waitForTimeout(500);
+  const pres = {};
+  await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); pres.pol = await p.evaluate(() => [...document.querySelectorAll('#pSlide td.tick i[data-bk]')].map(x => x.getAttribute('data-bk')));
+  await p.evaluate(() => OV.present.go('retire')); await p.waitForTimeout(300); pres.ret = await p.evaluate(() => [...document.querySelectorAll('#pSlide td.tick')].map(td => ((td.querySelector('i[data-bk]') || { getAttribute: () => null }).getAttribute('data-bk')) + ' ' + ((td.querySelector('.bkt') || {}).textContent || '')));
+  await p.screenshot({ path: out + '/s353-pres-retire.png', fullPage: false });
+  await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(300); pres.oth = await p.evaluate(() => [...document.querySelectorAll('#pSlide [data-bk]')].map(x => x.getAttribute('data-bk') + ' ' + x.textContent.trim()));
+  await p.evaluate(() => OV.present.go('group')); await p.waitForTimeout(300); pres.grp = await p.evaluate(() => document.querySelectorAll('#pSlide i.bkg[data-bk]').length);
+  await p.evaluate(() => OV.present.close());
+  ok(pres.pol.length >= 1 && pres.pol.every(x => x === 'wr'), 'items 4 in the Presentation: the policy has the green tick: ' + JSON.stringify(pres.pol));
+  ok(pres.ret.length >= 2 && pres.ret.every(x => /^(wr|not|unknown) /.test(x) && /Broker on record|not known/.test(x)), 'item 4 in the Presentation: every retirement fund has its broker on record: ' + JSON.stringify(pres.ret));
+  ok(pres.oth.some(x => /Wealth Revolution \(Valerie\)/.test(x)) && pres.oth.some(x => /Wealth Revolution \(Cameron\)/.test(x)), 'item 5 in the Presentation: Valerie and Cameron named: ' + JSON.stringify(pres.oth));
+  ok(pres.grp >= 1, 'item 4 in the Presentation: group benefits carry the broker mark');
+
+  /* ---- items 4, 5 in the PDF: saved for a look (s353-pdf.pdf); its text holds the broker on record on the Retirement funds page ---- */
+  const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
+  fs.writeFileSync(out + '/s353-pdf.pdf', Buffer.from(bytes)); ok(bytes.length > 5000, 'items 4, 5: the PDF is made (' + bytes.length + ' bytes)');
   ok(!errs.length, 'no page error: ' + errs.join(' | '));
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 });

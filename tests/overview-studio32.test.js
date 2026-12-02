@@ -100,7 +100,8 @@ test('item 8 (already the rule since Studio 2.5, kept): from the past only the n
 });
 
 test('item 9: Another broker on the Business page\'s Keyman row', () => {
-  assert.ok(/'Another broker' : p\.broker\) \+ '<\/td><\/tr>'/.test(app('js/ov-ui.js')));
+  assert.ok(/bkCell\(\{ ffBroker: p\.broker \}, 'business'\)/.test(app('js/ov-ui.js')), 'Studio 3.5.3: the business row\'s broker through calc.brokerOf');
+  assert.strictEqual(calc.brokerWord('Other broker', 'business').text, 'Another broker');
 });
 
 /* Item 10 (Paul, 2 December 09:42): the BrightRock income balance rule, on the initial FNA and the current policy schedule only */
