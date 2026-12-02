@@ -96,7 +96,7 @@
         if (q.printedTotals) {
           schema.PILLARS.forEach(function (p) {
             var pt = q.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return;
-            p.keys.forEach(function (k) { if (differs(pt[k], t[p.id][k])) add('totals.printed', block, where, 'The document prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(t[p.id][k]) + '.'); });
+            p.keys.forEach(function (k) { if (differs(pt[k], t[p.id][k])) add('totals.printed', block, where, 'The quote prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(t[p.id][k]) + '.'); });
           });
         }
         if (isNum(q.disabilityAge) && isNum(h.disabilityAge) && q.disabilityAge !== h.disabilityAge) add('age', block, where, 'The quote covers disability to age ' + q.disabilityAge + '; the Fact Find says ' + h.disabilityAge + '.');

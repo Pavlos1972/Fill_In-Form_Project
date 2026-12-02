@@ -95,10 +95,10 @@ test('acceptance 12 (the maths): the shortfall is worked from the FNA shown and 
   assert.strictEqual(calc.shortfall(s).quote, q, 'a servicing FNA of this review counts as this year\'s FNA'); assert.strictEqual(calc.shortfall(s).last, false);
 });
 
-test('spec 4.4: the totals shown are the document\'s printed totals; a printed total that differs from the lines by more than R1 is a check', () => {
+test('spec 4.4 (Studio 3.3, item 1: the totals are ALWAYS the lines added up): a printed total that differs from the lines by more than R1 is only a check', () => {
   const s = marsh(), q = change(s);
   assert.deepStrictEqual(calc.shownTotals(q).lsd, { lump: 12900000, monthly: 82000 });
-  q.printedTotals.life.lump = 7000000; assert.strictEqual(calc.shownTotals(q).life.lump, 7000000, 'the printed total is what is displayed');
+  q.printedTotals.life.lump = 7000000; assert.strictEqual(calc.shownTotals(q).life.lump, calc.totals(q).life.lump, 'the lines added up are what is displayed (Studio 3.3)');
   assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'totals.printed' && /R7,000,000/.test(p.message)));
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.shownTotals\(/.test(app(f)), f));
 });

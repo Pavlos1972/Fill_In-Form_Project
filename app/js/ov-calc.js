@@ -552,12 +552,9 @@
     return { has: true, quote: f, last: fs.last, fna: fna, group: g, pi: pi, rf: rf, cover: { life: r2(g.life + pi.gross + rf.value), sev: g.sev, lsd: g.lsd, ip: g.ip },
       short: { life: floor(fna.life - (g.life + pi.gross + rf.value)), sev: floor(fna.sev - g.sev), lsd: floor(fna.lsd - g.lsd), ip: floor(fna.ip - g.ip) } };
   }
-  /* The totals a table shows (spec 4.4): the document's PRINTED totals where it printed them, otherwise the lines added up (a monthly instalment is in its own pillar only). The check compares the two. */
-  function shownTotals(x) {
-    var t = totals(x), pt = x && x.printedTotals;
-    if (pt && typeof pt === 'object') P.forEach(function (p) { var c = pt[p.id]; if (!c || typeof c !== 'object') return; p.keys.forEach(function (k) { if (isNum(c[k])) t[p.id][k] = c[k]; }); });
-    return t;
-  }
+  /* The totals a table shows: Studio 3.3 (item 1, Paul 02/12/2026): ALWAYS the lines of each column added up (income portions and instalments included, a figure filled from an old document too); a document's printed total
+     never replaces the sum: it only feeds the amber check "the schedule prints X; the lines add up to Y" (ov-check.js). */
+  function shownTotals(x) { return totals(x); }
   /* ---------- Studio 3.2 (item 10, Paul 02/12/2026 09:42): the BrightRock income balance rule ----------
      On the INITIAL BrightRock FNA quote (kind fna or svfna, never a counter offer) and on a current BrightRock policy schedule, the Total income protected under life cover, lump sum disability and income protector must be
      exactly equal: the quote protects the client's net income, and the income protector total IS the net income. Any later quote (servicing change, reduced, shortfall, comparative) may differ and is never judged. The rule only
