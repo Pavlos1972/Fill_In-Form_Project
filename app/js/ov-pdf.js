@@ -362,9 +362,11 @@
     };
     var body = ROWS.map(function (r) {
       var cs = gs.map(function (g) { return cellOf(g, r[0]); }), join = function (f) { return cs.map(f).join('\n'); };
-      return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(gs.map(function (g) { var bb = bkOf(g); return (calc.tradeName(g.provider) || 'Group scheme') + ' (' + (bb.st === 'unknown' ? 'broker not known' : bb.st === 'wr' ? bb.text : 'broker: ' + bb.text) + ')'; }).join('\n')), styles: { halign: 'left' } }, right(join(function (c) { return c.amount; })), right(join(function (c) { return c.ends; })), right(join(function (c) { return c.wait; })), { content: t(join(function (c) { return c.src; })), styles: { halign: 'left' } }];
+      return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(gs.map(function (g) { return calc.tradeName(g.provider) || 'Group scheme'; }).join('\n')), styles: { halign: 'left' } }, right(join(function (c) { return c.amount; })), right(join(function (c) { return c.ends; })), right(join(function (c) { return c.wait; })), { content: t(join(function (c) { return c.src; })), styles: { halign: 'left' } }];
     });
-    return table(doc, y, { head: [['Benefit', 'Provider', 'Amount', 'Ends at', 'Waiting period', 'Source and date']], colw: [55, 50, 40, 32, 30, 66], align: ['left', 'left'], body: body });
+    y = table(doc, y, { head: [['Benefit', 'Provider', 'Amount', 'Ends at', 'Waiting period', 'Source and date']], colw: [55, 50, 40, 32, 30, 66], align: ['left', 'left'], body: body });
+    /* Studio 3.5.3 (item 4): the broker on record of each scheme, once, under the table (one cell holds several schemes, so no mark in it) */
+    return table(doc, y + 2, { draw: drawOv, head: [['Scheme', 'Broker on record']], colw: [105, 168], align: ['left', 'left'], body: gs.map(function (g) { var bb = bkOf(g); return [{ content: t(calc.tradeName(g.provider) || 'Group scheme'), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(bb.text), ov: { tick: bb.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } }]; }) });
   }
   /* ---------- 7.3 Investments (discretionary only) ---------- */
   function srcLine(vs, date, state) { var k = vs && vs.kind, d = (vs && vs.date) || date || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k ? 'Statement' : '', yr = calc.olderYear(state, d); return w ? w + (d ? ' ' + d : '') + (yr ? '  [' + yr + ']' : '') : '-'; }

@@ -47,7 +47,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
   }
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(250);
   ok(/R68,650/.test(await p.evaluate(() => document.querySelector('#main tbody[data-comp^="ptot|"] tr.tot.inc').textContent)), '1. the failing case: 53,550 + 15,100 shows R68,650 under lump sum disability');
-  ok(await p.evaluate(() => [...document.querySelectorAll('#checks *, #main *')].some(e => /The schedule prints R53,550 for lump sum disability \(monthly\); the lines add up to R68,650\./.test(e.textContent))), '1. the printed total is only the amber check, in its words');
+  ok(!(await p.evaluate(() => [...document.querySelectorAll('#checks *, #main *')].some(e => /The schedule prints R53,550 for lump sum disability/.test(e.textContent)))), '1. Studio 3.5.3 (Paul): R53,550 is the household\'s own figure, not a printed total: no check');
   await p.evaluate(() => document.querySelector('#main tbody[data-comp^="ptot|"]').scrollIntoView({ block: 'center' })); await p.screenshot({ path: out + '/s33-policy-open.png' });
 
   /* item 2: every total cell under the header cell of its pillar in the table directly above, within 2 px, cards open and closed */

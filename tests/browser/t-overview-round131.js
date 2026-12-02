@@ -76,7 +76,7 @@ srv.listen(0, async () => {
   ok(!/severe illness and income protector/i.test(await p.evaluate(() => document.body.innerText + document.body.textContent)), '1. the combined label is nowhere');
 
   /* ---- 2. the premium warning ---- */
-  const pw = await p.evaluate(sel => ({ warn: (document.querySelector(sel + ' p.premwarn') || { textContent: '' }).textContent, bar: [...document.querySelectorAll(sel + ' input')].filter(i => /premium$/.test(i.getAttribute('data-p') || '')).map(i => i.value) }), CARD);
+  const pw = await p.evaluate(sel => ({ warn: (document.querySelector(sel + ' p.premwarn') || { textContent: '' }).textContent, bar: ((document.querySelector(sel + ' p.qdet') || { textContent: '' }).textContent.match(/Monthly premium (R[\d,.]+)/) || []).slice(1) }), CARD);          /* Studio 3.5.3: no box to type a quote's premium; the card's own line */
   ok(/R5,420\.01/.test(pw.warn) && /R5,420\.00/.test(pw.warn) && /letter/.test(pw.warn), '2. a ONE-cent difference gives the amber warning naming both figures: ' + pw.warn);
   ok(pw.bar.length === 1 && /^R?\s?5[ , ]?420([.,]00)?$/.test(pw.bar[0].trim()), '2. the premium box shows the letter’s figure: ' + JSON.stringify(pw.bar));
   const ck = await p.evaluate(() => OV.app.last.problems.filter(x => x.id === 'counter.premium').map(x => x.message)); ok(ck.length === 1 && /5,420\.01/.test(ck[0]), '2. and the Checks say it too');
@@ -134,8 +134,7 @@ srv.listen(0, async () => {
   await p.evaluate(sel => { const b = document.querySelector(sel + ' [data-see]'); if (b && !document.querySelector(sel + ' .uwdecision')) b.click(); }, CARD); await p.waitForTimeout(300);
   const PB = CARD + ' input[data-p="blocks.fna.quotes.1.premium"]';
   ok(await p.evaluate(sel => !!document.querySelector(sel + ' p.premwarn') && /after R5,420 p\.m\./.test(document.querySelector(sel + ' .premline').textContent), CARD), '2b. before typing: the warning and the line "after R5,420" are there');
-  await p.evaluate(sel => { const d = document.querySelector(sel + ' details.fixq'); if (d) d.open = true; }, CARD); await p.waitForTimeout(200);          // Studio 3.0: the premium is corrected in the fold "Correct the quote's details"
-  await p.fill(PB, '5500'); await p.dispatchEvent(PB, 'change'); await p.waitForTimeout(500);
+  await p.evaluate(() => { OV.store.setPath(OV.app.state, 'blocks.fna.quotes.1.premium', '5500', 'money'); OV.app.redraw(); }); await p.waitForTimeout(500);          // Studio 3.5.3: no fold to correct a quote by hand (the store's own path, as a corrected reading)
   const pt = await p.evaluate(sel => ({ warn: !!document.querySelector(sel + ' p.premwarn'), line: document.querySelector(sel + ' .premline').textContent, box: (document.querySelector(sel + ' input[data-p="blocks.fna.quotes.1.premium"]') || { value: '' }).value, q: OV.app.state.blocks.fna.quotes[1].offer, prem: OV.app.state.blocks.fna.quotes[1].premium }), CARD);
   ok(!pt.warn && /after R5,500 p\.m\./.test(pt.line) && pt.q.revPremium === 5500 && pt.q.quotePremium === 5500 && pt.prem === 5500, '2b. a premium typed on the counter offer quote is the adviser\u2019s check of the figure: the warning goes, the line under it and the letter\u2019s stored figure follow at once: ' + JSON.stringify({ warn: pt.warn, line: pt.line.slice(0, 60), rev: pt.q.revPremium }));
 

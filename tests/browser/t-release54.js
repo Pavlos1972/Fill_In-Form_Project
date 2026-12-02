@@ -65,7 +65,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/Pending client decision/.test(await p.evaluate(() => document.querySelector('.statusbadge').textContent)), '3. a new quote is "Pending client decision"');
   ok(await p.evaluate(() => [...document.querySelectorAll('tr.ln')].filter(r => /N\/A/.test(r.textContent)).length) === 8, '3. every need line shows N/A in the cells that are not part of its need (Studio 3.0, spec 4.1: household, child, debt, death-related, dread)');
   /* Studio 3.0: an empty cell that is not part of its need is N/A, not a box (lines come from the document only), so such a figure is put in through the page's own store, as a document would */
-  const set = async (path, v) => { const s = '[data-p="' + path + '"]'; if (await p.$(s)) { await p.fill(s, v); await p.press(s, 'Tab'); } else await p.evaluate(([pa, va]) => { OV.store.setPath(OV.app.state, pa, va, 'money'); OV.app.redraw(); OV.app.openAll(); }, [path, v]); };
+  const set = async (path, v) => { const s = '[data-p="' + path + '"]'; if (await p.$(s)) { await p.fill(s, v); await p.press(s, 'Tab'); } else await p.evaluate(([pa, va]) => { OV.store.setPath(OV.app.state, pa, va, /\.number$/.test(pa) ? 'text' : 'money');          /* Studio 3.5.3: the quote's details are no longer typed in a fold: the CP number is text */ OV.app.redraw(); OV.app.openAll(); }, [path, v]); };
   const q0 = 'blocks.fna.quotes.0.';
   await set(q0 + 'number', '100000001'); await set(q0 + 'aci', '10'); await set(q0 + 'premium', '2900');
   const money = { 1: [[500000, 5000], [450000, 5000], 0], 2: [[550000, 5000], [480000, 5000], 0], 3: [[1200000, 12000], [1200000, 12000], 12000], 4: [[200000, 4000], [200000, 4000], 4000], 5: [[50000, 1500], [50000, 1500], 1500] };

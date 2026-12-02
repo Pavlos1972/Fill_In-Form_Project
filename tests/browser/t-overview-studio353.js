@@ -71,7 +71,7 @@ srv.listen(0, async () => {
   const upright = r => r && r.wide && r.top && !r.bottom && r.tl && !r.br;
   const upside = r => r && r.wide && r.bottom && !r.top && r.br && !r.tl;
   const sideways = r => r && !r.wide && r.left && !r.right;
-  const click = async z => { await p.click('.dvo [data-z="' + z + '"]'); await p.waitForTimeout(250); };
+  const click = async z => { const el = await p.$('.dvo [data-z="' + z + '"]:not([disabled])'); if (!el) { ok(false, 'item 1: the window has its ' + z + ' button'); return; } await el.click(); await p.waitForTimeout(250); };
   const angle = () => p.evaluate(() => { const a = document.querySelector('.dvo .dvang'); return a ? a.textContent : null; });
   async function rotatePath(name, opener) {
     await opener(); await p.waitForSelector('.dvo .dvpage canvas', { timeout: 15000 }).catch(() => null); await p.waitForTimeout(300);
@@ -122,7 +122,7 @@ srv.listen(0, async () => {
   const k0 = await cnt(), c0 = await p.evaluate(sel => { const r = document.querySelector(sel); return { ok: !!(r && r.querySelector('.chkok')), chip: r ? [...r.querySelectorAll('.badge.chk')].map(x => x.title).join(' | ') : '' }; }, rowSel);
   ok(k0 >= 1 && c0.ok && /prints R9,999,999/.test(c0.chip), 'item 2: the policy row has its amber To check (the printed total) with an Accept tick; Personal risk policies counts ' + k0 + ': ' + c0.chip);
   await p.screenshot({ path: out + '/s353-accept-before.png', fullPage: false });
-  await p.click(rowSel + ' .chkok'); await p.waitForTimeout(400);
+  if (await p.$(rowSel + ' .chkok')) await p.click(rowSel + ' .chkok'); await p.waitForTimeout(400);
   const k1 = await cnt(), c1 = await p.evaluate(sel => { const r = document.querySelector(sel); return r ? [...r.querySelectorAll('.badge.chk')].map(x => x.title).join(' | ') : ''; }, rowSel);
   ok(k1 === k0 - 1 && !/prints R9,999,999/.test(c1), 'item 2: after Accept the message leaves the card and the count goes down (' + k0 + ' -> ' + k1 + ')');
   const pan = await p.evaluate(() => { const d = document.querySelector('#checks details.chkall'); if (d) d.open = true; const a = document.querySelector('#checks details.accd'); return a ? a.textContent : ''; });

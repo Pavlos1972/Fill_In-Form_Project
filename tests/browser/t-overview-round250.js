@@ -32,7 +32,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/r25.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString();
   ok(/120000101/.test(all) && !/120000102/.test(all) && !/120000103/.test(all), '2. the PDF prints the open quote and neither History quote');
-  ok(/Northwind Ltd scheme\s+R5,800,000.*Statement 30\/06\/2024 \[2024\]/.test(all), '2. the PDF marks the 2024 group statement with its year (Studio 3.0: in the Source and date column)');
+  ok(/Northwind Ltd scheme[^\n]*R5,800,000.*Statement 30\/06\/2024 \[2024\]/.test(all), '2. the PDF marks the 2024 group statement with its year (Studio 3.0: in the Source and date column)');
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(200);
   const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText);
   ok(/120000101/.test(pv) && !/120000102/.test(pv), '2. the Presentation shows only the open quote');
