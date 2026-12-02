@@ -28,3 +28,24 @@ test('item 1: every Total row is the lines of its column added up; a printed tot
   assert.strictEqual(calc.shownTotals(q).life.lump, calc.totals(q).life.lump, 'a quote too');
   assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'totals.printed' && /^The quote prints R7,000,000/.test(x.message)));
 });
+
+test('item 4: the change moment pay-out mirrors the guide: its rows, wording and order, each row\'s pay-out date as printed (none carried), and the guide\'s own lines', () => {
+  const s = marsh(), fna = calc.quotes(s, 'fna')[0];
+  const q = docs.applyCmp(s, { number: fna.number, activationDate: '01/05/2027', activationText: '1 May 2027', asAt: '10 December 2025', growth: '5%', rows: [
+    { key: 'total', label: 'Total for all your needs', today: 1200000, projected: 1900000, payoutDate: null },
+    { key: 'retirement', label: 'Your retirement needs', today: 900000, projected: 1500000, payoutDate: 'From 1 June 2041' },
+    { key: 'child', label: 'Your childcare needs for Mia', name: 'Mia', sname: 'Marsh', today: 300000, projected: 400000, payoutDate: '30 November 2034' }] }, 'BR CMPO - 110000001.pdf');
+  assert.ok(q && q.cmp, 'read into the FNA');
+  const b = calc.cmpBlock(q.cmp);
+  assert.deepStrictEqual(b.rows.map(r => r.label), ['Total for all your needs', 'Your retirement needs', 'Your childcare needs for Mia']);
+  assert.deepStrictEqual(b.rows.map(r => r.payout), ['', 'From 1 June 2041', '30 November 2034'], 'a row the guide gives no date stays empty; the others exactly as printed');
+  assert.deepStrictEqual(b.lines, ['Pay-out values and projections as at 10 December 2025', 'Date the pay-out will be activated: 1 May 2027', 'Yearly growth rate: 5%']);
+  assert.ok(/Read the WHOLE guide/.test(app('js/ov-docs.js')), 'the reading reads every page');
+  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.cmpBlock\(/.test(app(f)), f));
+});
+
+test('item 6: a Premium button on the Presentation highlights the Premium column and every Monthly premium row', () => {
+  const pr = app('js/ov-present.js');
+  assert.ok(/\['prem', 'Premium'\]/.test(pr), 'the button');
+  assert.ok((pr.match(/'prem'\)/g) || []).length >= 4 && /data-pil="prem"/.test(pr), 'the cells it lights');
+});

@@ -479,3 +479,4 @@ input.noinfo::placeholder { color: #9a6200; opacity: 1; font-size: 11px; }
 #main .ccard input { width: 100%; box-sizing: border-box; max-width: none; }          /* Studio 3.2: a name such as the broker's is never cut in a card */
 #main .ccard .f input:not([list]) { padding-right: 10px; }          /* the Fact Find's room for a status pill: the Studio's header boxes have none */
 .ovt.pols .p-w { width: 9%; } .ovt.pols .p-aci { width: 16%; }          /* Studio 3.3: the open card's Waiting period box fits "3 months" */
+#main ul.cmplines, .pres ul.cmplines { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #33424d; }

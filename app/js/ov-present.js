@@ -79,7 +79,7 @@
   function note(text) { return '<p class="pnote">' + esc(text) + '</p>'; }
   function ageText(age) { return age ? '\nAge ' + age : ''; }
   var PILL_ROW = [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector']];
-  var BUTTONS = PILL_ROW.concat([['aci', 'ACI'], ['abi', 'ABI']]);
+  var BUTTONS = PILL_ROW.concat([['aci', 'ACI'], ['abi', 'ABI'], ['prem', 'Premium']]);          // Studio 3.3 (item 6): the Premium button highlights the Premium column and every Monthly premium row
   function pillBtns() { return BUTTONS.map(function (p) { return '<button type="button" class="pbtn" data-act="pil" data-p="' + p[0] + '">' + ico(p[0]) + '<span>' + p[1] + '</span></button>'; }).join(''); }
   function keySwitch() { return '<button type="button" class="pswitch' + (ps.keys ? ' on' : '') + '" data-act="keys" role="switch" aria-checked="' + ps.keys + '"><span class="sw"></span><span class="st">Key points: ' + (ps.keys ? 'on' : 'off') + '</span></button>'; }
   /* The pills; the Key points switch only where key points can show (a quote, a policy's lines). */
@@ -123,7 +123,7 @@
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' : '') + '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">Total lump sum</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td('', '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
         '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">Total income protected</td>' + td(PM(tt.life.monthly), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), rc('lsd'), 'lsd') + td(PM(tt.ip.monthly), rc('ip'), 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '</tr>' +
         (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +          /* Studio 3.2 (item 10): the initial FNA and the policy schedule must balance */
-        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="5">Monthly premium' + (c.rates ? ' \u00b7 ' + esc(c.rates) : '') + '</td><td colspan="4">' + AP(c.premium) + '</td></tr>';
+        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="5">Monthly premium' + (c.rates ? ' \u00b7 ' + esc(c.rates) : '') + '</td><td colspan="4" data-pil="prem">' + AP(c.premium) + '</td></tr>';
     }
     return tbl(LINE_W, linesHead(age), body, 'lines');
   }
@@ -143,9 +143,9 @@
       body += '<tr class="tot" data-keys="total-lump"><td class="l">Total lump sum</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td('', '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '<td></td></tr>' +
         '<tr class="tot" data-keys="total-ip"><td class="l">Total income protected</td>' + td(PM(tt.life.monthly), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(tt.lsd.monthly), rc('lsd'), 'lsd') + td(PM(tt.ip.monthly), rc('ip'), 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + '<td></td></tr>' +
         (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="9"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
-        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="8">Monthly premium</td>' + td(AP(c.premium)) + '</tr>';
+        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="8">Monthly premium</td>' + td(AP(c.premium), '', 'prem') + '</tr>';
     }
-    return tbl(POL_W, th('Need', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageText(age), 'lsd') + th('Income protector / sickness benefit' + ageText(age), 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium'), body, 'lines pgrid');
+    return tbl(POL_W, th('Need', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageText(age), 'lsd') + th('Income protector / sickness benefit' + ageText(age), 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), body, 'lines pgrid');
   }
 
   /* ---------- a quote: its tabs ---------- */
@@ -156,10 +156,10 @@
   function cmpView(q) {
     var m = q.cmp; if (!m) return '';
     if (!(m.rows && m.rows.length)) return note(m.reason || 'The insurer gave no change moment pay-out for this quote.');
-    var lbl = { total: 'Total for all your needs', retirement: 'Your retirement needs', childcare: 'Your childcare needs' };
-    return tbl([30, 17, 30, 23], th('', '', 'l') + th('Today') + th('Projected value at your change moment date') + th('Pay-out date'), m.rows.map(function (r) {
-      return '<tr>' + td('<b>' + esc(r.key === 'child' ? ((r.name || '') + ' ' + (r.sname || '')).trim() : (lbl[r.key] || r.key)) + '</b>', 'l') + td(A(r.today)) + td(A(r.projected)) + td(esc(r.payoutDate || '')) + '</tr>';
-    }).join('')) + note('Retirement part: paid monthly for 10 years from the month after the policy anniversary that follows age 65 (so about 65 to 75), growing 5% a year. Childcare part: a once-off lump sum for each child when their childcare cover ends. Only paid if you are alive and the linked cover is still in place.');
+    var cb = calc.cmpBlock(m);          // Studio 3.3 (item 4): the guide's own summary block
+    return tbl([30, 17, 30, 23], th('', '', 'l') + th('Today') + th('Projected value at your change moment date') + th('Pay-out date'), cb.rows.map(function (r) {
+      return '<tr>' + td('<b>' + esc(r.label) + '</b>', 'l') + td(A(r.today)) + td(A(r.projected)) + td(esc(r.payout)) + '</tr>';
+    }).join('')) + (cb.lines.length ? '<ul class="cmplines">' + cb.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + note('Retirement part: paid monthly for 10 years from the month after the policy anniversary that follows age 65 (so about 65 to 75), growing 5% a year. Childcare part: a once-off lump sum for each child when their childcare cover ends. Only paid if you are alive and the linked cover is still in place.');
   }
   function compareView(q) {
     var c = calc.compare(state(), q), row = function (label, r, d) {
@@ -257,16 +257,16 @@
       var it = e.item, tt = calc.totals(it), lines = calc.activeLines(it), has = lines.length, bn = it.benefits || {}, bd = function (k) { return bn[k] ? '<small class="bdesc">' + esc(bn[k]) + '</small>' : ''; };
       var w = (lines.filter(function (l) { return l.waiting && l.waiting !== 'N/A'; })[0] || {}).waiting;
       return '<tr' + (has ? ' data-act="pol" data-i="' + i + '"' : '') + '>' + tickCell('<b>' + esc(calc.nameNo(it.insurer, it.policyNo) || 'Policy') + '</b><small>' + esc([it.product, it.doc ? 'Start ' + it.doc : '', calc.schedWord(it)].filter(Boolean).join('  |  ')) + '</small>' + pnote + vp(idxOf('policies', 'items', it)), !!it.wr) +
-        td((has ? A(tt.life.lump) : A(null)) + bd('life'), '', 'life') + td((has ? A(tt.sev.lump) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(tt.lsd.lump) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(tt.ip.monthly) : A(null)) + bd('ip'), '', 'ip') + td(esc(w || '-')) + td(AC(it), '', 'aci') + td(calc.abiList(it) ? '<span class="a abil">' + esc(calc.abiList(it)).replace(/ \/ /g, ' /&#8203; ') + '</span>' : PC(it.abi), '', 'abi') + td(AP(it.premium))          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>';
+        td((has ? A(tt.life.lump) : A(null)) + bd('life'), '', 'life') + td((has ? A(tt.sev.lump) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(tt.lsd.lump) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(tt.ip.monthly) : A(null)) + bd('ip'), '', 'ip') + td(esc(w || '-')) + td(AC(it), '', 'aci') + td(calc.abiList(it) ? '<span class="a abil">' + esc(calc.abiList(it)).replace(/ \/ /g, ' /&#8203; ') + '</span>' : PC(it.abi), '', 'abi') + td(AP(it.premium), '', 'prem')          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>';
     }).join('');
-    var tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l">' + label + '</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(AP(prem)) + '</tr>'; };
+    var tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l">' + label + '</td>' + td(A(tt.life.lump), '', 'life') + td(A(tt.sev.lump), '', 'sev') + td(A(tt.lsd.lump), '', 'lsd') + td(PM(tt.ip.monthly), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(AP(prem), '', 'prem') + '</tr>'; };
     rows += tot('Total', pt.all, pt.premium.all, 'tot');          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return /bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; }); }).map(function (e) {
       var it = e.item; return '<h3 class="plines">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age);          /* Studio 3.3 (item 2) */
     }).join('');
     return head(b, hb(false)) + tools('<span class="phint">Click a policy to see it on its own</span>') +
-      tbl(POL_W, th('Policy', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector / sickness benefit' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium'), rows, 'pols') + lineTabs;
+      tbl(POL_W, th('Policy', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector / sickness benefit' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols') + lineTabs;
   }
   /* ---------- Studio 3.0 (spec 15): the slides of Where you are now, the same tables as the Studio ---------- */
   function srcTxt(vs, date) { var k = vs && vs.kind, d = (vs && vs.date) || date || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k ? 'Statement' : '', y = calc.olderYear(state(), d); return w ? esc(w + (d ? ' ' + d : '')) + (y ? ' <span class="ychip">' + y + '</span>' : '') : '<span class="none">&ndash;</span>'; }

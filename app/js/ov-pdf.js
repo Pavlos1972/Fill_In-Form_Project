@@ -185,9 +185,10 @@
     var m = q.cmp; if (!m) return y;
     setText(doc, DEEP, FS.sub, true); doc.text('Your change moment pay-out', M, y + 5); y += 8;
     if (!(m.rows && m.rows.length)) return note(doc, y, m.reason || 'The insurer gave no change moment pay-out for this quote.');
-    var lbl = { total: 'Total for all your needs', retirement: 'Your retirement needs', childcare: 'Your childcare needs' };
+    var cb = calc.cmpBlock(m);          // Studio 3.3 (item 4): the guide's own summary block
     y = table(doc, y, { head: [['', 'Today', 'Projected value at your change moment date', 'Pay-out date']], colw: [90, 50, 80, 53], align: ['left', 'right', 'right', 'right'],
-      body: m.rows.map(function (r) { return [{ content: t(r.key === 'child' ? ((r.name || '') + ' ' + (r.sname || '')).trim() : (lbl[r.key] || r.key)), styles: { halign: 'left' } }, right(A(r.today)), right(A(r.projected)), right(r.payoutDate || '')]; }) });
+      body: cb.rows.map(function (r) { return [{ content: t(r.label), styles: { halign: 'left', fontStyle: r.key === 'total' ? 'bold' : 'normal' } }, right(A(r.today)), right(A(r.projected)), right(r.payout)]; }) });
+    cb.lines.forEach(function (x) { y = note(doc, y + 1, x); });
     return note(doc, y + 1, 'Retirement part: paid monthly for 10 years from the month after the policy anniversary that follows age 65 (so about 65 to 75), growing 5% a year. Childcare part: a once-off lump sum for each child when their childcare cover ends. Only paid if you are alive and the linked cover is still in place.');
   }
   function compareTable(doc, y, state, q) {
