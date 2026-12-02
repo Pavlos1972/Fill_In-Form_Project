@@ -134,13 +134,21 @@
   function quoteHead(q, right) {          // Studio 3.0 (spec 8 parts 1 and 2): the kind chip and "<Insurer> <kind> <number> · <date> · R<premium> p.m."
     return '<div class="qhead"><span class="badge ' + esc(calc.statusClass(q, state())) + '">' + esc(calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q, state())) + '</span><span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q)) + '</span>' + (right || '') + '</div>';
   }
-  function cmpView(q) {
-    var m = q.cmp; if (!m) return '';
-    if (!(m.rows && m.rows.length)) return note(m.reason || 'The insurer gave no change moment pay-out for this quote.');
-    var cb = calc.cmpBlock(m);          // Studio 3.3 (item 4): the guide's own summary block
-    return tbl([30, 17, 30, 23], th('', '', 'l') + th('Today') + th('Projected value at your change moment date') + th('Pay-out date'), cb.rows.map(function (r) {
-      return '<tr>' + td('<b>' + esc(r.label) + '</b>', 'l') + td(A(r.today)) + td(A(r.projected)) + td(esc(r.payout)) + '</tr>';
-    }).join('')) + (cb.lines.length ? '<ul class="cmplines">' + cb.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + note('Retirement part: paid monthly for 10 years from the month after the policy anniversary that follows age 65 (so about 65 to 75), growing 5% a year. Childcare part: a once-off lump sum for each child when their childcare cover ends. Only paid if you are alive and the linked cover is still in place.');
+  function cmpView(q) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, the grey band over Today / Projected / Pay-out date, the rows as printed (amounts as printed, a date only where the guide prints one), the guide's own lines */
+    var m = q.cmp, H = '<h3 class="plines cmph">' + esc(calc.cmpHeading(state())) + '</h3>';
+    if (!m) return calc.cmpApplies(q) || q.cmpFile ? H + '<p class="pnote amberline">' + esc(q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read.' : calc.cmpMissing(q)) + '</p>' : '';
+    if (!(m.rows && m.rows.length)) return H + note(m.reason || 'The insurer gave no change moment pay-out for this quote.');
+    var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? '<span class="a">' + esc(calc.cmpAmt(v)) + '</span>' : ''; };
+    return H + tbl([30, 17, 30, 23], th('', '', 'l') + th('Today') + th('Projected value at your change moment date') + th('Pay-out date'), cb.rows.map(function (r) {
+      return '<tr>' + td('<b>' + esc(r.label) + '</b>', 'l') + td(cv(r.today)) + td(cv(r.projected)) + td(esc(r.payout || '')) + '</tr>';
+    }).join(''), 'payout guide').replace('<thead><tr>', '<thead><tr class="band"><th colspan="4" class="l">Your change moment pay-out value</th></tr><tr>') + (cb.lines.length ? '<ul class="cmplines">' + cb.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + cmpMoreView(cb);
+  }
+  /* Studio 3.5 (Paul 15:37): the monthly payments after the pay-out date; the year-by-year tables in a fold, closed until clicked, as on the screen */
+  function cmpMoreView(cb) {
+    var h = '', pt = function (title, last, rows) { return '<h5 class="projh">' + esc(title) + '</h5>' + tbl([34, 16, 50], th('Date', '', 'l') + th('Age next') + th(last), rows.map(function (r) { return '<tr>' + td(esc(r.date), 'l') + td(esc(r.age)) + td('<span class="a">' + esc(calc.cmpAmt(r.amount)) + '</span>') + '</tr>'; }).join(''), 'proj'); };
+    if (cb.monthly.length) h += tbl([60, 40], th('', '', 'l') + th(''), cb.monthly.map(function (r) { return '<tr>' + td(esc(r[0]), 'l') + td(esc(r[1])) + '</tr>'; }).join(''), 'payout guide monthly').replace(/<thead>[\s\S]*?<\/thead>/, '<thead><tr class="band"><th colspan="2" class="l">Monthly payments after the pay-out date</th></tr></thead>');
+    if (cb.hasProj) h += '<details class="projf"><summary>Year-by-year projections</summary>' + (cb.proj.growth.length ? pt('Growth before the pay-out date', 'Retirement change moment pay-out amount', cb.proj.growth) : '') + (cb.proj.monthly.length ? pt('Monthly pay-outs after the pay-out date', 'Monthly retirement change moment pay-out', cb.proj.monthly) : '') + cb.proj.child.map(function (c) { return pt(c.title, 'Childcare change moment pay-out amount', c.rows); }).join('') + '</details>';
+    return h;
   }
   function compareView(q) {
     var c = calc.compare(state(), q), row = function (label, r, d) {
@@ -163,7 +171,7 @@
   function quotesView(b) {
     var qs = calc.shownQuotes(state(), b.id);
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
-    var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!q.cmp, sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) ? 'quote' : ps.sub;
+    var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!(q.cmp || q.cmpFile || calc.cmpApplies(q)), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) ? 'quote' : ps.sub;
     var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '')) + '</button>'; }).join('') + '</span>' : '';
     var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
     var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteHead(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath)) + chips);
@@ -231,7 +239,7 @@
     var one = ps.pol != null ? ps0[ps.pol] : null;
     if (one) {
       var it = one.item, ppath = idxOf('policies', 'items', it);
-      return head(b, hb(true)) + '<div class="qhead"><button type="button" class="pchip back" data-act="polall">&larr; All policies</button><span class="qinfo">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product, it.doc ? 'Start ' + it.doc : ''].filter(Boolean).join('   |   '))          /* Studio 3.1: the trade name and number; Start, never DOC */ + '</span>' + vp(ppath) + '</div>' + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + linesTable(it, true, it.ipAge || age) + (it.cmp ? '<div class="qhead"><span class="qinfo">Your change moment pay-out</span>' + vp(ppath && ppath + '.cmp') + '</div>' + cmpView(it) : '');
+      return head(b, hb(true)) + '<div class="qhead"><button type="button" class="pchip back" data-act="polall">&larr; All policies</button><span class="qinfo">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product, it.doc ? 'Start ' + it.doc : ''].filter(Boolean).join('   |   '))          /* Studio 3.1: the trade name and number; Start, never DOC */ + '</span>' + vp(ppath) + '</div>' + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + linesTable(it, true, it.ipAge || age) + (it.cmp ? '<div class="qhead"><span class="qinfo"></span>' + vp(ppath && ppath + '.cmp') + '</div>' : '') + cmpView(it);
     }
     var ageH = ageText(age), ri = calc.replacementInfo(s), rows = ps0.map(function (e, i) {
       var pc = calc.pendingChange(s, e.item), pn = calc.policyNote(s, e, ri), pnote = (pc ? '<small class="pendnote">Pending: ' + esc(pc.text) + '</small>' : '') + (pn ? '<small class="rednote">' + esc(pn.text) + '</small>' + (pn.brokerText ? '<small class="' + (pn.record === 'moves' && !pn.date ? 'rednote' : 'bnote') + '">' + esc(pn.brokerText) + '</small>' : '') : '');
@@ -244,7 +252,7 @@
     rows += tot('Total', pt.all, pt.premium.all, 'tot');          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return /bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; }); }).map(function (e) {
-      var it = e.item; return '<h3 class="plines">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age) + (it.cmp ? '<h3 class="plines">Your change moment pay-out</h3>' + cmpView(it) : '');          /* Studio 3.4 (fault 9): the policy's own pay-out under its lines */
+      var it = e.item; return '<h3 class="plines">' + esc([calc.nameNo(it.insurer, it.policyNo) || 'Policy', it.product].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age) + cmpView(it);          /* Studio 3.4 (fault 9): the policy's own pay-out under its lines */
     }).join('');
     return head(b, hb(false)) + tools('<span class="phint">Click a policy to see it on its own</span>') +
       tbl(POL_W, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols') + lineTabs;
@@ -288,10 +296,10 @@
   function needsView() {
     var s = state(), fs = calc.fnaShown(s), sf = calc.shortfall(s), b = { id: 'shortfall', title: 'Needs & shortfall' }, yr = schema.reviewYear(s);
     if (!fs) return head(b) + empty('No FNA on file.');
-    var q = fs.quote, d = schema.parseDMY(q.date), sub = ps.sub === 'sf' ? 'sf' : (ps.sub === 'cmp' && q.cmp ? 'cmp' : 'fna');
+    var q = fs.quote, d = schema.parseDMY(q.date), sub = ps.sub === 'sf' ? 'sf' : (ps.sub === 'cmp' && (q.cmp || q.cmpFile || calc.cmpApplies(q)) ? 'cmp' : 'fna');
     var line = fs.last ? 'No ' + yr + ' FNA on file - the latest FNA is from ' + (d ? d.y : 'an earlier year') + (q.date ? ' (' + q.date + ')' : '') :          /* Paul's sentence of 30 November 13:16, the same as the Studio and the PDF */ 'Your needs analysis of ' + (d ? d.y : yr) + (q.date ? ' (' + q.date + ')' : '') + '.';
     var out = head(b, sub === 'fna' ? hb(true) : hb(false)) + '<div class="qhead"><span class="qinfo">' + esc(line) + '</span>' + vp(idxOf(schema.blockOfQuote[q.kind], 'quotes', q)) + '</div>' +
-      tools('<span class="psubs"><button type="button" class="psub' + (sub === 'fna' ? ' on' : '') + '" data-act="nsub" data-s="fna">The needs analysis</button><button type="button" class="psub' + (sub === 'sf' ? ' on' : '') + '" data-act="nsub" data-s="sf">The shortfall</button>' + (q.cmp ? '<button type="button" class="psub' + (sub === 'cmp' ? ' on' : '') + '" data-act="nsub" data-s="cmp">Your change moment pay-out</button>' : '') + '</span>');          /* Studio 3.3 (item 4): the FNA's pay-out block, the same as the Studio and the PDF */
+      tools('<span class="psubs"><button type="button" class="psub' + (sub === 'fna' ? ' on' : '') + '" data-act="nsub" data-s="fna">The needs analysis</button><button type="button" class="psub' + (sub === 'sf' ? ' on' : '') + '" data-act="nsub" data-s="sf">The shortfall</button>' + (q.cmp || q.cmpFile || calc.cmpApplies(q) ? '<button type="button" class="psub' + (sub === 'cmp' ? ' on' : '') + '" data-act="nsub" data-s="cmp">Your change moment pay-out</button>' : '') + '</span>');          /* Studio 3.3 (item 4): the FNA's pay-out block, the same as the Studio and the PDF */
     if (sub === 'cmp') return out + cmpView(q);
     if (sub === 'fna') return out + linesTable(q, false, q.disabilityAge || s.header.disabilityAge) + (calc.activeLines(q).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; }) ? note('Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.') : '');
     var rows = PILL_ROW.map(function (r) {
@@ -492,7 +500,7 @@
   }
   function setSub(sub) {
     var b = tabBlock(); if (!b || b.kind !== 'quotes') return false;
-    var q = currentQuote(b); if (!q || (sub === 'cmp' && !q.cmp)) return false;
+    var q = currentQuote(b); if (!q || (sub === 'cmp' && !(q.cmp || q.cmpFile || calc.cmpApplies(q)))) return false;          // Studio 3.5: the tab opens to say the guide is not on file too
     ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true;
   }
   function setPil(p, toggle) {

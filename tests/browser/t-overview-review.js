@@ -25,25 +25,25 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
 
   /* ---- 1. a pay-out typed under a BrightRock quote ---- */
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(60);
-  ok(await p.evaluate(() => !!document.querySelector('.cmpadd [data-addcmp]')), '1. a BrightRock quote without a pay-out offers "+ Add the change moment pay-out"');
-  ok(/No change moment pay-out guide found for CP/.test(await checks()), '1. and the checks ask for the guide');
-  await p.click('[data-addcmp]'); await p.waitForTimeout(60);
-  const labels = await p.evaluate(() => [...document.querySelectorAll('table.payout tbody tr')].map(r => r.querySelector('td').innerText.trim().replace(/\s+/g, ' ')));
+  ok(await p.evaluate(() => !!document.querySelector('.cmpmiss [data-addcmp]')), '1. a BrightRock quote without a pay-out offers "+ Add the change moment pay-out"');
+  ok(/Change moment pay-out guide not on file \(CP/.test(await checks()), '1. and the checks ask for the guide');
+  await p.click('[data-addcmp]'); await p.waitForTimeout(60); await p.evaluate(() => document.querySelectorAll('details.fixq:not([open]) > summary').forEach(x => x.click())); await p.waitForTimeout(60); 
+  const labels = await p.evaluate(() => [...document.querySelectorAll('details.fixq table.payout tbody tr')].map(r => r.querySelector('td').innerText.trim().replace(/\s+/g, ' ')));
   ok(labels.length === 5 && /Total for all your needs/.test(labels[0]) && /retirement/.test(labels[1]) && /childcare/.test(labels[2]), '1. the rows: total, retirement, childcare and a row for each child (' + labels.join(' | ') + ')');
-  ok(await p.evaluate(() => [...document.querySelectorAll('table.payout tbody tr')].slice(3).every(r => r.querySelectorAll('input[data-p$=".name"]').length === 1)) && await p.evaluate(() => document.querySelector('table.payout tbody tr:nth-child(4) input[data-p$=".name"]').value) === 'Amy', '1. the child rows carry the children\'s names');
-  const fill = async (suffix, v) => { await p.fill('table.payout tbody tr:nth-child(1) input[data-p$="' + suffix + '"]', v); };
-  await fill('.today', '30000'); await fill('.projected', '80000'); await fill('.payoutDate', '31/12/2046');
-  const row = await p.evaluate(() => { const c = OV.app.state.blocks.fna.quotes[0].cmp; return [c.rows[0].today, c.rows[0].projected, c.rows[0].payoutDate, c.st, c.by]; });
-  ok(JSON.stringify(row) === JSON.stringify([30000, 80000, '31/12/2046', 'confirmed', 'person']), '1. what is typed is kept as numbers and a date, and checks the pay-out: ' + JSON.stringify(row));
-  await p.fill('table.payout tbody tr:nth-child(2) input[data-p$=".today"]', '20000'); await p.fill('table.payout tbody tr:nth-child(2) input[data-p$=".projected"]', '60000'); await p.fill('table.payout tbody tr:nth-child(2) input[data-p$=".payoutDate"]', '31/12/2046');
+  ok(await p.evaluate(() => [...document.querySelectorAll('details.fixq table.payout tbody tr')].slice(3).every(r => r.querySelectorAll('input[data-p$=".name"]').length === 1)) && await p.evaluate(() => document.querySelector('details.fixq table.payout tbody tr:nth-child(4) input[data-p$=".name"]').value) === 'Amy', '1. the child rows carry the children\'s names');
+  const fill = async (suffix, v) => { await p.fill('details.fixq table.payout tbody tr:nth-child(1) input[data-p$="' + suffix + '"]', v); };
+  await fill('.today', '30000'); await fill('.projected', '80000'); await fill('.payoutText', '31/12/2046');
+  const row = await p.evaluate(() => { const c = OV.app.state.blocks.fna.quotes[0].cmp; return [c.rows[0].today, c.rows[0].projected, c.rows[0].payoutText, c.st, c.by]; });
+  ok(JSON.stringify(row) === JSON.stringify([30000, 80000, '31/12/2046', 'confirmed', 'person']), '1. what is typed is kept as numbers and the date as typed (Studio 3.5: a pay-out date as printed), and checks the pay-out: ' + JSON.stringify(row));
+  await p.fill('details.fixq table.payout tbody tr:nth-child(2) input[data-p$=".today"]', '20000'); await p.fill('details.fixq table.payout tbody tr:nth-child(2) input[data-p$=".projected"]', '60000'); await p.fill('details.fixq table.payout tbody tr:nth-child(2) input[data-p$=".payoutText"]', '31/12/2046');
   await p.evaluate(() => OV.app.redraw()); await p.waitForTimeout(60);
-  ok(!/No change moment pay-out guide found for CP/.test(await checks()), '1. a typed pay-out answers the check');
-  ok(await p.evaluate(() => !document.querySelector('[data-addcmpchild]') && !document.querySelector('[data-delcmprow]') && !document.querySelector('table.payout .xbtn') && document.querySelectorAll('table.payout thead th').length === 4), '1. the pay-out table has no x on a row and no "+ A child row" (rows come only from the guide), four columns');
+  ok(!/Change moment pay-out guide not on file \(CP/.test(await checks()), '1. a typed pay-out answers the check');
+  ok(await p.evaluate(() => !document.querySelector('[data-addcmpchild]') && !document.querySelector('[data-delcmprow]') && !document.querySelector('details.fixq table.payout .xbtn') && document.querySelectorAll('details.fixq table.payout thead th').length === 4), '1. the pay-out table has no x on a row and no "+ A child row" (rows come only from the guide), four columns');
   await p.fill('input[data-p$=".cmp.number"]', '999'); await p.evaluate(() => OV.app.redraw()); ok(/CP 999/.test(await checks()) && /not for this quote/.test(await checks()), '1. a pay-out for another CP number is flagged');
   await p.fill('input[data-p$=".cmp.number"]', '100000001'); await p.evaluate(() => OV.app.redraw());
   await p.click('[data-delcmp]'); await p.waitForTimeout(40); ok(await p.evaluate(() => OV.app.state.blocks.fna.quotes[0].cmp === null && !!document.querySelector('[data-addcmp]')), '1. Remove takes the table out (after asking) and the Add button is back');
-  await p.click('[data-addcmp]'); await fill('.today', '30000'); await fill('.projected', '80000'); await fill('.payoutDate', '31/12/2046');
-  await p.fill('table.payout tbody tr:nth-child(2) input[data-p$=".today"]', '20000'); await p.fill('table.payout tbody tr:nth-child(2) input[data-p$=".projected"]', '60000');
+  await p.click('[data-addcmp]'); await p.waitForTimeout(60); await p.evaluate(() => document.querySelectorAll('details.fixq:not([open]) > summary').forEach(x => x.click())); await p.waitForTimeout(60); await fill('.today', '30000'); await fill('.projected', '80000'); await fill('.payoutText', '31/12/2046');
+  await p.fill('details.fixq table.payout tbody tr:nth-child(2) input[data-p$=".today"]', '20000'); await p.fill('details.fixq table.payout tbody tr:nth-child(2) input[data-p$=".projected"]', '60000');
 
   /* ---- 2. a comparative quote tailored to what the insurer prints ---- */
   await p.evaluate(() => { OV.app.go('comparative'); OV.store.addQuote(OV.app.state, 'comparative'); OV.app.redraw(); OV.app.openAll(); }); await p.waitForTimeout(60);          // round 2.0: a quote is added whole, from its document
@@ -58,7 +58,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   /* ---- 3. one of our BrightRock policies ---- */
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(60);
   ok(await p.evaluate(() => [...document.querySelectorAll('tbody.dtl')].filter(c => /BrightRock/.test(c.querySelector('h3').textContent) && c.querySelector('[data-addcmp]')).length) === 1, '3. one of our BrightRock policies offers the pay-out; another broker\'s policy does not');
-  await p.click('tbody.dtl [data-addcmp]'); await p.fill('tbody.dtl table.payout tbody tr:nth-child(1) input[data-p$=".today"]', '12000'); await p.fill('tbody.dtl table.payout tbody tr:nth-child(1) input[data-p$=".projected"]', '33000');          /* Studio 3.3 (item 2): a policy's pay-out sits under its lines in the policy's detail rows */
+  await p.click('tbody.dtl [data-addcmp]'); await p.waitForTimeout(60); await p.evaluate(() => document.querySelectorAll('details.fixq:not([open]) > summary').forEach(x => x.click())); await p.waitForTimeout(60); await p.fill('tbody.dtl details.fixq table.payout tbody tr:nth-child(1) input[data-p$=".today"]', '12000'); await p.fill('tbody.dtl details.fixq table.payout tbody tr:nth-child(1) input[data-p$=".projected"]', '33000');          /* Studio 3.3 (item 2): a policy's pay-out sits under its lines in the policy's detail rows */
 
   /* ---- 4. the PDF and the Presentation show them, with the same figures ---- */
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
@@ -82,7 +82,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await p.click('#pBtnClose'); await p.waitForTimeout(40);
 
   /* ---- 5. a review year ---- */
-  const savedJson = await p.evaluate(() => OV.store.toJSON(OV.app.state));
+  const savedJson = await p.evaluate(() => { OV.check.settleAll(OV.app.state); return OV.store.toJSON(OV.app.state); });          // Studio 3.5: what the current Fact Find gives is filled before the file is saved (else opening it fills it and asks to save again)
   await p.evaluate(() => OV.app.redraw());
   await p.click('#moreMenu summary'); await p.click('#btnReview'); await p.waitForTimeout(60);
   ok(/Save this overview first/.test(await text('#toast')) && await p.evaluate(() => !OV.app.state.header.previous), '5. with unsaved changes a review is refused: "Save this overview first"');

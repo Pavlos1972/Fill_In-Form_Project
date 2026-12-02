@@ -248,13 +248,7 @@
   /* The ACI as 1 to 3 short points (round 4): the whole wording is the hover text. */
   function aciHTML(x) { var full = calc.fmtAci(x); return full ? (full.length > 40 ? '<span class="acil" title="' + esc(full) + '">' + esc(full) + '</span>' : esc(full)) : ''; }          /* Studio 3.4: a long wording is clamped to four lines, the whole wording on hover */          // Studio 3.4 (fault 2): the ACI is the document's own words only, never points built from the base increase
   function aciShow(x) { var h = aciHTML(x); return h ? '<span class="aci">' + h + '</span>' : '<span class="none">&ndash;</span>'; }
-  function viaNote(l, pid, p) {
-    var key = pid + '.monthly', t = l.via && l.via[key], list = (l.oldv && l.oldv[key]) || [], vals = list.map(function (c) { return c.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    var kind = function (f) { return /fact ?find/i.test(f) ? 'old Fact Find' : 'old overview'; };
-    var use = p && vals.length > 1 ? list.map(function (c, i) { return '<button type="button" class="lnk pickb" data-oldpick="' + esc(p + '|' + key + '|' + i) + '" title="' + esc(c.file) + '">Use ' + esc(R(c.value)) + ' (' + kind(c.file) + (c.date ? ' ' + esc(c.date) : '') + ')</button>'; }).join(' ') : '';          /* Studio 3.2 (item 2): two old documents that differ, a button for each */
-    var m = typeof t === 'string' ? /^from the (old (?:overview|Fact Find)) (.*?)(?: dated (\S+))?$/.exec(t) : null;
-    return t ? '<small class="via' + (m ? ' amber' : '') + '"' + (m ? ' title="' + esc(m[2]) + '"' : '') + '>' + esc(m ? 'from the ' + m[1] + (m[3] ? ', ' + m[3] : '') : t) + '</small>' + (use ? '<small class="pick amber">' + use + '</small>' : '') : '';
-  }                    // where a figure the quote did not print came from
+  function viaNote() { return ''; }          /* Studio 3.5 (Paul 14:47 and 14:57): NO reference text on any quote or policy; where a figure came from is one line per document in the Checks panel */                    // where a figure the quote did not print came from
   function taLines(path, rows) { var v = store.pathGet(state, path); return '<textarea data-p="' + path + '" data-k="lines" rows="' + (rows || 3) + '" placeholder="One short point on each line (up to three)"' + (state.newer ? ' disabled' : '') + '>' + esc(Array.isArray(v) ? v.join('\n') : (v || '')) + '</textarea>'; }
   function inp(path, kind, cls, ph) {
     var v = store.pathGet(state, path), ro = state.newer ? ' disabled' : '';
@@ -315,8 +309,9 @@
   /* ---------- the lines of a quote or a policy ---------- */
   /* A line the checks flag (it differs from the Fact Find): the problems about it, as one text for the hover and the amber mark. */
   /* The reasons a line is to be checked, in the words for the line (the missing bank, the debt that is only in the quote ...). */
-  function lineWhy(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id; }).map(function (p) { return p.short || p.message; }).join(' '); }
-  function lineFlag(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id; }).map(function (p) { return p.message; }).join(' '); }
+  var SRC_IDS = { oldfig: 1, 'src.note': 1 };          /* Studio 3.5 (Paul): where a figure came from is never written on a quote or policy, only in the Checks panel */
+  function lineWhy(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.short || p.message; }).join(' '); }
+  function lineFlag(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.message; }).join(' '); }
   /* The red references a quote's terms put on a PILLAR (derived from the terms: +10% loading, Exclusion 3*): in the Loadings and exclusions row under the totals, never on a line (Paul, 25 November). */
   function refSmall(r) { return '<small class="rednote ref" title="' + (r.kind === 'loading' ? 'A premium loading from the insurer' : 'An exclusion from the insurer') + '">' + esc(r.text) + '</small>'; }
   /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE, drawn from calc.stdTable for every policy schedule, FNA, servicing quote and new quote ----------
@@ -396,19 +391,42 @@
         return '<tr class="' + (r[2] ? 'diff' : '') + '"><td>' + r[0] + '</td><td class="c">' + f(r[1].life) + '</td><td class="c">' + f(r[1].sev) + '</td><td class="c">' + f(r[1].lsd) + '</td><td class="c">' + f(r[1].ip) + '</td><td class="c">' + f(r[1].premium) + '</td></tr>';
       }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">' + (c.servicing ? 'This quote is not tied to a policy yet, so "what you have now" is nothing: choose the policy above.' : 'There are no current policies yet, so "what you have now" is nothing.') + '</p>');
   }
-  function cmpHTML(o, p) {
-    var m = o.cmp, bright = /bright/i.test(o.insurer || '');
-    if (!m) return bright && !state.newer ? '<div class="cmpadd"><small class="foot">' + (o.kind ? 'No change moment pay-out yet: it is read by itself from the guide &ldquo;BR CMPO - ' + esc(o.number || 'CP number') + '&rdquo; in the client&rsquo;s folder when the quote is loaded. ' : 'The change moment pay-out of this policy is typed from its &ldquo;BR CMPO&rdquo; guide. ') + '<button type="button" class="lnk" data-addcmp="' + p + '">Type it in by hand</button></small></div>' : '';
+  /* Studio 3.5 (Paul, 2 December): the change moment pay-out LOOKS LIKE BrightRock's own table: read-only text under a header band "Your change moment pay-out value", the columns Today | Projected value at your change
+     moment date | Pay-out date, the guide's rows in its order and wording, a cell the guide leaves blank a plain blank cell (never an empty box), the guide's own lines under it. The entry boxes live only inside a closed
+     "Correct by hand" fold. A guide that was found but could not be read says so in amber, with View guide. The same block on every page that shows a quote or a BrightRock policy (the PDF and the Presentation draw it too). */
+  function payoutBlock(o, p) {
+    var m = o.cmp, bright = calc.cmpApplies(o), cell = function (v) { return calc.isNum(v) ? '<span class="a">' + esc(calc.cmpAmt(v)) + '</span>' : ''; }, H = '<h4 class="cmph">' + esc(calc.cmpHeading(state)) + '</h4>';
+    if (!m) {
+      if (o.cmpFile) return H + '<p class="amberline cmpunread">The change moment pay-out guide ' + esc(o.cmpFile) + ' is on file but could not be read (a scanned guide needs your Anthropic key). ' + vb(p + '.cmp') + '</p>' + (state.newer ? '' : '<small class="foot"><button type="button" class="lnk" data-addcmp="' + p + '">Type it in by hand</button></small>');
+      return bright ? H + '<p class="amberline cmpmiss">' + esc(calc.cmpMissing(o)) + (state.newer ? '' : ' <button type="button" class="lnk" data-addcmp="' + p + '">Type it in by hand</button>') + '</p>' : '';          /* Studio 3.5 (Paul 14:47): never silent, never an empty block */
+    }
+    var b = calc.cmpBlock(m);
+    var rows = b.rows.map(function (r) { return '<tr><td class="l"><b>' + esc(r.label) + '</b></td><td class="c">' + cell(r.today) + '</td><td class="c">' + cell(r.projected) + '</td><td class="c">' + esc(r.payout || '') + '</td></tr>'; }).join('');
     var lbl = { total: 'Total for all your needs', retirement: 'Your retirement needs', childcare: 'Your childcare needs' };
-    var rows = (m.rows || []).map(function (r, i) {
-      var rp = p + '.cmp.rows.' + i, nm = r.label ? '<b>' + esc(r.label) + '</b>' : r.key === 'child' ? '<div class="two">' + inp(rp + '.name', 'text', '', 'Name') + inp(rp + '.sname', 'text', '', 'Surname') + '</div>' : '<b>' + esc(lbl[r.key] || r.key) + '</b>';          /* Studio 3.3 (item 4): the guide's own wording */
-      return '<tr data-row="' + rp + '"><td>' + nm + '</td><td class="c">' + inp(rp + '.today', 'money') + '</td><td class="c">' + inp(rp + '.projected', 'money') + '</td><td class="c">' + (r.payoutText ? inp(rp + '.payoutText', 'text') : inp(rp + '.payoutDate', 'date')) + '</td></tr>';
+    var fixRows = (m.rows || []).map(function (r, i) {
+      var rp = p + '.cmp.rows.' + i, nm = r.label ? '<b>' + esc(r.label) + '</b>' : r.key === 'child' ? '<div class="two">' + inp(rp + '.name', 'text', '', 'Name') + inp(rp + '.sname', 'text', '', 'Surname') + '</div>' : '<b>' + esc(lbl[r.key] || r.key) + '</b>';
+      return '<tr data-row="' + rp + '"><td>' + nm + '</td><td class="c">' + inp(rp + '.today', 'money') + '</td><td class="c">' + inp(rp + '.projected', 'money') + '</td><td class="c">' + inp(rp + '.payoutText', 'text', '', 'as printed, or blank') + '</td></tr>';
     }).join('');
-    return '<h4>Your change moment pay-out ' + vb(p + '.cmp') + ' <button type="button" class="lnk" data-delcmp="' + p + '">Remove</button></h4>' +
-      '<div class="ovw"><table class="ovt cmp payout"><thead><tr><th></th><th>Today</th><th>Projected value at your change moment date</th><th>Pay-out date</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="empty">No rows: the insurer gave no pay-out.</td></tr>') + '</tbody></table></div>' +
-      '<p class="foot">The rows come from the change moment pay-out guide (BR CMPO) of this quote: a new or replacement quote brings a new table.</p>' +
-      '<div class="grid qh">' + lab('CP number of the guide', inp(p + '.cmp.number', 'text')) + lab('Change moment date', inp(p + '.cmp.activationDate', 'date')) + lab('Values and projections as at', inp(p + '.cmp.asAt', 'text', '', 'as the guide prints it')) + lab('Yearly growth rate', inp(p + '.cmp.growth', 'text', '', 'as the guide prints it')) + lab('If the insurer gave no pay-out, why', inp(p + '.cmp.reason', 'text'), 'wide') + '</div>' + (calc.cmpBlock(m).lines.length ? '<ul class="cmplines">' + calc.cmpBlock(m).lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '' +
-      (m.st === 'verify' ? '<p class="foot">Read from ' + esc((m.src && m.src.file) || 'a document') + ': check the figures.</p>' : '');
+    var fk = 'cmpfix:' + (o.id || p);
+    return '<h4 class="cmph">' + esc(calc.cmpHeading(state)) + ' ' + vb(p + '.cmp') + '</h4>' +
+      '<div class="ovw"><table class="ovt cmp payout guide"><thead><tr class="band"><th colspan="4">Your change moment pay-out value</th></tr><tr><th></th><th>Today</th><th>Projected value at your change moment date</th><th>Pay-out date</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="empty">No rows: the guide gives no pay-out.</td></tr>') + '</tbody></table></div>' +
+      (b.lines.length ? '<ul class="cmplines">' + b.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + cmpMore(b, 'cmpproj:' + (o.id || p)) +
+      (m.st === 'verify' ? '<p class="foot amber">Read from ' + esc((m.src && m.src.file) || 'the guide') + ': check the figures against the guide.</p>' : '') +
+      (state.newer ? '' : '<details class="fixq"' + (foldOpen(fk) ? ' open' : '') + ' data-keep="' + esc(fk) + '"><summary>Correct by hand</summary><div class="ovw"><table class="ovt cmp payout"><thead><tr><th></th><th>Today</th><th>Projected value at your change moment date</th><th>Pay-out date</th></tr></thead><tbody>' + fixRows + '</tbody></table></div>' +
+        '<div class="grid qh">' + lab('CP number of the guide', inp(p + '.cmp.number', 'text')) + lab('Date this document was generated', inp(p + '.cmp.generated', 'text', '', 'as the guide prints it')) + lab('Values and projections as at', inp(p + '.cmp.asAt', 'text', '', 'as the guide prints it')) + lab('Date the pay-out will be activated', inp(p + '.cmp.activationText', 'text', '', 'as the guide prints it')) + lab('Yearly growth rate', inp(p + '.cmp.growth', 'text', '', 'as the guide prints it')) + lab('Retirement age', inp(p + '.cmp.retirementAge', 'text', '', 'as the guide prints it')) + lab('Monthly payments begin', inp(p + '.cmp.monthlyBegin', 'text', '', 'as the guide prints it')) + lab('First monthly payment', inp(p + '.cmp.firstMonthly', 'money')) + lab('Yearly increase of the monthly payment', inp(p + '.cmp.monthlyIncrease', 'text', '', 'as the guide prints it')) + lab('Monthly payments end', inp(p + '.cmp.monthlyEnd', 'text', '', 'as the guide prints it')) + '</div>' +
+        '<p class="foot"><button type="button" class="lnk" data-delcmp="' + p + '">Remove the pay-out</button></p></details>');
+  }
+  var cmpHTML = payoutBlock;
+  /* Studio 3.5 (Paul 15:37): the monthly payments after the pay-out date, and the guide's year-by-year tables in a fold that stays closed until clicked; read only, as printed */
+  function projTable(title, last, rows) { return '<h5 class="projh">' + esc(title) + '</h5><div class="ovw"><table class="ovt cmp proj"><thead><tr><th>Date</th><th>Age next</th><th>' + esc(last) + '</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td>' + esc(r.date) + '</td><td class="c">' + esc(r.age) + '</td><td class="c"><span class="a">' + esc(calc.cmpAmt(r.amount)) + '</span></td></tr>'; }).join('') + '</tbody></table></div>'; }
+  function cmpMore(b, fk) {
+    var h = '';
+    if (b.monthly.length) h += '<div class="ovw"><table class="ovt cmp monthly"><thead><tr class="band"><th colspan="2">Monthly payments after the pay-out date</th></tr></thead><tbody>' + b.monthly.map(function (r) { return '<tr><td class="l">' + esc(r[0]) + '</td><td class="c">' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (b.hasProj) h += '<details class="projf"' + (foldOpen(fk) ? ' open' : '') + ' data-keep="' + esc(fk) + '"><summary>Year-by-year projections</summary>' +
+      (b.proj.growth.length ? projTable('Growth before the pay-out date', 'Retirement change moment pay-out amount', b.proj.growth) : '') +
+      (b.proj.monthly.length ? projTable('Monthly pay-outs after the pay-out date', 'Monthly retirement change moment pay-out', b.proj.monthly) : '') +
+      b.proj.child.map(function (c) { return projTable(c.title, 'Childcare change moment pay-out amount', c.rows); }).join('') + '</details>';
+    return h;
   }
 
   /* ---------- what happens to a quote: acceptance, underwriting terms, replacements (round 1.1) ---------- */
@@ -734,7 +752,7 @@
     var sf = shortfallTable();
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
     return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds (personal risk policies are never counted).') +
-      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + '</p>' + linesTable(p, q, false) + (q.cmp ? '<div class="under">' + cmpHTML(q, p) + '</div>' : '') + '</section>' +          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
+      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ' ' + seeBtn('nf:' + q.id) + '</p>' + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>' +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
       '<section data-sec="shortfall"><h3 class="secth">Shortfall</h3><div data-comp="sf|">' + sf + '</div><p class="foot">Worked out from the ' + (d ? d.y + ' ' : '') + 'FNA' + (q.date ? ' (' + q.date + ')' : '') + '. Investment and retirement fund values reduce the life cover shortfall only; group benefits reduce their own pillars.</p>' + (sq ? '<p class="foot sqline">Shortfall quote: see ' + esc(sq) + '.</p>' : '') + '</section>';
   }
   function shortfallTable() {
@@ -825,7 +843,7 @@
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
-    var payout = /bright/i.test(q.insurer || '') ? '<div class="under">' + (q.cmp ? cmpHTML(q, p) : '<h4>Your change moment pay-out</h4><p class="notdoc">Guide not on file.</p>' + cmpHTML(q, p)) + '</div>' : '';
+    var payout = calc.cmpApplies(q) || q.cmp || q.cmpFile ? '<div class="under">' + payoutBlock(q, p) + '</div>' : '';          /* Studio 3.5: one pay-out block everywhere */
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
       '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
       linesTable(p, q, false) + payout +
@@ -860,7 +878,7 @@
       lab('Life cover description', inp(p + '.benefits.life', 'text', '', 'e.g. Whole of life')) + lab('Severe illness description', inp(p + '.benefits.sev', 'text', '', 'e.g. Living Lifestyle Plus, standalone')) + lab('Lump sum disability description', inp(p + '.benefits.lsd', 'text', '', 'e.g. Absolute Protector Plus, OOD, to age 65')) + lab('Income protector description', inp(p + '.benefits.ip', 'text', '', 'e.g. after 24 months, to age 65')) +
       lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + (split ? '' : linesTable(p, it, true) + policyUnder(it, p)) + '</article>';
   }
-  function policyUnder(it, p) { return it.cmp || (it.wr && /bright/i.test(it.insurer || '')) ? '<div class="under">' + cmpHTML(it, p) + '</div>' : ''; }
+  function policyUnder(it, p) { return it.cmp || it.cmpFile || calc.cmpApplies(it) ? '<div class="under">' + payoutBlock(it, p) + '</div>' : ''; }          /* Studio 3.5: every BrightRock policy shows its own guide's block, or says it was not found */
 
   /* ---------- block 3: group benefits and personal investments ---------- */
   function groupCard(it, i) {
@@ -1122,7 +1140,7 @@
     var next = rows.filter(function (r) { return r.n > pend[kind]; })[0] || rows[0];
     pend[kind] = next.n;
     cur = next.block || cur;
-    if (next.owner && (next.isLine || !/^(policies|investments|proposed)$/.test(next.block))) openSet[next.owner.id] = true;      // what hides the row is opened (a folded quote, a policy for one of its lines); a policy's own row is on the screen already and its detail stays closed
+    /* Studio 3.5 (Paul): a check or badge click scrolls to the row but NEVER opens a card: every policy and quote opens only through its See more */
     drawNav(); drawMain(true); refreshChrome();
     var el = next.path ? (document.querySelector('[data-row="' + next.path + '"]') || document.querySelector('[data-row="' + next.path.replace(/\.lines\.\d+$/, '') + '"]')) : null;
     if (el) { el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1700); if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
@@ -1464,8 +1482,9 @@
     }
     var want = aiOn(), key = aiKey(), read = want && !!key.apiKey, failure = '', nb = navBlockOf(block, o.quote), ctx = D.QUOTE_OF[block] && block !== 'comparative' ? { clientNote: D.factNote(state) } : undefined;
     progStart(nb); progStep(nb, 12, 'Downloading the document…');
-    var get = read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
-      .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : Promise.resolve(null);
+    var local = block === 'cmp' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file); }).then(function (t) { return D.cmpFromText(t); }).catch(function () { return null; }) : Promise.resolve(null);          /* Studio 3.5: a guide is read from its own text first, on this computer, with no key */
+    var get = local.then(function (lc) { if (lc) return lc; return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
+      .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : null; });
     return get.then(function (data) {
       var notice = '';
       if (data && D.isEmptyRead(block, data)) {
@@ -1490,16 +1509,21 @@
   /* The change moment pay-out guide of a BrightRock quote (FNA, shortfall, reduced; servicing or new business): "BR CMPO - <CP number>" is looked for among the files of the client's folder that were listed, beside the quote that was picked,
      or in the client's quotes folder, and read like any document. Resolves { msg, warn } or null (not a BrightRock quote, one that has its pay-out already, or reading is off). */
   var GUIDE_RE = /cmpo|change[ _-]?moment/i, DOC_RE = /\.(pdf|png|jpe?g)$/i;
-  function guideIn(files, num) { return files.filter(function (f) { return GUIDE_RE.test(f.name) && (f.name.match(/\d{6,12}/g) || []).indexOf(num) >= 0; })[0]; }
+  function guideIn(files, num) {          /* Studio 3.5: only its own CP number; the newest of several for that number (by the date in the name, else the latest file) */
+    var hits = files.filter(function (f) { return GUIDE_RE.test(f.name) && (f.name.match(/\d{6,12}/g) || []).indexOf(num) >= 0; });
+    var k = function (f) { var c = D.classify(f.name) || {}, d = schema.parseDMY(c.date || ''); return d ? d.y * 10000 + d.m * 100 + d.d : 0; };
+    return hits.sort(function (a, b) { return k(b) - k(a) || ((b.lastModified || 0) - (a.lastModified || 0)); })[0];
+  }
   function autoGuide(q, o) {
     var num = String(q.number || '').replace(/\D/g, '');
-    if (q.kind === 'comparative' || !/bright/i.test(q.insurer || '') || q.cmp) return Promise.resolve(null);
-    if (!q.kind) { num = String(q.policyNo || '').replace(/\D/g, ''); if (!num) return Promise.resolve(null); }          // Studio 3.4 (fault 9): a current BrightRock policy's own guide, found by its policy number Promise.resolve({ msg: 'The quote has no CP number, so its change moment pay-out guide cannot be looked for.', warn: true });
-    if (!aiOn() || !aiKey().apiKey) return Promise.resolve(null);                                           // nothing is read: the notice about the key was given already
-    var none = { msg: 'No change moment pay-out guide found for CP ' + q.number + '.', warn: true }, FU = window.FF && FF.foldersUI, FL = window.FF && FF.folders;
+    if (!calc.cmpApplies(q) || q.cmp) return Promise.resolve(null);          /* Studio 3.5: every BrightRock quote with a household need, and a BrightRock policy */
+    if (!q.kind) { num = String(q.quoteNo || '').replace(/\D/g, '') || String(q.policyNo || '').replace(/\D/g, ''); if (!num) return Promise.resolve(null); }          /* Studio 3.5: the guide of the cover proposal the schedule is built on (its CP number), else the policy number */          /* Studio 3.4 (fault 9): a current BrightRock policy's own guide, found by its policy number */
+    if (!num) return Promise.resolve({ msg: 'The quote has no CP number, so its change moment pay-out guide cannot be looked for.', warn: true });
+    var noKey = !aiOn() || !aiKey().apiKey, word = q.kind ? 'CP ' + q.number : 'policy ' + q.policyNo;
+    var none = { msg: calc.cmpMissing(q) + '.', warn: true }, FU = window.FF && FF.foldersUI, FL = window.FF && FF.folders;
     function read(hit) {
       if (o.guides) o.guides[num] = true;
-      return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q }); }).then(function (r) { return { msg: r.msg, warn: r.warn }; }, function () { return none; });
+      return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q }); }).then(function (r) { if (q.cmp) delete q.cmpFile; else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; return none; });
     }
     var pool = (o.pool || []).filter(function (f) { return DOC_RE.test(f.name); }), hit = guideIn(pool, num);
     if (hit) return read(hit);
@@ -1551,7 +1575,7 @@
      A text e-mail (.eml, .msg, .txt) that does not mention the CP number of a quote that is loaded is left alone and not sent anywhere. */
   /* Studio 3.2 (item 2): an OLD overview (Excel or PDF) or an old Fact Find PDF, read only, only while a debt's monthly instalment or a death-related income portion is missing on any policy or quote (Studio 3.4); it is never changed. */
   function oldMissingAny() {
-    var miss = function (l, keys) { return keys.some(function (k) { var p = k.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[k]; return v === null || v === undefined || v === '' || v === 'Not found' || (typeof via === 'string' && /^from the old /.test(via)); }); };
+    var miss = function (l, keys) { return keys.some(function (k) { var p = k.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[k]; return v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO;          /* Studio 3.5: a figure already taken from the newest old document is not missing: older documents are not read */ }); };
     var need = function (x) { return calc.activeLines(x).some(function (l) { return (l.type === 'debt' || l.type === 'death') && miss(l, ['life.monthly']); }); };          /* Studio 3.4 (fault 1): every owner (a current policy, a servicing quote, an FNA, a new quote) and every missing figure */
     var any = calc.active(state.blocks.policies.items).some(function (it) { return /bright/i.test(it.insurer || '') && need(it); });
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (need(q)) any = true; }); });
@@ -1566,9 +1590,10 @@
     var call = xl ? file.arrayBuffer().then(function (b) { return D.xlsxText(new Uint8Array(b), inflateRaw); }).then(function (t) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'oldfig', text: t, textLabel: 'THE OLD OVERVIEW (a spreadsheet, row by row)' }); })
       : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'oldfig' }); });
     return Promise.resolve(call).then(function (r) { return r.data; }).catch(function () { return null; }).then(function (data) {
-      if (!data || D.isEmptyRead('oldfig', data)) return { msg: file.name + ': read; it gives no missing figure.', warn: false };
+      var what = /fact ?find/i.test(file.name) ? 'the newest old Fact Find' : 'the newest overview';
+      if (!data || D.isEmptyRead('oldfig', data)) return { msg: file.name + ': ' + what + ', read; it gives no missing figure.', warn: false };
       var r = D.applyOldFigures(state, data, file.name, (cls && cls.date) || ''); check.settleAll(state); D.logDoc(state, file.name, 'oldfig', 'read');
-      return { msg: file.name + ': ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from ' + r.word + (r.date ? ' dated ' + r.date : '') + '; amber until you tick it.' : 'read; it gives no missing figure.'), warn: !!r.filled.length };
+      return { msg: file.name + ': ' + what + ': ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from it (named in Checks); amber until you tick it.' : 'it gives no missing figure.'), warn: !!r.filled.length };
     });
   }
   function intakeEmail(file, o, cls) {
@@ -1675,8 +1700,10 @@
         return chain(as.slice(-1), function () { return o; });
       })
       .then(function () {                                                                                // Studio 3.2: the old overviews and Fact Finds, newest first, only while a figure is still missing
-        var olds = files.filter(isOld).map(function (f) { return { f: f, k: dkey((D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')) || {}).date) }; }).sort(function (a, b) { return b.k - a.k; }).map(function (x) { return x.f; });
-        return chain(olds, function () { return Object.assign({}, o, { block: 'oldfig' }); });
+        /* Studio 3.5 (Paul 14:47): ONLY the client's NEWEST overview is read for a missing figure ("the latest overview, and that is it"); older overviews and old Fact Finds are never read for figures */
+        var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }));
+        pk.skipped.forEach(function (x) { log.push({ msg: x.name + ': not read for figures: ' + x.why + '.', warn: false }); });
+        return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); });
       })
       .then(function () {
         if (!unknown.length) return null;
@@ -2183,7 +2210,7 @@
   $('#main').addEventListener('change', function (e) {
     var el = e.target;
     var svt = el.getAttribute && el.getAttribute('data-svtype');
-    if (svt) { if (state.newer) return; var mq = store.setServicingType(state, svt, el.value); if (mq) { cur = schema.blockOfQuote[mq.kind]; openSet[mq.id] = true; check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); toast('Moved to ' + schema.blocksById[cur].title + '.', 3000); } return; }          // round 2.0: the type of servicing decides the block (a bare Serv quote's direction is the adviser's to correct)
+    if (svt) { if (state.newer) return; var mq = store.setServicingType(state, svt, el.value); if (mq) { cur = schema.blockOfQuote[mq.kind]; check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); toast('Moved to ' + schema.blocksById[cur].title + '.', 3000); } return; }          // round 2.0: the type of servicing decides the block (a bare Serv quote's direction is the adviser's to correct)
     var svp = el.getAttribute && el.getAttribute('data-svpol');
     if (svp) { if (state.newer) return; store.setOnPolicy(state, svp, el.value); check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); return; }          // round 2.0: the ONE current policy a servicing quote is about
     var uwr = el.getAttribute && el.getAttribute('data-uwreason');
@@ -2214,11 +2241,11 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-oldpick],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addcmp],[data-delcmp],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
-    if (t.hasAttribute('data-oldpick')) { if (state.newer) return; var op = t.getAttribute('data-oldpick').split('|'); if (D.useOldFigure(store.pathGet(state, op[0]), op[1], +op[2])) { check.settleAll(state); dirty = true; onDisk = false; saveDraft(); drawMain(); refreshChrome(); } return; }
+    /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
-    if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; openSet[gc[1]] = true; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
+    if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
     if (t.hasAttribute('data-revive')) { var rq = store.pathGet(state, t.getAttribute('data-revive')); if (rq) { rq.status = 'pending'; rq.uw = null; } touch(); redraw(); return; }          // Studio 2.5: a quote sent to History by mistake comes back as a proposal
     if (t.hasAttribute('data-addcounter')) { addCounter(t.getAttribute('data-addcounter')); return; }

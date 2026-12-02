@@ -135,7 +135,7 @@
     if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, MUTED, false); one('To be ceded to the bank', FS.small, RED, true); } return; }
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
-    if (o.monthly === calc.NO_INFO) { one('No information', FS.small, RED, true); one('available', FS.small, RED, true); one(o.label, FS.small, MUTED, false); return; }          // Studio 3.2 (item 10)
+    if (o.monthly === calc.NO_INFO) { one('No information', FS.small, AMBERTXT, true); one('available', FS.small, AMBERTXT, true); one(o.label, FS.small, MUTED, false); return; }          // Studio 3.2 (item 10)
     if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, MUTED, false); }
   }
   /* Studio 3.4: the ten columns of the standard table, the same widths as the screen's (Need 13%, Term 11%, Life 11%, Severe 10%, Lump sum 11%, Income 10%, Waiting 9%, ACI 9%, ABI 6%, Premium 10%) */
@@ -176,15 +176,28 @@
     if (got && !refused) { setText(doc, DEEP, FS.sub, true); doc.text(t(got.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received'), M + 1, y + 13); return y + 17; }          // said on a line of its own: beside the long badge it ran off the page
     return y + 12;
   }
-  function cmpTable(doc, y, q) {
-    var m = q.cmp; if (!m) return y;
-    setText(doc, DEEP, FS.sub, true); doc.text('Your change moment pay-out', M, y + 5); y += 8;
+  function cmpTable(doc, y, q, st) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, a grey band over Today / Projected / Pay-out date, the rows as printed, the guide's own lines; a guide not on file says so */
+    var m = q.cmp;
+    if (!m) {
+      if (!(calc.cmpApplies(q) || q.cmpFile)) return y;
+      setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
+      return note(doc, y, q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read.' : calc.cmpMissing(q), AMBERTXT);
+    }
+    setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
     if (!(m.rows && m.rows.length)) return note(doc, y, m.reason || 'The insurer gave no change moment pay-out for this quote.');
-    var cb = calc.cmpBlock(m);          // Studio 3.3 (item 4): the guide's own summary block
-    y = table(doc, y, { head: [['', 'Today', 'Projected value at your change moment date', 'Pay-out date']], colw: [90, 50, 80, 53], align: ['left', 'right', 'right', 'right'],
-      body: cb.rows.map(function (r) { return [{ content: t(r.label), styles: { halign: 'left', fontStyle: r.key === 'total' ? 'bold' : 'normal' } }, right(A(r.today)), right(A(r.projected)), right(r.payout)]; }) });
-    cb.lines.forEach(function (x) { y = note(doc, y + 1, x); });
-    return note(doc, y + 1, 'Retirement part: paid monthly for 10 years from the month after the policy anniversary that follows age 65 (so about 65 to 75), growing 5% a year. Childcare part: a once-off lump sum for each child when their childcare cover ends. Only paid if you are alive and the linked cover is still in place.');
+    var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? calc.cmpAmt(v) : ''; };
+    y = table(doc, y, { head: [[{ content: 'Your change moment pay-out value', colSpan: 4, styles: { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] } }], ['', 'Today', 'Projected value at your change moment date', 'Pay-out date']], colw: [90, 50, 80, 53], align: ['left', 'right', 'right', 'right'],
+      body: cb.rows.map(function (r) { return [{ content: t(r.label), styles: { halign: 'left', fontStyle: r.key === 'total' ? 'bold' : 'normal' } }, right(cv(r.today)), right(cv(r.projected)), right(t(r.payout || ''))]; }) });
+    cb.lines.forEach(function (x, i) { y = note(doc, i ? y - 3.5 : y + 1, x); });          // the guide's own lines, close together as on the guide
+    /* Studio 3.5 (Paul 15:37): the monthly payments, then the guide's year-by-year tables printed open (the PDF is the full record) */
+    var GREY = { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] };
+    if (cb.monthly.length) y = table(doc, y + 2, { head: [[{ content: 'Monthly payments after the pay-out date', colSpan: 2, styles: GREY }]], colw: [120, 60], align: ['left', 'right'], body: cb.monthly.map(function (r) { return [t(r[0]), right(t(r[1]))]; }) });
+    var pt = function (title, last, rows) { setText(doc, DEEP, FS.small + 1, true); doc.text(t(title), M, y + 6); y = table(doc, y + 8, { head: [['Date', 'Age next', last]], colw: [60, 30, 90], align: ['left', 'right', 'right'], body: rows.map(function (r) { return [t(r.date), right(t(r.age)), right(calc.cmpAmt(r.amount))]; }) }); };
+    if (cb.hasProj) { setText(doc, DEEP, FS.sub, true); doc.text('Year-by-year projections', M, y + 7); y += 8;
+      if (cb.proj.growth.length) pt('Growth before the pay-out date', 'Retirement change moment pay-out amount', cb.proj.growth);
+      if (cb.proj.monthly.length) pt('Monthly pay-outs after the pay-out date', 'Monthly retirement change moment pay-out', cb.proj.monthly);
+      cb.proj.child.forEach(function (c) { pt(c.title, 'Childcare change moment pay-out amount', c.rows); }); }
+    return y;
   }
   function compareTable(doc, y, state, q) {
     var c = calc.compare(state, q); setText(doc, DEEP, FS.sub, true); doc.text('Compared with what you have now', M, y + 5); y += 8;
@@ -284,7 +297,7 @@
       var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
       setText(doc, DEEP, FS.sub, true); doc.text(t(calc.nameNo(e.item.insurer, e.item.policyNo) + (e.item.product ? ' \u00b7 ' + e.item.product : '')), M, y + 10);
       y = linesTable(doc, y + 12, e.item, true, e.item.ipAge || state.header.disabilityAge);
-      if (e.item.cmp) y = cmpTable(doc, y + 4, e.item);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines
+      y = cmpTable(doc, y + 4, e.item, state);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines
     });
     return y;
   }
@@ -305,7 +318,7 @@
     y = linesTable(doc, y, q, false, age) + 3;
     y = ipNote(doc, y, q);
     if (q.counterOf) y = counterHead(doc, y + 2, state, q);
-    y = cmpTable(doc, y + 2, q);
+    y = cmpTable(doc, y + 2, q, state);
     if (!(q.counterOf && !calc.activeLines(q).length)) y = compareTable(doc, y + 3, state, q);
     if (sv) y = changesPart(doc, y + 3, state, q);
     y = uwBlock(doc, y + 3, q);
@@ -399,7 +412,7 @@
     doc.text(t(fs.last ? 'No ' + ry + ' FNA on file - the latest FNA is from ' + (d ? d.y : 'an earlier year') + (q.date ? ' (' + q.date + ')' : '') : (d ? d.y : ry) + ' FNA' + (q.date ? ' (' + q.date + ')' : '')), M, y + 5); y += 8;
     y = note(doc, y, [calc.tradeName(q.insurer), 'FNA', q.number].filter(Boolean).join(' ') + '', INK);          /* no premium on the Needs page: the Studio and the Presentation show none (and a last FNA carries none: the rulebook); the quote's premium is on New policy quotes */
     y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;
-    if (q.cmp) y = cmpTable(doc, y + 2, q) + 2;          // Studio 3.3 (item 4): the FNA's change moment pay-out, as on the Studio and the Presentation
+    y = cmpTable(doc, y + 2, q, state) + 2;          // Studio 3.3 (item 4): the FNA's change moment pay-out, as on the Studio and the Presentation
     setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); y += 8;
     var rows = [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector (R p.m.)']].map(function (r) {
       var k = r[0], life = k === 'life', v = function (n) { return k === 'ip' ? PM(n) : A(n); };

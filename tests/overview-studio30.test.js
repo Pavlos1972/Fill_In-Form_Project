@@ -199,7 +199,7 @@ test('spec 8: every quote is one block with the nine parts in order; the heading
   const ui = app('js/ov-ui.js'), card = ui.slice(ui.indexOf('function quoteCard('), ui.indexOf('\n  }\n', ui.indexOf('function quoteCard(')));
   const order = ['class="kchip"', 'calc.quoteHeading(q)', 'class="onpol"', 'class="qdet"', 'linesTable(p, q, false)', 'payout', 'Compared with what you have now', 'svChangesHTML(q)', '<h4>Decision</h4>'].map(x => card.lastIndexOf(x));
   assert.ok(order.every(i => i > 0), 'all nine parts are there'); assert.ok(card.indexOf("'<p class=\"qdet\">'") < card.indexOf("linesTable(p, q, false) + payout") && card.indexOf('<h4>Decision</h4>') > card.indexOf('svChangesHTML(q)'), 'in the order of spec 8');
-  assert.ok(/Guide not on file\./.test(card), 'a BrightRock quote with no CMPO guide says so');
+  assert.ok(/payoutBlock\(q, p\)/.test(card) && /calc\.cmpMissing\(o\)/.test(ui), 'a BrightRock quote with no CMPO guide says so (Studio 3.5: "Change moment pay-out guide not on file (CP ...)")');
 });
 
 test('spec 6 and Paul\'s answer g: the pending banner says "signed <date>" once the adviser typed it; one new optional key, signedDate', () => {

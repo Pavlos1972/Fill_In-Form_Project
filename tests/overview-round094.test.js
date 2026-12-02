@@ -58,7 +58,7 @@ test('the page: "to check" and "waiting" are buttons the page answers (a click a
   assert.ok(/<div class="sbtn" id="sEmptyBox" role="button" tabindex="0"[^>]*><b id="sEmpty">0<\/b><span>waiting<\/span><\/div>/.test(html), '"waiting" is a button');
   assert.ok(/<div><b id="sFilled">0<\/b><span>checked<\/span><\/div>/.test(html), '"checked" stays plain');
   assert.ok(/\['sVerifyBox', 'check'\], \['sEmptyBox', 'waiting'\]/.test(ui) && /goPending/.test(ui) && /e\.key === 'Enter' \|\| e\.key === ' '/.test(ui), 'a click and the keyboard both go');
-  assert.ok(/store\.pendingRows\(state, kind\)/.test(ui) && /openSet\[next\.owner\.id\] = true/.test(ui), 'the page asks the store and opens the quote or policy that holds the row');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/store\.pendingRows\(state, kind\)/.test(ui) && !/openSet\[next\.owner\.id\] = true/.test(ui), 'the page asks the store; Studio 3.5 (Paul): it scrolls to the row but never opens a card (only See more does)');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345])$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/\.qcard\.flash/.test(app('css/overview.css')), 'a card flashes like a row');
 });

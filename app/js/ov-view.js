@@ -59,7 +59,7 @@
   /* The thing to open for the item at `path` ("blocks.fna.quotes.0", "blocks.policies.items.1", "...quotes.0.cmp" for a pay-out guide): its role, the file name the overview holds, and what a search can use. null when the item has no such document. */
   function refFor(state, path) {
     var m = /^blocks\.([A-Za-z]+)\.(items|quotes)\.(\d+)(\.cmp|\.letter)?$/.exec(String(path || '')); if (!m || !state || !state.blocks) return null;
-    var block = m[1], list = state.blocks[block] && state.blocks[block][m[2]], o = list && list[+m[3]]; if (!o || o.removed || (m[4] === '.cmp' && !o.cmp) || (m[4] === '.letter' && !(o.offer && o.offer.letter))) return null;
+    var block = m[1], list = state.blocks[block] && state.blocks[block][m[2]], o = list && list[+m[3]]; if (!o || o.removed || (m[4] === '.cmp' && !o.cmp && !o.cmpFile) || (m[4] === '.letter' && !(o.offer && o.offer.letter))) return null;
     var role = m[4] === '.cmp' ? 'guide' : m[4] === '.letter' ? 'letter' : BLOCK_ROLE[block]; if (!role) return null;
     var src = o.src || {}, ref = { path: String(path), block: block, role: role, name: '', number: '', policyNo: '', insurer: '', product: '', kind: '', bright: false, required: false, label: '' };
     if (role === 'schedule') {
@@ -75,7 +75,7 @@
     } else if (role === 'letter') {
       ref.name = String(o.offer.letter); ref.number = String(o.number || ''); ref.insurer = String(o.insurer || ''); ref.required = true; ref.label = 'the counter offer letter of ' + (o.number || 'this counter offer');
     } else if (role === 'guide') {
-      var cs = o.cmp.src || {}; ref.name = String(cs.file || ''); ref.number = String(o.cmp.number || o.number || ''); ref.insurer = String(o.insurer || ''); ref.label = 'the change moment pay-out of ' + (o.number || o.policyNo || o.insurer || 'this quote');
+      var cs = (o.cmp && o.cmp.src) || {}; ref.name = String(cs.file || o.cmpFile || ''); ref.number = String((o.cmp && o.cmp.number) || o.number || o.policyNo || '');          /* Studio 3.5: a guide found but not read (cmpFile) opens too */ ref.insurer = String(o.insurer || ''); ref.label = 'the change moment pay-out of ' + (o.number || o.policyNo || o.insurer || 'this quote');
     } else if (role === 'statement') {
       var vs = o.valueSource || {}, real = function (f, kind) { f = String(f || ''); return f && kind !== 'factfind' && !/\.json$/i.test(f) ? f : ''; };          /* Studio 3.4 (fault 6): never the Fact Find's JSON: the statement or schedule PDF, or the Astute report at its page, or no button */
       ref.name = src.kind === 'group' || src.kind === 'schedule' || src.kind === 'astute' ? (real(vs.file, vs.kind) || real(src.file, src.kind)) : real(vs.file, vs.kind); ref.insurer = String(o.provider || ''); ref.product = String(o.product || ''); ref.policyNo = String(o.policyNo || '');
@@ -242,6 +242,16 @@
     loading.catch(function () { loading = null; });
     return loading;
   }
+  /* Studio 3.5: the text layer of a PDF, read on this computer (nothing sent), line by line; a scan gives no text */
+  function pdfText(file, maxPages) {
+    return loadPdfJs().then(function (lib) { return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: new Uint8Array(buf), standardFontDataUrl: FONTS }).promise; }); }).then(function (pdf) {
+      var n = Math.min(pdf.numPages, maxPages || 6), pages = [];
+      for (var i = 1; i <= n; i++) pages.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+        var out = '', lastY = null; tc.items.forEach(function (it) { var y = it.transform ? Math.round(it.transform[5]) : null; if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) out += '\n'; else if (out && !/\s$/.test(out)) out += ' '; out += it.str; if (it.hasEOL) out += '\n'; lastY = y; }); return out;
+      }));
+      return Promise.all(pages).then(function (ts) { return ts.join('\n'); });
+    });
+  }
   function host() { return document.fullscreenElement || document.webkitFullscreenElement || document.body; }
 
   function show(o) {
@@ -397,6 +407,6 @@
 
   return {
     VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    open: open, show: show, loadPdfJs: loadPdfJs, state: vs, current: function () { return cur; }
+    open: open, show: show, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

@@ -97,8 +97,8 @@ srv.listen(0, async () => {
   ok(L(red, 'death').life.monthly === 3900, '3. and the reduced quote\'s too (the e-mail names its CP number)');
   ok(L(sf, 'death').life.monthly === 'Not found', '3. the shortfall quote\'s CP number is not in the e-mail: still Not found (it can be pasted)');
   ok(L(fna, 'debt', 0).lsd.monthly === 9000 && L(fna, 'debt', 1).lsd.monthly === 1873, '2. on the FNA, every debt\'s Lump sum disability instalment is its Life cover instalment');
-  ok(L(sf, 'debt').life.monthly === 9000 && L(sf, 'debt').lsd.monthly === 9000 && L(sf, 'debt').via['life.monthly'] === 'from the FNA quote CP 100000091', '6. the shortfall quote\'s debt: instalment taken from the FNA, and carried into the Lump sum disability box: ' + JSON.stringify(L(sf, 'debt').via));
-  ok(L(red, 'debt', 0).life.monthly === 9000 && L(red, 'debt', 1).life.monthly === 1873 && L(red, 'debt', 1).lsd.monthly === 1873 && /^from the FNA quote/.test(L(red, 'debt', 1).via['life.monthly']), '7. the reduced quote\'s debts are no longer Not found: "FNB Rev Credit" took the FNA\'s Revolving credit instalment');
+  ok(L(sf, 'debt').life.monthly === 9000 && L(sf, 'debt').lsd.monthly === 9000 && L(sf, 'debt').oldsrc['life.monthly'].kind === 'factfind-json', '6. the shortfall quote\'s debt: instalment taken from the current Fact Find (Studio 3.5: never from another quote), and carried into the Lump sum disability box: ' + JSON.stringify(L(sf, 'debt').oldsrc));
+  ok(L(red, 'debt', 0).life.monthly === 9000 && L(red, 'debt', 1).life.monthly === 1873 && L(red, 'debt', 1).lsd.monthly === 1873 && L(red, 'debt', 1).oldsrc['life.monthly'].kind === 'factfind-json', '7. the reduced quote\'s debts are no longer Not found: "FNB Rev Credit" took the current Fact Find\'s Revolving credit instalment');
   const dp = await p.evaluate(() => OV.check.run(OV.app.state).problems.filter(x => x.id === 'quote.debts').map(x => x.where + ': ' + x.message));
   ok(!dp.some(m => /Rev|Revolving/i.test(m) && /reduced|only in the quote|not in the Fact Find|not on this quote/i.test(m)), '10. "FNB Rev Credit" and "Revolving credit" are one debt: nothing about it is flagged on the reduced quote (other messages: ' + dp.length + ')');
   ok(S.header.astuteDate === '20/11/2026', '5. the Astute report date is in Client details: ' + S.header.astuteDate);
@@ -139,7 +139,7 @@ srv.listen(0, async () => {
   /* ---- 6. the shortfall quote: pasting the e-mail ---- */
   await p.evaluate(() => OV.app.go('shortfallQuote')); await p.waitForTimeout(300); await quiet();
   const viaTxt = await p.evaluate(() => [...document.querySelectorAll('#main small.via')].map(e => e.textContent));
-  ok(viaTxt.some(t => /from the FNA quote CP 100000091/.test(t)), '7. the screen says where the instalment came from: ' + viaTxt.join(' | '));
+  ok(!viaTxt.length && /taken from the current Fact Find/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '7. Studio 3.5 (Paul): the screen writes nothing about where the instalment came from; the Checks panel names the current Fact Find: ' + viaTxt.join(' | '));
   await p.evaluate(() => { const d = document.querySelector('details.bre'); d.open = true; });
   await p.fill('textarea[data-bre-text]', 'Hi, for CP 100000092 the death related income portion is R2 250 a month. Regards, BrightRock');
   await p.click('[data-bre-read]'); await p.waitForFunction(() => { const q = OV.app.state.blocks.shortfallQuote.quotes[0]; const l = q.lines.filter(x => x.type === 'death')[0]; return l.life.monthly === 2250; }, null, { timeout: 15000 }).catch(() => {});

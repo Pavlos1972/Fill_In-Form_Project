@@ -139,7 +139,7 @@ srv.listen(0, async () => {
   ok(fna.cmp && fna.cmp.number === '100000011' && fna.cmp.st === 'verify' && fna.cmp.src.file === 'BR CMPO - 100000011.pdf', '2. the FNA\'s change moment pay-out was found and filled by itself (no "+ Add")');
   ok(red && !red.cmp, '2. the reduced quote has no guide');
   const res = await p.evaluate(() => document.querySelector('.loadlog').textContent.replace(/\s+/g, ' '));
-  ok((res.match(/No change moment pay-out guide found for CP 100000022/g) || []).length === 1, '2. "No change moment pay-out guide found for CP 100000022" is said once');
+  ok((res.match(/Change moment pay-out guide not on file \(CP 100000022\)/g) || []).length === 1, '2. "Change moment pay-out guide not on file (CP 100000022)" is said once (Studio 3.5: Paul\'s words)');
   ok((res.match(/guide for CP 100000099 matches no quote/g) || []).length === 1, '2. a guide that matches no quote is listed once: ' + (res.match(/[^.]*100000099[^.]*\./g) || []).join(' '));
   /* every line, every box */
   ok(fna.lines.length === 6 && fna.lines.every(l => l.abi !== null && l.abi !== undefined && l.abi !== ''), '2. every line of the FNA has an ABI: ' + fna.lines.map(l => l.abi).join());
@@ -162,7 +162,7 @@ srv.listen(0, async () => {
   /* the pay-out is on the screen without anything to add */
   ok(await p.evaluate(() => !!document.querySelector('#main [data-sec="fna"] table.payout') && !document.querySelector('#main [data-sec="fna"] [data-addcmp]')), '2. the FNA shows its change moment pay-out and no "+ Add" button');
   await p.evaluate(() => OV.app.go('reduced')); await p.waitForTimeout(100);
-  ok(await p.evaluate(() => /No change moment pay-out yet/.test(document.querySelector('#main').textContent) && /Type it in by hand/.test(document.querySelector('#main').textContent)), '2. the reduced quote says there is no pay-out yet and offers to type it by hand');
+  ok(await p.evaluate(() => /Change moment pay-out guide not on file/.test(document.querySelector('#main').textContent) && /Type it in by hand/.test(document.querySelector('#main').textContent)), '2. the reduced quote says there is no pay-out yet and offers to type it by hand');
   await p.screenshot({ path: out + '/load-reduced.png' });
   ok(errs2.length === 0, '2. no page error: ' + errs2.join(' | '));
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);

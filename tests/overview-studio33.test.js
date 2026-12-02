@@ -18,8 +18,8 @@ test('item 1: every Total row is the lines of its column added up; a printed tot
   const s = marsh(), p = policy(s), hh = ofType(p, 'household'), d = ofType(p, 'debt');
   hh.lsd.monthly = 53550; d.life.monthly = null; d.lsd.monthly = null;
   p.printedTotals = { lsd: { monthly: 53550 } };
-  docs.applyOldFigures(s, { date: '01/06/2025', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 15100 }] }, 'Client Overview 2025.xlsx', '01/06/2025');
-  assert.strictEqual(d.lsd.monthly, 15100, 'the instalment was filled from the old overview');
+  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 15100 }] }] }, 'Client Overview 2025.xlsx', '01/06/2025');
+  assert.strictEqual(d.lsd.monthly, 15100, 'the instalment was filled from the newest overview (its policy block)');
   assert.strictEqual(calc.shownTotals(p).lsd.monthly, 68650, 'the total is 53,550 + 15,100, never the printed 53,550');
   const msg = check.run(s, { ran: true }).problems.filter(x => x.id === 'totals.printed' && x.row === p.id).map(x => x.message);
   assert.ok(msg.some(m => /^The schedule prints R53,550 for lump sum disability \(monthly\); the lines add up to R68,650\.$/.test(m)), msg.join(' | '));
@@ -39,7 +39,7 @@ test('item 4: the change moment pay-out mirrors the guide: its rows, wording and
   const b = calc.cmpBlock(q.cmp);
   assert.deepStrictEqual(b.rows.map(r => r.label), ['Total for all your needs', 'Your retirement needs', 'Your childcare needs for Mia']);
   assert.deepStrictEqual(b.rows.map(r => r.payout), ['', 'From 1 June 2041', '30 November 2034'], 'a row the guide gives no date stays empty; the others exactly as printed');
-  assert.deepStrictEqual(b.lines, ['Pay-out values and projections as at 10 December 2025', 'Date the pay-out will be activated: 1 May 2027', 'Yearly growth rate: 5%']);
+  assert.deepStrictEqual(b.lines, ['Pay-out values and projections as at 10 December 2025', 'Date your change moment pay-out will be activated 1 May 2027', 'Your current pay-out amount will grow by 5% at each policy anniversary'], 'Studio 3.5: the guide\'s own lines');
   assert.ok(/Read the WHOLE guide/.test(app('js/ov-docs.js')), 'the reading reads every page');
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.cmpBlock\(/.test(app(f)), f));
 });

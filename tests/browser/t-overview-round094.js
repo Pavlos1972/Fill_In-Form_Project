@@ -32,7 +32,7 @@ srv.listen(0, async () => {
       chk: OV.store.problemRows(OV.app.state, OV.check.realOnes(OV.app.last.problems)).map(r => r.path), nReal: OV.check.realOnes(OV.app.last.problems).length, wt: OV.store.pendingRows(OV.app.state, 'waiting').map(r => r.path), toast: toast && !toast.hidden ? toast.textContent : '' };
   });
   const where = path => p.evaluate(pth => {
-    const el = document.querySelector('[data-row="' + pth + '"]'), r = el && el.getBoundingClientRect(), card = el && el.closest('.qcard');
+    const el = document.querySelector('[data-row="' + pth + '"]') || document.querySelector('[data-row="' + pth.replace(/\.lines\.\d+$/, '') + '"]'), r = el && el.getBoundingClientRect(), card = el && el.closest('.qcard');          /* Studio 3.5 (Paul): a click never opens a card: a line inside a closed card is reached by its card */
     return { found: !!el, flash: !!el && el.classList.contains('flash'), inView: !!r && r.bottom > 0 && r.top < innerHeight, folded: !!card && card.classList.contains('folded'), h2: (document.querySelector('#main header h2') || {}).textContent };
   }, path);
 
@@ -48,7 +48,7 @@ srv.listen(0, async () => {
     await p.click('#sVerifyBox'); await p.waitForTimeout(120);
     const w = await where(i0.chk[n]), t = (await info()).toast;
     seen.push(i0.chk[n]);
-    ok((i0.chk[n] === null || (w.found && w.flash && w.inView && !w.folded)) && new RegExp('^To check: .+ - .+ \\(' + (n + 1) + ' of ' + i0.chk.length + '\\)$').test(t), '3.' + (n + 1) + ' "to check" goes to ' + i0.chk[n] + ': page "' + w.h2 + '", the row is there, flashing, in view, nothing folded; the toast says "' + t + '"');
+    ok((i0.chk[n] === null || (w.found && w.flash && w.inView)) && new RegExp('^To check: .+ - .+ \\(' + (n + 1) + ' of ' + i0.chk.length + '\\)$').test(t), '3.' + (n + 1) + ' "to check" goes to ' + i0.chk[n] + ': page "' + w.h2 + '", the row (or, inside a closed card, its card: Studio 3.5) is there, flashing, in view; the toast says "' + t + '"');
   }
   await p.click('#sVerifyBox'); await p.waitForTimeout(120);
   ok(new RegExp('\\(1 of ' + i0.chk.length + '\\)$').test((await info()).toast) && (i0.chk[0] === null || (await where(i0.chk[0])).found), '4. after the last one the next click starts again at the first');
@@ -71,7 +71,7 @@ srv.listen(0, async () => {
   await p.evaluate(() => { document.querySelector('#sVerifyBox').click(); });
   for (let n = 0; n < 12 && !(await where(target)).flash; n++) { await p.click('#sVerifyBox'); await p.waitForTimeout(100); }
   const wf = await where(target);
-  ok(wf.found && wf.flash && !wf.folded, '7. a line of a folded quote: the click opens the quote and flashes the line (found ' + wf.found + ', folded ' + wf.folded + ')');
+  ok(wf.found && wf.flash && wf.folded, '7. a line of a folded quote: Studio 3.5 (Paul): the click flashes its card and leaves it closed (only See more opens it) (found ' + wf.found + ', folded ' + wf.folded + ')');
 
   /* ---- the keyboard ---- */
   const before = (await info()).toast;
