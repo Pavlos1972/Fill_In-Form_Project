@@ -139,7 +139,7 @@
     if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, MUTED, false); }
   }
   /* Studio 3.4: the ten columns of the standard table, the same widths as the screen's (Need 13%, Term 11%, Life 11%, Severe 10%, Lump sum 11%, Income 10%, Waiting 9%, ACI 9%, ABI 6%, Premium 10%) */
-  var STD_W = [35, 30, 30, 27, 30, 27, 25, 25, 16, 28];
+  var STD_W = [41, 30, 33, 30, 33, 28, 25, 16, 13, 24];
   function ageHead(age) { return age ? '\nAge ' + age : ''; }
   function stdHeadRow(c, age, first) {
     var h = calc.stdHead(c, curState), ag = age ? ageHead(age) : '\n' + h.age;
@@ -258,7 +258,7 @@
     var tickCell = function (e) {
       var it = e.item;
       var src = it.src && it.src.kind === 'astute' ? 'Astute' + (it.src.date ? ' ' + it.src.date : '') : '';
-      return { content: t(calc.nameNo(it.insurer, it.policyNo) + '\n' + [it.product, it.doc ? 'Start ' + it.doc : '', calc.schedWord(it)].filter(Boolean).join('  |  ')), ov: { tick: !!it.wr }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
+      return { content: t(calc.nameNo(it.insurer, it.policyNo) + '\n' + [it.product, it.doc ? 'Start ' + it.doc : '', calc.schedWord(it)].filter(Boolean).join('  |  ')), colSpan: 2, ov: { tick: !!it.wr }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
     };
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
@@ -274,12 +274,12 @@
       var bn = e.item.benefits || {}, cw = { life: 30, sev: 27, lsd: 30, ip: 27 }, dl = {}, most = 0;
       ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { dl[k] = []; if (bn[k]) { setText(doc, MUTED, FS.small, false); dl[k] = doc.splitTextToSize(t(bn[k]), cw[k] - 3.5); if (dl[k].length > 3) { dl[k] = dl[k].slice(0, 3); dl[k][2] = dl[k][2].replace(/\s*\S*$/, '') + '...'; } } most = Math.max(most, dl[k].length); });
       var amtCell = function (k, txt) { return most ? { content: '', ov: { pol: txt, desc: dl[k] }, styles: { minCellHeight: 7.6 + 3.4 * most } } : right(txt); };
-      return [[tickCell(e), right(''), amtCell('life', has ? A(tt.life.lump) : '-'), amtCell('sev', has ? A(tt.sev.lump) : '-'), amtCell('lsd', has ? A(tt.lsd.lump) : '-'), amtCell('ip', has ? PM(tt.ip.monthly) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-'), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
+      return [[tickCell(e), amtCell('life', has ? A(tt.life.lump) : '-'), amtCell('sev', has ? A(tt.sev.lump) : '-'), amtCell('lsd', has ? A(tt.lsd.lump) : '-'), amtCell('ip', has ? PM(tt.ip.monthly) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-'), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
-    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(''), f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(AP(prem))]; };
+    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(tt.life.lump)), f(A(tt.sev.lump)), f(A(tt.lsd.lump)), f(PM(tt.ip.monthly)), f(''), f(''), f(''), f(AP(prem))]; };
     rows.push(tot('Total', pt.all, pt.premium.all, ORANGE));          // Studio 3.0 (spec 3): one Total row
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
-    y = table(doc, y, { head: [['Policy', 'Term', 'Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h, i) { return i > 1 ? { content: h, styles: { halign: 'right' } } : h; })], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
+    y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
       setText(doc, DEEP, FS.sub, true); doc.text(t(calc.nameNo(e.item.insurer, e.item.policyNo) + (e.item.product ? ' \u00b7 ' + e.item.product : '')), M, y + 10);

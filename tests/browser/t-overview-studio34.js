@@ -90,8 +90,8 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
   const html = cp.execFileSync('pdftotext', ['-bbox', file, '-']).toString(), words = [].concat(...html.split('<page ').map((pg, pi) => [...pg.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)<\/word>/g)].map(m => ({ x: +m[1], y: +m[2], w: m[3], pg: pi }))));
   const std = wd => words.some(o => o.pg === wd.pg && o.w === 'Term' && Math.abs(o.y - wd.y) < 12) && words.some(o => o.pg === wd.pg && o.w === 'ABI' && Math.abs(o.y - wd.y) < 12);          /* a standard table's header row carries Term and ABI */
   const heads = words.filter((wd, i) => wd.w === 'Severe' && words[i + 1] && words[i + 1].w === 'illness' && std(wd)).map(wd => wd.x), wait = words.filter((wd, i) => wd.w === 'Waiting' && std(wd)).map(wd => wd.x);
-  ok(heads.length >= 5 && Math.max(...heads) - Math.min(...heads) <= 1, '5a. the PDF\'s Severe illness column starts at the same place on every table (' + heads.length + ' headers, ' + heads.map(x => x.toFixed(1)).join(', ') + ')');
-  ok(wait.length >= 5 && Math.max(...wait) - Math.min(...wait) <= 1, '5b. the Waiting period column too (' + wait.map(x => x.toFixed(1)).join(', ') + ')');
+  ok(heads.length >= 4 && Math.max(...heads) - Math.min(...heads) <= 1, '5a. the PDF\'s Severe illness column starts at the same place on every table (' + heads.length + ' headers, ' + heads.map(x => x.toFixed(1)).join(', ') + ')');
+  ok(wait.length >= 4 && Math.max(...wait) - Math.min(...wait) <= 1, '5b. the Waiting period column too (' + wait.map(x => x.toFixed(1)).join(', ') + ')');
   const txt = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString();
   ok(/Total covers/.test(txt) && /Total income protected/.test(txt) && !/Total lump sum/.test(txt), '5c. the PDF says Total covers and Total income protected (never Total lump sum)');
   const pw = HEAD.map(h => h.split(' ')[0]); ok(pw.every(w => txt.indexOf(w) >= 0), '5d. the PDF\'s headers carry the same words');

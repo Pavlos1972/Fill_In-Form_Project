@@ -143,7 +143,7 @@ test('opening a file settles every line (a current policy that says R0 for sever
 
 test('the heading of each figure column of the current policies table is aligned like its figures, on the screen, in the PDF and in the Presentation', () => {
   assert.ok(/\.ovt\.pols > thead > tr > th:not\(:first-child\) \{ text-align: right; \}/.test(app('css/overview.css')), 'screen');
-  assert.ok(/\['Policy', 'Term', [^\]]*'Premium'\]\.map\(function \(h, i\) \{ return i > 1 \? \{ content: h, styles: \{ halign: 'right' \} \} : h; \}\)/.test(app('js/ov-pdf.js')), 'PDF (Studio 3.4: the ten standard columns; Policy and Term on the left)');
+  assert.ok(/\[\{ content: 'Policy', colSpan: 2 \}\]\.concat\(\['Life cover', [^\]]*'Premium'\]\.map\(function \(h\) \{ return \{ content: h, styles: \{ halign: 'right' \} \}; \}\)\)/.test(app('js/ov-pdf.js')), 'PDF (Studio 3.4: the ten standard columns; a policy name spans Need and Term)');
   assert.ok(/\.pres \.ptbl\.pols th:not\(\.l\) \{ text-align: right; \}/.test(app('css/present.css')), 'Presentation');
 });
 

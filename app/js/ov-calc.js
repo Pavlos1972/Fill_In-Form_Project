@@ -193,6 +193,7 @@
         if (stdNA(l, pid)) { cells[pid] = { na: true }; return; }
         var c = {}; STD_KEYS[pid].forEach(function (k) { var v = cellVal(l, pid, k, x); c[k] = v === 'N/A' ? null : v; });
         if (pid === 'ip' && l.type === 'debt' && isNum(c.monthly) && c.monthly > 0) c.instalment = true;
+        if (l.type === 'other' && pid !== 'ip' && 'monthly' in c && c.monthly == null) delete c.monthly;          /* Studio 3.4: another insurer's single benefit line has no monthly part unless the document printed one */
         cells[pid] = c;
       });
       var w = l.type === 'dread' ? 'N/A' : waitVal(l), ab = abiVal(l, x);

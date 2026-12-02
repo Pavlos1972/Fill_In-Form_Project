@@ -482,7 +482,7 @@ input.noinfo::placeholder { color: #9a6200; opacity: 1; font-size: 11px; }
 #main ul.cmplines, .pres ul.cmplines { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #33424d; }
 
 /* Studio 3.4 (Paul, 2 December): THE STANDARD TABLE: one column grid for every policy schedule, FNA, servicing quote and new quote, and the policies summary above an open card */
-.ovt.std col.s-need { width: 13%; } .ovt.std col.s-term { width: 11%; } .ovt.std col.s-life { width: 11%; } .ovt.std col.s-sev { width: 10%; } .ovt.std col.s-lsd { width: 11%; }
-.ovt.std col.s-ip { width: 10%; } .ovt.std col.s-wait { width: 9%; } .ovt.std col.s-aci { width: 9%; } .ovt.std col.s-abi { width: 6%; } .ovt.std col.s-prem { width: 10%; }
+.ovt.std col.s-need { width: 15%; } .ovt.std col.s-term { width: 11%; } .ovt.std col.s-life { width: 12%; } .ovt.std col.s-sev { width: 11%; } .ovt.std col.s-lsd { width: 12%; }
+.ovt.std col.s-ip { width: 10%; } .ovt.std col.s-wait { width: 9%; } .ovt.std col.s-aci { width: 6%; } .ovt.std col.s-abi { width: 5%; } .ovt.std col.s-prem { width: 9%; }
 .ovt.std td.aci1c, .ovt.std td.prem1c { vertical-align: middle; text-align: center; }
 .ovt.std td.aci1c .aci { white-space: normal; overflow-wrap: anywhere; }
