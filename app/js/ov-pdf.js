@@ -337,7 +337,9 @@
   function groupPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), gs = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; });
     if (!gs.length) return empty(doc, y, 'No group benefits in place.');
+    if (!gs.some(calc.groupHasFigures) && !calc.groupItems(state).some(function (g) { return calc.isNum(g.lifeMultiple); })) return empty(doc, y, 'No group benefit figures are on file.');          // Studio 3.3 (item 3): never a table of nothing
     if (calc.groupYearNote(state)) y = note(doc, y, calc.groupYearNote(state), INK);          /* Studio 3.2 (item 4): which year these benefits are */
+    calc.groupItems(state).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { y = note(doc, y, (calc.tradeName(g.provider) || 'Group scheme') + ': ' + d.text, d.check ? AMBERTXT : INK); }); });
     var ROWS = [['life', 'Group life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income disability (p.m.)'], ['funeral', 'Funeral cover']];
     var cellOf = function (g, k) {
       var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;

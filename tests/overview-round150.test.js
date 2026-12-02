@@ -222,7 +222,8 @@ test('a file that names ANOTHER insurer is not this policy\'s document; forms, l
   br.add('Acceptance Letter', '2026').file('Dora Doe\u2019s Owner\u2019s Manual \u2013 Policy number 811234567.pdf');
   br.add('Servicing', '2025', 'Acceptance Letter & Policy Schedules').file('Dora Doe\u2019s Owner\u2019s Manual \u2013 Policy number 811234567 -PDF.pdf');
   const g1 = (await F.policyScan(client(c))).groups[0], names = g1.files.map(f => f.name);
-  assert.deepStrictEqual(g1.foreign.sort(), ['Doe, Dora - Liberty - 48876543210.pdf', 'Dora Doe, Alex Forbes Pension Statement.pdf', 'Lib PS - 0556677 - 01.02.24 - (D Doe).pdf', 'Momentum Group Life Statement - 03.04.24 (Doe, Dora).pdf'], 'four other insurers\' files left out of the BrightRock folder and named');
+  assert.deepStrictEqual((g1.quotes || []).map(f => f.name).sort(), ['Dora Doe, Alex Forbes Pension Statement.pdf', 'Momentum Group Life Statement - 03.04.24 (Doe, Dora).pdf'], 'Studio 3.3 (item 3): a group statement filed in another insurer\'s policy folder is the client\'s group benefits: listed among the other documents');
+  assert.deepStrictEqual(g1.foreign.sort(), ['Doe, Dora - Liberty - 48876543210.pdf', 'Lib PS - 0556677 - 01.02.24 - (D Doe).pdf'], 'four other insurers\' files left out of the BrightRock folder and named');
   assert.deepStrictEqual(names, ['Dora Doe\u2019s Owner\u2019s Manual \u2013 Policy number 811234567 -PDF.pdf'], 'only the owner\'s manual of Servicing / 2025 / Acceptance Letter & Policy Schedules (a folder with "schedules" in its name is entered); Acceptance Letter / 2026 is not');
   assert.ok(g1.files.every(f => f.role === 'manual') && F.newestOf(g1.files).file === null, 'BrightRock has only the owner\'s manual: no schedule, and it is a last resort');
   const st = c.add('Stanlib Invest - 2755001'); st.add('2024').file('Stanlib Invest PS - 2755001 - 05.03.24 - (D Doe).pdf', 'Stanlib UT PS - 2755001 - 06.03.24 - (D Doe).pdf'); st.add('2026').file('ChangeofdetailsUT (4) - Dora Doe - 2755001 - completed.pdf', 'ChangeofdetailsUT (4) - Dora Doe - 2755001 - signed.pdf');
@@ -289,7 +290,7 @@ test('two policy folders may both hold "Policy Schedule.pdf": the View button of
 
 /* ---------- 10. wiring and the record ---------- */
 test('the page is 1.5 or later, the layout stays 0.1, no key is added, the pick list is grouped per policy folder, a file carries its folder and block, and the changed scripts have new tags', () => {
-  assert.ok(/^(1\.[56789]|2\.[0123456789]|3\.[012])$/.test(schema.pageVersion), 'page 1.5, or 1.6 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.4'), 'compared as decimals');
+  assert.ok(/^(1\.[56789]|2\.[0123456789]|3\.[0123])$/.test(schema.pageVersion), 'page 1.5, or 1.6 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.4'), 'compared as decimals');
   const ui = app('js/ov-ui.js'), fu = app('js/folders-ui.js'), html = app('overview.html');
   assert.ok(/function pickList\(res, plan\)/.test(ui) && /class="pkh"/.test(ui) && /function tickPlan\(res, plan\)/.test(ui) && /F\.keyedNewest|FF\.folders/.test(ui), 'the grouped list and what is ticked');
   assert.ok(/file\.wrDir = /.test(ui) && /file\.wrBlock = g\.block/.test(ui) && /wrGroup/.test(ui) && /o\.block \|\| file\.wrBlock \|\| \(cls && cls\.block\)/.test(ui), 'a file carries where it was found and the block its policy folder says');

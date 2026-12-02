@@ -64,3 +64,52 @@ test('item 5: Update Fact Find writes each quote decision beside the quote asked
   assert.ok(pa.includes('1. Paperwork') && pa.includes('10. Next meeting'), 'the heading words are untouched');
   assert.deepStrictEqual(Object.keys(out.f).filter(k => !(k in ff.f) && !['pr_life_cm'].includes(k)), [], 'no new Fact Find id');
 });
+
+/* item 3: a pretend folder tree (read only), as round 1.50's */
+class FileH { constructor(name) { this.kind = 'file'; this.name = name; } }
+class Dir {
+  constructor(name, parent) { this.kind = 'directory'; this.name = name; this.parent = parent || null; this.kids = new Map(); }
+  async *entries() { for (const [n, h] of this.kids) yield [n, h]; }
+  add(...names) { let d = this; for (const n of names) d = d.kids.get(n) || (d.kids.set(n, new Dir(n, d)), d.kids.get(n)); return d; }
+  file(...n) { n.forEach(x => this.kids.set(x, new FileH(x))); return this; }
+}
+const F = require(APP + '/js/folders.js');
+
+test('item 3 (cause 1): a Momentum group statement filed inside a BrightRock policy folder (Policy Schedules/2024) is listed, not set aside as another insurer\'s file', async () => {
+  const c = new Dir('Marsh, Daniel');
+  c.add('BR Personal Covers - 700000001', 'Policy Schedules', '2024').file('Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf', 'Policy Schedule.pdf');
+  const scan = await F.policyScan({ rootKey: 'A', parts: ['Marsh, Daniel'], handle: c });
+  const g = scan.groups.filter(x => /700000001/.test(x.name))[0];
+  assert.ok(g, 'the policy folder');
+  const all = (g.quotes || []).concat(g.files || []).map(f => f.name);
+  assert.ok(all.includes('Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf'), 'listed: ' + all.join(', '));
+  assert.ok(!(g.foreign || []).includes('Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf'), 'not set aside');
+  assert.strictEqual(docs.classify('Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf', 'BR Personal Covers - 700000001/Policy Schedules/2024').block, 'group', 'read as Group benefits');
+});
+
+test('item 3 (cause 2): everything a membership certificate holds is kept and shown (salary, the multiple with its amount and cease age, the funeral of spouse and children, the income benefit\'s initial period)', () => {
+  const s = marsh(), g = calc.groupItems(s).filter(x => x.kind === 'risk')[0];
+  docs.applyGroup(s, g, { provider: 'Northwind Ltd', date: '06/02/2024', salary: 600000, life: { amount: 2400000, endAge: '65', multiple: 4 }, ip: { amount: 37500, endAge: '65', period: '24 months' }, funeral: { amount: 30000, spouse: 30000, children: 15000, endAge: '65' } }, 'Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf');
+  const d = calc.groupDetail(g).map(x => x.text);
+  assert.deepStrictEqual(d, ['Annual benefit salary: R600,000', 'Death benefit: 4 x salary = R2,400,000 to age 65', 'Funeral cover: member R30,000, spouse R30,000, children R15,000 to age 65', 'Income disability: R37,500 p.m. initial period 24 months to age 65']);
+  assert.ok(calc.groupHasFigures(g));
+  assert.ok(/membership certificate/.test(app('js/ov-docs.js')) && /read the page images/.test(app('js/ov-docs.js')), 'a picture-only print is read from its page images');
+});
+
+test('item 3: a provident fund statement that states only a multiple (4x GLA with the pensionable salary) shows as a multiple of salary, to check; the rand amount is never worked out', () => {
+  const s = marsh(), f = calc.groupItems(s).filter(x => x.kind === 'provident')[0];
+  docs.applyGroup(s, f, { provider: 'Northwind Provident Fund', date: '28/02/2026', value: 450000, salary: 480000, life: { multiple: 4 } }, 'Northwind Provident Statement 2026.pdf');
+  const d = calc.groupDetail(f);
+  assert.ok(d.some(x => x.check && x.text === 'Group life: 4 x pensionable salary (salary R480,000) - to check'), JSON.stringify(d));
+  const p = check.run(s, { ran: true }).problems.filter(x => x.id === 'group.multiple');
+  assert.strictEqual(p.length, 1); assert.ok(!/1,920,000/.test(p[0].message), 'never multiplied out');
+});
+
+test('item 3: the Presentation never says the client has group benefits over an empty table: no figures on file says so', () => {
+  const s = marsh(); calc.groupItems(s).forEach(g => { ['life', 'sev', 'lsd', 'ip', 'funeral'].forEach(k => { if (g[k]) g[k].amount = null; }); });
+  assert.ok(!calc.groupItems(s).some(calc.groupHasFigures));
+  const pres = require(APP + '/js/ov-pres.js');
+  const txt = JSON.stringify(pres.story ? pres.story(s) : '');
+  assert.ok(!/You have group benefits through your employer/.test(txt), 'not the "you have" sentence');
+  assert.ok(/No group benefit figures are on file\./.test(app('js/ov-present.js')) && /No group benefit figures are on file\./.test(app('js/ov-pdf.js')));
+});

@@ -145,6 +145,7 @@
     calc.groupItems(state).forEach(function (g) {
       ROW = g.id;
       var where = g.provider || 'Group benefit';
+      if (calc.isNum(g.lifeMultiple)) add('group.multiple', 'group', where, 'The group life is stated only as ' + g.lifeMultiple + ' x pensionable salary' + (calc.isNum(g.salary) ? ' (salary ' + fmtR(g.salary) + ')' : '') + ': check the amount with the scheme.');          // Studio 3.3 (item 3)
       if (g.kind === 'risk') schema.PILLARS.forEach(function (p) { var c = g[p.id]; if (c && isNum(c.amount) && (c.endAge == null || c.endAge === '')) add('gaps', 'group', where, p.l + ': the age the benefit ends is not filled in (read it from the statement).'); });
       else if (g.st !== 'ff' && g.st !== 'empty' && g.employer == null && g.employee == null) add('gaps', 'group', where, 'The contributions are not filled in: a payslip (POI) is needed.');
       if (g.kind === 'risk' && g.astuteZero && g.astuteZero.list && g.astuteZero.list.length) add('gaps', 'group', where, 'Astute ' + (g.astuteZero.date || '') + ' lists ' + g.astuteZero.list.length + ' benefit' + (g.astuteZero.list.length > 1 ? 's' : '') + ' with R0: the latest amounts on file are kept. Ask the employer / insurer for a current statement.');          // round 2.7, rulebook section 6

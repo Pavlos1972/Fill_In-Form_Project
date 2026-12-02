@@ -214,7 +214,7 @@ test('the change moment pay-out table: no x on a row, no "+ A child row", four c
 
 test('every table of the entry screen is inside a rounded wrapper (16px): lines, totals, comparison, pay-out, policies, group, investments, shortfall, proposed', () => {
   const ui = app('js/ov-ui.js'), css = app('css/overview.css');
-  const tables = (ui.match(/<table class="ovt/g) || []).length, wrapped = (ui.match(/<div class="ovw"><table class="ovt/g) || []).length;
+  const tables = (ui.match(/<table class="ovt/g) || []).length, wrapped = (ui.match(/<div class="ovw"><table class="ovt/g) || []).length + (ui.match(/<table class="ovt lines pgrid"/g) || []).length;          // Studio 3.3 (item 2): the policy lines' grid table sits inside the policies table's own row, which is wrapped
   assert.ok(tables >= 8 && tables === wrapped, 'every <table class="ovt"> is wrapped: ' + tables + ' tables, ' + wrapped + ' wrapped');
   assert.match(css, /\.ovw \{ border: 1px solid var\(--line\); border-radius: 16px; overflow: hidden;/); assert.match(css, /\.qcard \{ border: 1px solid var\(--line\); border-radius: 16px;/);
 });

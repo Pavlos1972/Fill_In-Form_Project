@@ -643,9 +643,13 @@
     var old = groupSchemes().filter(function (g) { return g.statementDate && calc.olderYear(state, g.statementDate); });
     return old.map(function (g) { return '<p class="amber zeronote grpflag">' + esc('Group figures are the latest we have (statement ' + g.statementDate + '). Ask the employer for a current statement.') + '</p>'; }).join('');
   }
+  function groupDetailHTML() {          // Studio 3.3 (item 3): the salary, the multiple, the funeral of spouse and children, the income benefit's initial period, a multiple-only group life (to check)
+    var ls = []; calc.groupItems(state).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { ls.push('<li' + (d.check ? ' class="tocheck"' : '') + '><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + ':</b> ' + esc(d.text) + '</li>'); }); });
+    return ls.length ? '<ul class="grpdetail">' + ls.join('') + '</ul>' : '';
+  }
   function groupBlock() {
     var items = state.blocks.group.items;
-    return pnote('The five group benefits, each from its newest statement (Astute where it is newer). Investments and retirement funds have their own pages.') + (calc.groupYearNote(state) ? '<p class="yearnote">' + esc(calc.groupYearNote(state)) + '</p>' : '') + '<div data-comp="grouptab|">' + groupTable() + '</div>' + groupFlag() + zeroNotes() +
+    return pnote('The five group benefits, each from its newest statement (Astute where it is newer). Investments and retirement funds have their own pages.') + (calc.groupYearNote(state) ? '<p class="yearnote">' + esc(calc.groupYearNote(state)) + '</p>' : '') + '<div data-comp="grouptab|">' + groupTable() + '</div>' + groupDetailHTML() + groupFlag() + zeroNotes() +
       items.map(function (it, i) { if (it.removed || it.kind !== 'risk') return ''; var o = isOpen(it.id); return '<div class="seemorerow"><b>' + esc(calc.tradeName(it.provider) || 'Group scheme') + '</b> ' + seeBtn(it.id) + '</div>' + (o ? groupCard(it, i) : ''); }).join('');
   }
 
@@ -1410,6 +1414,14 @@
         item = store.addItem(state, 'policies', { id: 'sch-' + Math.random().toString(36).slice(2, 9), ffKey: null, notInFF: true, wr: true, insurer: '', product: '', policyNo: '', doc: null, broker: '', premium: null, aci: null, aciText: null, abi: null, ipAge: null, benefits: {}, cession: null, lines: [], cmp: null, st: 'empty', src: null, by: 'page', removed: false });
         D.applyPolicy(state, item, data, name);
         res.msg = name + ': this schedule is for ' + (data.insurer || 'a policy') + ', which is not in the Fact Find: it was added to Current personal risk policies and marked \u201cNot in the Fact Find - add it there too\u201d. Amber until it is checked.'; res.warn = true;
+      }
+      else if (!item && block === 'group' && data) {          /* Studio 3.3 (item 3): the newest group benefits always show: a statement whose provider the Fact Find names differently fills the client's one group risk item no document has read yet; else it is added and marked */
+        var unread = calc.groupItems(state).filter(function (g) { return g.kind === 'risk' && !(g.src && g.src.kind && g.src.kind !== 'factfind' && g.st !== 'ff' && g.st !== 'empty'); });
+        var isFund = /provident|pension|preservation/i.test(String(data.provider || '') + ' ' + name) && !(data.life && (calc.isNum(data.life.amount) || data.life.multiple != null) && !calc.isNum(data.value));
+        item = !isFund && unread.length === 1 ? unread[0] : store.addItem(state, 'group', { id: 'grp-' + Math.random().toString(36).slice(2, 9), kind: isFund ? 'provident' : 'risk', provider: '', notInFF: true, st: 'empty', src: null, by: 'page', removed: false, life: { amount: null, endAge: null }, sev: { amount: null, endAge: null }, lsd: { amount: null, endAge: null }, ip: { amount: null, endAge: null }, funeral: { amount: null, endAge: null } });
+        if (!item.provider && data.provider) item.provider = String(data.provider);
+        D.applyGroup(state, item, data, name);
+        res.msg = name + ': the group benefits of ' + (data.provider || 'the statement') + ' are filled in' + (item.notInFF ? ' (not in the Fact Find: added and marked)' : '') + '; amber until they are checked.';
       }
       else if (!item) { res.msg = name + ': this document is for ' + (data.insurer || data.provider || 'an item') + ', which is not in the Fact Find. Add it in the Fact Find first (this page follows the Fact Find).'; res.warn = true; }
       else {
