@@ -495,3 +495,8 @@ input.noinfo::placeholder { color: #9a6200; opacity: 1; font-size: 11px; }
 .amberline.cmpunread { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 /* Studio 3.5: a long "To check: ..." badge in a card's header wraps inside the card, never past its edge */
 .qcard .badge:not(.short) { white-space: normal; max-width: 100%; overflow-wrap: anywhere; display: inline-block; line-height: 1.35; }
+/* Studio 3.5 (Paul 15:37): the monthly payments after the pay-out date and the year-by-year fold */
+.ovt.cmp.monthly { margin-top: 8px; } .ovt.cmp.monthly thead tr.band th { background: #E4E7EB; color: #28303A; text-align: left; font-size: 13px; padding: 7px 10px; }
+.ovt.cmp.monthly td.c { text-align: right; } .ovt.cmp.proj td.c { text-align: right; }
+details.projf { margin: 8px 0 4px; } details.projf > summary { cursor: pointer; font-weight: 600; color: var(--accent-deep, #0F6E99); }
+h5.projh { margin: 10px 0 4px; font-size: 13px; }

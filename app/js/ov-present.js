@@ -141,7 +141,14 @@
     var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? '<span class="a">' + esc(calc.cmpAmt(v)) + '</span>' : ''; };
     return H + tbl([30, 17, 30, 23], th('', '', 'l') + th('Today') + th('Projected value at your change moment date') + th('Pay-out date'), cb.rows.map(function (r) {
       return '<tr>' + td('<b>' + esc(r.label) + '</b>', 'l') + td(cv(r.today)) + td(cv(r.projected)) + td(esc(r.payout || '')) + '</tr>';
-    }).join(''), 'payout guide').replace('<thead><tr>', '<thead><tr class="band"><th colspan="4" class="l">Your change moment pay-out value</th></tr><tr>') + (cb.lines.length ? '<ul class="cmplines">' + cb.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
+    }).join(''), 'payout guide').replace('<thead><tr>', '<thead><tr class="band"><th colspan="4" class="l">Your change moment pay-out value</th></tr><tr>') + (cb.lines.length ? '<ul class="cmplines">' + cb.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + cmpMoreView(cb);
+  }
+  /* Studio 3.5 (Paul 15:37): the monthly payments after the pay-out date; the year-by-year tables in a fold, closed until clicked, as on the screen */
+  function cmpMoreView(cb) {
+    var h = '', pt = function (title, last, rows) { return '<h5 class="projh">' + esc(title) + '</h5>' + tbl([34, 16, 50], th('Date', '', 'l') + th('Age next') + th(last), rows.map(function (r) { return '<tr>' + td(esc(r.date), 'l') + td(esc(r.age)) + td('<span class="a">' + esc(calc.cmpAmt(r.amount)) + '</span>') + '</tr>'; }).join(''), 'proj'); };
+    if (cb.monthly.length) h += tbl([60, 40], th('', '', 'l') + th(''), cb.monthly.map(function (r) { return '<tr>' + td(esc(r[0]), 'l') + td(esc(r[1])) + '</tr>'; }).join(''), 'payout guide monthly').replace(/<thead>[\s\S]*?<\/thead>/, '<thead><tr class="band"><th colspan="2" class="l">Monthly payments after the pay-out date</th></tr></thead>');
+    if (cb.hasProj) h += '<details class="projf"><summary>Year-by-year projections</summary>' + (cb.proj.growth.length ? pt('Growth before the pay-out date', 'Retirement change moment pay-out amount', cb.proj.growth) : '') + (cb.proj.monthly.length ? pt('Monthly pay-outs after the pay-out date', 'Monthly retirement change moment pay-out', cb.proj.monthly) : '') + cb.proj.child.map(function (c) { return pt(c.title, 'Childcare change moment pay-out amount', c.rows); }).join('') + '</details>';
+    return h;
   }
   function compareView(q) {
     var c = calc.compare(state(), q), row = function (label, r, d) {

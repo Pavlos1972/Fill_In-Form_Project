@@ -15,9 +15,12 @@ const policy = s => s.blocks.policies.items.filter(i => i.policyNo === '70000000
 const fna = s => calc.quotes(s, 'fna')[0];
 const ofType = (x, t) => x.lines.filter(l => l.type === t && !l.removed)[0];
 /* the golden guide of the relay (an invented client of the same shape), as its text layer reads: the letters "ti" dropped */
-const GUIDE_TEXT = ['Cover Proposal number 990000123', 'Summary', 'Value of your change moment pay-out - Tom Example', 'Your change moment pay-out value', 'Today Projected value at your change moment date Pay-out date',
+const GUIDE_TEXT = ['Cover Proposal number 990000123', 'Rerement age: 65', 'Summary', 'Value of your change moment pay-out - Tom Example', 'Your change moment pay-out value', 'Today Projected value at your change moment date Pay-out date',
   'Total for all your needs R77,992 R170,246', 'Your rerement needs R77,992 R170,246 30 April 2043', 'Date this document was generated 05/11/2026', 'Pay-out values and projecons as at 01/12/2026',
-  'Date your change moment pay-out will be acvated 01/12/2026', 'Your current pay-out amount will grow by 5.0% at each policy anniversary', 'Which cover feeds your change moment pay-out', 'Household needs R40,000 R90,000'].join('\n');
+  'Date your change moment pay-out will be acvated 01/12/2026', 'Your current pay-out amount will grow by 5.0% at each policy anniversary', 'Which cover feeds your change moment pay-out', 'Household needs R40,000 R90,000',
+  'Growth projecons', 'Your rerement needs', 'Date Age next Rerement change moment pay-out amount', '1 December 2026 49 R77,992', '1 May 2027 50 R81,891', '1 May 2035 58 R120,991', '1 May 2040 63 R154,418',
+  'Yearly pay-out increase 5.0%', 'Date your regular monthly pay-outs will begin 31 May 2043', 'Date monthly payments will end 30 April 2053', 'Monthly pay-outs', 'Date Age next Monthly rerement change moment pay-out', '31 May 2043 66 R1,128', '31 May 2044 67 R1,184', '31 May 2052 75 R1,750',
+  'Contact us 0860 00 00 00'].join('\n');
 
 test('A (Paul 14:57): a missing figure comes from three sources in order (the current Fact Find, the newest overview, the newest old Fact Find), one figure each, from the block that matches the item', () => {
   const s = marsh(), p = policy(s), q = fna(s), pd = ofType(p, 'debt'), qd = ofType(q, 'debt'), pde = ofType(p, 'death'), qde = ofType(q, 'death');
@@ -69,6 +72,12 @@ test('B: the change moment pay-out guide is read from its own text, which drops 
   assert.strictEqual(g.number, '990000123');
   assert.deepStrictEqual(g.rows.map(r => [r.key, r.label, r.today, r.projected, r.payoutDate]), [['total', 'Total for all your needs', 77992, 170246, null], ['retirement', 'Your retirement needs', 77992, 170246, '30 April 2043']], 'the Total row prints no date; the retirement row\'s date as printed; the second table is not taken');
   assert.deepStrictEqual([g.generated, g.asAt, g.activationText, g.growth], ['05/11/2026', '01/12/2026', '01/12/2026', '5.0%']);
+  assert.deepStrictEqual([g.retirementAge, g.monthlyBegin, g.firstMonthly, g.monthlyIncrease, g.monthlyEnd], ['65', '31 May 2043', 1128, '5.0%', '30 April 2053'], 'Paul 15:37: the retirement age and the monthly payments, from page 1 and the Growth projections pages');
+  assert.deepStrictEqual(g.projGrowth.map(r => [r.date, r.age, r.amount]), [['1 December 2026', '49', 77992], ['1 May 2027', '50', 81891], ['1 May 2035', '58', 120991], ['1 May 2040', '63', 154418]], 'the growth table row for row; the years the guide skips are not filled');
+  assert.deepStrictEqual(g.projMonthly.map(r => [r.date, r.age, r.amount]), [['31 May 2043', '66', 1128], ['31 May 2044', '67', 1184], ['31 May 2052', '75', 1750]]);
+  assert.deepStrictEqual(g.projChild, [], 'no childcare section in this guide');
+  const ch = docs.cmpFromText(GUIDE_TEXT + '\nYour childcare needs - Mia Example\nDate Age next Childcare change moment pay-out\n30 November 2034 18 R40,500');
+  assert.deepStrictEqual(ch.projChild.map(c => [c.title, c.rows.length, c.rows[0].amount]), [['Your childcare needs - Mia Example', 1, 40500]], 'a childcare section under its own heading');
   assert.strictEqual(docs.cmpFromText('scanned: no text'), null, 'a scan has no text: it needs the key');
   const ui = app('js/ov-ui.js'); assert.ok(/OV\.view\.pdfText\(file\)/.test(ui) && /D\.cmpFromText\(t\)/.test(ui), 'the page reads a guide\'s own text first, with no key');
 });
@@ -78,7 +87,10 @@ test('B: the block in BrightRock\'s own format: heading, amounts as printed (R77
   docs.applyCmp(s, docs.cmpFromText(GUIDE_TEXT.replace('990000123', q.number)), 'BR CMPO - ' + q.number + '.pdf');
   const b = calc.cmpBlock(q.cmp);
   assert.deepStrictEqual(b.rows.map(r => [r.label, calc.cmpAmt(r.today), calc.cmpAmt(r.projected), r.payout]), [['Total for all your needs', 'R77,992', 'R170,246', ''], ['Your retirement needs', 'R77,992', 'R170,246', '30 April 2043']]);
-  assert.deepStrictEqual(b.lines, ['Date this document was generated 05/11/2026', 'Pay-out values and projections as at 01/12/2026', 'Date your change moment pay-out will be activated 01/12/2026', 'Your current pay-out amount will grow by 5.0% at each policy anniversary']);
+  assert.deepStrictEqual(b.lines, ['Date this document was generated 05/11/2026', 'Pay-out values and projections as at 01/12/2026', 'Date your change moment pay-out will be activated 01/12/2026', 'Your current pay-out amount will grow by 5.0% at each policy anniversary', 'Retirement age 65']);
+  assert.deepStrictEqual(b.monthly, [['Monthly payments begin', '31 May 2043'], ['First monthly payment', 'R1,128'], ['Yearly increase of the monthly payment', '5.0%'], ['Monthly payments end (10 years)', '30 April 2053']]);
+  assert.ok(b.hasProj && b.proj.growth.length === 4 && b.proj.monthly.length === 3);
+  assert.ok(/<details class="projf"/.test(app('js/ov-ui.js')) && /<details class="projf"><summary>Year-by-year projections/.test(app('js/ov-present.js')), 'the fold, closed until clicked, on the screen and in the Presentation');
   assert.strictEqual(calc.cmpHeading(s), 'Value of your change moment pay-out - Daniel Marsh');
   const p = policy(s); p.cmp = null; p.quoteNo = '990000700';
   assert.ok(calc.cmpApplies(p) && calc.cmpApplies(q)); assert.strictEqual(calc.cmpMissing(p), 'Change moment pay-out guide not on file (CP 990000700)');

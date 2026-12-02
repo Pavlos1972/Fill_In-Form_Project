@@ -189,6 +189,14 @@
     y = table(doc, y, { head: [[{ content: 'Your change moment pay-out value', colSpan: 4, styles: { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] } }], ['', 'Today', 'Projected value at your change moment date', 'Pay-out date']], colw: [90, 50, 80, 53], align: ['left', 'right', 'right', 'right'],
       body: cb.rows.map(function (r) { return [{ content: t(r.label), styles: { halign: 'left', fontStyle: r.key === 'total' ? 'bold' : 'normal' } }, right(cv(r.today)), right(cv(r.projected)), right(t(r.payout || ''))]; }) });
     cb.lines.forEach(function (x, i) { y = note(doc, i ? y - 3.5 : y + 1, x); });          // the guide's own lines, close together as on the guide
+    /* Studio 3.5 (Paul 15:37): the monthly payments, then the guide's year-by-year tables printed open (the PDF is the full record) */
+    var GREY = { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] };
+    if (cb.monthly.length) y = table(doc, y + 2, { head: [[{ content: 'Monthly payments after the pay-out date', colSpan: 2, styles: GREY }]], colw: [120, 60], align: ['left', 'right'], body: cb.monthly.map(function (r) { return [t(r[0]), right(t(r[1]))]; }) });
+    var pt = function (title, last, rows) { setText(doc, DEEP, FS.small + 1, true); doc.text(t(title), M, y + 6); y = table(doc, y + 8, { head: [['Date', 'Age next', last]], colw: [60, 30, 90], align: ['left', 'right', 'right'], body: rows.map(function (r) { return [t(r.date), right(t(r.age)), right(calc.cmpAmt(r.amount))]; }) }); };
+    if (cb.hasProj) { setText(doc, DEEP, FS.sub, true); doc.text('Year-by-year projections', M, y + 7); y += 8;
+      if (cb.proj.growth.length) pt('Growth before the pay-out date', 'Retirement change moment pay-out amount', cb.proj.growth);
+      if (cb.proj.monthly.length) pt('Monthly pay-outs after the pay-out date', 'Monthly retirement change moment pay-out', cb.proj.monthly);
+      cb.proj.child.forEach(function (c) { pt(c.title, 'Childcare change moment pay-out amount', c.rows); }); }
     return y;
   }
   function compareTable(doc, y, state, q) {

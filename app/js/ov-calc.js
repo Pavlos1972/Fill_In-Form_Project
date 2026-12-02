@@ -632,7 +632,13 @@
     if (m.asAt) lines.push('Pay-out values and projections as at ' + m.asAt);
     if (m.activationText || m.activationDate) lines.push('Date your change moment pay-out will be activated ' + (m.activationText || m.activationDate));
     if (m.growthText) lines.push(String(m.growthText)); else if (m.growth) lines.push('Your current pay-out amount will grow by ' + m.growth + ' at each policy anniversary');
-    return { rows: rows, lines: lines };
+    if (m.retirementAge) lines.push('Retirement age ' + m.retirementAge);          // Studio 3.5 (Paul 15:37)
+    /* the monthly payments after the pay-out date: only what the guide prints (the number of years is read off its own two dates) */
+    var first = isNum(m.firstMonthly) ? m.firstMonthly : (m.projMonthly && m.projMonthly[0] && m.projMonthly[0].amount), yrs = null, pb = /(\d{4})$/.exec(m.monthlyBegin || ''), pe = /(\d{4})$/.exec(m.monthlyEnd || '');
+    if (pb && pe) yrs = +pe[1] - +pb[1];
+    var monthly = (m.monthlyBegin || isNum(first) || m.monthlyIncrease || m.monthlyEnd) ? [['Monthly payments begin', m.monthlyBegin || ''], ['First monthly payment', isNum(first) ? cmpAmt(first) : ''], ['Yearly increase of the monthly payment', m.monthlyIncrease || ''], ['Monthly payments end' + (yrs ? ' (' + yrs + ' years)' : ''), m.monthlyEnd || '']] : [];
+    var proj = { growth: m.projGrowth || [], monthly: m.projMonthly || [], child: (m.projChild || []).filter(function (c) { return c && c.rows && c.rows.length; }) };
+    return { rows: rows, lines: lines, monthly: monthly, proj: proj, hasProj: !!(proj.growth.length || proj.monthly.length || proj.child.length) };
   }
   /* ---------- Studio 3.2 (item 10, Paul 02/12/2026 09:42): the BrightRock income balance rule ----------
      On the INITIAL BrightRock FNA quote (kind fna or svfna, never a counter offer) and on a current BrightRock policy schedule, the Total income protected under life cover, lump sum disability and income protector must be

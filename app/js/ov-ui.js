@@ -410,13 +410,24 @@
     var fk = 'cmpfix:' + (o.id || p);
     return '<h4 class="cmph">' + esc(calc.cmpHeading(state)) + ' ' + vb(p + '.cmp') + '</h4>' +
       '<div class="ovw"><table class="ovt cmp payout guide"><thead><tr class="band"><th colspan="4">Your change moment pay-out value</th></tr><tr><th></th><th>Today</th><th>Projected value at your change moment date</th><th>Pay-out date</th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="empty">No rows: the guide gives no pay-out.</td></tr>') + '</tbody></table></div>' +
-      (b.lines.length ? '<ul class="cmplines">' + b.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (b.lines.length ? '<ul class="cmplines">' + b.lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + cmpMore(b, 'cmpproj:' + (o.id || p)) +
       (m.st === 'verify' ? '<p class="foot amber">Read from ' + esc((m.src && m.src.file) || 'the guide') + ': check the figures against the guide.</p>' : '') +
       (state.newer ? '' : '<details class="fixq"' + (foldOpen(fk) ? ' open' : '') + ' data-keep="' + esc(fk) + '"><summary>Correct by hand</summary><div class="ovw"><table class="ovt cmp payout"><thead><tr><th></th><th>Today</th><th>Projected value at your change moment date</th><th>Pay-out date</th></tr></thead><tbody>' + fixRows + '</tbody></table></div>' +
-        '<div class="grid qh">' + lab('CP number of the guide', inp(p + '.cmp.number', 'text')) + lab('Date this document was generated', inp(p + '.cmp.generated', 'text', '', 'as the guide prints it')) + lab('Values and projections as at', inp(p + '.cmp.asAt', 'text', '', 'as the guide prints it')) + lab('Date the pay-out will be activated', inp(p + '.cmp.activationText', 'text', '', 'as the guide prints it')) + lab('Yearly growth rate', inp(p + '.cmp.growth', 'text', '', 'as the guide prints it')) + '</div>' +
+        '<div class="grid qh">' + lab('CP number of the guide', inp(p + '.cmp.number', 'text')) + lab('Date this document was generated', inp(p + '.cmp.generated', 'text', '', 'as the guide prints it')) + lab('Values and projections as at', inp(p + '.cmp.asAt', 'text', '', 'as the guide prints it')) + lab('Date the pay-out will be activated', inp(p + '.cmp.activationText', 'text', '', 'as the guide prints it')) + lab('Yearly growth rate', inp(p + '.cmp.growth', 'text', '', 'as the guide prints it')) + lab('Retirement age', inp(p + '.cmp.retirementAge', 'text', '', 'as the guide prints it')) + lab('Monthly payments begin', inp(p + '.cmp.monthlyBegin', 'text', '', 'as the guide prints it')) + lab('First monthly payment', inp(p + '.cmp.firstMonthly', 'money')) + lab('Yearly increase of the monthly payment', inp(p + '.cmp.monthlyIncrease', 'text', '', 'as the guide prints it')) + lab('Monthly payments end', inp(p + '.cmp.monthlyEnd', 'text', '', 'as the guide prints it')) + '</div>' +
         '<p class="foot"><button type="button" class="lnk" data-delcmp="' + p + '">Remove the pay-out</button></p></details>');
   }
   var cmpHTML = payoutBlock;
+  /* Studio 3.5 (Paul 15:37): the monthly payments after the pay-out date, and the guide's year-by-year tables in a fold that stays closed until clicked; read only, as printed */
+  function projTable(title, last, rows) { return '<h5 class="projh">' + esc(title) + '</h5><div class="ovw"><table class="ovt cmp proj"><thead><tr><th>Date</th><th>Age next</th><th>' + esc(last) + '</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td>' + esc(r.date) + '</td><td class="c">' + esc(r.age) + '</td><td class="c"><span class="a">' + esc(calc.cmpAmt(r.amount)) + '</span></td></tr>'; }).join('') + '</tbody></table></div>'; }
+  function cmpMore(b, fk) {
+    var h = '';
+    if (b.monthly.length) h += '<div class="ovw"><table class="ovt cmp monthly"><thead><tr class="band"><th colspan="2">Monthly payments after the pay-out date</th></tr></thead><tbody>' + b.monthly.map(function (r) { return '<tr><td class="l">' + esc(r[0]) + '</td><td class="c">' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (b.hasProj) h += '<details class="projf"' + (foldOpen(fk) ? ' open' : '') + ' data-keep="' + esc(fk) + '"><summary>Year-by-year projections</summary>' +
+      (b.proj.growth.length ? projTable('Growth before the pay-out date', 'Retirement change moment pay-out amount', b.proj.growth) : '') +
+      (b.proj.monthly.length ? projTable('Monthly pay-outs after the pay-out date', 'Monthly retirement change moment pay-out', b.proj.monthly) : '') +
+      b.proj.child.map(function (c) { return projTable(c.title, 'Childcare change moment pay-out amount', c.rows); }).join('') + '</details>';
+    return h;
+  }
 
   /* ---------- what happens to a quote: acceptance, underwriting terms, replacements (round 1.1) ---------- */
   function conflictOf(q) { return calc.acceptanceConflicts(state).filter(function (c) { return c.quote === q; })[0] || null; }

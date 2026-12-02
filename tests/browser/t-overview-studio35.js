@@ -22,10 +22,13 @@ function pdf(lines) {
 }
 const one = t => pdf(['READ:' + t]);
 /* a change moment pay-out guide as its text layer reads: the letters "ti" dropped (rerement, acvated, projecons, illustrave); the golden figures of the relay (invented client, same shape) */
-const guide = (cp, who) => pdf(['BrightRock change moment pay-out guide - illustrave', 'Cover Proposal number ' + cp, 'Summary', 'Value of your change moment pay-out - ' + who, 'Your change moment pay-out value',
+const guide = (cp, who) => pdf(['BrightRock change moment pay-out guide - illustrave', 'Cover Proposal number ' + cp, 'Rerement age: 65', 'Summary', 'Value of your change moment pay-out - ' + who, 'Your change moment pay-out value',
   'Today Projected value at your change moment date Pay-out date', 'Total for all your needs R77,992 R170,246', 'Your rerement needs R77,992 R170,246 30 April 2043',
   'Date this document was generated 05/11/2026', 'Pay-out values and projecons as at 01/12/2026', 'Date your change moment pay-out will be acvated 01/12/2026', 'Your current pay-out amount will grow by 5.0% at each policy anniversary',
-  'Which cover feeds your change moment pay-out', 'Household needs R40,000 R90,000']);
+  'Which cover feeds your change moment pay-out', 'Household needs R40,000 R90,000',
+  'Growth projecons', 'Your rerement needs', 'Date Age next Rerement change moment pay-out amount', '1 December 2026 49 R77,992', '1 May 2027 50 R81,891', '1 May 2035 58 R120,991', '1 May 2040 63 R154,418',
+  'Yearly pay-out increase 5.0%', 'Date your regular monthly pay-outs will begin 31 May 2043', 'Date monthly payments will end 30 April 2053', 'Monthly pay-outs', 'Date Age next Monthly rerement change moment pay-out', '31 May 2043 66 R1,128', '31 May 2044 67 R1,184', '31 May 2052 75 R1,750',
+  'Contact us 0860 00 00 00']);
 const OVY = []; for (let y = 2012; y <= 2025; y++) OVY.push(y);                                                    // fourteen old overviews, 2012 to 2025
 const ovFolder = {}; OVY.forEach(y => { ovFolder[String(y)] = { ['WR Overview - 01.06.' + String(y).slice(2) + ' - (Marsh, Daniel).pdf']: one('ov' + y) }; });
 const TREE = {
@@ -154,18 +157,24 @@ srv.listen(0, async () => {
       const wrap = t.closest('.ovw'), hp = wrap.previousElementSibling, head = hp && hp.matches('h4.cmph') ? hp : null;
       const rows = [...t.tBodies[0].rows].map(tr => [...tr.cells].map(c => c.innerText.trim()));
       const lines = [...(wrap.parentElement.querySelectorAll(':scope > ul.cmplines li'))].map(li => li.innerText.trim());
-      const fix = wrap.parentElement.querySelector(':scope > details.fixq');
-      return { head: head ? head.innerText : '', band: t.querySelector('thead tr.band') ? t.querySelector('thead tr.band').innerText.trim() : '', cols: [...t.querySelectorAll('thead tr:last-child th')].map(x => x.innerText.trim()), rows, lines, inputs: t.querySelectorAll('input').length, fixClosed: !!fix && !fix.open };
+      const fix = wrap.parentElement.querySelector(':scope > details.fixq'), mt = wrap.parentElement.querySelector(':scope > .ovw > table.cmp.monthly'), pf = wrap.parentElement.querySelector(':scope > details.projf');
+      const monthly = mt ? [...mt.tBodies[0].rows].map(tr => [...tr.cells].map(c => c.innerText.trim())) : null, proj = pf ? [...pf.querySelectorAll('table.proj')].map(tb => [...tb.tBodies[0].rows].map(tr => [...tr.cells].map(c => c.textContent.trim()).join('|')).join(';')).join('#') : '';
+      return { head: head ? head.innerText : '', band: t.querySelector('thead tr.band') ? t.querySelector('thead tr.band').innerText.trim() : '', cols: [...t.querySelectorAll('thead tr:last-child th')].map(x => x.innerText.trim()), rows, lines, inputs: t.querySelectorAll('input').length, fixClosed: !!fix && !fix.open, monthly, proj, projClosed: !!pf && !pf.open };
     });
     await p.waitForTimeout(150); await p.screenshot({ path: out + '/' + shot });
     return r;
   };
   const want = r => r && /^Value of your change moment pay-out - Daniel Marsh\b/.test(r.head) && r.band === 'Your change moment pay-out value' && r.cols.join('|') === '|Today|Projected value at your change moment date|Pay-out date' &&
     JSON.stringify(r.rows) === JSON.stringify([['Total for all your needs', 'R77,992', 'R170,246', ''], ['Your retirement needs', 'R77,992', 'R170,246', '30 April 2043']]) &&
-    r.lines.join('|') === 'Date this document was generated 05/11/2026|Pay-out values and projections as at 01/12/2026|Date your change moment pay-out will be activated 01/12/2026|Your current pay-out amount will grow by 5.0% at each policy anniversary' && r.inputs === 0 && r.fixClosed;
+    r.lines.join('|') === 'Date this document was generated 05/11/2026|Pay-out values and projections as at 01/12/2026|Date your change moment pay-out will be activated 01/12/2026|Your current pay-out amount will grow by 5.0% at each policy anniversary|Retirement age 65' && r.inputs === 0 && r.fixClosed &&
+    JSON.stringify(r.monthly) === JSON.stringify([['Monthly payments begin', '31 May 2043'], ['First monthly payment', 'R1,128'], ['Yearly increase of the monthly payment', '5.0%'], ['Monthly payments end (10 years)', '30 April 2053']]) && r.projClosed && r.proj === '1 December 2026|49|R77,992;1 May 2027|50|R81,891;1 May 2035|58|R120,991;1 May 2040|63|R154,418#31 May 2043|66|R1,128;31 May 2044|67|R1,184;31 May 2052|75|R1,750';
   const polId = await p.evaluate(() => OV.app.state.blocks.policies.items.filter(i => i.policyNo === '700000001')[0].id);
   const B1 = await block('policies', '#main button.see[data-see="' + polId + '"]', 's35-payout-policy.png');
   ok(want(B1), 'B. under the POLICY (its guide BR CMPO - 990000700): the heading, the grey band, Today | Projected | Pay-out date, R77,992 as printed, the date only on the retirement row, the guide\'s four lines, no box, Correct by hand closed: ' + JSON.stringify(B1));
+  await p.evaluate(() => { const t = [...document.querySelectorAll('#main table.cmp.guide')].pop(); t.closest('.ovw').previousElementSibling.scrollIntoView({ block: 'start' }); window.scrollBy(0, -20); }); await p.waitForTimeout(150); await p.screenshot({ path: out + '/s35-payout-block-closed.png' });
+  await p.evaluate(() => { const f = [...document.querySelectorAll('#main details.projf')].pop(); f.querySelector('summary').click(); }); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => { const f = [...document.querySelectorAll('#main details.projf')].pop(); return f.open && f.querySelectorAll('table.proj tbody tr').length === 7; }), 'B. a click opens Year-by-year projections: the guide\'s seven rows (four before the pay-out date, the years it skips not filled; three monthly)');
+  await p.evaluate(() => { const t = [...document.querySelectorAll('#main table.cmp.guide')].pop(); t.closest('.ovw').previousElementSibling.scrollIntoView({ block: 'start' }); window.scrollBy(0, -20); }); await p.waitForTimeout(150); await p.screenshot({ path: out + '/s35-payout-block-open.png', fullPage: false });
   const fnaId = await p.evaluate(() => OV.calc.quotes(OV.app.state, 'fna')[0].id);
   const B2 = await block('now:needs', '#main button.see[data-see="nf:' + fnaId + '"]', 's35-payout-fna.png');
   ok(want(B2), 'B. under the FNA on Needs & shortfall (its guide "BrightRock - Daniel Marsh\'s change moment pay-out guide (proposal) - Cover Proposal number 110000001"): the same block: ' + JSON.stringify(B2));
@@ -185,12 +194,12 @@ srv.listen(0, async () => {
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); const fp = out + '/s35.pdf'; fs.writeFileSync(fp, Buffer.from(bytes));
   const ptxt = cp.execFileSync('pdftotext', ['-layout', fp, '-']).toString();
   const heads = (ptxt.match(/Value of your change moment pay-out - Daniel Marsh/g) || []).length;
-  ok(heads >= 3 && /Your change moment pay-out value/.test(ptxt) && /30 April 2043/.test(ptxt) && /R77,992/.test(ptxt) && /grow by 5\.0% at each policy anniversary/.test(ptxt), 'B. the PDF: the block under the policy, the FNA and the servicing quote (' + heads + ' headings), as printed');
+  ok(heads >= 3 && /Your change moment pay-out value/.test(ptxt) && /30 April 2043/.test(ptxt) && /R77,992/.test(ptxt) && /grow by 5\.0% at each policy anniversary/.test(ptxt) && /Retirement age 65/.test(ptxt) && /Monthly payments after the pay-out date/.test(ptxt) && /First monthly payment\s+R1,128/.test(ptxt) && /Year-by-year projections/.test(ptxt) && /1 May 2040\s+63\s+R154,418/.test(ptxt) && !/Contact us|Which cover feeds/.test(ptxt), 'B. the PDF: the block under the policy, the FNA and the servicing quote (' + heads + ' headings), as printed, with the monthly payments and the year-by-year tables printed open (never the guide\'s explanation, contact page or which cover feeds it)');
   ok(!REF.test(ptxt), 'A. the PDF carries no reference text');
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   await p.evaluate(() => OV.present.go('needs')); await p.waitForTimeout(250); await p.evaluate(() => { const b2 = [...document.querySelectorAll('#pres .psub')].filter(x => /pay-out/.test(x.textContent))[0]; if (b2) b2.click(); }); await p.waitForTimeout(300);
   const PR = await p.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(/Value of your change moment pay-out - Daniel Marsh/.test(PR) && /R77,992/.test(PR) && /30 April 2043/.test(PR) && !REF.test(PR), 'B. the Presentation: the FNA\'s pay-out block, the same format, no reference text');
+  ok(/Value of your change moment pay-out - Daniel Marsh/.test(PR) && /R77,992/.test(PR) && /30 April 2043/.test(PR) && /Monthly payments after the pay-out date/.test(PR) && /R1,128/.test(PR) && /Year-by-year projections/.test(PR) && !/R154,418/.test(PR) && !REF.test(PR), 'B. the Presentation: the FNA\'s pay-out block, the same format, the monthly payments, the year-by-year fold closed; no reference text');
   await p.screenshot({ path: out + '/s35-pres-payout.png' });
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.screenshot({ path: out + '/s35-pres-policies.png' });
   const PP = await p.evaluate(() => document.querySelector('#pSlide').innerText);

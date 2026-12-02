@@ -302,3 +302,7 @@
 .pres .ptbl.std td.l small { font-size: 11.5px; }
 /* Studio 3.5: the change moment pay-out's header band, as on BrightRock's own table */
 .pres .ptbl.payout.guide thead tr.band th { background: #E4E7EB; color: #28303A; text-align: left; }
+/* Studio 3.5 (Paul 15:37): the monthly payments and the year-by-year fold, closed until clicked */
+.pres .ptbl.monthly thead tr.band th { background: #E4E7EB; color: #28303A; text-align: left; }
+.pres details.projf { margin: 8px 0; } .pres details.projf > summary { cursor: pointer; font-weight: 600; color: #0F6E99; }
+.pres h5.projh { margin: 8px 0 4px; font-size: 14px; }

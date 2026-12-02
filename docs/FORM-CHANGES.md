@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.5: 2 December 2026 (Client Overview Studio 3.4 to 3.5; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
-- **Overview (contract revision aa):** optional keys only: `oldsrc` on a line (the one source of a figure the document did not print; replaces the visible `via` note and the old `oldv` pick lists, which an older file loses when it opens), `cmpFile` on a quote or policy (a guide found but not read), `quoteNo` on a policy (the cover proposal it was issued from), `cmp.generated` and `cmp.growthText`; the old-figure reading returns `blocks` (policy, FNA, quote, or one Fact Find block). No key removed but `oldv`.
+- **Overview (contract revision aa):** optional keys only: `oldsrc` on a line (the one source of a figure the document did not print; replaces the visible `via` note and the old `oldv` pick lists, which an older file loses when it opens), `cmpFile` on a quote or policy (a guide found but not read), `quoteNo` on a policy (the cover proposal it was issued from), `cmp.generated`, `cmp.growthText`, `cmp.retirementAge`, `cmp.monthlyBegin`, `cmp.monthlyEnd`, `cmp.monthlyIncrease`, `cmp.firstMonthly`, `cmp.projGrowth`, `cmp.projMonthly`, `cmp.projChild`; the old-figure reading returns `blocks` (policy, FNA, quote, or one Fact Find block). No key removed but `oldv`.
 
 ## Client Overview Studio 3.4: 2 December 2026 (Client Overview Studio 3.3 to 3.4; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
