@@ -19,7 +19,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const ov = watch(await ctx.newPage());
   await ov.goto('file://' + dir + '/overview.html'); await ov.waitForTimeout(400); await ov.evaluate(() => OV.app.openAll());          // the page starts folded (See more); this test is about what is inside
   ok(!(await ov.$('#buildBanner')), '1. no "Mixed versions" bar');
-  ok(await ov.evaluate(() => document.title) === 'Client Overview Studio' && /Version (0\.9|1\.[0123456789]|2\.[0123456789]|3\.[012345](?:\.[12])?)/.test(await ov.evaluate(() => document.querySelector('#verLine').textContent)), '1. the page says it is the Client Overview Studio, version 0.9');
+  ok(await ov.evaluate(() => document.title) === 'Client Overview Studio' && /Version (0\.9|1\.[0123456789]|2\.[0123456789]|3\.[012345](?:\.[123])?)/.test(await ov.evaluate(() => document.querySelector('#verLine').textContent)), '1. the page says it is the Client Overview Studio, version 0.9');
   /* Studio 3.0 (spec section 2): Client details, then the menu pages (no quote-kind sub-lists), under the spec's headings; Business only for a business owner */
   const nav = await ov.evaluate(() => [...document.querySelectorAll('#nav > button')].map(x => (x.querySelector('.lbl') || x).textContent.replace(/\s+/g, ' ').trim()));
   ok(nav.join('|') === 'Client details|Personal risk policies|Group benefits|Investments|Retirement funds|Medical aid, will & short-term|Needs & shortfall|Servicing quotes|New policy quotes|Investments & goals', '1. the menu: Client details and the pages of spec section 2, in order (Studio 3.0): ' + nav.join(' | '));
@@ -65,7 +65,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/Pending client decision/.test(await p.evaluate(() => document.querySelector('.statusbadge').textContent)), '3. a new quote is "Pending client decision"');
   ok(await p.evaluate(() => [...document.querySelectorAll('tr.ln')].filter(r => /N\/A/.test(r.textContent)).length) === 8, '3. every need line shows N/A in the cells that are not part of its need (Studio 3.0, spec 4.1: household, child, debt, death-related, dread)');
   /* Studio 3.0: an empty cell that is not part of its need is N/A, not a box (lines come from the document only), so such a figure is put in through the page's own store, as a document would */
-  const set = async (path, v) => { const s = '[data-p="' + path + '"]'; if (await p.$(s)) { await p.fill(s, v); await p.press(s, 'Tab'); } else await p.evaluate(([pa, va]) => { OV.store.setPath(OV.app.state, pa, va, 'money'); OV.app.redraw(); OV.app.openAll(); }, [path, v]); };
+  const set = async (path, v) => { const s = '[data-p="' + path + '"]'; if (await p.$(s)) { await p.fill(s, v); await p.press(s, 'Tab'); } else await p.evaluate(([pa, va]) => { OV.store.setPath(OV.app.state, pa, va, /\.number$/.test(pa) ? 'text' : 'money');          /* Studio 3.5.3: the quote's details are no longer typed in a fold: the CP number is text */ OV.app.redraw(); OV.app.openAll(); }, [path, v]); };
   const q0 = 'blocks.fna.quotes.0.';
   await set(q0 + 'number', '100000001'); await set(q0 + 'aci', '10'); await set(q0 + 'premium', '2900');
   const money = { 1: [[500000, 5000], [450000, 5000], 0], 2: [[550000, 5000], [480000, 5000], 0], 3: [[1200000, 12000], [1200000, 12000], 12000], 4: [[200000, 4000], [200000, 4000], 4000], 5: [[50000, 1500], [50000, 1500], 1500] };

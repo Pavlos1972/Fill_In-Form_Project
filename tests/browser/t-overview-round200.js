@@ -155,10 +155,9 @@ srv.listen(0, async () => {
   ok(C.btn === '+ Add quote…', '4. the button at the bottom of the page says + Add quote… (spec 3): ' + C.btn);
   await p.fill(CARD + ' textarea[data-p$=".reason"]', 'A car loan added to the policy'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => OV.app.state.blocks.svIncrease.quotes[0].reason === 'A car loan added to the policy'), '4. the reason is typed and kept');
-  await p.evaluate(sel => { const d = document.querySelector(sel + ' details.fixq'); if (d) d.open = true; }, CARD); await p.waitForTimeout(150);          // the premium is corrected in "Correct the quote's details"
-  await p.fill(CARD + ' input[data-p$=".premium"]', '1500'); await p.waitForTimeout(250);
+  await p.evaluate(() => { OV.store.setPath(OV.app.state, 'blocks.svIncrease.quotes.0.premium', '1500', 'money'); OV.app.redraw(); }); await p.waitForTimeout(250);          // Studio 3.5.3: no fold to correct a quote by hand: the premium as a reading would set it
   ok((t => /R1,500/.test(t) && /\+R500/.test(t))(await p.evaluate(sel => [...document.querySelectorAll(sel + ' table.cmp:not(.payout) tbody tr')].map(r => r.textContent).join(' '), CARD)), '4. the comparison follows what is typed (premium R1,500: +R500)');
-  await p.evaluate(sel => { const d = document.querySelector(sel + ' details.fixq'); if (d) d.open = true; }, CARD); await p.fill(CARD + ' input[data-p$=".premium"]', '1450'); await p.waitForTimeout(150);
+  await p.evaluate(() => { OV.store.setPath(OV.app.state, 'blocks.svIncrease.quotes.0.premium', '1450', 'money'); OV.app.redraw(); }); await p.waitForTimeout(150);
   await p.screenshot({ path: out + '/r20-servicing.png', fullPage: true });
   await p.selectOption(CARD + ' select[data-svpol]', ''); await p.waitForTimeout(200);
   ok(await p.evaluate(() => OV.app.state.blocks.svIncrease.quotes[0].onPolicy === null) && /ONE current policy/.test(await p.evaluate(() => document.querySelector('#checks').textContent)) && /Not tied to a current policy yet/.test(await p.evaluate(sel => document.querySelector(sel + ' .onpol').textContent, CARD)), '4. with no policy chosen every line is new, the card and the Checks say to choose the ONE current policy');

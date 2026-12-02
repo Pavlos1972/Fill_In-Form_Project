@@ -261,17 +261,51 @@
   function host() { return document.fullscreenElement || document.webkitFullscreenElement || document.body; }
 
   var ROT = {};
+  /* Studio 3.5.3 (Paul's real Cover Summary): a document can MIX upright pages and sideways pages, so each page also has its own turn (PROT[file][page]), remembered for the visit; the top buttons still turn every page */
+  var PROT = {};
+  /* Studio 3.5.3: auto-upright. A page whose biggest picture covers most of the page and is drawn turned (its own top pointing left, right or down), or whose text runs up or down the page, opens turned upright.
+     It cannot see a scan whose PIXELS are sideways inside an upright picture: such a page still needs its own Rotate button. Returns the turn (0, 90, 180, 270) the page needs on top of its own /Rotate. */
+  function turnOf(c, d) { if (Math.abs(c) > 3 * Math.abs(d)) return c < 0 ? 90 : 270; if (Math.abs(d) > 3 * Math.abs(c) && d < 0) return 180; return 0; }
+  function autoTurn(pg) {
+    var O = typeof window !== 'undefined' && window.pdfjsLib && window.pdfjsLib.OPS; if (!O || !pg.getOperatorList) return Promise.resolve(0);
+    var vw = pg.view || [0, 0, 612, 792], pa = Math.abs((vw[2] - vw[0]) * (vw[3] - vw[1])) || 1, base = ((pg.rotate || 0) % 360 + 360) % 360;
+    function rel(a) { return a == null ? 0 : ((a - base) % 360 + 360) % 360; }
+    function mul(t, m) { return [t[0] * m[0] + t[1] * m[2], t[0] * m[1] + t[1] * m[3], t[2] * m[0] + t[3] * m[2], t[2] * m[1] + t[3] * m[3], t[4] * m[0] + t[5] * m[2] + m[4], t[4] * m[1] + t[5] * m[3] + m[5]]; }
+    var IMG = [O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintJpegXObject].filter(function (x) { return x != null; });
+    return pg.getOperatorList().then(function (ol) {
+      var m = [1, 0, 0, 1, 0, 0], st = [], best = null, area = 0;
+      for (var i = 0; i < ol.fnArray.length; i++) {
+        var f = ol.fnArray[i], a = ol.argsArray[i];
+        if (f === O.save) st.push(m.slice()); else if (f === O.restore) { if (st.length) m = st.pop(); }
+        else if (f === O.transform && a) m = mul([].slice.call(a), m);
+        else if (f === O.paintFormXObjectBegin) { st.push(m.slice()); if (a && a[0] && a[0].length === 6) m = mul([].slice.call(a[0]), m); }
+        else if (f === O.paintFormXObjectEnd) { if (st.length) m = st.pop(); }
+        else if (IMG.indexOf(f) >= 0) { var ar = Math.abs(m[0] * m[3] - m[1] * m[2]); if (ar > area) { area = ar; best = m.slice(); } }
+      }
+      if (best && area > 0.5 * pa) { var tt = turnOf(best[2], best[3]); return tt ? rel(tt) : 0; }          // the picture's own top runs along (c, d)
+      return pg.getTextContent().then(function (tc) {
+        var n = { 0: 0, 90: 0, 180: 0, 270: 0 }, all = 0;
+        (tc.items || []).forEach(function (it) { var t = it.transform || [1, 0, 0, 1], len = String(it.str || '').replace(/\s/g, '').length; if (!len) return; all += len;
+          var x = t[0], y = t[1], k = Math.abs(y) > 3 * Math.abs(x) ? (y > 0 ? 90 : 270) : (Math.abs(x) > 3 * Math.abs(y) && x < 0 ? 180 : 0); n[k] += len; });          // the text runs along (a, b): up the page reads after a turn right
+        var top = [90, 180, 270].sort(function (p, q) { return n[q] - n[p]; })[0];
+        return all >= 20 && n[top] > 0.6 * all ? rel(top) : 0;
+      });
+    }).catch(function () { return 0; });
+  }
   function show(o) {
     if (cur) cur.close();
     var el = document.createElement('div'); el.className = 'dvo' + (o.mode === 'pres' ? ' dvpres' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', o.title);
     el.innerHTML = '<div class="dvwin"><div class="dvbar"><div class="dvttl"><b class="dvt"></b><span class="dvs"></span></div><div class="dvact">' +
       '<button type="button" class="dvib" data-z="out" aria-label="Zoom out" title="Zoom out (minus key)">&minus;</button><button type="button" class="dvib dvpct" data-z="fit" title="Fit to the width of the window (0)">100%</button>' +
       '<button type="button" class="dvib" data-z="in" aria-label="Zoom in" title="Zoom in (plus key)">+</button>' +
-      '<button type="button" class="dvib dvrot" data-z="rotl" aria-label="Rotate left" title="Rotate left (90 degrees)">&#10226;</button><button type="button" class="dvib dvrot" data-z="rotr" aria-label="Rotate right" title="Rotate right (90 degrees)">&#10227;</button><button type="button" class="dvib dvclose" data-z="close" title="Close (Esc)">Close &#10005;</button></div></div>' +
+      '<button type="button" class="dvib dvrot" data-z="rotl" aria-label="Rotate left" title="Rotate left (90 degrees, every page)">&#10226; Rotate left</button><span class="dvang" aria-live="polite" title="How far the pages are turned">0&deg;</span><button type="button" class="dvib dvrot" data-z="rotr" aria-label="Rotate right" title="Rotate right (90 degrees, every page)">Rotate right &#10227;</button>' +
+      '<button type="button" class="dvib dvrot dvreset" data-z="rot0" aria-label="Reset the rotation" title="Reset: every page back as it opened (0 degrees; a page turned upright by itself stays upright)">Reset</button><button type="button" class="dvib dvclose" data-z="close" title="Close (Esc)">Close &#10005;</button></div></div>' +
       '<div class="dvpaper" tabindex="-1" role="document"><div class="dvmsg">Opening&hellip;</div></div></div>';
     var paper = el.querySelector('.dvpaper'), pct = el.querySelector('.dvpct'), t = el.querySelector('.dvt'), sub = el.querySelector('.dvs');
     t.textContent = o.title; sub.textContent = o.sub || '';
-    var rkey = String(o.title || '') + '|' + String(o.sub || '');          /* Studio 3.5.1 (Paul 16:32): Rotate left / right, remembered per document for the visit; the file is never changed */
+    /* Studio 3.5.1 (Paul 16:32): Rotate left / right, remembered per document for the visit; the file is never changed. Studio 3.5.3 (item 1): remembered per FILE (the file's name, set when it is opened): 3.5.2 kept one angle for every
+       document of a kind ("Policy schedule"), so a turn given to one schedule was carried to the next schedule opened */
+    var rkey = 'title:' + String(o.title || '') + '|' + String(o.sub || '');
     var ctl = { el: el, alive: true, rot: ROT[rkey] || 0, zi: ZOOMS.indexOf(1), pdf: null, pages: [], obs: null, blobUrl: null, opener: o.opener, native: false, ref: o.ref || null };
     var scrollY = window.scrollY, mainEl = document.getElementById('main'), mainTop = mainEl ? mainEl.scrollTop : 0;
     ctl.setSub = function (s) { sub.textContent = s || ''; }; ctl.setTitle = function (s) { t.textContent = s; el.setAttribute('aria-label', s); };
@@ -291,10 +325,24 @@
       ctl.zi = n; layout(); paper.scrollTop = Math.max(0, ratio * paper.scrollHeight - paper.clientHeight / 2); paper.scrollLeft = Math.max(0, rx * paper.scrollWidth - paper.clientWidth / 2);
     }
     function label() { pct.textContent = Math.round(ZOOMS[ctl.zi] * 100) + '%'; el.querySelector('[data-z="out"]').disabled = ctl.zi <= 0; el.querySelector('[data-z="in"]').disabled = ctl.zi >= ZOOMS.length - 1; }
-    ctl.rotate = function (d) { if (!ctl.pdf && !ctl.img) return; ctl.rot = ((ctl.rot + d) % 360 + 360) % 360; ROT[rkey] = ctl.rot; el.setAttribute('data-rot', ctl.rot); layout(); };
+    var ang = el.querySelector('.dvang');
+    function showAngle() { ang.textContent = ctl.rot + '\u00b0'; el.setAttribute('data-rot', ctl.rot); el.querySelector('[data-z="rot0"]').disabled = !ctl.rot && !ctl.pages.some(function (p) { return p.man; }); }
+    /* Studio 3.5.3 (item 1): every way a document is shown turns: pdf.js pages, a picture, and Chrome's own viewer (used only when pdf.js cannot open the file: 3.5.2 did nothing there, so the page stayed sideways) */
+    ctl.rotate = function (d, abs) { if (!ctl.pdf && !ctl.img && !ctl.native) return; ctl.rot = abs ? 0 : ((ctl.rot + d) % 360 + 360) % 360; ROT[rkey] = ctl.rot;
+      if (abs) { PROT[rkey] = {}; ctl.pages.forEach(function (p) { p.man = 0; }); }          // Reset: every page back as it opened (a page turned upright by itself stays upright)
+      showAngle(); layout(); };
+    /* Studio 3.5.3: one page's own turn, on top of the turn of every page; remembered per file and page for the visit */
+    ctl.rotatePage = function (n, d) { var p = ctl.pages[n - 1]; if (!p) return; p.man = ((p.man + d) % 360 + 360) % 360; var m = PROT[rkey] || (PROT[rkey] = {}); if (p.man) m[n] = p.man; else delete m[n]; size(p); showAngle(); };
+    ctl.pageAngle = function (n) { var p = ctl.pages[n - 1]; return p ? { auto: p.auto || 0, own: p.man, all: ctl.rot, shown: rotOf(p) } : null; };
+    ctl.useKey = function (name) { rkey = 'file:' + String(name || '').toLowerCase(); ctl.rot = ROT[rkey] || 0; showAngle(); };
     ctl.zoomBy = function (d) { setZoom(ctl.zi + d); }; ctl.zoomFit = function () { setZoom(ZOOMS.indexOf(1)); };
     function avail() { return Math.max(200, paper.clientWidth - 36); }
     function layout() {                                                                          // sizes of every page at this zoom; the visible ones are drawn again
+      if (ctl.native) {          /* Chrome's own viewer in its frame, turned as a whole (the box changes shape: the frame takes the window's height as its width) */
+        var fr = paper.querySelector('.dvframe'); if (!fr) return; var pw = paper.clientWidth, ph = paper.clientHeight, sd = ctl.rot % 180 !== 0;
+        fr.style.position = 'absolute'; fr.style.width = (sd ? ph : pw) + 'px'; fr.style.height = (sd ? pw : ph) + 'px'; fr.style.left = ((pw - (sd ? ph : pw)) / 2) + 'px'; fr.style.top = ((ph - (sd ? pw : ph)) / 2) + 'px';
+        fr.style.transform = ctl.rot ? 'rotate(' + ctl.rot + 'deg)' : ''; fr.setAttribute('data-rot', ctl.rot); return;
+      }
       label(); var w = avail() * ZOOMS[ctl.zi];
       if (ctl.img) {          /* Studio 3.5.2 (item 1): a picture is drawn turned onto a canvas (its pixels are upright, not a CSS turn), as wide as the window */
         var im = ctl.img, cv = ctl.icv, side = ctl.rot % 180 !== 0, nw = im.naturalWidth, nh = im.naturalHeight; if (!cv || !nw) return;
@@ -302,30 +350,43 @@
         var g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.translate(cv.width / 2, cv.height / 2); g.rotate(ctl.rot * Math.PI / 180); g.drawImage(im, -nw * k / 2, -nh * k / 2, nw * k, nh * k);
         cv.setAttribute('data-rot', ctl.rot); return;
       }
-      ctl.pages.forEach(function (p) {
-        if (p.task) { try { p.task.cancel(); } catch (e) { /* done */ } p.task = null; }
-        p.gen = (p.gen || 0) + 1;          /* Studio 3.5.2 (item 1): a drawing begun before this turn or zoom may still finish (a big scanned page draws slowly); its picture belongs to the old turn and is thrown away */
-        var v1 = p.pdfPage.getViewport({ scale: 1, rotation: (p.pdfPage.rotate + ctl.rot) % 360 }); p.w = v1.width; p.h = v1.height;
-        p.scale = w / p.w; p.div.style.width = Math.round(w) + 'px'; p.div.style.height = Math.round(p.h * p.scale) + 'px'; p.done = false; if (p.canvas) { p.canvas.remove(); p.canvas = null; }
-        if (p.vis) draw(p);
-      });
+      ctl.pw = w; ctl.pages.forEach(size);
+    }
+    function rotOf(p) { return ((p.pdfPage.rotate || 0) + ctl.rot + (p.auto || 0) + (p.man || 0)) % 360; }          // the file's own /Rotate, every page's turn, the page's turn upright by itself, the page's own turn
+    function size(p) {
+      if (p.task) { try { p.task.cancel(); } catch (e) { /* done */ } p.task = null; }
+      p.gen = (p.gen || 0) + 1;          /* Studio 3.5.2 (item 1): a drawing begun before this turn or zoom may still finish (a big scanned page draws slowly); its picture belongs to the old turn and is thrown away */
+      var w = ctl.pw || avail(), v1 = p.pdfPage.getViewport({ scale: 1, rotation: rotOf(p) }); p.w = v1.width; p.h = v1.height;
+      p.scale = w / p.w; p.div.style.width = Math.round(w) + 'px'; p.div.style.height = Math.round(p.h * p.scale) + 'px'; p.done = false; if (p.canvas) { p.canvas.remove(); p.canvas = null; }
+      var own = ((p.auto || 0) + p.man) % 360; p.div.setAttribute('data-rot', rotOf(p)); if (p.ang) p.ang.textContent = own + '\u00b0';
+      if (p.vis) draw(p);
     }
     function draw(p) {
       if (p.done || p.task || !ctl.alive) return;
-      var dpr = Math.min(window.devicePixelRatio || 1, 2), rt = (p.pdfPage.rotate + ctl.rot) % 360, vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); while (vp.width * vp.height > 16e6 && dpr > 1) { dpr = Math.max(1, dpr - .5); vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); }
+      if (p.auto === undefined) {          /* Studio 3.5.3: first look whether the page needs turning upright, then draw it once, the right way round */
+        if (p.det) return; p.det = true; autoTurn(p.pdfPage).then(function (a) { if (!ctl.alive) return; p.auto = a || 0; if (p.auto) p.div.setAttribute('data-auto', p.auto); size(p); }); return;
+      }
+      var dpr = Math.min(window.devicePixelRatio || 1, 2), rt = rotOf(p), vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); while (vp.width * vp.height > 16e6 && dpr > 1) { dpr = Math.max(1, dpr - .5); vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); }
       var c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = '100%'; c.style.height = '100%';
       var task = p.pdfPage.render({ canvasContext: c.getContext('2d'), viewport: vp }), gen = p.gen; p.task = task; c.setAttribute('data-rot', rt);
-      task.promise.then(function () { if (gen !== p.gen) return; p.task = null; if (!ctl.alive || p.canvas) return; p.canvas = c; p.done = true; p.div.appendChild(c); p.div.classList.add('rd'); }, function () { if (gen === p.gen) p.task = null; });
+      task.promise.then(function () { if (gen !== p.gen) return; p.task = null; if (!ctl.alive || p.canvas) return; p.canvas = c; p.done = true; p.div.appendChild(c); p.div.classList.add('rd'); }, function (e) {
+        if (gen === p.gen) p.task = null;
+        if (e && e.name !== 'RenderingCancelledException' && ctl.alive && ctl.bytes && !ctl.native) {          /* Studio 3.5.3: a page pdf.js cannot draw (a picture it cannot decode) is never left blank: the whole file goes to Chrome's own viewer, which turns too */
+          ctl.engineError = (e && e.message) || 'a page could not be drawn'; var bytes = ctl.bytes; try { if (ctl.obs) ctl.obs.disconnect(); } catch (x) { /* gone */ } ctl.pdf = null; ctl.pages = [];
+          ctl.showNative(new Blob([bytes], { type: 'application/pdf' })); ctl.setSub('Shown in Chrome’s own viewer: the page’s viewer could not draw this file (' + ctl.engineError + '). Rotate still turns it.');
+        }
+      });
     }
     ctl.showImage = function (file) {
-      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.onload = function () { if (ctl.alive) layout(); }; img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; ctl.icv = document.createElement('canvas'); ctl.icv.className = 'dvimg'; ctl.icv.setAttribute('role', 'img'); ctl.icv.setAttribute('aria-label', o.title); paper.appendChild(ctl.icv); el.classList.remove('nodoc'); layout();
+      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.onload = function () { if (ctl.alive) layout(); }; img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; ctl.icv = document.createElement('canvas'); ctl.icv.className = 'dvimg'; ctl.icv.setAttribute('role', 'img'); ctl.icv.setAttribute('aria-label', o.title); paper.appendChild(ctl.icv); el.classList.remove('nodoc'); el.setAttribute('data-engine', 'image'); layout();
     };
     ctl.showNative = function (file) {                                                          // pdf.js could not open it (a password, a damaged file): the browser's own viewer in the same window
       paper.innerHTML = ''; ctl.native = true; el.classList.add('native'); el.classList.remove('nodoc');
       ctl.blobUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' })); var f = document.createElement('iframe'); f.className = 'dvframe'; f.title = o.title; f.src = ctl.blobUrl; paper.appendChild(f);
+      el.setAttribute('data-engine', 'native'); layout();
     };
     ctl.showPdf = function (pdf) {
-      ctl.pdf = pdf; paper.innerHTML = ''; el.classList.remove('nodoc'); ctl.pages = [];
+      ctl.pdf = pdf; paper.innerHTML = ''; el.classList.remove('nodoc'); ctl.pages = []; el.setAttribute('data-engine', 'pdfjs');
       var n = pdf.numPages, made = [];
       for (var i = 1; i <= n; i++) made.push(pdf.getPage(i));
       return Promise.all(made).then(function (pgs) {
@@ -333,9 +394,12 @@
         ctl.obs = new IntersectionObserver(function (es) { es.forEach(function (e) { var p = e.target.__p; p.vis = e.isIntersecting; if (p.vis) draw(p); }); }, { root: paper, rootMargin: '900px 0px' });
         pgs.forEach(function (pg, k) {
           var vp = pg.getViewport({ scale: 1 }), d = document.createElement('div'); d.className = 'dvpage'; d.setAttribute('data-n', k + 1);
-          var p = { div: d, pdfPage: pg, w: vp.width, h: vp.height, scale: 1, vis: false, done: false, task: null, canvas: null }; d.__p = p; ctl.pages.push(p); paper.appendChild(d); ctl.obs.observe(d);
+          var p = { div: d, pdfPage: pg, w: vp.width, h: vp.height, scale: 1, vis: false, done: false, task: null, canvas: null, man: (PROT[rkey] || {})[k + 1] || 0 }; d.__p = p; ctl.pages.push(p); paper.appendChild(d); ctl.obs.observe(d);
+          /* Studio 3.5.3: this page's own Rotate left / right (a corner of the page): only this page turns */
+          var pc = document.createElement('div'); pc.className = 'dvpctl'; pc.innerHTML = '<button type="button" class="dvpb" data-pr="-90" aria-label="Rotate page ' + (k + 1) + ' left" title="Rotate this page left (only page ' + (k + 1) + ')">&#10226;</button><span class="dvpang" title="How far this page is turned">0&deg;</span><button type="button" class="dvpb" data-pr="90" aria-label="Rotate page ' + (k + 1) + ' right" title="Rotate this page right (only page ' + (k + 1) + ')">&#10227;</button>';
+          d.appendChild(pc); p.ang = pc.querySelector('.dvpang');
         });
-        layout(); paper.focus({ preventScroll: true });
+        layout(); showAngle(); paper.focus({ preventScroll: true });
         var pg = ctl.ref && parseInt(ctl.ref.page, 10);                                                       // an Astute report opens at the page where the item is listed (best effort: the page the reading gave, kept inside the file)
         if (pg >= 1 && pg <= ctl.pages.length) {
           var goPage = function () { if (ctl.alive) paper.scrollTop += ctl.pages[pg - 1].div.getBoundingClientRect().top - paper.getBoundingClientRect().top - 8; };          // done again one frame later: the scroll bar appearing changes the page sizes
@@ -358,9 +422,10 @@
       if (!ctl.native && (k === '+' || k === '=' )) { ev.preventDefault(); ctl.zoomBy(1); } else if (!ctl.native && (k === '-' || k === '_')) { ev.preventDefault(); ctl.zoomBy(-1); } else if (!ctl.native && k === '0') { ev.preventDefault(); ctl.zoomFit(); }
       if (k !== 'Enter' && k !== ' ') ev.stopImmediatePropagation();                              // nothing behind the window (the Presentation's arrow keys) hears a key meant for it; the keys still scroll the document
     }
-    function onResize() { if (ctl.alive && (ctl.pdf || ctl.img)) layout(); }
+    function onResize() { if (ctl.alive && (ctl.pdf || ctl.img || ctl.native)) layout(); }
     el.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-z]'); if (b) { var z = b.getAttribute('data-z'); if (z === 'close') ctl.close(); else if (z === 'in') ctl.zoomBy(1); else if (z === 'rotl') ctl.rotate(-90); else if (z === 'rotr') ctl.rotate(90); else if (z === 'out') ctl.zoomBy(-1); else ctl.zoomFit(); return; }
+      var pb = e.target.closest('[data-pr]'); if (pb) { var pd = pb.closest('.dvpage'); if (pd) ctl.rotatePage(+pd.getAttribute('data-n'), +pb.getAttribute('data-pr')); return; }
+      var b = e.target.closest('[data-z]'); if (b) { var z = b.getAttribute('data-z'); if (z === 'close') ctl.close(); else if (z === 'in') ctl.zoomBy(1); else if (z === 'rotl') ctl.rotate(-90); else if (z === 'rotr') ctl.rotate(90); else if (z === 'rot0') ctl.rotate(0, true); else if (z === 'out') ctl.zoomBy(-1); else ctl.zoomFit(); return; }
       if (e.target === el) ctl.close();
     });
     el.addEventListener('wheel', function (e) {
@@ -370,21 +435,30 @@
     }, { passive: false });
     host().appendChild(el); window.addEventListener('keydown', onKey, true); window.addEventListener('resize', onResize);
     el.querySelector('[data-z="in"]').disabled = true; el.querySelector('[data-z="out"]').disabled = true;
-    el.classList.add('nodoc'); paper.focus({ preventScroll: true }); cur = ctl; return ctl;
+    showAngle(); el.classList.add('nodoc'); paper.focus({ preventScroll: true }); cur = ctl; return ctl;
   }
 
   /* ---------- opening a file ---------- */
   function readFile(ctl, file, name, ref) {
-    ctl.setTitle((ref && ref.astute ? 'Astute report' : TITLE[ref ? ref.role : 'quote']) + ': ' + name);
+    ctl.setTitle((ref && ref.astute ? 'Astute report' : TITLE[ref ? ref.role : 'quote']) + ': ' + name); if (ctl.useKey) ctl.useKey(name);
     if (IMAGE.test(name)) { ctl.showImage(file); return Promise.resolve(); }
     return file.arrayBuffer().then(function (buf) {
+      ctl.bytes = buf.slice(0);
+      var opened = function (pdf) {
+        if (!ctl.alive) { pdf.destroy(); return; }
+        if (ref && ref.bright && ref.role === 'schedule' && !ref.astute && pdf.numPages > 30) ctl.setSub('This file has ' + pdf.numPages + ' pages: it may be the owner’s manual, not the policy summary schedule');
+        return ctl.showPdf(pdf);
+      };
       return loadPdfJs().then(function (lib) {
-        return lib.getDocument({ data: new Uint8Array(buf.slice(0)), standardFontDataUrl: FONTS }).promise.then(function (pdf) {
-          if (!ctl.alive) { pdf.destroy(); return; }
-          if (ref && ref.bright && ref.role === 'schedule' && !ref.astute && pdf.numPages > 30) ctl.setSub('This file has ' + pdf.numPages + ' pages: it may be the owner’s manual, not the policy summary schedule');
-          return ctl.showPdf(pdf);
+        return lib.getDocument({ data: new Uint8Array(buf.slice(0)), standardFontDataUrl: FONTS }).promise.then(opened, function () {          /* Studio 3.5.3: one more try with the simpler settings before Chrome's own viewer */
+          return lib.getDocument({ data: new Uint8Array(buf.slice(0)), standardFontDataUrl: FONTS, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise.then(opened);
         });
-      }).catch(function () { if (ctl.alive) ctl.showNative(new Blob([buf], { type: 'application/pdf' })); });
+      }).catch(function (e) {
+        if (!ctl.alive) return; ctl.engineError = e && e.message ? e.message : String(e || 'unknown');
+        ctl.showNative(new Blob([buf], { type: 'application/pdf' }));
+        ctl.setSub('Shown in Chrome’s own viewer: the page’s viewer could not open this file (' + ctl.engineError + '). Rotate still turns it.');
+        if (typeof console !== 'undefined') console.warn('WR document window: pdf.js could not open ' + name + ': ' + ctl.engineError);
+      });
     });
   }
   function resolve(ref, ask, say) {
@@ -424,6 +498,6 @@
 
   return {
     VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    open: open, show: show, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
+    open: open, show: show, readFile: readFile, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

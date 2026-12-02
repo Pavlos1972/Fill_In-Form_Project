@@ -10,7 +10,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version (2\.[56789]|3\.[012345](?:\.[12])?)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.5');
+  ok(/Version (2\.[56789]|3\.[012345](?:\.[123])?)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.5');
   await p.evaluate(() => {
     const S = OV.app.state; S.header.fname = 'Daniel'; S.header.sname = 'Marsh'; S.header.meetingDate = '20/11/2026'; S.header.overviewDate = '25/11/2026';
     const add = (k, n, d, x) => { const q = OV.store.addQuote(S, k); q.number = n; q.date = d; q.premium = 1000; Object.assign(q, x || {}); return q; };
@@ -32,7 +32,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/r25.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString();
   ok(/120000101/.test(all) && !/120000102/.test(all) && !/120000103/.test(all), '2. the PDF prints the open quote and neither History quote');
-  ok(/Northwind Ltd scheme\s+R5,800,000.*Statement 30\/06\/2024 \[2024\]/.test(all), '2. the PDF marks the 2024 group statement with its year (Studio 3.0: in the Source and date column)');
+  ok(/Northwind Ltd scheme[^\n]*R5,800,000.*Statement 30\/06\/2024 \[2024\]/.test(all), '2. the PDF marks the 2024 group statement with its year (Studio 3.0: in the Source and date column)');
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(200);
   const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText);
   ok(/120000101/.test(pv) && !/120000102/.test(pv), '2. the Presentation shows only the open quote');

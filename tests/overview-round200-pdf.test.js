@@ -76,7 +76,7 @@ test('a servicing quote that is not tied to a policy says so and compares with n
   const s = filled(), q = withServicing(s); q.onPolicy = null; PDF.build(s);
   const t = page(PDF.pagesOf(s).ids.indexOf('servicing'));
   assert.ok(t.includes('Not tied to a current policy') && t.includes('Compared with what you have now') && !t.includes('What changes'), 'not tied: it says so, compares with nothing and lists no changes: ' + t.slice(0, 400));
-  assert.ok(/What you have now \n R0 \n R0 \n R0 \n R0 \n R0/.test(t), 'what you have now is nothing');
+  assert.ok(/What you have now \n R0 \n R0 \n R0 \n (R0|N\/A) \n R0/.test(t), 'what you have now is nothing (Studio 3.5.3: an income protector nobody has is N/A)');
   const s2 = filled(); store.addQuote(s2, 'svreduction').lines = [store.newLine('household', { life: { lump: 1, monthly: 0 } })]; PDF.build(s2);
   assert.ok(page(PDF.pagesOf(s2).ids.indexOf('servicing')).includes('7. Servicing quotes'), 'Studio 3.0 (spec 2): numbered 7, the first page after the six of Where you are now');
 });

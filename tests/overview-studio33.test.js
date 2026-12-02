@@ -22,7 +22,11 @@ test('item 1: every Total row is the lines of its column added up; a printed tot
   assert.strictEqual(d.lsd.monthly, 15100, 'the instalment was filled from the newest overview (its policy block)');
   assert.strictEqual(calc.shownTotals(p).lsd.monthly, 68650, 'the total is 53,550 + 15,100, never the printed 53,550');
   const msg = check.run(s, { ran: true }).problems.filter(x => x.id === 'totals.printed' && x.row === p.id).map(x => x.message);
-  assert.ok(msg.some(m => /^The schedule prints R53,550 for lump sum disability \(monthly\); the lines add up to R68,650\.$/.test(m)), msg.join(' | '));
+  /* Studio 3.5.3 (item 2, Paul): R53,550 is the household's OWN monthly figure, not a total the schedule prints: no check. A figure that is a real printed total (it is no line's figure) still is */
+  assert.ok(!msg.length, 'the household figure is not a printed total: ' + msg.join(' | '));
+  p.printedTotals = { lsd: { monthly: 70000 } };
+  const msg2 = check.run(s, { ran: true }).problems.filter(x => x.id === 'totals.printed' && x.row === p.id).map(x => x.message);
+  assert.ok(msg2.some(m => /^The schedule prints R70,000 for lump sum disability \(monthly\); the lines add up to R68,650\.$/.test(m)), msg2.join(' | '));
   const q = calc.allQuotes(s).filter(x => x.kind === 'svchange')[0];
   q.printedTotals.life.lump = 7000000;
   assert.strictEqual(calc.shownTotals(q).life.lump, calc.totals(q).life.lump, 'a quote too');

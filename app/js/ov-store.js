@@ -62,6 +62,12 @@
     return val;
   }
   /* A row (a quote, a line, an item) is checked by a person: it turns green. */
+  /* Studio 3.5.3 (item 2): Paul accepts a check: kept in the file (settings.accepted, by the check's own words, so it comes back when its figures change); undone from the Checks panel */
+  function acceptCheck(state, key, on) {
+    state.settings = state.settings || {}; var a = state.settings.accepted = state.settings.accepted || {};
+    if (on === false) delete a[key]; else a[key] = { by: 'Paul', at: schema.todayDMY() };
+    if (!Object.keys(a).length) delete state.settings.accepted; return true;
+  }
   function accept(state, path) { var o = pathGet(state, path); if (o && typeof o === 'object') { o.st = 'confirmed'; o.by = 'person'; return true; } return false; }
   function acceptAll(state) {
     var n = 0;
@@ -533,6 +539,16 @@
       Object.keys(pick).forEach(function (k) { if (pick[k] != null && pick[k] !== '') it[k] = pick[k]; });
       if (JSON.stringify(it) !== prev || it.st === 'empty') { var had = Object.keys(pick).some(function (k) { return pick[k] != null && pick[k] !== '' && !(k === 'wr' && pick[k] === false); }); if (had) { it.st = 'ff'; it.src = src; it.by = 'page'; rep.updated++; } }
     });
+    /* Studio 3.5.3 (items 4, 5): the broker on record the Fact Find gives for every item, kept as it is said (ffBroker) whatever the item's status: it is not a figure of a document, so a schedule read later never hides it.
+       calc.brokerOf decides green (Wealth Revolution or one of its specialists), red (another broker) or amber (not known) from it, the policy folder's name and the document. Kept quietly: not an update. */
+    var bk = function (list, rows) { rows.forEach(function (r) { var it = findByKey(list, r.ffKey); if (it && r.broker && it.ffBroker !== r.broker) it.ffBroker = r.broker; }); };
+    bk(B.policies.items, facts.risk); bk(B.group.items, facts.grp); bk(B.group.items, facts.ret_pp); bk(B.investments.items, facts.ret_ra); bk(B.investments.items, facts.inv);
+    var o2 = facts.other || {}, wl2 = o2.will || {}, cap2 = /capital legacy/i.test(wl2.where || '');
+    B.other.items.forEach(function (it) {
+      var b = it.key === 'medical' ? (o2.ma && o2.ma.value && o2.ma.value !== 'None' ? o2.ma.broker : '') : it.key === 'gap' ? (o2.gap && o2.gap.value && o2.gap.value !== 'No' ? o2.gap.broker : '') : it.key === 'will' ? (wl2.value === 'Yes' ? wl2.broker : '') :
+        it.key === 'legacy' ? (cap2 && wl2.value === 'Yes' ? wl2.broker : '') : it.key === 'shortterm' ? (o2.shortterm && o2.shortterm.value === 'Yes' ? o2.shortterm.broker : '') : '';
+      if (b) it.ffBroker = b; else delete it.ffBroker;
+    });
     return rep;
   }
 
@@ -589,7 +605,7 @@
     Object.keys(s.header).forEach(function (k) { if (j.header && j.header[k] !== undefined) s.header[k] = j.header[k]; });
     s.factFind = j.factFind && typeof j.factFind === 'object' ? j.factFind : null;
     s.documents = (Array.isArray(j.documents) ? j.documents : []).filter(function (d) { return d && typeof d === 'object'; }).map(function (d) { return { id: d.id || uid('d'), file: String(d.file || ''), block: String(d.block || ''), how: d.how === 'read' ? 'read' : 'name', at: String(d.at || '') }; });
-    if (j.settings) { if (j.settings.standards) s.settings.standards = Object.assign(clone(schema.STANDARDS), j.settings.standards); if (typeof j.settings.tolerance === 'number') s.settings.tolerance = j.settings.tolerance; }
+    if (j.settings) { if (j.settings.standards) s.settings.standards = Object.assign(clone(schema.STANDARDS), j.settings.standards); if (typeof j.settings.tolerance === 'number') s.settings.tolerance = j.settings.tolerance; if (j.settings.accepted && typeof j.settings.accepted === 'object') s.settings.accepted = clone(j.settings.accepted); }          /* Studio 3.5.3: the checks Paul accepted */
     var other = {};
     Object.keys(s.blocks).forEach(function (b) {
       var src = (j.blocks && j.blocks[b]) || {};
@@ -688,7 +704,7 @@
     return out;
   }
 
-  return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });
