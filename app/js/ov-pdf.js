@@ -139,17 +139,18 @@
   var LINES_W = [54, 30, 32, 26, 31, 33, 20, 29, 18];
   function ageHead(age) { return age ? '\nAge ' + age : ''; }
   function linesHead(age) { return [['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disability' + ageHead(age), 'Income protector / sickness benefit' + ageHead(age), 'Waiting period', 'ACI', 'ABI']]; }
-  function totalRows(tt, premium, rates, q) {
+  function totalRows(tt, premium, rates, q, policy) {
     var tot = function (label, cells, fill, bold) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (c) { return { content: t(c), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
     var rows = [tot('Total lump sum', [A(tt.life.lump), A(tt.sev.lump), A(tt.lsd.lump), ''], ORANGE), tot('Total income protected', [PM(tt.life.monthly), 'N/A', PM(tt.lsd.monthly), PM(tt.ip.monthly)], ORANGE)];
     var rf = q && q.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (p) { return calc.refsTotal(q, p).map(function (r) { return r.text; }).join('\n'); }) : [];
     if (rf.some(Boolean)) rows.splice(2, 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (c) { return { content: t(c), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
+    if (policy) { rows.push([{ content: t('Monthly premium'), colSpan: 7, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(premium)), colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]); return rows; }          /* Studio 3.2 (item 3): a policy's premium at the right end */
     rows.push([{ content: t('Monthly premium' + (rates ? '   ' + rates : '')), colSpan: 3, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(premium)), colSpan: 2, styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }, { content: '', colSpan: 4, styles: { fillColor: BLUE } }]);
     return rows;
   }
   function linesTable(doc, y, c, isPolicy, age) {
     var lines = calc.activeLines(c), body = lines.map(function (l) { return lineCells(l, c, c); });          // spec 4.3: a policy's lines show its ACI too
-    if (!isPolicy || lines.length) body = body.concat(totalRows(calc.shownTotals(c), c.premium, isPolicy ? null : c.rates, c));          // spec 4.4 (Studio 3.1: a policy too): the printed totals where the document printed them
+    if (!isPolicy || lines.length) body = body.concat(totalRows(calc.shownTotals(c), c.premium, isPolicy ? null : c.rates, c, isPolicy));          // spec 4.4 (Studio 3.1: a policy too): the printed totals where the document printed them
     if (!body.length) return y;
     return table(doc, y, { head: linesHead(age), body: body, colw: LINES_W, align: ['left', 'left'], draw: drawOv });
   }
