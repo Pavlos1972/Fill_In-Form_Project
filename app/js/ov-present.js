@@ -156,11 +156,11 @@
   }
   function compareView(q) {
     var c = calc.compare(state(), q), row = function (label, r, d) {
-      var f = function (v, pm, p) { return td(d ? '<span class="a">' + calc.fmtDiff(v) + '</span>' : (pm ? PM(v) : A(v)), '', p); };
+      var f = function (v, pm, p) { return td(v === 'N/A' ? '<span class="na">N/A</span>' : d ? '<span class="a">' + calc.fmtDiff(v) + '</span>' : (pm ? PM(v) : A(v)), '', p); };          /* Studio 3.5.3 (item 6) */
       return '<tr' + (d ? ' class="diff"' : '') + '>' + td('<b>' + label + '</b>', 'l') + f(r.life, false, 'life') + f(r.sev, false, 'sev') + f(r.lsd, false, 'lsd') + f(r.ip, true, 'ip') + f(r.premium) + '</tr>';
     };
     return tbl([22, 16, 16, 16, 16, 14], th('', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector p.m.', 'ip') + th('Monthly premium'),
-      row('What you have now', c.now) + row('This quote', c.quote) + row('Difference', c.diff, true) + (c.after ? row(esc(c.after.label), c.after) : ''));
+      row('What you have now', c.view.now) + row('This quote', c.view.quote) + row('Difference', c.view.diff, true) + (c.after ? row(esc(c.after.label), c.view.after) : ''));
   }
   function currentQuote(b) { var qs = calc.quotes(state(), b.id); return qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; }
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */

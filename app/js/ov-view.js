@@ -267,11 +267,14 @@
     el.innerHTML = '<div class="dvwin"><div class="dvbar"><div class="dvttl"><b class="dvt"></b><span class="dvs"></span></div><div class="dvact">' +
       '<button type="button" class="dvib" data-z="out" aria-label="Zoom out" title="Zoom out (minus key)">&minus;</button><button type="button" class="dvib dvpct" data-z="fit" title="Fit to the width of the window (0)">100%</button>' +
       '<button type="button" class="dvib" data-z="in" aria-label="Zoom in" title="Zoom in (plus key)">+</button>' +
-      '<button type="button" class="dvib dvrot" data-z="rotl" aria-label="Rotate left" title="Rotate left (90 degrees)">&#10226;</button><button type="button" class="dvib dvrot" data-z="rotr" aria-label="Rotate right" title="Rotate right (90 degrees)">&#10227;</button><button type="button" class="dvib dvclose" data-z="close" title="Close (Esc)">Close &#10005;</button></div></div>' +
+      '<button type="button" class="dvib dvrot" data-z="rotl" aria-label="Rotate left" title="Rotate left (90 degrees, every page)">&#10226; Rotate left</button><span class="dvang" aria-live="polite" title="How far the pages are turned">0&deg;</span><button type="button" class="dvib dvrot" data-z="rotr" aria-label="Rotate right" title="Rotate right (90 degrees, every page)">Rotate right &#10227;</button>' +
+      '<button type="button" class="dvib dvrot dvreset" data-z="rot0" aria-label="Reset the rotation" title="Reset: back to the pages as they are in the file (0 degrees)">Reset</button><button type="button" class="dvib dvclose" data-z="close" title="Close (Esc)">Close &#10005;</button></div></div>' +
       '<div class="dvpaper" tabindex="-1" role="document"><div class="dvmsg">Opening&hellip;</div></div></div>';
     var paper = el.querySelector('.dvpaper'), pct = el.querySelector('.dvpct'), t = el.querySelector('.dvt'), sub = el.querySelector('.dvs');
     t.textContent = o.title; sub.textContent = o.sub || '';
-    var rkey = String(o.title || '') + '|' + String(o.sub || '');          /* Studio 3.5.1 (Paul 16:32): Rotate left / right, remembered per document for the visit; the file is never changed */
+    /* Studio 3.5.1 (Paul 16:32): Rotate left / right, remembered per document for the visit; the file is never changed. Studio 3.5.3 (item 1): remembered per FILE (the file's name, set when it is opened): 3.5.2 kept one angle for every
+       document of a kind ("Policy schedule"), so a turn given to one schedule was carried to the next schedule opened */
+    var rkey = 'title:' + String(o.title || '') + '|' + String(o.sub || '');
     var ctl = { el: el, alive: true, rot: ROT[rkey] || 0, zi: ZOOMS.indexOf(1), pdf: null, pages: [], obs: null, blobUrl: null, opener: o.opener, native: false, ref: o.ref || null };
     var scrollY = window.scrollY, mainEl = document.getElementById('main'), mainTop = mainEl ? mainEl.scrollTop : 0;
     ctl.setSub = function (s) { sub.textContent = s || ''; }; ctl.setTitle = function (s) { t.textContent = s; el.setAttribute('aria-label', s); };
@@ -291,10 +294,19 @@
       ctl.zi = n; layout(); paper.scrollTop = Math.max(0, ratio * paper.scrollHeight - paper.clientHeight / 2); paper.scrollLeft = Math.max(0, rx * paper.scrollWidth - paper.clientWidth / 2);
     }
     function label() { pct.textContent = Math.round(ZOOMS[ctl.zi] * 100) + '%'; el.querySelector('[data-z="out"]').disabled = ctl.zi <= 0; el.querySelector('[data-z="in"]').disabled = ctl.zi >= ZOOMS.length - 1; }
-    ctl.rotate = function (d) { if (!ctl.pdf && !ctl.img) return; ctl.rot = ((ctl.rot + d) % 360 + 360) % 360; ROT[rkey] = ctl.rot; el.setAttribute('data-rot', ctl.rot); layout(); };
+    var ang = el.querySelector('.dvang');
+    function showAngle() { ang.textContent = ctl.rot + '\u00b0'; el.setAttribute('data-rot', ctl.rot); el.querySelector('[data-z="rot0"]').disabled = !ctl.rot; }
+    /* Studio 3.5.3 (item 1): every way a document is shown turns: pdf.js pages, a picture, and Chrome's own viewer (used only when pdf.js cannot open the file: 3.5.2 did nothing there, so the page stayed sideways) */
+    ctl.rotate = function (d, abs) { if (!ctl.pdf && !ctl.img && !ctl.native) return; ctl.rot = abs ? 0 : ((ctl.rot + d) % 360 + 360) % 360; ROT[rkey] = ctl.rot; showAngle(); layout(); };
+    ctl.useKey = function (name) { rkey = 'file:' + String(name || '').toLowerCase(); ctl.rot = ROT[rkey] || 0; showAngle(); };
     ctl.zoomBy = function (d) { setZoom(ctl.zi + d); }; ctl.zoomFit = function () { setZoom(ZOOMS.indexOf(1)); };
     function avail() { return Math.max(200, paper.clientWidth - 36); }
     function layout() {                                                                          // sizes of every page at this zoom; the visible ones are drawn again
+      if (ctl.native) {          /* Chrome's own viewer in its frame, turned as a whole (the box changes shape: the frame takes the window's height as its width) */
+        var fr = paper.querySelector('.dvframe'); if (!fr) return; var pw = paper.clientWidth, ph = paper.clientHeight, sd = ctl.rot % 180 !== 0;
+        fr.style.position = 'absolute'; fr.style.width = (sd ? ph : pw) + 'px'; fr.style.height = (sd ? pw : ph) + 'px'; fr.style.left = ((pw - (sd ? ph : pw)) / 2) + 'px'; fr.style.top = ((ph - (sd ? pw : ph)) / 2) + 'px';
+        fr.style.transform = ctl.rot ? 'rotate(' + ctl.rot + 'deg)' : ''; fr.setAttribute('data-rot', ctl.rot); return;
+      }
       label(); var w = avail() * ZOOMS[ctl.zi];
       if (ctl.img) {          /* Studio 3.5.2 (item 1): a picture is drawn turned onto a canvas (its pixels are upright, not a CSS turn), as wide as the window */
         var im = ctl.img, cv = ctl.icv, side = ctl.rot % 180 !== 0, nw = im.naturalWidth, nh = im.naturalHeight; if (!cv || !nw) return;
@@ -315,17 +327,24 @@
       var dpr = Math.min(window.devicePixelRatio || 1, 2), rt = (p.pdfPage.rotate + ctl.rot) % 360, vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); while (vp.width * vp.height > 16e6 && dpr > 1) { dpr = Math.max(1, dpr - .5); vp = p.pdfPage.getViewport({ scale: p.scale * dpr, rotation: rt }); }
       var c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = '100%'; c.style.height = '100%';
       var task = p.pdfPage.render({ canvasContext: c.getContext('2d'), viewport: vp }), gen = p.gen; p.task = task; c.setAttribute('data-rot', rt);
-      task.promise.then(function () { if (gen !== p.gen) return; p.task = null; if (!ctl.alive || p.canvas) return; p.canvas = c; p.done = true; p.div.appendChild(c); p.div.classList.add('rd'); }, function () { if (gen === p.gen) p.task = null; });
+      task.promise.then(function () { if (gen !== p.gen) return; p.task = null; if (!ctl.alive || p.canvas) return; p.canvas = c; p.done = true; p.div.appendChild(c); p.div.classList.add('rd'); }, function (e) {
+        if (gen === p.gen) p.task = null;
+        if (e && e.name !== 'RenderingCancelledException' && ctl.alive && ctl.bytes && !ctl.native) {          /* Studio 3.5.3: a page pdf.js cannot draw (a picture it cannot decode) is never left blank: the whole file goes to Chrome's own viewer, which turns too */
+          ctl.engineError = (e && e.message) || 'a page could not be drawn'; var bytes = ctl.bytes; try { if (ctl.obs) ctl.obs.disconnect(); } catch (x) { /* gone */ } ctl.pdf = null; ctl.pages = [];
+          ctl.showNative(new Blob([bytes], { type: 'application/pdf' })); ctl.setSub('Shown in Chrome’s own viewer: the page’s viewer could not draw this file (' + ctl.engineError + '). Rotate still turns it.');
+        }
+      });
     }
     ctl.showImage = function (file) {
-      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.onload = function () { if (ctl.alive) layout(); }; img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; ctl.icv = document.createElement('canvas'); ctl.icv.className = 'dvimg'; ctl.icv.setAttribute('role', 'img'); ctl.icv.setAttribute('aria-label', o.title); paper.appendChild(ctl.icv); el.classList.remove('nodoc'); layout();
+      paper.innerHTML = ''; var img = document.createElement('img'); img.className = 'dvimg'; ctl.blobUrl = URL.createObjectURL(file); img.onload = function () { if (ctl.alive) layout(); }; img.src = ctl.blobUrl; img.alt = o.title; ctl.img = img; ctl.icv = document.createElement('canvas'); ctl.icv.className = 'dvimg'; ctl.icv.setAttribute('role', 'img'); ctl.icv.setAttribute('aria-label', o.title); paper.appendChild(ctl.icv); el.classList.remove('nodoc'); el.setAttribute('data-engine', 'image'); layout();
     };
     ctl.showNative = function (file) {                                                          // pdf.js could not open it (a password, a damaged file): the browser's own viewer in the same window
       paper.innerHTML = ''; ctl.native = true; el.classList.add('native'); el.classList.remove('nodoc');
       ctl.blobUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' })); var f = document.createElement('iframe'); f.className = 'dvframe'; f.title = o.title; f.src = ctl.blobUrl; paper.appendChild(f);
+      el.setAttribute('data-engine', 'native'); layout();
     };
     ctl.showPdf = function (pdf) {
-      ctl.pdf = pdf; paper.innerHTML = ''; el.classList.remove('nodoc'); ctl.pages = [];
+      ctl.pdf = pdf; paper.innerHTML = ''; el.classList.remove('nodoc'); ctl.pages = []; el.setAttribute('data-engine', 'pdfjs');
       var n = pdf.numPages, made = [];
       for (var i = 1; i <= n; i++) made.push(pdf.getPage(i));
       return Promise.all(made).then(function (pgs) {
@@ -358,9 +377,9 @@
       if (!ctl.native && (k === '+' || k === '=' )) { ev.preventDefault(); ctl.zoomBy(1); } else if (!ctl.native && (k === '-' || k === '_')) { ev.preventDefault(); ctl.zoomBy(-1); } else if (!ctl.native && k === '0') { ev.preventDefault(); ctl.zoomFit(); }
       if (k !== 'Enter' && k !== ' ') ev.stopImmediatePropagation();                              // nothing behind the window (the Presentation's arrow keys) hears a key meant for it; the keys still scroll the document
     }
-    function onResize() { if (ctl.alive && (ctl.pdf || ctl.img)) layout(); }
+    function onResize() { if (ctl.alive && (ctl.pdf || ctl.img || ctl.native)) layout(); }
     el.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-z]'); if (b) { var z = b.getAttribute('data-z'); if (z === 'close') ctl.close(); else if (z === 'in') ctl.zoomBy(1); else if (z === 'rotl') ctl.rotate(-90); else if (z === 'rotr') ctl.rotate(90); else if (z === 'out') ctl.zoomBy(-1); else ctl.zoomFit(); return; }
+      var b = e.target.closest('[data-z]'); if (b) { var z = b.getAttribute('data-z'); if (z === 'close') ctl.close(); else if (z === 'in') ctl.zoomBy(1); else if (z === 'rotl') ctl.rotate(-90); else if (z === 'rotr') ctl.rotate(90); else if (z === 'rot0') ctl.rotate(0, true); else if (z === 'out') ctl.zoomBy(-1); else ctl.zoomFit(); return; }
       if (e.target === el) ctl.close();
     });
     el.addEventListener('wheel', function (e) {
@@ -370,21 +389,30 @@
     }, { passive: false });
     host().appendChild(el); window.addEventListener('keydown', onKey, true); window.addEventListener('resize', onResize);
     el.querySelector('[data-z="in"]').disabled = true; el.querySelector('[data-z="out"]').disabled = true;
-    el.classList.add('nodoc'); paper.focus({ preventScroll: true }); cur = ctl; return ctl;
+    showAngle(); el.classList.add('nodoc'); paper.focus({ preventScroll: true }); cur = ctl; return ctl;
   }
 
   /* ---------- opening a file ---------- */
   function readFile(ctl, file, name, ref) {
-    ctl.setTitle((ref && ref.astute ? 'Astute report' : TITLE[ref ? ref.role : 'quote']) + ': ' + name);
+    ctl.setTitle((ref && ref.astute ? 'Astute report' : TITLE[ref ? ref.role : 'quote']) + ': ' + name); if (ctl.useKey) ctl.useKey(name);
     if (IMAGE.test(name)) { ctl.showImage(file); return Promise.resolve(); }
     return file.arrayBuffer().then(function (buf) {
+      ctl.bytes = buf.slice(0);
+      var opened = function (pdf) {
+        if (!ctl.alive) { pdf.destroy(); return; }
+        if (ref && ref.bright && ref.role === 'schedule' && !ref.astute && pdf.numPages > 30) ctl.setSub('This file has ' + pdf.numPages + ' pages: it may be the owner’s manual, not the policy summary schedule');
+        return ctl.showPdf(pdf);
+      };
       return loadPdfJs().then(function (lib) {
-        return lib.getDocument({ data: new Uint8Array(buf.slice(0)), standardFontDataUrl: FONTS }).promise.then(function (pdf) {
-          if (!ctl.alive) { pdf.destroy(); return; }
-          if (ref && ref.bright && ref.role === 'schedule' && !ref.astute && pdf.numPages > 30) ctl.setSub('This file has ' + pdf.numPages + ' pages: it may be the owner’s manual, not the policy summary schedule');
-          return ctl.showPdf(pdf);
+        return lib.getDocument({ data: new Uint8Array(buf.slice(0)), standardFontDataUrl: FONTS }).promise.then(opened, function () {          /* Studio 3.5.3: one more try with the simpler settings before Chrome's own viewer */
+          return lib.getDocument({ data: new Uint8Array(buf.slice(0)), standardFontDataUrl: FONTS, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise.then(opened);
         });
-      }).catch(function () { if (ctl.alive) ctl.showNative(new Blob([buf], { type: 'application/pdf' })); });
+      }).catch(function (e) {
+        if (!ctl.alive) return; ctl.engineError = e && e.message ? e.message : String(e || 'unknown');
+        ctl.showNative(new Blob([buf], { type: 'application/pdf' }));
+        ctl.setSub('Shown in Chrome’s own viewer: the page’s viewer could not open this file (' + ctl.engineError + '). Rotate still turns it.');
+        if (typeof console !== 'undefined') console.warn('WR document window: pdf.js could not open ' + name + ': ' + ctl.engineError);
+      });
     });
   }
   function resolve(ref, ask, say) {
@@ -424,6 +452,6 @@
 
   return {
     VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    open: open, show: show, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
+    open: open, show: show, readFile: readFile, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

@@ -65,3 +65,10 @@
 .pres .grpviews .grpview { display: inline-flex; align-items: center; gap: 6px; margin-right: 18px; }
 .dvbtn.dvlink { margin-top: 0; } .dvbtn.dvlink:hover, .dvbtn.dvlink:focus-visible { background: none; color: #0a4f75; box-shadow: none; } .pres .dvbtn.dvlink { font-size: inherit; padding: 0; border: 0; background: none; }
 .dvbtn.dvlink { display: inline; width: auto; white-space: normal; text-align: left; line-height: inherit; }
+
+/* Studio 3.5.3 (item 1): the angle the pages are turned, between the two rotate buttons; Reset; Chrome's own viewer turned in its frame */
+.dvang { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: #0f5a83; }
+.dvpres .dvang { color: #9fd6f2; }
+.nodoc .dvang { display: none; }
+.dvo.native .dvpaper { overflow: hidden; }
+.dvo.native .dvframe { transform-origin: 50% 50%; }

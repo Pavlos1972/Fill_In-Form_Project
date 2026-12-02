@@ -62,6 +62,12 @@
     return val;
   }
   /* A row (a quote, a line, an item) is checked by a person: it turns green. */
+  /* Studio 3.5.3 (item 2): Paul accepts a check: kept in the file (settings.accepted, by the check's own words, so it comes back when its figures change); undone from the Checks panel */
+  function acceptCheck(state, key, on) {
+    state.settings = state.settings || {}; var a = state.settings.accepted = state.settings.accepted || {};
+    if (on === false) delete a[key]; else a[key] = { by: 'Paul', at: schema.todayDMY() };
+    if (!Object.keys(a).length) delete state.settings.accepted; return true;
+  }
   function accept(state, path) { var o = pathGet(state, path); if (o && typeof o === 'object') { o.st = 'confirmed'; o.by = 'person'; return true; } return false; }
   function acceptAll(state) {
     var n = 0;
@@ -589,7 +595,7 @@
     Object.keys(s.header).forEach(function (k) { if (j.header && j.header[k] !== undefined) s.header[k] = j.header[k]; });
     s.factFind = j.factFind && typeof j.factFind === 'object' ? j.factFind : null;
     s.documents = (Array.isArray(j.documents) ? j.documents : []).filter(function (d) { return d && typeof d === 'object'; }).map(function (d) { return { id: d.id || uid('d'), file: String(d.file || ''), block: String(d.block || ''), how: d.how === 'read' ? 'read' : 'name', at: String(d.at || '') }; });
-    if (j.settings) { if (j.settings.standards) s.settings.standards = Object.assign(clone(schema.STANDARDS), j.settings.standards); if (typeof j.settings.tolerance === 'number') s.settings.tolerance = j.settings.tolerance; }
+    if (j.settings) { if (j.settings.standards) s.settings.standards = Object.assign(clone(schema.STANDARDS), j.settings.standards); if (typeof j.settings.tolerance === 'number') s.settings.tolerance = j.settings.tolerance; if (j.settings.accepted && typeof j.settings.accepted === 'object') s.settings.accepted = clone(j.settings.accepted); }          /* Studio 3.5.3: the checks Paul accepted */
     var other = {};
     Object.keys(s.blocks).forEach(function (b) {
       var src = (j.blocks && j.blocks[b]) || {};
@@ -688,7 +694,7 @@
     return out;
   }
 
-  return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

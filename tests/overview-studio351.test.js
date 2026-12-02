@@ -155,7 +155,7 @@ test('(16:32, corrected 16:35) a current BrightRock policy\'s guide is the one o
 
 test('(16:32) Rotate left / Rotate right in the document window, remembered per document for the visit; the file is never changed', () => {
   const v = app('js/ov-view.js');
-  assert.ok(/data-z="rotl"/.test(v) && /data-z="rotr"/.test(v) && /ctl\.rotate = function \(d\)/.test(v) && /ROT\[rkey\] = ctl\.rot/.test(v) && /rotation: \(p\.pdfPage\.rotate \+ ctl\.rot\) % 360/.test(v));
+  assert.ok(/data-z="rotl"/.test(v) && /data-z="rotr"/.test(v) && /ctl\.rotate = function \(d(, abs)?\)/.test(v) && /ROT\[rkey\] = ctl\.rot/.test(v) && /rotation: \(p\.pdfPage\.rotate \+ ctl\.rot\) % 360/.test(v));
 });
 
 test('item 15 (Paul 16:43): in the Presentation a named source document opens with one click (group statements, investments, retirement funds); a View statement button per group provider; plain text when not on file', () => {

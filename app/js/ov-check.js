@@ -17,7 +17,13 @@
   /* Checks that stay in the Checks panel as notes but never hold a block's dot or a quote's row amber (Paul, 23 November: only real line differences, a missing pay-out guide or missing figures do): the quote's income against the client's net income,
      an increase that differs from the standard settings, a premium above the budget. */
   var NOTE_IDS = { 'fna.income': 1, standards: 1, budget: 1, 'src.note': 1 };          // Studio 3.5: where a figure came from the current Fact Find is said, never counted
+  function checkKey(p) { return [p.id, p.where || '', p.message].join('|'); }
   function realOnes(problems) { return (problems || []).filter(function (p) { return !NOTE_IDS[p.id]; }); }
+  /* Studio 3.5.3 (item 2): a "printed total" that is the figure of ONE line (other lines having figures in that column too) is not a total: the reading took a need's figure (the household's monthly) for the schedule's total */
+  function lineFigure(owner, pid, k, v) {
+    if (!isNum(v)) return false; var vals = calc.activeLines(owner).map(function (l) { var c = l[pid]; return c && typeof c === 'object' && isNum(c[k]) ? c[k] : null; }).filter(function (x) { return x !== null && x !== 0; });
+    return vals.length > 1 && vals.some(function (x) { return Math.abs(x - v) < 0.005; });
+  }
   function hasFigures(x) { return calc.activeLines(x).some(function (l) { return ['life', 'sev', 'lsd', 'ip'].some(function (p) { var c = l[p]; return c && typeof c === 'object' && Object.keys(c).some(function (k) { return isNum(c[k]) && c[k] !== 0; }); }); }); }
 
   /* opts.ran: the page has looked through a folder or a document, or run its checks, in this visit (the document blocks, FNA and reduced quotes, can only say "nothing found" then).
@@ -96,7 +102,7 @@
         if (q.printedTotals) {
           schema.PILLARS.forEach(function (p) {
             var pt = q.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return;
-            p.keys.forEach(function (k) { if (differs(pt[k], t[p.id][k])) add('totals.printed', block, where, 'The quote prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(t[p.id][k]) + '.'); });
+            p.keys.forEach(function (k) { if (differs(pt[k], t[p.id][k]) && !lineFigure(q, p.id, k, pt[k])) add('totals.printed', block, where, 'The quote prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(t[p.id][k]) + '.'); });
           });
         }
         if (isNum(q.disabilityAge) && isNum(h.disabilityAge) && q.disabilityAge !== h.disabilityAge) add('age', block, where, 'The quote covers disability to age ' + q.disabilityAge + '; the Fact Find says ' + h.disabilityAge + '.');
@@ -115,7 +121,7 @@
         ROW = it.id;
         if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
           var lt = calc.totals(it);
-          schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
+          schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k]) && !lineFigure(it, p.id, k, pt[k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
         }
         if (!it.ffKey) return;
         var r = (facts.risk || []).filter(function (x) { return x.ffKey === it.ffKey; })[0];
@@ -208,7 +214,11 @@
       if (waiting) add('review.carried', 'policies', 'Review of ' + (h.previous.date || 'last year'), waiting + (waiting === 1 ? ' item was' : ' items were') + ' carried over from last year\'s overview and still ' + (waiting === 1 ? 'waits' : 'wait') + ' for the latest schedule or statement (a document replaces it; typing a figure checks it).');
     }
     var notes = emptyNotes(state, opts);
-    return { problems: out, dots: dots(state, out, notes), notes: notes, byBlock: byBlock(out), matched: matched };
+    /* Studio 3.5.3 (item 2, Paul): a check Paul has accepted leaves the card, the count and the dot; it stays only in the Checks panel as "accepted by Paul". It is kept by its words, which carry its figures, so it comes back
+       by itself when the figures change (a new reading, other lines) and never on a reload or a second Load of the same figures. */
+    var acc = (state.settings && state.settings.accepted) || {}, live = [], accd = [];
+    out.forEach(function (p) { var a = acc[checkKey(p)]; if (a) { p.accepted = a; accd.push(p); } else live.push(p); });
+    return { problems: live, accepted: accd, dots: dots(state, live, notes), notes: notes, byBlock: byBlock(live), matched: matched };
   }
   /* What a block says when it was checked and nothing is there (Paul, 23 November): a short comment under the block's name in the menu, and a RED dot when the whole block is empty.
      A block that follows the Fact Find is checked once the Fact Find has been read; the FNA and the reduced quotes (documents only) once the page has looked through a folder or a document (opts.ran).
@@ -434,5 +444,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { checkKey: checkKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });

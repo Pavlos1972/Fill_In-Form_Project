@@ -284,8 +284,12 @@
   function chkChip(path, o, short) {
     var ps = rowProblems(o); if (!ps.length) return '';
     var f = ps[0], t = short ? 'to check' + (ps.length > 1 ? ' (' + ps.length + ')' : '') : 'To check' + (ps.length > 1 ? ' (' + ps.length + ')' : '') + ': ' + (f.short || f.message).replace(/\.$/, '') + (f.where ? ' - ' + f.where : '');
-    return '<button type="button" class="badge verify chk' + (short ? ' short' : '') + '" data-chkrow="' + path + '" title="' + esc(ps.map(function (p) { return (p.where ? p.where + ': ' : '') + p.message; }).join('\n')) + '">' + esc(t) + '</button>';
+    return '<button type="button" class="badge verify chk' + (short ? ' short' : '') + '" data-chkrow="' + path + '" title="' + esc(ps.map(function (p) { return (p.where ? p.where + ': ' : '') + p.message; }).join('\n')) + '">' + esc(t) + '</button>' + okBtn(ps, short);
   }
+  /* Studio 3.5.3 (item 2, Paul): every amber "To check" has an Accept tick; once Paul accepts it, it leaves the card and the page's count and stays only in the Checks panel as accepted by Paul */
+  function keysOf(ps) { return encodeURIComponent(JSON.stringify(ps.map(check.checkKey))); }
+  function okBtn(ps, short) { return state.newer || !ps.length ? '' : '<button type="button" class="chkok' + (short ? ' short' : '') + '" data-chkok="' + keysOf(ps) + '" title="Accept: Paul has checked this. It goes from the card and the count, and stays in the Checks panel as accepted by Paul (it comes back only if the figures change)." aria-label="Accept this check">&#10003;' + (short ? '' : ' Accept') + '</button>'; }
+  function acceptKeys(enc, on) { var ks = []; try { ks = JSON.parse(decodeURIComponent(enc)); } catch (e) { ks = []; } ks.forEach(function (k) { store.acceptCheck(state, k, on); }); return ks.length; }
   function badgeHTML(path, st, short, o) {
     if (st !== 'verify') { var cc = chkChip(path, o, short); if (cc) return (badgeCore(path, st, short, o) || '') + cc; }
     return badgeCore(path, st, short, o);
@@ -297,7 +301,7 @@
     if (st === 'confirmed' && o && o.match === 'quote') return '<span class="tickok" title="This line is in the quote, and the quote is the document: checked by the page">&#10003;</span>';
     var rp = st === 'verify' && o ? rowProblem(o) : null;          // Studio 3.1: the chip names its check: To check: <what> - <where>
     var own = /^blocks\.other\./.test(path) && st === 'ff', label = own ? 'from Fact Find' : rp ? 'To check: ' + (rp.short || rp.message).replace(/\.$/, '') + ' - ' + rp.where : b[0], text = short ? STB_SHORT[st] : label, cls = b[1] + (short ? ' short' : ''), tip = own ? 'From the Fact Find (there is no document for this)' : b[0];
-    return st === 'verify' || st === 'ff' ? '<button type="button" class="badge ' + cls + '" data-accept="' + path + '" title="' + esc(tip) + '. Click when this has been checked.">' + text + '</button>' : '<span class="badge ' + cls + '" title="' + esc(tip) + '">' + text + '</span>';
+    return st === 'verify' || st === 'ff' ? '<button type="button" class="badge ' + cls + '" data-accept="' + path + '" title="' + esc(tip) + '. Click when this has been checked.">' + text + '</button>' + (rp ? okBtn(rowProblems(o), short) : '') : '<span class="badge ' + cls + '" title="' + esc(tip) + '">' + text + '</span>';
   }
   function rowProblem(o) { var pr = last && last.problems ? check.realOnes(last.problems) : []; return pr.filter(function (p) { return p.line === o.id; })[0] || pr.filter(function (p) { return !p.line && p.row === o.id; })[0] || pr.filter(function (p) { return p.row === o.id; })[0] || null; }
   function R(n) { return calc.fmtR(n); }
@@ -397,10 +401,10 @@
     return '';
   }
   function compareHTML(q) {
-    var c = calc.compare(state, q), rows = [['What you have now', c.now, false], ['This quote', c.quote, false], ['Difference', c.diff, true]].concat(c.after ? [[esc(c.after.label), c.after, false]] : []);
+    var c = calc.compare(state, q), V = c.view, rows = [['What you have now', V.now, false], ['This quote', V.quote, false], ['Difference', V.diff, true]].concat(V.after ? [[esc(c.after.label), V.after, false]] : []);          /* Studio 3.5.3 (item 6): an income protector nobody has is N/A */
     return '<div class="ovw"><table class="ovt cmp"><thead><tr><th></th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability</th><th>Income protector <small>p.m.</small></th><th>Monthly premium</th></tr></thead><tbody>' +
       rows.map(function (r) {
-        var f = function (v) { return r[2] ? '<span class="a ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : '') + '">' + calc.fmtDiff(v) + '</span>' : amt(v); };
+        var f = function (v) { return r[2] && v !== 'N/A' ? '<span class="a ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : '') + '">' + calc.fmtDiff(v) + '</span>' : amt(v); };
         return '<tr class="' + (r[2] ? 'diff' : '') + '"><td>' + r[0] + '</td><td class="c">' + f(r[1].life) + '</td><td class="c">' + f(r[1].sev) + '</td><td class="c">' + f(r[1].lsd) + '</td><td class="c">' + f(r[1].ip) + '</td><td class="c">' + f(r[1].premium) + '</td></tr>';
       }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">' + (c.servicing ? 'This quote is not tied to a policy yet, so "what you have now" is nothing: choose the policy above.' : 'There are no current policies yet, so "what you have now" is nothing.') + '</p>');
   }
@@ -762,7 +766,7 @@
     var sf = shortfallTable();
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
     return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds (personal risk policies are never counted).') +
-      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ' ' + seeBtn('nf:' + q.id) + '</p>' + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>' +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
+      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ' ' + vb(p) + ' ' + seeBtn('nf:' + q.id) + '</p>'          /* Studio 3.5.3: the FNA's own View quote here too */ + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>' +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
       '<section data-sec="shortfall"><h3 class="secth">Shortfall</h3><div data-comp="sf|">' + sf + '</div><p class="foot">Worked out from the ' + (d ? d.y + ' ' : '') + 'FNA' + (q.date ? ' (' + q.date + ')' : '') + '. Investment and retirement fund values reduce the life cover shortfall only; group benefits reduce their own pillars.</p>' + (sq ? '<p class="foot sqline">Shortfall quote: see ' + esc(sq) + '.</p>' : '') + '</section>';
   }
   function shortfallTable() {
@@ -848,8 +852,7 @@
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
     if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + '</article>';
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : 'ACI ' + calc.NOT_ON_DOC, calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
-    var fix = '<details class="fixq"' + (foldOpen('fix:' + q.id) ? ' open' : '') + ' data-keep="fix:' + q.id + '"><summary>Correct the quote\'s details</summary><div class="grid qh">' + lab('Insurer', inp(p + '.insurer', 'text', '', 'e.g. BrightRock')) + lab(/bright/i.test(q.insurer) ? 'CP number' : 'Quote number', inp(p + '.number', 'text')) + lab('Quote date', inp(p + '.date', 'date')) +
-      lab('Rates', inp(p + '.rates', 'text')) + lab('Disability to age', sel(p + '.disabilityAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('ACI as the quote words it', inp(p + '.aciText', 'text', '', 'e.g. 7.5% + age rater')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) + '</div></details>';
+    /* Studio 3.5.3 (item 3, Paul): no "Correct the quote's details": a quote is never corrected by hand; everything comes from the document (Replace quote / Remove quote to change it) */
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
@@ -859,7 +862,7 @@
       linesTable(p, q, false) + payout +
       (q.counterOf && !calc.activeLines(q).length ? '' : '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>') +
       (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') +
-      '<div class="under decision"><h4>Decision</h4>' + decision + quoteStates(q, p) + breBox(q) + fix + '</div></article>';
+      '<div class="under decision"><h4>Decision</h4>' + decision + quoteStates(q, p) + breBox(q) + '</div></article>';
   }
   /* Studio 2.5: a decision that sends a quote to History (not taken up, declined, the counter offer turned down) takes its card off the page at once, so the page says where it went and offers it back. */
   function toHistory(path) {
@@ -1078,7 +1081,7 @@
     if (chkOpen !== pid) return '';
     var rows = pageChecks(pid);
     return '<div class="pgchecks" role="region" aria-label="To check on this page"><b>To check on this page (' + rows.length + ')</b><button type="button" class="lnk chkx" data-chkclose="1">Close</button>' +
-      (rows.length ? '<ol>' + rows.map(function (r) { return '<li><button type="button" class="lnk" data-chkgo="' + esc(r.path) + '">' + esc((r.problem.where ? r.problem.where + ': ' : '') + r.problem.message) + '</button></li>'; }).join('') + '</ol>' : '<p>Nothing to check here.</p>') + '</div>';
+      (rows.length ? '<ol>' + rows.map(function (r) { return '<li><button type="button" class="lnk" data-chkgo="' + esc(r.path) + '">' + esc((r.problem.where ? r.problem.where + ': ' : '') + r.problem.message) + '</button> ' + okBtn([r.problem], false) + '</li>'; }).join('') + '</ol>' : '<p>Nothing to check here.</p>') + '</div>';
   }
   function goChkRow(path) {
     var el = document.querySelector('#main [data-row="' + path + '"]') || document.querySelector('#main [data-row="' + path.replace(/\.lines\.\d+$/, '') + '"]');
@@ -1140,7 +1143,9 @@
     var warned = lastLog.filter(function (x) { return x.warn; });
     var real = check.realOnes(p), notes = p.filter(function (x) { return real.indexOf(x) < 0; }), look = real.length;          // Studio 3.1: ONE number, the checks themselves: the same as Progress and the menu counts
     if (warned.length) h += '<details class="allchecks loadlog"><summary>What the last load said: ' + warned.length + ' to look at</summary>' + warned.map(function (x) { return '<div class="amber">' + esc(x.msg) + '</div>'; }).join('') + '</details>';
-    if (real.length) h += '<details class="allchecks"' + (checksInner ? ' open' : '') + '><summary>The ' + real.length + (real.length === 1 ? ' check' : ' checks') + '</summary>' + real.map(function (x) { return '<button type="button" class="amber" data-jump="' + (x.block || CLIENT) + '"><b>' + esc(x.where) + '</b> ' + esc(x.message) + '</button>'; }).join('') + '</details>';
+    if (real.length) h += '<details class="allchecks"' + (checksInner ? ' open' : '') + '><summary>The ' + real.length + (real.length === 1 ? ' check' : ' checks') + '</summary>' + real.map(function (x) { return '<div class="chkline"><button type="button" class="amber" data-jump="' + (x.block || CLIENT) + '"><b>' + esc(x.where) + '</b> ' + esc(x.message) + '</button>' + okBtn([x], true) + '</div>'; }).join('') + '</details>';
+    var accd = last.accepted || [];
+    if (accd.length) h += '<details class="allchecks accd"><summary>' + accd.length + (accd.length === 1 ? ' check' : ' checks') + ' accepted by Paul</summary>' + accd.map(function (x) { return '<div class="chkline"><span class="okd"><b>' + esc(x.where) + '</b> ' + esc(x.message) + ' <i>Accepted by Paul' + (x.accepted && x.accepted.at ? ' on ' + esc(x.accepted.at) : '') + '</i></span>' + (state.newer ? '' : '<button type="button" class="lnk" data-chkundo="' + keysOf([x]) + '">Undo</button>') + '</div>'; }).join('') + '</details>';
     if (notes.length) h += '<details class="allchecks"><summary>' + notes.length + (notes.length === 1 ? ' note' : ' notes') + ' (not counted)</summary>' + notes.map(function (x) { return '<button type="button" class="note" data-jump="' + (x.block || CLIENT) + '"><b>' + esc(x.where) + '</b> ' + esc(x.message) + '</button>'; }).join('') + '</details>';
     /* The whole list is folded (Paul, 23 November: he does not want to see it open); it is closed again after every load, fill and check. */
     $('#checks').innerHTML = '<details class="chkall"' + (checksOpen ? ' open' : '') + '><summary>' + (look ? look + (look === 1 ? ' thing' : ' things') + ' to look at' : (lines.length ? 'All checked' : 'Nothing read yet')) + '</summary>' + h + '</details>';
@@ -2305,7 +2310,7 @@
     if (t.hasAttribute('data-confirmterms')) { if (store.confirmTerms(state, t.getAttribute('data-confirmterms'))) { check.settleAll(state); touch(); redraw(); } return; }
     if (t.hasAttribute('data-addterm')) { var at2 = pathOf(t.getAttribute('data-addterm')); store.addTerm(state, at2[0], at2[1]); touch(); redraw(); return; }
     if (t.hasAttribute('data-delterm')) { var dt = pathOf(t.getAttribute('data-delterm')); store.removeTerm(state, dt[0], dt[1], +dt[2]); touch(); redraw(); return; }
-    if (t.hasAttribute('data-accept')) { store.accept(state, t.getAttribute('data-accept')); touch(); paintStatuses(); return; }
+    if (t.hasAttribute('data-accept')) { var ap = t.getAttribute('data-accept'), ao = store.pathGet(state, ap), aps = ao && typeof ao === 'object' ? rowProblems(ao) : []; store.accept(state, ap); if (aps.length) { aps.forEach(function (x) { store.acceptCheck(state, check.checkKey(x)); }); touch(); redraw(); return; } touch(); paintStatuses(); return; }          /* Studio 3.5.3: a tick on a row a check names accepts that check too */
     if (t.hasAttribute('data-upc')) { fromClientFolder(t.getAttribute('data-upc')); return; }
     if (t.hasAttribute('data-replace')) { var rp = pathOf(t.getAttribute('data-replace')); pending = { block: rp[0], replaces: rp[1] }; $('#docOne').click(); return; }
     if (t.hasAttribute('data-upi')) { var ui = pathOf(t.getAttribute('data-upi')); pending = { block: ui[1], target: store.pathGet(state, ui[0]) }; $('#docOne').click(); return; }
@@ -2322,12 +2327,13 @@
   });
   $('#nav').addEventListener('click', function (e) { var b = e.target.closest('[data-block]'); if (b) { var cn = e.target.closest('[data-ecnt]'); closeAll(); cur = b.getAttribute('data-block'); chkOpen = cn && +cn.getAttribute('data-n') ? cur : null; drawNav(); drawMain(true); refreshChrome(); } });          // Studio 3.5.2 (item 2): a click on the count opens the list
   $('#main').addEventListener('click', function (e) {
+    var ok = e.target.closest('[data-chkok]'); if (ok) { e.stopPropagation(); var n = acceptKeys(ok.getAttribute('data-chkok'), true); touch(); redraw(); toast(n === 1 ? 'Accepted: it stays in the Checks panel as accepted by Paul.' : n + ' checks accepted: they stay in the Checks panel as accepted by Paul.', 3500); return; }
     var g = e.target.closest('[data-chkgo]'), x = e.target.closest('[data-chkclose]'), r = e.target.closest('[data-chkrow]');
     if (x) { chkOpen = null; var pc = document.querySelector('#main .pgchecks'); if (pc) pc.remove(); return; }
     if (g) { goChkRow(g.getAttribute('data-chkgo')); return; }
     if (r) { e.stopPropagation(); toast(r.getAttribute('title'), 6000); }
   });
-  $('#checks').addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) { closeAll(); cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
+  $('#checks').addEventListener('click', function (e) { var ak = e.target.closest('[data-chkok],[data-chkundo]'); if (ak) { acceptKeys(ak.getAttribute('data-chkok') || ak.getAttribute('data-chkundo'), ak.hasAttribute('data-chkok')); touch(); redraw(); return; } var b = e.target.closest('[data-jump]'); if (b) { closeAll(); cur = b.getAttribute('data-jump'); drawNav(); drawMain(true); refreshChrome(); } });
   $('#checks').addEventListener('toggle', function (e) { if (e.target && e.target.matches && e.target.matches('details')) { if (e.target.matches('.chkall')) checksOpen = e.target.open; else if (e.target.matches('details.allchecks')) checksInner = e.target.open; } }, true);
   $('#btnAgree').addEventListener('click', function () { var n = store.acceptAll(state); touch(); redraw(); toast(n + (n === 1 ? ' row' : ' rows') + ' marked as checked.'); });
   [['sVerifyBox', 'check'], ['sEmptyBox', 'waiting']].forEach(function (p) {

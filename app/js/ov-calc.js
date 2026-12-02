@@ -787,7 +787,12 @@
         after = af;
       }
     }
-    return { now: now, quote: me, diff: diff, nowCount: sv ? (pol ? 1 : 0) : pt.count.all, servicing: sv, policy: pol, after: after };
+    /* Studio 3.5.3 (item 6): an income protector nobody has (no line of the policies, or of the quote, carries one) is N/A in the comparison, never R0. The figures stay numbers (the saved comparison); `view` is what is shown */
+    var hasIp = function (items) { return items.some(function (it) { return activeLines(it).some(function (l) { var c = l.ip; return c && typeof c === 'object' && isNum(c.monthly) && c.monthly > 0; }); }); };
+    var nowNA = !hasIp(sv ? (pol ? [pol] : []) : policies(state).map(function (e) { return e.item; })), meNA = !hasIp([q || {}]);
+    var na = function (r, on) { return on ? Object.assign({}, r, { ip: 'N/A' }) : r; };
+    var view = { now: na(now, nowNA), quote: na(me, meNA), diff: na(diff, nowNA && meNA), after: after ? na(after, !isNum(after.ip) || (after.ip === 0 && meNA)) : null };
+    return { now: now, quote: me, diff: diff, nowCount: sv ? (pol ? 1 : 0) : pt.count.all, servicing: sv, policy: pol, after: after, view: view };
   }
 
   /* ---------- servicing quotes (round 2.0, Paul 25 November) ---------- */
