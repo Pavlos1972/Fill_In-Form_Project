@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.5.5 SIGNED OFF: 3 December 2026
+
+- **SIGNED OFF (3 December 2026, 11:58, Paul via the Fix Skills chat): Paul is happy with the Client Overview Studio as it is. 3.5.5 (merge `0ab6cad`, installed on his laptop, live site 3.5.5) is the signed-off BASELINE: build nothing new until Paul says. Still open, not built: an untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status, so it cannot be told apart from a chosen one); `client-overview-skill` is at contract revision r and the Fix Skills chat brings it to revision dd.** No id, key or file changed by the sign-off.
+
 ## Client Overview Studio 3.5.5: 3 December 2026 (Client Overview Studio 3.5.4 to 3.5.5; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
 - **Asked (Fix Skills chat, Paul's GO 10:50):** a number and a date on every heading, on the Studio screen, the PDF and the Presentation: every BrightRock quote *CP <number>* and the date it was compiled (FNA, shortfall, reduced, comparative, every servicing kind); every policy its insurer + policy number and date of commencement; every investment and retirement fund its provider + contract number and date; Paul's FNA sentence kept, with the CP number added; a servicing quote names its own CP number and date AND the policy it is on. Golden quote table unchanged.
