@@ -510,16 +510,16 @@
     ], sum: { spend: 'Total spend' } },
     ret_ra: { need: 1, title: 'Retirement annuities', add: 'Add retirement annuity', cols: [
       { k: 'prov', l: 'Provider / administrator', o: INS.concat(['Allan Gray']), free: 1 }, { k: 'status', l: 'Current or paid-up', o: ['Current', 'Paid-up'] },
-      { k: 'val', money: 1, l: 'Value (R)', num: 1 }, { k: 'contrib', money: 1, l: 'Monthly contribution (R p.m.)', num: 1 }, { k: 'broker', l: 'Broker on record', o: BROKER, def: DEFAULT_BROKER }
+      { k: 'val', money: 1, l: 'Value (R)', num: 1 }, { k: 'contrib', money: 1, l: 'Monthly contribution (R p.m.)', num: 1 }, { k: 'broker', l: 'Broker on record', o: BROKER, def: DEFAULT_BROKER }, { k: 'notes', l: 'Notes' }          // 6.2: the row's own notes (what the Overview proves: number, start date)
     ], sum: { val: 'Total value', contrib: 'Total contributions' } },
     ret_pp: { need: 1, title: 'Pension and provident funds', add: 'Add pension / provident fund', cols: [
       { k: 'type', l: 'Type', o: ['Pension fund', 'Provident fund'] }, { k: 'prov', l: 'Provider / administrator', o: INS.concat(['Allan Gray']), free: 1 },
-      { k: 'val', money: 1, l: 'Value (R)', num: 1 }, { k: 'contrib', money: 1, l: 'Monthly contribution (R p.m.)', num: 1 }, { k: 'broker', l: 'Broker on record', o: BROKER, def: DEFAULT_BROKER }
+      { k: 'val', money: 1, l: 'Value (R)', num: 1 }, { k: 'contrib', money: 1, l: 'Monthly contribution (R p.m.)', num: 1 }, { k: 'broker', l: 'Broker on record', o: BROKER, def: DEFAULT_BROKER }, { k: 'notes', l: 'Notes' }          // 6.2: the row's own notes (what the Overview proves: number, start date)
     ], sum: { val: 'Total value', contrib: 'Total contributions' } },
     inv: { need: 1, title: 'Investments', add: 'Add investment', cols: [
       { k: 'type', l: 'Type', o: ['Unit trust', 'Tax-free savings', 'Endowment', 'Offshore', 'Share portfolio', 'Living annuity', 'Other'] },
       { k: 'prov', l: 'Provider', free: 1, o: INV_PROVIDERS },
-      { k: 'val', money: 1, l: 'Current value (R)', num: 1 }, { k: 'prem', money: 1, l: 'Monthly premium (R p.m.)', num: 1 }, { k: 'broker', l: 'Broker on record', o: BROKER, def: DEFAULT_BROKER }
+      { k: 'val', money: 1, l: 'Current value (R)', num: 1 }, { k: 'prem', money: 1, l: 'Monthly premium (R p.m.)', num: 1 }, { k: 'broker', l: 'Broker on record', o: BROKER, def: DEFAULT_BROKER }, { k: 'notes', l: 'Notes' }          // 6.2: the row's own notes (what the Overview proves: number, start date)
     ], sum: { val: 'Total value', prem: 'Total monthly' } },
     bizpol: { cards: 'Business policy', title: 'Existing business assurance policies', add: 'Add business policy', cols: [
       { k: 'type', l: 'Type', o: ['Buy & sell', 'Contingent liability', 'Keyman', 'Other'] }, { k: 'prov', l: 'Insurer', o: INS, free: 1 },

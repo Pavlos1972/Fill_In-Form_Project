@@ -20,7 +20,7 @@
       factFind: null, documents: [], settings: { standards: clone(schema.STANDARDS), tolerance: 1.00 },
       blocks: { policies: { items: [] }, fna: { quotes: [] }, group: { items: [] }, shortfallQuote: { quotes: [] }, reduced: { quotes: [] }, comparative: { quotes: [] }, investments: { items: [] }, proposed: { items: [] }, goals: { items: [] }, other: { items: [] },
         svFna: { quotes: [] }, svShortfall: { quotes: [] }, svReduced: { quotes: [] }, svIncrease: { quotes: [] }, svReduction: { quotes: [] }, svChange: { quotes: [] } },
-      computed: null };
+      computed: null, history: [], ffClashes: [] };
     s.blocks.other.items = schema.OTHER_KEYS.map(function (k) { return otherItem(k.key); });
     return s;
   }
@@ -347,6 +347,84 @@
     j.modified = new Date().toISOString();
     return JSON.stringify(j);
   }
+  /* ---------- Fact Find 6.2 / Studio 3.6 (Paul, 03/12/2026 13:04 to 13:22): the Overview's Save writes what the documents PROVE into the same Fact Find file ----------
+     The Fact Find owns what the client SAYS; the Overview owns what the documents PROVE (cover, premiums, policy, contract and CP numbers, start dates, investment and fund values, group benefits, decisions). There is no button:
+     ffWriteBack is run on every Save. A figure goes into the matching row's own box only when it is a real figure (never R0, blank, N/A or Not on document) and the row is not one Paul typed or ticked (status confirmed with a
+     different figure in it): that is a clash, kept as an amber check with both values, never overwritten. A number, a start date and the cover go into that row's own Notes column as ONE line "From Overview dd/mm: ...", written once
+     (a later Save replaces the line, never adds a second). A policy, retirement annuity, fund or investment the documents show and the Fact Find does not list becomes a NEW row, amber. The decisions go as before (pr_life_cm,
+     pa_actions). Every change is put in the Fact Find's own history (what, old, new, when, from where). Returns { text, changes, clashes, added } (text: the Fact Find with the changes, or null when nothing changed). */
+  var INV_TYPE = [[/tax[\s-]*free/i, 'Tax-free savings'], [/endow/i, 'Endowment'], [/living\s*annuit/i, 'Living annuity'], [/offshore/i, 'Offshore'], [/share/i, 'Share portfolio'], [/unit\s*trust|invest/i, 'Unit trust']];
+  function invType(it) { var t = str(it.product) + ' ' + str(it.type); for (var i = 0; i < INV_TYPE.length; i++) if (INV_TYPE[i][0].test(t)) return INV_TYPE[i][1]; return 'Other'; }
+  function realFig(v) { return calc.isNum(v) && v > 0; }
+  function ffWriteBack(state, ffText, when) {
+    var j = JSON.parse(ffText), B = state.blocks, day = (when || schema.todayDMY()), dm = day.slice(0, 5), changes = [], clashes = [], added = 0, R = (typeof FF !== 'undefined' && FF.review) || null;
+    j.f = j.f || {}; j.l = j.l || {};
+    function hist(what, old, nw) { changes.push({ what: what, old: old, new: nw, from: 'Overview ' + day }); }
+    function rowAt(list, idx) { return j.l[list] && j.l[list][idx]; }
+    function setFig(list, idx, col, label, what, to, src) {
+      var row = rowAt(list, idx); if (!row || !realFig(to)) return;
+      row.d = row.d || {}; var from = money(row.d[col]);
+      if (calc.isNum(from) && Math.abs(from - to) < 0.5) return;
+      if (row.st === 'confirmed' && calc.isNum(from) && from > 0) { clashes.push({ key: list + ':' + idx + ':' + col, label: label, what: what, ff: from, ov: calc.r2(to), src: src }); return; }          // Paul typed or ticked it: never replaced
+      row.d[col] = FF_MONEY(to); if (row.st !== 'confirmed') row.st = 'verify';
+      hist(label + ' ' + what.toLowerCase(), calc.isNum(from) ? FF_MONEY(from) : '', FF_MONEY(to) + ' (' + src + ')');
+    }
+    function setNote(list, idx, label, parts) {
+      var row = rowAt(list, idx), tail = parts.length && /^\(.*\)$/.test(parts[parts.length - 1]) ? ' ' + parts.pop() : ''; parts = parts.filter(Boolean); if (!row || !parts.length) return;
+      row.d = row.d || {}; var old = str(row.d.notes), line = 'From Overview ' + dm + ': ' + parts.join('; ') + tail + '.';
+      var kept = old.split('\n').filter(function (l) { return l.trim() && !/^From Overview \d\d\/\d\d: /.test(l.trim()); }), prev = old.split('\n').filter(function (l) { return /^From Overview \d\d\/\d\d: /.test(l.trim()); })[0] || '';
+      if (prev.replace(/^From Overview \d\d\/\d\d: /, '') === line.replace(/^From Overview \d\d\/\d\d: /, '')) return;          // the same note is written only once
+      row.d.notes = kept.concat([line]).join('\n'); hist(label + ' notes', prev, line);
+    }
+    function newRow(list, d, label) { j.l[list] = j.l[list] || []; j.l[list].push({ d: d, st: 'verify' }); added++; hist(label + ': new row in ' + list, '', 'added from the Overview'); return j.l[list].length - 1; }
+    function srcOf(it, vs) { var s0 = vs || it.src || {}; return (s0.kind === 'astute' ? 'Astute' : s0.kind === 'factfind' ? 'Fact Find' : s0.kind === 'schedule' ? 'Schedule' : 'Statement') + (s0.docDate || s0.date ? ' ' + (s0.docDate || s0.date) : ''); }
+    function link(it, list, d) { var counts = {}, key = null; (j.l[list] || []).forEach(function (r) { key = ffKeyFor(list, r.d || {}, counts); }); it.ffKey = key; }
+    /* personal risk policies */
+    var rows = ffRows(j, 'risk');
+    calc.active(B.policies.items).forEach(function (it) {
+      if (!docRead(it)) return;
+      var label = calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', src = srcOf(it), t = calc.totals(it), r = rows.filter(function (x) { return x.key === it.ffKey; })[0], idx;
+      if (r) idx = r.idx; else if (it.notInFF || !it.ffKey) { idx = newRow('risk', { prov: calc.tradeName(it.insurer) || str(it.insurer), spend: realFig(it.premium) ? FF_MONEY(it.premium) : '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, 'risk'); it.notInFF = false; }
+      else return;
+      setFig('risk', idx, 'spend', label, 'Premium', it.premium, src);
+      setNote('risk', idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.product ? 'product ' + it.product : '', it.doc ? 'start ' + it.doc : '', realFig(t.life.lump) ? 'life cover ' + calc.fmtR(t.life.lump) : '', realFig(t.sev.lump) ? 'severe illness ' + calc.fmtR(t.sev.lump) : '', realFig(t.lsd.lump) ? 'lump sum disability ' + calc.fmtR(t.lsd.lump) : '', realFig(t.ip.monthly) ? 'income protector ' + calc.fmtR(t.ip.monthly) + ' p.m.' : '', '(' + src + ')']);
+    });
+    /* retirement annuities and investments */
+    calc.investments(state).forEach(function (it) {
+      var ra = calc.isRA(it), list = ra ? 'ret_ra' : 'inv', fcol = ra ? 'contrib' : 'prem', vs = it.valueSource || {}, fromDoc = vs.kind && vs.kind !== 'factfind', proven = fromDoc || !!it.docv;
+      if (!proven) return;
+      var label = calc.tradeName(it.provider) + ' ' + (ra ? 'RA' : (it.product || 'investment')), src = srcOf(it, vs.kind && vs.kind !== 'factfind' ? vs : (it.docv || vs)), r = ffRows(j, list).filter(function (x) { return x.key === it.ffKey; })[0], idx;
+      if (r) idx = r.idx; else if (!it.ffKey) { idx = newRow(list, ra ? { prov: calc.tradeName(it.provider) || str(it.provider), status: 'Current', val: '', contrib: '', broker: it.wr ? 'Paul K' : '', notes: '' } : { type: invType(it), prov: calc.tradeName(it.provider) || str(it.provider), val: '', prem: '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, list); }
+      else return;
+      if (fromDoc) { setFig(list, idx, 'val', label, 'Value', it.gross, src); setFig(list, idx, fcol, label, ra ? 'Contribution' : 'Premium', it.monthly, src); }
+      setNote(list, idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.startDate ? 'start ' + it.startDate : '', calc.isNum(it.returnRate) ? 'rate of return ' + calc.fmtPct(it.returnRate) + (it.returnBasis ? ' ' + it.returnBasis : '') : '', '(' + src + ')']);
+    });
+    /* pension, provident and preservation funds, and group risk schemes */
+    calc.groupItems(state).forEach(function (g) {
+      var fund = g.kind !== 'risk', list = fund ? 'ret_pp' : 'grp', label = calc.tradeName(g.provider) || (fund ? 'A fund' : 'Group scheme');
+      if (fund ? !g.docv && !(g.valueSource && g.valueSource.kind && g.valueSource.kind !== 'factfind') : !docRead(g)) return;
+      var r = ffRows(j, list).filter(function (x) { return x.key === g.ffKey; })[0], idx, vs = g.valueSource || {}, src = 'Statement' + (g.statementDate ? ' ' + g.statementDate : '');
+      if (r) idx = r.idx; else if (!g.ffKey) { idx = newRow(list, fund ? { type: g.kind === 'provident' ? 'Provident fund' : 'Pension fund', prov: calc.tradeName(g.provider) || str(g.provider), val: '', contrib: '', broker: '', notes: '' } : { prov: calc.tradeName(g.provider) || str(g.provider), spend: '', broker: '', notes: '' }, label); link(g, list); }
+      else return;
+      if (fund) { if (vs.kind && vs.kind !== 'factfind') setFig(list, idx, 'val', label, 'Value', g.value, srcOf(g, vs)); setNote(list, idx, label, [g.policyNo ? 'member number ' + g.policyNo : '', g.startDate ? 'start ' + g.startDate : '', g.contribWords || '', '(' + src + ')']); }
+      else { var a = function (k, w) { return g[k] && realFig(g[k].amount) ? w + ' ' + calc.fmtR(g[k].amount) + (k === 'ip' ? ' p.m.' : '') : ''; }; setNote(list, idx, label, [a('life', 'group life'), a('sev', 'severe illness'), a('lsd', 'lump sum disability'), a('ip', 'income disability'), a('funeral', 'funeral'), '(' + src + ')']); }
+    });
+    /* the decisions (Studio 3.3, kept): beside the quote asked for, and one point for Sitamah under "2. Personal risk" */
+    var dec = quoteDecisions(state);
+    if (dec.length) {
+      var line = 'Client decisions (Overview ' + day + '): ' + dec.join('; ') + '.', c = j.f.pr_life_cm || { v: '', st: 'empty' }, t0 = str(c.v), body = line.replace(/^Client decisions \(Overview [^)]*\): /, '');
+      if (t0.indexOf(body) < 0) { j.f.pr_life_cm = { v: (t0 ? t0 + '\n' : '') + line, st: c.st && c.st !== 'empty' ? c.st : 'verify' }; hist('Personal risk comments', t0, line); }
+      var cp = j.f.pa_actions || { v: '', st: 'empty' }, nv = paInsert(cp.v, '- ' + line);
+      if (nv !== str(cp.v)) { j.f.pa_actions = { v: nv, st: cp.st && cp.st !== 'empty' ? cp.st : 'verify' }; hist('Action points for Sitamah', '', '- ' + line); }
+    }
+    var wrRead = calc.active(B.policies.items).filter(function (x) { return x.wr && docRead(x) && x.src.kind === 'schedule'; });
+    if (wrRead.length) { var cur = j.f.ps_risk ? str(j.f.ps_risk.v) : ''; if (cur.indexOf('Policy Schedules saved in Client File') < 0 && (!j.f.ps_risk || j.f.ps_risk.st !== 'confirmed' || !cur)) { j.f.ps_risk = { v: 'Policy Schedules saved in Client File', st: 'verify' }; hist('Personal risk cover: Schedule(s) requested', cur, 'Policy Schedules saved in Client File'); } }
+    state.ffClashes = clashes;
+    if (!changes.length) return { text: null, changes: changes, clashes: clashes, added: 0 };
+    if (R) R.historyAdd(j, changes, 'Overview ' + day); else { j.history = (j.history || []).concat(changes).slice(-300); }
+    j.modified = new Date().toISOString();
+    return { text: JSON.stringify(j, null, 2), changes: changes, clashes: clashes, added: added };
+  }
   function quotesAsked(f, rows) {
     var req = function (id) { return f(id) === 'Request a quote'; };
     var red = rows('redq').some(function (d) { return d.req === 'Request a quote'; });
@@ -588,7 +666,7 @@
     var out = Object.assign({}, state._extra || {}, state); delete out._extra; delete out.newer; delete out.dups; delete out.flattened;
     return JSON.stringify(out, null, 2);
   }
-  var KNOWN = { app: 1, schema: 1, created: 1, modified: 1, header: 1, factFind: 1, documents: 1, settings: 1, blocks: 1, computed: 1 };
+  var KNOWN = { app: 1, schema: 1, created: 1, modified: 1, header: 1, factFind: 1, documents: 1, settings: 1, blocks: 1, computed: 1, history: 1, ffClashes: 1 };          // 3.6: history and ffClashes (contract revision ee)
   function normLine(l) {
     l = l && typeof l === 'object' ? l : {};
     var t = schema.lineTypesById[l.type] ? l.type : 'other';
@@ -621,6 +699,8 @@
     s.dups = dedupeQuotes(s);                                                                                  // not saved: how many extra copies of a quote were dropped on opening (the screen says so)
     s.flattened = 0; s.blocks.policies.items.forEach(function (it) { if (flattenPolicyLines(it)) s.flattened++; });
     Object.keys(j).forEach(function (k) { if (!KNOWN[k]) other[k] = j[k]; });
+    var RV = typeof FF !== 'undefined' && FF.review; s.history = RV ? RV.cleanHistory(j.history) : (Array.isArray(j.history) ? j.history.slice(-300) : []);          // Studio 3.6: the file's own change history
+    s.ffClashes = (Array.isArray(j.ffClashes) ? j.ffClashes : []).filter(function (c) { return c && typeof c === 'object' && c.label; });
     if (Object.keys(other).length) s._extra = other;
     if (parseFloat(j.schema) > parseFloat(schema.version)) s.newer = true;
     return s;
@@ -708,6 +788,6 @@
   }
 
   return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
-    setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
+    setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });
