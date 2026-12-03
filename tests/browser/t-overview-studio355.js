@@ -72,6 +72,26 @@ srv.listen(0, async () => {
   const pr = await slide('retire');
   ok(FUND.every(x => pr.includes(x[0]) && pr.includes(x[1])), 'Presentation, retirement funds: every contract number and start date');
   await p.click('#pBtnClose'); await p.waitForTimeout(200);
+  /* ---- item 4 (Paul 11:12): a Studio reading's cost comes off the Fact Find's own "credit left"; nothing new shows in the Studio ---- */
+  const U = { input_tokens: 12000, output_tokens: 3000 }, MODEL = 'claude-opus-5-5';
+  const C4 = await p.evaluate(async a => {
+    localStorage.setItem('wr-fact-find-credit', JSON.stringify({ balance: 10, spent: 0 }));
+    const fake = () => Promise.resolve({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: '{}' }], usage: a.U }) });
+    await OV.docs.readWithClaude({ apiKey: 'sk-test', model: a.MODEL, block: 'ffnotes', text: 'x', fetch: fake });
+    const cr = JSON.parse(localStorage.getItem('wr-fact-find-credit') || '{}'), est = FF.lookup.addUsage({}, a.MODEL, a.U);
+    OV.app.go && document.querySelector('#btnSettings') && document.querySelector('#btnSettings').click(); await new Promise(r => setTimeout(r, 200));
+    const dlg = document.querySelector('#settingsDlg'), hasExp = !!(dlg && dlg.querySelector('input[type=date]')); if (dlg) dlg.querySelector('[data-no]').click();
+    return { spent: cr.spent, est, keyBox: !!document.querySelector('#svcTable, #keyState, #costState'), hasExp, dlg: !!dlg };
+  }, { U, MODEL });
+  ok(C4.est > 0 && Math.abs(C4.spent - C4.est) < 1e-9, '4. a Studio reading with a known usage adds its estimate to the Fact Find\'s spent figure: ' + C4.spent + ' = ' + C4.est);
+  ok(!C4.keyBox && C4.dlg && !C4.hasExp, '4. nothing new in the Studio: no key or cost box, no expiry date field in its Settings');
+  const ff = await ctx.newPage(); await ff.goto(addr + 'index.html'); await ff.waitForTimeout(900);
+  await ff.evaluate(() => FF.lookup.saveSettings(Object.assign({}, FF.lookup.getSettings(), { apiKey: 'sk-test' })));
+  await ff.reload(); await ff.waitForTimeout(900);
+  const left = await ff.evaluate(() => (document.querySelector('#costState') || {}).textContent || '');
+  const want = 'about US$' + (10 - C4.est).toFixed(2) + ' left';
+  ok(left.indexOf(want) >= 0, '4. the Fact Find\'s credit left is lower by the same estimate: "' + left + '" (expected "' + want + '")');
+  await ff.close();
   ok(!errs.length, 'no page error: ' + errs.join(' | '));
   console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 });

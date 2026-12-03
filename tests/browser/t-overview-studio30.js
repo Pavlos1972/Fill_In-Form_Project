@@ -67,7 +67,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* 12. Needs & shortfall */
   await p.evaluate(() => OV.app.go('now:needs')); await p.waitForTimeout(200);
   const nd = await p.evaluate(() => document.querySelector('#main').innerText);
-  ok(/No 2026 FNA on file - the latest FNA is from 2025 \(10\/12\/2025\)/.test(nd), '12. the last FNA is shown with the 2025 sentence');
+  ok(/BrightRock FNA CP 110000001 · 10\/12\/2025 - no 2026 FNA on file, the latest FNA is from 2025/.test(nd), '12. the last FNA is shown with the 2025 sentence');
   ok(/personal risk policies are (never|not) counted/i.test(nd), '12. the shortfall never counts personal risk policies');
   await p.screenshot({ path: out + '/s30-needs.png', clip: { x: 0, y: 0, width: 1440, height: 1000 } });
   /* 13. Update Fact Find: lists the differences, changes nothing until Accept */

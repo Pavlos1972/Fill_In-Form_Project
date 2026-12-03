@@ -76,7 +76,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/Total covers R3,900,000 R500,000 R3,280,000/.test(tot), '3. the total covers (Studio 3.4: was Total lump sum) are worked out by the page: ' + tot.slice(0, 80));
   ok(/Total income protected R40,000\s?p\.m\. N\/A R40,000\s?p\.m\. R40,000\s?p\.m\./.test(tot), '3. total income protected: R40,000 p.m. in each income-linked pillar, N/A for severe illness: ' + tot.slice(60, 160));
   ok(/Monthly premium.*R2,900/.test(tot), '3. the monthly premium is the bottom row');
-  ok(await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent) === 'BrightRock FNA 100000001 · R2,900.00 p.m.', '3. the title follows the CP number (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.; no date typed here): ' + await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent));
+  ok(await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent) === 'BrightRock FNA CP 100000001 · date not on file · R2,900.00 p.m.', '3. the title follows the CP number (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.; no date typed here): ' + await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent));
   ok(await p.evaluate(() => /debt/i.test(document.body.textContent) && [...document.querySelectorAll('[data-aci]')].every(e => e.textContent === '10% fixed')), '3. the ACI shows on every line (a figure alone reads "10% fixed")');
   ok(!(await p.evaluate(() => document.querySelector('#checks').textContent.includes('net income'))), '3. a right FNA: no net-income check');
   await set(q0 + 'lines.1.life.monthly', '4000');

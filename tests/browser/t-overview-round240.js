@@ -22,7 +22,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   /* ---- 1. the latest FNA is from an earlier review: used, labelled; the older one is History (Studio 3.0: the last FNA is on Needs & shortfall, spec 7.6) ---- */
   const scr = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#main section.needfna')].map(e => e.innerText.replace(/\s+/g, ' ')), earlier: [...document.querySelectorAll('#main .needfna h3[data-earlier]')].map(e => e.textContent), all: document.querySelector('#main').innerText, menu: document.querySelector('[data-esub="now:needs"]').textContent, hist: OV.calc.historyList(OV.app.state).map(x => x.q.number + ': ' + x.why) }));
   ok(scr.secs.length === 1 && /100770101/.test(scr.secs[0]) && !/100770102/.test(scr.all), '1. Needs & shortfall shows ONE FNA, the latest by its date (14/10/2025), never the 2024 one: ' + JSON.stringify(scr.secs.map(x => x.slice(0, 120))));
-  ok(scr.earlier.length === 1 && scr.earlier[0] === 'No 2027 FNA on file - the latest FNA is from 2025 (14/10/2025)', '1. Paul\'s sentence of 13:16 heads it: ' + JSON.stringify(scr.earlier));
+  ok(scr.earlier.length === 1 && scr.earlier[0] === 'BrightRock FNA CP 100770101 · 14/10/2025 - no 2027 FNA on file, the latest FNA is from 2025', '1. Paul\'s sentence of 13:16 heads it: ' + JSON.stringify(scr.earlier));
   ok(scr.hist.join('|') === '100770102: Replaced by a newer FNA quote' && !/kept in this file/.test(scr.all), '1. the older FNA is History with its reason, kept in the file and not on the page (Studio 3.0: History is listed only in the Load window): ' + JSON.stringify(scr.hist));
   ok(scr.menu === '2025 FNA (no 2027 FNA)', '1. the menu\'s grey line says it: ' + scr.menu);
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('#main .needfna h3[data-earlier]')).color === getComputedStyle(document.documentElement).getPropertyValue('--warn').trim() || getComputedStyle(document.querySelector('#main .needfna h3[data-earlier]')).color !== getComputedStyle(document.querySelector('#main h2')).color), '1. the sentence is drawn in the amber warning colour');
@@ -31,11 +31,11 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   ok(await p.evaluate(() => { const s = OV.calc.shortfall(OV.app.state); return s.has && s.quote.number === '100770101'; }), '1. the shortfall is worked out from the latest FNA');
   /* ---- the PDF ---- */
   let P = await pdfOf('golden-240.pdf'), pg = text(P.file, P.ids.indexOf('needs') + 1);
-  ok(/No 2027 FNA on file - the latest FNA is from\s+2025\s+\(14\/10\/2025\)/.test(pg.replace(/\s+/g, ' ')) && /100770101/.test(pg) && !/100770102/.test(pg), '1. the PDF\'s Needs & shortfall page says it too and carries only the 2025 quote');
+  ok(/BrightRock FNA CP 100770101 · 14\/10\/2025 - no 2027 FNA on file, the latest FNA is from\s+2025/.test(pg.replace(/\s+/g, ' ')) && /100770101/.test(pg) && !/100770102/.test(pg), '1. the PDF\'s Needs & shortfall page says it too and carries only the 2025 quote');
   /* ---- the Presentation ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(200);
   const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(/Needs & shortfall/.test(pv) && /No 2027 FNA on file - the latest FNA is from 2025 \(14\/10\/2025\)/.test(pv) && !/100770102/.test(pv), '1. the Presentation opens Needs & shortfall with the last FNA\'s line (Studio 3.0 wording) and nothing of the older one');
+  ok(/Needs & shortfall/.test(pv) && /BrightRock FNA CP 100770101 · 14\/10\/2025 - no 2027 FNA on file, the latest FNA is from 2025/.test(pv) && !/100770102/.test(pv), '1. the Presentation opens Needs & shortfall with the last FNA\'s line (Studio 3.0 wording) and nothing of the older one');
   await p.screenshot({ path: out + '/r24-present-fna-earlier.png' });
   await p.evaluate(() => OV.present.close());
   /* ---- a newer FNA takes over: the note goes, the 2025 one is History in its turn ---- */
@@ -44,7 +44,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   const s2 = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#main section.needfna')].map(e => e.innerText.replace(/\s+/g, ' ')), earlier: [...document.querySelectorAll('#main .needfna h3')].filter(h => /FNA on file/.test(h.textContent)).length, hist: OV.calc.historyList(OV.app.state).map(x => x.q.number).sort().join(','), menu: document.querySelector('[data-esub="now:needs"]').textContent }));
   ok(s2.secs.length === 1 && /100770103/.test(s2.secs[0]) && !s2.earlier && s2.hist === '100770101,100770102' && !/no 2027/.test(s2.menu), '2. a 2027 FNA takes over: one FNA on Needs & shortfall, no earlier-review sentence, the two older ones are History: ' + JSON.stringify([s2.earlier, s2.hist, s2.menu]));
   await p.evaluate(() => OV.app.go('review:new')); await p.waitForTimeout(200);
-  ok(/FNA 100770103/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '2. this review\'s FNA is also a quote on New policy quotes');
+  ok(/FNA CP 100770103/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '2. this review\'s FNA is also a quote on New policy quotes');
   P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('needs') + 1);
   ok(/100770103/.test(pg) && !/100770101|100770102|FNA on file/.test(pg), '2. the PDF\'s Needs & shortfall page carries only the 2027 FNA and no note');
 

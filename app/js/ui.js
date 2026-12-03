@@ -1122,8 +1122,9 @@
     catch (e) { return { balance: null, spent: 0 }; }
   }
   var credit = loadCredit();
+  window.addEventListener('storage', function (e) { if (e.key === CREDIT_KEY) { credit = loadCredit(); try { refreshCost(); } catch (x) { } } });          // Studio 3.5.5: the Studio's reading cost shows here at once
   function saveCredit() { try { localStorage.setItem(CREDIT_KEY, JSON.stringify(credit)); } catch (e) { /* storage unavailable */ } }
-  function creditLeft() { return credit.balance == null ? null : credit.balance - credit.spent; }
+  function creditLeft() { credit = loadCredit(); return credit.balance == null ? null : credit.balance - credit.spent; }          // Fact Find 6.1 with Studio 3.5.5: read afresh, the Client Overview Studio takes its readings off the same figure
   function usd(x) { return 'US$' + (x < 0.01 ? x.toFixed(4) : x < 0.1 ? x.toFixed(3) : x.toFixed(2)); }
   /* fetch that notes what each answer cost. Used for every call to Claude. */
   function meteredFetch(url, init) {
@@ -1134,7 +1135,8 @@
   }
   function spendAdd(model, usage) {
     if (!state.claude) state.claude = store.blankTally();
-    credit.spent += FF.lookup.addUsage(state.claude, model, usage); saveCredit(); saveDraft(); refreshCost();
+    /* Studio 3.5.5: fresh from storage first, so a Studio reading in another tab is never overwritten */
+    credit = loadCredit(); credit.spent += FF.lookup.addUsage(state.claude, model, usage); saveCredit(); saveDraft(); refreshCost();
     var left = creditLeft();
     if (left != null && left < 1 && lowWarned < 2) { lowWarned = 2; toast('Claude credit is nearly finished: about ' + usd(left) + ' left. Top it up in the Anthropic Console.'); }
     else if (left != null && left < 5 && lowWarned < 1) { lowWarned = 1; toast('Claude credit is getting low: about ' + usd(left) + ' left.'); }

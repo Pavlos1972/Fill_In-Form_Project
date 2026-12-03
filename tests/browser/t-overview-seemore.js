@@ -51,7 +51,7 @@ srv.listen(0, async () => {
   /* ---- 2. a quote: heading only when folded; open: no remove column, no add buttons, ABI with %, ACI words, child waiting N/A, R in every box ---- */
   await go('fna');
   const f = await pg.evaluate(() => { const c = __card('100000001'); return { folded: c.classList.contains('folded'), title: c.querySelector('h3').textContent, table: !!c.querySelector('table'), see: c.querySelector('.see').textContent }; });
-  ok(f.folded && !f.table && /^BrightRock FNA 100000001 · 19\/11\/2026 · R2,900\.00 p\.m\.$/.test(f.title) && f.see === 'See more', '2. a folded quote shows only its heading (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.): ' + JSON.stringify(f));
+  ok(f.folded && !f.table && /^BrightRock FNA CP 100000001 · 19\/11\/2026 · R2,900\.00 p\.m\.$/.test(f.title) && f.see === 'See more', '2. a folded quote shows only its heading (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.): ' + JSON.stringify(f));
   await pg.evaluate(() => __card('100000001').querySelector('.see').click()); await pg.waitForTimeout(150);
   const q = await pg.evaluate(() => {
     const c = __card('100000001'), t = c.querySelector('table.lines'), heads = [...t.querySelectorAll('thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
@@ -69,7 +69,7 @@ srv.listen(0, async () => {
   ok(await pg.evaluate(() => { const l = [...__card('100000001').querySelectorAll('table.lines tr.ln small.sm')].map(x => x.textContent); return l.includes('Income portion p.m.') && l.includes('Monthly instalment'); }), '2. the monthly figure under a lump sum says "Income portion p.m." (per month)');
   await pg.screenshot({ path: out + '/seemore-fna.png' });
   await go('reduced'); await pg.evaluate(() => __card('100000002').querySelector('.see').click()); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => __card('100000002').querySelector('table.lines tbody td .aci').textContent === '10% fixed' && /^BrightRock Reduced 100000002/.test(__card('100000002').querySelector('h3').textContent)), '2. a quote that gives only a figure shows 10% fixed, under the heading BrightRock Reduced 100000002 …');
+  ok(await pg.evaluate(() => __card('100000002').querySelector('table.lines tbody td .aci').textContent === '10% fixed' && /^BrightRock Reduced CP 100000002/.test(__card('100000002').querySelector('h3').textContent)), '2. a quote that gives only a figure shows 10% fixed, under the heading BrightRock Reduced 100000002 …');
   await go('shortfallQuote'); await pg.evaluate(() => { const c = __card('777'); if (c.classList.contains('folded')) c.querySelector('.see').click(); }); await pg.waitForTimeout(150);
   ok(await pg.evaluate(() => __card('777').querySelectorAll('.adders .addrow').length === 0 && !__card('777').querySelector('.xbtn') && /Nothing was read into this quote yet/.test(__card('777').textContent)), '2. a quote with nothing in it yet has no add-line buttons either (round 2.0): it says to load its document');
   await go('comparative'); await pg.evaluate(() => { const c = __card('555'); if (c.classList.contains('folded')) c.querySelector('.see').click(); }); await pg.waitForTimeout(150);

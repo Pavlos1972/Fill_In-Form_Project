@@ -208,7 +208,7 @@ srv.listen(0, async () => {
   const pcol = await p.$$eval('#pres .ptbl small.rednote', es => es.map(e => getComputedStyle(e).color + '/' + getComputedStyle(e).fontWeight));
   ok(pcol.length >= 3 && pcol.every(c => /^rgb\(19\d, 57, 43\)\/(700|bold)$/.test(c)), '7. the notes in the Presentation table are really red (computed colour, not only the class): ' + pcol.join(' | '));
   const prow = await p.evaluate(() => [...document.querySelectorAll('#pres tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()).filter(x => /Budget Insurance/.test(x))[0] || '');
-  ok(/^\S+ Budget Insurance 100200300 Budget Insurance 100200300 will be replaced/.test(prow), '7. the row itself is still the right policy (named, with its number): "' + prow.slice(0, 120) + '"');
+  ok(/^\S+ Budget Insurance 100200300 (Start date not on file )?Budget Insurance 100200300 will be replaced/.test(prow), '7. the row itself is still the right policy (named, with its number): "' + prow.slice(0, 120) + '"');
   await p.screenshot({ path: out + '/r13-pres-policies.png' }); await p.evaluate(() => OV.present.close()); await p.waitForTimeout(200);
 
   /* ---- 8. older files: the three old statuses are converted when a file opens; a saved file keeps the new keys ---- */

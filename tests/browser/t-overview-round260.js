@@ -28,15 +28,15 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* the last FNA's page */
   await p.click('#nav button[data-block="now:needs"]'); await p.waitForTimeout(250);
   const nd = await p.evaluate(() => [...document.querySelectorAll('#main h3.secth')].map(h => h.textContent));
-  ok(nd[0] === 'No 2026 FNA on file - the latest FNA is from 2025 (10/12/2025)', '2. Needs & shortfall says Paul\'s sentence for the last FNA: ' + JSON.stringify(nd));
+  ok(nd[0] === 'BrightRock FNA CP 120000201 · 10/12/2025 - no 2026 FNA on file, the latest FNA is from 2025', '2. Needs & shortfall says Paul\'s sentence for the last FNA: ' + JSON.stringify(nd));
   /* the servicing quotes, grouped by policy */
   await p.click('#nav button[data-block="review:servicing"]'); await p.waitForTimeout(250);
   const sv = await p.evaluate(() => ({ h2: document.querySelector('#main h2').textContent, secs: [...document.querySelectorAll('#main h3.secth')].map(h => h.textContent), cards: [...document.querySelectorAll('#main article.qcard h3')].map(h => h.textContent).join(' | ') }));
-  ok(sv.h2 === 'Servicing quotes' && JSON.stringify(sv.secs) === '["BrightRock 700000001"]' && /Straight increase 120000202/.test(sv.cards), '2. Servicing quotes holds the straight increase under its policy: ' + JSON.stringify(sv));
+  ok(sv.h2 === 'Servicing quotes' && JSON.stringify(sv.secs) === '["BrightRock 700000001"]' && /Straight increase CP 120000202 · 21\/11\/2026 · on BrightRock policy 700000001/.test(sv.cards), '2. Servicing quotes holds the straight increase under its policy: ' + JSON.stringify(sv));
   /* New policy quotes */
   await p.click('#nav button[data-block="review:new"]'); await p.waitForTimeout(250);
   const nb = await p.evaluate(() => document.querySelector('#main').innerText);
-  ok(/Reduced 120000203/.test(nb) && !/120000201/.test(nb), '2. New policy quotes: the reduced quote, the FNA of an earlier review not among them');
+  ok(/Reduced CP 120000203/.test(nb) && !/120000201/.test(nb), '2. New policy quotes: the reduced quote, the FNA of an earlier review not among them');
   /* no folds: one entry for each page, one dot each */
   const fold = await p.evaluate(() => ({ n: document.querySelectorAll('#nav details.navsub').length, dots: document.querySelectorAll('#nav [data-edot]').length }));
   ok(fold.n === 0 && fold.dots === 9, '3. no quote-kind sub-lists; one dot for each of the nine pages: ' + JSON.stringify(fold));
@@ -47,7 +47,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(() => { const q = OV.store.addQuote(OV.app.state, 'fna'); q.number = '120000204'; q.date = '23/11/2026'; q.premium = 1000; OV.app.redraw(); });
   await p.waitForTimeout(200);
   const nt = await p.evaluate(() => document.querySelector('#main').innerText);
-  ok(/FNA 120000204/.test(nt) && nt.indexOf('120000204') < nt.indexOf('120000203') && !/120000201/.test(nt) && !/no 2026 FNA/.test(await p.evaluate(() => document.querySelector('#nav').innerText)), '4. with a 2026 FNA it comes first on New policy quotes, the 2025 one leaves, and the menu no longer says no 2026 FNA');
+  ok(/FNA CP 120000204/.test(nt) && nt.indexOf('120000204') < nt.indexOf('120000203') && !/120000201/.test(nt) && !/no 2026 FNA/.test(await p.evaluate(() => document.querySelector('#nav').innerText)), '4. with a 2026 FNA it comes first on New policy quotes, the 2025 one leaves, and the menu no longer says no 2026 FNA');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' FAILED' : 'all pass'); process.exit(bad ? 1 : 0);

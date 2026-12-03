@@ -69,6 +69,13 @@ test('item 1: a policy shows its insurer, policy number and date of commencement
   const one = Object.assign(marsh(), {}); calc.discretionary(one)[0].policyNo = ''; assert.ok(pageText(one, 'investments').includes('Not on file'), 'a missing contract number is said in words, not a dash');
 });
 
+test('item 4 (Paul 11:12): a Studio reading\'s cost is taken off the Fact Find\'s own "credit left"; nothing new shows in the Studio (no key box, no expiry date field)', () => {
+  const ui = app('js/ov-ui.js'), ff = app('js/ui.js'), html = app('overview.html');
+  assert.ok(/CREDIT_KEY = 'wr-fact-find-credit'/.test(ui) && /FF\.lookup\.addUsage\(\{\}, model/.test(ui) && /D\.readWithClaude = function/.test(ui), 'every Studio reading adds its estimate to the Fact Find\'s spent figure');
+  assert.ok(/var CREDIT_KEY = 'wr-fact-find-credit'/.test(ff) && /function creditLeft\(\) \{ credit = loadCredit\(\);/.test(ff), 'the Fact Find reads the figure afresh, so a Studio reading in another tab counts and is never overwritten');
+  assert.ok(!/id="svcTable"|id="keyState"|id="costState"/.test(html) && !/setExp|type="date" id="setExp/.test(ui), 'no key or cost box, no expiry date field in the Studio');
+});
+
 test('the page is 3.5.5, the layout stays 0.1; the changed files carry new tags; the quote table is untouched (its code did not change)', () => {
   assert.strictEqual(OV.schema.pageVersion, '3.5.5'); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');

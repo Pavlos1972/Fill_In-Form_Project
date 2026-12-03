@@ -1383,6 +1383,19 @@
 
   /* ---------- Settings: the Anthropic key (the same one the Fact Find keeps) and the reading switch ---------- */
   function keyTail(k) { return k && k.length > 8 ? '…' + k.slice(-4) : ''; }
+  /* Studio 3.5.5 (item 4, Paul 11:12): what reading a document costs is taken off the SAME "credit left" figure the Fact Find shows (its localStorage 'wr-fact-find-credit': balance and spent), so the Fact Find's
+     "about US$ x left" stays true. Nothing new shows in the Studio: the key and its expiry date are entered in the Fact Find only. Every reading's usage goes through FF.lookup.addUsage (the Fact Find's own prices). */
+  var CREDIT_KEY = 'wr-fact-find-credit';
+  function spendCredit(model, usage) {
+    if (!usage || !window.FF || !FF.lookup || !FF.lookup.addUsage) return 0;
+    var c = FF.lookup.addUsage({}, model || FF.lookup.DEFAULT_MODEL, usage);
+    try { var cr = JSON.parse(localStorage.getItem(CREDIT_KEY) || '{}'); if (cr.balance != null && isFinite(+cr.balance)) { cr.spent = (+cr.spent > 0 ? +cr.spent : 0) + c; localStorage.setItem(CREDIT_KEY, JSON.stringify({ balance: +cr.balance, spent: cr.spent })); } } catch (e) { }
+    return c;
+  }
+  (function () {
+    var rwc = D.readWithClaude; if (typeof rwc !== 'function') return;
+    D.readWithClaude = function (o) { return rwc.apply(this, arguments).then(function (r) { try { if (r && r.usage) spendCredit(o && o.model, r.usage); } catch (e) { } return r; }); };
+  })();
   function openSettings() {
     var cur = aiKey(), dlg = document.createElement('dialog'), done = false; dlg.className = 'fdlg'; dlg.id = 'settingsDlg';
     dlg.innerHTML = '<h3>Settings</h3><p class="help">Reading a document needs your <b>Anthropic key</b>. It is the same key the Fact Find uses (kept in this browser only: each person enters their own once, on their own computer). Nothing is sent to Anthropic while reading is off.</p>' +
