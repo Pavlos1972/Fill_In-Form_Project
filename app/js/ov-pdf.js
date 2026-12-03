@@ -103,7 +103,7 @@
     var T = calc.stdTable(c, curState), n = T.rows.length;
     return T.rows.map(function (r, k) {
       var need = r.need + (r.sub ? '\n' + r.sub : '') + (r.bankNA ? '\nBank not known' : '') + (r.chip ? '\n' + r.chip : '');
-      var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 22 : 17) : 9, r.chip ? 17 : 9);
+      var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 27 : 17) : 9, r.chip ? 17 : 9);          // Studio 3.5.6: room for the Instalment Protector labels wrapped in their cell
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
         return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment }, styles: { minCellHeight: tall } };
@@ -135,7 +135,12 @@
       mark(d, o.center ? c.x + c.width / 2 - 2 : c.x + 2.6, c.y + c.height / 2 - 1.7, o.tick);
       return;
     }
-    function one(txt, size, color, bold) { setText(d, color, size, bold); d.text(t(txt), x, y, { align: 'right' }); y += size > 8 ? 4.5 : 3.4; }
+    var room = Math.max(4, c.width - 3.4);          // Studio 3.5.6 (item 6): every small label wraps INSIDE its own cell (it never spills into the column to its left)
+    function one(txt, size, color, bold) {
+      setText(d, color, size, bold);
+      var parts = size > 8 ? [t(txt)] : (d.splitTextToSize ? [].concat(d.splitTextToSize(t(txt), room)) : [t(txt)]);
+      parts.forEach(function (p) { d.text(p, x, y, { align: 'right' }); y += size > 8 ? 4.5 : 3.4; });
+    }
     if (o.pol !== undefined) { one(o.pol, FS.body, INK, false); (o.desc || []).forEach(function (l) { one(l, FS.small, MUTED, false); }); return; }                  // a policy's amount with the description of the benefit under it
     if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, MUTED, false); one('To be ceded to the bank', FS.small, RED, true); } return; }
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }

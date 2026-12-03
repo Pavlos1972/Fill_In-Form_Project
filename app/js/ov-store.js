@@ -57,6 +57,7 @@
     if (parts.length >= 3) { var ln = pathGet(state, parts.slice(0, -2).join('.')); if (ln && ln.via && typeof ln.via === 'object') delete ln.via[parts.slice(-2).join('.')]; if (ln && ln.oldsrc && typeof ln.oldsrc === 'object') delete ln.oldsrc[parts.slice(-2).join('.')]; }          /* Studio 3.5: and no longer from an overview or a Fact Find */          // a figure somebody types is no longer "from the FNA quote" or "from the email"
     var pm = /^(.*\.quotes\.\d+)\.premium$/.exec(path); if (pm && calc.isNum(val)) { var pq = pathGet(state, pm[1]); if (pq && pq.counterOf && pq.offer && typeof pq.offer === 'object' && calc.isNum(pq.offer.revPremium)) { pq.offer.revPremium = val; pq.offer.quotePremium = val; } }          // a premium the adviser types on a counter offer is his check of the figure: the letter's figure follows it, so the next settling does not put the old one back
     var am = /^(blocks\.policies\.items\.\d+)\.aciText$/.exec(path); if (am) { var ap = pathGet(state, am[1]), fx = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*(?:fixed)?\s*$/i.exec(String(val || '')), ag = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*\+\s*age/i.exec(String(val || '')); if (ap && (fx || ag)) ap.aci = calc.r2(parseFloat((fx || ag)[1].replace(',', '.'))); }          /* Studio 3.2 (item 3): the policy's ONE ACI box: "10% fixed" or "7.5% + age rated"; the percentage key follows it */
+    var tb = /^(.*\.lines\.\d+)\.bank$/.exec(path); if (tb) { var tln = pathGet(state, tb[1]); if (tln && typeof tln === 'object') { tln.via = tln.via && typeof tln.via === 'object' ? tln.via : {}; tln.via.bank = 'typed'; if (tln.oldsrc) delete tln.oldsrc.bank; } }          // Studio 3.5.6: a bank the adviser types is his: never cleaned away as another debt's bank
     var tr = /^(.*\.terms\.(?:loadings|exclusions)\.\d+)\.[A-Za-z]+$/.exec(path); if (tr) { var trow = pathGet(state, tr[1]); if (trow && typeof trow === 'object') trow.by = 'person'; }          // a figure typed in a term row is the adviser's, whatever its colour: a second reading of the letter does not overwrite it
     if (owner && !CHOICE.test(path)) { owner.st = 'confirmed'; owner.by = 'person'; delete owner.match; }                          // a person's typing is a person's check: the page's automatic match is over
     return val;
@@ -598,7 +599,7 @@
     calc.settleLine(n);                                                                                            // an older file: the dread line has no life cover, a need with a lump sum of 0 has an income portion of 0
     return n;
   }
-  function normRow(r) { r = r && typeof r === 'object' ? r : {}; r.id = r.id || uid('r'); r.st = ST[r.st] ? r.st : 'verify'; r.removed = !!r.removed; if (Array.isArray(r.lines)) r.lines = r.lines.map(normLine); return r; }
+  function normRow(r) { r = r && typeof r === 'object' ? r : {}; r.id = r.id || uid('r'); r.st = ST[r.st] ? r.st : 'verify'; r.removed = !!r.removed; if (Array.isArray(r.lines)) { r.lines = r.lines.map(normLine); calc.retypeLines(r); r.lines.forEach(calc.settleLine); } return r; }          // Studio 3.5.6: an older file's dread line read as a benefit line or with its amount under lump sum disability is repaired when it opens
   function fromJSON(text) {
     var j = JSON.parse(text);
     if (!j || j.app !== APP_ID) throw new Error('This file is not a Wealth Revolution Client Overview.');
