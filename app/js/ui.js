@@ -1013,7 +1013,7 @@
     if (dirty) { toast('Save this Fact Find first, so that last review’s file is kept as it is.', 7000); return; }
     if (!store.clientName(state)) { toast('Open the client’s Fact Find first.', 6000); return; }
     if (!window.confirm('Start the next review from this Fact Find?\n\nThis Fact Find stays as it is. The new one carries the client’s details, children, debts, policies, investments and health (each amber, to confirm); the quote requests, priorities, action points, notes and meetings start empty.')) return;
-    var t = util.todayDMY(), yr = +t.slice(-4), old = JSON.parse(store.toJSON(state)), oldH = fileHandle, nj = R.nextFactFind(old, schema, t);
+    var t = util.todayDMY(), old = JSON.parse(store.toJSON(state)), oldH = fileHandle, nj = R.nextFactFind(old, schema, t), yr = nj.review.year;
     logBoundary(); state = store.fromJSON(JSON.stringify(nj)); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = true; onDisk = false; lastSaved = null; cur = 'info'; saveDraft(); redraw();
     var say = 'The next review is started from ' + (nj.review.from || 'last review') + ': every answer carried from it is amber (carried from last review - confirm).';
     if (!FU || !FU.reviewDir) { toast(say + ' Save it to make its own file.', 10000); return; }

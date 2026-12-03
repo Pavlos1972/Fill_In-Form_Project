@@ -16,7 +16,7 @@
   /* ---------- a blank overview ---------- */
   function blank() {
     var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null,
-      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, previous: null },
+      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, previous: null, reviewYear: null },
       factFind: null, documents: [], settings: { standards: clone(schema.STANDARDS), tolerance: 1.00 },
       blocks: { policies: { items: [] }, fna: { quotes: [] }, group: { items: [] }, shortfallQuote: { quotes: [] }, reduced: { quotes: [] }, comparative: { quotes: [] }, investments: { items: [] }, proposed: { items: [] }, goals: { items: [] }, other: { items: [] },
         svFna: { quotes: [] }, svShortfall: { quotes: [] }, svReduced: { quotes: [] }, svIncrease: { quotes: [] }, svReduction: { quotes: [] }, svChange: { quotes: [] } },
@@ -221,10 +221,11 @@
   /* The next year's overview, started from this one. The client, the policies (an issued quote of ours becomes a policy), the group benefits, the investments, the goal reports asked for and the other cover are carried over,
      every one "to check" and marked as coming from last year's overview, so the checks say what still waits for the latest schedule or statement; the quotes (the new FNA replaces last year's), the proposals, the documents
      log, the Astute date and the meeting date start empty. The old overview is not changed (it is a file of its own, kept: a new date is a new file name). */
-  function startReview(old, today) {
+  function startReview(old, today, year) {
     var s = blank(), prev = { date: old.header.overviewDate || '', file: schema.fileName(old) }, src = { kind: 'previous', file: prev.file, date: prev.date };
     Object.keys(s.header).forEach(function (k) { if (old.header[k] !== undefined) s.header[k] = clone(old.header[k]); });
     s.header.overviewDate = today || schema.todayDMY(); s.header.meetingDate = null; s.header.astuteDate = null; s.header.previous = prev;
+    var oy = +schema.yearOf(old), ty = (schema.parseDMY(s.header.overviewDate) || {}).y || 0; s.header.reviewYear = +year || Math.max(oy + 1, ty);          // Studio 3.6: the year of the NEXT review (the year after last review's, or this year when later): its folder 1. Overview\<year> and its year words follow it
     s.factFind = clone(old.factFind); if (s.factFind && s.factFind.facts && s.factFind.facts.asked) delete s.factFind.facts.asked.blocks;
     if (s.factFind && s.factFind.facts && s.factFind.facts.header) s.factFind.facts.header.date = null;          // Studio 3.6: last year's Fact Find date is not this review's (it would pull the review back a year); next year's Fact Find gives it          // round 2.2: last year's requests are not this year's: the lines are asked for again only when this year's Fact Find is read
     if (old.settings) s.settings = clone(old.settings);

@@ -325,6 +325,7 @@
   /* The year THIS review started: the earliest of the meeting, the Fact Find's Date completed and the overview date (a review whose Fact Find was in November and whose overview is dated in January started in November: its quotes of that
      autumn are this review's, not an earlier one's; the lesson of 30 November). A quote is from an earlier review only when it is older than that year. */
   function startYear(state) {
+    if (state && state.header && +state.header.reviewYear) return +state.header.reviewYear;          // Studio 3.6: a next review started early
     var h = state && state.header, f = state && state.factFind && state.factFind.facts && state.factFind.facts.header, ys = [h && h.meetingDate, f && f.date, h && h.overviewDate].map(function (x) { var d = schema.parseDMY(x); return d ? d.y : 0; }).filter(Boolean);
     return ys.length ? Math.min.apply(null, ys) : +schema.reviewYear(state);
   }

@@ -231,7 +231,7 @@
   /* Start next review (Fact Find 6.2 / Studio 3.6): next year's Fact Find is made too, in "2. Fact Find\<year>", from the linked one (stable facts carried, each amber; meeting-only answers empty). Last year's Fact Find is not touched. */
   function nextFactFindFromStudio() {
     var R = window.FF && FF.review, FU = window.FF && FF.foldersUI; if (!R || !FU || !FU.reviewDir || !ffText) return Promise.resolve(null);
-    var t = schema.todayDMY(), yr = +t.slice(-4), nj = R.nextFactFind(JSON.parse(ffText), null, t), text = JSON.stringify(nj, null, 2), name = R.ffName(nj, t) + '.json', oldH = ffHandle;
+    var t = schema.todayDMY(), nj = R.nextFactFind(JSON.parse(ffText), null, t), yr = nj.review.year, text = JSON.stringify(nj, null, 2), name = R.ffName(nj, t) + '.json', oldH = ffHandle;
     return FU.reviewDir(oldH, { kind: 'factfind', sname: state.header.sname, fname: state.header.fname }, yr).then(function (dir) {
       if (!dir) { toast('Next year\u2019s Fact Find was not made: the client\u2019s 2. Fact Find folder could not be reached. Start it from the Fact Find (Start next review).', 9000); return null; }
       return dir.handle.getFileHandle(name, { create: true }).then(function (h) { return util.writeVerified(h, new Blob([text], { type: 'application/json' }), {}).then(function () { return h; }); }).then(function (h) {
@@ -2453,7 +2453,7 @@
       openText(r.text, r.name, r.handle);
       return linkFactFind(false).then(function () {
         if (ffYear && +schema.yearOf(state) < ffYear && !state.newer) {
-          var nr = store.startReview(state, schema.todayDMY()); closeAll(); state = nr.state; fileHandle = null; fileBase = ''; rememberHandle(null); dirty = true; onDisk = false; cur = CLIENT; saveDraft(); redraw();
+          var nr = store.startReview(state, schema.todayDMY(), ffYear); closeAll(); state = nr.state; fileHandle = null; fileBase = ''; rememberHandle(null); dirty = true; onDisk = false; cur = CLIENT; saveDraft(); redraw();
           toast('The Fact Find is next year\u2019s review, so the next overview is started from ' + r.name + ' (last year\u2019s quotes kept as History). Save it to make its own file.', 10000);
           return linkFactFind(false);
         }

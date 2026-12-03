@@ -50,8 +50,13 @@
   var MEETING_IDS = ["n_info", "n_occ", "n_income", "n_debts", "n_kids", "n_cover", "n_retire", "n_inv", "n_ma", "n_gap", "n_will", "n_sti", "focus", "pr_life", "pr_life_cm", "bf_fna_req", "bf_fna_type", "fna_req", "fna_type", "fna_ins", "bf_sf_req", "bf_sf_type", "sf_req", "sf_type", "sf_ins", "bf_lfl_req", "bf_lfl_type", "lfl_req", "lfl_type", "lfl_ins", "lc_sa", "lc_term", "lc_termv", "lc_aci", "lc_aciv", "lc_abiv", "lc_cmt", "pd_sa", "pd_term", "pd_termv", "pd_aci", "pd_aciv", "pd_abiv", "pd_cmt", "ips_age", "ips_amt", "ips_wait", "ips_aci", "ips_aciv", "ips_abiv", "ips_cmt", "dds_cover", "dds_term", "dds_termv", "dds_aci", "dds_aciv", "dds_abiv", "dds_cmt", "pref_spend", "pr_biz", "pr_biz_cm", "bs_req", "bs_ins", "bs_value", "bs_basis", "bs_own", "cl_req", "cl_lender", "cl_bal", "cl_life", "km_req", "km_name", "km_role", "km_amt", "km_basis", "pr_ra", "pr_ra_cm", "pr_rgar", "pr_rgar_cm", "rgar_req", "ret_age", "ret_net", "pr_inv", "pr_inv_cm", "pr_egar", "pr_egar_cm", "egar_req", "pr_med", "pr_med_cm", "ref_med", "pr_will", "pr_will_cm", "ref_will", "pr_st", "pr_st_cm", "ref_sti", "n_prio", "br_aci", "br_dd_cover", "lc_hh", "lc_cc", "lc_dr", "lc_need", "lc_f_aci", "lc_f_aciv", "lc_wol", "lc_ccabi", "pd_hh", "pd_cc", "pd_dr", "pd_need", "pd_f_aci", "pd_f_aciv", "pd_hhabi", "pd_ccabi", "ip_age", "ip_amt", "ip_hh", "ip_wait", "ip_aci", "ip_aciv", "ip_abiv", "ip_cmt", "dd_cover", "dd_term", "dd_termv", "dd_aci", "dd_aciv", "dd_abiv", "dd_cmt", "n_calc", "loa", "next_appt", "next_day", "next_time", "pa_actions", "cc_notes"];
   var MEETING_FIELDS = { date: 1, meet: 1, on_call: 1, consent: 1, next_appt: 1, next_time: 1 };
   var CARRY_NOTE = 'carried from last review - confirm';
+  /* The year of the next review: the year after the last review (its own review year, else its first meeting), or this year when that is later (a client not seen for years). */
+  function nextYear(j, when) {
+    var t = today(when), last = j && j.review && +j.review.year || (firstMeeting(j) || {}).y || 0;
+    return Math.max(last ? last + 1 : t.y, t.y);
+  }
   function nextFactFind(j, schema, when) {
-    var t = today(when), out = { app: j.app, schema: schema && schema.version ? schema.version : j.schema, created: new Date().toISOString(), modified: null, f: {}, l: {}, review: { year: t.y, from: '', started: slash(t), note: CARRY_NOTE } };
+    var t = today(when), out = { app: j.app, schema: schema && schema.version ? schema.version : j.schema, created: new Date().toISOString(), modified: null, f: {}, l: {}, review: { year: nextYear(j, when), from: '', started: slash(t), note: CARRY_NOTE } };
     var meetingIds = {}; MEETING_IDS.forEach(function (id) { meetingIds[id] = 1; });
     if (schema && schema.sections) schema.sections.forEach(function (sec) { (sec.blocks || []).forEach(function (b) { (b.fields || []).forEach(function (f) { if (MEETING_PAGES[sec.id] || /^n_/.test(f.id)) meetingIds[f.id] = 1; }); }); });
     Object.keys(j.f || {}).forEach(function (id) {
@@ -68,7 +73,7 @@
     return out;
   }
 
-  var api = { MEETING_IDS: MEETING_IDS, HISTORY_MAX: HISTORY_MAX, CARRY_NOTE: CARRY_NOTE, historyAdd: historyAdd, cleanHistory: cleanHistory, firstMeeting: firstMeeting, ffName: ffName, ovName: ovName, nextFactFind: nextFactFind, parse: parse, dots: dots, slash: slash };
+  var api = { MEETING_IDS: MEETING_IDS, HISTORY_MAX: HISTORY_MAX, CARRY_NOTE: CARRY_NOTE, historyAdd: historyAdd, nextYear: nextYear, cleanHistory: cleanHistory, firstMeeting: firstMeeting, ffName: ffName, ovName: ovName, nextFactFind: nextFactFind, parse: parse, dots: dots, slash: slash };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FF = root.FF || {}; root.FF.review = api;
 })(typeof window !== 'undefined' ? window : globalThis);
