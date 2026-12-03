@@ -359,7 +359,8 @@
         if (ok) return;
         var fromPage = l.via && l.via.bank === 'from the Fact Find';
         var other = pairs.some(function (p) { return p.line !== l && norm(p.ff.prov) === norm(l.bank); }) && !ffDebts.some(function (d) { return norm(d.prov) === norm(l.bank) && named(l, d); });
-        if (fromPage || other) { delete l.bank; if (l.via) { delete l.via.bank; if (!Object.keys(l.via).length) delete l.via; } n++; }
+        if (fromPage || other || calc.foreignBank(state, l)) { delete l.bank; if (l.via) { delete l.via.bank; if (!Object.keys(l.via).length) delete l.via; } n++;
+          var o2 = mine(l); if (o2 && o2.ff.prov && named(l, o2.ff)) { l.bank = o2.ff.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; } }          // Studio 3.5.6: then its own Fact Find debt's bank, if the Fact Find has one
       });
     });
     return n;

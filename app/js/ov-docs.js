@@ -873,6 +873,7 @@
         if (l.type === 'household' && !ow.o.kind && s(b.householdWaiting) && l.ip && typeof l.ip === 'object' && calc.isNum(l.ip.monthly) && l.ip.monthly > 0 && (l.waiting == null || l.waiting === 'N/A' || String(l.waiting).trim() === '' || l.waiting === 'Not found') && !(l.oldsrc && l.oldsrc.waiting)) { l.waiting = s(b.householdWaiting); l.oldsrc = l.oldsrc || {}; l.oldsrc.waiting = { file: String(file), date: d }; if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); return; }          // Studio 3.5: the household waiting period the schedule left out
         var keys = OLD_KEYS[l.type]; if (!keys) return;
         var v = null;
+        if (l.type === 'debt' && l.debt && calc.foreignBank(state, l)) { delete l.bank; if (l.via) delete l.via.bank; }          /* Studio 3.5.6 (item 7): another debt's bank carried by an older version gives way to the overview's bank for THIS debt */
         if (l.type === 'debt' && !s(l.bank) && l.debt) {          /* Studio 3.5.4 (item 5): a debt with no bank takes the bank the newest overview prints for the SAME debt (never another debt's) */
           var bd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && s(x.bank) && s(x.name) && calc.sameDebtName(s(x.name), l.debt); });
           if (bd.length === 1) { l.bank = s(bd[0].bank); l.oldsrc = l.oldsrc || {}; l.oldsrc.bank = { file: String(file), date: d }; if (filled.indexOf(l) < 0) filled.push(l); }

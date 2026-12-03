@@ -89,3 +89,32 @@ test('item 1: every BrightRock reading is told the grid and that the additional 
   assert.ok(/a cell of the "dread" row \(additional expense needs\) is SEVERE ILLNESS/.test(docs.promptFor('counterletter')), 'the counter offer letter too');
   assert.ok(/3\.5\.6/.test(app('js/ov-schema.js')), 'page 3.5.6');
 });
+
+/* item 7 (Paul 12:50): a debt of the servicing change still showed the bank of an OLD debt on a file saved before 3.5.4: the bank had no mark (an older version carried it, or the reading copied it from the Fact Find
+   it was given), so the 3.5.4 clean-up never took it away. It is now removed on opening and on Load, and the newest overview's bank for THAT debt takes its place. */
+const allQ = s => [].concat(...Object.keys(s.blocks).map(b => (s.blocks[b].quotes || []).map(q => ({ b, q }))));
+const svq = s => (allQ(s).filter(x => x.q.number === '120000002')[0] || {}).q;
+const built = () => { const s = DM.build(OV); check.settleAll(s); return s; };
+const debtOf = q => calc.activeLines(q).filter(l => l.type === 'debt')[0];
+test('item 7: another debt\'s bank with no mark (a file saved before 3.5.4) is removed when the file opens', () => {
+  const s = built(), riv = debtOf(svq(s));
+  riv.bank = 'Nedbank'; delete riv.via; if (riv.oldsrc) delete riv.oldsrc.bank;          // as an older version saved it: the old bond's Nedbank on the new bond, no mark
+  const o = store.fromJSON(store.toJSON(s)); check.settleAll(o);
+  const r2 = debtOf(svq(o));
+  assert.strictEqual(r2.debt, 'House - Riverside');
+  assert.ok(!r2.bank, 'the old bond\'s Nedbank is gone (was: ' + r2.bank + ')');
+  assert.strictEqual(calc.stdTable(svq(o), o).rows.filter(r => r.type === 'debt')[0].bankNA, true, 'Bank not known until the overview gives it');
+});
+test('item 7: on Load the newest overview\'s bank for THAT debt replaces another debt\'s bank, even before the checks run', () => {
+  const s = built(), riv = debtOf(svq(s));
+  riv.bank = 'Nedbank'; delete riv.via;
+  docs.applyOldFigures(s, { date: '01/12/2025', blocks: [{ kind: 'quote', number: '120000002', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 11500 }, { name: 'House - Riverside', bank: 'Investec', instalment: 32000 }] }] }, 'Client Overview.pdf', '01/12/2025');
+  assert.strictEqual(riv.bank, 'Investec'); assert.strictEqual(riv.oldsrc.bank.file, 'Client Overview.pdf');
+  check.settleAll(s); assert.strictEqual(riv.bank, 'Investec', 'the overview\'s bank stays');
+});
+test('item 7: a bank the adviser types is kept, and the Fact Find\'s own debt keeps its bank', () => {
+  const s = built(), q = svq(s), x = allQ(s).filter(y => y.q === q)[0], qi = s.blocks[x.b].quotes.indexOf(q), li = q.lines.indexOf(debtOf(q));
+  store.setPath(s, 'blocks.' + x.b + '.quotes.' + qi + '.lines.' + li + '.bank', 'Nedbank'); check.settleAll(s);
+  assert.strictEqual(debtOf(q).bank, 'Nedbank', 'typed by the adviser: his');
+  const oak = debtOf(s.blocks.policies.items[0]); check.settleAll(s); assert.strictEqual(oak.bank, 'Nedbank', 'House - Oakview is the Fact Find\'s Nedbank debt');
+});

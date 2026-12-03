@@ -15,6 +15,8 @@ OVn.docs.applyPolicy(st0, pol0, { insurer: 'BrightRock', product: 'Personal Cove
   { type: 'other', label: 'Additional Expense Needs (Dread) (Standalone)', lsd: { lump: 412300 }, abi: 3 }          // the shape that gave the real fault: a benefit line named as the need, its amount under That's permanent
 ] }, 'BR Personal Covers - 700000001 - Cover Summary - 01.05.26.pdf');
 OVn.check.settleAll(st0);
+/* item 6: a debt with an Instalment Protector on the servicing change and on the policy (invented R18,400 p.m.), so the small labels Instalment Protector / To be ceded to the bank are drawn in the PDF */
+[].concat(...Object.keys(st0.blocks).map(k => st0.blocks[k].quotes || []), st0.blocks.policies.items).forEach(x => (x.lines || []).forEach(l => { if (l.type === 'debt') l.ip = { monthly: 18400 }; }));
 const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(st0));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
@@ -42,6 +44,21 @@ srv.listen(0, async () => {
     const ptxt = cp.execFileSync('pdftotext', [fp, '-']).toString().replace(/\s+/g, ' ');
     ok(RIGHT.test(ptxt) && LSD.test(ptxt) && !WRONG.test(ptxt), 'PDF: severe illness R412,300, lump sum disability R10,100,000 (never R10,512,300)');
 
+    /* item 6 (Paul 12:50): every small label of a PDF table stays inside its own cell (Instalment Protector / To be ceded to the bank spilled LEFT into Lump sum disability) */
+    const L = await p.evaluate(() => {
+      const Real = window.jspdf.jsPDF, rec = [];
+      window.jspdf.jsPDF = function (o) {
+        const d = new Real(o), at = d.autoTable.bind(d), tx = d.text.bind(d); let cur = null;
+        d.autoTable = function (opts) { const dd = opts.didDrawCell; return at(Object.assign({}, opts, { didDrawCell: function (data) { cur = data.section === 'body' && data.cell && data.cell.raw && data.cell.raw.ov ? { x: data.cell.x, w: data.cell.width } : null; const r = dd ? dd.apply(this, arguments) : undefined; cur = null; return r; } })); };
+        d.text = function (t, x, y, opt) { if (cur && typeof t === 'string' && opt && opt.align === 'right') rec.push({ t, left: x - d.getTextWidth(t), right: x, cx: cur.x, cr: cur.x + cur.w }); return tx(t, x, y, opt); };
+        return d;
+      };
+      try { OV.app.makePdf(); } finally { window.jspdf.jsPDF = Real; }
+      return rec;
+    });
+    const out6 = L.filter(r => r.left < r.cx - 0.2 || r.right > r.cr + 0.2);
+    ok(L.some(r => /Instalment/.test(r.t)) && L.some(r => /ceded/.test(r.t)), 'PDF: the Instalment Protector labels are drawn (' + L.length + ' labels measured)');
+    ok(!out6.length, 'PDF: every small label stays inside its own cell: ' + out6.map(r => r.t + ' (' + r.left.toFixed(1) + ' < ' + r.cx.toFixed(1) + ')').slice(0, 6).join(' | '));
     await p.click('#btnPresent'); await p.waitForTimeout(400);
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(400);
     const pres = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
