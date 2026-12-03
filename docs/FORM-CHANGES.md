@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.5.4: 3 December 2026 (Client Overview Studio 3.5.3 to 3.5.4; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
+
+- **Overview contract revision dd (optional keys only):** `cmpWhy` on a policy and a quote (why its guide on file was not read: `open`, `scan`, `scankey`, `table`); `oldsrc.bank` on a debt line (the bank taken from the newest overview); the old-figure reading may give `policyNo` on a quote block and `bank` on a block's debt.
+- **Read from the Fact Find differently (no id changed):** an untouched Broker on record box of Medical aid, Gap cover, Will and Short-term (`ma_broker`, `gap_broker`, `will_broker`, `sti_broker` with status `preset`) is read as not known; the notes the Overview writes for block 11 no longer name the broker.
+- **Display:** the broker mark amber with *Broker on record differs* when the Fact Find and a document disagree; *POI needed* alone and *Statement shows: ...* on its own line; the reason a guide was not read; *Bank not known*; Presentation labels wrap in their cell.
+
 ## Client Overview Studio 3.5.3: 2 December 2026 (Client Overview Studio 3.5.2 to 3.5.3; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed)
 
 - **Overview (contract revision cc, optional keys only):** `settings.accepted` ({ <check key>: { by: "Paul", at: "dd/mm/yyyy" } }: the checks Paul accepted; a check's key is its id, where and words, so new figures bring it back); on a policy, group, investment and other item `ffBroker` (the Fact Find's broker on record, as said), `docBroker` (the broker the document names) and `brokerFolder` (`"pk"` / `"not"` from the policy folder's *(Linked to PK)* / *(Not linked to PK)*); the policy and statement readings may return `broker`. Removed from the screen: the quote's *Correct the quote's details* fold (no key removed). A schedule added that the Fact Find does not list starts with `wr: null` (was `true`).
