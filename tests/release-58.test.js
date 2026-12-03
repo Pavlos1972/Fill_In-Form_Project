@@ -32,11 +32,11 @@ function rig(extra) {
 }
 
 test('the version is 5.8 and the changed scripts have a new tag', () => {
-  assert.match(schema.version, /^(?:5\.[89]|6\.[01])$/);
+  assert.match(schema.version, /^(?:5\.[89]|6\.[012])$/);
   assert.match(schema.released, /^December 2026$/);
-  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[89]|6\.[01])'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.[89]|6\.[01])"/, f));
-  ['listen.js', 'ui.js', 'schema.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201[bchjk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|20261203[abc]))'), f));
+  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[89]|6\.[012])'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.[89]|6\.[012])"/, f));
+  ['listen.js', 'ui.js', 'schema.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201[bchjk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|20261203[abcd]))'), f));
 });
 
 /* ---------------- the segmenter ---------------- */

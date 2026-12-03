@@ -155,7 +155,7 @@ test('4. ui.js keeps the log, says when Save log has nothing, and reminds when a
   assert.match(ui, /function logBoundary\(\)/);
   assert.match(ui, /meeting\.reset\(\); meetingRender\(\); logBoundary\(\);/, 'New');
   assert.match(ui, /var opened = store\.fromJSON\(r\.result\); logBoundary\(\);/, 'Open');
-  assert.match(ui, /toast\(lastFolder \? 'Saved to '[^\n]*logRemind\(\);/, 'the Fact Find is saved');
+  assert.match(ui, /toast\((?:lastRenamed[^\n]*?)?lastFolder \? 'Saved to '[^\n]*logRemind\(\);/, 'the Fact Find is saved');
   assert.match(ui, /keeper\.purge\(\)\.then\(function \(\) \{ return logBarShow\(\); \}\)/, 'page start');
   assert.match(ui, /function logEmpty\(\)/); assert.match(ui, /Nothing to save: no conversation has been heard/);
   const html = app('index.html');

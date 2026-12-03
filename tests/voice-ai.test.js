@@ -102,7 +102,7 @@ test('Claude is told about every list of the form, with its section; private col
   const shares = body.lists.find(l => l.id === 'shares'), inv = body.lists.find(l => l.id === 'inv');
   assert.strictEqual(shares.section, 'occ'); assert.strictEqual(inv.section, 'inv');
   assert.deepStrictEqual(shares.columns.map(c => c.id + (c.private ? '(private)' : '')), ['name', 'id(private)', 'cell(private)', 'pct']);
-  assert.deepStrictEqual(inv.columns.map(c => c.id), ['type', 'prov', 'val', 'prem', 'broker']);              // a line that moves to Investments can fill a row there
+  assert.deepStrictEqual(inv.columns.map(c => c.id), ['type', 'prov', 'val', 'prem', 'broker', 'notes']);              // (6.2: the row's own Notes) a line that moves to Investments can fill a row there
   assert.ok(inv.columns[0].options.includes('Tax-free savings'));
   assert.ok(!/8001015800087|0825550148/.test(s));
   assert.deepStrictEqual(shares.rows, [{ n: 1, values: { name: 'Sipho Dlamini', pct: '40' } }]);

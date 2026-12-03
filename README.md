@@ -310,6 +310,7 @@ A third page of the same site, `app/capture-sheet.html` (version 1.2, November 2
 | `app/js/folders.js` | Saving into the client's folder (Risk Application 1.4 and Investment Application 1.3: the deal folder's Applications folder; Fact Find 5.2: the client's `2. Fact Find` folder): finding the client's folder and the deal folder or `2. Fact Find`, the Windows path-length check, the connected folders |
 | `app/js/folders-ui.js` | Its screens: Folders…, the which-folder list, the yes / no questions, and the flow of a first Save |
 | `app/js/logkeep.js` | The conversation log kept in this browser as it is heard (IndexedDB; an in-memory twin for the tests): sessions, lines, listing, reading back, removing, the 14-day purge (Fact Find 5.3) |
+| `app/js/review.js` | (Fact Find 6.2 / Studio 3.6) Shared by the Fact Find and the Studio: each file's own change history, the file names *Fact Find (Audio to Text) - <first meeting date> - (Name) - updated dd.mm.yy* and *WR Overview - (Surname, Name) - updated dd.mm.yy*, and next year's Fact Find for Start next review |
 | `app/js/handover.js` | Moving between the four pages (5.3, with the Client Overview from 5.4): the Fact Find's client left in this browser for the application that opens next, how to tell it is the same client, and the "Other forms" menu's closing |
 | `app/css/app.css` | The colours and layout (light and dark) |
 | `app/js/ov-schema.js` | The Client Overview: the sixteen blocks under four headings, the four pillars, the line types, the quote statuses, Paul's standard settings and the file name |

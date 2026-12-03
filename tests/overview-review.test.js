@@ -77,7 +77,7 @@ test('a review year: the client, policies, group, investments, goals and other c
   assert.deepStrictEqual(s.header.previous, { date: '05/01/2027', file: 'WR Overview - 05.01.27 - (Client, Test)' });
   assert.notStrictEqual(schema.fileName(s), schema.fileName(old), 'a new date is a new file: last year\'s file is kept'); assert.strictEqual(schema.yearOf(s), '2027');
   assert.ok(s.factFind && s.factFind.file === 'ff.json', 'the link to the Fact Find is kept'); assert.deepStrictEqual(s.settings, old.settings);
-  ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(b => assert.deepStrictEqual(s.blocks[b].quotes, [], b + ' starts empty: the new FNA replaces last year\'s'));
+  ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(b => { assert.strictEqual(calc.quotes(s, b).filter(q => calc.quoteRole(s, q).role !== 'history' && calc.quoteRole(s, q).role !== 'background').length, 0, b + ': last year\'s quotes are not this review\'s'); s.blocks[b].quotes.forEach(q => assert.ok(!q.policyNo || q.number !== 'P-555', 'a quote that became a policy is carried as the policy, not as a quote')); });          // Studio 3.6 (Paul 03/12): last year's quotes come along as History
   assert.deepStrictEqual(s.blocks.proposed.items, []); assert.deepStrictEqual(s.documents, []);
   const pol = s.blocks.policies.items; assert.strictEqual(pol.length, 2, 'the other insurer\'s policy and our issued quote as a policy');
   const issued = pol.filter(p => p.policyNo === 'P-555')[0]; assert.ok(issued && issued.wr === true, 'an issued quote of ours is now a plain policy');
@@ -108,7 +108,7 @@ test('the checks of a review year: what was carried over still waits for a docum
 
 test('the page: New review year asks first, refuses while there are unsaved changes, never changes last year\'s file', () => {
   const ui = app('js/ov-ui.js'), html = app('overview.html');
-  assert.ok(/id="btnReview"/.test(html) && /New review year/.test(html));
+  assert.ok(/id="btnReview"/.test(html) && /Start next review/.test(html));          // Studio 3.6: the button is called Start next review
   assert.ok(/if \(dirty\) \{ toast\('Save this overview first/.test(ui) && /window\.confirm\('Start the next review from this overview\?/.test(ui), 'it refuses when unsaved and asks before it starts');
   assert.ok(/fileHandle = null; ffHandle = null; fileBase = ''/.test(ui.slice(ui.indexOf('function newReview'))), 'the new review is not tied to last year\'s file');
 });
