@@ -11,6 +11,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 - **file name (Fact Find .json):** *Fact Find (Audio to Text) - <first meeting date> - (Name)*, with * - updated dd.mm.yy* when saved on a later day; saved back into the folder it came from and renamed (the old name removed). The PDF keeps its dated name.
 - **Overview (contract revision ee, optional keys):** `history`, `ffClashes`, `header.reviewYear`, a quote's `fromReview`; the .json name *WR Overview - (Surname, Name) - updated dd.mm.yy*.
 - **behaviour:** the Studio's Save writes what the documents prove into the linked Fact Find (no Update Fact Find button): figures only over a row nobody confirmed, never R0 / blank / N/A / Not on document; a new amber row for a policy, RA, fund or investment not listed; a clash is an amber check. Start next review on both pages. Linked opening both ways. An Astute R0 investment or fund value is never a value.
+- **behaviour (Studio 3.6, added before the merge):** a document's value of 0 (an Astute R0) is never the shown figure of an investment or fund when the Fact Find has one: the Fact Find's figure shows (`calc.winnerOf`); no difference is shown against a 0.
 
 ## Client Overview Studio 3.5.6: 3 December 2026 (Client Overview Studio 3.5.5 to 3.5.6; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed; NO Overview key: contract revision dd unchanged)
 

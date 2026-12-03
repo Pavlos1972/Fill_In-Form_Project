@@ -113,3 +113,17 @@ test('the pages: no Update Fact Find button; Save writes the Fact Find; Start ne
   assert.ok(/js\/review\.js\?v=/.test(ov) && /js\/review\.js\?v=/.test(ix));
   assert.strictEqual(OV.schema.pageVersion, '3.6');
 });
+test('An Astute R0 never becomes the shown figure: a saved investment and fund whose document says 0 on the same day as the Fact Find show the Fact Find\'s figure, on open and on Load', () => {
+  const s = marsh(), inv = s.blocks.investments.items.filter(i => i.provider === 'Coronation')[0];
+  inv.docv = { kind: 'astute', date: '25/11/2026', file: 'Astute.pdf', page: 3, v: { gross: 0 } }; inv.ffv = { date: '25/11/2026', file: 'FF.json', v: { gross: 41200.55 } };
+  inv.gross = 0; inv.valueSource = { kind: 'astute', date: '25/11/2026', file: 'Astute.pdf', page: 3 }; inv.st = 'verify'; inv.by = 'page';
+  const fund = calc.groupItems(s).filter(g => g.kind !== 'risk')[0];
+  if (fund) { fund.docv = { kind: 'astute', date: '25/11/2026', file: 'Astute.pdf', page: 4, v: { value: 0 } }; fund.ffv = { date: '25/11/2026', file: 'FF.json', v: { value: 98765.4 } }; fund.value = 0; fund.st = 'verify'; fund.by = 'page'; }
+  const opened = store.fromJSON(store.toJSON(s)); check.settleAll(opened);
+  const i2 = opened.blocks.investments.items.filter(i => i.provider === 'Coronation')[0];
+  assert.strictEqual(i2.gross, 41200.55, 'on open the Fact Find\'s figure shows, not R0');
+  assert.strictEqual(i2.valueSource.kind, 'factfind', 'its source is the Fact Find');
+  assert.strictEqual(calc.sourceConflicts(i2, ['gross']).length, 0, 'no difference is shown against a 0');
+  if (fund) { const f2 = calc.groupItems(opened).filter(g => g.id === fund.id)[0]; assert.strictEqual(f2.value, 98765.4, 'a fund the same'); }
+  const i3 = clone(i2); i3.gross = 0; assert.ok(calc.settleSources(i3, ['gross'], 'gross') > 0); assert.strictEqual(i3.gross, 41200.55, 'on Load (settleSources) too');
+});

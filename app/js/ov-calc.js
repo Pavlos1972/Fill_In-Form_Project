@@ -812,6 +812,7 @@
   function winnerOf(item, k) {
     var d = item && item.docv, f = item && item.ffv, dv = d && d.v ? d.v[k] : null, fv = f && f.v ? f.v[k] : null;
     if (!isNum(dv) && !isNum(fv)) return null;
+    if (isNum(dv) && dv === 0 && isNum(fv) && fv !== 0) return { from: 'ff', value: fv };          // Studio 3.6 (Fix Skills chat, 3 December): a document's 0 (an Astute R0) is not a value; the Fact Find's figure shows
     if (!isNum(fv)) return { from: 'doc', value: dv };
     if (!isNum(dv)) return { from: 'ff', value: fv };
     var a = dk(d.date), b = dk(f.date), gap = Math.abs(dv - fv), same = gap <= 1 || gap <= Math.max(Math.abs(dv), Math.abs(fv)) * 0.01;
@@ -834,7 +835,7 @@
     var out = []; if (!item || !item.docv || !item.ffv) return out;
     if (item.st === 'confirmed' && item.by === 'person') return out;          // Studio 3.0 (Paul 19:52): once Paul has picked or typed the figure, the difference is settled
     (keys || []).forEach(function (k) {
-      var dv = item.docv.v && item.docv.v[k], fv = item.ffv.v && item.ffv.v[k]; if (!isNum(dv) || !isNum(fv)) return;
+      var dv = item.docv.v && item.docv.v[k], fv = item.ffv.v && item.ffv.v[k]; if (!isNum(dv) || !isNum(fv) || dv === 0) return;
       var gap = Math.abs(dv - fv), big = Math.max(Math.abs(dv), Math.abs(fv)); if (gap <= 1 || gap <= big * 0.01) return;
       var w = winnerOf(item, k), doc = { word: srcWord(item.docv.kind), date: item.docv.date || '', value: dv }, ff = { word: 'Fact Find', date: item.ffv.date || '', value: fv }, win = w.from === 'doc' ? doc : ff, lose = w.from === 'doc' ? ff : doc;
       out.push({ key: k, win: win, lose: lose, text: lose.word + (lose.date ? ' ' + lose.date : '') + ' ' + fmtR(lose.value) + (dk(lose.date) < dk(win.date) || !lose.date ? ' is older than ' : ' differs from ') + win.word + (win.date ? ' ' + win.date : '') + ' ' + fmtR(win.value) + ' - ' + win.word + ' used' });
