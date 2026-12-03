@@ -37,7 +37,8 @@ srv.listen(0, async () => {
   });
   await p2.click('#btnSave'); await p2.waitForTimeout(500); await p2.click('#btnPdf'); await p2.waitForTimeout(800);
   const sug = await p2.evaluate(() => window.__s); await p2.close();
-  ok(sug[0] === 'Fact Find (Audio to Text) - 04.11.26 - (Sitamah Nathoo).json', 'the first save of the client\'s file is suggested the new name: ' + JSON.stringify(sug[0]));
+  const upd = (() => { const d = new Date(), t = n => (n < 10 ? '0' : '') + n; return ' - updated ' + t(d.getDate()) + '.' + t(d.getMonth() + 1) + '.' + t(d.getFullYear() % 100); })();          // Fact Find 6.2: saved on a later day than the first meeting
+  ok(sug[0] === 'Fact Find (Audio to Text) - 04.11.26 - (Sitamah Nathoo)' + (new Date() > new Date(2026, 10, 4, 23, 59) ? upd : '') + '.json', 'the first save of the client\'s file is suggested the new name: ' + JSON.stringify(sug[0]));
   ok(sug[1] === 'Fact Find (Audio to Text) - 04.11.26 - (Sitamah Nathoo).pdf', 'Save PDF is suggested the same name, ending .pdf: ' + JSON.stringify(sug[1]));
   // 3. more typing makes a draft again
   await typeName('Thandi Z'); d = await draft(); ok(d.dirty === '1' && /Thandi Z/.test(d.json || ''), 'typing again keeps a draft again');

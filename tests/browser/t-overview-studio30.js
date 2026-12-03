@@ -10,7 +10,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[012345](?:\.[12345])?/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.0');
+  ok(/Version 3\.[0123456](?:\.[123456])?/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.0');
   /* Daniel: the Fact Find is linked (read), then his documents are applied as the reading applies them */
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);   /* the fixture's FF is Daniel's Fact Find, not the page's window.FF */
@@ -70,14 +70,9 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/BrightRock FNA CP 110000001 · 10\/12\/2025 - no 2026 FNA on file, the latest FNA is from 2025/.test(nd), '12. the last FNA is shown with the 2025 sentence');
   ok(/personal risk policies are (never|not) counted/i.test(nd), '12. the shortfall never counts personal risk policies');
   await p.screenshot({ path: out + '/s30-needs.png', clip: { x: 0, y: 0, width: 1440, height: 1000 } });
-  /* 13. Update Fact Find: lists the differences, changes nothing until Accept */
+  /* 13. Studio 3.6 (Paul 03/12/2026): no Update Fact Find button: Save writes what the documents prove into the Fact Find by itself (tests/browser/t-studio36.js); here nothing changes without a Save */
   const ffBefore = await p.evaluate(() => OV.app.ffText);
-  await p.click('#btnUpdateFF'); await p.waitForTimeout(250);
-  const up = await p.evaluate(() => { const d = document.querySelector('#updateFF'); return d ? [...d.querySelectorAll('.ffup')].map(e => e.innerText) : null; });
-  ok(up && up.some(t => /Allan Gray/.test(t)) && up.some(t => /700000001|BrightRock/.test(t)), '13. Update Fact Find lists the RA and the policy differences: ' + (up || []).length + ' lines');
-  await p.screenshot({ path: out + '/s30-updateff.png', clip: { x: 0, y: 0, width: 1440, height: 900 } });
-  await p.click('#updateFF [data-no]'); await p.waitForTimeout(150);
-  ok(await p.evaluate(() => OV.app.ffText) === ffBefore && !(await p.evaluate(() => document.querySelector('#updateFF'))), '13. Cancel changes nothing in the Fact Find');
+  ok(!(await p.$('#btnUpdateFF')) && await p.evaluate(() => OV.app.ffText) === ffBefore, '13. no Update Fact Find button; the linked Fact Find is untouched until Save');
   /* 14. the PDF and the Presentation follow the menu order and show nothing the Studio does not */
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/s30.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString();

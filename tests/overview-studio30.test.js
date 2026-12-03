@@ -137,7 +137,7 @@ test('acceptance 1: the menu is exactly the entries of spec section 2, in three 
   assert.strictEqual(sc.pageOfBlock('shortfall'), 'now:needs'); assert.strictEqual(sc.pageOfBlock('proposed'), 'review:goals');
   const html = app('overview.html'), bar = html.slice(html.indexOf('<div class="actions">'), html.indexOf('<input type="file" id="fileIn"'));
   const ids = [...bar.matchAll(/id="(btn[A-Za-z]+|otherForms|moreMenu)"/g)].map(m => m[1]);
-  assert.deepStrictEqual(ids, ['btnNew', 'btnOpen', 'btnSave', 'btnReadFolder', 'otherForms', 'btnUpdateFF', 'moreMenu', 'btnSaveAs', 'btnReview', 'btnFolders', 'btnSettings', 'btnCheck', 'btnLoad', 'btnPreview', 'btnPdf', 'btnPresent'], 'the top bar of spec 2, the More menu with today\'s housekeeping');
+  assert.deepStrictEqual(ids, ['btnNew', 'btnOpen', 'btnSave', 'btnReadFolder', 'otherForms', 'moreMenu', 'btnSaveAs', 'btnReview', 'btnHistory', 'btnFolders', 'btnSettings', 'btnCheck', 'btnLoad', 'btnPreview', 'btnPdf', 'btnPresent'], 'the top bar of spec 2, the More menu with today\'s housekeeping');
   assert.ok(/id="btnLoad" hidden/.test(bar), 'the old Fill from Fact Find is not on the bar (the Fact Find is linked, section 13)');
 });
 

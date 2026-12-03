@@ -383,5 +383,57 @@
     return (lastFolder ? '<div>Saved in <b>' + esc(lastFolder) + '</b></div>' : '') + (line ? '<div class="fnote">' + line + '</div>' : '');
   }
 
-  FF.foldersUI = { factFindFile: factFindFile, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  /* Studio 3.6 (linked opening): the client's newest overview (.json) in "1. Overview" and its year folders, read with no click and no picker; { name, handle, text, label } or { reason }. */
+  async function overviewFile(info, ask) {
+    var noop = function () {}, r = await liveRoots(!!ask, noop, { early: true });
+    if (r.reason) return { reason: r.reason };
+    if (F.norm(info.sname) === '') return { reason: 'names' };
+    var f = await findInOpen(r, info, noop); if (f.slow) return { reason: 'slow-find' };
+    var best = null;
+    for (var i = 0; i < f.clients.length; i++) { var c = await race(F.latestOverview(f.clients[i]), TIMEOUTS.list); if (c && c !== SLOW && c.json && (!best || F.dateKey(c.json.name, c.json.rel).sort > F.dateKey(best.name, best.rel).sort)) best = c.json; }
+    if (!best) return { reason: f.clients.length ? 'nofile' : 'client' };
+    var file = await race(best.handle.getFile(), TIMEOUTS.openFile || 20000); if (file === SLOW) return { reason: 'slow-list' };
+    return { name: best.name, handle: best.handle, text: await file.text(), file: file, label: best.rel.join(' \\ ') };
+  }
+  /* Fact Find 6.2 / Studio 3.6 (Paul, 03/12/2026): ONE file per review, saved where it was opened and RENAMED, never copied. The new name is written in the file's own folder and the old name removed; when the folder cannot be
+     reached the browser's own move() is tried; when neither works the file keeps its old name and the caller says so. Resolves { handle, renamed, removed, label }. A folder that is not open to this page is never asked for here (no click). */
+  async function parentDir(handle) {
+    await load(); var all = withPaths(), live = {};
+    for (var k of Object.keys(all)) { var q = await race(queryRoot(all[k].handle), TIMEOUTS.saveQuery || 3000); if (q === 'granted') live[k] = all[k]; }
+    return Object.keys(live).length ? F.dirOf(live, handle).catch(function () { return null; }) : null;
+  }
+  async function saveRenamed(handle, newName, blob, opts) {
+    var dir = await parentDir(handle).catch(function () { return null; }), label = dir ? dir.parts.join(' \\ ') : '';
+    if (handle.name === newName) { await FF.util.writeVerified(handle, blob, opts || {}); return { handle: handle, renamed: false, removed: false, label: label }; }
+    if (dir) {
+      var nh = await dir.handle.getFileHandle(newName, { create: true });
+      await FF.util.writeVerified(nh, blob, opts || {});
+      var removed = false; try { await dir.handle.removeEntry(handle.name); removed = true; } catch (e) { removed = false; }
+      return { handle: nh, renamed: true, removed: removed, old: handle.name, label: label };
+    }
+    await FF.util.writeVerified(handle, blob, opts || {});
+    if (handle.move) { try { await handle.move(newName); return { handle: handle, renamed: true, removed: true, old: '', label: '' }; } catch (e) { /* the browser would not move it */ } }
+    return { handle: handle, renamed: false, removed: false, kept: handle.name, label: '' };
+  }
+  /* Start next review (6.2): next year's folder of the client's "2. Fact Find" ("2. Fact Find\\<year>", made when missing), found from where last year's file lies, else from the client's names. Resolves { handle, label } or null. */
+  async function reviewDir(handle, info, year) {
+    await load(); var all = withPaths(), live = {};
+    for (var k of Object.keys(all)) { var q = await race(queryRoot(all[k].handle), TIMEOUTS.saveQuery || 3000); if (q === 'granted') live[k] = all[k]; }
+    if (!Object.keys(live).length) return null;
+    var ffDir = null, parts = null;
+    var d = handle ? await F.dirOf(live, handle).catch(function () { return null; }) : null;
+    if (d) { var idx = -1; d.parts.forEach(function (p, i) { if (F.RULES.factFind.test(F.norm(p))) idx = i; }); if (idx >= 0) { var h = live[d.rootKey].handle; for (var i = 0; i <= idx; i++) h = await h.getDirectoryHandle(d.parts[i]); ffDir = h; parts = d.parts.slice(0, idx + 1); } }
+    if (!ffDir && info) { var res = await F.resolveFactFind(live, info, { hints: handle ? [handle] : [] }).catch(function () { return null; }); if (res && res.pick) { ffDir = res.pick.apps; parts = F.relOf(res.pick); } }
+    if (!ffDir) return null;
+    var y = await F.ensureFactFindYear(ffDir, year);
+    return { handle: y, label: parts.concat([String(year)]).join(' \\ ') };
+  }
+  /* The text of a renamed save for the screen: where it went, and the old name if it could not be removed (Paul: never leave a second copy without saying so). */
+  function renamedText(r, what) {
+    if (!r) return '';
+    if (r.renamed && !r.removed && r.old) return what + ' saved as ' + r.handle.name + '. The browser could not remove the old file ' + r.old + (r.label ? ' in ' + r.label : '') + ': delete it yourself, so there is only one.';
+    if (r.kept) return what + ' saved under its old name ' + r.kept + ': the browser could not rename it here.';
+    return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + '.';
+  }
+  FF.foldersUI = { factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

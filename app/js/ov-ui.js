@@ -73,16 +73,49 @@
     if (!h || !h.getFile) return Promise.resolve('unchecked');
     return h.getFile().then(function (f) { return f.text(); }).then(function (t) { return t === text ? 'ok' : 'different'; }, function () { return 'unchecked'; });
   }
+  /* Fact Find 6.2 / Studio 3.6 (Paul, 03/12/2026): Save writes what the documents PROVE into the linked Fact Find file first (store.ffWriteBack: no button, nothing Paul typed or ticked is replaced, a clash is an amber check), renamed
+     "... - updated dd.mm.yy" in the folder it came from; then the overview itself, "WR Overview - (Surname, Name) - updated dd.mm.yy.json", renamed in its own folder (1. Overview\<year>). One file each: no copies. */
+  function ovJsonName() { var R = window.FF && FF.review; return R ? R.ovName(state.header.sname, state.header.fname, schema.todayDMY()) : currentBase(); }
+  function writeBackFF() {
+    var FU = window.FF && FF.foldersUI, R = window.FF && FF.review;
+    if (!ffText || !ffHandle || !FU || !FU.saveRenamed || state.newer) return Promise.resolve(null);
+    var snap = []; [].concat(state.blocks.policies.items, state.blocks.investments.items, state.blocks.group.items).forEach(function (it) { snap.push([it, it.ffKey, it.notInFF]); });
+    /* the Fact Find is read again from its file first: what was typed in the Fact Find since it was linked is never written over */
+    return Promise.resolve(ffHandle.getFile ? ffHandle.getFile().then(function (f) { return f.text(); }, function () { return ffText; }) : ffText).then(function (fresh) {
+    try { JSON.parse(fresh); ffText = fresh; } catch (e) { /* keep the linked text */ }
+    var wb; try { wb = store.ffWriteBack(state, ffText, schema.todayDMY()); } catch (e) { return { error: e.message || String(e) }; }
+    if (!wb.text) return { wb: wb };
+    var j = JSON.parse(wb.text), name = (R ? R.ffName(j, schema.todayDMY()) : (state.factFind && state.factFind.file || 'Fact Find').replace(/\.json$/i, '')) + '.json';
+    return FU.saveRenamed(ffHandle, name, new Blob([wb.text], { type: 'application/json' }), {}).then(function (r) {
+      ffHandle = r.handle; ffText = wb.text; if (state.factFind) { state.factFind.file = r.handle.name; try { state.factFind.facts = store.factsFrom(j); } catch (e) { /* the facts stay as they were */ } }
+      state.history = (state.history || []).concat([{ when: new Date().toISOString(), what: 'Wrote ' + wb.changes.length + (wb.changes.length === 1 ? ' change' : ' changes') + ' into the Fact Find' + (wb.added ? ' (' + wb.added + ' new ' + (wb.added === 1 ? 'row' : 'rows') + ')' : ''), old: '', new: r.handle.name, from: 'Save', batch: '' }]).slice(-300);
+      return { wb: wb, r: r };
+    }, function (e) {
+      snap.forEach(function (x) { x[0].ffKey = x[1]; x[0].notInFF = x[2]; });          // the Fact Find was not written: the overview keeps no link to a row that is not there
+      return { error: (e && e.message) || 'could not be written', wb: wb };
+    });    });
+  }
+  function ffSayText(res) {
+    if (!res) return '';
+    if (res.error) return ' The Fact Find could not be updated (' + res.error + '): nothing in it changed.';
+    var wb = res.wb, n = wb.changes.length, c = wb.clashes.length, FU = FF.foldersUI;
+    return (n ? ' ' + FU.renamedText(res.r, 'The Fact Find (' + n + (n === 1 ? ' change' : ' changes') + (wb.added ? ', ' + wb.added + ' new ' + (wb.added === 1 ? 'row' : 'rows') : '') + ')') : ' The Fact Find already says what the documents prove.') + (c ? ' ' + c + (c === 1 ? ' figure differs' : ' figures differ') + ' from what was typed in the Fact Find: see Checks.' : '');
+  }
   function saveJson(forceAs) {
-    if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return; }
-    var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
-    writeFile(blob, currentBase() + '.json', 'Client Overview', '.json', forceAs ? null : fileHandle, 'overview-data', fileHandle, { auto: !forceAs }).then(function (h) {
-      if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); } else if (!fileBase) fileBase = currentBase();
-      return readBack(h, text).then(function (v) {
-        if (v === 'different') { refreshChrome(); toast('The saved file does not match the overview, so your work is still kept here. Try Save again.', 7000); return; }
-        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); toast(lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder ? 9000 : 0);
-      });
-    }).catch(function (e) { if (saveFailed(e, blob, currentBase() + '.json')) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });
+    if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return Promise.resolve(); }
+    var FU = window.FF && FF.foldersUI;
+    return (forceAs ? Promise.resolve(null) : writeBackFF()).then(function (ffRes) {
+      var name = (forceAs ? currentBase() : ovJsonName()) + '.json', text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' }), renamed = null;
+      var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, {}).then(function (r) { renamed = r; lastFolder = r.label || lastFolder; return r.handle; }) : writeFile(blob, name, 'Client Overview', '.json', forceAs ? null : fileHandle, 'overview-data', fileHandle, { auto: !forceAs });
+      return go.then(function (h) {
+        if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); } else if (!fileBase) fileBase = name.replace(/\.json$/i, '');
+        return readBack(h, text).then(function (v) {
+          if (v === 'different') { refreshChrome(); toast('The saved file does not match the overview, so your work is still kept here. Try Save again.', 7000); return; }
+          dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); redraw();
+          toast((renamed && (renamed.renamed || renamed.kept) ? FU.renamedText(renamed, 'The overview') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as…' : 'Saved.') + ffSayText(ffRes), lastFolder || ffRes ? 12000 : 0);
+        });
+      }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });
+    });
   }
   function pdfName() { return schema.fileName(state) + '.pdf'; }
   function makePdf() { return OV.pdf.build(state); }
@@ -99,15 +132,19 @@
   }
   function openFile(file, handle) {
     var r = new FileReader();
-    r.onload = function () {
+    r.onload = function () { openText(r.result, file.name, handle); };
+    r.readAsText(file);
+  }
+  function openText(text, fname, handle) {
+    var file = { name: fname }, r = { result: text };
+    (function () {
       try {
         closeAll(); state = store.fromJSON(r.result); var healed = check.settleAll(state); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = CLIENT; progClear(); rememberHandle(handle || null); saveDraft(); redraw();
         var tidy = [state.dups ? state.dups + (state.dups === 1 ? ' extra copy of a quote was' : ' extra copies of a quote were') + ' removed (each quote is kept once)' : '', state.flattened ? state.flattened + (state.flattened === 1 ? ' policy of another insurer was' : ' policies of other insurers were') + ' put into one row with its benefits' : '', healed ? 'older quote lines were brought up to date (checked by the quote, no empty income portions, no life cover on the additional expense line)' : ''].filter(Boolean).join('; ');
         if (tidy) { dirty = true; onDisk = false; saveDraft(); refreshChrome(); }
         toast(state.newer ? 'Opened ' + file.name + ' read-only: it was made by a newer version.' : 'Opened ' + file.name + (tidy ? '. ' + tidy.charAt(0).toUpperCase() + tidy.slice(1) + '; save to keep it.' : ''), state.newer ? 7000 : tidy ? 9000 : 3500);
       } catch (e) { toast(e.message || 'Could not open that file.', 6000); }
-    };
-    r.readAsText(file);
+    })();
   }
   function chooseFile() {
     if (!window.showOpenFilePicker) { $('#fileIn').click(); return; }
@@ -152,40 +189,13 @@
     var t = e.target.closest('#linkFF, #linkSR, #linkCS'); if (!t) return;
     var HF2 = window.FF && FF.handover, name = (state.factFind && state.factFind.file) || '';
     if (!ffText || !HF2) { toast('This client\u2019s Fact Find is not linked yet: use Link Fact Find… (at the top) first, so the page opens with this client.', 8000); return; }
-    if (t.id === 'linkFF') HF2.sendFull(ffText, name); else HF2.send(ffText, name);
+    if (t.id !== 'linkFF') { HF2.send(ffText, name); return; }
+    /* Studio 3.6 (linked opening, Paul 03/12/2026): the overview is saved first by itself (its Save writes the Fact Find), then the Fact Find opens THIS client's current file from the folder, never an old draft and never a picker */
+    if (!dirty) { HF2.sendFull(ffText, name); return; }
+    e.preventDefault(); var w = window.open('about:blank', '_blank');
+    saveJson(false).then(function () { HF2.sendFull(ffText, (state.factFind && state.factFind.file) || name); if (w) w.location.href = 'index.html?from=studio'; else window.open('index.html?from=studio', '_blank'); });
   }
-  /* Update Fact Find (spec 13.2): the differences between what the documents say the client HAS and the Fact Find, each with a tick box; nothing changes until Accept. Accepted: the previous Fact Find is kept (a dated copy beside
-     it) and the updated one is written in its place in the client's 2. Fact Find folder (or saved through the Save window). */
-  function openUpdateFF() {
-    if (!ffText) { toast('Link the client\u2019s Fact Find first (Link Fact Find… at the top).', 7000); return; }
-    var ups = store.ffUpdates(state, ffText), dlg = document.createElement('dialog'); dlg.className = 'fdlg wide'; dlg.id = 'updateFF';
-    dlg.innerHTML = '<h3>Update Fact Find</h3><p class="sub">What the documents say the client HAS, set against the Fact Find (' + esc((state.factFind && state.factFind.file) || '') + '). Tick what to accept: nothing changes in the Fact Find until you click Accept. The previous Fact Find is kept.</p>' +
-      (ups.length ? '<div class="fflist">' + ups.map(function (u, i) { return '<label class="ffup"><input type="checkbox" data-u="' + i + '"><span>' + esc(u.text) + '</span></label>'; }).join('') + '</div>' : '<p>The Fact Find already says what the documents say: nothing to update.</p>') +
-      '<div class="dlg-actions"><button type="button" class="btn ghost small" data-no>Cancel</button><span class="grow"></span>' + (ups.length ? '<button type="button" class="btn small" data-acc>Accept ticked</button>' : '') + '</div>';
-    document.body.appendChild(dlg);
-    var end = function () { dlg.close(); dlg.remove(); };
-    dlg.addEventListener('cancel', function (e) { e.preventDefault(); end(); });
-    dlg.addEventListener('click', function (e) {
-      if (e.target.closest('[data-no]')) { end(); return; }
-      if (!e.target.closest('[data-acc]')) return;
-      var ids = [].filter.call(dlg.querySelectorAll('input[data-u]'), function (c) { return c.checked; }).map(function (c) { return ups[+c.getAttribute('data-u')].id; });
-      if (!ids.length) { toast('Nothing is ticked: nothing changed.', 5000); return; }
-      end(); writeUpdatedFF(store.applyFfUpdates(ffText, ups, ids), ids.length);
-    });
-    dlg.showModal();
-  }
-  function writeUpdatedFF(text, n) {
-    var name = (state.factFind && state.factFind.file) || ('Fact Find (Audio to Text) - ' + schema.todayDMY().replace(/\//g, '.') + ' - (' + schema.clientFull(state) + ').json'), d = schema.todayDMY().split('/'), keep = name.replace(/\.json$/i, '') + ' - before Overview update ' + d[0] + '.' + d[1] + '.' + d[2].slice(2) + '.json';
-    var old = ffText, FU = window.FF && FF.foldersUI, info = { kind: 'factfind', sname: state.header.sname, fname: state.header.fname };
-    var put = function (blob, nm, opened) {
-      var picker = function (start) { var po = { suggestedName: nm, types: [{ description: 'Fact Find', accept: { 'application/json': ['.json'] } }] }; if (start) po.startIn = start; else po.id = 'fact-find-data'; return window.showSaveFilePicker ? window.showSaveFilePicker(po) : Promise.reject(new Error('no Save window')); };
-      var go = FU ? FU.open({ kind: 'factfind', info: info, name: nm, hints: [ffHandle].filter(Boolean), openedHandle: opened || null, picker: picker, toast: toast, startedAt: Date.now(), retry: function () {} }) : picker().then(function (h) { return { handle: h }; });
-      return go.then(function (x) { return util.writeVerified(x.handle, blob, {}); });
-    };
-    put(new Blob([old], { type: 'application/json' }), keep, null).then(function () { return put(new Blob([text], { type: 'application/json' }), name, ffHandle); }).then(function () {
-      ffText = text; fillFactFind(text, name, true); toast('The Fact Find is updated (' + n + (n === 1 ? ' change' : ' changes') + ', marked from the Overview). The previous one is kept as ' + keep + '.', 10000);
-    }).catch(function (e) { if (!e || e.name !== 'AbortError') { download(new Blob([text], { type: 'application/json' }), name); toast('The Fact Find could not be written into the client\u2019s folder, so it was downloaded: ' + name + '. Nothing else changed.', 12000); } });
-  }
+  /* Studio 3.6: the Update Fact Find button and dialog are gone: Save writes what the documents prove into the linked Fact Find by itself (writeBackFF above). */
   function fillFactFind(text, name, quiet) {
     try { ffText = text;
       checksOpen = false; checksInner = false; var rep = store.fillFromFactFind(state, text, name); check.settleAll(state); touch(); redraw(); checkPass(); readFactNotes();
@@ -215,7 +225,20 @@
     if (!window.confirm('Start the next review from this overview?\n\nThis overview stays as it is. The new one carries over the client, the policies, group benefits, investments and other cover (each marked to be checked against the latest schedule or statement); the quotes (the new FNA replaces last year\'s), the proposals and the documents start empty. Its date is today.')) return;
     var r = store.startReview(state, schema.todayDMY()), c = r.carried;
     closeAll(); state = r.state; fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = true; onDisk = false; lastSaved = null; cur = CLIENT; saveDraft(); redraw();
-    toast('A new review is started: ' + (c.policies + c.group + c.investments + c.other + c.goals) + ' items carried over from the overview of ' + (state.header.previous.date || 'last year') + ', waiting for the latest documents. Save it to make its own file.', 8000);
+    toast('The next review is started: ' + (c.policies + c.group + c.investments + c.other + c.goals) + ' items carried over from the overview of ' + (state.header.previous.date || 'last year') + ' (last year\u2019s quotes are kept as History), waiting for the latest documents. Save it to make its own file.', 9000);
+    nextFactFindFromStudio();
+  }
+  /* Start next review (Fact Find 6.2 / Studio 3.6): next year's Fact Find is made too, in "2. Fact Find\<year>", from the linked one (stable facts carried, each amber; meeting-only answers empty). Last year's Fact Find is not touched. */
+  function nextFactFindFromStudio() {
+    var R = window.FF && FF.review, FU = window.FF && FF.foldersUI; if (!R || !FU || !FU.reviewDir || !ffText) return Promise.resolve(null);
+    var t = schema.todayDMY(), nj = R.nextFactFind(JSON.parse(ffText), null, t), yr = nj.review.year, text = JSON.stringify(nj, null, 2), name = R.ffName(nj, t) + '.json', oldH = ffHandle;
+    return FU.reviewDir(oldH, { kind: 'factfind', sname: state.header.sname, fname: state.header.fname }, yr).then(function (dir) {
+      if (!dir) { toast('Next year\u2019s Fact Find was not made: the client\u2019s 2. Fact Find folder could not be reached. Start it from the Fact Find (Start next review).', 9000); return null; }
+      return dir.handle.getFileHandle(name, { create: true }).then(function (h) { return util.writeVerified(h, new Blob([text], { type: 'application/json' }), {}).then(function () { return h; }); }).then(function (h) {
+        ffHandle = h; ffText = text; if (state.factFind) { state.factFind.file = h.name; try { state.factFind.facts = store.factsFrom(nj); } catch (e) { /* kept */ } }
+        toast('Next year\u2019s Fact Find is made in ' + dir.label + ' (' + h.name + '): every answer carried from last review is amber, to confirm.', 9000); return h;
+      });
+    }).catch(function (e) { toast('Next year\u2019s Fact Find could not be made (' + (e && e.message || 'unknown') + ').', 9000); return null; });
   }
 
   /* ---------- small drawing helpers ---------- */
@@ -2362,6 +2385,7 @@
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goPending(p[1]); } });
   });
   $('#btnSave').addEventListener('click', function () { saveJson(false); });
+  var hbo = $('#btnHistory'); if (hbo) hbo.addEventListener('click', function () { if (window.FF && FF.review) FF.review.showHistory(document, state, 'Changes in this overview'); });
   $('#btnSaveAs').addEventListener('click', function () { saveJson(true); });
   $('#btnPdf').addEventListener('click', savePdf);
   $('#btnPreview').addEventListener('click', previewPdf);
@@ -2411,15 +2435,34 @@
   try { restoredBase = restored ? (localStorage.getItem(DRAFT_KEY + '-file') || '') : ''; } catch (e) { restoredBase = ''; }
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
-  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, openUpdateFF: openUpdateFF, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
   if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? HF.peek() : null; HF.stripFlag(window); }
   var ofm = $('#otherForms'); if (ofm) ofm.addEventListener('click', handOver, true);          // Studio 3.0 (spec 13.1): every form opens THIS client
-  $('#btnUpdateFF').addEventListener('click', openUpdateFF);
   function hoWho(ho) { return [ho.who && ho.who.fname, ho.who && ho.who.sname].filter(Boolean).join(' ') || 'the client'; }
-  if (HO && !restored) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true);
+  /* Studio 3.6 (linked opening, Paul 03/12/2026): from the Fact Find's Other forms the page opens THIS client's newest overview from the folder at once (no picker), links the client's current Fact Find, and when that Fact Find is next year's
+     review (Start next review) and the overview is last year's, the next overview is started from it. With no overview yet, a new one is filled from the Fact Find. An unsaved overview of the SAME client kept in the browser is an old draft: not offered. */
+  function openLinked(ho) {
+    var FU = window.FF && FF.foldersUI, who = ho.who || {}, hj = null; try { hj = JSON.parse(ho.text); } catch (e) { hj = null; }
+    var ffYear = hj && hj.review && +hj.review.year;
+    var fresh = function () { fillFactFind(ho.text, ho.name || 'the Fact Find on screen', true); return linkFactFind(false); };
+    if (!FU || !FU.overviewFile || !who.sname) return fresh();
+    return FU.overviewFile({ sname: who.sname, fname: who.fname }, false).then(function (r) {
+      if (!r || !r.text) return fresh();
+      openText(r.text, r.name, r.handle);
+      return linkFactFind(false).then(function () {
+        if (ffYear && +schema.yearOf(state) < ffYear && !state.newer) {
+          var nr = store.startReview(state, schema.todayDMY(), ffYear); closeAll(); state = nr.state; fileHandle = null; fileBase = ''; rememberHandle(null); dirty = true; onDisk = false; cur = CLIENT; saveDraft(); redraw();
+          toast('The Fact Find is next year\u2019s review, so the next overview is started from ' + r.name + ' (last year\u2019s quotes kept as History). Save it to make its own file.', 10000);
+          return linkFactFind(false);
+        }
+      });
+    }, function () { return fresh(); });
+  }
+  if (HO && restored && HF.sameClient(HO.who, restored.header.fname, restored.header.sname) !== false) { restored = null; draftHold = false; rememberHandle(null); }          // the same client's old draft: the folder's file is newer
+  if (HO && !restored) openLinked(HO);
   if (restored) {
     var who = store.clientName(restored) || 'the last client', rd = document.createElement('dialog'), ffWho = HO ? hoWho(HO) : '', other = !!HO && !HF.sameClient(HO.who, restored.header.fname, restored.header.sname);
     rd.id = 'restoreDraft';
@@ -2430,9 +2473,9 @@
     rd.addEventListener('cancel', function (e) { e.preventDefault(); });
     rd.querySelector('#restoreYes').addEventListener('click', function () {
       closeAll(); state = restored; check.settleAll(state); fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; rd.close(); rd.remove(); recallHandle().then(function (h) { if (h && fileBase) fileHandle = h; });
-      redraw(); toast('Restored your unsaved changes for ' + who + '.'); if (HO && !other) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true);
+      redraw(); toast('Restored your unsaved changes for ' + who + '.'); if (HO && !other) openLinked(HO);
     });
-    rd.querySelector('#restoreNew').addEventListener('click', function () { draftHold = false; rd.close(); rd.remove(); rememberHandle(null); saveDraft(); redraw(); if (HO) fillFactFind(HO.text, HO.name || 'the Fact Find on screen', true); });
+    rd.querySelector('#restoreNew').addEventListener('click', function () { draftHold = false; rd.close(); rd.remove(); rememberHandle(null); saveDraft(); redraw(); if (HO) openLinked(HO); });
     rd.showModal(); rd.querySelector('#restoreYes').focus();
   }
 })();

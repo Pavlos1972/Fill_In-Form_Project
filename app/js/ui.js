@@ -219,16 +219,22 @@
     return h.getFile().then(function (f) { return f.text(); }).then(function (t) { return t === text ? 'ok' : 'different'; }, function () { return 'unchecked'; });
   }
   /* The draft in the browser is removed only once the file is on disk and has been read back and matches. If the check fails or cannot be made, the draft stays. */
+  /* Fact Find 6.2 (Paul, 03/12/2026): ONE file per review. "Fact Find (Audio to Text) - <first meeting date> - (Name)", with " - updated dd.mm.yy" when it is saved on a later day; a file opened from a folder is saved back into THAT folder
+     (a year folder such as "2. Fact Find\2026" too) and renamed, never copied: the old name is removed, or the page says it could not be. Save as… keeps its own choice. */
+  function ffJsonName() { return (window.FF && FF.review ? FF.review.ffName(state, util.todayDMY()) : currentBase()) + '.json'; }
+  var lastRenamed = null;
   function saveJson(forceAs) {
-    var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
-    return writeFile(blob, currentBase() + '.json', 'Fact Find', '.json', forceAs ? null : fileHandle, 'fact-find-data', fileHandle, { auto: !forceAs }).then(function (h) {
+    var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' }), FU = window.FF && FF.foldersUI, name = forceAs ? currentBase() + '.json' : ffJsonName();
+    lastRenamed = null;
+    var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, {}).then(function (r) { lastRenamed = r; if (r.label) lastFolder = r.label; return r.handle; }) : writeFile(blob, name, 'Fact Find', '.json', forceAs ? null : fileHandle, 'fact-find-data', fileHandle, { auto: !forceAs });
+    return go.then(function (h) {
       if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); }
       else if (!fileBase) fileBase = currentBase();
       return readBack(h, text).then(function (v) {
         if (v === 'different') { refreshChrome(); toast('The saved file does not match the form, so your work is still kept here. Try Save again.', 7000); return; }
-        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote(); toast(lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder ? 9000 : 0); logRemind();
+        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote(); toast(lastRenamed && (lastRenamed.renamed || lastRenamed.kept) && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
       });
-    }).catch(function (e) { if (saveFailed(e, blob, currentBase() + '.json')) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
+    }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
   function makePdf() { return FF.pdf.build(state); }
   function savePdf() {
@@ -855,7 +861,12 @@
   /* 5.3: the Risk Application, the Investment Application and the Client Overview open filled from this Fact Find: the client on the screen (saved or not) is left in this browser for them (handover.js) when their link is clicked. */
   ['#linkSR', '#linkCS', '#linkOV'].forEach(function (sel) {
     var a = $(sel); if (!a) return;
-    a.addEventListener('click', function () { if (window.FF && FF.handover) FF.handover.send(store.toJSON(state), fileBase || currentBase()); });
+    a.addEventListener('click', function (e) {
+      if (!(window.FF && FF.handover)) return;
+      /* Fact Find 6.2 (linked opening): the Client Overview gets THIS client's current files; an unsaved change here is saved first by itself (so the overview never reads an older Fact Find from the folder) */
+      if (sel === '#linkOV' && dirty && fileHandle) { e.preventDefault(); var w = window.open('about:blank', '_blank'), href = a.getAttribute('href'); saveJson().then(function () { FF.handover.send(store.toJSON(state), fileBase || currentBase()); if (w) w.location.href = href; else window.open(href, '_blank'); }); return; }
+      FF.handover.send(store.toJSON(state), fileBase || currentBase());
+    });
   });
   document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('sqd')) sqdOpen = e.target.open; if (e.target.classList && e.target.classList.contains('fold')) foldOpen[e.target.dataset.fold] = e.target.open; }, true);
   document.addEventListener('input', function (e) {                                                       // the first key typed in the action points makes them the adviser's own
@@ -993,6 +1004,31 @@
   $('#btnSave').addEventListener('click', function () { saveJson(false); });
   $('#btnSaveAs').addEventListener('click', function () { saveJson(true); });
   $('#btnFolders').addEventListener('click', function () { FF.foldersUI.connect().then(folderNote); });
+  /* Fact Find 6.2 (Paul, 03/12/2026): Start next review. Next year's Fact Find from this one (review.js nextFactFind): the stable facts carried, each amber ("carried from last review - confirm"); the quote requests, priorities,
+     action points, notes and meetings start empty; it is saved in the client's "2. Fact Find\<year>" (made when missing). This Fact Find is not touched, so it must be saved first. The Studio starts next year's overview by
+     itself the first time it opens with this Fact Find. */
+  function startNextReview() {
+    var R = FF.review, FU = FF.foldersUI;
+    if (!R) return;
+    if (dirty) { toast('Save this Fact Find first, so that last review’s file is kept as it is.', 7000); return; }
+    if (!store.clientName(state)) { toast('Open the client’s Fact Find first.', 6000); return; }
+    if (!window.confirm('Start the next review from this Fact Find?\n\nThis Fact Find stays as it is. The new one carries the client’s details, children, debts, policies, investments and health (each amber, to confirm); the quote requests, priorities, action points, notes and meetings start empty.')) return;
+    var t = util.todayDMY(), old = JSON.parse(store.toJSON(state)), oldH = fileHandle, nj = R.nextFactFind(old, schema, t), yr = nj.review.year;
+    logBoundary(); state = store.fromJSON(JSON.stringify(nj)); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = true; onDisk = false; lastSaved = null; cur = 'info'; saveDraft(); redraw();
+    var say = 'The next review is started from ' + (nj.review.from || 'last review') + ': every answer carried from it is amber (carried from last review - confirm).';
+    if (!FU || !FU.reviewDir) { toast(say + ' Save it to make its own file.', 10000); return; }
+    FU.reviewDir(oldH, folderInfo(), yr).then(function (dir) {
+      if (!dir) { toast(say + ' The client’s 2. Fact Find folder could not be reached: Save it to choose where.', 10000); return; }
+      var text = store.toJSON(state), name = ffJsonName();
+      return dir.handle.getFileHandle(name, { create: true }).then(function (h) { return util.writeVerified(h, new Blob([text], { type: 'application/json' }), {}).then(function () {
+        fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); lastFolder = dir.label; dirty = false; onDisk = true; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote();
+        toast(say + ' Saved in ' + dir.label + ' as ' + h.name + '.', 12000);
+      }); });
+    }).catch(function (e) { toast(say + ' It could not be saved by itself (' + (e && e.message || 'unknown') + '): Save it.', 10000); });
+  }
+  var closeRM = function () { var rm = $('#otherForms'); if (rm) rm.open = false; };
+  var nrb = $('#btnNextReview'); if (nrb) nrb.addEventListener('click', function () { closeRM(); startNextReview(); });
+  var hb = $('#btnHistory'); if (hb) hb.addEventListener('click', function () { closeRM(); FF.review.showHistory(document, state, 'Changes in this Fact Find'); });
   if (window.FF && FF.foldersUI) FF.foldersUI.init(folderNote);                              // the connection made on the Risk Application or the Investment Application is the same one: same address, same stored folders
   $('#btnPreview').addEventListener('click', previewPdf);
   $('#btnPdf').addEventListener('click', savePdf);
@@ -3348,11 +3384,26 @@
      the open one is saved first. The same client's unsaved changes are offered back as before. */
   var HFS = window.FF && FF.handover, FROM = HFS && HFS.wantsStudio && HFS.wantsStudio(window) ? HFS.peekFull() : null; if (HFS && HFS.stripStudio) HFS.stripStudio(window);
   function openFromStudio() {
+    /* Fact Find 6.2 (linked opening): THIS client's current Fact Find from the folder (with its file, so Save goes back to it), already updated by the Studio; the text the Studio left is the fallback */
+    var FU = window.FF && FF.foldersUI;
+    if (FU && FU.factFindFile && FROM.who && FROM.who.sname) {
+      FU.factFindFile({ sname: FROM.who.sname, fname: FROM.who.fname }, false).then(function (r) {
+        if (!r || !r.text) return openFromStudioText();
+        try { state = store.fromJSON(r.text); vmFreshForm(); logBoundary(); fileHandle = r.handle; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; rememberHandle(r.handle); saveDraft(); redraw(); toast('Opened ' + r.name + (r.label ? ' from ' + r.label : '') + '.', 6000); if (HFS) HFS.clearFull(); }
+        catch (e) { openFromStudioText(); }
+      }, openFromStudioText);
+      return;
+    }
+    openFromStudioText();
+  }
+  function openFromStudioText() {
     try { state = store.fromJSON(FROM.text); vmFreshForm(); logBoundary(); fileHandle = null; lastFolder = null; fileBase = String(FROM.name || '').replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; rememberHandle(null); saveDraft(); redraw(); toast('Opened ' + (store.clientName(state) || 'the client') + '\u2019s Fact Find from the Client Overview Studio.', 7000); }
     catch (e) { toast(e.message || 'Could not open the Fact Find the Studio sent.', 7000); }
     if (HFS) HFS.clearFull();
   }
-  if (FROM && (!restored || (HFS.sameClient(FROM.who, restored.header.fname, restored.header.sname) === false))) {
+  var rWho = function (r) { return r && r.f ? { f: r.f.fname && r.f.fname.v, s: r.f.sname && r.f.sname.v } : { f: '', s: '' }; };          // 6.2: a Fact Find draft has no header (the older line read restored.header and threw when a draft was there)
+  if (FROM && restored && HFS.sameClient(FROM.who || {}, rWho(restored).f, rWho(restored).s) !== false) { restored = null; draftHold = false; }          // 6.2: the same client's old draft is not offered: the folder's file is newer
+  if (FROM && (!restored || (HFS.sameClient(FROM.who || {}, rWho(restored).f, rWho(restored).s) === false))) {
     var fromWho = [FROM.who.fname, FROM.who.sname].filter(Boolean).join(' ') || 'the client';
     if (!restored || !store.clientName(restored)) { restored = null; draftHold = false; openFromStudio(); }
     else {

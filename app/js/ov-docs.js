@@ -594,7 +594,7 @@
         if (calc.isNum(v) && (blankBox(hit[p.id].amount) || stated)) { if (hit[p.id].amount !== v) { hit[p.id].amount = v; hit[p.id].date = date; hit[p.id].from = 'astute'; did++; } }
         if (blankBox(hit[p.id].endAge) && s(c.endAge)) { hit[p.id].endAge = String(c.endAge).trim(); did++; }
       });
-      else if (calc.isNum(n(r.value))) {          // Studio 3.0 (spec 5.2): the fund value Astute gives competes by date with the statement and the Fact Find; the contributions come from the payslip only (spec 7.4)
+      else if (calc.isNum(n(r.value)) && n(r.value) > 0) {          // Studio 3.6 (Paul 03/12, the STANLIB R0 fault): Astute's R0 for a fund value is not a value, the figure on file stays. Studio 3.0 (spec 5.2): the fund value Astute gives competes by date with the statement and the Fact Find; the contributions come from the payslip only (spec 7.4)
         var older = hit.docv && hit.docv.kind !== 'astute' && dateKey(hit.docv.date) > dateKey(date);
         if (!older) { if (!hit.ffv && hit.src && hit.src.kind === 'factfind' && calc.isNum(hit.value)) hit.ffv = { date: (state.factFind && state.factFind.facts && state.factFind.facts.header && state.factFind.facts.header.date) || state.header.meetingDate || null, file: hit.src.file || '', v: { value: hit.value } };
           hit.docv = { date: date, kind: 'astute', file: String(file || ''), page: parseInt(r.page, 10) >= 1 ? parseInt(r.page, 10) : null, v: { value: n(r.value) } }; calc.settleSources(hit, ['value'], 'value'); did++; }
@@ -614,7 +614,8 @@
       if (!hit || hit.ambiguous) { res.unmatched.push(r.provider || r.product || 'an investment'); return; }
       if (hit.valueSource && hit.valueSource.kind === 'schedule' && (hit.st === 'verify' || hit.st === 'confirmed')) return;
       if (newerAstute(hit, date)) return;
-      applyInvestment(state, hit, { product: hit.product, valueDate: date, gross: r.gross, monthly: r.monthly, policyNo: r.policyNo, startDate: hit.startDate ? null : r.startDate }, file, { kind: 'astute', date: date, page: r.page }); res.filled++;
+      var g0 = n(r.gross); if (calc.isNum(g0) && g0 === 0 && calc.isNum(hit.gross) && hit.gross > 0) { res.zero = (res.zero || []).concat([r.provider || r.product || 'an investment']); return; }          // Studio 3.6 (the STANLIB R0 fault): an Astute R0 investment value never replaces a figure on file
+      applyInvestment(state, hit, { product: hit.product, valueDate: date, gross: calc.isNum(g0) && g0 === 0 ? null : r.gross, monthly: r.monthly, policyNo: r.policyNo, startDate: hit.startDate ? null : r.startDate }, file, { kind: 'astute', date: date, page: r.page }); res.filled++;
     });
     res.policies = applyAstutePolicies(state, data, file, date); res.group = applyAstuteGroup(state, data, file, date);
     return res;

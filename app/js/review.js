@@ -1,0 +1,88 @@
+/* Fact Find 6.2 and Client Overview Studio 3.6 (Paul, 3 December 2026, 13:04 to 13:22): one pair of files per review.
+   Shared by the Fact Find and the Studio; works on the saved Fact Find file (its JSON), never on the screen, so both pages and the tests use the same rules.
+   - history: each JSON keeps a short list of its own changes (what, old, new, when, from where), newest last, at most HISTORY_MAX: the "before update" copies are gone.
+   - ffName: "Fact Find (Audio to Text) - <first meeting date> - (Name)", with " - updated dd.mm.yy" when it is saved on a later day than the first meeting.
+   - nextFactFind: next year's Fact Find from last year's: the stable facts carried, each amber ("carried from last review - confirm"); the meeting-only answers empty. */
+(function (root) {
+  var HISTORY_MAX = 300;
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function parse(s) { var m = String(s == null ? '' : s).trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/); if (!m) return null; var y = +m[3]; if (y < 100) y += 2000; return { d: +m[1], m: +m[2], y: y }; }
+  function ymd(p) { return p ? p.y * 10000 + p.m * 100 + p.d : 0; }
+  function dots(p) { return two(p.d) + '.' + two(p.m) + '.' + two(p.y % 100); }
+  function slash(p) { return two(p.d) + '/' + two(p.m) + '/' + p.y; }
+  function today(t) { if (t) { var p = parse(t); if (p) return p; } var d = new Date(); return { d: d.getDate(), m: d.getMonth() + 1, y: d.getFullYear() }; }
+  function val(j, id) { return j && j.f && j.f[id] ? String(j.f[id].v == null ? '' : j.f[id].v) : ''; }
+  function safe(s) { return String(s == null ? '' : s).replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim(); }
+
+  /* ---------- history ---------- */
+  function historyAdd(holder, entries, from, when) {
+    if (!holder || !entries || !entries.length) return holder;
+    var at = when || new Date().toISOString(), h = Array.isArray(holder.history) ? holder.history : [];
+    entries.forEach(function (e) { h.push({ when: at, what: String(e.what || ''), old: e.old == null ? '' : String(e.old), new: e.new == null ? '' : String(e.new), from: String(e.from || from || ''), batch: e.batch || '' }); });
+    holder.history = h.slice(-HISTORY_MAX);
+    return holder;
+  }
+  function cleanHistory(h) { return (Array.isArray(h) ? h : []).filter(function (e) { return e && typeof e === 'object' && e.what; }).map(function (e) { return { when: String(e.when || ''), what: String(e.what), old: String(e.old == null ? '' : e.old), new: String(e.new == null ? '' : e.new), from: String(e.from || ''), batch: String(e.batch || '') }; }).slice(-HISTORY_MAX); }
+
+  /* ---------- the Fact Find's file name ---------- */
+  /* The first meeting: the first row of Meetings held, else Date completed, else today. */
+  function firstMeeting(j) {
+    var rows = (j && j.l && j.l.meetings) || [], best = null;
+    rows.forEach(function (r) { var p = parse(r && r.d && r.d.date); if (p && (!best || ymd(p) < ymd(best))) best = p; });
+    return best || parse(val(j, 'date')) || null;
+  }
+  function ffName(j, when) {
+    var first = firstMeeting(j), t = today(when), base = 'Fact Find (Audio to Text) - ' + dots(first || t) + ' - (' + (safe([val(j, 'fname'), val(j, 'sname')].filter(Boolean).join(' ')) || 'New client') + ')';
+    return first && ymd(t) > ymd(first) ? base + ' - updated ' + dots(t) : base;
+  }
+  /* "WR Overview - (Surname, Name) - updated dd.mm.yy" (the saved .json; the PDF keeps its dated name). */
+  function ovName(sname, fname, when) {
+    var who = [safe(sname), safe(fname)].filter(Boolean).join(', ') || 'New client';
+    return 'WR Overview - (' + who + ') - updated ' + dots(today(when));
+  }
+
+  /* ---------- next year's Fact Find ---------- */
+  /* The meeting-only answers start empty: the advisor pages (priorities and quotes needed, the BrightRock calculation, Admin), every notes box, the meetings, the appointments and what the meeting covered. Everything else that holds
+     an answer is carried and marked amber; a child's age follows the date of birth by itself. */
+  var MEETING_PAGES = { prio: 1, calc: 1, admin: 1 };
+  var MEETING_LISTS = { meetings: 1, appts: 1, bfred: 1, redq: 1, raq: 1, invq: 1 };
+  /* The same list without the Fact Find's schema (the Studio does not load it): every box of the advisor pages and every page notes box (n_...). tests/release-62.test.js keeps it equal to the schema. */
+  var MEETING_IDS = ["n_info", "n_occ", "n_income", "n_debts", "n_kids", "n_cover", "n_retire", "n_inv", "n_ma", "n_gap", "n_will", "n_sti", "focus", "pr_life", "pr_life_cm", "bf_fna_req", "bf_fna_type", "fna_req", "fna_type", "fna_ins", "bf_sf_req", "bf_sf_type", "sf_req", "sf_type", "sf_ins", "bf_lfl_req", "bf_lfl_type", "lfl_req", "lfl_type", "lfl_ins", "lc_sa", "lc_term", "lc_termv", "lc_aci", "lc_aciv", "lc_abiv", "lc_cmt", "pd_sa", "pd_term", "pd_termv", "pd_aci", "pd_aciv", "pd_abiv", "pd_cmt", "ips_age", "ips_amt", "ips_wait", "ips_aci", "ips_aciv", "ips_abiv", "ips_cmt", "dds_cover", "dds_term", "dds_termv", "dds_aci", "dds_aciv", "dds_abiv", "dds_cmt", "pref_spend", "pr_biz", "pr_biz_cm", "bs_req", "bs_ins", "bs_value", "bs_basis", "bs_own", "cl_req", "cl_lender", "cl_bal", "cl_life", "km_req", "km_name", "km_role", "km_amt", "km_basis", "pr_ra", "pr_ra_cm", "pr_rgar", "pr_rgar_cm", "rgar_req", "ret_age", "ret_net", "pr_inv", "pr_inv_cm", "pr_egar", "pr_egar_cm", "egar_req", "pr_med", "pr_med_cm", "ref_med", "pr_will", "pr_will_cm", "ref_will", "pr_st", "pr_st_cm", "ref_sti", "n_prio", "br_aci", "br_dd_cover", "lc_hh", "lc_cc", "lc_dr", "lc_need", "lc_f_aci", "lc_f_aciv", "lc_wol", "lc_ccabi", "pd_hh", "pd_cc", "pd_dr", "pd_need", "pd_f_aci", "pd_f_aciv", "pd_hhabi", "pd_ccabi", "ip_age", "ip_amt", "ip_hh", "ip_wait", "ip_aci", "ip_aciv", "ip_abiv", "ip_cmt", "dd_cover", "dd_term", "dd_termv", "dd_aci", "dd_aciv", "dd_abiv", "dd_cmt", "n_calc", "loa", "next_appt", "next_day", "next_time", "pa_actions", "cc_notes"];
+  var MEETING_FIELDS = { date: 1, meet: 1, on_call: 1, consent: 1, next_appt: 1, next_time: 1 };
+  var CARRY_NOTE = 'carried from last review - confirm';
+  /* The year of the next review: the year after the last review (its own review year, else its first meeting), or this year when that is later (a client not seen for years). */
+  function nextYear(j, when) {
+    var t = today(when), last = j && j.review && +j.review.year || (firstMeeting(j) || {}).y || 0;
+    return Math.max(last ? last + 1 : t.y, t.y);
+  }
+  function nextFactFind(j, schema, when) {
+    var t = today(when), out = { app: j.app, schema: schema && schema.version ? schema.version : j.schema, created: new Date().toISOString(), modified: null, f: {}, l: {}, review: { year: nextYear(j, when), from: '', started: slash(t), note: CARRY_NOTE } };
+    var meetingIds = {}; MEETING_IDS.forEach(function (id) { meetingIds[id] = 1; });
+    if (schema && schema.sections) schema.sections.forEach(function (sec) { (sec.blocks || []).forEach(function (b) { (b.fields || []).forEach(function (f) { if (MEETING_PAGES[sec.id] || /^n_/.test(f.id)) meetingIds[f.id] = 1; }); }); });
+    Object.keys(j.f || {}).forEach(function (id) {
+      var c = j.f[id] || {}, v = String(c.v == null ? '' : c.v);
+      if (MEETING_FIELDS[id] || meetingIds[id] || v === '') return;
+      out.f[id] = { v: v, st: c.st === 'calc' ? 'calc' : 'verify' };
+    });
+    Object.keys(j.l || {}).forEach(function (k) {
+      if (MEETING_LISTS[k]) { out.l[k] = []; return; }
+      out.l[k] = (j.l[k] || []).filter(function (r) { return r && r.d && Object.keys(r.d).some(function (x) { return String(r.d[x] || '').trim(); }); }).map(function (r) { var d = {}; Object.keys(r.d).forEach(function (x) { d[x] = r.d[x]; }); return { d: d, st: 'verify' }; });
+    });
+    out.review.from = ffName(j, when);
+    historyAdd(out, [{ what: 'Started from last review (' + out.review.from + ')', old: '', new: 'carried, each to confirm', from: 'Start next review' }]);
+    return out;
+  }
+
+  /* The file's own history as a dialog (read only): newest first. */
+  function showHistory(doc, holder, title) {
+    var h = (holder && Array.isArray(holder.history) ? holder.history : []).slice().reverse(), esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var d = doc.createElement('dialog'); d.className = 'fdlg wide'; d.id = 'historyDlg';
+    d.innerHTML = '<h3>' + esc(title || 'Changes in this file') + '</h3>' + (h.length ? '<div class="fflist">' + h.map(function (e) { return '<div class="ffup"><b>' + esc(e.what) + '</b><br><small>' + esc(String(e.when).replace('T', ' ').slice(0, 16)) + (e.from ? ' &middot; ' + esc(e.from) : '') + '</small>' + (e.old || e.new ? '<br>' + (e.old ? esc(e.old) + ' &rarr; ' : '') + esc(e.new) : '') + '</div>'; }).join('') + '</div>' : '<p>No changes are recorded in this file yet.</p>') + '<div class="dlg-actions"><span class="grow"></span><button type="button" class="btn small" data-close>Close</button></div>';
+    doc.body.appendChild(d); var end = function () { d.close(); d.remove(); };
+    d.addEventListener('cancel', function (ev) { ev.preventDefault(); end(); }); d.addEventListener('click', function (ev) { if (ev.target.closest('[data-close]')) end(); });
+    d.showModal(); return d;
+  }
+  var api = { showHistory: showHistory, MEETING_IDS: MEETING_IDS, HISTORY_MAX: HISTORY_MAX, CARRY_NOTE: CARRY_NOTE, historyAdd: historyAdd, nextYear: nextYear, cleanHistory: cleanHistory, firstMeeting: firstMeeting, ffName: ffName, ovName: ovName, nextFactFind: nextFactFind, parse: parse, dots: dots, slash: slash };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.FF = root.FF || {}; root.FF.review = api;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -35,7 +35,7 @@
   /* The Priorities to be Focused on box (top of Client priorities and quotes needed) is kept the same way as the action points: what it was written from, when, by what, and whether the adviser has typed in it since. */
   function setFocus(state, key, by) { state.focus = { key: String(key || ''), at: new Date().toISOString(), by: by === 'claude' ? 'claude' : 'form', edited: false }; }
   function blank() {
-    var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null, f: {}, l: {}, covered: {}, sum: {}, auto: blankAuto(), pa: blankPa(), focus: blankPa(), unplaced: [], claude: blankTally(), openai: blankSpeech() };
+    var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null, f: {}, l: {}, history: [], covered: {}, sum: {}, auto: blankAuto(), pa: blankPa(), focus: blankPa(), unplaced: [], claude: blankTally(), openai: blankSpeech() };
     Object.keys(schema.fieldsById).forEach(function (id) {
       var d = schema.fieldsById[id], p = d.preset === '@today' ? util.todayDMY() : d.preset;
       s.f[id] = p ? { v: p, st: 'preset' } : { v: '', st: 'empty' };
@@ -379,6 +379,9 @@
     legacyNotes(s, j);
     s.unplaced = (Array.isArray(j.unplaced) ? j.unplaced : []).map(cleanUnplaced).filter(Boolean).slice(0, 60);
     if (j.apptPurpose && typeof j.apptPurpose === 'object' && String(j.apptPurpose.text || '').trim()) { s.apptPurpose = { text: String(j.apptPurpose.text).trim().slice(0, 90), said: String(j.apptPurpose.said || '').slice(0, 200), at: String(j.apptPurpose.at || '') }; if (j.apptPurpose.date != null) s.apptPurpose.date = String(j.apptPurpose.date); }       // 5.9: why the next appointment is (heard, for the action points)
+    var RV = (typeof FF !== 'undefined' && FF.review) || null;          // 6.2: the file's own change history, and the review it was started from (Start next review)
+    s.history = RV ? RV.cleanHistory(j.history) : (Array.isArray(j.history) ? j.history.slice(-300) : []);
+    if (j.review && typeof j.review === 'object' && j.review.year) s.review = { year: +j.review.year || null, from: String(j.review.from || ''), started: String(j.review.started || ''), note: String(j.review.note || '') };
     s.claude = tallyFrom(j.claude);
     s.openai = speechFrom(j.openai);
     tidyAmounts(s);

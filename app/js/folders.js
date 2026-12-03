@@ -211,6 +211,23 @@
     }
     return null;
   }
+  /* Fact Find 6.2 / Studio 3.6: the folder a saved file lies in, whatever its name (a year folder such as "2. Fact Find\2026"): the file is written back where it came from. null when the file is not inside a connected folder. */
+  async function dirOf(roots, fileHandle) {
+    for (var key of ['A', 'B']) {
+      if (!roots[key] || !roots[key].handle.resolve) continue;
+      var parts = null; try { parts = await roots[key].handle.resolve(fileHandle); } catch (e) { parts = null; }
+      if (!parts || !parts.length) continue;
+      var dirs = parts.slice(0, -1), h = roots[key].handle;
+      for (var j = 0; j < dirs.length; j++) h = await h.getDirectoryHandle(dirs[j]);
+      return { rootKey: key, parts: dirs, handle: h };
+    }
+    return null;
+  }
+  /* Start next review (6.2): the year folder of "2. Fact Find" (made when missing, inside an existing "2. Fact Find" only: the second place a page makes a folder, after "1. Overview\<year>"). */
+  async function ensureFactFindYear(ffDir, year) {
+    var kids = await listDirs(ffDir), y = kids.filter(function (k) { return norm(k.name) === norm(String(year)); })[0];
+    return y ? y.handle : ffDir.getDirectoryHandle(String(year), { create: true });
+  }
   async function dealCandidates(client, sname, fname) {
     var kids = await listDirs(client.handle), out = [];
     for (var i = 0; i < kids.length; i++) {
@@ -851,7 +868,7 @@
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, tooLongText: tooLongText,
     latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
-    listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
+    listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dirOf: dirOf, ensureFactFindYear: ensureFactFindYear, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };
 });
