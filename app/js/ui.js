@@ -13,7 +13,11 @@
   var onDisk = true;                                                                              // nothing is unsaved: a blank form, a file just opened, or a file just saved and read back to check it
   /* The draft in the browser is a safety copy of work that is not saved yet. When everything is safely in a file there is nothing to protect, so the client's details are not left in the browser. */
   function saveDraft() { if (draftHold) return; try {
-    if (!dirty && onDisk) { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(DRAFT_KEY + '-file'); localStorage.setItem(DRAFT_KEY + '-dirty', '0'); return; } localStorage.setItem(DRAFT_KEY, store.toJSON(state)); localStorage.setItem(DRAFT_KEY + '-file', fileBase); localStorage.setItem(DRAFT_KEY + '-dirty', dirty ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
+    if (!dirty && onDisk) { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(DRAFT_KEY + '-file'); localStorage.removeItem(DRAFT_KEY + '-at'); localStorage.setItem(DRAFT_KEY + '-dirty', '0'); return; } localStorage.setItem(DRAFT_KEY, store.toJSON(state)); localStorage.setItem(DRAFT_KEY + '-file', fileBase); localStorage.setItem(DRAFT_KEY + '-dirty', dirty ? '1' : '0'); if (dirty) localStorage.setItem(DRAFT_KEY + '-at', String(Date.now())); } catch (e) { /* storage unavailable */ } }
+  /* 6.2.1 (js/filesync.js): this page's client, when its file was last opened or saved here (a save in another tab that is newer is shown here), and the time of the draft's last change */
+  var FS = window.FF && FF.filesync, loadedAt = 0, syncSeen = 0, KFF = 'factfind';
+  function ffWho(s) { s = s || state; return s && s.f ? { fname: (s.f.fname && s.f.fname.v) || '', sname: (s.f.sname && s.f.sname.v) || '' } : { fname: '', sname: '' }; }
+  function draftAt() { try { return +localStorage.getItem(DRAFT_KEY + '-at') || 0; } catch (e) { return 0; } }
   /* The file a client was last opened from or saved to is remembered, so Save writes back to it even after Chrome is closed. */
   function idb(fn) {
     return new Promise(function (resolve) {
@@ -232,7 +236,8 @@
       else if (!fileBase) fileBase = currentBase();
       return readBack(h, text).then(function (v) {
         if (v === 'different') { refreshChrome(); toast('The saved file does not match the form, so your work is still kept here. Try Save again.', 7000); return; }
-        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote(); toast(lastRenamed && (lastRenamed.renamed || lastRenamed.kept) && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
+        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote();
+        if (FS && h) { var rec = FS.record('factfind', ffWho(), h.name, 'factfind', h); if (rec) loadedAt = syncSeen = rec.at; }          // 6.2.1: the client's other open tabs show this save toast(lastRenamed && (lastRenamed.renamed || lastRenamed.kept) && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
       });
     }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
@@ -255,7 +260,7 @@
       try {
         var opened = store.fromJSON(r.result); logBoundary();
         state = opened; vmFreshForm(); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, '');
-        dirty = false; onDisk = true; cur = 'info'; rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name);
+        dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name);
       } catch (e) { toast(e.message || 'Could not open that file.'); }
     };
     r.readAsText(file);
@@ -270,7 +275,7 @@
     var timed = meeting.ms() >= 60000;                                                              // a meeting that has run for a minute is not thrown away by a stray click
     if ((dirty || timed) && !window.confirm('Start a new Fact Find?' + (dirty ? ' Changes you have not saved will be lost.' : '') + (timed ? ' The meeting timer goes back to zero.' : ''))) return;
     meeting.reset(); meetingRender(); logBoundary(); if (window.FF && FF.handover) FF.handover.clear();
-    state = store.blank(); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = false; onDisk = true; lastSaved = null; cur = 'info'; saveDraft(); redraw();
+    state = store.blank(); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = false; onDisk = true; lastSaved = null; cur = 'info'; loadedAt = 0; saveDraft(); redraw();
   }
 
   /* ---------- rendering ---------- */
@@ -3382,14 +3387,14 @@
   redraw();
   /* Fact Find 6.1 (Client Overview Studio 3.0, spec 13.1): opened from the Studio's Other forms, the page opens THAT client's Fact Find. When it has another client open (unsaved changes kept from the last visit), it asks first;
      the open one is saved first. The same client's unsaved changes are offered back as before. */
-  var HFS = window.FF && FF.handover, FROM = HFS && HFS.wantsStudio && HFS.wantsStudio(window) ? HFS.peekFull() : null; if (HFS && HFS.stripStudio) HFS.stripStudio(window);
+  var HFS = window.FF && FF.handover, FROM = HFS && HFS.wantsStudio && HFS.wantsStudio(window) ? (HFS.peekFull() || (HFS.peekWho && HFS.peekWho(HFS.KEY_FF) ? { who: HFS.peekWho(HFS.KEY_FF).who, text: null, name: '' } : null)) : null; if (HFS && HFS.stripStudio) HFS.stripStudio(window);          // 6.2.1: when the full hand-over did not fit in the browser, who it was for still came through
   function openFromStudio() {
     /* Fact Find 6.2 (linked opening): THIS client's current Fact Find from the folder (with its file, so Save goes back to it), already updated by the Studio; the text the Studio left is the fallback */
     var FU = window.FF && FF.foldersUI;
     if (FU && FU.factFindFile && FROM.who && FROM.who.sname) {
       FU.factFindFile({ sname: FROM.who.sname, fname: FROM.who.fname }, false).then(function (r) {
         if (!r || !r.text) return openFromStudioText();
-        try { state = store.fromJSON(r.text); vmFreshForm(); logBoundary(); fileHandle = r.handle; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; rememberHandle(r.handle); saveDraft(); redraw(); toast('Opened ' + r.name + (r.label ? ' from ' + r.label : '') + '.', 6000); if (HFS) HFS.clearFull(); }
+        try { state = store.fromJSON(r.text); vmFreshForm(); logBoundary(); fileHandle = r.handle; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(r.handle); saveDraft(); redraw(); toast('Opened ' + r.name + (r.label ? ' from ' + r.label : '') + '.', 6000); if (HFS) HFS.clearFull(); }
         catch (e) { openFromStudioText(); }
       }, openFromStudioText);
       return;
@@ -3397,7 +3402,8 @@
     openFromStudioText();
   }
   function openFromStudioText() {
-    try { state = store.fromJSON(FROM.text); vmFreshForm(); logBoundary(); fileHandle = null; lastFolder = null; fileBase = String(FROM.name || '').replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; rememberHandle(null); saveDraft(); redraw(); toast('Opened ' + (store.clientName(state) || 'the client') + '\u2019s Fact Find from the Client Overview Studio.', 7000); }
+    if (!FROM.text) { toast('The Client Overview Studio asked for ' + ([FROM.who.fname, FROM.who.sname].filter(Boolean).join(' ') || 'the client') + '\u2019s Fact Find, but it was not found in the connected folders: use Open\u2026', 9000); return; }          // 6.2.1: only who it was for came through
+    try { state = store.fromJSON(FROM.text); vmFreshForm(); logBoundary(); fileHandle = null; lastFolder = null; fileBase = String(FROM.name || '').replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(null); saveDraft(); redraw(); toast('Opened ' + (store.clientName(state) || 'the client') + '\u2019s Fact Find from the Client Overview Studio.', 7000); }
     catch (e) { toast(e.message || 'Could not open the Fact Find the Studio sent.', 7000); }
     if (HFS) HFS.clearFull();
   }
@@ -3419,14 +3425,32 @@
       od.showModal(); od.querySelector('#fromStudioYes').focus();
     }
   } else if (FROM && HFS) HFS.clearFull();
-  if (restored) {
+  /* 6.2.1 (Paul, 03/12/2026): on opening and on Refresh the NEWER of the client's file and the browser draft wins. A draft whose last change is older than the file's last save (here, or by the Overview's Save) is not
+     offered: the file is opened from the folder. Only a draft with unsaved changes newer than the file is offered. */
+  if (restored && FS) {
+    var dw = { fname: rWho(restored).f || '', sname: rWho(restored).s || '' }, drec = FS.savedAt('factfind', dw);
+    if (FS.decide(draftAt(), drec) === 'file') { var staleDraft = restored, staleBase = restoredBase; restored = null; openNewer(dw, drec, staleDraft, staleBase); }
+  }
+  function openNewer(who, rec, stale, staleBase) {
+    var FU = window.FF && FF.foldersUI, by = FS.byText(rec.by), at = FS.timeText(rec.at);
+    var fall = function () { draftHold = false; askRestore(stale, staleBase, 'The client\u2019s Fact Find was saved by ' + by + ' at ' + at + ', after these changes, but the page could not open that file from the connected folders. These changes are OLDER than it: restore them only if you know they are needed. '); };
+    if (!FU || !FU.factFindFile) return fall();
+    FU.factFindFile({ sname: who.sname, fname: who.fname }, false).then(function (r) {
+      if (!r || !r.text) return fall();
+      try { state = store.fromJSON(r.text); vmFreshForm(); fileHandle = r.handle || null; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; draftHold = false; loadedAt = syncSeen = rec.at; rememberHandle(r.handle || null); saveDraft(); redraw();
+        toast('Opened ' + r.name + ': it was saved by ' + by + ' at ' + at + ', after the unsaved changes this browser kept (those older changes are not used).', 9000); }
+      catch (e) { fall(); }
+    }, fall);
+  }
+  if (restored) askRestore(restored, restoredBase, '');
+  function askRestore(restored, restoredBase, note) {
     var who = store.clientName(restored) || 'the last client', rd = document.createElement('dialog'); rd.id = 'restoreDraft';
-    rd.innerHTML = '<h2>Unsaved changes found</h2><p class="help">The last Fact Find, for ' + esc(who) + ', had changes that were not saved. Restore them, or start a new Fact Find? Starting a new one throws those changes away.</p>' +
+    rd.innerHTML = '<h2>Unsaved changes found</h2><p class="help">' + esc(note || '') + 'The last Fact Find, for ' + esc(who) + ', had changes that were not saved. Restore them, or start a new Fact Find? Starting a new one throws those changes away.</p>' +
       '<div class="dlg-actions"><button class="btn ghost small" id="restoreNew" type="button">Start a new Fact Find</button><span class="grow"></span><button class="btn small" id="restoreYes" type="button">Restore ' + esc(who) + '</button></div>';
     document.body.appendChild(rd);
     rd.addEventListener('cancel', function (e) { e.preventDefault(); });                            // a choice is needed: Escape does not close it
     rd.querySelector('#restoreYes').addEventListener('click', function () {
-      state = restored; fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; rd.close(); rd.remove();
+      state = restored; fileBase = restoredBase; dirty = true; onDisk = false; draftHold = false; loadedAt = syncSeen = Math.max(draftAt(), loadedAt); rd.close(); rd.remove();
       recallHandle().then(function (h) { if (h && fileBase) { fileHandle = h; } });
       redraw(); toast('Restored your unsaved changes for ' + who + '.');
     });
@@ -3435,4 +3459,31 @@
     });
     rd.showModal(); rd.querySelector('#restoreYes').focus();
   }
+  /* 6.2.1: a save of this client's Fact Find in another tab (the Overview's Save writes it too) is shown here by itself; with unsaved changes here a bar says so and nothing changes until the adviser clicks.
+     When the tab is shown again, a save it did not hear about is caught the same way. */
+  function syncCheck() { if (!FS) return; var rec = FS.savedAt('factfind', ffWho()); if (rec && rec.tab !== FS.TAB) syncFrom(Object.assign({ who: ffWho(), kind: KFF }, rec)); }
+  function syncFrom(rec) {
+    if (rec.kind !== 'factfind' || !FS.sameWho(rec.who, ffWho())) return;
+    if (rec.at <= loadedAt || rec.at <= syncSeen || draftHold) return;
+    syncSeen = rec.at;
+    if (dirty) { FS.bar(document, rec, 'This client\u2019s Fact Find', function () { reloadSaved(rec); }); return; }
+    reloadSaved(rec);
+  }
+  function reloadSaved(rec) {
+    var FU = window.FF && FF.foldersUI, by = FS.byText(rec.by), at = FS.timeText(rec.at), who = ffWho();
+    var viaHandle = rec.handle && rec.handle.getFile ? rec.handle.getFile().then(function (f) { return f.text(); }).then(function (t) { return { text: t, name: rec.handle.name, handle: rec.handle }; }) : Promise.reject(new Error('no file'));
+    viaHandle.catch(function () { return FU && FU.factFindFile ? FU.factFindFile({ sname: who.sname, fname: who.fname }, false) : null; }).then(function (r) {
+      if (!r || !r.text) { toast('This client\u2019s Fact Find was saved by ' + by + ' at ' + at + ', but this page could not open it: use Open\u2026', 9000); return; }
+      var opened = store.fromJSON(r.text); if (!FS.sameWho(ffWho(opened), who)) return;
+      state = opened; fileHandle = r.handle || fileHandle; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; loadedAt = syncSeen = Math.max(rec.at, loadedAt); rememberHandle(fileHandle); saveDraft(); redraw();
+      var sb = document.getElementById('syncBar'); if (sb) sb.remove();
+      toast('Updated by ' + by + ': ' + r.name + ' was saved there at ' + at + ' and is shown here.', 8000);
+    }, function () { toast('This client\u2019s Fact Find was saved by ' + by + ' at ' + at + ', but this page could not open it: use Open\u2026', 9000); });
+  }
+  if (FS) {
+    FS.listen(syncFrom);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') syncCheck(); });
+    window.addEventListener('focus', syncCheck);
+  }
+  window.FF.app.syncCheck = syncCheck;
 })();

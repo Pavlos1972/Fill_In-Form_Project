@@ -15,11 +15,11 @@ const idx = V.buildIndex(schema);
 const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
 
 test('the version is 5.7 and the changed scripts have a new tag', () => {
-  assert.match(schema.version, /^(?:5\.[789]|6\.[012])$/);
+  assert.match(schema.version, /^(?:5\.[789]|6\.[012](?:\.1)?)$/);
   assert.match(schema.released, /^December 2026$/, 'the line under the heading says when it was released');
-  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[789]|6\.[012])'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.[789]|6\.[012])"/, f));
-  ['voice.js', 'voice-ai.js', 'listen.js', 'ui.js', 'schema.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201[abchjk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|20261203[abcd]))'), f));
+  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[789]|6\.[012](?:\.1)?)'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.[789]|6\.[012](?:\.1)?)"/, f));
+  ['voice.js', 'voice-ai.js', 'listen.js', 'ui.js', 'schema.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201[abchjk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|20261203[abcde]))'), f));
 });
 
 test('a small word inside a move phrase does not stop it (the sentence of the log, and others)', () => {
