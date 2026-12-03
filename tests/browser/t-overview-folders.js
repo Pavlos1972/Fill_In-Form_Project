@@ -84,6 +84,7 @@ srv.listen(0, async () => {
   const finish = async () => { await p.waitForFunction(() => !document.querySelector('dialog.fdlg[open]'), null, { timeout: 9000 }); await p.waitForFunction(() => { const t = document.querySelector('#toast'); return t && !t.hidden && t.textContent.trim(); }, null, { timeout: 9000 }); };
   const calls = () => p.evaluate(() => window.__calls);
   const base1 = () => p.evaluate(() => OV.store.fileName(OV.app.state));
+  const jname = () => p.evaluate(() => FF.review.ovName(OV.app.state.header.sname, OV.app.state.header.fname, OV.schema.todayDMY()));          // Studio 3.6: the .json is "WR Overview - (Surname, Name) - updated dd.mm.yy"; the PDF keeps the dated name
   const fresh = async () => { await p.evaluate(() => document.querySelector('#btnNew').click()); await p.waitForTimeout(300); await wireOn(p); };
 
   /* ---- 1. a client with "1. Overview" but no year folder: the year folder is made, the file goes in it ---- */
@@ -92,10 +93,10 @@ srv.listen(0, async () => {
   await act('#btnSave'); await finish();
   const name = await base1(), YEAR = ['NB', 'Client, Test', '1. Overview', '2027'];
   ok(name === 'WR Overview - 05.01.27 - (Client, Test)', '1. the file name: ' + name);
-  const body = await peek(YEAR.concat([name + '.json']), 'file');
+  const jn1 = await jname(), body = await peek(YEAR.concat([jn1 + '.json']), 'file');
   ok(body && JSON.parse(body).app === 'wr-overview' && JSON.parse(body).header.sname === 'Client', '1. the overview is in the client\'s 1. Overview\\2027 folder, which was made');
   ok(/^Saved to Client, Test \\ 1\. Overview \\ 2027 \(the folder was made\)\. Wrong folder\? Use Save as/.test(await toast()), '1. the message says where it went and that the folder was made: ' + (await toast()).slice(0, 130));
-  ok(diff(t0, await tree()).join('|') === 'NB/Client, Test/1. Overview/2027/|NB/Client, Test/1. Overview/2027/' + name + '.json', '1. the only changes in the whole tree: the year folder and the file: ' + diff(t0, await tree()).join(' | '));
+  ok(diff(t0, await tree()).join('|') === 'NB/Client, Test/1. Overview/2027/|NB/Client, Test/1. Overview/2027/' + jn1 + '.json', '1. the only changes in the whole tree: the year folder and the file: ' + diff(t0, await tree()).join(' | '));
   ok((await calls()).length === 0, '1. no Save window and no question');
   await p.screenshot({ path: out + '/overview-saved-to-folder.png' });
 
@@ -111,24 +112,24 @@ srv.listen(0, async () => {
   await fresh(); await client('Frank', 'Fresh', '05/01/2027');
   const t2 = await tree();
   await act('#btnSave'); await finish();
-  const n2 = await base1();
+  const n2 = await jname();
   ok(diff(t2, await tree()).join('|') === 'NB/Fresh, Frank/1. Overview/|NB/Fresh, Frank/1. Overview/2027/|NB/Fresh, Frank/1. Overview/2027/' + n2 + '.json', '2. 1. Overview and 2027 were both made inside the client\'s folder, and the file is in the year folder: ' + diff(t2, await tree()).join(' | '));
 
   /* ---- 3. the year exists: it is used, the older file in it is untouched, nothing is made ---- */
   await fresh(); await client('Dora', 'Done', '05/01/2027');
   const t3 = await tree();
   await act('#btnSave'); await finish();
-  const n3 = await base1();
+  const n3 = await jname();
   ok(diff(t3, await tree()).join('|') === 'NB/Done, Dora/1. Overview/2027/' + n3 + '.json', '3. only a new file, beside the older version: ' + diff(t3, await tree()).join(' | '));
   ok((await peek(['NB', 'Done, Dora', '1. Overview', '2027', 'WR Overview - 01.01.27 - (Done, Dora).json'], 'file')).includes('"old":true'), '3. the older version is untouched (versions are kept)');
 
   /* ---- 4. a file of the same name that this page did not open is asked about; keeping it opens the normal Save window ---- */
   await fresh(); await client('Dora', 'Done', '01/01/2027');
   await act('#btnSave');
-  ok(/Replace the existing file\?/.test(await dlg()) && /WR Overview - 01\.01\.27 - \(Done, Dora\)\.json/.test(await dlg()), '4. an existing file of that name: the page asks before replacing it');
+  ok(/Replace the existing file\?/.test(await dlg()) && (await dlg()).includes(n3 + '.json'), '4. an existing file of that name (the one saved in 3, which this page did not open): the page asks before replacing it');
   await press('[data-no]'); await p.waitForTimeout(500);
   const c4 = await calls(); ok(c4.length === 1 && /The existing file was kept/.test(c4[0].toast), '4. Keep it: the normal Save window opens, with the reason: ' + (c4[0] && c4[0].toast || '').slice(0, 80));
-  ok((await peek(['NB', 'Done, Dora', '1. Overview', '2027', 'WR Overview - 01.01.27 - (Done, Dora).json'], 'file')).includes('"old":true'), '4. the existing file was not replaced');
+  ok(JSON.parse(await peek(['NB', 'Done, Dora', '1. Overview', '2027', n3 + '.json'], 'file')).header.overviewDate === '05/01/2027', '4. the existing file was not replaced');
 
   /* ---- 5. no folder for the client: the normal Save window, and nothing is made ---- */
   await fresh(); await client('Nina', 'Nobody', '05/01/2027');
@@ -145,7 +146,7 @@ srv.listen(0, async () => {
   ok(/Which folder\?/.test(d6) && /Both, Betty \\ 1\. Overview \\ 2027/.test(d6) && /B - Files \\ Both, Betty \\ 1\. Overview \\ 2027/.test(d6), '6. two places: the list shows both: ' + d6.replace(/\s+/g, ' ').slice(0, 170));
   ok(diff(t6, await tree()).length === 0, '6. nothing is made while the list is open');
   await press('[data-yes]'); await finish();
-  const n6 = await base1();
+  const n6 = await jname();
   ok(diff(t6, await tree()).join('|') === 'NB/Both, Betty/1. Overview/2027/|NB/Both, Betty/1. Overview/2027/' + n6 + '.json', '6. the first was picked: its year folder (missing) was made and the file saved: ' + diff(t6, await tree()).join(' | '));
 
   /* ---- 7. a path that is too long: nothing is made, the normal Save window opens ---- */
