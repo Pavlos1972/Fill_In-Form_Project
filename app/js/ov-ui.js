@@ -416,7 +416,7 @@
     var noneL = '<p class="cmpnone">' + esc(calc.cmpNoneLine(o)) + (m && !state.newer ? ' ' + vb(p + '.cmp') + ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>' : '') + '</p>';          /* Studio 3.5.1 (Paul 16:23): the schedule, the quote or its guide says there is none: one plain line */
     if (calc.cmpNone(o) && !(m && m.rows && m.rows.length)) return H + noneL;
     if (!m) {
-      if (o.cmpFile) return H + '<p class="amberline cmpunread" data-why="' + esc(o.cmpWhy || '') + '">' + esc(calc.cmpUnread(o)) + ' ' + vb(p + '.cmp') + (state.newer ? '' : ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>') + '</p>';
+      if (o.cmpFile) return H + '<p class="amberline cmpunread" data-cmpwhy="' + esc(o.cmpWhy || '') + '">' + esc(calc.cmpUnread(o)) + ' ' + vb(p + '.cmp') + (state.newer ? '' : ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>') + '</p>';
       return bright ? H + '<p class="amberline cmpmiss">' + esc(calc.cmpMissing(o)) + (state.newer ? '' : ' <button type="button" class="btn small" data-addguide="' + p + '">Add guide&hellip;</button>') + '</p>' : '';          /* Studio 3.5.1 (Paul 16:19, 16:21): nothing typed: a guide is added as a document */          /* Studio 3.5 (Paul 14:47): never silent, never an empty block */
     }
     var b = calc.cmpBlock(m);

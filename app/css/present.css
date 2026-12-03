@@ -321,3 +321,6 @@
 .pres .ptbl td.tick i.unk, .pres .ocard .orows b.unk, .pres i.bkg.unk { color: #b07800; }
 .pres i.bkg { font-style: normal; font-weight: 700; } .pres i.bkg.yes { color: var(--green); } .pres i.bkg.no { color: var(--red); }
 .pres .ptbl small.bkt { display: block; font-size: 11.5px; } .pres .ptbl small.bkt.yes { color: var(--green); } .pres .ptbl small.bkt.no { color: var(--red); } .pres .ptbl small.bkt.unk { color: #b07800; }
+/* Studio 3.5.4 (item 6): the red and amber notes under a figure are set tight, so wrapping in their own cell costs the least height (the slide stays at or above 55% at 1280x720) */
+.pres .ptbl small.red, .pres .ptbl small.amb { font-size: 11px; line-height: 1.05; }
+.pres .ptbl td small { line-height: 1.08; }
