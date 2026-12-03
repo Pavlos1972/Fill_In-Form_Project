@@ -136,11 +136,11 @@ srv.listen(0, async () => {
   /* ---- 5. block 11 ---- */
   await p.evaluate(() => OV.app.go('other')); await p.waitForTimeout(150);
   const o = (await st()).blocks.other.items, it = k => o.filter(i => i.key === k)[0];
-  ok(it('medical').company === 'Test Health Scheme' && it('medical').product === 'Test Saver' && /^Medical aid; broker Another broker; Premium paid by the employer\. \(Fact Find 20\/11\)$/.test(it('medical').note), '6. medical aid from the Fact Find, with its source: ' + it('medical').note);
-  ok(/Has a will, not up to date; last updated 01\/03\/2019; held with Capital Legacy; broker Another broker; Wants the guardian changed\. \(Fact Find 20\/11\) \u00b7 Capital Legacy to call to amend the will \(Summary Notes 28\/11\)$/.test(it('will').note), '6. the will: the Fact Find\'s part, then the Summary Notes\' progress, each with its date: ' + it('will').note);
-  ok(/Cameron Maritz.*\(Fact Find 20\/11\) \u00b7 Everything sent to Cameron, feedback awaited\. \(Summary Notes 28\/11\)$/.test(it('shortterm').note) && it('shortterm').premium === 2539, '6. short-term: premium and both parts: ' + it('shortterm').note);
+  ok(it('medical').company === 'Test Health Scheme' && it('medical').product === 'Test Saver' && /^Medical aid; Premium paid by the employer\. \(Fact Find 20\/11\)$/.test(it('medical').note), '6. medical aid from the Fact Find, with its source: ' + it('medical').note);
+  ok(/Has a will, not up to date; last updated 01\/03\/2019; held with Capital Legacy; Wants the guardian changed\. \(Fact Find 20\/11\) \u00b7 Capital Legacy to call to amend the will \(Summary Notes 28\/11\)$/.test(it('will').note), '6. the will: the Fact Find\'s part, then the Summary Notes\' progress, each with its date: ' + it('will').note);
+  ok(/Cameron to contact client \(Fact Find 20\/11\) \u00b7 Everything sent to Cameron, feedback awaited\. \(Summary Notes 28\/11\)$/.test(it('shortterm').note) && it('shortterm').premium === 2539, '6. short-term: premium and both parts: ' + it('shortterm').note);
   ok(it('legacy').company === 'Capital Legacy' && /^Capital Legacy to contact client \(Fact Find 20\/11\)$/.test(it('legacy').note), '6. the legacy protection plan is filled from the Fact Find too');
-  ok(it('gap').note === 'Gap cover: Yes; broker Paul K; Quote requested. (Fact Find 20/11)' && it('gap').wr === true, '6. gap cover: the Fact Find\'s answer, broker and note');
+  ok(it('gap').note === 'Gap cover: Yes; Quote requested. (Fact Find 20/11)' && it('gap').wr === true, '6. gap cover: the Fact Find\'s answer, broker and note');
   ok(it('will').src.kind === 'followup' && it('will').st === 'verify' && it('medical').st === 'ff', '6. an item the Summary Notes added to waits for a check; one it said nothing about is still from the Fact Find');
   await p.evaluate(() => OV.app.openAll(true)); await p.waitForTimeout(100);          // Studio 3.0: the page is a table; each row's See more opens its card
   ok(await p.evaluate(() => document.querySelectorAll('#main textarea[data-p$=".note"]').length) === 5, '6. every note is a box you can read (in the row\'s card, See more)');

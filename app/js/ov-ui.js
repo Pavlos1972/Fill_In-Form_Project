@@ -343,7 +343,7 @@
     var l = r.line, i = (c.lines || []).indexOf(l), p = cpath + '.lines.' + i, n = T.rows.length;
     var need = '<b>' + esc(r.need) + '</b>';
     if (l.type === 'child') need += '<div class="two">' + inp(p + '.name', 'text', '', 'Name') + inp(p + '.sname', 'text', '', 'Surname') + '</div>';
-    else if (l.type === 'debt') need += '<div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div>';
+    else if (l.type === 'debt') need += '<div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '');          /* Studio 3.5.4 (item 5) */
     else if (l.type === 'other') need = inp(p + '.label', 'text', '', 'Description');
     if (r.chip) need += '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // the type chip: Accelerated or Standalone
     function pillar(pid) {
@@ -416,7 +416,7 @@
     var noneL = '<p class="cmpnone">' + esc(calc.cmpNoneLine(o)) + (m && !state.newer ? ' ' + vb(p + '.cmp') + ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>' : '') + '</p>';          /* Studio 3.5.1 (Paul 16:23): the schedule, the quote or its guide says there is none: one plain line */
     if (calc.cmpNone(o) && !(m && m.rows && m.rows.length)) return H + noneL;
     if (!m) {
-      if (o.cmpFile) return H + '<p class="amberline cmpunread">The change moment pay-out guide ' + esc(o.cmpFile) + ' is on file but could not be read (a scanned guide needs your Anthropic key). ' + vb(p + '.cmp') + (state.newer ? '' : ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>') + '</p>';
+      if (o.cmpFile) return H + '<p class="amberline cmpunread" data-cmpwhy="' + esc(o.cmpWhy || '') + '">' + esc(calc.cmpUnread(o)) + ' ' + vb(p + '.cmp') + (state.newer ? '' : ' <button type="button" class="lnk" data-delguide="' + p + '">Remove guide</button>') + '</p>';
       return bright ? H + '<p class="amberline cmpmiss">' + esc(calc.cmpMissing(o)) + (state.newer ? '' : ' <button type="button" class="btn small" data-addguide="' + p + '">Add guide&hellip;</button>') + '</p>' : '';          /* Studio 3.5.1 (Paul 16:19, 16:21): nothing typed: a guide is added as a document */          /* Studio 3.5 (Paul 14:47): never silent, never an empty block */
     }
     var b = calc.cmpBlock(m);
@@ -713,11 +713,11 @@
 
   /* ---------- 7.4 Retirement funds: every RA, pension, provident and preservation fund ---------- */
   function fundRow(f) {
-    var it = f.item, p = 'blocks.' + f.block + '.items.' + state.blocks[f.block].items.indexOf(it), poi = '<span class="na notdoc" title="No payslip on file">R p.m. - POI needed</span>';
+    var it = f.item, p = 'blocks.' + f.block + '.items.' + state.blocks[f.block].items.indexOf(it), poi = '<span class="na notdoc" title="No payslip on file">POI needed</span>';
     var ee = calc.isNum(f.employee) ? '<span class="a">' + RP(f.employee) + '</span><small class="pm">p.m.</small>' + (f.type === 'RA' && calc.isNum(f.increase) ? '<small class="d">+' + esc(calc.fmtPct(f.increase)) + ' a year</small>' : '') : (f.employerFund ? poi : amt(null));
     var er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? '<span class="a">' + RP(f.employer) + '</span><small class="pm">p.m.</small>' : poi);
     return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(it) + ' <b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + bkText(it) + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + (f.policyNo ? esc(f.policyNo) : '<span class="none">&ndash;</span>') + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none">&ndash;</span>') +
-      '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + pickHTML(it, p, f.block === 'investments' ? ['gross', 'monthly'] : ['value']) + '</td><td class="c">' + ee + (f.words ? '<small class="d src">' + esc(f.words) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
+      '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + pickHTML(it, p, f.block === 'investments' ? ['gross', 'monthly'] : ['value']) + '</td><td class="c">' + ee + (f.words ? '<small class="d src cwords">' + esc(calc.contribLine(f.words)) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
   }
   function poiCell(v, poi) { return poi && !(calc.isNum(v) && v > 0) ? '<span class="na notdoc">POI needed</span>' : '<span class="a">' + RP(v) + '</span>' + (poi ? '<small class="d"><span class="na notdoc">POI needed</span></small>' : ''); }          // Studio 3.1: with no payslip a total of nothing says POI needed, never R0
   function retireHTML() {
@@ -750,7 +750,7 @@
       var ffans = String(({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).value || '').trim();          // "No gap cover." only when the Fact Find says none
       var bname = it.broker || (ffb && !/^(other broker|paul k)$/i.test(ffb) ? ffb : '');          // spec 4.2: the other broker's name (short-term: Cameron Maritz)
       var plan = [it.product, it.policyNo].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
-      var note = String(it.note || '') + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : '');
+      var note = calc.noteNoBroker(it.note) + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : '');
       return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + (it.key === 'legacy' || w ? vb(w ? 'blocks.other.items.' + state.blocks.other.items.indexOf(w) : p) : '') + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');
     }).join('');
@@ -1449,7 +1449,7 @@
         if (!gno) { res.msg = name + ': the Cover Proposal number of this guide cannot be read (not in its name or on page 1). Not added.'; res.bad = true; return res; }
         if (own.indexOf(gno) < 0) { res.msg = 'This guide is for CP ' + gno + ', not ' + word + ' (CP ' + (own[0] || 'none') + '). Not added.'; res.bad = true; return res; }
         if (!data && o.refresh) { res.msg = name + ': the guide could not be read again; the pay-out already on file stays.'; return res; }
-        if (!data) { ow.cmpFile = name; res.msg = name + ': the guide is attached but could not be read (a scanned guide needs your Anthropic key).'; res.warn = true; return res; }
+        if (!data) { ow.cmpFile = name; ow.cmpWhy = o.cmpWhy || ''; res.msg = name + ': ' + calc.cmpUnread(ow).replace(/^The change moment pay-out guide \S.*? (is|was) /, 'the guide $1 '); res.warn = true; return res; }
       }
       if (data && !gno) { res.msg = name + ': the Cover Proposal number of this guide cannot be read, so it is not attached to any quote.'; res.warn = true; return res; }
       var tgt = ow || D.findGuideOwner(state, gno);
@@ -1536,9 +1536,9 @@
         return Promise.resolve({ msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again (to read it again, use Replace quote on it).' + (ticked ? ' ' + ticked + (ticked === 1 ? ' line was' : ' lines were') + ' checked against the quote.' : ''), dupe: true });
       }
     }
-    var want = aiOn(), key = aiKey(), read = want && !!key.apiKey, failure = '', nb = navBlockOf(block, o.quote), ctx = D.QUOTE_OF[block] && block !== 'comparative' ? { clientNote: D.factNote(state) } : undefined;
+    var lwhy = '', want = aiOn(), key = aiKey(), read = want && !!key.apiKey, failure = '', nb = navBlockOf(block, o.quote), ctx = D.QUOTE_OF[block] && block !== 'comparative' ? { clientNote: D.factNote(state) } : undefined;
     progStart(nb); progStep(nb, 12, 'Downloading the document…');
-    var local = block === 'cmp' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file); }).then(function (t) { return D.cmpFromText(t); }).catch(function () { return null; }) : Promise.resolve(null);          /* Studio 3.5: a guide is read from its own text first, on this computer, with no key */
+    var local = block === 'cmp' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file); }).then(function (t) { var tx = String(t || ''); if (tx.replace(/\s/g, '').length < 40) { lwhy = 'scan'; return null; } var rc = D.cmpFromText(tx); if (!rc) lwhy = 'table'; return rc; }).catch(function () { lwhy = 'open'; return null; }) : Promise.resolve(null);          /* Studio 3.5.4 (item 3): why a guide was not read, from its own text layer */          /* Studio 3.5: a guide is read from its own text first, on this computer, with no key */
     var get = local.then(function (lc) { if (lc) return lc; return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
       .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : null; });
     return get.then(function (data) {
@@ -1548,6 +1548,7 @@
         else { failure = 'Claude read the document but found no figures in it (a scan it could not read, or not the kind of document it was said to be).'; data = null; }
       }
       progStep(nb, 80, 'Filling it in…');
+      if (block === 'cmp' && !data) o = Object.assign({}, o, { cmpWhy: lwhy === 'scan' && read ? 'scankey' : lwhy || (read ? 'table' : 'scan') });          /* Studio 3.5.4 (item 3) */
       var r = put(file, block, cls, data, o);
       if (failure) { r.msg = file.name + ': ' + failure + ' It was recorded; type the figures from it.'; r.warn = true; }
       var then = (r.quote || (r.item && block === 'policies' && /bright/i.test(r.item.insurer || '') && !r.item.cmp ? r.item : null)) && data ? autoGuide(r.quote || r.item, o).then(function (m) { if (m) { r.msg += ' ' + m.msg; if (m.warn) r.warn = true; } }) : Promise.resolve();
@@ -1574,7 +1575,7 @@
   }
   function autoGuide(q, o) {
     var num = String(q.number || '').replace(/\D/g, '');
-    if (!calc.cmpApplies(q) || (q.cmp && !calc.cmpStale(q.cmp))) return Promise.resolve(null);          /* Studio 3.5.1: a block saved before the guide's other figures were read is read again from its guide */          /* Studio 3.5: every BrightRock quote with a household need, and a BrightRock policy */
+    if (!(calc.cmpApplies(q) || (q.cmpFile && !q.cmp)) || (q.cmp && !calc.cmpStale(q.cmp))) return Promise.resolve(null);          /* Studio 3.5.4 (item 3): a guide on file with no pay-out read is read again too */          /* Studio 3.5.1: a block saved before the guide's other figures were read is read again from its guide */          /* Studio 3.5: every BrightRock quote with a household need, and a BrightRock policy */
     if (!q.kind && !q.quoteNo) { var isf = D.issuedFrom(q, (o.pool || []).concat(o.accepted || []).map(function (f) { return { name: f.name, rel: f.rel || (f.wrDir ? String(f.wrDir).split(/\s*\\\s*/) : []) }; })); if (isf) { q.quoteNo = isf.number; q.quoteNoFrom = isf.file; } }          /* Studio 3.5.1 (Paul 16:32, 16:35): the accepted quote the policy shows */
     if (!q.kind) { num = String(q.quoteNo || '').replace(/\D/g, '') || String(q.policyNo || '').replace(/\D/g, ''); if (!num) return Promise.resolve(null); }          /* Studio 3.5: the guide of the cover proposal the schedule is built on (its CP number), else the policy number */          /* Studio 3.4 (fault 9): a current BrightRock policy's own guide, found by its policy number */
     if (!num) return Promise.resolve({ msg: 'The quote has no CP number, so its change moment pay-out guide cannot be looked for.', warn: true });
@@ -1582,7 +1583,7 @@
     var none = calc.cmpNone(q) ? null : { msg: calc.cmpMissing(q) + '.', warn: true }, FU = window.FF && FF.foldersUI, FL = window.FF && FF.folders;
     function read(hit) {
       if (o.guides) o.guides[num] = true;
-      return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q, owner: q, refresh: !!(q.cmp && calc.cmpStale(q.cmp)) }); }).then(function (r) { if (q.cmp) delete q.cmpFile; else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; return none; });
+      return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q, owner: q, refresh: !!(q.cmp && calc.cmpStale(q.cmp)) }); }).then(function (r) { if (q.cmp) { delete q.cmpFile; delete q.cmpWhy; } else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; q.cmpWhy = 'open'; return { msg: calc.cmpUnread(q), warn: true }; });          /* Studio 3.5.4 (item 3): a file that cannot be opened is never called a scan */
     }
     var pool = (o.pool || []).filter(function (f) { return DOC_RE.test(f.name); }), hit = guideIn(pool, num);
     if (hit) return read(hit);
@@ -1634,8 +1635,8 @@
      A text e-mail (.eml, .msg, .txt) that does not mention the CP number of a quote that is loaded is left alone and not sent anywhere. */
   /* Studio 3.2 (item 2): an OLD overview (Excel or PDF) or an old Fact Find PDF, read only, only while a debt's monthly instalment or a death-related income portion is missing on any policy or quote (Studio 3.4); it is never changed. */
   function oldMissingAny() {
-    var miss = function (l, keys) { return keys.some(function (k) { var p = k.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[k]; return v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO;          /* Studio 3.5: a figure already taken from the newest old document is not missing: older documents are not read */ }); };
-    var need = function (x) { return calc.activeLines(x).some(function (l) { return (l.type === 'debt' || l.type === 'death') && miss(l, ['life.monthly']); }); };          /* Studio 3.4 (fault 1): every owner (a current policy, a servicing quote, an FNA, a new quote) and every missing figure */
+    var miss = function (l, keys) { return keys.some(function (k) { var p = k.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null, via = l.via && l.via[k]; return v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO || D.zeroMissing(l, k);          /* Studio 3.5: a figure already taken from the newest old document is not missing: older documents are not read */ }); };
+    var need = function (x) { return calc.activeLines(x).some(function (l) { return ((l.type === 'debt' || l.type === 'death') && miss(l, ['life.monthly'])) || (l.type === 'debt' && l.debt && !String(l.bank || '').trim()); });          /* Studio 3.5.4 (items 4, 5) */ };          /* Studio 3.4 (fault 1): every owner (a current policy, a servicing quote, an FNA, a new quote) and every missing figure */
     var any = calc.active(state.blocks.policies.items).some(function (it) { return /bright/i.test(it.insurer || '') && need(it); });
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (need(q)) any = true; }); });
     return any;
@@ -1766,7 +1767,7 @@
       })
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
         if (!o.pool && !files.length) return null;
-        var pool = (o.pool || []).concat(files), stale = calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).filter(function (x) { return x.cmp && calc.cmpStale(x.cmp) && calc.cmpApplies(x) && ownGuideNo(x).some(function (n) { return !o.guides[n]; }); });
+        var pool = (o.pool || []).concat(files), stale = calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).filter(function (x) { return ((x.cmp && calc.cmpStale(x.cmp)) || (!x.cmp && x.cmpFile)) && (calc.cmpApplies(x) || x.cmpFile) && ownGuideNo(x).some(function (n) { return !o.guides[n]; }); });
         return stale.reduce(function (pr, x) { return pr.then(function () { return autoGuide(x, Object.assign({}, o, { pool: pool })).then(function (m) { if (m) log.push({ msg: m.msg, warn: !!m.warn }); }); }); }, Promise.resolve());
       })
       .then(function () {
@@ -2321,7 +2322,7 @@
     if (t.hasAttribute('data-replace')) { var rp = pathOf(t.getAttribute('data-replace')); pending = { block: rp[0], replaces: rp[1] }; $('#docOne').click(); return; }
     if (t.hasAttribute('data-upi')) { var ui = pathOf(t.getAttribute('data-upi')); pending = { block: ui[1], target: store.pathGet(state, ui[0]) }; $('#docOne').click(); return; }
     if (t.hasAttribute('data-addguide')) { var go = store.pathGet(state, t.getAttribute('data-addguide')); if (!go) return; if (go.cmp || go.cmpFile) { toastBad((go.kind ? 'This quote' : 'This policy') + ' already has its change moment pay-out guide (CP ' + (digits(go.cmp && go.cmp.number) || ownGuideNo(go)[0] || '?') + '). Remove it first.'); return; } pending = { block: 'cmp', owner: go, quote: go, guide: true }; $('#docOne').click(); return; }
-    if (t.hasAttribute('data-delguide')) { if (!window.confirm('Remove this change moment pay-out guide and its whole block?')) return; var dg = store.pathGet(state, t.getAttribute('data-delguide')); if (dg) { dg.cmp = null; delete dg.cmpFile; } touch(); drawMain(); return; }
+    if (t.hasAttribute('data-delguide')) { if (!window.confirm('Remove this change moment pay-out guide and its whole block?')) return; var dg = store.pathGet(state, t.getAttribute('data-delguide')); if (dg) { dg.cmp = null; delete dg.cmpFile; delete dg.cmpWhy; } touch(); drawMain(); return; }
     if (t.hasAttribute('data-addq')) { var nq = store.addQuote(state, t.getAttribute('data-addq')); openSet[nq.id] = true; touch(); drawMain(); var cards = document.querySelectorAll('.qcard'); if (cards.length) cards[cards.length - 1].scrollIntoView({ block: 'start' }); return; }
     if (t.hasAttribute('data-addp')) { var np = store.newProposed(); state.blocks.proposed.items.push(np); openSet[np.id] = true; touch(); drawMain(); return; }
     if (t.hasAttribute('data-del')) {

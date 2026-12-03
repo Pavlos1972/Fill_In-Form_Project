@@ -83,7 +83,7 @@ test('(B) a pay-out block saved by an older version, without the guide\'s other 
   assert.ok(calc.cmpStale({ number: '1', rows: [{ key: 'total', today: 1, projected: 2 }], growth: '5.0%', retirementAge: '65' }), 'only the CP, growth and retirement age: read again');
   const g = docs.cmpFromText(LAYOUT); assert.ok(!calc.cmpStale(g), 'a block read in full is not read again');
   const ui = app('js/ov-ui.js');
-  assert.ok(/q\.cmp && !calc\.cmpStale\(q\.cmp\)/.test(ui) && /calc\.cmpStale\(x\.cmp\) && calc\.cmpApplies\(x\)/.test(ui), 'Load looks for the guide of a stale block by itself');
+  assert.ok(/q\.cmp && !calc\.cmpStale\(q\.cmp\)/.test(ui) && /calc\.cmpStale\(x\.cmp\)\) \|\| \(!x\.cmp && x\.cmpFile\)\) && \(calc\.cmpApplies\(x\)/.test(ui), 'Load looks for the guide of a stale block by itself');
 });
 
 test('(A, 16:19 and 16:21) nothing in the pay-out is typed: no Correct by hand fold, no Type it in by hand; View guide, Remove guide, and Add guide on a missing one', () => {
@@ -117,10 +117,10 @@ test('(16:18) an opened policy\'s detail opens below the Total row (policies, in
 });
 
 test('the page is 3.5.1 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.ok(/^3\.5\.[123]$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.5\.[1234]$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261202[efgh]').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261202[efgh]').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[efgh]|20261203a)').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[efgh]|20261203a)').test(html), f + '.css'));
 });
 
 test('(16:23) does it have a change moment pay-out: the document\'s own statement (has / none / not stated) is read and decides the one line; a missing guide never says "does not have"', () => {

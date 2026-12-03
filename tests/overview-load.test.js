@@ -49,6 +49,7 @@ test('the Fact Find\'s debts and children help the reading: the quote\'s debt li
   assert.ok(/Match each debt line/.test(note) && /do not invent a line/.test(note));
   assert.strictEqual(docs.factNote(store.blank()), '', 'no Fact Find, no note');
   const q = read(s, [HOUSE, { type: 'child', name: 'Amy', life: { lump: 500000, monthly: 5000 } }, { type: 'debt', debt: 'Home loan', life: { lump: 1200000, monthly: 12000 } }, { type: 'debt', debt: '', life: { lump: 190000, monthly: 4000 } }, { type: 'debt', debt: 'Mahindra XUV 700', bank: 'Someone Bank', life: { lump: 300000, monthly: 6000 } }]);
+  require('../app/js/ov-check.js').fillDebtNames(s);          // Studio 3.5.4 (item 5): the bank is filled by the checks, from THAT debt only
   const debts = q.lines.filter(l => l.type === 'debt');
   assert.strictEqual(debts[0].bank, 'Test Bank', 'the bank the quote did not print comes from the Fact Find');
   assert.strictEqual(debts[1].debt, 'Car loan', 'a debt line with no name is named from the Fact Find row with the same instalment'); assert.strictEqual(debts[1].bank, 'Cars Bank');
@@ -132,14 +133,14 @@ test('the page: one load button, a More menu, Settings, no Documents panel, no b
 test('quotes are read before their pay-out guides in a bulk load; a guide is looked for by itself for each BrightRock quote; none found and an unmatched guide are said once', () => {
   const ui = app('js/ov-ui.js');
   assert.ok(/chain\(files\.filter\(function \(f\) \{ return !isGuide\(f\) && !isEmail\(f\) && !isAstute\(f\)( && !isOld\(f\))?; \}\)/.test(ui) && /chain\(files\.filter\(isGuide\)/.test(ui) && /chain\(files\.filter\(isEmail\)/.test(ui) && /files\.filter\(isAstute\)\.map/.test(ui), 'the guides come after the quotes, the BrightRock e-mails after the guides, the Astute reports (the fallback) last');
-  assert.ok(/function autoGuide\(q, o\)/.test(ui) && /if \(!calc\.cmpApplies\(q\) \|\| \(q\.cmp && !calc\.cmpStale\(q\.cmp\)\)\) return/.test(ui) && /var none = calc\.cmpNone\(q\) \? null : \{ msg: calc\.cmpMissing\(q\)/.test(ui), 'Studio 3.5: every BrightRock quote with a household need (and a BrightRock policy) looks for its guide: "Change moment pay-out guide not on file (CP <n>)" when there is none');
+  assert.ok(/function autoGuide\(q, o\)/.test(ui) && /if \(!(calc\.cmpApplies\(q\)|\(calc\.cmpApplies\(q\) \|\| \(q\.cmpFile && !q\.cmp\)\)) \|\| \(q\.cmp && !calc\.cmpStale\(q\.cmp\)\)\) return/.test(ui) && /var none = calc\.cmpNone\(q\) \? null : \{ msg: calc\.cmpMissing\(q\)/.test(ui), 'Studio 3.5: every BrightRock quote with a household need (and a BrightRock policy) looks for its guide: "Change moment pay-out guide not on file (CP <n>)" when there is none');
   assert.ok(/unmatchedGuides\[num\]/.test(ui) && /matches no quote that is loaded/.test(ui) && /res\.skip = true/.test(ui), 'a guide that matches no quote is listed once');
   assert.ok(/guideIn\(pool, num\)/.test(ui) && /ingest\(fs, \{ pool: res\.files, accepted: res\.accepted \|\| \[\], counted: true, dirs: dirs, notes: notes \}\)/.test(ui), 'the guide is looked for in the files of the client\'s folder that were listed, beside the quote, or in the quotes folder');
   const F = app('js/folders.js'); assert.ok(/quote\|goal\|rgar\|egar\|proposal\|analysis/.test(F), 'the listing of the client\'s folder now includes the quotes, goal and proposals folders (where the guides are)');
 });
 
 test('the contract: revision g, the page version 0.92, the layout still 0.1; new keys are only the line\'s match', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345](?:\.[123])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345](?:\.[1234])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = filled(), q = read(s, [{ type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }]); check.autoMatch(s, q);
   const j = JSON.parse(store.toJSON(s)); assert.strictEqual(j.blocks.fna.quotes[0].lines[0].match, 'factfind');
   assert.ok(/Revision g/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');

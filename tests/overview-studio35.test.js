@@ -79,7 +79,7 @@ test('B: the change moment pay-out guide is read from its own text, which drops 
   const ch = docs.cmpFromText(GUIDE_TEXT + '\nYour childcare needs - Mia Example\nDate Age next Childcare change moment pay-out\n30 November 2034 18 R40,500');
   assert.deepStrictEqual(ch.projChild.map(c => [c.title, c.rows.length, c.rows[0].amount]), [['Your childcare needs - Mia Example', 1, 40500]], 'a childcare section under its own heading');
   assert.strictEqual(docs.cmpFromText('scanned: no text'), null, 'a scan has no text: it needs the key');
-  const ui = app('js/ov-ui.js'); assert.ok(/OV\.view\.pdfText\(file\)/.test(ui) && /D\.cmpFromText\(t\)/.test(ui), 'the page reads a guide\'s own text first, with no key');
+  const ui = app('js/ov-ui.js'); assert.ok(/OV\.view\.pdfText\(file\)/.test(ui) && /D\.cmpFromText\(t(x)?\)/.test(ui), 'the page reads a guide\'s own text first, with no key');
 });
 
 test('B: the block in BrightRock\'s own format: heading, amounts as printed (R77,992, no cents), the guide\'s lines; a guide not on file says so; every BrightRock quote with a household need and every BrightRock policy', () => {

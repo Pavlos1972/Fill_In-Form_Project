@@ -154,7 +154,7 @@ test('Fill from Fact Find: the header, a starting item for every Fact Find row (
   assert.deepStrictEqual(B.goals.items.map(i => [i.kind, i.requested, i.note]), [['rgar', false, 'Client did not request for at this time'], ['egar', true, '']]);
   assert.deepStrictEqual(B.other.items.map(i => i.key), ['medical', 'gap', 'will', 'legacy', 'shortterm']);
   assert.strictEqual(B.other.items[0].company, 'Test Medical'); assert.strictEqual(B.other.items[2].company, 'Test Attorneys'); assert.ok(/up to date/.test(B.other.items[2].note));
-  assert.strictEqual(B.other.items[4].premium, 1479, 'short-term from the Fact Find, with Cameron Maritz as its broker'); assert.ok(/Cameron Maritz/.test(B.other.items[4].note));
+  assert.strictEqual(B.other.items[4].premium, 1479, 'short-term from the Fact Find, with Cameron Maritz as its broker'); assert.strictEqual(B.other.items[4].ffBroker, 'Cameron Maritz', 'Studio 3.5.4 (item 1): the broker is the broker column\'s, from one source, never words in the note');
   assert.ok([].concat(B.policies.items, B.group.items, B.investments.items).every(i => i.st === 'ff' && i.by === 'page' && i.src.kind === 'factfind'));
 });
 

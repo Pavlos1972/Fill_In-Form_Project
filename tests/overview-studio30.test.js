@@ -166,7 +166,7 @@ test('acceptance 9: Retirement funds holds the RA and the provident fund; Invest
   const ui = app('js/ov-ui.js');
   assert.ok(/<th>Investment<\/th><th>Policy number<\/th><th>Start date<\/th><th>Value<\/th><th>Value date and source<\/th><th>Contribution p\.m\.<\/th><th>Rate of return<\/th>/.test(ui));
   assert.ok(/<th>Fund<\/th><th>Type<\/th><th>Policy number<\/th><th>Start date<\/th><th>Value<\/th><th>Value date and source<\/th><th>Employee contribution p\.m\.<\/th><th>Employer contribution p\.m\.<\/th><th>Rate of return<\/th>/.test(ui));
-  assert.ok(/R p\.m\. - POI needed/.test(ui) && /Through employer/.test(ui), 'no payslip: the amber chip; an employer fund says Through employer');
+  assert.ok(/>POI needed</.test(ui) && /Through employer/.test(ui), 'no payslip: the amber chip; an employer fund says Through employer');
   const ra = calc.retirementFunds(s)[0]; assert.strictEqual(ra.employer, 'N/A', 'an RA has no employer');
 });
 
