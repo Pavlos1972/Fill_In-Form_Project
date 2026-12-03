@@ -194,10 +194,10 @@ test('acceptance 10: the Servicing change is detected from its lines (the file n
 
 test('spec 8: every quote is one block with the nine parts in order; the heading reads "<Insurer> <kind> <number> · <date> · R<premium> p.m."', () => {
   const s = settled(), q = s.blocks.svChange.quotes[0];
-  assert.strictEqual(calc.quoteHeading(q), 'BrightRock Servicing change 120000002 · 05/11/2026 · R6,120.00 p.m.');
+  assert.ok(/^BrightRock Servicing change (CP )?120000002 · 05\/11\/2026 · (on BrightRock policy \d+ · )?R6,120\.00 p\.m\.$/.test(calc.quoteHeading(q, s)), calc.quoteHeading(q, s));          // Studio 3.5.5: CP and the policy it is on
   assert.deepStrictEqual(['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction', 'svchange', 'fna', 'shortfall', 'reduced', 'comparative'].map(k => calc.KIND_LABEL[k]), ['Servicing FNA', 'Servicing shortfall', 'Servicing reduced', 'Straight increase', 'Straight reduction', 'Servicing change', 'FNA', 'Shortfall', 'Reduced', 'Comparative']);
   const ui = app('js/ov-ui.js'), card = ui.slice(ui.indexOf('function quoteCard('), ui.indexOf('\n  }\n', ui.indexOf('function quoteCard(')));
-  const order = ['class="kchip"', 'calc.quoteHeading(q)', 'class="onpol"', 'class="qdet"', 'linesTable(p, q, false)', 'payout', 'Compared with what you have now', 'svChangesHTML(q)', '<h4>Decision</h4>'].map(x => card.lastIndexOf(x));
+  const order = ['class="kchip"', 'calc.quoteHeading(q', 'class="onpol"', 'class="qdet"', 'linesTable(p, q, false)', 'payout', 'Compared with what you have now', 'svChangesHTML(q)', '<h4>Decision</h4>'].map(x => card.lastIndexOf(x));
   assert.ok(order.every(i => i > 0), 'all nine parts are there'); assert.ok(card.indexOf("'<p class=\"qdet\">'") < card.indexOf("linesTable(p, q, false) + payout") && card.indexOf('<h4>Decision</h4>') > card.indexOf('svChangesHTML(q)'), 'in the order of spec 8');
   assert.ok(/payoutBlock\(q, p\)/.test(card) && /calc\.cmpMissing\(o\)/.test(ui), 'a BrightRock quote with no CMPO guide says so (Studio 3.5: "Change moment pay-out guide not on file (CP ...)")');
 });

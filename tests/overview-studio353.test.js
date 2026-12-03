@@ -137,8 +137,8 @@ test('item 6: "Compared with what you have now": an income protector nobody has 
 });
 
 test('the page is 3.5.3, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.5\.[34]$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.5\.[345]$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[gh]|20261203a)').test(html), f));
-  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[gh]|20261203a)').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[gh]|20261203[ab])').test(html), f));
+  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[gh]|20261203[ab])').test(html), f + '.css'));
 });

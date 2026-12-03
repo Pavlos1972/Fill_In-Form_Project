@@ -44,8 +44,8 @@ test('faults 3 and 4: no green bar under a menu entry, no stray line under a pag
 
 test('fault 5: the trade name and number on policy, group, investment and fund headings', () => {
   assert.strictEqual(calc.nameNo('BrightRock Life Ltd', '700000001'), 'BrightRock 700000001');
-  assert.ok((app('js/ov-ui.js').match(/calc\.nameNo\(/g) || []).length >= 5, 'the Studio\'s policy, group, investment and fund headings');
-  ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok((app(f).match(/calc\.nameNo\(/g) || []).length >= 2 && /tradeName\(i\.provider\)/.test(app(f)), f + ': policy rows by name and number; investment and fund rows by trade name beside their own policy-number column'));
+  assert.ok((app('js/ov-ui.js').match(/calc\.(nameNo|polName|contractId)\(/g) || []).length >= 5, 'the Studio\'s policy, group, investment and fund headings');
+  ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok((app(f).match(/calc\.(nameNo|polName)\(/g) || []).length >= 2 && /tradeName\(i\.provider\)/.test(app(f)), f + ': policy rows by name and number; investment and fund rows by trade name beside their own policy-number column'));
 });
 
 test('fault 6: never "Not found" in a figure cell or a check sentence; a fund\'s source in words', () => {
