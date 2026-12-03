@@ -237,7 +237,9 @@
       return readBack(h, text).then(function (v) {
         if (v === 'different') { refreshChrome(); toast('The saved file does not match the form, so your work is still kept here. Try Save again.', 7000); return; }
         dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote();
-        if (FS && h) { var rec = FS.record('factfind', ffWho(), h.name, 'factfind', h); if (rec) loadedAt = syncSeen = rec.at; }          // 6.2.1: the client's other open tabs show this save toast(lastRenamed && (lastRenamed.renamed || lastRenamed.kept) && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
+        /* 6.2.1: the client's other open tabs show this save */
+        if (FS && h) { var rec = FS.record('factfind', ffWho(), h.name, 'factfind', h); if (rec) loadedAt = syncSeen = rec.at; }
+        toast(lastRenamed && (lastRenamed.renamed || lastRenamed.kept) && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
       });
     }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
