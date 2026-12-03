@@ -219,16 +219,22 @@
     return h.getFile().then(function (f) { return f.text(); }).then(function (t) { return t === text ? 'ok' : 'different'; }, function () { return 'unchecked'; });
   }
   /* The draft in the browser is removed only once the file is on disk and has been read back and matches. If the check fails or cannot be made, the draft stays. */
+  /* Fact Find 6.2 (Paul, 03/12/2026): ONE file per review. "Fact Find (Audio to Text) - <first meeting date> - (Name)", with " - updated dd.mm.yy" when it is saved on a later day; a file opened from a folder is saved back into THAT folder
+     (a year folder such as "2. Fact Find\2026" too) and renamed, never copied: the old name is removed, or the page says it could not be. Save as… keeps its own choice. */
+  function ffJsonName() { return (window.FF && FF.review ? FF.review.ffName(state, util.todayDMY()) : currentBase()) + '.json'; }
+  var lastRenamed = null;
   function saveJson(forceAs) {
-    var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
-    return writeFile(blob, currentBase() + '.json', 'Fact Find', '.json', forceAs ? null : fileHandle, 'fact-find-data', fileHandle, { auto: !forceAs }).then(function (h) {
+    var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' }), FU = window.FF && FF.foldersUI, name = forceAs ? currentBase() + '.json' : ffJsonName();
+    lastRenamed = null;
+    var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, {}).then(function (r) { lastRenamed = r; if (r.label) lastFolder = r.label; return r.handle; }) : writeFile(blob, name, 'Fact Find', '.json', forceAs ? null : fileHandle, 'fact-find-data', fileHandle, { auto: !forceAs });
+    return go.then(function (h) {
       if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); }
       else if (!fileBase) fileBase = currentBase();
       return readBack(h, text).then(function (v) {
         if (v === 'different') { refreshChrome(); toast('The saved file does not match the form, so your work is still kept here. Try Save again.', 7000); return; }
-        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote(); toast(lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder ? 9000 : 0); logRemind();
+        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote(); toast(lastRenamed && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
       });
-    }).catch(function (e) { if (saveFailed(e, blob, currentBase() + '.json')) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
+    }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
   function makePdf() { return FF.pdf.build(state); }
   function savePdf() {
