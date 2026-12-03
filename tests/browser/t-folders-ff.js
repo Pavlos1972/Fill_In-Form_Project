@@ -217,13 +217,14 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => /Opened/.test(document.querySelector('#toast').textContent)), 'a Fact Find was opened from the client\'s 2. Fact Find folder');
   await client('Annabel', 'Kuiper'); await p.evaluate(() => { FF.store.setField(FF.app.state, 'cell', '082 111 2222'); });
   await act('#btnSave'); await p.waitForTimeout(500);
-  const after = await peek(FFDIR.concat([FFNAME]), 'file');
-  ok(after !== old && /082 111 2222/.test(after) && (await calls()).length === 0 && !(await dlg()), 'Save writes straight back to the file that was opened (no search, no window)');
+  const nn11 = await p.evaluate(() => FF.review.ffName(FF.app.state, FF.util.todayDMY()) + '.json');          // Fact Find 6.2: saved back into ITS folder and renamed "... - updated dd.mm.yy" (one file: the old name is gone)
+  const after = await peek(FFDIR.concat([nn11]), 'file'), gone = !(await names(FFDIR)).includes(FFNAME) || nn11 === FFNAME;
+  ok(after && /082 111 2222/.test(after) && gone && (await calls()).length === 0 && !(await dlg()), 'Save writes back into the folder of the file that was opened, renamed ' + nn11 + ' (no search, no window, no second copy)');
   const pn11 = (await pdf1()) + '.pdf';
   await act('#btnPdf'); await finish();
   ok((await peek(FFDIR.concat([pn11]), 'file') || '').startsWith('%PDF-') && /Saved in Kuiper, Annabel \\ 2\. Fact Find/.test(await toast()), 'the PDF goes beside it, in the same 2. Fact Find folder: ' + pn11);
   await clearToast(); await p.click('#btnSaveAs'); await p.waitForTimeout(600);
-  ok((await calls()).length === 1 && await p.evaluate(n => window.__calls[0].startIn && window.__calls[0].startIn.kind === 'file' && window.__calls[0].startIn.name === n, FFNAME), 'Save as… opens the normal Save window (started beside the file that was opened, so in that same folder), not the automatic save');
+  ok((await calls()).length === 1 && await p.evaluate(n => window.__calls[0].startIn && window.__calls[0].startIn.kind === 'file' && window.__calls[0].startIn.name === n, nn11), 'Save as… opens the normal Save window (started beside the file that was opened, so in that same folder), not the automatic save');
 
   /* ---- phone width: the Folders… button is still on the screen and the dialog fits ---- */
   await p.setViewportSize({ width: 390, height: 800 });

@@ -10,7 +10,7 @@
   html { color-scheme: light; }
   body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; padding-inline: 16px; padding-block: 14px 40px; }
 </style>
-<link rel="stylesheet" href="css/app.css?v=20261124j">
+<link rel="stylesheet" href="css/app.css?v=20261203d">
 <link rel="stylesheet" href="css/folders.css?v=20261118c">
 <style>
   @keyframes vwait { 0%, 100% { box-shadow: 0 0 0 3px #e5483a, 0 0 14px 3px rgba(255,176,32,.55); } 50% { box-shadow: 0 0 0 3px #f06a2b, 0 0 28px 9px rgba(255,176,32,.9); } }
@@ -62,6 +62,9 @@
           <a class="btn ghost small" id="linkSR" href="short-risk.html?from=factfind" target="_blank" rel="noopener" title="Open the Risk Application in another tab, filled from this Fact Find">Risk Application &#8599;</a>
           <a class="btn ghost small" id="linkCS" href="capture-sheet.html?from=factfind" target="_blank" rel="noopener" title="Open the Investment Application in another tab, filled from this Fact Find">Investment Application &#8599;</a>
           <a class="btn ghost small" id="linkOV" href="overview.html?from=factfind" target="_blank" rel="noopener" title="Open the Client Overview Studio in another tab, filled from this Fact Find">Client Overview Studio &#8599;</a>
+          <hr class="ofsep">
+          <button class="btn ghost small" id="btnNextReview" type="button" title="Start next year&#39;s review from this Fact Find: the stable facts are carried (each amber, to confirm), the meeting answers start empty, and it is saved in the client&#39;s 2. Fact Find\&lt;year&gt;. This Fact Find is not touched.">Start next review</button>
+          <button class="btn ghost small" id="btnHistory" type="button" title="The changes recorded in this Fact Find: what the Client Overview wrote into it and what Start next review carried, with the old and new value">Changes&hellip;</button>
         </div>
       </details>
       <table class="svc" id="svcTable" aria-label="Anthropic and OpenAI: the key and what it has cost" hidden>
@@ -79,8 +82,6 @@
       <button class="btn ghost small" id="btnNew" type="button">New</button>
       <button class="btn ghost small" id="btnOpen" type="button">Open…</button>
       <button class="btn ghost small" id="btnFolders" type="button" title="Connect your New Business and Client Files folders, so a first Save goes straight into the client&#39;s 2. Fact Find folder">Folders…</button>
-      <button class="btn ghost small" id="btnNextReview" type="button" title="Start next year&#39;s review from this Fact Find: the stable facts are carried (each amber, to confirm), the meeting answers start empty, and it is saved in the client&#39;s 2. Fact Find\&lt;year&gt;. This Fact Find is not touched.">Start next review</button>
-      <button class="btn ghost small" id="btnHistory" type="button" title="The changes recorded in this Fact Find: what the Client Overview wrote into it and what Start next review carried, with the old and new value">Changes&hellip;</button>
     </div>
     <div class="grp mid">
       <button class="btn ghost small" id="btnTimer" type="button" aria-pressed="false" title="Meeting timer. Click to start; it also starts by itself when you press Listen."><span class="vm-dot"></span>Meeting <span id="tmText">0:00:00</span></button>

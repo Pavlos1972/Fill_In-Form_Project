@@ -112,7 +112,7 @@
         return readBack(h, text).then(function (v) {
           if (v === 'different') { refreshChrome(); toast('The saved file does not match the overview, so your work is still kept here. Try Save again.', 7000); return; }
           dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); redraw();
-          toast((renamed ? FU.renamedText(renamed, 'The overview') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as…' : 'Saved.') + ffSayText(ffRes), lastFolder || ffRes ? 12000 : 0);
+          toast((renamed && (renamed.renamed || renamed.kept) ? FU.renamedText(renamed, 'The overview') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as…' : 'Saved.') + ffSayText(ffRes), lastFolder || ffRes ? 12000 : 0);
         });
       }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });
     });

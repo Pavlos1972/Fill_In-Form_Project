@@ -232,7 +232,7 @@
       else if (!fileBase) fileBase = currentBase();
       return readBack(h, text).then(function (v) {
         if (v === 'different') { refreshChrome(); toast('The saved file does not match the form, so your work is still kept here. Try Save again.', 7000); return; }
-        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote(); toast(lastRenamed && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
+        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); folderNote(); toast(lastRenamed && (lastRenamed.renamed || lastRenamed.kept) && FU && FU.renamedText ? FU.renamedText(lastRenamed, 'The Fact Find') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as\u2026' : 'Saved.', lastFolder || lastRenamed ? 9000 : 0); logRemind();
       });
     }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
@@ -1026,8 +1026,9 @@
       }); });
     }).catch(function (e) { toast(say + ' It could not be saved by itself (' + (e && e.message || 'unknown') + '): Save it.', 10000); });
   }
-  var nrb = $('#btnNextReview'); if (nrb) nrb.addEventListener('click', startNextReview);
-  var hb = $('#btnHistory'); if (hb) hb.addEventListener('click', function () { FF.review.showHistory(document, state, 'Changes in this Fact Find'); });
+  var closeRM = function () { var rm = $('#otherForms'); if (rm) rm.open = false; };
+  var nrb = $('#btnNextReview'); if (nrb) nrb.addEventListener('click', function () { closeRM(); startNextReview(); });
+  var hb = $('#btnHistory'); if (hb) hb.addEventListener('click', function () { closeRM(); FF.review.showHistory(document, state, 'Changes in this Fact Find'); });
   if (window.FF && FF.foldersUI) FF.foldersUI.init(folderNote);                              // the connection made on the Risk Application or the Investment Application is the same one: same address, same stored folders
   $('#btnPreview').addEventListener('click', previewPdf);
   $('#btnPdf').addEventListener('click', savePdf);
