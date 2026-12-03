@@ -3399,8 +3399,9 @@
     catch (e) { toast(e.message || 'Could not open the Fact Find the Studio sent.', 7000); }
     if (HFS) HFS.clearFull();
   }
-  if (FROM && restored && HFS.sameClient(FROM.who, restored.header.fname, restored.header.sname) !== false) { restored = null; draftHold = false; }          // 6.2: the same client's old draft is not offered: the folder's file is newer
-  if (FROM && (!restored || (HFS.sameClient(FROM.who, restored.header.fname, restored.header.sname) === false))) {
+  var rWho = function (r) { return r && r.f ? { f: r.f.fname && r.f.fname.v, s: r.f.sname && r.f.sname.v } : { f: '', s: '' }; };          // 6.2: a Fact Find draft has no header (the older line read restored.header and threw when a draft was there)
+  if (FROM && restored && HFS.sameClient(FROM.who || {}, rWho(restored).f, rWho(restored).s) !== false) { restored = null; draftHold = false; }          // 6.2: the same client's old draft is not offered: the folder's file is newer
+  if (FROM && (!restored || (HFS.sameClient(FROM.who || {}, rWho(restored).f, rWho(restored).s) === false))) {
     var fromWho = [FROM.who.fname, FROM.who.sname].filter(Boolean).join(' ') || 'the client';
     if (!restored || !store.clientName(restored)) { restored = null; draftHold = false; openFromStudio(); }
     else {
