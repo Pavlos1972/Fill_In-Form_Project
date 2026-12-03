@@ -47,7 +47,7 @@ test('a debt\'s missing instalment is taken from the client\'s current Fact Find
   assert.ok(!home.via || !home.via['life.monthly'], 'no reference text');
   assert.strictEqual(rev.life.monthly, 1873, '"FNB Rev Credit" is the Fact Find\'s "Revolving credit": same debt');
   assert.strictEqual(fna.lines[0].life.monthly, 9500, 'a quote\'s own figure is kept');
-  const notes = check.run(s, { ran: true }).problems.filter(p => p.id === 'src.note'); assert.ok(notes.length >= 1 && /current Fact Find ff\.json/.test(notes[0].message), 'one line in the Checks panel for the document');
+  const notes = check.run(s, { ran: true }).problems.filter(p => p.id === 'src.note'); assert.ok(notes.some(p => /current Fact Find ff\.json/.test(p.message)), 'one line in the Checks panel for the document');          // Studio 3.5.4: a bank taken from the Fact Find has its own line too
   assert.strictEqual(check.realOnes(notes).length, 0, 'said, never counted');
   const typed = quote(withFF(), 'reduced', '100000084', [Object.assign(HOME(null), { life: { lump: 900000, monthly: null } })]); typed.lines[0].life.monthly = 7777; typed.lines[0].by = 'person';
   check.fillInstalments({ blocks: { policies: { items: [] }, reduced: { quotes: [typed] }, fna: { quotes: [] }, shortfallQuote: { quotes: [] }, comparative: { quotes: [] } }, factFind: { facts: { debts: [] } } }); assert.strictEqual(typed.lines[0].life.monthly, 7777);
@@ -103,8 +103,8 @@ test('block 11: a box that is still empty gets the Fact Find\'s answer whatever 
   assert.ok(s.blocks.other.items.every(i => i.st === 'verify' || i.st === 'empty'), 'carried over "to check"');
   store.fillFromFactFind(s, JSON.stringify(FFJ(OTHER)), 'ff2.json');
   const it = k => s.blocks.other.items.filter(i => i.key === k)[0];
-  assert.match(it('medical').note, /^Medical aid; broker Another broker; Premium paid by the employer\. \(Fact Find 10\/11\)$/, 'medical aid: the answers and the note, with their source');
-  assert.match(it('gap').note, /^Gap cover: Yes; broker Another broker; Quote requested\. \(Fact Find 10\/11\)$/); assert.strictEqual(it('gap').company, 'Test Gap Co.');
+  assert.match(it('medical').note, /^Medical aid; Premium paid by the employer\. \(Fact Find 10\/11\)$/, 'medical aid: the answers and the note, with their source');
+  assert.match(it('gap').note, /^Gap cover: Yes; Quote requested\. \(Fact Find 10\/11\)$/); assert.strictEqual(it('gap').company, 'Test Gap Co.');
   const s2 = store.startReview(old, '24/11/2026').state; s2.blocks.other.items.filter(i => i.key === 'medical')[0].note = 'Typed last year: R1 800 a month'; s2.blocks.other.items.filter(i => i.key === 'medical')[0].src = { kind: 'previous', file: 'old', date: '' };
   store.fillFromFactFind(s2, JSON.stringify(FFJ(OTHER)), 'ff2.json');
   const n2 = s2.blocks.other.items.filter(i => i.key === 'medical')[0].note; assert.ok(/\(Fact Find 10\/11\) · Typed last year: R1 800 a month$/.test(n2), 'last year\'s note stays, this year\'s Fact Find part in front: ' + n2);
@@ -185,7 +185,7 @@ test('every need line (household, child, debt, death-related, additional expense
 
 /* ---------- the contract ---------- */
 test('the contract: revision l, the page version 0.95, the layout still 0.1; new keys are only aciPoints (policy, quote) and via (line)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345](?:\.[123])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345](?:\.[1234])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision l/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
   const s = withFF(), q = quote(s, 'fna', '100000081', [HOME(null)]); check.settleAll(s); const back = store.fromJSON(store.toJSON(s));
   assert.strictEqual(back.blocks.fna.quotes[0].lines[0].oldsrc['life.monthly'].kind, 'factfind-json', 'Studio 3.5: the source (oldsrc) survives a save and an open');

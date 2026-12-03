@@ -108,8 +108,9 @@ test('items 4 and 5: the broker on record: green for Wealth Revolution and its s
   assert.deepStrictEqual([b({ ffBroker: 'Other broker' }).st, b({ ffBroker: 'Other broker' }).text], ['not', 'Another broker']);
   assert.strictEqual(b({ ffBroker: 'Through company' }).text, 'Through the company');
   assert.deepStrictEqual([b({}).st, b({}).text], ['unknown', 'Broker on record not known'], 'never a guess');
-  assert.strictEqual(b({ brokerFolder: 'pk', ffBroker: 'Other broker' }).st, 'wr', 'the folder says Linked to PK');
-  assert.strictEqual(b({ brokerFolder: 'not', ffBroker: 'Paul K' }).st, 'not', 'the folder says Not linked to PK');
+  assert.strictEqual(b({ brokerFolder: 'pk' }).st, 'wr', 'the folder says Linked to PK');
+  assert.strictEqual(b({ brokerFolder: 'not' }).st, 'not', 'the folder says Not linked to PK');
+  assert.strictEqual(b({ brokerFolder: 'pk', ffBroker: 'Other broker' }).st, 'unknown', 'Studio 3.5.4 (item 1): the folder and the Fact Find disagree: amber, never a silent choice');
   const s = marsh();
   const funds = calc.retirementFunds(s); assert.ok(funds.length && funds.every(f => f.item.ffBroker), 'every retirement fund carries the Fact Find\'s broker');
   assert.ok(s.blocks.other.items.filter(i => i.key === 'shortterm')[0].ffBroker === 'Cameron Maritz');
@@ -136,8 +137,8 @@ test('item 6: "Compared with what you have now": an income protector nobody has 
 });
 
 test('the page is 3.5.3, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.strictEqual(OV.schema.pageVersion, '3.5.3'); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.5\.[34]$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261202[gh]').test(html), f));
-  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261202[gh]').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[gh]|20261203a)').test(html), f));
+  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[gh]|20261203a)').test(html), f + '.css'));
 });

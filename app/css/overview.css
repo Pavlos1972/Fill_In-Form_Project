@@ -533,3 +533,7 @@ p.cmpnone { margin: 6px 0; color: var(--ink); }          /* Studio 3.5.1: a poli
 small.bkt { display: block; } small.bkt.bk-wr { color: #1f7a45; } small.bkt.bk-not { color: #b3261e; } small.bkt.bk-unknown { color: #8a5a00; }
 .bkc { display: inline-flex; gap: 5px; align-items: center; } .bkc.bk-wr { color: #1f7a45; } .bkc.bk-not { color: #b3261e; } .bkc.bk-unknown { color: #8a5a00; }
 .bkro { min-height: 34px; display: flex; align-items: center; }
+/* Studio 3.5.4 (item 5): a debt with no bank from any source */
+small.banknk { display: block; margin-top: 3px; color: var(--warn, #9a6200); font-weight: 600; font-size: 12px; }
+/* Studio 3.5.4 (item 2): the contributions a statement prints, on their own labelled line */
+small.cwords { display: block; white-space: normal; }

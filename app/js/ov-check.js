@@ -107,7 +107,7 @@
         }
         if (isNum(q.disabilityAge) && isNum(h.disabilityAge) && q.disabilityAge !== h.disabilityAge) add('age', block, where, 'The quote covers disability to age ' + q.disabilityAge + '; the Fact Find says ' + h.disabilityAge + '.');
         if (kind === 'reduced' && !q.counterOf && isNum(q.premium) && isNum(h.premiumBudget) && q.premium > h.premiumBudget + tol) add('budget', block, where, 'The premium of ' + fmtR(q.premium) + ' is above the client\'s budget of ' + fmtR(h.premiumBudget) + '.');
-        if (calc.cmpApplies(q) && figures && !q.cmp && !calc.cmpNone(q) && calc.quoteRole(state, q).role !== 'background') add('gaps', block, where, (q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read' : calc.cmpMissing(q)) + '.');          /* Studio 3.5: Paul's words; every BrightRock quote with a household need */
+        if (calc.cmpApplies(q) && figures && !q.cmp && !calc.cmpNone(q) && calc.quoteRole(state, q).role !== 'background') add('gaps', block, where, (q.cmpFile ? calc.cmpUnread(q) : calc.cmpMissing(q) + '.'));          /* Studio 3.5: Paul's words; every BrightRock quote with a household need */
         if (q.counterOf) { var nt = calc.termsToCheck(q); if (nt) add('counter.terms', block, where, nt + (nt === 1 ? ' term' : ' terms') + ' read from the counter offer letter or the underwriters\' e-mail ' + (nt === 1 ? 'is' : 'are') + ' to check (the Terms checked button confirms them).'); }          // round 1.2
         if (q.counterOf && q.offer) { var cpm = calc.counterPremium(state, q), po = q.offer, pw = calc.premiumWarning(state, q);
           if (pw) add('counter.premium', block, where, pw);                                                    // round 1.3 (Paul): the revised Cover Proposal must match the letter exactly: any difference, even a cent, names both figures
@@ -323,16 +323,36 @@
   var KIND_WORD = { fna: 'FNA quote', shortfall: 'shortfall quote', reduced: 'reduced quote' };
   /* Studio 3.0 (spec 4.3): a debt line's name and bank come from the document; where the document lacks them, from the matching Fact Find debt (by name, then amount). Never blank when the Fact Find has them. Only empty boxes
      are filled, and the line says where they came from. Returns how many boxes were filled. */
+  /* Studio 3.5.4 (item 5, Paul): a debt's bank is never carried from another debt. It comes from the document; else from the Fact Find's debt of THAT name (the same words, or the one Fact Find debt that names it in other words);
+     else from the newest overview's matching block (applyOldFigures); else it stays blank and the table says "Bank not known" in amber. A bank the page itself put there earlier from another debt (a debt of the Fact Find that
+     belongs to another line of the same quote, or a match by amounts only) is taken away again. */
   function fillDebtNames(state) {
     var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], owners = [];
     if (!ffDebts.length) return 0;
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { owners.push(q); }); });
     calc.active(state.blocks.policies.items).forEach(function (it) { owners.push(it); });
+    var blank = function (v) { return v == null || String(v).trim() === ''; }, keys = function (d) { return [norm(d.desc), norm(d.type), norm(d.prov + ' ' + d.type)].filter(Boolean); };
+    var named = function (l, d) {          // the line's own name is this Fact Find debt's name
+      if (blank(l.debt)) return false;
+      if (keys(d).indexOf(norm(l.debt)) >= 0) return true;
+      /* every word of the line's name is a word (or the start of one: Rev = Revolving) of THIS Fact Find debt: House - Riverside is not the Fact Find's House (a new bond), FNB Rev Credit is FNB's Revolving credit */
+      var words = function (t) { return norm(t).split(' ').filter(function (w) { return w.length > 1; }); }, mine = words([d.desc, d.type, d.prov].join(' '));
+      var covered = function (x) { var ws = words([x.desc, x.type, x.prov].join(' ')); return words(l.debt).every(function (t) { return ws.some(function (w) { return w === t || (t.length >= 3 && w.indexOf(t) === 0) || (w.length >= 3 && t.indexOf(w) === 0); }); }); };
+      return !!mine.length && covered(d) && ffDebts.filter(covered).length === 1;
+    };
     owners.forEach(function (o) {
-      calc.matchDebts(calc.activeLines(o), ffDebts).pairs.forEach(function (p) {
-        var l = p.line, d = p.ff, blank = function (v) { return v == null || String(v).trim() === ''; };
-        if (blank(l.debt) && (d.desc || d.type)) { l.debt = d.desc || d.type; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
-        if (blank(l.bank) && d.prov) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
+      var lines = calc.activeLines(o), pairs = calc.matchDebts(lines, ffDebts).pairs, mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
+      pairs.forEach(function (p) {
+        var l = p.line, d = p.ff, wasBlank = blank(l.debt);
+        if (wasBlank && (d.desc || d.type)) { l.debt = d.desc || d.type; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
+        if (blank(l.bank) && d.prov && (wasBlank || named(l, d))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
+      });
+      lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {
+        var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (named(l, own.ff) || (l.via && l.via.debt));
+        if (ok) return;
+        var fromPage = l.via && l.via.bank === 'from the Fact Find';
+        var other = pairs.some(function (p) { return p.line !== l && norm(p.ff.prov) === norm(l.bank); }) && !ffDebts.some(function (d) { return norm(d.prov) === norm(l.bank) && named(l, d); });
+        if (fromPage || other) { delete l.bank; if (l.via) { delete l.via.bank; if (!Object.keys(l.via).length) delete l.via; } n++; }
       });
     });
     return n;

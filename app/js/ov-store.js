@@ -365,6 +365,8 @@
   /* Reads a saved Fact Find (parsed) and gathers what the overview uses (section 11 of the contract). */
   function factsFrom(j) {
     var f = function (id) { var c = j.f && j.f[id]; return c && c.v != null ? String(c.v).trim() : ''; };
+    /* Studio 3.5.4 (item 1, Paul): a Broker on record box the adviser never touched (the starting Other broker, status preset) is not an answer: not known. */
+    var fb = function (id) { var c = j.f && j.f[id]; return c && c.st === 'preset' ? '' : f(id); };
     var rows = function (key) { return ((j.l && j.l[key]) || []).map(function (r) { return (r && r.d) || {}; }); };
     var any = function (d) { return Object.keys(d).some(function (k) { return str(d[k]) !== ''; }); };
     var keyed = function (list, fields) {
@@ -390,9 +392,9 @@
       rgar: /^request/i.test(f('rgar_req')), egar: /^request/i.test(f('egar_req')),
       asked: quotesAsked(f, rows),
       answers: { hasRisk: f('has_risk'), hasGroup: f('has_group'), hasRa: f('has_ra'), hasPp: f('has_pp'), hasInv: f('has_inv'), raqReqs: rows('raq').map(function (d) { return str(d.req); }).filter(Boolean), refSti: f('ref_sti') },     // what the Fact Find answered, for the Presentation's sentences (never guessed: an empty answer says so)
-      other: { ma: { value: f('ma'), provider: f('ma_prov'), plan: f('ma_plan'), broker: f('ma_broker') }, gap: { value: f('gap'), provider: f('gap_prov'), broker: f('gap_broker') },
-        will: { value: f('will'), where: f('will_where') === 'Other' ? f('will_where_other') : f('will_where'), up: f('will_up'), broker: f('will_broker'), date: f('will_date') },
-        shortterm: { value: f('sti'), broker: f('sti_broker'), personal: money(f('sti_personal')) } },
+      other: { ma: { value: f('ma'), provider: f('ma_prov'), plan: f('ma_plan'), broker: fb('ma_broker') }, gap: { value: f('gap'), provider: f('gap_prov'), broker: fb('gap_broker') },
+        will: { value: f('will'), where: f('will_where') === 'Other' ? f('will_where_other') : f('will_where'), up: f('will_up'), broker: fb('will_broker'), date: f('will_date') },
+        shortterm: { value: f('sti'), broker: fb('sti_broker'), personal: money(f('sti_personal')) } },
       business: (function () {          // round 2.8 (rulebook section 9): the business, from the Fact Find's Occupation page and its Business Assurance priority (no ID or cell number of a partner is copied)
         var q = function (type, req, o) { return Object.assign({ type: type, req: f(req) }, o); };
         return { owner: f('bizowner'), name: f('biz_name'), structure: f('biz_struct') === 'Other' ? f('biz_struct_other') : f('biz_struct'), does: f('biz_does'), hasPartners: f('biz_partners'), share: f('biz_pct'), loans: f('biz_loans'), assurance: f('biz_assur'),
@@ -501,14 +503,14 @@
     function pickOf(key) {
       var o = facts.other, ma = o.ma, gap = o.gap, wl = o.will, st = o.shortterm, mad = od.ma || {}, gapd = od.gap || {}, wd = od.will || {}, sd = od.shortterm || {}, text = '', pick;
       if (key === 'medical') {
-        text = join([ma.value === 'None' ? 'No medical aid' : ma.value, ma.value && ma.value !== 'None' && ma.broker ? 'broker ' + bkWord(ma.broker) : '', mad.note]);
+        text = join([ma.value === 'None' ? 'No medical aid' : ma.value, mad.note]);
         pick = { company: ma.provider, product: ma.plan, wr: isWR(ma.broker), note: text };
       } else if (key === 'gap') {
-        text = join([gap.value ? 'Gap cover: ' + gap.value : (ma.value === 'None' ? 'No medical aid, so no gap cover' : ''), gap.value && gap.value !== 'No' && gap.broker ? 'broker ' + bkWord(gap.broker) : '', gapd.note]);
+        text = join([gap.value ? 'Gap cover: ' + gap.value : (ma.value === 'None' ? 'No medical aid, so no gap cover' : ''), gapd.note]);
         pick = { company: gap.provider, wr: isWR(gap.broker), note: text };
       } else if (key === 'will') {
         var has = wl.value === 'Yes' ? (wl.up === 'Yes' ? 'Has a will, up to date' : wl.up === 'No' ? 'Has a will, not up to date' : 'Has a will') : wl.value === 'No' ? 'No will' : wl.value;
-        text = join([has, wl.date ? 'last updated ' + wl.date : '', wl.where ? 'held with ' + wl.where : '', wl.value === 'Yes' && wl.broker ? 'broker ' + bkWord(wl.broker) : '', wd.note]);
+        text = join([has, wl.date ? 'last updated ' + wl.date : '', wl.where ? 'held with ' + wl.where : '', wd.note]);
         pick = { company: wl.where, wr: isWR(wl.broker), note: text };
       } else if (key === 'legacy') {
         var cap = /capital legacy/i.test(wl.where || '') || /capital legacy/i.test(wd.ref || '');
@@ -516,7 +518,7 @@
         pick = cap || text ? { company: cap ? 'Capital Legacy' : '', note: text } : {};
       } else if (key === 'shortterm') {
         var covers = [yes(sd.car) ? 'car' : '', yes(sd.house) ? 'household contents' : '', yes(sd.struct) ? 'structural' : '', yes(sd.biz) ? 'business' : ''].filter(Boolean);
-        text = join([st.value === 'Yes' ? 'Has short-term insurance' : st.value === 'No' ? 'No short-term insurance' : st.value, st.value === 'Yes' && st.broker ? 'broker ' + bkWord(st.broker) : '', covers.length ? 'covers ' + covers.join(', ') : '',
+        text = join([st.value === 'Yes' ? 'Has short-term insurance' : st.value === 'No' ? 'No short-term insurance' : st.value, covers.length ? 'covers ' + covers.join(', ') : '',
           calc.isNum(sd.bizSpend) ? 'business spend ' + calc.fmtR(sd.bizSpend) : '', sd.note, sd.ref]);
         pick = { company: '', wr: false, note: text, premium: st.personal };
       } else pick = {};

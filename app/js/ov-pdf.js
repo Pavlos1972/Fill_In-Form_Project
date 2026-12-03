@@ -102,7 +102,7 @@
   function stdBody(c) {
     var T = calc.stdTable(c, curState), n = T.rows.length;
     return T.rows.map(function (r, k) {
-      var need = r.need + (r.sub ? '\n' + r.sub : '') + (r.chip ? '\n' + r.chip : '');
+      var need = r.need + (r.sub ? '\n' + r.sub : '') + (r.bankNA ? '\nBank not known' : '') + (r.chip ? '\n' + r.chip : '');
       var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 22 : 17) : 9, r.chip ? 17 : 9);
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
@@ -187,7 +187,7 @@
     if (!m) {
       if (!(calc.cmpApplies(q) || q.cmpFile)) return y;
       setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
-      return note(doc, y, q.cmpFile ? 'The change moment pay-out guide ' + q.cmpFile + ' is on file but could not be read.' : calc.cmpMissing(q), AMBERTXT);
+      return note(doc, y, q.cmpFile ? calc.cmpUnread(q) : calc.cmpMissing(q), AMBERTXT);
     }
     setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
     if (!(m.rows && m.rows.length)) return note(doc, y, m.reason || 'The insurer gave no change moment pay-out for this quote.');
@@ -386,9 +386,9 @@
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), fs = calc.retirementFunds(state), tt = calc.fundTotals(state);
     if (!fs.length) return empty(doc, y, 'No retirement funds in place.');
     var rows = fs.map(function (f) {
-      var ee = calc.isNum(f.employee) ? PMP(f.employee) : (f.employerFund ? 'R p.m. - POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'R p.m. - POI needed');
+      var ee = calc.isNum(f.employee) ? PMP(f.employee) : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
       return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(f.policyNo || '-'), center(f.startDate || '-'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
-        right(ee + (f.words ? '\n' + t(f.words) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
+        right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
     });
     var f2 = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
     rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f2(''), f2(''), f2(''), f2(A(tt.value)), f2(''), f2(tt.poiNeeded && !(calc.isNum(tt.employee) && tt.employee > 0) ? 'POI needed' : PMP(tt.employee) + (tt.poiNeeded ? '\nPOI needed' : '')), f2(tt.poiNeeded && !(calc.isNum(tt.employer) && tt.employer > 0) ? 'POI needed' : PMP(tt.employer) + (tt.poiNeeded ? '\nPOI needed' : '')), f2('')]);
@@ -407,7 +407,7 @@
       var prov = has ? (calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '-') : (/^(no|none)$/i.test(a) ? r[2] : '-')          /* "No gap cover." only when the Fact Find says none */;
       var plan = [it.product, it.policyNo].filter(Boolean).join('  |  ') + (w ? ' Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
       var bob = bkOf(it, it.key), broker = has || it.ffBroker ? bob.text : '-';          /* Studio 3.5.3 (items 4, 5): Wealth Revolution (Valerie / Cameron), another broker, or not known */
-      return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (has || it.ffBroker ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(String(it.note || '') + (r[0] === 'shortterm' ? (it.note ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')), styles: { halign: 'left', fontSize: FS.small + 1 } }];
+      return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (has || it.ffBroker ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(calc.noteNoBroker(it.note) + (r[0] === 'shortterm' ? (it.note ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')), styles: { halign: 'left', fontSize: FS.small + 1 } }];
     });
     return table(doc, y, { draw: drawOv,  head: [['Item', 'Provider', 'Plan / detail', 'Broker', 'Note']], colw: [48, 52, 52, 36, 85], align: ['left', 'left', 'left', 'left', 'left'], body: rows });
   }

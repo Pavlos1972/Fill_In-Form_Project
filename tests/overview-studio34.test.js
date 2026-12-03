@@ -83,5 +83,5 @@ test('item 12: every retirement fund has its View button; "NinetyOne" and "Ninet
   assert.ok(/vp\(idxOf\(f\.block, 'items', f\.item\)\)/.test(app('js/ov-present.js')));
   const items = [{ provider: 'Ninety One', policyNo: '' }];
   assert.strictEqual(docs.matchItem(items, { provider: 'NinetyOne' }, x => x.provider), items[0]);
-  assert.ok(/small class="wrapw"/.test(app('js/ov-present.js')) && /small\.wrapw \{ white-space: normal/.test(app('css/present.css')));
+  assert.ok(/small class="wrapw( cwords)?"/.test(app('js/ov-present.js')) && /small\.wrapw \{ white-space: normal/.test(app('css/present.css')));
 });
