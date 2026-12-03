@@ -110,6 +110,10 @@
     '"life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n }, "waiting": "text as printed", "abi": n | "Not found", "tracker": n (this need\'s OWN need-specific tracker or extra benefit increase as printed, 0 when it has none; null when not printed) }';
   /* Studio 3.5.1 (Paul 16:23): whether the document itself says it has a change moment pay-out; the glossary's definition is never a statement */
   var CMP_Q = 'CHANGE MOMENT PAY-OUT (BrightRock): search EVERY page of the document for an explicit statement about THIS document\'s change moment pay-out; the glossary or a definition of what a change moment pay-out is, is NOT a statement. Give "cmpStatus": "has" when it says the pay-out applies or prints its value, "none" when it says there is no change moment pay-out or that the cover does not qualify for one, "not stated" when it says neither; and "cmpReason": the reason it gives when there is none, as printed, else null.';
+  /* Studio 3.5.6 (Paul, 3 December): BrightRock's grid has no severe illness column, so every BrightRock reading is told what its column groups are and where the additional expense (dread) amount goes. */
+  var BR_GRID = 'BRIGHTROCK GRID: a BrightRock Cover Summary, cover proposal or quote shows its needs in a grid headed "Cover for an illness or injury with a financial impact" with THREE column groups: "That you can recover from" = the INCOME PROTECTOR (ip), ' +
+    '"That\'s permanent" = LUMP SUM DISABILITY (lsd), "That\'s caused by death" = LIFE COVER (life). There is NO severe illness column. The ADDITIONAL EXPENSE NEEDS (DREAD) row is ALWAYS SEVERE ILLNESS: give its amount in sev.lump ' +
+    'WHATEVER column it is printed under (BrightRock usually prints it under "That\'s permanent"), and write "N/A" in that line\'s life, lsd and ip; never give the dread amount as lump sum disability, life cover or income protector.';
   var SPECS = {
     quote: 'This is an insurance quote (BrightRock or another insurer). Return { "insurer": "text", "number": "the quote or CP number as printed", "date": "dd/mm/yyyy", "rates": "e.g. Non-smoker rates", "aci": n (the yearly premium increase as a number), "aciText": "the yearly premium increase EXACTLY as the quote words it, for example 7.5% + age rater, or CPI + 2%; null when the quote only gives a figure", "premium": n (the total monthly premium), ' +
       '"abi": n (only when the quote prints ONE annual benefit increase for the whole quote), "baseIncrease": n (the yearly BASE benefit increase printed once for the whole quote, e.g. 3; never the yearly premium increase), "servicing": true | false (true when the quote is for a policy the client already has, a review or servicing quote; false for new business), "disabilityAge": n (the age lump sum disability and the income protector run to), "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } }. ' +
@@ -122,14 +126,14 @@
       'When the quote prints no annual benefit increase for a line, write "Not found" in that line\'s "abi", never null. Severe illness has an amount only on the lines where the quote gives one (the additional expense needs line); leave it null on the others. ' +
       'For a quote that does not list needs separately (other insurers), give one line of type "other" for each benefit with its label. printedTotals is only a figure the document itself LABELS as a total (Total, Total cover); never one need\'s own figure (the household\'s monthly figure is not a total); leave it null if it prints none. ' +
       'A quote\'s own Underwriting terms grid (additional charge, exclusions) is never read here: loadings and exclusion numbers come from the insurer\'s counter offer letter only. ' +
-      CMP_Q,
+      CMP_Q + ' ' + BR_GRID,
     policy: 'This is a policy schedule from ANY insurer. Return { "insurer": "text", "product": "text", "policyNo": "text", "quoteNo": "the cover proposal (CP) number the policy was issued from, when the schedule prints one, else null", "doc": "dd/mm/yyyy (date of commencement)", "scheduleDate": "dd/mm/yyyy (the date printed on the schedule itself, or null)", "premium": n (monthly), "aci": n, "aciText": "the yearly premium increase as the schedule words it: a fixed increase as e.g. 10% fixed, an age-rated one as e.g. 7.5% + age rated, or null (never the yearly base increase)", "abi": n, "baseIncrease": n (the yearly BASE benefit increase printed for the policy, e.g. 3), "ipAge": n (the age disability and income cover run to: 65 unless the schedule says 70), "ceded": true only when the schedule says the policy or a benefit is ceded, else false, "broker": "the broker or financial adviser the schedule names as broker on record, as printed, or null", "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } or null (only a figure the schedule itself LABELS as a total; never one need\'s own figure, such as the household\'s monthly) }. ' +
       '"aciPoints" is the yearly premium increase in ONE to THREE very short points, at most 40 characters each, the gist only (for example "Reviewed yearly after year 1", "Extra cover priced pro rata"); NEVER a paragraph; null when the schedule only gives a percentage. ' +
       'The four "benefits" are a very short description of each benefit, read from the schedule, for ANY insurer: ONE or TWO short lines each (about 60 characters), no amounts, null for a benefit the policy does not have. ' +
       'Life cover: whole of life or term, and to what age. Severe illness: the product name and type (for example Living Lifestyle Plus), standalone or accelerated, a top-up and an extended option if there are any, whole of life. ' +
       'Lump sum disability: the product name (for example Absolute Protector Plus), OOD (own occupation) or AOD/OD, accelerated or standalone, to what age (for example 65). ' +
       'Income protector: for example payable for the first 24 months, or after 24 months to age 65, with the waiting period. Say only what the schedule says. ' +
-      CMP_Q + ' ' +
+      CMP_Q + ' ' + BR_GRID + ' ' +
       'The need-by-need lines (types household, child, debt, death, dread) belong ONLY to a BrightRock policy: for a BrightRock policy give one line for each need. For EVERY OTHER insurer (Liberty, Discovery, Old Mutual, Momentum, Sanlam, Hollard ...) a policy is ONE row with its benefits: give exactly ONE line of type "other", labelled with the product name, whose "life", "sev", "lsd" and "ip" cells hold the amounts of that policy\'s benefits (the lump sums, and the income protector a month). ' +
       'NEVER use the types household, child, debt, death or dread for a policy that is not BrightRock, whatever the schedule lists.',
     group: 'This is a group risk benefit statement, a membership certificate or a pension / provident fund statement (it may be a scan or a print made of pictures: read the page images). Return { "provider": "text", "statementDate": "dd/mm/yyyy", "basis": "e.g. 1.5 x insurance salary", "paidBy": "employer" | "employee" | "both" | null, "monthlyCost": n, "ipWaiting": "text", "aci": n, "abi": n, ' +
@@ -161,7 +165,7 @@
       'The grid\'s ROWS are the need groups: "needs" = cover for household, childcare, healthcare, debt and death-related needs; "dread" = cover for additional expense needs. Its three COLUMN GROUPS are: "recover" = cover that you can recover from; "permanent" = cover that is permanent; "death" = cover that is caused by death. ' +
       'Give one cell for each row and column group the letter prints. Copy every number exactly as printed; write null for anything the letter does not print; never work anything out and never guess. ' +
       'The text of a BrightRock PDF can show the two letters "ti" as odd characters (for example "underwri?ng"): write them as "ti". The exclusion number (for example 4*) can be printed in the middle of the paragraph that explains the exclusion: it is never part of the wording, leave it out of "what". ' +
-      'Read the loadings, the exclusion numbers and the premiums from THIS letter only.',
+      'Read the loadings, the exclusion numbers and the premiums from THIS letter only. The grid has no severe illness column: a cell of the "dread" row (additional expense needs) is SEVERE ILLNESS whatever column group it is printed under; give it with the column it is printed under, as asked.',
     uwemail: 'This is an e-mail (or a copy of one) from an insurer\'s underwriters to a financial adviser, explaining why underwriting added a loading to the premium, or an exclusion to the cover, of a client\'s quote. Return { "subject": "the subject line", "from": "the sender\'s name as printed", "date": "dd/mm/yyyy (the date the e-mail was sent)", ' +
       '"numbers": [ "every CP or quote number the e-mail names, as printed" ], "reason": "the underwriters\' reason for the loading or loadings, in ONE or two short sentences in their own words (for example: raised blood pressure at the medical)", "kind": "medical" | "occupational" | "other" | null }. ' +
       'A BrightRock reply states the reason in ONE paragraph that starts "Our decision is based on the information we received -" and ends before "Here\'s a summary of the terms we offered": return exactly those reasons, without the lead-in; when there is no such paragraph write null for the reason. ' +
@@ -233,14 +237,18 @@
       var c = l[p[0]]; if (c === 'N/A') { out[p[0]] = 'N/A'; return; }
       if (c && typeof c === 'object') p[1].forEach(function (k) { if (c[k] !== undefined) out[p[0]][k] = n(c[k]); });
     });
+    if (t === 'dread' && out.sev && typeof out.sev === 'object' && !calc.isNum(out.sev.lump)) {                // Studio 3.5.6: BrightRock prints the dread amount under a column group (usually That's permanent); the amount is severe illness whatever it was read under
+      var stray = [['lsd', 'lump'], ['life', 'lump'], ['ip', 'monthly']].map(function (r) { var c = l[r[0]]; return c && typeof c === 'object' ? n(c[r[1]]) : null; }).filter(function (v) { return calc.isNum(v) && v !== 0; })[0];
+      if (stray !== undefined) out.sev.lump = stray;
+    }
     if (t === 'child') out.waiting = 'N/A';                                                                    // Paul's rule (22 November): child care never has a waiting period, whatever the document says
     else if (out.waiting !== 'N/A' && s(l.waiting)) out.waiting = s(l.waiting);
     var hasAbi = function (v) { return v !== undefined && v !== null && v !== ''; };
     if (hasAbi(l.abi)) out.abi = n(l.abi); else if (hasAbi(o.abi)) out.abi = n(o.abi); else if (o.quote) out.abi = 'Not found';        // a quote's line always has an ABI; one the quote does not print says so
     if (hasAbi(l.tracker) && calc.isNum(n(l.tracker))) out.tracker = n(l.tracker);          // Studio 3.4: the need's own tracker (the ABI shown is the base increase plus it)
     if (o.quote && t !== 'dread' && out.sev !== 'N/A' && !calc.isNum(out.sev.lump)) out.sev = 'N/A';          // severe illness is N/A on every line except where the quote has an amount (the additional expense line IS that amount)
+    if (t !== 'other') calc.settleLine(out);                                                                 // Studio 3.5.6: every need line, policy or quote: dread is severe illness only; a lump sum of 0 gives an income portion of 0
     if (o.quote && t !== 'other') {                                                                          // a BrightRock need line: the figures the quote has to give are there, or the box says "Not found" (Paul, 23 November: never an empty box)
-      calc.settleLine(out);                                                                                  // dread: no life cover; a lump sum of 0 gives an income portion of 0
       (schema.FIGURES[t] || []).forEach(function (r) { var c = out[r[0]]; if (c && typeof c === 'object' && (c[r[1]] === null || c[r[1]] === undefined || c[r[1]] === '')) c[r[1]] = 'Not found'; });
     }
     out.st = 'verify'; out.by = 'page'; out.src = src; return out;
@@ -303,6 +311,7 @@
       kind = kind || 'svincrease'; q.kind = kind; block = schema.blockOfQuote[kind];
     }
     if (read) q.lines = data.lines.map(function (l) { return line(l, src, { quote: true, abi: data.abi }); });
+    if (read && calc.retypeLines(q)) q.lines.forEach(calc.settleLine);                                     // Studio 3.5.6: a BrightRock line read as Additional expense needs is the dread need, its amount severe illness
     if (!s(data.aciText) && read) { var lw = data.lines.filter(function (l) { return l && s(l.aciText); })[0]; if (lw) q.aciText = s(lw.aciText); }          // the ACI words belong to the quote: the lines show the same
     if (read) enrich(state, q);
     if (data.printedTotals && typeof data.printedTotals === 'object') q.printedTotals = pillarsOf(data.printedTotals);
@@ -364,6 +373,7 @@
     if (data.lines && data.lines.length) item.lines = data.lines.map(function (l) { return line(l, src); });
     if (data.printedTotals && typeof data.printedTotals === 'object') item.printedTotals = pillarsOf(data.printedTotals);          // Studio 3.1 (spec 4.4): the schedule's own totals, shown under its lines
     store.flattenPolicyLines(item);                                                                         // the need-by-need lines are for a BrightRock policy only: any other insurer's policy is one row with its benefits
+    if (calc.retypeLines(item)) (item.lines || []).forEach(calc.settleLine);                                  // Studio 3.5.6: a BrightRock line labelled Additional expense needs is the dread need, its amount severe illness
     item.st = 'verify'; item.by = 'page'; item.src = src; return item;
   }
   /* The legacy protection plan of block 11 (the only item there that takes a document): read like a policy schedule, put in the item's own boxes. */

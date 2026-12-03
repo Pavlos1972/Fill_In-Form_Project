@@ -598,7 +598,7 @@
     calc.settleLine(n);                                                                                            // an older file: the dread line has no life cover, a need with a lump sum of 0 has an income portion of 0
     return n;
   }
-  function normRow(r) { r = r && typeof r === 'object' ? r : {}; r.id = r.id || uid('r'); r.st = ST[r.st] ? r.st : 'verify'; r.removed = !!r.removed; if (Array.isArray(r.lines)) r.lines = r.lines.map(normLine); return r; }
+  function normRow(r) { r = r && typeof r === 'object' ? r : {}; r.id = r.id || uid('r'); r.st = ST[r.st] ? r.st : 'verify'; r.removed = !!r.removed; if (Array.isArray(r.lines)) { r.lines = r.lines.map(normLine); calc.retypeLines(r); r.lines.forEach(calc.settleLine); } return r; }          // Studio 3.5.6: an older file's dread line read as a benefit line or with its amount under lump sum disability is repaired when it opens
   function fromJSON(text) {
     var j = JSON.parse(text);
     if (!j || j.app !== APP_ID) throw new Error('This file is not a Wealth Revolution Client Overview.');

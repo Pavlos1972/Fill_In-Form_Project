@@ -28,6 +28,11 @@
 
   /* opts.ran: the page has looked through a folder or a document, or run its checks, in this visit (the document blocks, FNA and reduced quotes, can only say "nothing found" then).
      opts.done (round 2, 23 November): the blocks whose search or check has FINISHED in this visit ({ blockId: true }). A block never says "nothing found" before it is in there: until then the menu shows a neutral waiting state. Left out: every block counts as finished. */
+  /* Studio 3.5.6: the words for a figure in a cell its table shows as N/A (the dread line has severe illness only). */
+  function misText(m) {
+    var pl = (schema.PILLARS.filter(function (p) { return p.id === m.pid; })[0] || {}).l || m.pid, lab = ((schema.lineTypesById[m.line.type] || {}).l || m.line.type);
+    return lab + ': ' + fmtR(m.v) + ' is held under ' + pl.toLowerCase() + (m.k === 'monthly' ? ' (monthly)' : '') + ', a cell this need does not have; it is not counted in the totals.' + (m.line.type === 'dread' ? ' The additional expense amount belongs under severe illness.' : '');
+  }
   function run(state, opts) {
     var out = [], tol = (state.settings && state.settings.tolerance) || 1, h = state.header || {}, std = (state.settings && state.settings.standards) || schema.STANDARDS;
     var facts = state.factFind && state.factFind.facts, B = state.blocks;
@@ -99,6 +104,7 @@
           add('figures', block, where, lab + ': ' + parts.join('; ') + '.', l.id, shorts.join('. ') + '.');
         });
         if (isNum(q.aci) && isNum(std.aci) && q.aci !== std.aci && lines.length) add('standards', block, where, 'The annual contribution increase is ' + q.aci + '%; your standard is ' + std.aci + '%.');
+        calc.misplaced(q).forEach(function (m) { add('misplaced', block, where, misText(m), m.line.id); });          // Studio 3.5.6: a figure in a cell the table shows as N/A is not counted: say so
         if (q.printedTotals) {
           schema.PILLARS.forEach(function (p) {
             var pt = q.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return;
@@ -119,6 +125,7 @@
     if (facts) {
       calc.active(B.policies.items).forEach(function (it) {
         ROW = it.id;
+        calc.misplaced(it).forEach(function (m) { add('misplaced', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', misText(m), m.line.id); });          // Studio 3.5.6
         if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
           var lt = calc.totals(it);
           schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k]) && !lineFigure(it, p.id, k, pt[k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
