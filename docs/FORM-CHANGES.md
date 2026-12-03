@@ -4,12 +4,13 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
-## PLANNED, NOT BUILT: Fact Find 6.2 + Client Overview Studio 3.6 (3 December 2026, Paul's requirements 13:04 to 13:22, relayed by the Fix Skills chat)
+## Fact Find 6.2 and Client Overview Studio 3.6: 3 December 2026 (Fact Find 6.1 to 6.2, Client Overview Studio 3.5.6 to 3.6; the Risk Application and the Investment Application keep their numbers; Overview contract revision ee)
 
-- The Fact Find owns what the client says, the Overview what the documents prove; saving the Overview writes the proven items back into the same Fact Find file (matching rows, a new amber row for one not listed, *from Overview dd/mm*; never R0, blank or Not on document over a figure; never over what Paul typed or ticked; a clash is an amber check). The Update Fact Find button goes.
-- One file each per review, renamed on save (*... - updated dd.mm.yy.json*), saved into the folder it was opened from; a short change history inside each JSON instead of backup copies.
-- Start next review (both pages), linked opening both ways (no picker, never an old browser draft).
-- Ids and keys added are listed here when built (contract revision ee).
+- **list columns added (Fact Find):** `ret_ra.notes`, `ret_pp.notes`, `inv.notes` (label *Notes*: the row's own notes; the Overview's Save writes ONE line *From Overview dd/mm: ...* there). No box id added, removed or relabelled (248 boxes).
+- **saved file (Fact Find), new top-level keys:** `history` (the file's own changes: { when, what, old, new, from, batch }, at most 300) and `review` ({ year, from, started, note } on a Fact Find made by Start next review). No other key changed; `worked` unchanged.
+- **file name (Fact Find .json):** *Fact Find (Audio to Text) - <first meeting date> - (Name)*, with * - updated dd.mm.yy* when saved on a later day; saved back into the folder it came from and renamed (the old name removed). The PDF keeps its dated name.
+- **Overview (contract revision ee, optional keys):** `history`, `ffClashes`, `header.reviewYear`, a quote's `fromReview`; the .json name *WR Overview - (Surname, Name) - updated dd.mm.yy*.
+- **behaviour:** the Studio's Save writes what the documents prove into the linked Fact Find (no Update Fact Find button): figures only over a row nobody confirmed, never R0 / blank / N/A / Not on document; a new amber row for a policy, RA, fund or investment not listed; a clash is an amber check. Start next review on both pages. Linked opening both ways. An Astute R0 investment or fund value is never a value.
 
 ## Client Overview Studio 3.5.6: 3 December 2026 (Client Overview Studio 3.5.5 to 3.5.6; the Fact Find, the Risk Application and the Investment Application keep their numbers; NO Fact Find id changed; NO Overview key: contract revision dd unchanged)
 

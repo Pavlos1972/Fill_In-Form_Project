@@ -1027,6 +1027,7 @@
     }).catch(function (e) { toast(say + ' It could not be saved by itself (' + (e && e.message || 'unknown') + '): Save it.', 10000); });
   }
   var nrb = $('#btnNextReview'); if (nrb) nrb.addEventListener('click', startNextReview);
+  var hb = $('#btnHistory'); if (hb) hb.addEventListener('click', function () { FF.review.showHistory(document, state, 'Changes in this Fact Find'); });
   if (window.FF && FF.foldersUI) FF.foldersUI.init(folderNote);                              // the connection made on the Risk Application or the Investment Application is the same one: same address, same stored folders
   $('#btnPreview').addEventListener('click', previewPdf);
   $('#btnPdf').addEventListener('click', savePdf);

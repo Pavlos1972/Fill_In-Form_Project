@@ -2385,6 +2385,7 @@
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goPending(p[1]); } });
   });
   $('#btnSave').addEventListener('click', function () { saveJson(false); });
+  var hbo = $('#btnHistory'); if (hbo) hbo.addEventListener('click', function () { if (window.FF && FF.review) FF.review.showHistory(document, state, 'Changes in this overview'); });
   $('#btnSaveAs').addEventListener('click', function () { saveJson(true); });
   $('#btnPdf').addEventListener('click', savePdf);
   $('#btnPreview').addEventListener('click', previewPdf);

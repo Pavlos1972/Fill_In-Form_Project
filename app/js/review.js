@@ -73,7 +73,16 @@
     return out;
   }
 
-  var api = { MEETING_IDS: MEETING_IDS, HISTORY_MAX: HISTORY_MAX, CARRY_NOTE: CARRY_NOTE, historyAdd: historyAdd, nextYear: nextYear, cleanHistory: cleanHistory, firstMeeting: firstMeeting, ffName: ffName, ovName: ovName, nextFactFind: nextFactFind, parse: parse, dots: dots, slash: slash };
+  /* The file's own history as a dialog (read only): newest first. */
+  function showHistory(doc, holder, title) {
+    var h = (holder && Array.isArray(holder.history) ? holder.history : []).slice().reverse(), esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var d = doc.createElement('dialog'); d.className = 'fdlg wide'; d.id = 'historyDlg';
+    d.innerHTML = '<h3>' + esc(title || 'Changes in this file') + '</h3>' + (h.length ? '<div class="fflist">' + h.map(function (e) { return '<div class="ffup"><b>' + esc(e.what) + '</b><br><small>' + esc(String(e.when).replace('T', ' ').slice(0, 16)) + (e.from ? ' &middot; ' + esc(e.from) : '') + '</small>' + (e.old || e.new ? '<br>' + (e.old ? esc(e.old) + ' &rarr; ' : '') + esc(e.new) : '') + '</div>'; }).join('') + '</div>' : '<p>No changes are recorded in this file yet.</p>') + '<div class="dlg-actions"><span class="grow"></span><button type="button" class="btn small" data-close>Close</button></div>';
+    doc.body.appendChild(d); var end = function () { d.close(); d.remove(); };
+    d.addEventListener('cancel', function (ev) { ev.preventDefault(); end(); }); d.addEventListener('click', function (ev) { if (ev.target.closest('[data-close]')) end(); });
+    d.showModal(); return d;
+  }
+  var api = { showHistory: showHistory, MEETING_IDS: MEETING_IDS, HISTORY_MAX: HISTORY_MAX, CARRY_NOTE: CARRY_NOTE, historyAdd: historyAdd, nextYear: nextYear, cleanHistory: cleanHistory, firstMeeting: firstMeeting, ffName: ffName, ovName: ovName, nextFactFind: nextFactFind, parse: parse, dots: dots, slash: slash };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FF = root.FF || {}; root.FF.review = api;
 })(typeof window !== 'undefined' ? window : globalThis);
