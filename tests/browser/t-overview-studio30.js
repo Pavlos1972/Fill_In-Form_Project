@@ -10,7 +10,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[012345](?:\.[1234])?/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.0');
+  ok(/Version 3\.[012345](?:\.[12345])?/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.0');
   /* Daniel: the Fact Find is linked (read), then his documents are applied as the reading applies them */
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);   /* the fixture's FF is Daniel's Fact Find, not the page's window.FF */
@@ -67,7 +67,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* 12. Needs & shortfall */
   await p.evaluate(() => OV.app.go('now:needs')); await p.waitForTimeout(200);
   const nd = await p.evaluate(() => document.querySelector('#main').innerText);
-  ok(/No 2026 FNA on file - the latest FNA is from 2025 \(10\/12\/2025\)/.test(nd), '12. the last FNA is shown with the 2025 sentence');
+  ok(/BrightRock FNA CP 110000001 · 10\/12\/2025 - no 2026 FNA on file, the latest FNA is from 2025/.test(nd), '12. the last FNA is shown with the 2025 sentence');
   ok(/personal risk policies are (never|not) counted/i.test(nd), '12. the shortfall never counts personal risk policies');
   await p.screenshot({ path: out + '/s30-needs.png', clip: { x: 0, y: 0, width: 1440, height: 1000 } });
   /* 13. Update Fact Find: lists the differences, changes nothing until Accept */

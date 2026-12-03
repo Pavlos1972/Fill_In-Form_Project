@@ -90,7 +90,7 @@ test('the cover: the client\'s name, "Your financial overview", the date, the br
 test('the quote: its status, CP number, lines, totals, premium, and the change moment pay-out and comparison on the SAME page (Studio 3.4: the standard table: "Total covers", debt and bank joined by a middle dot)', () => {
   PDF.build(filled());
   const t = page(FNA);
-  ['7. New policy quotes', 'Pending client decision', 'BrightRock FNA 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan \u00b7 Test Bank', 'Death-related needs',
+  ['7. New policy quotes', 'Pending client decision', 'BrightRock FNA CP 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan \u00b7 Test Bank', 'Death-related needs',
     'Total covers', 'R3,900,000', 'R500,000', 'R3,280,000', 'Total income protected', 'R40,000 p.m.', 'N/A', 'Monthly premium', 'R2,900'].forEach(x => assert.ok(t.includes(x), 'the FNA page has: ' + x));
   ['Your change moment pay-out', 'Total for all your needs', 'Your retirement needs', 'Amy Client', 'R80,000', 'R60,000', '31/12/2046', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', '+R2,900,000', '+R800']
     .forEach(x => assert.ok(t.includes(x), 'the same page has: ' + x));
@@ -122,7 +122,7 @@ test('Studio 3.0 (spec 7, 10, 11): the pages: policies with their total, group b
   assert.ok(sf.includes(calc.fmtR(3900000 - 810000 - 50000)), 'the life cover shortfall is worked out the same as on the screen (Studio 3.0 spec 7.6: the RA counts as a retirement fund)');
   ['8. Investments & goals', 'Proposed investments', 'Retirement annuity (RA)', 'Old Mutual', 'R5,000', 'Goal analysis reports', 'Retirement Goal Analysis Report (RGAR)', 'Client did not request one at this time'].forEach(x => assert.ok(page(POS.goals).includes(x), 'investments & goals: ' + x));
   ['5. Medical aid, will & short-term', 'Medical aid', 'Test Medical', 'Short-term insurance'].forEach(x => assert.ok(page(POS.other).includes(x), 'other: ' + x));
-  ['Accepted', 'BrightRock Reduced 2', 'Other Co Comparative 100000004', 'BrightRock Shortfall 100000003'].forEach(x => assert.ok(page(POS.newq).includes(x), 'new policy quotes: ' + x));
+  ['Accepted', 'BrightRock Reduced CP 2', 'Other Co Comparative Quote 100000004', 'BrightRock Shortfall CP 100000003'].forEach(x => assert.ok(page(POS.newq).includes(x), 'new policy quotes: ' + x));
 });
 
 const pageOf = (st, id) => PDF.pagesOf(st).ids.indexOf(id);
@@ -200,7 +200,7 @@ test('a removed quote is not printed; a second quote of the same kind gets its o
   PDF.build(s);
   const RED = POS.newq, t = page(RED), n = x => (x.match(/Total covers/g) || []).length;                // Studio 3.0 (spec 10): every new business quote is a block on the one New policy quotes page
   PDF.build(filled()); const base = n(page(RED)), baseCmp = (page(RED).match(/Compared with what you have now/g) || []).length;
-  assert.ok(t.includes('BrightRock Reduced 100000002') && (t.match(/Compared with what you have now/g) || []).length === baseCmp + 1 && n(t) === base + 1);
+  assert.ok(t.includes('BrightRock Reduced CP 100000002') && (t.match(/Compared with what you have now/g) || []).length === baseCmp + 1 && n(t) === base + 1);
   q2.uw = 'declinedOther'; PDF.build(s); assert.ok(!page(RED).includes('100000002'), 'Studio 2.5: a quote the insurer declined is History: not printed');
   q2.uw = 'standard'; store.setRemoved(s, 'blocks.reduced.quotes.1', true); PDF.build(s);
   assert.ok(!page(RED).includes('100000002') && n(page(RED)) === base);

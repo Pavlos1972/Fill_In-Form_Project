@@ -48,7 +48,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const tabs = ['Cover', '1 Risk policies', '2 Group', '3 Investments', '4 Retirement', '5 Medical aid etc.', '6 Needs & shortfall', '7 New policies', '8 Investments & goals'];
   ok(JSON.stringify(tabNames) === JSON.stringify(tabs) && [...Array(NP).keys()].every(i => tabs.every(t => T[i + 1].includes(t)) && ['Where you are now', 'This review'].every(h => T[i + 1].includes(h)) && !T[i + 1].includes('Servicing your current policies')), '2. every page shows every tab, in the menu\'s order under the headings Where you are now and This review (Studio 3.0): ' + tabNames.join(' | '));
   ok(/Test Client/.test(T[1]) && /Your financial overview/.test(T[1]), '3. the cover has the client\'s name and "Your financial overview"');
-  ok(/7\. New policy quotes/.test(T[PG.newq]) && /BrightRock FNA 100000001/.test(T[PG.newq]) && /Your change moment pay-out/.test(T[PG.newq]) && /Compared with what you have now/.test(T[PG.newq]) && /Total income protected/.test(T[PG.newq]), '4. the FNA quote, its change moment pay-out and its comparison are on the SAME page (page ' + PG.newq + ', New policy quotes)');
+  ok(/7\. New policy quotes/.test(T[PG.newq]) && /BrightRock FNA CP 100000001/.test(T[PG.newq]) && /Your change moment pay-out/.test(T[PG.newq]) && /Compared with what you have now/.test(T[PG.newq]) && /Total income protected/.test(T[PG.newq]), '4. the FNA quote, its change moment pay-out and its comparison are on the SAME page (page ' + PG.newq + ', New policy quotes)');
   ok(/To be ceded to the bank/.test(T[PG.newq]) && /Instalment Protector/.test(T[PG.newq]) && /Income portion/.test(T[PG.newq]) && /Monthly instalment/.test(T[PG.newq]), '4. the Instalment Protector note and the labels under the monthly figures');
   const money = s => (s.match(/R\d[\d,]*(?:\.\d\d)?/g) || []);
   const miss = (id, page) => { const t = T[page].replace(/\s+/g, ''); return [...new Set(money(screen[id]))].filter(x => !t.includes(x)); };
@@ -62,7 +62,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const flat = T.slice(1).join('\n');
   ok(!/R\d[\d,]*,\s/.test(flat.replace(/p\.m\./g, '')) && !/R\d{1,3}\n\s*,\d{3}/.test(flat), '6. no amount is split over two lines');
   ok(!/from Fact Find|waiting for document|to check|Fact Find changed|protects R|net income/.test(flat), '7. nothing for Sitamah and Paul only is printed: no checks, no amber statuses');
-  ok(/BrightRock Reduced 2/.test(T[PG.newq]) && /Accepted/.test(T[PG.newq]), '8. the reduced quote shows its status (on New policy quotes, Studio 3.0)');
+  ok(/BrightRock Reduced CP 2/.test(T[PG.newq]) && /Accepted/.test(T[PG.newq]), '8. the reduced quote shows its status (on New policy quotes, Studio 3.0)');
   for (const n of [1, 2, PG.needs, PG.newq]) cp.execFileSync('pdftoppm', ['-r', '60', '-f', String(n), '-l', String(n), '-png', file, out + '/overview-pdf-p' + n]);
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close(); console.log(bad ? 'FAILED ' + bad : 'ALL PASSED'); process.exit(bad ? 1 : 0);

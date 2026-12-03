@@ -177,7 +177,7 @@
     setText(doc, b[1], 9.5, true); doc.text(t(label), M + bw / 2, y + 5.4, { align: 'center' });
     var n = '', kind = '';
     setText(doc, INK, FS.sub, true);
-    doc.text(t(calc.quoteHeading(q)), M + bw + 5, y + 5.6);          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
+    doc.text(t(calc.quoteHeading(q, state)), M + bw + 5, y + 5.6);          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
     if (got && !refused) { setText(doc, DEEP, FS.sub, true); doc.text(t(got.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received'), M + 1, y + 13); return y + 17; }          // said on a line of its own: beside the long badge it ran off the page
     return y + 12;
   }
@@ -277,7 +277,7 @@
     var tickCell = function (e) {
       var it = e.item;
       var src = it.src && it.src.kind === 'astute' ? 'Astute' + (it.src.date ? ' ' + it.src.date : '') : '';
-      return { content: t(calc.nameNo(it.insurer, it.policyNo) + '\n' + [it.product, it.doc ? 'Start ' + it.doc : '', calc.schedWord(it)].filter(Boolean).join('  |  ') + '\n' + bkLine(it)), colSpan: 2, ov: { tick: bkOf(it).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
+      return { content: t(calc.polName(it) + '\n' + [it.product, calc.polStart(it), calc.schedWord(it)].filter(Boolean).join('  |  ') + '\n' + bkLine(it)), colSpan: 2, ov: { tick: bkOf(it).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
     };
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
@@ -301,7 +301,7 @@
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
-      setText(doc, DEEP, FS.sub, true); doc.text(t(calc.nameNo(e.item.insurer, e.item.policyNo) + (e.item.product ? ' \u00b7 ' + e.item.product : '')), M, y + 10);
+      setText(doc, DEEP, FS.sub, true); doc.text(t(calc.polName(e.item) + (e.item.product ? ' \u00b7 ' + e.item.product : '') + ' \u00b7 ' + calc.polStart(e.item)), M, y + 10);
       y = linesTable(doc, y + 12, e.item, true, e.item.ipAge || state.header.disabilityAge);
       y = cmpTable(doc, y + 4, e.item, state);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines
     });
@@ -374,7 +374,7 @@
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), items = calc.discretionary(state), pi = calc.personalInvestments(state);
     if (!items.length) return empty(doc, y, 'No personal investments in place.');
     var rows = items.map(function (i) {
-      return [{ content: t(calc.tradeName(i.provider) + '\n' + (i.product || '') + '\n' + bkLine(i)), ov: { tick: bkOf(i).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(i.policyNo || '-'), center(i.startDate || '-'), right(A(i.gross)), { content: t(srcLine(i.valueSource, i.valueDate, state)), styles: { halign: 'left' } },
+      return [{ content: t(calc.tradeName(i.provider) + '\n' + (i.product || '') + '\n' + bkLine(i)), ov: { tick: bkOf(i).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(i.policyNo || 'Not on file'), center(i.startDate || 'Not on file'), right(A(i.gross)), { content: t(srcLine(i.valueSource, i.valueDate, state)), styles: { halign: 'left' } },
         right(calc.isNum(i.monthly) ? PMP(i.monthly) : '-'), right(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '\n' + t(i.returnBasis) : '') : '-')];
     });
     var f = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
@@ -387,7 +387,7 @@
     if (!fs.length) return empty(doc, y, 'No retirement funds in place.');
     var rows = fs.map(function (f) {
       var ee = calc.isNum(f.employee) ? PMP(f.employee) : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
-      return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(f.policyNo || '-'), center(f.startDate || '-'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
+      return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(f.policyNo || 'Not on file'), center(f.startDate || 'Not on file'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
         right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
     });
     var f2 = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
@@ -417,17 +417,17 @@
     if (!fs) return empty(doc, y, 'No FNA on file.');
     var q = fs.quote, d = schema.parseDMY(q.date);
     setText(doc, fs.last ? AMBERTXT : DEEP, FS.sub + 1, true);
-    doc.text(t(fs.last ? 'No ' + ry + ' FNA on file - the latest FNA is from ' + (d ? d.y : 'an earlier year') + (q.date ? ' (' + q.date + ')' : '') : (d ? d.y : ry) + ' FNA' + (q.date ? ' (' + q.date + ')' : '')), M, y + 5); y += 8;
-    y = note(doc, y, [calc.tradeName(q.insurer), 'FNA', q.number].filter(Boolean).join(' ') + '', INK);          /* no premium on the Needs page: the Studio and the Presentation show none (and a last FNA carries none: the rulebook); the quote's premium is on New policy quotes */
+    var hl = doc.splitTextToSize ? doc.splitTextToSize(t(calc.fnaHeadline(state, fs)), CW) : [t(calc.fnaHeadline(state, fs))]; doc.text(hl, M, y + 5); y += 3 + 5 * hl.length;          // Studio 3.5.5 (Paul): the FNA's CP number and date, with his sentence when it is from an earlier review
+    y += 8;          /* Studio 3.5.5: the FNA's name, CP number and date are on the heading line above; the table keeps its place on the page (the golden quote table is unchanged) */          /* no premium on the Needs page: the Studio and the Presentation show none (and a last FNA carries none: the rulebook); the quote's premium is on New policy quotes */
     y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;
     y = cmpTable(doc, y + 2, q, state) + 2;          // Studio 3.3 (item 4): the FNA's change moment pay-out, as on the Studio and the Presentation
-    setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); y += 8;
+    setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); setText(doc, INK, 8.5, false); doc.text(t('worked out from ' + calc.quoteId(q)), M + 24, y + 5); y += 8;
     var rows = [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector (R p.m.)']].map(function (r) {
       var k = r[0], life = k === 'life', v = function (n) { return k === 'ip' ? PM(n) : A(n); };
       return [{ content: r[1], styles: { halign: 'left', fontStyle: 'bold' } }, right(v(s.fna[k])), right(s.group[k] ? v(s.group[k]) : '-'), right(life && s.pi.gross ? A(s.pi.gross) : '-'), right(life && s.rf.value ? A(s.rf.value) : '-'), right(v(s.cover[k])), right(v(s.short[k]), { fontStyle: 'bold', fillColor: ORANGE })];
     });
     y = table(doc, y, { head: [['Pillar', 'Need', 'Group benefits', 'Investments', 'Retirement funds', 'Current cover', 'Shortfall']], colw: [55, 36, 36, 36, 38, 36, 36], align: ['left'], body: rows });
-    y = note(doc, y + 1, 'Worked out from the ' + (d ? d.y + ' ' : '') + 'FNA' + (q.date ? ' (' + q.date + ')' : '') + '. Your investments and retirement funds count towards the life cover shortfall; your group benefits count towards their own cover. Your personal risk policies are not counted.');
+    y = note(doc, y + 1, 'Worked out from the ' + calc.quoteId(q) + '. Your investments and retirement funds count towards the life cover shortfall; your group benefits count towards their own cover. Your personal risk policies are not counted.');
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
     return sq ? note(doc, y, 'Shortfall quote: see ' + sq + '.', INK) : y;
   }

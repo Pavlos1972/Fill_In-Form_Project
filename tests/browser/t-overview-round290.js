@@ -8,7 +8,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version (2\.9|3\.[012345](?:\.[1234])?)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.9 (3.0 since Studio 3.0)');
+  ok(/Version (2\.9|3\.[012345](?:\.[12345])?)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.9 (3.0 since Studio 3.0)');
   await p.evaluate(() => {
     const S = OV.app.state; S.header.fname = 'Daniel'; S.header.sname = 'Marsh'; S.header.meetingDate = '20/11/2026'; S.header.overviewDate = '25/11/2026';
     S.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', policyNo: '700000001', premium: 4850, wr: true, lines: [], removed: false, st: 'verify', by: 'person' });
@@ -33,7 +33,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/Marsh Agri \(Pty\) Ltd/.test(bz) && /Discovery/.test(bz) && /R8,000,000/.test(bz) && /Keyman/.test(bz) && !/Still needed/i.test(bz), '4. the Business slide (what is still needed is for the adviser: not shown)');
   await p.screenshot({ path: out + '/r29-business.png' });
   await p.evaluate(() => OV.present.go('lastfna')); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => { const t = document.querySelector('#pSlide').innerText; return /Needs & shortfall/.test(t) && /No 2026 FNA on file - the latest FNA is from 2025 \(10\/12\/2025\)/.test(t) && /The needs analysis/.test(t) && !document.querySelector('#pres').classList.contains('onmap'); }), '5. Your last needs analysis opens the Needs & shortfall slide with the FNA as it is (Studio 3.0)');
+  ok(await p.evaluate(() => { const t = document.querySelector('#pSlide').innerText; return /Needs & shortfall/.test(t) && /FNA CP \d+ · 10\/12\/2025 - no 2026 FNA on file, the latest FNA is from 2025/.test(t) && /The needs analysis/.test(t) && !document.querySelector('#pres').classList.contains('onmap'); }), '5. Your last needs analysis opens the Needs & shortfall slide with the FNA as it is (Studio 3.0)');
   await p.evaluate(() => OV.present.close());
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/r29.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString().replace(/\s+/g, ' ');
