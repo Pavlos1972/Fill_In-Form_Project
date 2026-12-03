@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Fact Find 6.2.1 and Client Overview Studio 3.6.1: 3 December 2026 (Fact Find 6.2 to 6.2.1, Client Overview Studio 3.6 to 3.6.1; the Risk Application and the Investment Application keep their numbers; Overview contract revision ee unchanged)
+
+- **No box id, list, column, choice, sum, tax table or saved-file key added, removed or relabelled.** The saved Fact Find says `schema: "6.2.1"`; `worked` unchanged. (6.2.1 is the relay's own number: compared as decimals it reads as 6.2, and nothing in the form or the skills depends on it being higher.)
+- **In the browser only (never in a saved file):** a draft keeps the time of its last change (`wr-fact-find-draft-at`, `wr-overview-draft-at`); every save of a client's Fact Find or overview is recorded under `wr-saved` and `wr-saved-last` (kind, client, file name, who saved, time: no answers); the hand-over keeps who it is for under `wr-handover-who` and `wr-handover-ff-who`. New shared script `app/js/filesync.js`.
+- **Behaviour:** on opening, on Refresh and when a tab is shown again the newer of the client's file and the browser draft wins; a save in one tab is shown in the other tabs of the same client by themselves (with unsaved changes there: the bar *Updated by the Overview - reload*); the Studio opened from the Fact Find never offers the same client's draft. Paul's dropped item: debts are never written from a quote (the Fact Find informs the quote, the quote informs the Overview).
+
 ## Fact Find 6.2 and Client Overview Studio 3.6: 3 December 2026 (Fact Find 6.1 to 6.2, Client Overview Studio 3.5.6 to 3.6; the Risk Application and the Investment Application keep their numbers; Overview contract revision ee)
 
 - **list columns added (Fact Find):** `ret_ra.notes`, `ret_pp.notes`, `inv.notes` (label *Notes*: the row's own notes; the Overview's Save writes ONE line *From Overview dd/mm: ...* there). No box id added, removed or relabelled (248 boxes).

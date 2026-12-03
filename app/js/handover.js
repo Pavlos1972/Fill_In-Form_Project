@@ -24,6 +24,7 @@
     try {
       var slimmed = slim(factFindJson), j = JSON.parse(slimmed), ff = function (id) { return j.f && j.f[id] && j.f[id].v ? String(j.f[id].v).trim() : ''; };
       if (!ff('fname') && !ff('sname')) { ls.removeItem(KEY); return false; }                          // nothing about a client yet: nothing to hand over
+      sendWho(KEY, { fname: ff('fname'), sname: ff('sname') }, win);                                   // 6.2.1: who it is first, in a record too small to be refused (the page that opens knows its client even when the full hand-over did not fit)
       ls.setItem(KEY, JSON.stringify({ at: Date.now(), name: String(name || ''), who: { fname: ff('fname'), sname: ff('sname') }, text: slimmed }));
       return true;
     } catch (e) { return false; }
@@ -55,6 +56,7 @@
   function sendFull(factFindJson, name, win) {
     var ls = store(win); if (!ls) return false;
     try { var j = JSON.parse(factFindJson), ff = function (id) { return j.f && j.f[id] && j.f[id].v ? String(j.f[id].v).trim() : ''; };
+      sendWho(KEY_FF, { fname: ff('fname'), sname: ff('sname') }, win);
       ls.setItem(KEY_FF, JSON.stringify({ at: Date.now(), name: String(name || ''), who: { fname: ff('fname'), sname: ff('sname') }, text: factFindJson })); return true; } catch (e) { return false; }
   }
   function peekFull(win, now) {
@@ -64,6 +66,13 @@
   function clearFull(win) { var ls = store(win); try { if (ls) ls.removeItem(KEY_FF); } catch (e) { /* storage unavailable */ } }
   function wantsStudio(win) { try { return /[?&]from=studio(?:&|$)/.test((win || window).location.search); } catch (e) { return false; } }
   function stripStudio(win) { try { var w = win || window; if (wantsStudio(w) && w.history && w.history.replaceState) w.history.replaceState(null, '', w.location.pathname + w.location.search.replace(/([?&])from=studio&?/, '$1').replace(/[?&]$/, '') + w.location.hash); } catch (e) { /* the address stays as it is */ } }
+  /* Fact Find 6.2.1 / Studio 3.6.1: who the hand-over is for, kept apart in a few bytes. A browser that is short of room may refuse the full hand-over (the whole Fact Find); this record still tells the page that
+     opens which client it was asked for, so it never offers that client's old browser draft. key: KEY or KEY_FF. */
+  function sendWho(key, who, win) { var ls = store(win); try { if (ls) ls.setItem(key + '-who', JSON.stringify({ at: Date.now(), who: who })); } catch (e) { /* storage unavailable */ } }
+  function peekWho(key, win, now) {
+    var ls = store(win); if (!ls) return null;
+    try { var r = JSON.parse(ls.getItem((key || KEY) + '-who') || 'null'); if (!r || !r.who) return null; if ((now || Date.now()) - r.at > MAX) return null; return r; } catch (e) { return null; }
+  }
   /* The "Other forms" menu: a native <details id="otherForms"> with its links in .ofmenu. */
   function bindMenu(doc) {
     doc = doc || document;
@@ -74,5 +83,5 @@
     });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   }
-  return { sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
+  return { sendWho: sendWho, peekWho: peekWho, sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
 });

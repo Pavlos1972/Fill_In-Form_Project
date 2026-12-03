@@ -545,3 +545,7 @@ dialog#logDlg { width: min(640px, 94vw); }
 .f .rv .ln:first-child.hd { margin-top: 0; }
 .f.s-confirmed .rv { border-color: var(--ok); } .f.s-heard .rv, .f.s-verify .rv { border-color: var(--accent); background: var(--accent-soft); }
 .f .rv:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Fact Find 6.2.1 / Studio 3.6.1: the bar of a tab whose client was saved in another tab (js/filesync.js) */
+.syncbar { position: fixed; left: 50%; transform: translateX(-50%); top: 8px; z-index: 9000; display: flex; gap: 10px; align-items: center; max-width: min(860px, calc(100vw - 32px)); padding: 10px 14px; background: #fff7e6; border: 1px solid #e6a23c; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); font-size: 14px; line-height: 1.35; }
+.syncbar span { flex: 1; }
