@@ -141,7 +141,7 @@ test('item 10: a missing death-related income portion shows "No information avai
   const s = marsh();
   [fna(s), policy(s)].forEach(x => {
     const dl = ofType(x, 'death'); dl.life.monthly = null;
-    assert.strictEqual(calc.cellVal(dl, 'life', 'monthly', x), calc.NO_INFO);
+    assert.strictEqual(calc.cellVal(dl, 'life', 'monthly', x), x.kind ? calc.NO_INFO : 'N/A', 'Studio 3.8.1 (Paul): a quote shows Not available; a current policy with no income portion shows N/A');
     assert.strictEqual(calc.cellVal(dl, 'lsd', 'monthly', x), 'N/A');
   });
   const b = calc.incomeBalance(fna(s)); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, false); assert.deepStrictEqual(b.missing.map(m => m.pillars), [['life']]);

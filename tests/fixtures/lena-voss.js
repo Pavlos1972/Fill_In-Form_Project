@@ -58,10 +58,10 @@ function quoteLines() {
 }
 const clone = x => JSON.parse(JSON.stringify(x));
 /* Lena's overview as the page holds it after the quotes are read (her BrightRock policy and three servicing quotes, each on the policy), with no old figure filled yet. */
-function build(OV) {
+function build(OV, ff) {
   const { store, docs } = OV, s = store.blank();
   s.header.overviewDate = '04/12/2026'; s.header.meetingDate = '01/12/2026';
-  store.fillFromFactFind(s, JSON.stringify(FF), FILE);
+  store.fillFromFactFind(s, JSON.stringify(ff || FF), FILE);
   s.header.overviewDate = '04/12/2026'; s.header.meetingDate = '01/12/2026';
   const pol = s.blocks.policies.items[0];
   docs.applyPolicy(s, pol, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: POLICY, doc: '01/02/2021', premium: 2300, aci: 10, baseIncrease: 3, lines: clone(quoteLines()) }, 'BR Personal Covers - ' + POLICY + ' - Policy Schedule.pdf');

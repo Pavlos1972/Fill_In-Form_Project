@@ -577,7 +577,10 @@
       if (!older) {
         if (fk && fk !== 'fund') hit.kind = fk;          // the kind as the document says it (a Pension Fund is a pension fund)
         var fname = s(data.fundName) || s(data.provider);
-        if (fname && (!s(hit.provider) || /pension|provident|preservation|fund/i.test(fname))) hit.provider = fname;          // the fund's own name; an administrator's name (Alexander Forbes) never replaces it
+        var ADMIN = /alex(?:ander)?\s*forbes|alexforbes|administrat/i;          /* Studio 3.8.1 (Paul, item 1): the fund row's provider is the FUND's own name; the administrator is a small line of its own */
+        [s(data.provider), s(data.fundName), s(hit.provider)].forEach(function (nm) { if (ADMIN.test(nm) && !hit.administrator) hit.administrator = /forbes/i.test(nm) ? 'Alexander Forbes' : nm; });
+        if (fname && !ADMIN.test(fname) && (!s(hit.provider) || ADMIN.test(s(hit.provider)) || /pension|provident|preservation|fund/i.test(fname))) hit.provider = fname;
+        else if (fname && ADMIN.test(fname) && !s(hit.provider)) hit.provider = fname;
         var db = data.life && typeof data.life === 'object' ? n(data.life.amount) : null; if (calc.isNum(db) && db > 0 && !riskPart) hit.deathBenefit = db;
         applyGroup(state, hit, riskPart ? Object.assign({}, data, { life: null, sev: null, lsd: null, ip: null, funeral: null }) : data, file); res.filled = true;
       }
@@ -597,6 +600,7 @@
       if (who) rh.provider = who;
       applyGroup(state, rh, fundPart ? Object.assign({}, data, { value: null }) : data, file); rh.riskSrc = { file: String(file || ''), score: score, dk: dk }; res.filled = true;
     }
+    var fn = s(data.fundName); if (fn && !/alex(?:ander)?\s*forbes|alexforbes|administrat/i.test(fn)) { var frs = calc.groupItems(state).filter(function (g) { return g.kind !== 'risk'; }); if (frs.length === 1 && (!s(frs[0].provider) || /alex(?:ander)?\s*forbes|alexforbes|administrat/i.test(s(frs[0].provider)))) { if (/forbes/i.test(s(frs[0].provider)) && !frs[0].administrator) frs[0].administrator = 'Alexander Forbes'; frs[0].provider = fn; } }          /* Studio 3.8.1: the analysis names the fund: its row takes that name */
     if (!res.item) res.item = rh; res.items.push(rh); return res;
   }
   function applyInvestment(state, item, data, file, o) {
@@ -903,10 +907,10 @@
   var isFF = function (f) { return /fact ?find/i.test(String(f || '')); };
   /* Studio 3.5.4 (item 4, Paul 08:51): an income portion (or a debt's instalment) of R0 beside a lump sum above 0 is not a figure the document gave: it is missing (the servicing quote printed the lump sum and R0). */
   function zeroMissing(l, key) { var p = key.split('.'), c = l[p[0]]; return p[1] === 'monthly' && c && typeof c === 'object' && c.monthly === 0 && calc.isNum(c.lump) && c.lump > 0 && !(l.oldsrc && l.oldsrc[key]); }
-  function oldMissing(l, key, d, file) {
+  function oldMissing(l, key, d, file, quote) {
     var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null;
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;
-    if (zeroMissing(l, key)) return true;          /* Studio 3.5.4 (item 4) */
+    if (quote !== false && zeroMissing(l, key)) return true;          /* Studio 3.5.4 (item 4); Studio 3.8.1: a QUOTE's R0 only (a current policy's R0 is N/A: it does not have one) */
     var src = l.oldsrc && l.oldsrc[key]; if (!src) return false;          // printed on the document or typed: never replaced
     /* Studio 3.8 (Paul, item 6): the order is (a) the BrightRock e-mail for that quote (never in oldsrc: never replaced here), (b) the newest overview's block with the SAME number, (c) the current Fact Find, (d) the older Fact Find */
     if (!isFF(file)) return src.kind === 'factfind-json' || isFF(src.file) || oldDkey(d) > oldDkey(src.date);          // an overview beats both Fact Finds, and an older overview
@@ -966,7 +970,7 @@
         if (!calc.isNum(v)) return;
         var did = false;
         keys.forEach(function (key) {
-          if (!oldMissing(l, key, d, file)) return;
+          if (!oldMissing(l, key, d, file, !!ow.o.kind)) return;
           var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};
           l[p[0]][p[1]] = v; l.oldsrc = l.oldsrc || {}; l.oldsrc[key] = { file: String(file), date: d };
           if (l.via) { delete l.via[key]; if (!Object.keys(l.via).length) delete l.via; }          // no reference text on the table

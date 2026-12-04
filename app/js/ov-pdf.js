@@ -362,7 +362,7 @@
     if (!gs.length) return empty(doc, y, 'No group benefits in place.');
     if (!gs.some(calc.groupHasFigures) && !calc.groupItems(state).some(function (g) { return calc.isNum(g.lifeMultiple); })) return empty(doc, y, 'No group benefit figures are on file.');          // Studio 3.3 (item 3): never a table of nothing
     if (calc.groupYearNote(state)) y = note(doc, y, calc.groupYearNote(state), INK);          /* Studio 3.2 (item 4): which year these benefits are */
-    calc.groupItems(state).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { y = note(doc, y, (calc.tradeName(g.provider) || 'Group scheme') + ': ' + d.text, d.check ? AMBERTXT : INK); }); });
+    calc.groupItems(state).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { y = note(doc, y, (calc.tradeName(g.provider) || 'Group scheme') + ': ' + d.text, INK); }); });
     var ROWS = [['life', 'Group life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income disability (p.m.)'], ['funeral', 'Funeral cover']];
     var cellOf = function (g, k) {
       var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;
@@ -396,7 +396,7 @@
     if (!fs.length) return empty(doc, y, 'No retirement funds in place.');
     var rows = fs.map(function (f) {
       var ee = calc.isNum(f.employee) ? PMP(f.employee) + (f.employeeFrom ? '\n(' + f.employeeFrom + ')' : '') : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
-      return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(f.policyNo || 'Not on file'), center(f.startDate || 'Not on file'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
+      return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.administrator ? '\nadministered by ' + f.administrator : '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(f.policyNo || 'Not on file'), center(f.startDate || 'Not on file'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
         right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
     });
     var f2 = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };

@@ -837,6 +837,14 @@ Paul's requirements of 13:04 to 13:22, relayed by the Fix Skills chat (the full 
 
 **My decisions, for Paul to correct:** (1) the numbers are the relay's own, 6.2.1 and 3.6.1 (the Fact Find's are compared as decimals, so 6.2.1 reads as 6.2: nothing depends on it); (2) a draft kept by 6.2 has no time: the first time after the update it loses to any save recorded by 6.2.1; a save made by 6.2 before the update was never recorded, so such a draft is offered as before; (3) a clean tab reloads without asking and keeps the page it was on; (4) the Studio does not ask before linking the Fact Find again after a save on the Fact Find page when it has nothing unsaved; (5) the bar's **Reload** drops the tab's own unsaved changes (the bar says so); **Keep mine** leaves the tab as it is, and its next Save writes its own version (the usual rule: the newest save wins). **Not certain:** two tabs are tested in one browser with real files in the browser's private file system; never on Paul's laptop and OneDrive; whether Chrome sends the saved file's handle between tabs there (if not, the tab finds the file in the folder by the client's name); the cause of fault (a) on his laptop.
 
+## 63. Client Overview Studio 3.8.1: the fund's name and a policy's missing income portion (4 December)
+
+**My decisions, for Paul to correct:** an administrator is recognised by its name (Alexander Forbes / Alexforbes / *administrat...*); a fund row whose provider is an administrator takes the first fund name a document gives (a statement's `fundName`, the booklet, the analysis's `fundName`); the N/A rule for a current policy covers the income portion of the household, child care and death-related lines (life cover and lump sum disability); a debt's missing instalment on a policy still reads *Not available* (it should exist); a figure an overview's block with the SAME policy number gives still fills a policy's BLANK income portion (Paul's 3.4 fault 1), but never a printed R0.
+
+**Items (b) and (c), added the same day:** the content standard lists every item the three outputs draw for the invented full-folder client, measured from their real text and then checked against Paul's rules (no working words, buttons or box labels in the PDF or the Presentation); matching ignores capitals and needs whole words; three items are *if any* (the client has none); three ambiguous rows were left out (*Group benefits*, *Client decision*, *The quote*: their words also occur inside other phrases). The counter offer's typed terms tables and reason box are removed with the *Correct by hand* fold; the store's typing functions stay, unused by the page.
+
+**Not certain:** never on Paul's OneDrive; tried on the invented client only (the Fix Skills chat tests the real folder).
+
 ## 62. Client Overview Studio 3.8: Paul's faults on 3.7 (4 December, 11:16, spec 20.16)
 
 **My decisions, for Paul to correct:**

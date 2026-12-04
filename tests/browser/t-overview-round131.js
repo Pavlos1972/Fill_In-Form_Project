@@ -64,8 +64,8 @@ srv.listen(0, async () => {
   /* ---- 1. the Studio's block ---- */
   await load(true); await p.waitForTimeout(500);
   await p.evaluate(sel => { const b = document.querySelector(sel + ' [data-see]'); if (b && !document.querySelector(sel + ' .uwdecision')) b.click(); }, CARD); await p.waitForTimeout(300);
-  const fold0 = await p.evaluate(sel => { const d = document.querySelector(sel + ' details.uwhand'); const t = document.querySelector(sel + ' table.terms'); return d ? { open: d.open, tableShown: !!t && t.checkVisibility() } : null; }, CARD);
-  ok(!!fold0 && fold0.open === false && fold0.tableShown === false, '1. with terms read, Correct by hand is CLOSED and the typed tables are not on the screen: ' + JSON.stringify(fold0));
+  const fold0 = await p.evaluate(sel => ({ hand: !!document.querySelector(sel + ' details.uwhand'), tables: document.querySelectorAll(sel + ' table.terms').length, words: /Correct by hand/.test(document.querySelector(sel).textContent) }), CARD);
+  ok(!fold0.hand && !fold0.tables && !fold0.words, '1. Studio 3.8.1 (Paul\'s rule of 02/12/2026): no Correct by hand fold and no typed tables: ' + JSON.stringify(fold0));
   const head = await p.evaluate(sel => ({ h4: document.querySelector(sel + ' .uwdecision h4').textContent, pill: (document.querySelector(sel + ' .uwdecision .uwpill') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), h5: document.querySelector(sel + ' .uwdecision h5.uwh').textContent }), CARD);
   ok(head.h4 === 'Underwriting decision' && head.pill === 'Decision: Accepted with loadings and exclusions' && head.h5 === 'Underwriting terms of the counter offer letter: loadings and exclusions', '1. the heading, the decision and the summary’s own heading: ' + JSON.stringify(head));
   const lds = await p.evaluate(sel => [...document.querySelectorAll(sel + ' .uwdecision ul.uwld li')].map(li => li.querySelector('b').textContent + '=' + li.querySelector('.rednote').textContent), CARD);
@@ -112,22 +112,13 @@ srv.listen(0, async () => {
   await p.fill(CARD + ' textarea[data-uw-text]', reply('400500600 400500777', 'a third note.')); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(800);
   ok(/typed or checked already: kept/.test(await p.evaluate(sel => document.querySelector(sel + ' [data-uw-msg]').textContent, CARD)) && /high cholesterol/.test(await p.evaluate(sel => document.querySelector(sel + ' .uwreason').innerText, CARD)), '3. a checked reason is never replaced by a later e-mail');
 
-  /* ---- Correct by hand ---- */
-  await p.click(CARD + ' details.uwhand summary'); await p.waitForTimeout(250);
-  const tbl = await p.evaluate(sel => ({ ld: [...document.querySelectorAll(sel + ' table.terms.ld thead th')].map(t => t.textContent.trim()), rows: document.querySelectorAll(sel + ' table.terms.ld tbody tr').length, ex: document.querySelectorAll(sel + ' table.terms.ex tbody tr').length, shown: document.querySelector(sel + ' table.terms.ld').checkVisibility() }), CARD);
-  ok(tbl.shown && tbl.rows === 4 && tbl.ex === 2 && tbl.ld.filter(Boolean).join('|') === 'Loading on|Percentage added', '1. Correct by hand holds the typed tables (no reason columns: there is ONE reason): ' + JSON.stringify(tbl));
-  await p.fill(CARD + ' textarea[data-uwreason]', 'Raised blood pressure, treated.'); await p.dispatchEvent(CARD + ' textarea[data-uwreason]', 'change'); await p.waitForTimeout(400);
-  const hand = await p.evaluate(sel => ({ open: document.querySelector(sel + ' details.uwhand').open, line: document.querySelector(sel + ' .uwreason').innerText.replace(/\s+/g, ' ') }), CARD);
-  ok(hand.open && /Raised blood pressure, treated\./.test(hand.line) && !/underwriter.s e-mail/.test(hand.line), '3. typing the reason redraws the page but the fold stays open, and the reason is his own (no e-mail tag): ' + hand.line);
-  await p.fill(CARD + ' table.terms.ld tbody tr:nth-child(1) input', '10'); await p.dispatchEvent(CARD + ' table.terms.ld tbody tr:nth-child(1) input', 'change'); await p.waitForTimeout(400);
-  ok(await p.evaluate(sel => document.querySelector(sel + ' details.uwhand').open && /\+10% loading/.test(document.querySelector(sel + ' .uwdecision').innerText), CARD), '1. a figure typed in the fold changes the summary and the fold stays open');
-  await p.fill(CARD + ' table.terms.ld tbody tr:nth-child(1) input', '9'); await p.dispatchEvent(CARD + ' table.terms.ld tbody tr:nth-child(1) input', 'change'); await p.waitForTimeout(300);
+  /* ---- Studio 3.8.1: no Correct by hand (Paul's rule of 02/12/2026): nothing in the terms is typed; the letter and the e-mail are the only sources ---- */
 
   /* ---- 1b. no terms read yet: the fold is open ---- */
   await load(false); await p.waitForTimeout(400);
   await p.evaluate(sel => { const b = document.querySelector(sel + ' [data-see]'); if (b && !document.querySelector(sel + ' .uwdecision')) b.click(); }, CARD); await p.waitForTimeout(300);
-  const none = await p.evaluate(sel => ({ open: (document.querySelector(sel + ' details.uwhand') || {}).open, h5: document.querySelector(sel + ' .uwdecision h5.uwh').textContent, msg: /No loadings or exclusions have been read/.test(document.querySelector(sel + ' .uwdecision').innerText) }), CARD);
-  ok(none.open === true && none.h5 === 'Underwriting terms of the counter offer letter' && none.msg, '1. with no terms read yet Correct by hand is OPEN (it is the only way in) and the block says so: ' + JSON.stringify(none));
+  const none = await p.evaluate(sel => ({ hand: !!document.querySelector(sel + ' details.uwhand'), h5: document.querySelector(sel + ' .uwdecision h5.uwh').textContent, msg: /No loadings or exclusions have been read/.test(document.querySelector(sel + ' .uwdecision').innerText) }), CARD);
+  ok(!none.hand && none.h5 === 'Underwriting terms of the counter offer letter' && none.msg, '1. with no terms read yet the block says so and points to the letter (no Correct by hand: Studio 3.8.1): ' + JSON.stringify(none));
   await p.locator(CARD).screenshot({ path: out + '/r17-block-notermsyet.png' });
 
   /* ---- 2b. a premium typed on the counter offer quote ---- */
@@ -154,7 +145,7 @@ srv.listen(0, async () => {
   await p.evaluate(() => { OV.store.setUwReason(OV.app.state, 'blocks.reduced.quotes.1', ''); OV.app.go('reduced'); }); await p.waitForTimeout(300);
   await p.fill(CARD + ' textarea[data-uw-text]', 'Subject: Re: Counter-offer (Cover Proposal: 400500600 400500777)\n\nUnfortunately the original terms we have offered will stand after the review.'); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(600);
   const old = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, reason: OV.app.state.blocks.reduced.quotes[1].terms.reason }), CARD);
-  ok(/No .Our decision is based on the information we received. paragraph was found/.test(old.msg) && /type the reason in Correct by hand/.test(old.msg) && !old.reason, '6. an older reply with no such paragraph, and no key: it says so and fills nothing: ' + old.msg.slice(0, 90));
+  ok(/No .Our decision is based on the information we received. paragraph was found/.test(old.msg) && !/Correct by hand/.test(old.msg) && !old.reason, '6. an older reply with no such paragraph, and no key: it says so and fills nothing: ' + old.msg.slice(0, 90));
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-test-key', model: 'claude-test' }));
   // the same older reply WITH the key saved: still nothing is sent and nothing is filled (Paul chose the exact wording: the page does not guess at a reply that has no such paragraph)
   const mail1 = await p.evaluate(() => window.__mail.length);

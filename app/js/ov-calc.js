@@ -75,6 +75,7 @@
   /* What one cell of a need line shows: a number, "N/A", "Not on document", or null (blank). */
   function cellVal(l, pid, k, owner) {
     var v = lineVal(l, pid, k);
+    if (owner && !owner.kind && Array.isArray(owner.lines) && l && k === 'monthly' && (pid === 'life' || pid === 'lsd') && (l.type === 'household' || l.type === 'child' || l.type === 'death') && (v === null || v === undefined || v === '' || v === 0 || v === 'Not found')) return 'N/A';          /* Studio 3.8.1 (Paul, item 2): a CURRENT POLICY's need with no income portion (none printed, or R0) does not have one: N/A, never R0.00, never Not available */
     if (owner && noInfo(owner, l, pid, k)) return NO_INFO;          // Studio 3.2 (item 10): never R0, never Not found
     if (v === 'N/A') return 'N/A';
     if (l && notPart(l.type, pid) && (!isNum(v) || v === 0)) return 'N/A';
@@ -685,7 +686,7 @@
       if (!FUND_KINDS[g.kind]) return;
       var vs = g.valueSource || (g.statementDate ? { kind: 'group', date: g.statementDate } : null);
       out.push({ item: g, block: 'group', type: FUND_KINDS[g.kind], provider: g.provider || '', product: g.product || (FUND_KINDS[g.kind] + ' fund'), policyNo: g.policyNo || g.memberNo || '', startDate: g.startDate || null,
-        value: g.value, date: (vs && vs.date) || g.statementDate || null, source: vs, employee: isNum(g.employee) ? g.employee : (isNum(g.contribTotal) && g.contribTotal > 0 ? g.contribTotal : null), employeeFrom: !isNum(g.employee) && isNum(g.contribTotal) && g.contribTotal > 0 ? 'Fact Find' : '', employer: isNum(g.employer) ? g.employer : null, words: g.contribWords || '', rate: g.returnRate, basis: g.returnBasis || '', wr: false, employerFund: true });          /* Studio 3.8 (3.7.1 a): the Fact Find's ONE contribution figure shows as the employee contribution, labelled Fact Find; POI needed stays for the missing employer split */
+        value: g.value, date: (vs && vs.date) || g.statementDate || null, source: vs, administrator: g.administrator || '', employee: isNum(g.employee) ? g.employee : (isNum(g.contribTotal) && g.contribTotal > 0 ? g.contribTotal : null), employeeFrom: !isNum(g.employee) && isNum(g.contribTotal) && g.contribTotal > 0 ? 'Fact Find' : '', employer: isNum(g.employer) ? g.employer : null, words: g.contribWords || '', rate: g.returnRate, basis: g.returnBasis || '', wr: false, employerFund: true });          /* Studio 3.8 (3.7.1 a): the Fact Find's ONE contribution figure shows as the employee contribution, labelled Fact Find; POI needed stays for the missing employer split */
     });
     return out;
   }
@@ -789,7 +790,7 @@
   function noInfo(owner, l, pid, k) {
     if (!l || k !== 'monthly' || !noInfoApplies(owner)) return false;
     var zeroBeside = function (p) { var c = l[p]; return c && typeof c === 'object' && c.monthly === 0 && isNum(c.lump) && c.lump > 0 && !(l.oldsrc && l.oldsrc[p + '.monthly']) && !(l.via && l.via[p + '.monthly']) && !(l.st === 'confirmed' && l.by === 'person'); };          /* Studio 3.8 (Paul, item 6): R0 beside a lump sum is not a figure the quote gave: Not available until a source gives it */
-    if (l.type === 'death') return pid === 'life' && (blank(lineVal(l, 'life', 'monthly')) || zeroBeside('life'));
+    if (l.type === 'death') return !!owner.kind && pid === 'life' && (blank(lineVal(l, 'life', 'monthly')) || zeroBeside('life'));          /* Studio 3.8.1: on a quote only; a current policy's missing income portion is N/A */
     if (l.type === 'debt') return (pid === 'life' || pid === 'lsd') && blank(lineVal(l, pid, 'monthly'));
     return false;
   }
@@ -995,7 +996,7 @@
     if (g.life && isNum(g.life.multiple)) out.push({ text: 'Death benefit: ' + g.life.multiple + ' x salary' + (isNum(g.life.amount) ? ' = ' + fmtR(g.life.amount) : '') + ends(g.life.endAge) });
     if (g.funeral && (g.funeral.spouse != null || g.funeral.children != null)) out.push({ text: 'Funeral cover: member ' + (isNum(g.funeral.amount) ? fmtR(g.funeral.amount) : '-') + (g.funeral.spouse != null ? ', spouse ' + (isNum(g.funeral.spouse) ? fmtR(g.funeral.spouse) : g.funeral.spouse) : '') + (g.funeral.children != null ? ', children ' + (isNum(g.funeral.children) ? fmtR(g.funeral.children) : g.funeral.children) : '') + ends(g.funeral.endAge) });
     if (g.ip && g.ip.period) out.push({ text: 'Income disability: ' + (isNum(g.ip.amount) ? fmtR(g.ip.amount) + ' p.m.' : '') + ' initial period ' + g.ip.period + ends(g.ip.endAge) });
-    if (isNum(g.lifeMultiple)) out.push({ text: 'Group life: ' + g.lifeMultiple + ' x pensionable salary' + (isNum(g.salary) ? ' (salary ' + fmtR(g.salary) + ')' : '') + ' - to check', check: true });
+    if (isNum(g.lifeMultiple)) out.push({ text: 'Group life: ' + g.lifeMultiple + ' x pensionable salary' + (isNum(g.salary) ? ' (salary ' + fmtR(g.salary) + ')' : ''), check: true });          /* Studio 3.8.1 (content standard): "to check" is the Studio's word only; the PDF and the Presentation never print it */
     return out;
   }
   function groupHasFigures(g) { return !!g && (['life', 'sev', 'lsd', 'ip', 'funeral'].some(function (k) { return g[k] && isNum(g[k].amount) && g[k].amount > 0; }) || (g.life && isNum(g.life.multiple)) || isNum(g.lifeMultiple)); }
