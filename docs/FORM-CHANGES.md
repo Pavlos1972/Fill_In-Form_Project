@@ -7,6 +7,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 ## Client Overview Studio 3.8.2: 4 December 2026 (Studio 3.8.1 to 3.8.2; the Fact Find, the Risk Application and the Investment Application keep their numbers)
 
 - **No Fact Find id, list, column, choice, sum or tax table changed; no Overview key added.** The Overview's Save now writes into existing Fact Find boxes: a list row's `val`, `contrib`, `prem` or `spend` from a document that won by its date (also over a ticked row, marked to verify, with a history entry), and the Will notes box `n_will` (one *From Overview dd/mm* line).
+- **Paul's ruling (4 December, relayed by the Fix Skills chat): KEEP.** A schedule replaces a premium Paul ticked in the Fact Find only when the schedule is dated on or after the Fact Find; an older or undated schedule shows both figures side by side in an amber check for him to choose.
 
 ## Client Overview Studio 3.8.1: 4 December 2026 (Studio 3.8 to 3.8.1; the Fact Find, the Risk Application and the Investment Application keep their numbers)
 

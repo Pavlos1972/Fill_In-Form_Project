@@ -839,7 +839,9 @@ Paul's requirements of 13:04 to 13:22, relayed by the Fix Skills chat (the full 
 
 ## 63b. Client Overview Studio 3.8.2: the Overview always updates the Fact Find (4 December)
 
-**My decisions, for Paul to correct:** "a newer document" is the one `calc.settleSources` already lets win for investments and funds (the newest dated source; a same-day tie goes to the document); for a policy's premium, the schedule's printed date (else its reading date) must be on or after the Fact Find's *Date completed*, otherwise the 3.6 clash (both values, amber) stays; a written row is marked to verify (amber) even when Paul had ticked it, so he sees the change; the will line goes into the Will notes, not the Will boxes (the Fact Find has no box for a plan number), and only when it came from a document or an older overview (never from the Fact Find itself).
+**Paul's ruling (4 December, relayed by the Fix Skills chat): KEEP** the premium rule: a schedule replaces a premium Paul ticked in the Fact Find only when the schedule is dated on or after the Fact Find; an older or undated schedule shows both figures side by side in an amber check for him to choose.
+
+**My other decisions, for Paul to correct:** "a newer document" is the one `calc.settleSources` already lets win for investments and funds (the newest dated source; a same-day tie goes to the document); for a policy's premium, the schedule's printed date (else its reading date) must be on or after the Fact Find's *Date completed*, otherwise the 3.6 clash (both values, amber) stays; a written row is marked to verify (amber) even when Paul had ticked it, so he sees the change; the will line goes into the Will notes, not the Will boxes (the Fact Find has no box for a plan number), and only when it came from a document or an older overview (never from the Fact Find itself).
 
 **Not certain:** never on Paul's OneDrive; tried on the invented client only (the Fix Skills chat re-tests two real folders).
 
