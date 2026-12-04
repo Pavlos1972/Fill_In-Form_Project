@@ -366,13 +366,16 @@
     j.f = j.f || {}; j.l = j.l || {};
     function hist(what, old, nw) { changes.push({ what: what, old: old, new: nw, from: 'Overview ' + day }); }
     function rowAt(list, idx) { return j.l[list] && j.l[list][idx]; }
-    function setFig(list, idx, col, label, what, to, src) {
+    function setFig(list, idx, col, label, what, to, src, proven) {
       var row = rowAt(list, idx); if (!row || !realFig(to)) return;
       row.d = row.d || {}; var from = money(row.d[col]);
       if (calc.isNum(from) && Math.abs(from - to) < 0.5) return;
-      if (row.st === 'confirmed' && calc.isNum(from) && from > 0) { clashes.push({ key: list + ':' + idx + ':' + col, label: label, what: what, ff: from, ov: calc.r2(to), src: src }); return; }          // Paul typed or ticked it: never replaced
-      row.d[col] = FF_MONEY(to); if (row.st !== 'confirmed') row.st = 'verify';
-      hist(label + ' ' + what.toLowerCase(), calc.isNum(from) ? FF_MONEY(from) : '', FF_MONEY(to) + ' (' + src + ')');
+      /* Studio 3.8.2 (Paul's standing rule: the Overview always updates the Fact Find): setFig is called only with the figure the Overview SHOWS from a document that won over the Fact Find (the newest dated source: a newer Astute
+         report, schedule or statement); the document proves it, so it is written even over a row Paul ticked, marked to verify, with a history entry naming the document and its date. A Fact Find figure newer than the document wins in the
+         Overview and is never written over. */
+      if (!proven && row.st === 'confirmed' && calc.isNum(from) && from > 0) { clashes.push({ key: list + ':' + idx + ':' + col, label: label, what: what, ff: from, ov: calc.r2(to), src: src }); return; }          // a document not proved newer than the Fact Find never replaces what Paul ticked: both values in a check
+      row.d[col] = FF_MONEY(to); row.st = 'verify';
+      hist(label + ' ' + what.toLowerCase(), calc.isNum(from) ? FF_MONEY(from) : '', FF_MONEY(to) + ' (from ' + src + ')');
     }
     function setNote(list, idx, label, parts) {
       var row = rowAt(list, idx), tail = parts.length && /^\(.*\)$/.test(parts[parts.length - 1]) ? ' ' + parts.pop() : ''; parts = parts.filter(Boolean); if (!row || !parts.length) return;
@@ -391,7 +394,8 @@
       var label = calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', src = wbSrc(it), t = calc.totals(it), r = rows.filter(function (x) { return x.key === it.ffKey; })[0], idx;
       if (r) idx = r.idx; else if (it.notInFF || !it.ffKey) { idx = newRow('risk', { prov: calc.tradeName(it.insurer) || str(it.insurer), spend: realFig(it.premium) ? FF_MONEY(it.premium) : '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, 'risk'); it.notInFF = false; }
       else return;
-      setFig('risk', idx, 'spend', label, 'Premium', it.premium, src);
+      var ffDay = schema.parseDMY((j.f.date && j.f.date.v) || ''), dk = function (d) { return d ? d.y * 10000 + d.m * 100 + d.d : 0; }, sd = schema.parseDMY(it.scheduleDate || (it.src && (it.src.docDate || it.src.date)) || '');
+      setFig('risk', idx, 'spend', label, 'Premium', it.premium, src, !!sd && dk(sd) >= dk(ffDay));          /* Studio 3.8.2: a schedule dated on or after the Fact Find proves the premium */
       setNote('risk', idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.product ? 'product ' + it.product : '', it.doc ? 'start ' + it.doc : '', realFig(t.life.lump) ? 'life cover ' + calc.fmtR(t.life.lump) : '', realFig(t.sev.lump) ? 'severe illness ' + calc.fmtR(t.sev.lump) : '', realFig(t.lsd.lump) ? 'lump sum disability ' + calc.fmtR(t.lsd.lump) : '', realFig(t.ip.monthly) ? 'income protector ' + calc.fmtR(t.ip.monthly) + ' p.m.' : '', '(' + src + ')']);
     });
     /* retirement annuities and investments */
@@ -401,7 +405,7 @@
       var label = calc.tradeName(it.provider) + ' ' + (ra ? 'RA' : (it.product || 'investment')), src = wbSrc(it, vs.kind && vs.kind !== 'factfind' ? vs : (it.docv || vs)), r = ffRows(j, list).filter(function (x) { return x.key === it.ffKey; })[0], idx;
       if (r) idx = r.idx; else if (!it.ffKey) { idx = newRow(list, ra ? { prov: calc.tradeName(it.provider) || str(it.provider), status: 'Current', val: '', contrib: '', broker: it.wr ? 'Paul K' : '', notes: '' } : { type: invType(it), prov: calc.tradeName(it.provider) || str(it.provider), val: '', prem: '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, list); }
       else return;
-      if (fromDoc) { setFig(list, idx, 'val', label, 'Value', it.gross, src); setFig(list, idx, fcol, label, ra ? 'Contribution' : 'Premium', it.monthly, src); }
+      if (fromDoc) { setFig(list, idx, 'val', label, 'Value', it.gross, src, true); setFig(list, idx, fcol, label, ra ? 'Contribution' : 'Premium', it.monthly, src, true); }          /* Studio 3.8.2: the document won by its date (calc.settleSources), so it proves the figure */
       setNote(list, idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.startDate ? 'start ' + it.startDate : '', calc.isNum(it.returnRate) ? 'rate of return ' + calc.fmtPct(it.returnRate) + (it.returnBasis ? ' ' + it.returnBasis : '') : '', '(' + src + ')']);
     });
     /* pension, provident and preservation funds, and group risk schemes */
@@ -411,9 +415,17 @@
       var r = ffRows(j, list).filter(function (x) { return x.key === g.ffKey; })[0], idx, vs = g.valueSource || {}, src = 'Statement' + (g.statementDate ? ' ' + g.statementDate : '');
       if (r) idx = r.idx; else if (!g.ffKey) { idx = newRow(list, fund ? { type: g.kind === 'provident' ? 'Provident fund' : 'Pension fund', prov: calc.tradeName(g.provider) || str(g.provider), val: '', contrib: '', broker: '', notes: '' } : { prov: calc.tradeName(g.provider) || str(g.provider), spend: '', broker: '', notes: '' }, label); link(g, list); }
       else return;
-      if (fund) { if (vs.kind && vs.kind !== 'factfind') setFig(list, idx, 'val', label, 'Value', g.value, wbSrc(g, vs)); setNote(list, idx, label, [g.policyNo ? 'member number ' + g.policyNo : '', g.startDate ? 'start ' + g.startDate : '', g.contribWords || '', '(' + src + ')']); }
+      if (fund) { if (vs.kind && vs.kind !== 'factfind') setFig(list, idx, 'val', label, 'Value', g.value, wbSrc(g, vs), true); setNote(list, idx, label, [g.policyNo ? 'member number ' + g.policyNo : '', g.startDate ? 'start ' + g.startDate : '', g.contribWords || '', '(' + src + ')']); }
       else { var a = function (k, w) { return g[k] && realFig(g[k].amount) ? w + ' ' + calc.fmtR(g[k].amount) + (k === 'ip' ? ' p.m.' : '') : ''; }; setNote(list, idx, label, [a('life', 'group life'), a('sev', 'severe illness'), a('lsd', 'lump sum disability'), a('ip', 'income disability'), a('funeral', 'funeral'), '(' + src + ')']); }
     });
+    /* Studio 3.8.2: the will / legacy plan the documents give (company, plan number, start date) goes into the Fact Find's Will notes (n_will) as ONE line "From Overview dd/mm: ...", written once */
+    var wl = calc.active(B.other.items).filter(function (x) { return (x.key === 'will' || x.key === 'legacy') && x.src && x.src.kind && x.src.kind !== 'factfind' && (str(x.policyNo) || (str(x.company) && x.key === 'legacy')); });
+    if (wl.length) {
+      var wparts = wl.map(function (x) { return [str(x.company), x.key === 'legacy' ? 'legacy plan' : 'plan', str(x.policyNo), x.startDate ? 'start ' + x.startDate : ''].filter(Boolean).join(' '); });
+      var wline = 'From Overview ' + dm + ': ' + wparts.join('; ') + ' (' + (wl[0].src.kind === 'oldfig' ? 'overview' : 'document') + ').', wc = j.f.n_will || { v: '', st: 'empty' }, wold = str(wc.v);
+      var wkept = wold.split('\n').filter(function (l) { return l.trim() && !/^From Overview \d\d\/\d\d: /.test(l.trim()); }), wprev = wold.split('\n').filter(function (l) { return /^From Overview \d\d\/\d\d: /.test(l.trim()); })[0] || '';
+      if (wprev.replace(/^From Overview \d\d\/\d\d: /, '') !== wline.replace(/^From Overview \d\d\/\d\d: /, '')) { j.f.n_will = { v: wkept.concat([wline]).join('\n'), st: wc.st && wc.st !== 'empty' ? wc.st : 'verify' }; hist('Will notes', wprev, wline); }
+    }
     /* the decisions (Studio 3.3, kept): beside the quote asked for, and one point for Sitamah under "2. Personal risk" */
     var dec = quoteDecisions(state);
     if (dec.length) {
