@@ -24,7 +24,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   ok(scr.secs.length === 1 && /100770101/.test(scr.secs[0]) && !/100770102/.test(scr.all), '1. Needs & shortfall shows ONE FNA, the latest by its date (14/10/2025), never the 2024 one: ' + JSON.stringify(scr.secs.map(x => x.slice(0, 120))));
   ok(scr.earlier.length === 1 && scr.earlier[0] === 'BrightRock FNA CP 100770101 · 14/10/2025 - no 2027 FNA on file, the latest FNA is from 2025', '1. Paul\'s sentence of 13:16 heads it: ' + JSON.stringify(scr.earlier));
   ok(scr.hist.join('|') === '100770102: Replaced by a newer FNA quote' && !/kept in this file/.test(scr.all), '1. the older FNA is History with its reason, kept in the file and not on the page (Studio 3.0: History is listed only in the Load window): ' + JSON.stringify(scr.hist));
-  ok(scr.menu === '2025 FNA (no 2027 FNA)', '1. the menu\'s grey line says it: ' + scr.menu);
+  ok(scr.menu === 'No 2027 FNA - using the 2025 FNA (14/10/2025)', '1. the menu\'s grey line says it (Studio 3.9 wording): ' + scr.menu);
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('#main .needfna h3[data-earlier]')).color === getComputedStyle(document.documentElement).getPropertyValue('--warn').trim() || getComputedStyle(document.querySelector('#main .needfna h3[data-earlier]')).color !== getComputedStyle(document.querySelector('#main h2')).color), '1. the sentence is drawn in the amber warning colour');
   await p.screenshot({ path: out + '/r24-fna-earlier.png', clip: { x: 0, y: 0, width: 1440, height: 520 } });
   /* the shortfall follows the latest FNA */
