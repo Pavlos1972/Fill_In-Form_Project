@@ -903,7 +903,7 @@
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
       '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
       (sv && calc.servicingTermsNote(state, q) ? '<p class="rednote svterms">' + esc(calc.servicingTermsNote(state, q)) + '</p>' : '') +          /* Studio 3.9 (Paul, rule 5) */
-      linesTable(p, q, false) + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : ''; })() + payout +          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
+      linesTable(p, q, false) + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : D.staleQuote(q) ? notReadHTML('q-' + q.id) : ''; })() + payout +          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
       (q.counterOf && !calc.activeLines(q).length ? '' : '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>') +
       (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') +
       '<div class="under decision"><h4>Decision</h4>' + decision + quoteStates(q, p) + breBox(q) + '</div></article>';
@@ -936,9 +936,12 @@
       lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
   }
   /* Studio 3.9 (Paul): the "Loadings and exclusions" block of a current policy, below its premium and above its change moment pay-out, opening with See more: each loading (pillar, %) and each exclusion (number, type, the insurer's own wording) */
+  /* Studio 3.9.2 (the Fix Skills chat's STOP): a document whose terms were never read (an older reader read it) says so in amber, with a button that reads the client's documents again (the Studio only: never in the PDF or the Presentation) */
+  function notReadHTML(id) { return '<div class="under terms" data-terms="' + esc(id) + '"><h4>Loadings and exclusions</h4><p class="amberline">Terms not read yet - <button type="button" class="btn small" data-act="reread">Re-read</button></p></div>'; }
   function termsBlockHTML(it, T0) {
     var T = T0 || calc.policyTerms(it), k = 'terms:' + it.id;          /* Studio 3.9.1: a servicing quote's own block too (T0 = calc.quoteTerms) */
     if (T.standard && !T.warn) return '<div class="under terms" data-terms="' + esc(it.id) + '"><span class="stdrates" title="' + esc(T.none) + '">' + calc.STANDARD + '</span></div>';          // Studio 3.9.1 (Paul 16:17): green, nothing to open
+    if (!T.has && !T.warn && !T.none && T.notYet) return notReadHTML(it.id);          /* Studio 3.9.2: terms never read: amber, never an empty list, never Standard rates */
     if (!T.has) return '<div class="under terms" data-terms="' + esc(it.id) + '"><h4>Loadings and exclusions</h4>' + (T.warn ? '<p class="amberline">' + esc(T.warn) + '.</p>' : T.none ? '<p class="foot">' + esc(T.none) + '</p>' : '<p class="foot muted">' + esc(T.notYet) + '</p>') + '</div>';
     var body = (T.warn ? '<p class="amberline">' + esc(T.warn) + '.</p>' : '') +
       (T.loadings.length ? '<ul class="tlist">' + T.loadings.map(function (l) { return '<li><b>' + esc(l.label) + ':</b> <span class="rednote">' + esc(l.text) + '</span></li>'; }).join('') + '</ul>' : '') +
@@ -1268,7 +1271,13 @@
 
 
   /* ---------- documents ---------- */
-  var D = OV.docs, AI_KEY = 'wr-overview-read', pending = null, unmatchedGuides = {}, lastLog = [];
+  var D = OV.docs, AI_KEY = 'wr-overview-read', pending = null, unmatchedGuides = {}, lastLog = [], rereadAll = false;
+  /* Studio 3.9.2 (the Fix Skills chat's STOP): the documents Load must read again: those read by an older reader that lack what the current one reads (D.staleFiles); with More, "Re-read all documents", every document read before */
+  function rereadSet() {
+    var out = D.staleFiles(state);
+    if (rereadAll) (state.documents || []).forEach(function (d) { if (d && d.file && d.how === 'read') out[String(d.file)] = out[String(d.file)] || 'all'; });
+    return out;
+  }
   var REASONS = { connect: 'Your client folders are not connected yet (More, then Folders…).', access: 'Chrome has not given this page access to your client folders (More, then Folders…, then choose them again and Allow).', names: 'Fill in the client’s names first, so the folder can be found.', client: 'No folder for this client was found in your connected folders.',
     'slow-permission': 'Chrome did not get an answer to its permission question in time (look next to the address bar for “Edit files?” and click Allow).',
     'slow-find': 'Looking through your client folders took too long (OneDrive may still be fetching the folder lists).',
@@ -1385,7 +1394,7 @@
   }
   function searching(ids) { setBar(ids || allIds(), 'searching', 'Searching the client folder…', 10); startTicker(); }
   function clearBars(ids) { ids.forEach(function (id) { var p = prog[id]; if (p && (p.st === 'waiting' || p.st === 'searching')) { delete prog[id]; var el = document.querySelector('[data-prog="' + id + '"]'); if (el) el.hidden = true; } }); }
-  function abandonSearch() { loading = Math.max(0, loading - 1); if (!loading) { clearBars(allIds()); deferred = false; searchedAll = false; last = check.run(state, runOpts()); paintDots(); } }
+  function abandonSearch() { rereadAll = false;          /* Studio 3.9.2: a cancelled load does not leave Re-read all on */ loading = Math.max(0, loading - 1); if (!loading) { clearBars(allIds()); deferred = false; searchedAll = false; last = check.run(state, runOpts()); paintDots(); } }
   function endSearch() { loading = Math.max(0, loading - 1); if (loading) return Promise.resolve(); deferred = false; var all = searchedAll; searchedAll = false; return checkPass({ search: all }); }
   /* Round 2.2: under a quote line the checklist line already says "Not asked for" and "Asked for · outstanding", so the comment that says the same is not drawn twice. */
   function shownNote(id) { var n = busy(id) ? null : noteOf(id), bd = schema.blocksById[id]; if (n && bd && bd.need && (n.text === 'Not asked for' || n.text === 'Asked for: not loaded yet')) return null; return n; }
@@ -1612,7 +1621,7 @@
     if (block === 'oldfig') return intakeOld(file, o, cls);
     if (D.QUOTE_OF[block] && !o.replaces && cls.number) {                                                    // its number says it is a quote that is already loaded and read: it is not read (or paid for) twice
       var have = D.quoteIn(state, block, cls.number);
-      if (have && D.quoteRead(have)) {                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
+      if (have && D.quoteRead(have) && !D.staleQuote(have) && !(rereadAll && rereadSet()[file.name])) {          /* Studio 3.9.2: a quote read by an older reader is read again (the same number merges into it) */                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
         var nb0 = navBlockOf(block, o.quote), ticked = check.autoMatch(state, have);
         if (!(prog[nb0] && prog[nb0].st === 'done')) { progStart(nb0); progEnd(nb0, 'done', 'Already loaded' + (ticked ? ', ' + ticked + (ticked === 1 ? ' line' : ' lines') + ' checked again' : '')); }
         return Promise.resolve({ msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again (to read it again, use Replace quote on it).' + (ticked ? ' ' + ticked + (ticked === 1 ? ' line was' : ' lines were') + ' checked against the quote.' : ''), dupe: true });
@@ -1837,7 +1846,7 @@
   /* Documents, one after the other (each may be read by Claude, which takes a moment): QUOTES FIRST, then the pay-out guides (a guide needs its quote), then the ones the adviser had to sort. */
   function ingest(files, o) {
     o = Object.assign({}, o || {}); files = uniqueFiles([].slice.call(files)); unmatchedGuides = {}; o.guides = {};
-    var unknown = [], count = 0, warns = 0, log = [], same = 0; lastLog = log;
+    var unknown = [], count = 0, warns = 0, log = [], same = 0, rer = rereadSet(), rerN = 0; lastLog = log;
     (o.notes || []).forEach(function (n) { log.push(n); });                                                 // what the policy folders said about the Fact Find (round 1.5): kept with the last load's messages
     if (o.counted) delete o.counted; else beginSearch(o.block ? [navBlockOf(o.block)].filter(Boolean) : null, o.block ? 'Waiting for the document' : 'Waiting for the documents');          // a load that started with the folder search has counted already
     var ended = false, finish = function () { if (ended) return; ended = true; return endSearch(); };
@@ -1849,12 +1858,14 @@
     function one(f, oo) {
       var num = (D.classify(f.name) || {}).number;
       if (oo.block === 'cmp' || (!oo.block && isGuide(f))) { if (num && o.guides[num]) { count++; return Promise.resolve(); } }          // its quote has read it already
-      return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
+      var c0 = D.classify(f.name, dirOf(f, oo)), q0 = c0 && D.QUOTE_OF[c0.block] && c0.number ? D.quoteIn(state, c0.block, c0.number) : null, was = !!rer[f.name] || !!(q0 && D.staleQuote(q0));          /* Studio 3.9.2: read by an older reader */
+      return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; if (was && !/not read again/.test(r.msg || '')) rerN++; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
     }
     function chain(list, mk) { return list.reduce(function (p, f) { return p.then(function () { return one(f, mk(f)); }); }, Promise.resolve()); }
     return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f) && !isOld(f); }), function () { return o; })
       .then(function () { return chain(files.filter(isGuide), function () { return o; }); })
       .then(function () { return chain(files.filter(isEmail), function () { return o; }); })
+      .then(function () { if (rerN) log.unshift({ msg: 'Re-read with ' + D.READER + ': ' + rerN + (rerN === 1 ? ' document' : ' documents') + ' read by an older version of the Studio ' + (rerN === 1 ? 'was' : 'were') + ' read again, so nothing the current version reads is missing.', warn: false }); rereadAll = false; })
       .then(function () {                                                                                // only the NEWEST Astute report is read: an older one would fill boxes the newer one then could not change
         var as = files.filter(isAstute).map(function (f, i) { return { f: f, i: i, k: dkey((astuteOf(f) || {}).date) }; }).sort(function (a, b) { return a.k - b.k || a.i - b.i; }).map(function (x) { return x.f; });
         as.slice(0, -1).forEach(function (f) { log.push({ msg: 'Astute report ' + f.name + ' was not read: a newer Astute report (' + as[as.length - 1].name + ') was read instead.', warn: false }); });
@@ -1958,6 +1969,7 @@
       /* Studio 3.7 (Paul, 04/12/2026, item 4): a quote of THIS review is always loaded and ticked, also when the Fact Find did not ask for it (it is marked amber "not asked for in the Fact Find"); replaces round 2.2's unticked list */
       return base && (!kn.tick.has(f) || kn.tick.get(f));
     });
+    { var rs = rereadSet(); res.files.forEach(function (f, i) { if (rs[f.name]) tick[i] = true; }); }          /* Studio 3.9.2: a document read by an older reader is always ticked to be read again */
     /* Studio 3.2 (item 4): the Group benefits page is never empty when a statement exists: when no group statement is ticked, the newest found is (a statement of this year first, else the newest of any year) */
     var grp = res.files.filter(function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); return c && c.block === 'group' && !(F && F.isManual && F.isManual(f.name)); });
     if (grp.length && !grp.some(function (f) { return tick[res.files.indexOf(f)]; })) { var gk = function (f) { var k = F && F.dateKey ? F.dateKey(f.name, f.rel) : null; return k ? (k.sort || 0) : 0; }; tick[res.files.indexOf(grp.slice().sort(function (x, y) { return gk(y) - gk(x); })[0])] = true; }
@@ -2464,6 +2476,9 @@
   $('#btnLoad').addEventListener('click', chooseFactFind);
   $('#btnReadFolder').addEventListener('click', loadFromClientFolder);
   $('#btnSettings').addEventListener('click', openSettings);
+  function rereadDocs() { rereadAll = true; loadFromClientFolder(); }          // Studio 3.9.2: More > Re-read all documents, and the Re-read button of "Terms not read yet"
+  $('#btnReread').addEventListener('click', rereadDocs);
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-act="reread"]'); if (b && !b.closest('#pres')) { e.preventDefault(); rereadDocs(); } });
   $('#btnCheck').addEventListener('click', function () { checksOpen = false; checksInner = false; check.settleAll(state); checkPass({ explicit: true }); });
   $('#main').addEventListener('input', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-bre-text')) breText[t.getAttribute('data-bre-text')] = t.value; if (t && t.getAttribute && t.getAttribute('data-uw-text')) uwText[t.getAttribute('data-uw-text')] = t.value; });
   $('#main').addEventListener('toggle', function (e) { var d = e.target; if (d && d.getAttribute && d.getAttribute('data-keep')) keepOpen[d.getAttribute('data-keep')] = d.open; }, true);          // a fold stays the way it was left when the page is drawn again

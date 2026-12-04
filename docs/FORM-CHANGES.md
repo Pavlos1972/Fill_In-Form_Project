@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.9.2: 4 December 2026 (Studio 3.9.1 to 3.9.2; the Fact Find 6.3, the Risk Application 1.6 and the Investment Application 1.5 keep their numbers)
 
-- **No Fact Find id, list, column, choice, sum or tax table changed. No key added to the Overview's saved file (contract revision ii unchanged).** Display only: the Presentation redesign (structure and names, empty sections hidden in the Presentation only, one heading card, no duplicates, hourglass Waiting period, key points for the waiting period and the Instalment Protector, View buttons everywhere with *Document not linked*), and on the Studio screen and in the PDF the rates once and the Instalment Protector note in red. Page version 3.9.2; tags `20261204h`.
+- **No Fact Find id, list, column, choice, sum or tax table changed. The Overview's saved file gains ONE optional key, `documents[].reader` (contract revision jj): Load from client folder reads again a document an older Studio read (terms, rates, a quote's own terms page), *Terms not read yet - Re-read* in amber, More > *Re-read all documents*.** Otherwise display only: the Presentation redesign (structure and names, empty sections hidden in the Presentation only, one heading card, no duplicates, hourglass Waiting period, key points for the waiting period and the Instalment Protector, View buttons everywhere with *Document not linked*), and on the Studio screen and in the PDF the rates once and the Instalment Protector note in red. Page version 3.9.2; tags `20261204h`.
 
 ## Client Overview Studio 3.9.1: 4 December 2026 (Studio 3.9 to 3.9.1; the Fact Find 6.3, the Risk Application 1.6 and the Investment Application 1.5 keep their numbers)
 

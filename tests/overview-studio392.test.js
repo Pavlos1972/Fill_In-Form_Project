@@ -92,3 +92,20 @@ test('Fix Skills chat faults on 72b06bd: the servicing page is headed "Servicing
   const s = LV.build(OV), st = P.story(s), sv = st.sections.filter(x => x.id === 'review')[0].cards.filter(c => /^sv:/.test(c.id))[0];
   assert.ok(sv && sv.head === 'Servicing quotes' && /servicing quote(s)? for your BrightRock policy this review\.$/.test(sv.text) && !/change/i.test(sv.text + sv.head), 'the card: ' + (sv && sv.text));
 });
+
+test('the Fix Skills chat\'s STOP: a document read by an older reader is found (no reader version, a policy with no terms checked, a BrightRock quote with no printedTerms) and the reader version is saved', () => {
+  const s = LV.build(OV), pol = s.blocks.policies.items[0];
+  delete pol.terms; delete pol.termsCheck; pol.src = Object.assign({}, pol.src || {}, { kind: 'schedule', file: 'BR Cover Summary - x.pdf' });
+  const q = OV.calc.allQuotes(s)[0]; q.src = { file: 'BR Serv Shortfall - y.pdf' }; (q.lines || []).forEach(l => { l.st = 'verify'; }); delete q.printedTerms;
+  assert.ok(OV.docs.stalePolicy(pol) && OV.docs.staleQuote(q), 'both are stale');
+  const f = OV.docs.staleFiles(s);
+  assert.strictEqual(f['BR Cover Summary - x.pdf'], 'policy'); assert.strictEqual(f['BR Serv Shortfall - y.pdf'], 'quote');
+  pol.termsCheck = { status: 'none' }; q.printedTerms = { status: 'none', cells: [], exclusions: [] };
+  assert.ok(!OV.docs.stalePolicy(pol) && !OV.docs.staleQuote(q), 'read by the current reader: not stale');
+  OV.docs.logDoc(s, 'z.pdf', 'policies', 'read');
+  assert.strictEqual(s.documents[s.documents.length - 1].reader, '3.9.2', 'every document read keeps the reader version');
+  const back = store.fromJSON((j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(s)));
+  assert.strictEqual(back.documents[back.documents.length - 1].reader, '3.9.2', 'kept through Save and Open');
+  const ui = nocom(app('js/ov-ui.js'));
+  assert.ok(/!D\.staleQuote\(have\)/.test(ui) && /Re-read with ' \+ D\.READER/.test(ui) && /Terms not read yet - /.test(ui) && /btnReread/.test(ui), 'never skipped, counted, the amber line, the menu item');
+});
