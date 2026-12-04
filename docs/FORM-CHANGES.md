@@ -4,11 +4,6 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
-## Client Overview Studio 4.0, Risk Application 1.7, Investment Application 1.6: 4 December 2026 (the Fact Find keeps 6.3)
-
-- **Risk Application 1.7: ids ADDED** `quote_name` (Quote (from the Client Overview), optional) and `start_date` (Requested start date, optional, a date). **Investment Application 1.6: ids ADDED** `quote` (Quote number, optional) and `quote_name` (Quote (from the Client Overview), optional). No id removed or relabelled, no list or sum changed.
-- **The Overview:** no key added (the Application button hands the quote over in the browser only).
-
 ## Fact Find 6.3 and Client Overview Studio 3.9: 4 December 2026 (Fact Find 6.2.1 to 6.3, Studio 3.8.2 to 3.9; the Risk Application and the Investment Application keep their numbers)
 
 - **A sum changed (Fact Find 6.3, `calc.js`):** who pays a debt is read from the Instalment AND the Spouse instalment, not the Payer box alone (`debtPayer`): both filled = joint (the client's Instalment comes off take-home pay and gets an instalment protector), only the Spouse instalment = the spouse's, only the Instalment = the client's; neither = the Payer box; a business or ex-spouse debt keeps its Payer box. No id, list, column or choice changed. The Overview's `factFind.facts.debts[]` gains `sinst`; a debt line gains `spouseInst`.

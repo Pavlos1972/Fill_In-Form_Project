@@ -73,17 +73,6 @@
     var ls = store(win); if (!ls) return null;
     try { var r = JSON.parse(ls.getItem((key || KEY) + '-who') || 'null'); if (!r || !r.who) return null; if ((now || Date.now()) - r.at > MAX) return null; return r; } catch (e) { return null; }
   }
-  /* Studio 4.0 (Paul's GO 04/12 14:50, corrected 14:54): the Application button of a NEW quote in the Studio and the Presentation. The Studio leaves the Fact Find (send, above) AND the quote's own details for the application that opens
-     (?from=factfind&quote=1); it fills the client from the Fact Find as always, then the quote's boxes. q: { app: 'risk' | 'invest', insurer, number, name, premium, startDate, product, contribution, amount }. Kept for an hour, read once. */
-  var KEY_Q = 'wr-handover-quote';
-  function sendQuote(q, win) { var ls = store(win); if (!ls) return false; try { ls.setItem(KEY_Q, JSON.stringify({ at: Date.now(), quote: q })); return true; } catch (e) { return false; } }
-  function peekQuote(win, now) {
-    var ls = store(win); if (!ls) return null;
-    try { var r = JSON.parse(ls.getItem(KEY_Q) || 'null'); if (!r || !r.quote) return null; if ((now || Date.now()) - r.at > MAX) { ls.removeItem(KEY_Q); return null; } return r.quote; } catch (e) { return null; }
-  }
-  function clearQuote(win) { var ls = store(win); try { if (ls) ls.removeItem(KEY_Q); } catch (e) { /* storage unavailable */ } }
-  function wantsQuote(win) { try { return /[?&]quote=1(?:&|$)/.test((win || window).location.search); } catch (e) { return false; } }
-  function stripQuote(win) { try { var w = win || window; if (wantsQuote(w) && w.history && w.history.replaceState) w.history.replaceState(null, '', w.location.pathname + w.location.search.replace(/([?&])quote=1&?/, '$1').replace(/[?&]$/, '') + w.location.hash); } catch (e) { /* the address stays as it is */ } }
   /* The "Other forms" menu: a native <details id="otherForms"> with its links in .ofmenu. */
   function bindMenu(doc) {
     doc = doc || document;
@@ -94,5 +83,5 @@
     });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   }
-  return { sendQuote: sendQuote, peekQuote: peekQuote, clearQuote: clearQuote, wantsQuote: wantsQuote, stripQuote: stripQuote, KEY_Q: KEY_Q, sendWho: sendWho, peekWho: peekWho, sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
+  return { sendWho: sendWho, peekWho: peekWho, sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
 });

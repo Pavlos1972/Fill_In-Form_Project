@@ -37,8 +37,6 @@
     { id: 'product', title: 'Product & policy details', fields: [
       { id: 'provider', l: 'Insurer / provider', t: 'sel', o: PROVIDERS, free: 1 },
       { id: 'product', l: 'Product type', t: 'sel', o: PRODUCTS },
-      { id: 'quote', l: 'Quote number', opt: 1 },          // Investment Application 1.6 (Studio 4.0): filled when the application is opened from a quote's Application button
-      { id: 'quote_name', l: 'Quote (from the Client Overview)', hint: 'e.g. Old Mutual Retirement annuity quote Q123, 20/11/2026', wide: 1, opt: 1 },
       { id: 'product_name', l: 'Product (the provider’s own name)', hint: 'e.g. OM Tax Free recurring', o: [], suggest: 1, wide: 1 },
       { id: 'contrib_type', l: 'Recurring, lump sum or transfer', t: 'sel', o: CONTRIB },
       { id: 'amount', l: 'Contribution or lump sum (R)', t: 'money' },
@@ -133,6 +131,6 @@
   var fieldsById = {}, fieldIds = [], sectionOf = {};
   sections.forEach(function (s) { (s.fields || []).forEach(function (f) { fieldsById[f.id] = f; fieldIds.push(f.id); sectionOf[f.id] = s.id; }); });
 
-  return { version: '1.6', released: 'December 2026', title: 'Investment Application', sections: sections, sectionsById: sectionsById, pages: pages, pageOf: pageOf, lists: lists, fieldsById: fieldsById, fieldIds: fieldIds, sectionOf: sectionOf,
+  return { version: '1.5', released: 'November 2026', title: 'Investment Application', sections: sections, sectionsById: sectionsById, pages: pages, pageOf: pageOf, lists: lists, fieldsById: fieldsById, fieldIds: fieldIds, sectionOf: sectionOf,
     planner: PLANNER, rt: RT, insurers: PROVIDERS, products: PRODUCTS, abbr: ABBR, fileName: FILE_NAME, banks: BANKS, suggestions: { 'Old Mutual': OM_PRODUCTS } };
 });

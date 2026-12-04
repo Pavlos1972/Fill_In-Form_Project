@@ -256,18 +256,7 @@
     return rep;
   }
 
-  /* Studio 4.0 (Paul's GO 04/12 14:50): a NEW investment quote's Application button opened this page: the quote's own details fill the product boxes (amber "verify", a typed box kept). q: { insurer, number, name, product, contribution, amount, startDate }. */
-  var PRODUCT_OF = { 'Tax-free investment': 'Tax-Free Investment', 'Retirement annuity (RA)': 'Retirement Annuity', 'Endowment': 'Endowment / Flexible Investment Plan', 'Living annuity': 'Living Annuity' };
-  function loadFromQuote(state, q) {
-    q = q || {}; var rep = { loaded: [], kept: [], children: 0, rows: 0 }, put = putter(state, rep);
-    put('provider', q.insurer); put('quote', q.number); put('quote_name', q.name);
-    put('product', PRODUCT_OF[q.product] || (q.product ? 'Other' : ''));
-    put('contrib_type', q.contribution === 'transfer' ? 'Section 14 transfer' : q.contribution === 'lump' ? 'Lump sum' : q.contribution === 'monthly' ? 'Recurring (monthly)' : '');
-    if (q.amount != null && q.amount !== '') put('amount', String(q.amount));
-    put('start_date', q.startDate);
-    return rep;
-  }
-  return { loadFromQuote: loadFromQuote, blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
+  return { blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
     clientName: clientName, rtChoices: rtChoices, rtStatus: rtStatus, rtSync: rtSync, rtFileName: rtFileName, pdfFileName: pdfFileName, baseFileName: baseFileName, insurerShort: insurerShort, productShort: productShort, amountLabel: amountLabel, toJSON: toJSON, fromJSON: fromJSON, loadFromFactFind: loadFromFactFind, loadFromShortRisk: loadFromShortRisk, splitName: splitName,
     pctNum: pctNum, tidy: tidy, productName: productName, APP_ID: APP_ID };
 });

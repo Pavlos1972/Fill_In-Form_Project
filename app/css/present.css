@@ -327,5 +327,3 @@
 /* Studio 3.9 (Paul): a current policy's loadings and exclusions */
 .pres th small.polref { display: block; color: #b3261e; font-weight: 700; font-size: 11px; line-height: 1.2; margin-top: 2px; }
 .pres .polterms .tsee { margin-left: 8px; font-size: 12px; vertical-align: middle; }
-/* Studio 4.0 (Paul's mock-up): the Application button, orange with a document icon, beside View quote */
-.pres .pchip.appbtn { background: #d9480f; border-color: #d9480f; color: #fff; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }

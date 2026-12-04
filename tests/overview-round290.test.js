@@ -59,6 +59,6 @@ test('the Presentation and the PDF draw Retirement funds and the Business; the p
   const pr = app('js/ov-present.js'), pdf = app('js/ov-pdf.js');
   assert.match(pr, /function retireView\(\)/); assert.match(pr, /function businessView\(\)/); assert.match(pr, /function needsView\(\)/);          // Studio 3.0 (spec 7.6): the last FNA is on Needs & shortfall
   assert.match(pdf, /function retirePage\(doc, state, b\)/); assert.match(pdf, /function businessPage\(doc, state, b\)/); assert.match(pdf, /function seqOf\(state\)/);
-  assert.ok(/^(2\.9|(?:3\.[0123456789](?:\.[123456])?|4\.0))$/.test(schema.pageVersion), 'the page is 2.9, or 3.0 which followed it'); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-pres', 'ov-pdf', 'ov-present'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261201[ijk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdef])))'), f));
+  assert.ok(/^(2\.9|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion), 'the page is 2.9, or 3.0 which followed it'); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-pres', 'ov-pdf', 'ov-present'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261201[ijk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcde])))'), f));
 });
