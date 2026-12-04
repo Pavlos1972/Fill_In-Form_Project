@@ -154,7 +154,7 @@ srv.listen(0, async () => {
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); const fp = out + '/s38.pdf'; fs.writeFileSync(fp, Buffer.from(bytes));
   const ptxt = cp.execFileSync('pdftotext', ['-layout', fp, '-']).toString().replace(/\s+/g, ' ');
   STD.forEach(r => ok(r.pdf ? has(ptxt, r.item) : !has(ptxt, r.item), '10. PDF ' + (r.pdf ? 'shows' : 'never shows') + ': ' + r.item));
-  ok(/Corvane Logistics/.test(ptxt) && !/Brennan/.test(ptxt) && !/Alexander Forbes/.test(ptxt), '2, 5. in the PDF: the current employer only, never the old one or the administrator');
+  ok(/Corvane Logistics/.test(ptxt) && !/Brennan/.test(ptxt) && [...ptxt.matchAll(/Alexander Forbes/g)].every(m => /administered by/.test(ptxt.slice(Math.max(0, m.index - 160), m.index))),          /* Studio 3.8.1: the administrator only as its small line */ '2, 5. in the PDF: the current employer only, never the old one or the administrator');
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   const PT = await p.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), s = OV.app.state; let all = '';

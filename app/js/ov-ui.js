@@ -518,24 +518,23 @@
   }
   function reasonTitle(r) { var x = r && r.src; return x && x.kind === 'uwemail' ? [x.subject && 'Subject: ' + x.subject, x.sender && 'From: ' + x.sender, x.date && 'Date: ' + x.date, x.file && 'File: ' + x.file].filter(Boolean).join(' · ') : ''; }
   /* The underwriting decision of a counter offer (round 1.3, Paul 25 November): the decision, then ONE plain summary, "Underwriting terms of the counter offer letter": the loadings of the pillars that carry one, the ONE reason for them
-     (from the underwriters' e-mail), and every exclusion once with the pillars it covers and the insurer's own wording. The tables that type them are a closed Correct by hand fold. */
+     (from the underwriters' e-mail), and every exclusion once with the pillars it covers and the insurer's own wording. No Correct by hand fold (Studio 3.8.1). */
   function counterTermsBlock(q, p) {
     var sm = calc.termsSummary(q), dis = state.newer ? ' disabled' : '', n = calc.termsToCheck(q), has = sm.loadings.length + sm.exclusions.length > 0, rs = sm.reason, hk = 'hand|' + q.id, t = q.terms || {};
     var h = '<div class="uwblock uwdecision" data-uwdecision="' + esc(q.id) + '"><h4>Underwriting decision</h4>';
     if (sm.decision) h += '<p class="uwpill"><span>Decision:</span> <b>' + esc(sm.decision) + '</b></p>';
     h += '<div class="uwterms"><h5 class="uwh">Underwriting terms of the counter offer letter' + (sm.heading ? ': ' + esc(sm.heading) : '') + '</h5>';
-    if (!has) h += '<p class="foot">No loadings or exclusions have been read from the letter yet: use Add counter offer&hellip; on the original quote and tick the letter, or open Correct by hand.</p>';
+    if (!has) h += '<p class="foot">No loadings or exclusions have been read from the letter yet: use Add counter offer&hellip; on the original quote and tick the letter.</p>';
     if (sm.loadings.length) h += '<h6>Loadings</h6><ul class="uwld">' + sm.loadings.map(function (l) { return '<li data-pillar="' + l.pillar + '"><b>' + esc(l.label) + '</b><span class="rednote">' + esc(l.texts.join(', ')) + '</span></li>'; }).join('') + '</ul>';
     if (rs) h += '<p class="uwreason' + (rs.st === 'verify' ? ' tocheck' : '') + '" data-uwreason-line' + (reasonTitle(rs) ? ' title="' + esc(reasonTitle(rs)) + '"' : '') + '><b>Reason</b> ' + esc(rs.text) + (reasonSrcText(rs) ? ' <small class="foot">(' + esc(reasonSrcText(rs)) + ')</small>' : '') + '</p>';
-    else if (sm.loadings.length) h += '<p class="amberline uwnoreason">Reason not found yet: the letter gives none. Add the underwriter’s e-mail, or type the reason in Correct by hand.</p>';
+    else if (sm.loadings.length) h += '<p class="amberline uwnoreason">Reason not found yet: the letter gives none. Add the underwriter’s e-mail.</p>';
     if (sm.exclusions.length) h += '<h6>Exclusions</h6>' + sm.exclusions.map(function (ex) { return '<div class="uwex"><span class="redno">' + esc(ex.no) + '</span> <span class="pil">' + esc(ex.benefit) + '</span>' + (ex.page ? ' <small class="foot">page ' + esc(ex.page) + '</small>' : '') + (ex.what ? '<p>' + esc(ex.what) + '</p>' : '') + '</div>'; }).join('');
     if (n) h += '<p class="amberline">' + n + (n === 1 ? ' item was' : ' items were') + ' read from the letter or the e-mail and ' + (n === 1 ? 'is' : 'are') + ' to check. <button type="button" class="x" data-confirmterms="' + p + '"' + dis + '>Terms checked</button></p>';
     var mk = 'mail|' + q.id, m = uwMsg[q.id] || {};
     h += '<details class="bre uwmail" data-keep="' + mk + '"' + (foldOpen(mk, false) ? ' open' : '') + '><summary>Add the underwriter’s e-mail&hellip;</summary><p class="sub">The reason for the loadings comes from the e-mail the underwriters sent about this quote. Choose the saved e-mail (or a PDF of it), or paste its text. It is read for the reason' + (q.number ? ' and must name this quote (CP ' + esc(q.number) + ')' : '') + '.</p>' +
       '<div class="fbtns"><button type="button" class="btn small" data-uwfile="' + esc(q.id) + '"' + dis + '>Choose the e-mail file&hellip;</button></div>' +
       '<textarea rows="6" placeholder="&hellip;or paste the e-mail here" data-uw-text="' + esc(q.id) + '"' + dis + '>' + esc(uwText[q.id] || '') + '</textarea><div class="fbtns"><button type="button" class="btn small" data-uw-read="' + esc(q.id) + '"' + dis + '>Read it</button> <span class="breMsg' + (m.bad ? ' bad' : '') + '" data-uw-msg="' + esc(q.id) + '">' + esc(m.t || '') + '</span></div></details>';
-    h += '<details class="uwhand" data-keep="' + hk + '"' + (foldOpen(hk, !has) ? ' open' : '') + '><summary>Correct by hand</summary>' + termTables(q, p, 'both', true) +
-      '<label class="f uwreasonbox"><span class="l">The reason for the loadings (one reason for all of them)</span><div class="box"><textarea rows="2" data-uwreason="' + p + '"' + dis + ' placeholder="e.g. raised blood pressure">' + esc(t.reason && typeof t.reason === 'object' ? t.reason.text || '' : (rs && !rs.own ? rs.text : '')) + '</textarea></div></label></details>';
+    /* Studio 3.8.1 (Paul's standing rule of 02/12/2026): no Correct by hand anywhere: the terms come only from the counter offer letter, the reason only from the underwriters' e-mail */
     return h + '</div></div>';
   }
   /* Under a loading read from a letter: which need group and column group it belongs to. */
@@ -1807,7 +1806,7 @@
       if (x) {                                                                                                  // round 1.4 (Paul): an e-mail as text is read from the exact wording of a real BrightRock reply, on this computer: nothing is sent and no key is needed
         var local = D.uwReasonLocal(x.t, x.raw);
         if (local) return { data: local, local: true };
-        var e1 = new Error('No “Our decision is based on the information we received” paragraph was found in it, so no reason was filled in (an older reply may give none). You can type the reason in Correct by hand.'); e1.soft = true; throw e1;
+        var e1 = new Error('No “Our decision is based on the information we received” paragraph was found in it, so no reason was filled in (an older reply may give none).'); e1.soft = true; throw e1;
       }
       if (!aiOn() || !key.apiKey) { toastLink('Reading a PDF or a picture of the e-mail needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000); var e0 = new Error('Reading a PDF or a picture of the e-mail needs your Anthropic key (More → Settings).'); e0.soft = true; throw e0; }
       return toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'uwemail' }); }).then(function (r) { return { data: r.data, local: false }; });

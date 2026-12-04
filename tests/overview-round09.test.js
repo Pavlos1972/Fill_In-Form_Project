@@ -209,7 +209,7 @@ test('the screen reads a file once: the same file name in one go, and a quote al
 test('the change moment pay-out table: no x on a row, no "+ A child row", four columns; the store no longer adds or removes rows by hand', () => {
   const ui = app('js/ov-ui.js');
   assert.ok(!/data-delcmprow|data-addcmpchild|Remove this row|A child row/.test(ui), 'no x and no add button on the page');
-  assert.match(ui, /<th>Pay-out date<\/th><\/tr><\/thead>/); assert.match(ui, /colspan="4" class="empty">No rows: the guide gives no pay-out/); assert.match(ui, /<summary>Correct by hand<\/summary>/, 'Studio 3.5: the entry boxes live only in a closed Correct by hand fold');
+  assert.match(ui, /<th>Pay-out date<\/th><\/tr><\/thead>/); assert.match(ui, /colspan="4" class="empty">No rows: the guide gives no pay-out/); assert.ok(!/<summary>Correct by hand<\/summary>/.test(ui), 'Studio 3.8.1 (Paul\'s rule of 02/12/2026): no Correct by hand fold anywhere');
   assert.strictEqual(store.addCmpChild, undefined); assert.strictEqual(store.removeCmpRow, undefined);
   assert.ok(/data-delguide="/.test(ui) && /data-addguide="/.test(ui) && !/data-addcmp="/.test(ui), 'Studio 3.5.1 (Paul 16:21): Remove guide removes the whole block; Add guide adds a guide document; nothing is typed');
 });

@@ -133,7 +133,7 @@ test('the summary is drawn from ONE function on the screen, in the PDF and in th
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pres = app('js/ov-present.js'), html = app('overview.html');
   [ui, pdf, pres].forEach(f => assert.ok(/calc\.termsSummary\(q[,)]/.test(f), 'the one summary function'));
   assert.ok(/Underwriting decision/.test(ui) && /Underwriting decision/.test(pdf) && /Underwriting decision/.test(pres)); assert.ok(/Underwriting terms of the counter offer letter/.test(ui) && /Underwriting terms of the counter offer letter/.test(pdf) && /Underwriting terms of the counter offer letter/.test(pres));
-  assert.ok(/Correct by hand/.test(ui) && /data-uwfile/.test(ui) && /data-uw-read/.test(ui) && /data-uwreason/.test(ui) && /Add the underwriter(\\u2019|\u2019)s e-mail/.test(ui)); assert.ok(/id="docMail"/.test(html) && /\.eml/.test(html));
+  assert.ok(!/<summary>Correct by hand/.test(ui) && !/data-uwreason=/.test(ui) && /data-uwfile/.test(ui) && /data-uw-read/.test(ui) &&          /* Studio 3.8.1 (Paul's rule of 02/12/2026): no Correct by hand fold */ /Add the underwriter(\\u2019|\u2019)s e-mail/.test(ui)); assert.ok(/id="docMail"/.test(html) && /\.eml/.test(html));
   assert.ok(/data-act="exw"/.test(pres) && /exShut/.test(pres) && /Hide wording/.test(pres) && /Show wording/.test(pres));
   assert.ok(/premiumWarning/.test(ui) && /premiumWarning/.test(app('js/ov-check.js')), 'the card and the check use the one warning');
   ['ov-store', 'ov-check', 'ov-docs', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[q-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])').test(html), f + ' tag'));

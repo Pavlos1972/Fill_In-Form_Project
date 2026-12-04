@@ -103,19 +103,19 @@ function xlsx() {
   ok(b1.red === 2 && b1.note.length === 1 && b1.note[0] === 'Does not balance: information is missing.', '10. the FNA with a missing instalment: life cover and lump sum disability totals red, one short sentence (' + JSON.stringify(b1) + ')');
   await p.screenshot({ path: out + '/s32-balance-fna.png' });
   const b2 = await studioBal('policies');
-  ok(b2.red === 0 && b2.note.length === 0 && b2.noinfo.length === 1 && /\.life\.monthly\|Not available$/          /* Studio 3.8 (Paul, item 4): Not available */.test(b2.noinfo[0]), '10. Studio 3.5 (Paul): the policy is never judged: no red, no sentence; its missing death-related income portion reads "No information available" in plain amber (' + JSON.stringify(b2) + ')');
+  ok(b2.red === 0 && b2.note.length === 0 && b2.noinfo.length === 0          /* Studio 3.8.1 (Paul): a current policy's missing income portion is N/A, never Not available */, '10. Studio 3.5 (Paul): the policy is never judged: no red, no sentence; its missing death-related income portion reads "No information available" in plain amber (' + JSON.stringify(b2) + ')');
   const chk = await p.evaluate(() => OV.check.realOnes(OV.app.last.problems).filter(x => x.id === 'balance').map(x => x.message));
   ok(chk.length === 1 && /Missing: the monthly instalment of House - Oakview\./.test(chk[0]), '10. one amber check, the FNA\'s, naming the missing line (the policy is not judged)');
   ok(await p.evaluate(() => { const sv = OV.calc.allQuotes(OV.app.state).find(q => q.kind === 'svchange'); return !!sv && OV.calc.incomeBalance(sv) === null; }), '10. the servicing change (totals R32,000 / R82,000 / R50,000) is not judged');
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400);
   await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(300);
   const pb = await p.evaluate(() => ({ red: document.querySelectorAll('#pres td.unbal').length, note: [...document.querySelectorAll('#pres tr.balnote')].map(e => e.textContent.trim()), noinfo: /Not available/.test(document.querySelector('#pres').innerText)          /* Studio 3.8 (Paul, item 4) */ }));
-  ok(pb.red === 0 && !pb.note.length && pb.noinfo, '10. the Presentation: the policy carries no red and no sentence, and says No information available (' + JSON.stringify(pb) + ')');
+  ok(pb.red === 0 && !pb.note.length && !pb.noinfo          /* Studio 3.8.1: N/A on a policy */, '10. the Presentation: the policy carries no red and no sentence, and says No information available (' + JSON.stringify(pb) + ')');
   await p.evaluate(() => OV.present.close && OV.present.close());
   const bb = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const f10 = out + '/s32-balance.pdf'; fs.writeFileSync(f10, Buffer.from(bb));
   const ids10 = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids), all10 = cp.execFileSync('pdftotext', ['-f', String(ids10.indexOf('policies') + 1), '-l', String(ids10.indexOf('policies') + 1), f10, '-']).toString().replace(/\s+/g, ' ');
-  ok(!/Does not balance/.test(all10) && /Not available/.test(all10)          /* Studio 3.8 (Paul, item 4) */, '10. the PDF\'s policy page says the same (no balance sentence on the policy)');
+  ok(!/Does not balance/.test(all10) && !/Not available/.test(all10)          /* Studio 3.8.1: N/A on a policy */, '10. the PDF\'s policy page says the same (no balance sentence on the policy)');
 
   ok(!errs.length, 'no page errors (' + errs.join(' | ') + ')');
   console.log(bad ? bad + ' FAILED' : 'all passed'); await b.close(); process.exit(bad ? 1 : 0);
