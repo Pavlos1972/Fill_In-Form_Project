@@ -801,12 +801,12 @@
   /* ---------- 7.6 Needs & shortfall: the FNA shown and the shortfall worked from it ---------- */
   function needsHTML() {
     var fs = calc.fnaShown(state), s = calc.shortfall(state), y = schema.reviewYear(state);
-    if (!fs) return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds.') + emptyLine('No FNA on file.');
+    if (!fs) return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds.') + emptyLine('No FNA on file.') + removedNotes(['fna', 'svFna']);          /* Studio 3.8 (item 9): a removed FNA's Undo is here, where the FNA was */
     var q = fs.quote, bid = schema.blockOfQuote[q.kind], i = state.blocks[bid].quotes.indexOf(q), p = 'blocks.' + bid + '.quotes.' + i, d = schema.parseDMY(q.date);
     var head = calc.fnaHeadline(state, fs);          /* Studio 3.8 (Paul, item 9): the FNA is on this page only */          /* Studio 3.5.5 (Paul): the FNA's CP number and date on its heading, with his sentence when it is from an earlier review */
     var sf = shortfallTable();
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
-    return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds (personal risk policies are never counted).') +
+    return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds (personal risk policies are never counted).') + removedNotes(['fna', 'svFna']) +
       (!fs.last ? '<section class="needfna" data-sec="fna"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3>' + cardOf({ q: q, block: bid }) + '</section>' :          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only, as its whole quote card */
       '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ' ' + vb(p) + ' ' + seeBtn('nf:' + q.id) + '</p>'          /* Studio 3.5.3: the FNA's own View quote here too */ + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>') +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
       '<section data-sec="shortfall"><h3 class="secth">Shortfall <small class="sfref">worked out from ' + esc(calc.quoteId(q)) + '</small></h3><div data-comp="sf|">' + sf + '</div><p class="foot">Worked out from the ' + esc(calc.quoteId(q)) + '. Investment and retirement fund values reduce the life cover shortfall only; group benefits reduce their own pillars.</p>' + (sq ? '<p class="foot sqline">Shortfall quote: see ' + esc(sq) + '.</p>' : '') + '</section>';
@@ -827,13 +827,13 @@
   function servicingPage() {
     var groups = svPolicies();
     return pnote('Quotes on a current policy this review, grouped by policy; the kind of quote is worked out from its lines against the policy.') +
-      (groups.length ? groups.map(function (e) { return '<section class="revsec" data-sec="pol:' + esc(e.key) + '"><h3 class="secth">' + esc(e.label) + '</h3>' + e.quotes.map(cardOf).join('') + '</section>'; }).join('') : emptyLine('No servicing quotes this review.')) + removedNotes(SV_IDS) +
+      (groups.length ? groups.map(function (e) { return '<section class="revsec" data-sec="pol:' + esc(e.key) + '"><h3 class="secth">' + esc(e.label) + '</h3>' + e.quotes.map(cardOf).join('') + '</section>'; }).join('') : emptyLine('No servicing quotes this review.')) + removedNotes(SV_IDS.filter(function (x) { return x !== 'svFna'; })) +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="svIncrease" title="Opens the client\'s folder: pick the servicing quote; the page reads it and works out its kind from its lines.">+ Add quote&hellip;</button></div>';
   }
   function newPage() {
     var qs = nbQuotes(), canSf = calc.hasGroupRisk(state) || calc.discretionary(state).length > 0 || calc.retirementFunds(state).length > 0;
     return pnote('New policy quotes this review, in the order Shortfall, Reduced, Comparative (the FNA is under Needs & shortfall).' + (canSf ? '' : ' No shortfall quote: the client has no group benefits or investments.')) +
-      (qs.length ? qs.map(function (x) { return '<div data-sec="' + x.block + '">' + cardOf(x) + '</div>'; }).join('') : emptyLine('No new policy quotes this review.')) + removedNotes(NB_IDS) +
+      (qs.length ? qs.map(function (x) { return '<div data-sec="' + x.block + '">' + cardOf(x) + '</div>'; }).join('') : emptyLine('No new policy quotes this review.')) + removedNotes(NB_IDS.filter(function (x) { return x !== 'fna'; })) +
       '<div class="blockacts">' + NB_IDS.filter(function (id) { return id !== 'shortfallQuote' || canSf; }).map(function (id) { var b = schema.blocksById[id]; return '<button type="button" class="addrow' + (id === 'fna' ? ' big' : '') + '" data-upc="' + id + '" title="Opens the client\'s folder: pick the document and the page reads the whole quote.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button>'; }).join(' ') + '</div>';
   }
 

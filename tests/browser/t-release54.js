@@ -22,7 +22,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(await ov.evaluate(() => document.title) === 'Client Overview Studio' && /Version (0\.9|1\.[0123456789]|2\.[0123456789]|3\.[012345678](?:\.[123456])?)/.test(await ov.evaluate(() => document.querySelector('#verLine').textContent)), '1. the page says it is the Client Overview Studio, version 0.9');
   /* Studio 3.0 (spec section 2): Client details, then the menu pages (no quote-kind sub-lists), under the spec's headings; Business only for a business owner */
   const nav = await ov.evaluate(() => [...document.querySelectorAll('#nav > button')].map(x => (x.querySelector('.lbl') || x).textContent.replace(/\s+/g, ' ').trim()));
-  ok(nav.join('|') === 'Client details|Personal risk policies|Group benefits|Investments|Retirement funds|Medical aid, will & short-term|Needs & shortfall|Servicing quotes|New policy quotes|Investments & goals', '1. the menu: Client details and the pages of spec section 2, in order (Studio 3.0): ' + nav.join(' | '));
+  /* Studio 3.8 (Paul, item 2): renamed headings */
+  ok(nav.join('|') === 'Client details|Personal risk policies|Group risk benefits|Investments|Retirement and pension / provident funds|Medical aid, will & short-term|Needs & shortfall|Servicing quotes|New policy quotes|Investments & goals', '1. the menu: Client details and the pages of spec section 2, in order (Studio 3.0): ' + nav.join(' | '));
   ok(await ov.evaluate(() => document.querySelectorAll('#nav [data-edot]').length === 9 && !document.querySelector('#legend .dot, #nav .legend') && [...document.querySelectorAll('#nav .sep.grp')].map(e => e.textContent).join('|') === 'Where the client is now|This review'), '1. a dot beside each of the nine pages, the spec\'s headings, and no legend (Studio 3.0)');
   await ov.screenshot({ path: out + '/release54-client.png' });
 

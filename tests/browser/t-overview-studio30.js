@@ -20,7 +20,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* 1. the menu */
   const nav = await p.evaluate(() => ({ groups: [...document.querySelectorAll('#nav .sep.grp')].map(e => e.textContent), entries: [...document.querySelectorAll('#nav button.entry .lbl')].map(e => e.textContent), legend: !!document.querySelector('#nav .legend'), subs: document.querySelectorAll('#nav .navsub').length }));
   ok(nav.groups.join('|') === 'Where the client is now|This review|Business', '1. three menu groups: ' + nav.groups.join(' | '));
-  ok(nav.entries.join('|') === 'Personal risk policies|Group benefits|Investments|Retirement funds|Medical aid, will & short-term|Needs & shortfall|Servicing quotes|New policy quotes|Investments & goals|Business cover', '1. the entries of spec section 2: ' + nav.entries.join(' | '));
+  /* Studio 3.8 (Paul, item 2): Group risk benefits; Retirement and pension / provident funds */
+  ok(nav.entries.join('|') === 'Personal risk policies|Group risk benefits|Investments|Retirement and pension / provident funds|Medical aid, will & short-term|Needs & shortfall|Servicing quotes|New policy quotes|Investments & goals|Business cover', '1. the entries of spec section 2: ' + nav.entries.join(' | '));
   ok(!nav.legend && !nav.subs, '1. no quote-kind sub-lists and no legend');
   await p.screenshot({ path: out + '/s30-policies.png', clip: { x: 0, y: 0, width: 1440, height: 1000 } });
   /* 2 and 3: one page layout, the display standard */
@@ -77,7 +78,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/s30.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString();
   /* Daniel has no New policy quote and nothing shown under Investments & goals (only History), so those pages are left off */
-  const order = ['Personal risk policies', 'Group benefits', 'Investments', 'Retirement funds', 'Medical aid, will & short-term', 'Needs & shortfall', 'Servicing quotes', 'Business cover'];
+  const order = ['Personal risk policies', 'Group risk benefits', 'Investments', 'Retirement and pension / provident funds', /* Studio 3.8 (Paul, item 2) */ 'Medical aid, will & short-term', 'Needs & shortfall', 'Servicing quotes', 'Business cover'];
   const at = order.map((t, i) => all.search(new RegExp('\\n\\s*' + (i + 1) + '\\. ' + t.replace(/[&.,]/g, m => '\\' + m))));
   ok(at.every(i => i > 0) && at.every((v, i) => !i || v > at[i - 1]), '14. the PDF\'s pages follow the menu order, numbered 1 to 8: ' + at.join(','));
   ok(!/\n\s*\d+\. (New policy quotes|Investments & goals)/.test(all), '14. a page with nothing to show is left off the PDF');
