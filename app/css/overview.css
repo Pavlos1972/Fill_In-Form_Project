@@ -545,3 +545,8 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 .stmts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 2px 0 10px; font-size: 13px; }          /* Studio 3.7 (item 2) */
 .stmts .stmt { display: inline-flex; gap: 6px; align-items: center; }
 .stmts .stmt.stmtsrc { font-weight: 600; }          /* not ".main": app.css styles that as a page card */
+/* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading, and its Loadings and exclusions block */
+.ovt th small.polref { display: block; color: #b3261e; font-weight: 700; font-size: 11px; line-height: 1.25; margin-top: 2px; white-space: normal; }
+.under.terms .tlist { margin: 4px 0 8px 18px; padding: 0; }
+.under.terms .texcl td { vertical-align: top; }
+.qcard .svterms { margin: 6px 0 8px; font-weight: 600; }

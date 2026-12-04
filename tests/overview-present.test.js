@@ -41,7 +41,7 @@ const W = pres.WORDING;
 
 test('Studio 3.0 (spec 2, 15): the tabs follow the menu, which page each holds, and a tab with nothing to show is left off', () => {
   assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'group', 'investments', 'retirement', 'needs', 'servicing', 'newq', 'invgoals', 'business', 'other'], 'Studio 3.0 (spec 2): the menu\'s order');
-  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'now', 'review', 'review', 'review', 'biz', 'also'], 'every tab sits under its heading (the front page under none)');
+  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'review' /* Studio 3.9 (Paul's choice A): Needs & shortfall heads This review */, 'review', 'review', 'review', 'biz', 'also'], 'every tab sits under its heading (the front page under none)');
   assert.ok(pres.TABS.every(t => !/\d/.test(t.l)), 'no number on any tab');
   assert.deepStrictEqual(pres.TABS.filter(t => t.blocks.length > 1).map(t => t.blocks), [['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'], ['fna', 'shortfallQuote', 'reduced', 'comparative'], ['proposed', 'goals']], 'three tabs hold several blocks each, so no block of the Studio is lost');
   assert.deepStrictEqual(pres.ORDER, ['map', 'policies', 'group', 'investments', 'retire', 'needs', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business', 'other'], 'Studio 3.0 (spec 2): Back / Next follow the menu');
@@ -282,7 +282,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345678](?:\.[123456])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {

@@ -106,6 +106,7 @@
         });
         if (isNum(q.aci) && isNum(std.aci) && q.aci !== std.aci && lines.length) add('standards', block, where, 'The annual contribution increase is ' + q.aci + '%; your standard is ' + std.aci + '%.');
         calc.misplaced(q).forEach(function (m) { add('misplaced', block, where, misText(m), m.line.id); });          // Studio 3.5.6: a figure in a cell the table shows as N/A is not counted: say so
+        var mt = calc.missingTerms(state, q); if (mt.length) add('terms.missing', block, where, 'The policy\'s ' + mt.join(', ') + (mt.length > 1 ? ' are' : ' is') + ' not in this quote\'s Underwriting terms: make sure they are included before it is loaded into the overview.');          // Studio 3.9 (Paul, rule 5)
         if (q.printedTotals) {
           schema.PILLARS.forEach(function (p) {
             var pt = q.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return;
@@ -125,10 +126,12 @@
 
     /* Fact Find 6.2 / Studio 3.6: a figure the documents prove that differs from one Paul typed or ticked in the Fact Find is never written over it: an amber check with both values (from the last Save) */
     ROW = null; (Array.isArray(state.ffClashes) ? state.ffClashes : []).forEach(function (c) { if (c && c.label) add('ffclash', 'policies', c.label, c.what + ': the Fact Find says ' + fmtR(c.ff) + ' (typed or ticked there), the ' + (c.src || 'document') + ' says ' + fmtR(c.ov) + '. The Fact Find was not changed: correct it there, or the document.'); });
+    if (facts) (facts.debts || []).forEach(function (d) { var po = calc.payerOf(d); if (po.clash) add('debt.payer', 'policies', 'Debt ' + (d.desc || d.type || '') + (d.prov ? ', ' + d.prov : ''), po.clash + '.'); });          // Studio 3.9 (Paul 14:29): the amounts decide who pays; the Payer box that disagrees is named
     if (facts) {
       calc.active(B.policies.items).forEach(function (it) {
         ROW = it.id;
         calc.misplaced(it).forEach(function (m) { add('misplaced', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', misText(m), m.line.id); });          // Studio 3.5.6
+        var tw = calc.termsUnchecked(it); if (tw) add('terms.unchecked', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', tw + '.');          // Studio 3.9 (the Fix Skills chat): a schedule page that could not be read: never the "no terms" line
         if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
           var lt = calc.totals(it);
           schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k]) && !lineFigure(it, p.id, k, pt[k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
@@ -374,8 +377,9 @@
   /* Studio 3.7 (Paul, 04/12/2026, item 5): who pays a debt, from the Fact Find's Payer. Spouse: the client pays nothing, so the monthly instalment of life cover and lump sum disability is N/A (with the red note "Monthly instalment paid
      by spouse"), never counted, never missing. Joint (50/50): the client's half shows (the Fact Find's own instalment is already the client's half) with the red note "50% of instalment paid by spouse". Returns 1 when the line changed. */
   function payerSettle(l, d) {
-    var who = d ? String(d.payer || '').toLowerCase() : '', want = who === 'spouse' ? 'spouse' : who === 'joint' ? 'joint' : '', was = l.paidBy || '', ch = 0;
+    var po = d ? calc.payerOf(d) : { who: '' }, want = po.who, was = l.paidBy || '', ch = 0;          // Studio 3.9 (Paul 14:29): who pays is read from ALL the debt's boxes, not the Payer box alone
     if (want) { if (was !== want) { l.paidBy = want; ch = 1; } } else if (was) { delete l.paidBy; ch = 1; }
+    if (want === 'joint' && isNum(po.spouse)) { if (l.spouseInst !== po.spouse) { l.spouseInst = po.spouse; ch = 1; } } else if (l.spouseInst !== undefined) { delete l.spouseInst; ch = 1; }
     ['life', 'lsd'].forEach(function (pid) {
       var c = l[pid]; if (!c || typeof c !== 'object') return;
       if (want === 'spouse' && c.monthly !== 'N/A') { c.monthly = 'N/A'; if (l.oldsrc) delete l.oldsrc[pid + '.monthly']; if (l.via) delete l.via[pid + '.monthly']; ch = 1; }
@@ -432,6 +436,7 @@
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
     n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    n += calc.settlePolicyTerms(state);          // Studio 3.9: a current policy's loadings and exclusions from its own documents
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check
       (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {

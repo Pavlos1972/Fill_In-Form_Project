@@ -128,7 +128,7 @@ test('the provident fund\'s contributions come from the payslip: the statement\'
 /* ---------- Step 2: the menu, the top bar, one page layout (spec sections 2, 3, 7 and 11) ---------- */
 test('acceptance 1: the menu is exactly the entries of spec section 2, in three groups, Business only when there is one; no quote-kind sub-lists, no legend, no History fold', () => {
   const sc = OV.schema;
-  assert.deepStrictEqual(sc.PAGES.map(p => p.group + ':' + p.title), ['now:Personal risk policies', 'now:Group risk benefits', 'now:Investments', 'now:Retirement and pension / provident funds', 'now:Medical aid, will & short-term', 'now:Needs & shortfall', 'review:Servicing quotes', 'review:New policy quotes', 'review:Investments & goals', 'biz:Business cover']);
+  assert.deepStrictEqual(sc.PAGES.map(p => p.group + ':' + p.title), ['now:Personal risk policies', 'now:Group risk benefits', 'now:Investments', 'now:Retirement and pension / provident funds', 'now:Medical aid, will & short-term', 'review:Needs & shortfall' /* Studio 3.9 (Paul's choice A) */, 'review:Servicing quotes', 'review:New policy quotes', 'review:Investments & goals', 'biz:Business cover']);
   assert.deepStrictEqual(sc.MENU_GROUPS.map(g => g.title), ['Where the client is now', 'This review', 'Business']);
   const ui = app('js/ov-ui.js');
   assert.ok(/schema\.MENU_GROUPS\.forEach/.test(ui) && /function menuPages\(\) \{ return schema\.PAGES\.filter\(function \(p\) \{ return p\.id !== BIZ \|\| calc\.business\(state\)\.shown; \}\); \}/.test(ui), 'the menu is drawn from the one list; Business only for a business');

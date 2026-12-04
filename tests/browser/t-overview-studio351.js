@@ -78,13 +78,13 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/s351-policy-open.png', fullPage: true });
 
   /* ---- 16:23: no guide and the schedule says nothing: the amber line with Add guide; never "does not have" ---- */
-  let tx = await p.evaluate(() => document.querySelector('#main tbody.dtl .under').textContent);
+  let tx = await p.evaluate(() => document.querySelector('#main tbody.dtl .under:not(.terms)').textContent);
   ok(/No change moment pay-out guide on file, and the schedule does not say whether this policy has one \(CP 990000700\)/.test(tx) && !/does not have/.test(tx), '16:23: not stated and no guide: the amber line, never "does not have"');
-  ok(await p.evaluate(() => !!document.querySelector('#main tbody.dtl .under [data-addguide]') && !document.querySelector('#main tbody.dtl .under input')), '16:19: an Add guide button, and no typing field');
+  ok(await p.evaluate(() => !!document.querySelector('#main tbody.dtl .under:not(.terms) [data-addguide]') && !document.querySelector('#main tbody.dtl .under:not(.terms) input')), '16:19: an Add guide button, and no typing field');
 
   /* ---- 16:21: Add guide refuses another CP, an unreadable CP; takes the right one; refuses a second ---- */
   const upload = async (name, lines) => {
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#main tbody.dtl .under [data-addguide]')]);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#main tbody.dtl .under:not(.terms) [data-addguide]')]);
     await fc.setFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from(pdf(lines), 'latin1') }); await p.waitForTimeout(1500);
     return p.evaluate(() => ({ toast: document.querySelector('#toast').textContent, bad: document.querySelector('#toast').classList.contains('bad') }));
   };
@@ -96,19 +96,19 @@ srv.listen(0, async () => {
   const G = await p.evaluate(i => { const c = OV.app.state.blocks.policies.items[i].cmp; return c ? { rows: c.rows.length, gen: c.generated, asAt: c.asAt, act: c.activationText, begin: c.monthlyBegin, end: c.monthlyEnd, first: c.firstMonthly, inc: c.monthlyIncrease, pg: (c.projGrowth || []).length, pm: (c.projMonthly || []).length } : null; }, pidx);
   ok(!r.bad && G && G.rows === 2 && G.gen === '05/11/2026' && G.asAt === '01/12/2026' && G.act === '01/12/2026' && G.begin === '31 May 2043' && G.end === '30 April 2053' && G.first === 1128 && G.inc === '5.0%' && G.pg === 2 && G.pm === 2,
     '16:19 (B): the right guide is added and read in full on its real layout (two-line "acvated:"): ' + JSON.stringify(G));
-  const blk = await p.evaluate(() => { const u = document.querySelector('#main tbody.dtl .under'); return { inputs: u.querySelectorAll('input,select,textarea').length, fix: /Correct by hand|Type it in by hand/.test(u.textContent), read: /Read from|check the figures against the guide/.test(u.textContent), view: !!u.querySelector('[data-view]') || /View guide/.test(u.textContent), del: !!u.querySelector('[data-delguide]') }; });
+  const blk = await p.evaluate(() => { const u = document.querySelector('#main tbody.dtl .under:not(.terms)'); return { inputs: u.querySelectorAll('input,select,textarea').length, fix: /Correct by hand|Type it in by hand/.test(u.textContent), read: /Read from|check the figures against the guide/.test(u.textContent), view: !!u.querySelector('[data-view]') || /View guide/.test(u.textContent), del: !!u.querySelector('[data-delguide]') }; });
   ok(blk.inputs === 0 && !blk.fix, '16:19: no typing fields anywhere in the block, no Correct by hand: ' + JSON.stringify(blk));
   ok(!blk.read, '16:15: no "Read from ... check the figures against the guide" line');
   ok(blk.del, '16:21: Remove guide');
-  const css = await p.evaluate(() => { const u = document.querySelector('#main tbody.dtl .under'), th = u.querySelector('table.guide thead tr:not(.band) th'), band = u.querySelector('table.guide thead tr.band th'), td = u.querySelector('table.guide tbody td.c'), mt = u.querySelector('table.monthly tbody td.c');
+  const css = await p.evaluate(() => { const u = document.querySelector('#main tbody.dtl .under:not(.terms)'), th = u.querySelector('table.guide thead tr:not(.band) th'), band = u.querySelector('table.guide thead tr.band th'), td = u.querySelector('table.guide tbody td.c'), mt = u.querySelector('table.monthly tbody td.c');
     return { th: getComputedStyle(th).backgroundColor, band: getComputedStyle(band).backgroundColor, td: getComputedStyle(td).textAlign, mt: mt ? getComputedStyle(mt).textAlign : '' }; });
   ok(css.th === 'rgb(241, 242, 244)' && css.band === 'rgb(228, 231, 235)' && css.td === 'center' && css.mt === 'center', '16:15: the column headings light grey, the band grey, the figures centred: ' + JSON.stringify(css));
-  await p.evaluate(() => { document.querySelectorAll('#main tbody.dtl .under details.projf').forEach(d => d.open = true); document.querySelector('#main tbody.dtl .under').scrollIntoView(); }); await p.waitForTimeout(150);
-  await (await p.$('#main tbody.dtl .under')).screenshot({ path: out + '/s351-payout-block.png' });
+  await p.evaluate(() => { document.querySelectorAll('#main tbody.dtl .under:not(.terms) details.projf').forEach(d => d.open = true); document.querySelector('#main tbody.dtl .under:not(.terms)').scrollIntoView(); }); await p.waitForTimeout(150);
+  await (await p.$('#main tbody.dtl .under:not(.terms)')).screenshot({ path: out + '/s351-payout-block.png' });
   const second = await p.evaluate(path => { const bt = document.createElement('button'); bt.setAttribute('data-addguide', path); document.querySelector('#main').appendChild(bt); bt.click(); bt.remove(); const t = document.querySelector('#toast'); return { text: t.textContent, bad: t.classList.contains('bad') }; }, 'blocks.policies.items.' + pidx);
   ok(second.bad && /This policy already has its change moment pay-out guide \(CP 990000700\)\. Remove it first\./.test(second.text), '16:21: a second guide is refused in red: ' + second.text);
-  await p.click('#main tbody.dtl .under [data-delguide]'); await p.waitForTimeout(200);
-  ok(await p.evaluate(i => !OV.app.state.blocks.policies.items[i].cmp && !!document.querySelector('#main tbody.dtl .under [data-addguide]'), pidx), '16:21: Remove guide removes the guide and its block; Add guide comes back');
+  await p.click('#main tbody.dtl .under:not(.terms) [data-delguide]'); await p.waitForTimeout(200);
+  ok(await p.evaluate(i => !OV.app.state.blocks.policies.items[i].cmp && !!document.querySelector('#main tbody.dtl .under:not(.terms) [data-addguide]'), pidx), '16:21: Remove guide removes the guide and its block; Add guide comes back');
   r = await upload('BR CMPO - 990000700 - (D Marsh).pdf', guideLines('990000700'));
   ok(!r.bad && await p.evaluate(i => !!OV.app.state.blocks.policies.items[i].cmp, pidx), '16:21: remove, then add, works');
 
@@ -125,9 +125,9 @@ srv.listen(0, async () => {
 
   /* ---- 16:23: the schedule says there is NO change moment pay-out: one plain line, on the screen, in the Presentation and in the PDF ---- */
   await p.evaluate(i => { const it = OV.app.state.blocks.policies.items[i]; it.cmp = null; it.cmpStatus = 'none'; it.cmpReason = 'No retirement need was selected on this cover.'; OV.app.redraw(); }, pidx); await p.waitForTimeout(200);
-  tx = await p.evaluate(() => document.querySelector('#main tbody.dtl .under').textContent);
+  tx = await p.evaluate(() => document.querySelector('#main tbody.dtl .under:not(.terms)').textContent);
   ok(/This policy does not have a change moment pay-out: No retirement need was selected on this cover\./.test(tx) && !/guide on file/.test(tx), '16:23: the schedule says none: one plain line with BrightRock\'s reason');
-  await (await p.$('#main tbody.dtl .under')).screenshot({ path: out + '/s351-no-payout.png' });
+  await (await p.$('#main tbody.dtl .under:not(.terms)')).screenshot({ path: out + '/s351-no-payout.png' });
 
   /* ---- the servicing quote's table, as on the real file (screenshot) ---- */
   const pages = await p.evaluate(() => [...document.querySelectorAll('#nav [data-block]')].map(e => e.getAttribute('data-block')));

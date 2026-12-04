@@ -5,7 +5,7 @@
   else { root.OV = root.OV || {}; root.OV.schema = factory(); }
 })(typeof self !== 'undefined' ? self : this, function () {
   /* VERSION is the layout of the saved file (docs/OVERVIEW-DATA-CONTRACT.md): the filling skill stops on one it does not know. PAGE_VERSION is the page's own version, which changes with every stage. */
-  var VERSION = '0.1', PAGE_VERSION = '3.8.2', APP_ID = 'wr-overview';
+  var VERSION = '0.1', PAGE_VERSION = '3.9', APP_ID = 'wr-overview';
 
   /* The four pillars, in the order of the columns. life and lsd have a lump sum and a monthly figure; sev only a lump sum; ip only a monthly figure. */
   var PILLARS = [
@@ -35,7 +35,7 @@
     { id: 'investments', group: 'now', title: 'Investments', blocks: ['investments'] },
     { id: 'now:retire', group: 'now', title: 'Retirement and pension / provident funds', blocks: ['investments', 'group'] },
     { id: 'other', group: 'now', title: 'Medical aid, will & short-term', blocks: ['other'] },
-    { id: 'now:needs', group: 'now', title: 'Needs & shortfall', blocks: ['shortfall'] },
+    { id: 'now:needs', group: 'review', title: 'Needs & shortfall', blocks: ['shortfall'] },          // Studio 3.9 (Paul's choice A, 04/12 14:25): an FNA is review work, so Needs & shortfall heads This review (the id stays)
     { id: 'review:servicing', group: 'review', title: 'Servicing quotes', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'] },
     { id: 'review:new', group: 'review', title: 'New policy quotes', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
     { id: 'review:goals', group: 'review', title: 'Investments & goals', blocks: ['proposed', 'goals'] },

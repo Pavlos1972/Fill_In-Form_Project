@@ -1,4 +1,4 @@
-# Client Overview Studio: the content standard (Studio 3.8.1)
+# Client Overview Studio: the content standard (Studio 3.9)
 
 Paul's rule of 4 December 2026 (spec section 20.16, item 10): **one standard says what EVERY section shows on the screen (the Studio), in the PDF and in the Presentation, so nothing appears that is not listed.** The Studio is Paul's working page; the PDF and the Presentation are for the client.
 
@@ -42,8 +42,14 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Monthly instalment | yes | yes | yes |
 | Personal risk policies | Instalment Protector | yes | yes | yes |
 | Personal risk policies | To be ceded to the bank | yes | yes | yes |
+| Personal risk policies | 50% of instalment paid by spouse | if any | if any | if any |
+| Personal risk policies | Spouse pays | if any | if any | if any |
 | Personal risk policies | Standalone | yes | yes | yes |
 | Personal risk policies | Broker on record: Wealth Revolution | yes | yes | yes |
+| Personal risk policies | Loadings and exclusions | yes | if any | if any |
+| Personal risk policies | No loadings or exclusions apply to this policy. | if any | if any | if any |
+| Personal risk policies | Loadings and exclusions not checked | if any | no | no |
+| Personal risk policies | Read from the policy schedule | if any | no | no |
 | Personal risk policies | Life cover description | yes | no | no |
 | Personal risk policies | Cession | yes | no | no |
 | Personal risk policies | View policy schedule | yes | no | no |
@@ -92,6 +98,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | Pending client decision | yes | yes | yes |
 | Servicing quotes | What changes | yes | yes | yes |
 | Servicing quotes | Nothing changed on any need. | yes | yes | yes |
+| Servicing quotes | make sure they are included in this quote | if any | if any | if any |
 | Servicing quotes | Reason for the change | yes | no | no |
 | Servicing quotes | Replace quote | yes | no | no |
 | Servicing quotes | Remove quote | yes | no | no |
@@ -136,8 +143,11 @@ Rules the table does not list but that hold everywhere:
 
 - **No *Correct by hand*, anywhere** (Paul, 02/12/2026): lines, quote details, terms and pay-outs come only from documents.
 - **No working words in the client's PDF or Presentation:** *to check*, *Accept*, *from Fact Find, waiting for document*, the page buttons (*Replace quote*, *Remove quote*, *Upload ...*, *+ Add ...*, *Next / Back*), the boxes' labels, *Statements on file*, *Value: two sources disagree*.
+- **Who pays a debt (Studio 3.9, Paul 14:29)** is read from ALL the Fact Find debt's boxes: both instalments filled = joint (the client's own Instalment shows, *50% of instalment paid by spouse* when equal, else *Spouse pays R... of the instalment*); only the spouse's = *Monthly instalment paid by spouse* with N/A; only the client's = no note; a Payer box that disagrees is an amber check in the Studio only. The same on every policy, FNA and quote debt line.
+- **Order (Studio 3.9, Paul's choice A):** *Where the client is now* (Personal risk policies, Group risk benefits, Investments, Retirement and pension / provident funds, Medical aid, will & short-term), then *This review* headed by **Needs & shortfall**, then Servicing quotes, New policy quotes, Investments & goals; the same order on the screen's menu, in the PDF's pages and in the Presentation's tabs. The menu line of Needs & shortfall says which FNA is used: *2026 FNA*, *No 2026 FNA - using the 2025 FNA (dd/mm/yyyy)*, or *No FNA on file*.
 - An **FNA** (servicing or new business) is shown **only under Needs & shortfall** (with its counter offers, terms, pay-out and comparison).
 - **Servicing quotes** shows the servicing shortfall, reduced, increase, reduction and change quotes; **New policy quotes** the new business shortfall, reduced and comparative quotes.
 - The **change moment pay-out** in the PDF and the Presentation is only the *Value of your change moment pay-out* table and its lines; the monthly payments and the year-by-year projections are in the Studio only.
 - An empty group cell is **N/A**, never a dash; a figure no source on file has is **Not available** in amber (a quote only); a current policy's need with no income portion is **N/A**.
+- A **current policy's loadings and exclusions** (Studio 3.9): small red words under the pillar heading (*Exclusion 3*, *Exclusion 4&5*, *25% loading*) and a *Loadings and exclusions* block below the premium and above the change moment pay-out (See more / See less on the screen and in the Presentation, printed open in the PDF). *No loadings or exclusions apply to this policy.* only when a schedule was read and shows none; nothing in the PDF or the Presentation while the terms were not checked.
 - The pension fund row reads the **fund's own name**, with *administered by ...*; the group risk scheme reads the **employer's** name.

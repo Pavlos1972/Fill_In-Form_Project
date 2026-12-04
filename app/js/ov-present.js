@@ -95,9 +95,9 @@
 
   /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE, drawn from calc.stdTable as the screen and the PDF draw it ---------- */
   var STD_W = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];
-  function stdHeadP(c, age) {
-    var h = calc.stdHead(c, state()), ag = age ? ageText(age) : '\n' + h.age;
-    return th(h.need, '', 'l') + th(h.term, '', 'l') + th(h.life, 'life') + th(h.sev, 'sev') + th(h.lsd + ag, 'lsd') + th(h.ip + ag, 'ip') + th(h.wait) + th(h.aci, 'aci') + th(h.abi, 'abi') + th(h.prem, '', 'prem');
+  function stdHeadP(c, age, pol) {
+    var h = calc.stdHead(c, state()), ag = age ? ageText(age) : '\n' + h.age, rf = function (x, pid) { var l = pol ? calc.policyTermLabels(c, pid) : []; return l.length ? x.replace('</span></th>', '</span>' + l.map(function (t) { return '<small class="rednote ref polref">' + esc(t) + '</small>'; }).join('') + '</th>') : x; };          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
+    return th(h.need, '', 'l') + th(h.term, '', 'l') + rf(th(h.life, 'life'), 'life') + rf(th(h.sev, 'sev'), 'sev') + rf(th(h.lsd + ag, 'lsd'), 'lsd') + rf(th(h.ip + ag, 'ip'), 'ip') + th(h.wait) + th(h.aci, 'aci') + th(h.abi, 'abi') + th(h.prem, '', 'prem');
   }
   function linesTable(c, isPolicy, age) {
     var T = calc.stdTable(c, state()), n = T.rows.length;
@@ -118,7 +118,7 @@
         (k === 0 ? td(AP(T.premium), 'mid', 'prem', ' rowspan="' + n + '"') : '') + '</tr>';
     }).join('');
     if (n || !isPolicy) {          // Studio 3.1 (spec 0.1, 4.4): every table has the same totals rows (no totals of nothing)
-      var cv = T.totals[0], iv = T.totals[1], bal = calc.incomeBalance(c), rc = function (pid) { return bal && bal.red[pid] ? 'unbal' : ''; }, rf = c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
+      var cv = T.totals[0], iv = T.totals[1], bal = calc.incomeBalance(c), rc = function (pid) { return bal && bal.red[pid] ? 'unbal' : ''; }, rf = c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
       var tail = '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td('', '', 'prem');
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + tail + '</tr>' : '') +
         '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">' + esc(cv.label) + '</td>' + td(A(cv.life), '', 'life') + td(A(cv.sev), '', 'sev') + td(A(cv.lsd), '', 'lsd') + td(PM(cv.ip), '', 'ip') + tail + '</tr>' +
@@ -127,9 +127,21 @@
         '<tr class="prem" data-keys="total-premium"><td class="l" colspan="9">Monthly premium' + (T.rates ? ' · ' + esc(T.rates) : '') + '</td>' + td(AP(T.premium), '', 'prem') + '</tr>';
     }
     drawn.push({ item: c, quote: !isPolicy });          /* Studio 3.5.2 (item 6): every standard table on a slide says whose it is, so the key points know the insurer, the product and the quote on every page */
-    return tbl(STD_W, stdHeadP(c, age), body, 'lines std' + (isPolicy ? ' pgrid' : '')).replace('<div class="ptw">', '<div class="ptw" data-std="' + (drawn.length - 1) + '">');
+    return tbl(STD_W, stdHeadP(c, age, isPolicy), body, 'lines std' + (isPolicy ? ' pgrid' : '')).replace('<div class="ptw">', '<div class="ptw" data-std="' + (drawn.length - 1) + '">');
   }
   function gridLinesTable(c, age) { return linesTable(c, true, age); }
+  /* Studio 3.9 (Paul): the "Loadings and exclusions" of a current policy, under its table and above its change moment pay-out, opening with See more / See less (kept in ps.termsOpen: render() draws the slide again). Nothing while the terms were not checked. */
+  function termsView(it) {
+    var T = calc.policyTerms(it); if (!T.has && !T.none) return '';
+    if (!T.has) return '<div class="uwv polterms"><h4>Loadings and exclusions</h4><p class="bnote">' + esc(T.none) + '</p></div>';
+    var open = !!(ps.termsOpen && ps.termsOpen[it.id]);
+    var h = '<div class="uwv polterms"><h4>Loadings and exclusions <button type="button" class="pchip tsee" data-act="tsee" data-k="' + esc(it.id) + '" aria-expanded="' + open + '">' + (open ? 'See less' : 'See more') + '</button></h4><p class="bnote">' + esc(calc.termsPhrase(it.terms)) + '</p>';
+    if (open) {
+      if (T.loadings.length) h += '<ul class="uwld">' + T.loadings.map(function (l) { return '<li><b>' + esc(l.label) + '</b><span class="rednote">' + esc(l.text) + '</span></li>'; }).join('') + '</ul>';
+      h += T.exclusions.map(function (e) { return '<div class="uwex"><p><b class="redno">' + esc(e.label) + '</b> <span>' + esc([e.type, e.benefit].filter(Boolean).join(' · ')) + '</span></p><p class="exw">' + esc(e.what) + '</p></div>'; }).join('');
+    }
+    return h + '</div>';
+  }
   var POL_W = STD_W;
 
   /* ---------- a quote: its tabs ---------- */
@@ -167,7 +179,8 @@
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
   function svIntro(q) {
     var pol = calc.servicingPolicy(state(), q);
-    return note(pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy') + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '');
+    var tn = calc.servicingTermsNote(state(), q);          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
+    return note(pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy') + (tn ? '<p class="rednote svterms">' + esc(tn) + '</p>' : '') + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '');
   }
   function svChanges(q) {
     var c = calc.servicingChanges(state(), q); if (!c.bright) return '';
@@ -247,7 +260,7 @@
     var one = ps.pol != null ? ps0[ps.pol] : null;
     if (one) {
       var it = one.item, ppath = idxOf('policies', 'items', it);
-      return head(b, hb(true)) + '<div class="qhead"><button type="button" class="pchip back" data-act="polall">&larr; All policies</button><span class="qinfo">' + esc([calc.polName(it), it.product, calc.polStart(it)].filter(Boolean).join('   |   '))          /* Studio 3.1: the trade name and number; Start, never DOC */ + '</span>' + vp(ppath) + '</div>' + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + linesTable(it, true, it.ipAge || age) + (it.cmp ? '<div class="qhead"><span class="qinfo"></span>' + vp(ppath && ppath + '.cmp') + '</div>' : '') + cmpView(it);
+      return head(b, hb(true)) + '<div class="qhead"><button type="button" class="pchip back" data-act="polall">&larr; All policies</button><span class="qinfo">' + esc([calc.polName(it), it.product, calc.polStart(it)].filter(Boolean).join('   |   '))          /* Studio 3.1: the trade name and number; Start, never DOC */ + '</span>' + vp(ppath) + '</div>' + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + linesTable(it, true, it.ipAge || age) + termsView(it) + (it.cmp ? '<div class="qhead"><span class="qinfo"></span>' + vp(ppath && ppath + '.cmp') + '</div>' : '') + cmpView(it);
     }
     var ageH = ageText(age), ri = calc.replacementInfo(s), rows = ps0.map(function (e, i) {
       var pc = calc.pendingChange(s, e.item), pn = calc.policyNote(s, e, ri), pnote = (pc ? '<small class="pendnote">Pending: ' + esc(pc.text) + '</small>' : '') + (pn ? '<small class="rednote">' + esc(pn.text) + '</small>' + (pn.brokerText ? '<small class="' + (pn.record === 'moves' && !pn.date ? 'rednote' : 'bnote') + '">' + esc(pn.brokerText) + '</small>' : '') : '');
@@ -260,7 +273,7 @@
     rows += tot('Total', pt.all, pt.premium.all, 'tot');          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return /bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; }); }).map(function (e) {
-      var it = e.item; return '<h3 class="plines">' + esc([calc.polName(it), it.product, calc.polStart(it)].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age) + cmpView(it);          /* Studio 3.4 (fault 9): the policy's own pay-out under its lines */
+      var it = e.item; return '<h3 class="plines">' + esc([calc.polName(it), it.product, calc.polStart(it)].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age) + termsView(it) + cmpView(it);          /* Studio 3.4 (fault 9): the policy's own pay-out under its lines */
     }).join('');
     return head(b, hb(!!lineTabs)) + tools('<span class="phint">Click a policy to see it on its own</span>') +          /* Studio 3.5.2 (item 6): the page shows every BrightRock policy's lines, so it has the Key points switch too */
       tbl(POL_W, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols') + lineTabs;
@@ -564,6 +577,7 @@
       else if (act === 'q') { ps.qi = +el.getAttribute('data-i'); ps.sub = 'quote'; ps.pil = null; ps.rows = []; render(); }
       else if (act === 'sub') setSub(el.getAttribute('data-s'));
       else if (act === 'nsub') { ps.sub = el.getAttribute('data-s'); ps.pil = null; ps.rows = []; render(); }
+      else if (act === 'tsee') { var tk = el.getAttribute('data-k'); ps.termsOpen = ps.termsOpen || {}; ps.termsOpen[tk] = !ps.termsOpen[tk]; render(); }
       else if (act === 'exw') { var xk = el.getAttribute('data-k'); ps.exShut[xk] = !ps.exShut[xk]; render(); }
       else if (act === 'pil') setPil(el.getAttribute('data-p'), true);
       else if (act === 'pol') go('policies', undefined, +el.getAttribute('data-i'));
