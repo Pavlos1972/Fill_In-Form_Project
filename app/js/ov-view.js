@@ -224,6 +224,8 @@
       if (pres) { notLinked(b, !st.ok); return; }          /* Studio 3.9.2 (Paul's redesign, item 6): in the Presentation a document that cannot be reached shows a disabled "Document not linked" button, never no button */
       if (ref.soft) { b.hidden = !st.ok; b.disabled = false; } else { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('off', !st.ok); }          // Studio 3.4: a statement looked for by its number shows no button when none is found
     });
+    /* Studio 3.9.2: a button's label may change after the Presentation sized its slide; tell it to size the slide again */
+    try { document.dispatchEvent(new CustomEvent('ov-view-painted')); } catch (e) { /* an old browser: nothing to tell */ }
   }
   /* Lists the client's files for the buttons WITHOUT asking Chrome anything. Started by a click (the Presentation opens), never by the page by itself; stops after the walk's time limit (folders-ui TIMEOUTS.walk). */
   function warm() {

@@ -666,6 +666,7 @@
       else if (tr) { var keys = tr.getAttribute('data-keys').split('|'); setRows([keys[keys.length - 1]], true); }
     });
     window.addEventListener('resize', function () { if (open) fit(); });
+    document.addEventListener('ov-view-painted', function () { if (open) fit(); });          // Studio 3.9.2: the View buttons' labels can change after the slide was sized
     ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) { document.addEventListener(n, onFs); });
     document.addEventListener('keydown', function (ev) {
       if (!open) return;

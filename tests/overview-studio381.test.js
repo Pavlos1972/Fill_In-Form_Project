@@ -42,5 +42,5 @@ test('item 2: a CURRENT POLICY\'s need with no income portion (none printed, or 
 
 test('the page is 3.8.1, the layout stays 0.1; the changed scripts carry new tags', () => {
   assert.ok(/^3\.(8\.[12]|9(?:\.[12])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261204[cdefgh]').test(app('overview.html')), f));
+  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261204[cdefghi]').test(app('overview.html')), f));
 });

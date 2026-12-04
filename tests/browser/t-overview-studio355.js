@@ -60,7 +60,7 @@ srv.listen(0, async () => {
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   const slide = async id => { await p.evaluate(x => OV.present.go(x), id); await p.waitForTimeout(350); return p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' ')); };
   const pn = await slide('needs');
-  ok(FNA.test(pn) && SENT.test(pn), 'Presentation, Needs & shortfall: the FNA with its CP number, date and Paul\'s sentence');
+  ok(/BrightRock FNA · CP 110000001/.test(pn) && /Dated 10\/12\/2025/.test(pn) && /No 2026 FNA on file; the latest FNA is from 2025/.test(pn), 'Presentation, Needs & shortfall: the FNA with its CP number and date in its heading card and Paul\'s sentence as a note (Studio 3.9.2: once each)');
   await p.screenshot({ path: out + '/s355-pres-needs.png' });
   const ps = await slide('svChange');
   ok(/BrightRock Servicing quote · CP 120000002/.test(ps) && /Dated 05\/11\/2026 · changes BrightRock policy 700000001/.test(ps), 'Presentation, the servicing change: CP number, date and the policy it is on (Studio 3.9.2: the heading card, "<Insurer> Servicing quote · CP n" and the meta line "Dated ... · changes <insurer> policy <no>"): ' + (ps.match(/BrightRock Servicing[^R]*/) || [''])[0]);
