@@ -788,7 +788,8 @@
   /* the cells the newest overview may fill (a debt's monthly instalment, the death-related income portion), when no document gave them */
   function noInfo(owner, l, pid, k) {
     if (!l || k !== 'monthly' || !noInfoApplies(owner)) return false;
-    if (l.type === 'death') return pid === 'life' && blank(lineVal(l, 'life', 'monthly'));
+    var zeroBeside = function (p) { var c = l[p]; return c && typeof c === 'object' && c.monthly === 0 && isNum(c.lump) && c.lump > 0 && !(l.oldsrc && l.oldsrc[p + '.monthly']) && !(l.via && l.via[p + '.monthly']) && !(l.st === 'confirmed' && l.by === 'person'); };          /* Studio 3.8 (Paul, item 6): R0 beside a lump sum is not a figure the quote gave: Not available until a source gives it */
+    if (l.type === 'death') return pid === 'life' && (blank(lineVal(l, 'life', 'monthly')) || zeroBeside('life'));
     if (l.type === 'debt') return (pid === 'life' || pid === 'lsd') && blank(lineVal(l, pid, 'monthly'));
     return false;
   }

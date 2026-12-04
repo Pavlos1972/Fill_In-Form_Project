@@ -837,6 +837,22 @@ Paul's requirements of 13:04 to 13:22, relayed by the Fix Skills chat (the full 
 
 **My decisions, for Paul to correct:** (1) the numbers are the relay's own, 6.2.1 and 3.6.1 (the Fact Find's are compared as decimals, so 6.2.1 reads as 6.2: nothing depends on it); (2) a draft kept by 6.2 has no time: the first time after the update it loses to any save recorded by 6.2.1; a save made by 6.2 before the update was never recorded, so such a draft is offered as before; (3) a clean tab reloads without asking and keeps the page it was on; (4) the Studio does not ask before linking the Fact Find again after a save on the Fact Find page when it has nothing unsaved; (5) the bar's **Reload** drops the tab's own unsaved changes (the bar says so); **Keep mine** leaves the tab as it is, and its next Save writes its own version (the usual rule: the newest save wins). **Not certain:** two tabs are tested in one browser with real files in the browser's private file system; never on Paul's laptop and OneDrive; whether Chrome sends the saved file's handle between tabs there (if not, the tab finds the file in the folder by the client's name); the cause of fault (a) on his laptop.
 
+## 62. Client Overview Studio 3.8: Paul's faults on 3.7 (4 December, 11:16, spec 20.16)
+
+**My decisions, for Paul to correct:**
+
+- **The current employer** is the employer of the newest file named *Group Risk Benefits <employer> - dd.mm.yy* in the client's folder, before the Fact Find's employer (the real client's Fact Find, like the invented one, can still name an old employer). Two names are the same employer when they share a word (Pty, Ltd, Group and the like set aside). A document that names no employer is never dropped.
+- **A combined statement** is one that holds a fund part (a value or contributions) AND a severe illness, lump sum disability or income disability amount; a pension fund booklet whose only risk figure is its death benefit stays a fund document (its death benefit kept on the fund row, as in 3.7).
+- **A fund statement older than the one already read** for the same fund is attached but does not change the figures.
+- **The source order (item 6)** replaces 3.7 item 7: the newest classic overview is read even when it is this review's own; a block with NO quote number is never taken for a quote or an FNA (3.5.4 took the one quote block on a policy). A policy block still matches by the policy number. An older Fact Find gives debts only. An overview's figure replaces the current Fact Find's (Paul's order); the quote's own e-mail replaces an overview's or a Fact Find's.
+- **Not available** replaces *No information available* (the same amber cell); R0 printed beside a lump sum counts as missing.
+- **The bank (item 7):** a line is a Fact Find debt by its name (3.5.6), else by the same balance (to R1) and, when both give one, the same term in months.
+- **An FNA of this review** is drawn on Needs & shortfall as its whole quote (decision, table, premium, pay-out, comparison), on the screen, in the PDF and in the Presentation (a *Compared with what you have now* sub-tab); an FNA of an earlier year keeps the plain table. The front page's *New policy: needs analysis quote* card is gone (the Needs & shortfall card says the FNA was done this review). The *+ Add FNA quote* button stays on New policy quotes.
+- **The content standard** is `docs/OVERVIEW-CONTENT-STANDARD.md` (the spec is on the Fix Skills chat's branch); the PDF and the Presentation also leave out the *Monthly payments after the pay-out date* table, since Paul said only the value table stays. The shortfall table's column headings read *Group risk benefits* and *Retirement & pension funds* (a shorter form of the new heading for a narrow column).
+- **3.7.1 (a):** the Fact Find's one contribution figure shows as the employee contribution with the label *Fact Find*.
+
+**Not certain:** never on Paul's OneDrive or with real documents; whether the reading gives `employerName` on every real statement; the employer word match.
+
 ## 61. Client Overview Studio 3.7: a real review client's Load (4 December, Paul's GO at 09:18)
 
 Found on a real review client after Load from client folder (the client's name, employer, numbers and amounts stay out of the repository; tests use the invented Mira Dekker). My decisions, for Paul to correct:
