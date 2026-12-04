@@ -61,7 +61,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const cmpPage = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids.indexOf('newq') + 1);          /* Studio 3.0: the comparative quotes are on New policy quotes */                       // a page with nothing to say is left out, so the number is looked up
   ok(cmpPage > 0 && /Whole of life/.test(page(cmpPage)) && /R450,000/.test(page(cmpPage)) && /Cover/.test(page(cmpPage)), '4. a comparative quote with its own line is on the New policy quotes page (page ' + cmpPage + ')');
   await p.click('#btnPresent'); await p.waitForTimeout(150);
-  await p.evaluate(() => { OV.present.go('fna'); const b = document.querySelector('#pSlide [data-act="nsub"][data-s="cmp"]'); if (b) b.click(); }); await p.waitForTimeout(100);          // Studio 3.8 (Paul, item 1): no FNA quote tab; the pay-out is a sub-tab of Needs & shortfall
+  await p.evaluate(() => { OV.present.go('fna'); const b = document.querySelector('#pSlide .psub[data-s="cmp"]'); if (b) b.click(); }); await p.waitForTimeout(100);          // Studio 3.8 (Paul, item 1): no FNA quote tab; the pay-out is a sub-tab of Needs & shortfall
   const pv = await text('#pSlide'); ok(/Total for all your needs/.test(pv) && /R30,000/.test(pv) && /R80,000/.test(pv) && /R20,000/.test(pv), '4. the Presentation shows the typed pay-out in its tab');
   const money = s => (s.match(/R\d[\d,]*(?:\.\d\d)?/g) || []);
   const got = new Set();
