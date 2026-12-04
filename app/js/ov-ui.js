@@ -7,7 +7,27 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var DRAFT_KEY = 'wr-overview-draft', CLIENT = '_client';
   /* The View buttons (0.95): a document-backed item's button, or nothing where it has no document; painted after every draw so a greyed one says why. */
+  /* Studio 4.0: the application opens OVER the page (and over the Presentation in full screen): the real Risk or Investment Application in a frame, filled from the linked Fact Find (handover.send) and the quote (handover.sendQuote).
+     Save works as on its own page (its file name, folder and PDF); Close (or Esc) takes the frame away and the page underneath is exactly as it was. */
+  var appOv = null;
+  function closeApplication() { if (appOv) { appOv.remove(); appOv = null; } }
+  function openApplication(path) {
+    var x = store.pathGet(state, path), q = calc.appQuote(state, x), HF3 = window.FF && FF.handover; if (!q) return false;
+    if (!ffText || !HF3) { toast('This client\u2019s Fact Find is not linked yet: use Link Fact Find\u2026 (at the top) first, so the application opens with this client.', 8000); return false; }
+    HF3.send(ffText, (state.factFind && state.factFind.file) || ''); HF3.sendQuote(q);
+    closeApplication();
+    var form = q.app === 'risk' ? 'Risk Application' : 'Investment Application', amt = q.app === 'risk' ? q.premium : q.amount, title = form + ' \u00b7 ' + q.name;
+    var sub = 'For: ' + q.name + (calc.isNum(amt) ? ' \u00b7 ' + calc.fmtR(amt) + (q.app === 'risk' || q.contribution === 'monthly' ? ' p.m.' : '') : '');
+    appOv = document.createElement('div'); appOv.className = 'appov'; appOv.setAttribute('role', 'dialog'); appOv.setAttribute('aria-label', title);
+    appOv.innerHTML = '<div class="appbar"><div class="appttl"><b>' + esc(form) + '</b><small>' + esc(sub) + '</small></div><span class="grow"></span><button type="button" class="btn small" data-appclose aria-label="Close and go back to the quote">Close</button></div><iframe class="appframe" title="' + esc(title) + '" src="' + (q.app === 'risk' ? 'short-risk.html' : 'capture-sheet.html') + '?from=factfind&quote=1"></iframe>';
+    appOv.querySelector('[data-appclose]').addEventListener('click', closeApplication);
+    (document.fullscreenElement || document.body).appendChild(appOv);
+    return true;
+  }
+  window.addEventListener('keydown', function (e) { if (appOv && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeApplication(); } }, true);
   function vb(path) { return OV.view ? OV.view.button(state, path, 'studio') : ''; }
+  /* Studio 4.0 (Paul's GO 04/12 14:50, corrected 14:54): the Application button beside View quote, only on a NEW quote pending or accepted (calc.appFor) */
+  function ab(path) { var x = store.pathGet(state, path), a = calc.appFor(state, x); return a ? ' <button type="button" class="btn small appbtn" data-appq="' + path + '" title="Opens the ' + (a === 'risk' ? 'Risk' : 'Investment') + ' Application over this page, filled from the Fact Find and this quote"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6M9 18h4"/></svg>Application</button>' : ''; }
   function paintView() { if (OV.view) OV.view.paint(); }
 
   var openSet = {}, openDefault = false, recent = {}, checksOpen = false, checksInner = false, NOTICE_MS = 10000;      // See more (the items that are open) and the removed notices: only for this visit, never in the saved file
@@ -839,7 +859,7 @@
   /* ---------- 11 Investments & goals: this review's investment quotes and the goal analysis reports ---------- */
   function proposedRow(it, i) {
     var p = 'blocks.proposed.items.' + i;
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(it.type) + '</b><span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td>' + esc(calc.tradeName(it.provider) || '') + '</td><td>' + esc(it.quote || '') + '</td><td class="c">' + amt(it.lump) + '</td><td class="c">' + (calc.isNum(it.monthly) ? '<span class="a">' + RP(it.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) +
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(it.type) + '</b><span class="dvrow">' + vb(p) + ab(p) + seeBtn(it.id) + '</span></td><td>' + esc(calc.tradeName(it.provider) || '') + '</td><td>' + esc(it.quote || '') + '</td><td class="c">' + amt(it.lump) + '</td><td class="c">' + (calc.isNum(it.monthly) ? '<span class="a">' + RP(it.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) +
       '</td><td class="c">' + amt(it.netInvested) + '</td><td class="c">' + pctShow(it.aci) + '</td></tr>';
   }
   function proposedBlock() {
@@ -887,7 +907,7 @@
     /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
        (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
     var p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(q.id), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
-    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3><span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) +
+    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3><span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) + ab(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
     var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
@@ -1012,7 +1032,7 @@
   /* ---------- blocks 9, 10, 11 ---------- */
   function proposedCard(it, i) {
     var p = 'blocks.proposed.items.' + i;
-    return '<article class="qcard" data-row="' + p + '"><header><h3>' + esc(it.type) + ' · ' + esc(calc.tradeName(it.provider) || '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-del="' + p + '" title="Remove">Remove</button></header><div class="grid qh">' +
+    return '<article class="qcard" data-row="' + p + '"><header><h3>' + esc(it.type) + ' · ' + esc(calc.tradeName(it.provider) || '') + '</h3>' + stb(p) + vb(p) + ab(p) + '<span class="grow"></span><button type="button" class="x" data-del="' + p + '" title="Remove">Remove</button></header><div class="grid qh">' +
       lab('Investment type', sel(p + '.type', schema.PROPOSED_TYPES, 'text', false)) + lab('Provider', inp(p + '.provider', 'text')) + lab('Quote number', inp(p + '.quote', 'text')) + lab('Contribution', sel(p + '.contribution', schema.CONTRIBUTIONS, 'text', false)) +
       lab('Lump sum (R)', inp(p + '.lump', 'money')) + lab('Monthly premium (R)', inp(p + '.monthly', 'money')) + lab('Boost (%)', inp(p + '.boostPct', 'pct')) + lab('Net amount invested (R)', inp(p + '.netInvested', 'money')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + '</div></article>';
   }
@@ -2406,9 +2426,10 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-appq],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
+    if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
@@ -2500,6 +2521,7 @@
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
   window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+    openApplication: openApplication, closeApplication: closeApplication, setFFText: function (t, name) { ffText = t; if (name && state.factFind) state.factFind.file = name; },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;

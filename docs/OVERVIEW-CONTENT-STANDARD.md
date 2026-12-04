@@ -1,4 +1,4 @@
-# Client Overview Studio: the content standard (Studio 3.9)
+# Client Overview Studio: the content standard (Studio 4.0)
 
 Paul's rule of 4 December 2026 (spec section 20.16, item 10): **one standard says what EVERY section shows on the screen (the Studio), in the PDF and in the Presentation, so nothing appears that is not listed.** The Studio is Paul's working page; the PDF and the Presentation are for the client.
 
@@ -103,6 +103,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | Replace quote | yes | no | no |
 | Servicing quotes | Remove quote | yes | no | no |
 | Servicing quotes | View quote | yes | no | yes |
+| New policy quotes | Application | if any | no | if any |
 | Servicing quotes | Paste BrightRock email | yes | no | no |
 | Servicing quotes | Not available | yes | yes | yes |
 | Servicing quotes | Income portion p.m. needed | yes | yes | yes |
@@ -144,6 +145,7 @@ Rules the table does not list but that hold everywhere:
 - **No *Correct by hand*, anywhere** (Paul, 02/12/2026): lines, quote details, terms and pay-outs come only from documents.
 - **No working words in the client's PDF or Presentation:** *to check*, *Accept*, *from Fact Find, waiting for document*, the page buttons (*Replace quote*, *Remove quote*, *Upload ...*, *+ Add ...*, *Next / Back*), the boxes' labels, *Statements on file*, *Value: two sources disagree*.
 - **Who pays a debt (Studio 3.9, Paul 14:29)** is read from ALL the Fact Find debt's boxes: both instalments filled = joint (the client's own Instalment shows, *50% of instalment paid by spouse* when equal, else *Spouse pays R... of the instalment*); only the spouse's = *Monthly instalment paid by spouse* with N/A; only the client's = no note; a Payer box that disagrees is an amber check in the Studio only. The same on every policy, FNA and quote debt line.
+- **The Application button (Studio 4.0, Paul 14:50 and 14:54)** sits beside View quote on a NEW quote only (a new business FNA, shortfall, reduced or comparative quote, and a proposed investment), pending or accepted, on the screen and in the Presentation, never on a servicing quote and never in the PDF; it opens the real Risk or Investment Application over the page.
 - **Order (Studio 3.9, Paul's choice A):** *Where the client is now* (Personal risk policies, Group risk benefits, Investments, Retirement and pension / provident funds, Medical aid, will & short-term), then *This review* headed by **Needs & shortfall**, then Servicing quotes, New policy quotes, Investments & goals; the same order on the screen's menu, in the PDF's pages and in the Presentation's tabs. The menu line of Needs & shortfall says which FNA is used: *2026 FNA*, *No 2026 FNA - using the 2025 FNA (dd/mm/yyyy)*, or *No FNA on file*.
 - An **FNA** (servicing or new business) is shown **only under Needs & shortfall** (with its counter offers, terms, pay-out and comparison).
 - **Servicing quotes** shows the servicing shortfall, reduced, increase, reduction and change quotes; **New policy quotes** the new business shortfall, reduced and comparative quotes.

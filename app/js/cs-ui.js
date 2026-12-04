@@ -424,7 +424,8 @@
   /* The Fact Find the adviser came from (5.3): clicking this page's link in the Fact Find's "Other forms" menu left the client in this browser (handover.js). It fills this application the way "Load from Fact Find" does
      (amber "verify", typed boxes never overwritten). Unsaved work for another client is not replaced without asking; for the same client the restored work just gets its empty boxes filled. */
   var HO = null, HF = window.FF && FF.handover;
-  if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? HF.peek() : null; HF.stripFlag(window); }
+  var HQ = null;          /* Studio 4.0: opened from a NEW quote's Application button (?quote=1): the quote's own details fill the boxes after the client */
+  if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? HF.peek() : null; if (HF.wantsQuote && HF.wantsQuote(window)) { HQ = HF.peekQuote(); HF.clearQuote(); HF.stripQuote(window); } HF.stripFlag(window); }
   ['#linkSR', '#linkOV'].forEach(function (sel) {                                                          // the other application and the Client Overview: they open filled from the Fact Find too, when that Fact Find is for this client
     var a = HF && $(sel); if (!a) return;
     a.addEventListener('click', function () { var h = HF.peek(); a.href = a.getAttribute('data-base') + (h && HF.sameClient(h.who, state.f.fname.v, state.f.sname.v) ? '?from=factfind' : ''); });
@@ -438,8 +439,15 @@
       if (rep.children) bits.push(rep.children + (rep.children === 1 ? ' child' : ' children'));
       toast((bits.length ? 'Filled ' + bits.join(' and ') + ' from the Fact Find for ' + hoWho(ho) + '. Check them with the client.' : 'Nothing new to fill from the Fact Find for ' + hoWho(ho) + '.') + (rep.kept.length ? ' Left as typed: ' + rep.kept.join(', ') + '.' : ''), 9000);
     } catch (e) { toast(e.message || 'Could not read that Fact Find.', 6000); }
+    fromQuote();
+  }
+  function fromQuote() {
+    if (!HQ) return; var q = HQ; HQ = null;
+    try { var rep = store.loadFromQuote(state, q); touch(); redraw(); toast('Filled ' + (rep.loaded.length ? rep.loaded.join(', ') : 'nothing new') + ' from ' + (q.name || 'the quote') + '. Check them with the client.' + (rep.kept.length ? ' Left as typed: ' + rep.kept.join(', ') + '.' : ''), 9000); }
+    catch (e) { toast(e.message || 'Could not read that quote.', 6000); }
   }
   if (HO && !restored) fromFactFind(HO);
+  else if (HQ && !restored) fromQuote();
   if (restored) {
     var who = store.clientName(restored) || 'the last client', rd = document.createElement('dialog'), ffWho = HO ? hoWho(HO) : '', other = !!HO && !HF.sameClient(HO.who, restored.f.fname.v, restored.f.sname.v);
     rd.id = 'restoreDraft';
