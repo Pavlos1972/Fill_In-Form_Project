@@ -8,6 +8,8 @@
   var DRAFT_KEY = 'wr-overview-draft', CLIENT = '_client';
   /* The View buttons (0.95): a document-backed item's button, or nothing where it has no document; painted after every draw so a greyed one says why. */
   function vb(path) { return OV.view ? OV.view.button(state, path, 'studio') : ''; }
+  /* Studio 3.9.1 (Paul 15:16): the rates in RED beside the number, on every policy and quote (as printed, else the Fact Find's, marked) */
+  function ratesSpan(x) { var r = calc.ratesOf(state, x); return r ? '<span class="rates red">' + esc(r.label) + '</span>' : ''; }
   function paintView() { if (OV.view) OV.view.paint(); }
 
   var openSet = {}, openDefault = false, recent = {}, checksOpen = false, checksInner = false, NOTICE_MS = 10000;      // See more (the items that are open) and the removed notices: only for this visit, never in the saved file
@@ -659,7 +661,7 @@
   function policyRow(e, idx) {
     var it = e.item, su = calc.policySummary(it), has = calc.activeLines(it).length, tick = bkIcon(it), wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
     var b = it.benefits || {}, bd = function (k) { return b[k] ? '<small class="d bd">' + esc(b[k]) + '</small>' : ''; }, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at;
-    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.polName(it)) + '</b><small class="d">' + esc([it.product, calc.polStart(it)].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
+    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.polName(it)) + '</b><small class="d">' + esc([it.product, calc.polStart(it)].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (calc.ratesOf(state, it) ? '<small class="d rates red">' + esc(calc.ratesOf(state, it).label) + '</small>' : '') + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
       '<td class="c">' + (has ? amt(su.life) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(su.sev) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(su.lsd) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(su.ip) : amt(null)) + bd('ip') + '</td>' +
       '<td class="c">' + esc(has ? su.wait : '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
   }
@@ -887,7 +889,7 @@
     /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
        (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
     var p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(q.id), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
-    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3><span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) +
+    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + '<span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
     var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
@@ -926,7 +928,7 @@
   /* The summary stays at the top; a row's See more opens that policy's whole detail directly under it. Each row and the totals are redrawn as you type; the detail you are typing in is not. */
   function policyCard(it, i, split) {
     var p = 'blocks.policies.items.' + i;
-    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + stb(p) + vb(p) +
+    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + vb(p) +
       '<span class="grow"></span><span class="src">' + (it.notInFF ? '<b class="rednote">Not in the Fact Find - add it there too</b> \u00b7 ' : '') + (it.wr ? 'We are the broker' : 'Another broker: ' + esc(it.broker || '')) + (it.src && it.src.kind === 'astute' ? ' · figures from the Astute report' + (it.src.date ? ' ' + esc(it.src.date) : '') : '') + '</span><button type="button" class="x" data-upi="' + p + '|policies">Upload policy schedule&hellip;</button></header><div class="grid qh">' +
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +

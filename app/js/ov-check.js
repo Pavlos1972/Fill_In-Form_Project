@@ -106,6 +106,8 @@
         });
         if (isNum(q.aci) && isNum(std.aci) && q.aci !== std.aci && lines.length) add('standards', block, where, 'The annual contribution increase is ' + q.aci + '%; your standard is ' + std.aci + '%.');
         calc.misplaced(q).forEach(function (m) { add('misplaced', block, where, misText(m), m.line.id); });          // Studio 3.5.6: a figure in a cell the table shows as N/A is not counted: say so
+        var rq = calc.ratesOf(state, q); if (!rq && calc.readFromDoc(q)) add('rates.missing', block, where, 'Smoker status not on the document (nor in the Fact Find).');          // Studio 3.9.1 (Paul 15:16)
+        if (rq && calc.isServicing(q)) { var rp0 = calc.ratesOf(state, calc.servicingPolicy(state, q)); if (rp0 && rp0.text !== rq.text) add('rates.differ', block, where, 'This quote is on ' + rq.text.toLowerCase() + '; the policy it is on is on ' + rp0.text.toLowerCase() + '.'); }
         var tm = calc.termsMatch(state, q);          // Studio 3.9 (Paul, rule 5) and 3.9.1: item by item, number and pillar
         if (tm && !tm.checked) add('terms.quote.unchecked', block, where, 'Terms not checked in this quote: its Underwriting terms page ' + (q.printedTerms && q.printedTerms.status === 'unreadable' ? 'could not be read' : 'has not been read yet (Replace quote reads it)') + '.');
         else if (tm && tm.missing.length) add('terms.missing', block, where, 'The policy\'s ' + tm.missing.join(', ') + (tm.missing.length > 1 ? ' are' : ' is') + ' not in this quote\'s Underwriting terms as the policy has ' + (tm.missing.length > 1 ? 'them' : 'it') + ': make sure they are included before it is loaded into the overview.');
@@ -133,7 +135,8 @@
       calc.active(B.policies.items).forEach(function (it) {
         ROW = it.id;
         calc.misplaced(it).forEach(function (m) { add('misplaced', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', misText(m), m.line.id); });          // Studio 3.5.6
-        var tw = calc.termsUnchecked(it); if (tw) add('terms.unchecked', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', tw + '.');          // Studio 3.9 (the Fix Skills chat): a schedule page that could not be read: never the "no terms" line
+        var tw = calc.termsUnchecked(it); if (tw) add('terms.unchecked', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', tw + '.');
+        if (calc.readFromDoc(it) && !calc.ratesOf(state, it)) add('rates.missing', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'Smoker status not on the document (nor in the Fact Find).');          // Studio 3.9.1 (Paul 15:16)          // Studio 3.9 (the Fix Skills chat): a schedule page that could not be read: never the "no terms" line
         if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
           var lt = calc.totals(it);
           schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k]) && !lineFigure(it, p.id, k, pt[k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });

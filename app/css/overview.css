@@ -550,3 +550,6 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 .under.terms .tlist { margin: 4px 0 8px 18px; padding: 0; }
 .under.terms .texcl td { vertical-align: top; }
 .qcard .svterms { margin: 6px 0 8px; font-weight: 600; }
+/* Studio 3.9.1 (Paul 15:16): smoker / non-smoker rates in red beside the number */
+.rates.red { color: #b3261e; font-weight: 700; }
+.qcard header .rates.red { margin-left: 8px; font-size: 13px; white-space: nowrap; }

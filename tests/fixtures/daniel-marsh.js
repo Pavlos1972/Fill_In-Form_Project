@@ -51,7 +51,7 @@ function build(OV) {
   store.fillFromFactFind(s, JSON.stringify(FF), 'Fact Find (Audio to Text) - 20.11.26 - (Daniel Marsh).json');
   s.header.overviewDate = '25/11/2026'; s.header.meetingDate = '20/11/2026';
   const B = s.blocks, pol = B.policies.items[0];
-  docs.applyPolicy(s, pol, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: '700000001', doc: '01/05/2023', scheduleDate: '01/05/2026', premium: 4850, aci: 10, lines: JSON.parse(JSON.stringify(POLICY_LINES)) }, 'BR Personal Covers - 700000001 - Schedule - 01.05.26.pdf');
+  docs.applyPolicy(s, pol, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: '700000001', doc: '01/05/2023', scheduleDate: '01/05/2026', premium: 4850, aci: 10, rates: 'Non-smoker rates', lines: JSON.parse(JSON.stringify(POLICY_LINES)) }, 'BR Personal Covers - 700000001 - Schedule - 01.05.26.pdf');
   /* the servicing change: read as the file name says (a straight increase); its lines decide the kind */
   docs.applyQuote(s, 'svIncrease', { insurer: 'BrightRock', number: '120000002', date: '05/11/2026', premium: 6120, rates: 'Non-smoker', disabilityAge: 65, aci: 10, servicing: true, printedTotals: CHANGE_PRINTED, lines: JSON.parse(JSON.stringify(CHANGE_LINES)) }, 'BR Serv Increase - 120000002 - R6120.00 - 05.11.26 - (D Marsh).pdf', { onPolicy: { id: pol.id, insurer: 'BrightRock', number: '700000001' } });
   /* the last FNA (2025) */

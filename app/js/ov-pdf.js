@@ -198,7 +198,8 @@
     setText(doc, b[1], 9.5, true); doc.text(t(label), M + bw / 2, y + 5.4, { align: 'center' });
     var n = '', kind = '';
     setText(doc, INK, FS.sub, true);
-    doc.text(t(calc.quoteHeading(q, state)), M + bw + 5, y + 5.6);          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
+    doc.text(t(calc.quoteHeading(q, state)), M + bw + 5, y + 5.6);
+    var rq = calc.ratesOf(state, q); if (rq) { var hw = doc.getTextWidth ? doc.getTextWidth(t(calc.quoteHeading(q, state))) : 0; setText(doc, RED, FS.sub, true); doc.text(t(rq.label), M + bw + 8 + hw, y + 5.6); setText(doc, INK, FS.sub, true); }          /* Studio 3.9.1 (Paul 15:16): the rates in red beside the number */          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
     if (got && !refused) { setText(doc, DEEP, FS.sub, true); doc.text(t(got.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received'), M + 1, y + 13); return y + 17; }          // said on a line of its own: beside the long badge it ran off the page
     return y + 12;
   }
@@ -305,6 +306,7 @@
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
       var pn = calc.policyNote(state, e, ri), out = [], mk = function (txt, red) { return [{ content: t(txt), colSpan: 10, styles: { halign: 'left', fontStyle: red ? 'bold' : 'normal', textColor: red ? RED : MUTED, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]; };
+      var rp = calc.ratesOf(state, e.item); if (rp) out.push(mk(rp.label, true));          /* Studio 3.9.1 (Paul 15:16): the rates in red in the policy's cell */
       var pc = calc.pendingChange(state, e.item); if (pc) out.push([{ content: t('Pending: ' + pc.text), colSpan: 10, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]);          // round 2.7: an accepted change not in force yet
       if (!pn) return out;
       out.push(mk(pn.text, true)); if (pn.brokerText) out.push(mk(pn.brokerText, pn.record === 'moves' && !pn.date));
@@ -324,7 +326,9 @@
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
-      setText(doc, DEEP, FS.sub, true); doc.text(t(calc.polName(e.item) + (e.item.product ? ' \u00b7 ' + e.item.product : '') + ' \u00b7 ' + calc.polStart(e.item)), M, y + 10);
+      var phd = t(calc.polName(e.item) + (e.item.product ? ' \u00b7 ' + e.item.product : '') + ' \u00b7 ' + calc.polStart(e.item)), rpp = calc.ratesOf(state, e.item);
+      setText(doc, DEEP, FS.sub, true); doc.text(phd, M, y + 10);
+      if (rpp) { var pw = doc.getTextWidth ? doc.getTextWidth(phd) : 0; setText(doc, RED, FS.sub, true); doc.text(t(rpp.label), M + pw + 3, y + 10); }          /* Studio 3.9.1: the rates in red beside the number */
       y = linesTable(doc, y + 12, e.item, true, e.item.ipAge || state.header.disabilityAge);
       y = policyTermsPDF(doc, y + 2, e.item);
       y = cmpTable(doc, y + 4, e.item, state);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines

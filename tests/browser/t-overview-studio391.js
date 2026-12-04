@@ -45,12 +45,21 @@ srv.listen(0, async () => {
     await p.evaluate(() => { const b = [...document.querySelectorAll('#main .qcard')].filter(x => /130000001/.test(x.textContent))[0]; if (b) b.querySelector('.under.terms').scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(150);
     await p.screenshot({ path: out + '/s391-studio-all.png' });
     const pt = await pdfText('s391-all.pdf');
+    ok(/Non-smoker rates/.test(pt), 'PDF (Paul 15:16): the rates beside the number');
     ok(/Exclusions 1-5\): included in this quote/.test(pt) && /Exclusion 4&5/.test(pt) && /Invented condition number 5 and anything/.test(pt), 'PDF: the short line, the marks and the quote\'s block');
     await p.click('#btnPresent'); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('svShortfall')); await p.waitForTimeout(400);
     let pv = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
     ok(/included in this quote/.test(pv) && /Exclusion 3/.test(pv) && /Exclusion 4&5/.test(pv) && /Loadings and exclusions/.test(pv), 'Presentation: the short line, the marks and the block');
     await p.screenshot({ path: out + '/s391-pres-all.png' });
+    ok(await p.evaluate(() => { const r = document.querySelector('#pSlide .qhead .rates.red'); return !!r && /Non-smoker rates/.test(r.textContent) && getComputedStyle(r).color === 'rgb(179, 38, 30)'; }), 'Presentation (Paul 15:16): the rates in red beside the quote\'s number');
+    await p.click('#pSlide [data-act="tview"]'); await p.waitForTimeout(300);
+    const big = await p.evaluate(() => { const w = document.querySelector('.termsov .tvw'); return w ? parseFloat(getComputedStyle(w).fontSize) : 0; });
+    ok(big >= 20, 'Presentation (Paul 15:13): the full-size view in large text: ' + big + 'px');
+    await p.screenshot({ path: out + '/s391-pres-termsview.png' });
+    await p.click('.termsov [data-tvclose]'); await p.waitForTimeout(250);
+    ok(!(await p.$('.termsov')), 'Presentation: Close returns to the same view');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); if (await p.$('#pres:not([hidden])')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
+    ok(await p.evaluate(() => [...document.querySelectorAll('#main .qcard')].some(c => /130000001/.test(c.textContent) && c.querySelector('header .rates.red'))), 'Studio (Paul 15:16): the rates in red beside the quote\'s number');
     /* Exclusion 5 missing from the quote */
     await load(FOUR); c = await card();
     ok(c && /make sure they are included in this quote before it is loaded into the overview$/.test(c.note), 'Studio: one missing: the full warning stays');

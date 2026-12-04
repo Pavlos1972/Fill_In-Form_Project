@@ -66,3 +66,26 @@ test('every servicing quote kind; the screen, the PDF and the Presentation draw 
   assert.match(app('js/ov-present.js'), /calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-present.js'), /calc\.quoteTerms\(state\(\), q\)/);
   assert.strictEqual(schema.pageVersion, '3.9.1');
 });
+
+/* Paul 15:16 ("a very important point"): smoker / non-smoker rates in red beside the number of every policy and quote */
+test('the rates: as the document prints them, else the Fact Find\'s smoker answer (marked), else an amber check; a servicing quote on other rates than its policy: a check', () => {
+  const { s, q } = client(GRID()), p = pol(s);
+  assert.deepStrictEqual(calc.ratesOf(s, p), { text: 'Non-smoker rates', from: 'doc', label: 'Non-smoker rates' });
+  delete p.rates; s.factFind.facts.header.smoker = 'Smoker';
+  assert.deepStrictEqual(calc.ratesOf(s, p), { text: 'Smoker rates', from: 'ff', label: 'Smoker rates (from the Fact Find)' });
+  q.rates = 'Non-smoker'; let pr = check.run(s).problems;
+  assert.ok(pr.some(x => x.id === 'rates.differ' && /non-smoker rates; the policy it is on is on smoker rates/.test(x.message)), 'a different rate on the policy and its quote: an amber check');
+  delete s.factFind.facts.header.smoker; pr = check.run(s).problems;
+  assert.ok(pr.some(x => x.id === 'rates.missing' && /Smoker status not on the document/.test(x.message)), 'neither: the amber check');
+  assert.match(app('js/docs.js'.replace('docs', 'ov-docs')), /"rates": "the rates the schedule prints, EXACTLY as printed/, 'the schedule reading asks for the rates');
+  assert.match(app('js/ov-ui.js'), /ratesSpan\(q\)/); assert.match(app('js/ov-ui.js'), /ratesSpan\(it\)/);
+  assert.match(app('js/ov-pdf.js'), /calc\.ratesOf\(state, q\)/); assert.match(app('js/ov-pdf.js'), /calc\.ratesOf\(state, e\.item\)/);
+  assert.match(app('js/ov-present.js'), /function ratesTag/); assert.match(app('js/ov-present.js'), /ratesTag\(q\)/); assert.match(app('js/ov-present.js'), /ratesTag\(it\)/);
+});
+
+test('Paul 15:13: in the Presentation the terms are a red Loadings and exclusions button that opens a full-size view; the wording is not inline; no terms: only the plain line', () => {
+  const pres = app('js/ov-present.js'), tv = pres.slice(pres.indexOf('function termsView('), pres.indexOf('var tvEl'));
+  assert.match(tv, /data-act="tview"/); assert.ok(!/e\.what|exw/.test(tv), 'no wording inline on the slide');
+  assert.match(pres, /function openTerms\(/); assert.match(pres, /class="tvw"/, 'the full-size view holds the wording');
+  assert.match(app('js/ov-ui.js'), /function termsBlockHTML/, 'the Studio keeps the full block'); assert.match(app('js/ov-pdf.js'), /function policyTermsPDF/, 'the PDF keeps the full block');
+});

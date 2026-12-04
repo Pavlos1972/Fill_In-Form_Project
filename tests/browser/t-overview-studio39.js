@@ -49,11 +49,13 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(400);
     let pres = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
     ok(/Exclusion 3/.test(pres) && /Exclusion 4&5/.test(pres) && /Exclusion 1&2/.test(pres), 'Presentation: the red labels under the pillar headings');
-    ok(/Loadings and exclusions/.test(pres) && /See more/.test(pres) && !/Invented condition number 1/.test(pres), 'Presentation: the block opens with See more (folded at first)');
-    await p.click('#pSlide [data-act="tsee"]'); await p.waitForTimeout(300);
-    pres = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-    ok(/Invented condition number 1 and anything/.test(pres) && /See less/.test(pres), 'Presentation: See more shows each exclusion\'s wording');
+    ok(/Loadings and exclusions/.test(pres) && !/Invented condition number 1/.test(pres), 'Presentation (Studio 3.9.1, Paul 15:13): a red Loadings and exclusions button, the wording not on the slide');
+    await p.click('#pSlide [data-act="tview"]'); await p.waitForTimeout(300);
+    const tv = await p.evaluate(() => { const o = document.querySelector('.termsov'); return o ? o.innerText.replace(/\s+/g, ' ') : ''; });
+    ok(/Invented condition number 1 and anything/.test(tv) && /Exclusion 5/.test(tv), 'Presentation: the button opens the full-size view with each exclusion\'s wording');
     await p.screenshot({ path: out + '/s39-pres-exclusions.png' });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+    ok(!(await p.$('.termsov')) && !!(await p.$('#pres:not([hidden])')), 'Presentation: Esc closes the view and returns to the same slide');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); if (await p.$('#pres:not([hidden])')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
     /* 2. the servicing quote on that policy carries the red note */
     await p.evaluate(() => OV.app.go('svShortfall')); await p.waitForTimeout(300); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);

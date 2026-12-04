@@ -64,9 +64,9 @@ function build(OV, ff) {
   store.fillFromFactFind(s, JSON.stringify(ff || FF), FILE);
   s.header.overviewDate = '04/12/2026'; s.header.meetingDate = '01/12/2026';
   const pol = s.blocks.policies.items[0];
-  docs.applyPolicy(s, pol, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: POLICY, doc: '01/02/2021', premium: 2300, aci: 10, baseIncrease: 3, lines: clone(quoteLines()) }, 'BR Personal Covers - ' + POLICY + ' - Policy Schedule.pdf');
+  docs.applyPolicy(s, pol, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: POLICY, doc: '01/02/2021', premium: 2300, aci: 10, baseIncrease: 3, rates: 'Non-smoker rates', lines: clone(quoteLines()) }, 'BR Personal Covers - ' + POLICY + ' - Policy Schedule.pdf');
   [['svshortfall', CP.shortfall, 2900], ['svreduced', CP.reduced, 2100], ['svincrease', CP.increase, 2600]].forEach(function (x) {
-    const q = store.addQuote(s, x[0]); q.insurer = 'BrightRock'; q.number = x[1]; q.premium = x[2]; q.date = '20/11/2026'; q.onPolicy = { id: pol.id, insurer: 'BrightRock', number: POLICY }; q.lines = clone(quoteLines()).map(function (l) { return store.newLine(l.type, l); });
+    const q = store.addQuote(s, x[0]); q.insurer = 'BrightRock'; q.number = x[1]; q.premium = x[2]; q.date = '20/11/2026'; q.rates = 'Non-smoker rates'; q.onPolicy = { id: pol.id, insurer: 'BrightRock', number: POLICY }; q.lines = clone(quoteLines()).map(function (l) { return store.newLine(l.type, l); });
   });
   return s;
 }

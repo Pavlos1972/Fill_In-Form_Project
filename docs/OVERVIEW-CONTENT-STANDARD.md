@@ -47,6 +47,8 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Standalone | yes | yes | yes |
 | Personal risk policies | Broker on record: Wealth Revolution | yes | yes | yes |
 | Personal risk policies | Loadings and exclusions | yes | if any | if any |
+| Personal risk policies | Non-smoker rates | if any | if any | if any |
+| Personal risk policies | Current policy | if any | if any | if any |
 | Personal risk policies | No loadings or exclusions apply to this policy. | if any | if any | if any |
 | Personal risk policies | Loadings and exclusions not checked | if any | no | no |
 | Personal risk policies | Read from the policy schedule | if any | no | no |
@@ -102,6 +104,8 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | included in this quote | if any | if any | if any |
 | Servicing quotes | Terms not checked in this quote | if any | no | no |
 | Servicing quotes | Loadings and exclusions | if any | if any | if any |
+| Servicing quotes | Smoker status not on the document | if any | no | no |
+| Servicing quotes | Disability to age | yes | yes | yes |
 | Servicing quotes | Reason for the change | yes | no | no |
 | Servicing quotes | Replace quote | yes | no | no |
 | Servicing quotes | Remove quote | yes | no | no |
@@ -155,3 +159,18 @@ Rules the table does not list but that hold everywhere:
 - An empty group cell is **N/A**, never a dash; a figure no source on file has is **Not available** in amber (a quote only); a current policy's need with no income portion is **N/A**.
 - A **current policy's loadings and exclusions** (Studio 3.9): small red words under the pillar heading (*Exclusion 3*, *Exclusion 4&5*, *25% loading*) and a *Loadings and exclusions* block below the premium and above the change moment pay-out (See more / See less on the screen and in the Presentation, printed open in the PDF). *No loadings or exclusions apply to this policy.* only when a schedule was read and shows none; nothing in the PDF or the Presentation while the terms were not checked.
 - The pension fund row reads the **fund's own name**, with *administered by ...*; the group risk scheme reads the **employer's** name.
+
+## Uniformity (Studio 3.9.1, Paul's standing rule of 4 December 15:17 and 15:19)
+
+Every policy schedule, FNA, shortfall, reduced, comparative, servicing and new policy quote is presented the SAME way: what one has, every other that has it shows in the same place and wording. **Uniformity never removes anything: when kinds differ, the missing element is ADDED (the richer version wins); anything that would be removed needs Paul's yes first.** On the Presentation each element carries `data-uni`; `tests/browser/t-overview-uniform.js` draws a policy, a servicing quote and a new quote on the invented client and fails when an element one has is missing from another that has it, or comes in another order. *if it has one*: shown only when that policy or quote has the thing (terms, a debt with an Instalment Protector).
+
+| Element (in this order) | data-uni | Policy | Servicing quote | New quote |
+|---|---|---|---|---|
+| Heading line: a status badge, a kind chip, insurer, number, date, monthly premium | head | yes | yes | yes |
+| Rates in red beside the number (*Non-smoker rates* / *Smoker rates*, else the Fact Find's, marked) | rates | yes | yes | yes |
+| Detail line: Rates, Disability to age, ACI, Monthly premium | det | yes | yes | yes |
+| The standard table (the same columns, order and labels; red pillar marks under the headings when there are terms) | table | yes | yes | yes |
+| Loadings and exclusions: a red button opening the full-size view (the Studio and the PDF: the full block) | terms | if it has one | if it has one | if it has one |
+| Instalment Protector note | ipnote | if it has one | if it has one | if it has one |
+
+**Kind-specific, not a difference:** a servicing quote's *On <policy>* line, reason and comparison with the policy; a policy's replacement and pending notes; a new quote's comparison, underwriting and counter offers. **Still different, to Paul:** the change moment pay-out is drawn under a policy's table but sits behind the *Your change moment pay-out* sub-tab on a quote (nothing is moved until Paul says which way).

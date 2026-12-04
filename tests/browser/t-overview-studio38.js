@@ -149,7 +149,7 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/s38-servicing.png' });
 
   /* the PDF and the Presentation, held to the content standard */
-  const STD = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8').split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Section\s*\|/.test(l)).map(l => { const c = l.split('|').slice(1, -1).map(x => x.trim()); return { item: c[1], screen: c[2], pdf: c[3], pres: c[4] }; });
+  const STD = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8').split('## Uniformity')[0].split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Section\s*\|/.test(l)).map(l => { const c = l.split('|').slice(1, -1).map(x => x.trim()); return { item: c[1], screen: c[2], pdf: c[3], pres: c[4] }; });
   const has = (t, item) => new RegExp('(^|[^A-Za-z])' + item.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(t);
   const want = (col, t, r) => col === 'if any' ? true : col === 'yes' ? has(t, r.item) : !has(t, r.item);
   /* Studio 3.8.1: the SCREEN column too: every Studio page with every card open, its text, its boxes' values and placeholders */
