@@ -702,7 +702,7 @@
     s.created = j.created || s.created; s.modified = j.modified || null;
     Object.keys(s.header).forEach(function (k) { if (j.header && j.header[k] !== undefined) s.header[k] = j.header[k]; });
     s.factFind = j.factFind && typeof j.factFind === 'object' ? j.factFind : null;
-    s.documents = (Array.isArray(j.documents) ? j.documents : []).filter(function (d) { return d && typeof d === 'object'; }).map(function (d) { return { id: d.id || uid('d'), file: String(d.file || ''), block: String(d.block || ''), how: d.how === 'read' ? 'read' : 'name', at: String(d.at || '') }; });
+    s.documents = (Array.isArray(j.documents) ? j.documents : []).filter(function (d) { return d && typeof d === 'object'; }).map(function (d) { return { id: d.id || uid('d'), file: String(d.file || ''), block: String(d.block || ''), how: d.how === 'read' ? 'read' : 'name', at: String(d.at || ''), reader: d.reader ? String(d.reader) : undefined }; });          // Studio 3.9.2: the reader version (absent: an older reader)
     if (j.settings) { if (j.settings.standards) s.settings.standards = Object.assign(clone(schema.STANDARDS), j.settings.standards); if (typeof j.settings.tolerance === 'number') s.settings.tolerance = j.settings.tolerance; if (j.settings.accepted && typeof j.settings.accepted === 'object') s.settings.accepted = clone(j.settings.accepted); }          /* Studio 3.5.3: the checks Paul accepted */
     var other = {};
     Object.keys(s.blocks).forEach(function (b) {

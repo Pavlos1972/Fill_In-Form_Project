@@ -164,13 +164,15 @@ function storyState() {
   s.blocks.investments.items.push({ id: 'i1', provider: 'NinetyOne', product: 'RA', gross: 100000, st: 'verify', removed: false }, { id: 'i2', provider: 'Ninety One', product: 'Tax-Free', gross: 50000, st: 'verify', removed: false });
   return s;
 }
-test('Studio 3.0 (spec 15): the front page has three sections: where you are now, this review, and also in place; plain sentences with no figures; nothing is ever "not discussed"', () => {
+test('Studio 3.0 (spec 15), 3.9.2: the front page has two sections here: where you are now and this review (no Also in place); plain sentences with no figures; nothing is ever "not discussed"', () => {
   const s = storyState(), st = pres.story(s);
-  assert.deepStrictEqual(st.sections.map(x => x.id), ['now', 'review', 'also']);
-  assert.deepStrictEqual(st.sections.map(x => x.title), ['Where you are now', 'This review', 'Also in place']);
+  assert.deepStrictEqual(st.sections.map(x => x.id), ['now', 'review']);
+  assert.deepStrictEqual(st.sections.map(x => x.title), ['Where you are now', 'This review']);
+  assert.deepStrictEqual(st.sections[0].cards.map(x => x.id), ['policies', 'group', 'investments', 'retirement', 'other'], 'Studio 3.9.2: the Studio\'s order; medical aid, will and short-term are one card under Where you are now');
+  assert.strictEqual(st.sections[1].cards[0].id, 'needs', 'Studio 3.9 / 3.9.2: Needs & shortfall heads This review');
   const c = id => st.sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === id || x.id.indexOf(id + ':') === 0)[0];
   assert.strictEqual(c('policies').text, 'You have one policy with BrightRock right now. We\u2019ll show you what it covers.');
-  const sv = c('sv'); assert.strictEqual(sv.head, 'Servicing change'); assert.strictEqual(sv.text, 'One change to your BrightRock policy this review.', 'the spec\'s own example sentence'); assert.strictEqual(sv.opens, 'servicing');
+  const sv = c('sv'); assert.strictEqual(sv.head, 'Servicing quotes', 'Studio 3.9.2: the client-friendly name of the section'); assert.strictEqual(sv.text, 'One servicing quote for your BrightRock policy this review.', 'the spec\'s own example sentence'); assert.strictEqual(sv.opens, 'servicing');
   assert.strictEqual(c('needs').text, 'Your last needs analysis is from 2025; none was done in 2027.', 'the spec\'s own example sentence'); assert.deepStrictEqual(c('needs').chip, { text: '2025', kind: 'old' }); assert.strictEqual(c('needs').head, 'Needs & shortfall');
   assert.ok(c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
   assert.ok(!c('reduced') && !c('comparative') && !c('goals'), 'a quote or report nobody has is left off');
@@ -188,8 +190,7 @@ test('Studio 3.0 (spec 15): an FNA of this review is a card of its own under Thi
   assert.ok(/^Your needs analysis was done this review\./.test(cards.filter(x => x.id === 'needs')[0].text) && !/No 2027 FNA on file/.test(cards.filter(x => x.id === 'needs')[0].text));
   s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); { const rv = st.sections.filter(x => x.id === 'review')[0]; assert.ok(!rv || rv.title === 'This review'); }
   const bare = store.blank(); bare.header.overviewDate = '05/01/2027'; st = pres.story(bare);
-  assert.deepStrictEqual(st.sections.map(x => x.id), ['now'], 'Where you are now is always there (spec 15), nothing else');
-  assert.ok(st.sections[0].cards.every(k => /^No |don\u2019t have/.test(k.text)), 'each card says there is nothing');
+  assert.deepStrictEqual(st.sections.map(x => x.id), [], 'Studio 3.9.2 (Paul): a card with nothing to say is left off, and a section with no cards too');
   assert.strictEqual(st.left, 'Nothing was quoted in this review.');
 });
 test('the page draws the sections, a year chip on a card and the small line; the old eleven cards stay as the one source of the sentences', () => {
@@ -201,8 +202,8 @@ test('the page draws the sections, a year chip on a card and the small line; the
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
   assert.ok(/^(2\.[456789]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefg])))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefg])))').test(html), f + '.css'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij])))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij])))').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');
@@ -274,11 +275,11 @@ test('Paul 13:16: with no FNA at all the page says "No FNA on file."; the years 
   const pr = app('js/ov-pres.js'), ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pv = app('js/ov-present.js'), cc = app('js/ov-calc.js');
   const s = storyState(); s.blocks.fna.quotes.forEach(q => { q.removed = true; });
   const cards = pres.story(s).sections.reduce((a, x) => a.concat(x.cards), []);
-  assert.strictEqual(cards.filter(x => x.id === 'needs')[0].text, 'No FNA on file.', 'Studio 3.0: the front page says Paul\'s words of 30 November 13:16');
+  assert.ok(!cards.some(x => x.id === 'needs'), 'Studio 3.9.2: with no FNA the Needs & shortfall section is hidden in the Presentation, so the front page has no needs card (the block page and the PDF still say "No FNA on file.")');
   assert.ok(/No FNA on file\./.test(ui) && /b\.id === 'fna' && !calc\.anyFna\(state\)/.test(ui), 'the block page says it for the FNA block when the client has no FNA at all');
   assert.ok(/'No ' \+ yr \+ ' FNA on file - the latest FNA is from ' \+ d\.y \+ ' \(' \+ String\(q\.date\)\.trim\(\) \+ '\)'/.test(cc), 'one sentence in one place; the years are never typed in');
   assert.ok(/calc\.earlierOf\(state, q\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(ui) && /er\.short/.test(cc), 'the block page, the PDF and the menu use it (Studio 3.0 spec 7.6, 15: the Presentation says it on Needs & shortfall and the front page in plain words)');
-  const bare = fresh(); assert.deepStrictEqual(pres.story(bare).sections.map(x => x.id), ['now'], 'Studio 3.0 (spec 15): a file that holds nothing has only Where you are now');
+  const bare = fresh(); assert.deepStrictEqual(pres.story(bare).sections.map(x => x.id), [], 'Studio 3.9.2: a file that holds nothing has no front-page section (empty sections are hidden in the Presentation)');
 });
 
 test('Paul 13:20: the Instalment Protector slide is there only when a BrightRock policy or quote has an Instalment Protector on a debt line; it lists those debts, one row each, in the form "<debt>, <lender>: R… p.m."', () => {

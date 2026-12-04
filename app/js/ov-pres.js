@@ -17,22 +17,23 @@
   var SV_BLOCKS = schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; });
   var TABS = [
     { id: 'map', l: 'Front page', blocks: ['map'] },
-    { id: 'policies', l: 'Your risk policy', group: 'now', blocks: ['policies'] },
-    { id: 'group', l: 'Group risk benefits', group: 'now', blocks: ['group'] },
-    { id: 'investments', l: 'Investments', group: 'now', blocks: ['investments'] },
-    { id: 'retirement', l: 'Retirement and pension / provident funds', group: 'now', blocks: ['retire'] },
-    { id: 'needs', l: 'Needs & shortfall', group: 'review', blocks: ['needs'] },          // Studio 3.9 (Paul's choice A): at the top of This review
-    { opt: true, id: 'servicing', l: 'Servicing change', group: 'review', blocks: SV_BLOCKS },
-    { opt: true, id: 'newq', l: 'New policies', group: 'review', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
+    /* Studio 3.9.2 (Paul's redesign): the Studio's structure, client-friendly names; a section with nothing in it is left off the Presentation only (the Studio and the PDF keep it). */
+    { opt: true, id: 'policies', l: 'Your risk policy', group: 'now', blocks: ['policies'] },
+    { opt: true, id: 'group', l: 'Group risk benefits', group: 'now', blocks: ['group'] },
+    { opt: true, id: 'investments', l: 'Investments', group: 'now', blocks: ['investments'] },
+    { opt: true, id: 'retirement', l: 'Retirement and pension / provident funds', group: 'now', blocks: ['retire'] },
+    { opt: true, id: 'other', l: 'Medical aid, will & short-term', group: 'now', blocks: ['other'] },          // Studio 3.9.2: moved in from "Also in place"
+    { opt: true, id: 'needs', l: 'Needs & shortfall', group: 'review', blocks: ['needs'] },          // Studio 3.9 (Paul's choice A): at the top of This review
+    { opt: true, id: 'servicing', l: 'Servicing quotes', group: 'review', blocks: SV_BLOCKS },
+    { opt: true, id: 'newq', l: 'New policy quotes', group: 'review', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
     { opt: true, id: 'invgoals', l: 'Investments & goals', group: 'review', blocks: ['proposed', 'goals'] },
-    { opt: true, id: 'business', l: 'Business', group: 'biz', blocks: ['business'] },
-    { id: 'other', l: 'Also in place', group: 'also', blocks: ['other'] }
+    { opt: true, id: 'business', l: 'Business', group: 'biz', blocks: ['business'] }
   ];
-  var TAB_GROUPS = [{ id: 'now', title: 'Where you are now' }, { id: 'review', title: 'This review' }, { id: 'biz', title: 'Business' }, { id: 'also', title: '' }];
-  var ORDER = ['map', 'policies', 'group', 'investments', 'retire', 'needs'].concat(SV_BLOCKS, ['fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business', 'other']);
+  var TAB_GROUPS = [{ id: 'now', title: 'Where you are now' }, { id: 'review', title: 'This review' }, { id: 'biz', title: 'Business' }];
+  var ORDER = ['map', 'policies', 'group', 'investments', 'retire', 'other', 'needs'].concat(SV_BLOCKS, ['fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business']);
   var NOW_IDS = { policies: 1, group: 1, investments: 1, retire: 1, needs: 1, other: 1 };
   /* "Servicing change" for one quote, "Servicing changes" for more. */
-  function tabLabel(state, t) { if (t.id !== 'servicing') return t.l; var n = SV_BLOCKS.reduce(function (a, b) { return a + calc.reviewQuotes(state, b).length; }, 0); return n > 1 ? 'Servicing changes' : 'Servicing change'; }
+  function tabLabel(state, t) { return t.l; }          // Studio 3.9.2: "Servicing quotes", always
   var TAB_OF = {}; TABS.forEach(function (t) { t.blocks.forEach(function (b) { TAB_OF[b] = t.id; }); });
   var KP_FILE = 'wr-keypoints.json', KP_MAX = 8, KP_LONG = 200, KP_SOURCE_LONG = 120;
 
@@ -65,7 +66,14 @@
   function answers(state) { var f = facts(state); return (f && f.answers) || {}; }
   function hasContent(state, id) {
     var B = (state && state.blocks) || {};
-    if (id === 'map' || NOW_IDS[id]) return true;
+    if (id === 'map') return true;
+    /* Studio 3.9.2: a Where-you-are-now section shows only when it holds something */
+    if (id === 'policies') return calc.policies(state).length > 0;
+    if (id === 'group') return calc.groupItems(state).some(function (g) { return g.kind === 'risk'; });
+    if (id === 'investments') return calc.discretionary(state).length > 0;
+    if (id === 'retire') return calc.retirementFunds(state).length > 0;
+    if (id === 'needs') return !!calc.fnaShown(state);
+    if (id === 'other') return otherHolds(state);
     if (id === 'instalment') return instalmentLines(state).length > 0;
     if (id === 'business') return !!calc.business(state).shown;
     if (id === 'fna') return false;          /* Studio 3.8 (Paul, item 9): every FNA is on Needs & shortfall, never a quote tab */
@@ -74,6 +82,12 @@
     if (id === 'proposed') return calc.shownProposed(state).length > 0;
     if (id === 'goals') return calc.active(B.goals && B.goals.items).some(function (g) { return g.requested; });
     return false;
+  }
+  /* Medical aid, will & short-term holds something: an item with a company, product, number, note or premium, or a Fact Find answer about one of them. */
+  function otherHolds(state) {
+    var items = calc.active(state && state.blocks && state.blocks.other && state.blocks.other.items);
+    if (items.some(function (i) { return i.company || i.product || i.policyNo || i.note || calc.isNum(i.premium); })) return true;
+    return ['medical', 'will', 'shortterm'].some(function (k) { return sentenceFor(state, k) !== W.notDiscussed; });
   }
   function fnaBackground(state) { return !!calc.fnaShown(state); }          /* Studio 3.8 (Paul, item 9) */
   function blockOn(state, id) { return hasContent(state, id); }
@@ -229,22 +243,25 @@
   function story(state) {
     var yr = +schema.reviewYear(state), left = [], main = function (id) { return calc.shownQuotes(state, id).filter(function (q) { return !calc.parentOf(state, q); }); };
     var card = function (id, head, icon, text, opens, chip) { var o = opens && tabOn(state, opens) ? opens : null; return { id: id, head: head, icon: icon, text: text, opens: o, bright: !!o, chip: chip || null }; };
-    var sections = [], now = [], rv = [], also = [];
+    var sections = [], now = [], rv = [];
     /* A. where you are now */
-    var pt = sentenceFor(state, 'policies'); now.push(card('policies', 'Your risk policy', 'policies', pt === W.notDiscussed ? 'No personal risk policies are recorded.' : pt, 'policies'));
+    /* Studio 3.9.2: the Studio's order and names; a card with nothing to say is left off (never "No ... recorded") */
+    var pt = sentenceFor(state, 'policies'); if (hasContent(state, 'policies')) now.push(card('policies', 'Your risk policy', 'policies', pt === W.notDiscussed ? 'No personal risk policies are recorded.' : pt, 'policies'));
     var gtx = sentenceFor(state, 'group'), gd = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y - a.y; })[0];
-    now.push(card('group', 'Group risk benefits', 'group', gtx === W.notDiscussed ? 'No group benefits are recorded.' : gtx, 'group', gd && gd.y < yr ? { text: String(gd.y), kind: 'old' } : null));
+    if (hasContent(state, 'group')) now.push(card('group', 'Group risk benefits', 'group', gtx === W.notDiscussed ? 'No group benefits are recorded.' : gtx, 'group', gd && gd.y < yr ? { text: String(gd.y), kind: 'old' } : null));
     var di = calc.discretionary(state), prov = unique(di.map(function (i) { return i.provider; }));
-    now.push(card('investments', 'Investments', 'investments', !di.length ? 'You don’t have any personal investments right now.' : di.length === 1 ? 'You have one investment' + (prov.length ? ' with ' + listOf(prov) : '') + '.' : 'You have ' + words(di.length) + ' investments' + (prov.length ? ' with ' + listOf(prov) : '') + '.', 'investments'));
+    if (di.length) now.push(card('investments', 'Investments', 'investments', !di.length ? 'You don’t have any personal investments right now.' : di.length === 1 ? 'You have one investment' + (prov.length ? ' with ' + listOf(prov) : '') + '.' : 'You have ' + words(di.length) + ' investments' + (prov.length ? ' with ' + listOf(prov) : '') + '.', 'investments'));
     var rf = calc.retirementFunds(state), rfp = unique(rf.map(function (f) { return f.provider; }));
-    now.push(card('retirement', 'Retirement and pension / provident funds', 'retire', !rf.length ? 'No retirement funds are recorded.' : (rf.length === 1 ? 'You have one retirement fund' : 'You have ' + words(rf.length) + ' retirement funds') + (rfp.length ? ' with ' + listOf(rfp) : '') + '.', 'retirement'));
+    if (rf.length) now.push(card('retirement', 'Retirement and pension / provident funds', 'retire', !rf.length ? 'No retirement funds are recorded.' : (rf.length === 1 ? 'You have one retirement fund' : 'You have ' + words(rf.length) + ' retirement funds') + (rfp.length ? ' with ' + listOf(rfp) : '') + '.', 'retirement'));
+    var oth = [['medical', 'Medical aid'], ['will', 'Will'], ['shortterm', 'Short-term insurance']].map(function (x) { var t = sentenceFor(state, x[0]); return t !== W.notDiscussed ? t : ''; }).filter(Boolean);
+    if (hasContent(state, 'other')) now.push(card('other', 'Medical aid, will & short-term', 'medical', oth.length ? oth.join(' ') : 'Your medical aid, will and short-term cover.', 'other'));
     var fs = calc.fnaShown(state), fd = fs && schema.parseDMY(fs.quote.date);
-    now.push(card('needs', 'Needs & shortfall', 'shortfall', !fs ? 'No FNA on file.' : fs.last ? 'Your last needs analysis is from ' + (fd ? fd.y : 'an earlier year') + '; none was done in ' + yr + '.' : 'Your needs analysis was done this review. We’ll show you the gap between what you have and what you need.', 'needs', fs && fd && fd.y < yr ? { text: String(fd.y), kind: 'old' } : null));
-    sections.push({ id: 'now', title: 'Where you are now', cards: now });
+    if (fs) rv.push(card('needs', 'Needs & shortfall', 'shortfall', !fs ? 'No FNA on file.' : fs.last ? 'Your last needs analysis is from ' + (fd ? fd.y : 'an earlier year') + '; none was done in ' + yr + '.' : 'Your needs analysis was done this review. We’ll show you the gap between what you have and what you need.', 'needs', fs && fd && fd.y < yr ? { text: String(fd.y), kind: 'old' } : null));
+    if (now.length) sections.push({ id: 'now', title: 'Where you are now', cards: now });
     /* B. this review */
     var byPol = {}, polOrder = [];
     SV_BLOCKS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { var pol = calc.servicingPolicy(state, q), k = pol ? pol.id : 'none'; if (!byPol[k]) { byPol[k] = { pol: pol, n: 0 }; polOrder.push(k); } byPol[k].n++; }); });
-    polOrder.forEach(function (k) { var e = byPol[k], ins = e.pol ? calc.tradeName(e.pol.insurer) : ''; rv.push(card('sv:' + k, e.n > 1 ? 'Servicing changes' : 'Servicing change', 'policies', capital(words(e.n)) + ' change' + (e.n > 1 ? 's' : '') + ' to your ' + (ins ? ins + ' ' : '') + 'policy this review.', 'servicing')); });
+    polOrder.forEach(function (k) { var e = byPol[k], ins = e.pol ? calc.tradeName(e.pol.insurer) : ''; rv.push(card('sv:' + k, 'Servicing quotes', 'policies', capital(words(e.n)) + ' servicing quote' + (e.n > 1 ? 's' : '') + ' for your ' + (ins ? ins + ' ' : '') + 'policy this review.', 'servicing')); });
     var fq = main('fna')[0];
     if (fq && !fnaBackground(state)) { var fdst = decisionState(state, 'fna'); rv.push(card('fna', 'New policy: needs analysis quote', 'fna', W.fna[fdst] || W.fna.some, 'newq')); }
     if (main('shortfallQuote').length) rv.push(card('shortfallQuote', 'New policy: shortfall quote', 'shortfall', W.shortfall.some, 'newq'));
@@ -253,13 +270,10 @@
     var np = calc.shownProposed(state).length; if (np) rv.push(card('proposed', 'Investments & goals', 'investments', (np === 1 ? 'One investment quote' : capital(words(np)) + ' investment quotes') + ' this review.', 'invgoals'));
     var gt = sentenceFor(state, 'goals'); if (gt === W.goals.done || gt === W.goals.asked) rv.push(card('goals', 'Goal analysis', 'goals', gt, 'invgoals'));
     if (rv.length) sections.push({ id: 'review', title: 'This review', cards: rv });
-    else left.push('quotes');
+    if (rv.length === (fs ? 1 : 0)) left.push('quotes');
     /* C. the business */
     var bz = calc.business(state);
     if (bz.shown) sections.push({ id: 'business', title: 'Business', cards: [card('business', bz.name || 'Your business', 'policies', (bz.policies.length ? capital(words(bz.policies.length)) + ' business ' + (bz.policies.length === 1 ? 'policy' : 'policies') + ' in place' : 'No business policy is recorded') + (bz.quotes.length ? '; ' + words(bz.quotes.length) + ' business ' + (bz.quotes.length === 1 ? 'quote' : 'quotes') + ' asked for this review.' : '.'), 'business')] });
-    /* D. also in place */
-    [['medical', 'Medical aid', 'medical'], ['will', 'Will', 'will'], ['shortterm', 'Short-term insurance', 'home']].forEach(function (x) { var t = sentenceFor(state, x[0]); if (t !== W.notDiscussed) also.push(card(x[0], x[1], x[2], t, 'other')); });
-    if (also.length) sections.push({ id: 'also', title: 'Also in place', cards: also });
     /* Studio 3.4 (item 10; Paul, 2 December): if one card shows its year, every card does; a card with no dated document of its own carries this review's year */
     var all = []; sections.forEach(function (sc) { all = all.concat(sc.cards); });
     if (all.some(function (c) { return c.chip; })) all.forEach(function (c) { if (!c.chip) c.chip = { text: String(yr), kind: 'cur' }; });
@@ -277,10 +291,10 @@
     sevUpTo200: 'Severe illness: the up to 200% extender', sevAdvanced: 'Severe illness: the advanced option', traumaIQ: 'Trauma IQ', sevChild: 'Severe illness for the children (10% doubling to 20% with child care cover)', sevChildExtra: 'Extra conditions for the children', sevChildClaim: 'What a child’s claim also pays',
     rareChildhood: 'Children’s rare childhood diseases', ipClaimRoutes: 'Income protector: the two ways to claim', ipWaiting: 'Income protector: the waiting period',
     childCare: 'Child care cover', debt: 'Debts', debtAccelerated: 'Accelerated debt cover', debtStandalone: 'Standalone debt cover', household: 'Household needs', death: 'Death-related needs', dread: 'Additional expense needs (dread)',
-    instalmentProtector: 'Instalment Protector', childCover: 'Child care cover (older key)', conversion: 'Conversion'
+    wait: 'Waiting period', instalmentProtector: 'Instalment Protector', childCover: 'Child care cover (older key)', conversion: 'Conversion'
   };
   var KP_SECTIONS = { insured: 'The life insured', children: 'The children' };
-  var PIL_EXTRA = { sev: ['sevUpTo200', 'sevAdvanced', 'traumaIQ', 'sevChild', 'sevChildExtra', 'sevChildClaim'], ip: ['ipClaimRoutes', 'ipWaiting'] };
+  var PIL_EXTRA = { wait: ['ipWaiting'], sev: ['sevUpTo200', 'sevAdvanced', 'traumaIQ', 'sevChild', 'sevChildExtra', 'sevChildClaim'], ip: ['ipClaimRoutes', 'ipWaiting'] };
   function bkey(b) { return String(b == null ? '' : b).toLowerCase().replace(/[^a-z0-9]/g, ''); }
   function sectionOf(p) {
     var s = bkey(p.section);
@@ -356,6 +370,20 @@
     return { id: 'aci', section: 'insured', text: 'Premiums rise ' + x + '% a year' + (/age/i.test(t) ? ', plus the age adjuster.' : '.'), source: q.policyNo && !q.number ? 'This policy, ' + q.policyNo : 'This quote' + (q.number ? ', ' + (/bright/i.test(q.insurer || '') ? 'CP ' : 'quote ') + q.number : ''), generated: true };          // Studio 3.5.2 (item 6): a policy's ACI card too
   }
 
+  /* Studio 3.9.2 (Paul's redesign, item 5): two more cards built from the client's own policy or quote, like the ACI card: the Waiting period (the hourglass chip) and the Instalment Protector (moved off the slide into the Income
+     protector key points and a debt line's). */
+  var IP_SENTENCE = 'Instalment Protector: if you are retrenched, the insurer pays each debt\u2019s instalment straight to the bank, for a period set by the insurer\u2019s rules.';
+  function srcOf(q) { return q.policyNo && !q.number ? 'This policy, ' + q.policyNo : 'This quote' + (q.number ? ', ' + (/bright/i.test(q.insurer || '') ? 'CP ' : 'quote ') + q.number : ''); }
+  function waitCard(q) {
+    if (!q) return null;
+    var w = []; calc.activeLines(q).forEach(function (l) { var v = calc.waitVal(l); if (v && v !== 'N/A' && v !== '-' && w.indexOf(v) < 0) w.push(v); });
+    if (!w.length) return null;
+    return { id: 'wait', section: 'insured', text: 'The income protector starts paying after a waiting period of ' + w.join(' or ') + '.', source: srcOf(q), generated: true };
+  }
+  function instalmentCard(q) {
+    if (!q || !calc.activeLines(q).some(function (l) { return l.type === 'debt' && l.ip && typeof l.ip === 'object' && calc.isNum(l.ip.monthly) && l.ip.monthly > 0; })) return null;
+    return { id: 'instalment', section: 'insured', text: IP_SENTENCE, source: srcOf(q), generated: true };
+  }
   /* Placeholder cards (same layout) shown for a BrightRock quote until the checked library is found; they state no fact. Paul's switch (Key points: on / off) hides them like any card. */
   var PLACEHOLDER_SOURCE = 'BrightRock quote, page to come';
   var PLACEHOLDERS = {
@@ -376,9 +404,12 @@
     o = o || {}; var cards = [];
     if (o.pil === 'aci') { var a = aciCard(o.quote); if (a) cards = [a]; }
     else if (o.pil || (o.extra && o.extra.length)) {
-      var bens = benefitsFor(o.pil, o.extra);
-      if (o.kp) cards = pointsFor(o.kp.points, o.insurer, bens, o.product);
-      else if (/bright/i.test(o.insurer || '') && o.pil && o.placeholders !== false) cards = placeholdersFor(o.pil).slice(0, KP_MAX);
+      var bens = benefitsFor(o.pil, o.extra), gen = [];
+      if (o.pil === 'wait') { var wc = waitCard(o.quote); if (wc) gen.push(wc); }
+      if (o.pil === 'ip' || (o.extra || []).indexOf('instalmentProtector') >= 0) { var ic = instalmentCard(o.quote); if (ic) gen.push(ic); }
+      if (o.kp) cards = pointsFor(o.kp.points, o.insurer, bens, o.product, KP_MAX - gen.length);
+      else if (/bright/i.test(o.insurer || '') && o.pil && o.placeholders !== false) cards = placeholdersFor(o.pil).slice(0, Math.max(0, KP_MAX - gen.length));
+      cards = gen.concat(cards);
     }
     var sections = [], by = {};
     cards.forEach(function (c) { var k = c.section || 'insured'; if (!by[k]) { by[k] = { key: k, label: null, cards: [] }; sections.push(by[k]); } by[k].cards.push(c); });
@@ -389,6 +420,6 @@
   }
 
   return { tabLabel: tabLabel, TAB_GROUPS: TAB_GROUPS, TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
-    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, placeholdersFor: placeholdersFor, keyCards: keyCards,
-    KP_BENEFITS: KP_BENEFITS, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
+    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, waitCard: waitCard, instalmentCard: instalmentCard, IP_SENTENCE: IP_SENTENCE, placeholdersFor: placeholdersFor, keyCards: keyCards,
+    KP_BENEFITS: KP_BENEFITS, PIL_EXTRA: PIL_EXTRA, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });

@@ -73,8 +73,8 @@ function xlsx() {
 
   /* item 6: the Presentation shows the BrightRock policy's lines */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
-  const pres = await p.evaluate(() => ({ h: [...document.querySelectorAll('#pres h3.plines')].map(e => e.textContent), lines: document.querySelectorAll('#pres table.lines tbody tr').length, txt: document.querySelector('#pres').innerText }));
-  ok(pres.h.some(t => /BrightRock 700000001/.test(t)) && pres.lines >= 4 && /Household needs/.test(pres.txt) && /Total covers/.test(pres.txt), '6. the policies slide shows the BrightRock policy\'s lines and totals (Studio 3.4: Total covers) without a click');
+  const pres = await p.evaluate(() => ({ h: [...document.querySelectorAll('#pres h3.plines, #pres .hcard h3.htitle')].map(e => e.textContent), lines: document.querySelectorAll('#pres table.lines tbody tr').length, txt: document.querySelector('#pres').innerText }));
+  ok(pres.h.some(t => /^BrightRock Policy schedule · 700000001$/.test(t))          /* Studio 3.9.2: the policy's heading card */ && pres.lines >= 4 && /Household needs/.test(pres.txt) && /Total covers/.test(pres.txt), '6. the policies slide shows the BrightRock policy\'s lines and totals (Studio 3.4: Total covers) without a click, under its heading card (Studio 3.9.2): ' + JSON.stringify(pres.h));
   await p.screenshot({ path: out + '/s32-pres.png' });
   await p.evaluate(() => OV.present.close && OV.present.close());
 

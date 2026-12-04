@@ -110,12 +110,12 @@ srv.listen(0, async () => {
   cp.execFileSync('pdftoppm', ['-r', '60', '-f', '2', '-l', '2', '-png', f0, out + '/r21-pdf-empty']);
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   const P0 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(P0.tabs === 'Front page:on|Your risk policy:on|Group risk benefits:on|Investments:on|Retirement and pension / provident funds:on|Needs & shortfall:on|Also in place:on', '1. the Presentation: the tabs of Where the client is now are open (Studio 3.0 names, menu order; Studio 3.8, Paul, item 2: renamed); with no quote at all no quote tab is shown: ' + P0.tabs);
+  ok(P0.tabs === 'Front page:on', '1. the Presentation of an empty overview shows only the Front page (Studio 3.9.2: an empty section is left off the Presentation; the PDF above still prints every page of Where the client is now): ' + P0.tabs);
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
-  const O0 = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-  ok(/Medical aid/.test(O0) && /This was not discussed in our last meeting\./.test(O0), '1. the Medical aid, will & short-term page of an empty overview still opens and says each cover was not discussed: ' + O0.slice(0, 160));
+  const O0 = await p.evaluate(() => ({ tab: OV.present.ps.tab, text: document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '), cards: document.querySelectorAll('#pSlide .pcard').length }));
+  ok(O0.tab === 'map' && !/not discussed|No .* recorded/i.test(O0.text) && O0.cards === 0, '1. Studio 3.9.2: the Medical aid, will & short-term page of an empty overview is left off (it cannot be opened) and the front page has no card saying "not discussed": ' + O0.text.slice(0, 160));
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(200);
-  ok(/No personal risk policies in place\./.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '1. and so does Personal risk policies: ' + (await p.evaluate(() => document.querySelector('#pSlide').innerText)).replace(/\s+/g, ' ').slice(0, 160));
+  ok(await p.evaluate(() => OV.present.ps.tab === 'map' && !/No personal risk policies in place\./.test(document.querySelector('#pSlide').innerText)), '1. and so is Personal risk policies (the PDF keeps its line "No personal risk policies in place."): ' + (await p.evaluate(() => document.querySelector('#pSlide').innerText)).replace(/\s+/g, ' ').slice(0, 160));
   await p.screenshot({ path: out + '/r21-present-empty.png' });
   await p.keyboard.press('Escape'); await p.waitForTimeout(250); if (await p.evaluate(() => OV.present.isOpen)) { await p.click('#pBtnClose'); await p.waitForTimeout(200); }
 
@@ -167,7 +167,7 @@ srv.listen(0, async () => {
   /* ---- 5. the Presentation and the menu with quotes ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   const P1 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(/Servicing changes?:on/.test(P1.tabs) && /New policies:on/.test(P1.tabs) && !/Investments & goals|Proposed investments|Goal analysis/.test(P1.tabs), '5. with quotes the Presentation opens the servicing and the new policy tabs; Investments & goals (nothing under it) is left off: ' + P1.tabs);
+  ok(/Servicing quotes:on/.test(P1.tabs) && /New policy quotes:on/.test(P1.tabs) && !/Investments & goals|Proposed investments|Goal analysis/.test(P1.tabs), '5. with quotes the Presentation opens the servicing and the new policy tabs; Investments & goals (nothing under it) is left off: ' + P1.tabs);
   await p.screenshot({ path: out + '/r21-present.png' });
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); srv.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);

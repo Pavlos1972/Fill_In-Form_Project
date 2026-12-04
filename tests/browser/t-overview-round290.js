@@ -22,7 +22,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/WHERE YOU ARE NOW[\s\S]*Needs & shortfall[\s\S]*Your last needs analysis is from 2025; none was done in 2026\./i.test(front.text) && !/R10,400/.test(front.text) && !/R\d/.test(front.text), '1. the front page tells the last needs analysis under Where you are now, in the spec\'s plain sentence, with no premium and no figures (Studio 3.0, spec 15 and Paul\'s answer j)');
   ok(/Marsh Agri \(Pty\) Ltd/.test(front.text), '1. the front page has the Business');
   const tabs = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent));
-  ok(front.heads[0] === 'Where you are now' && front.heads.indexOf('Business') > 0 && tabs.slice(-2).join('|') === 'Business|Also in place', '2. the tabs follow the menu: Where you are now first, then Business, then Also in place last (Studio 3.0): ' + front.heads.join(' | ') + ' / ' + tabs.join(' | '));
+  ok(front.heads[0] === 'Where you are now' && front.heads.indexOf('Business') > 0 && tabs[tabs.length - 1] === 'Business' && !tabs.includes('Also in place') && front.heads.indexOf('Business') === front.heads.length - 1, '2. the tabs follow the menu: Where you are now first, Business last (Studio 3.9.2: Also in place is gone, its Medical aid, will & short-term tab is under Where you are now when it holds something): ' + front.heads.join(' | ') + ' / ' + tabs.join(' | '));
   await p.screenshot({ path: out + '/r29-front.png' });
   await p.evaluate(() => OV.present.go('retire')); await p.waitForTimeout(200);
   const ret = await p.evaluate(() => document.querySelector('#pSlide').innerText);
@@ -33,7 +33,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/Marsh Agri \(Pty\) Ltd/.test(bz) && /Discovery/.test(bz) && /R8,000,000/.test(bz) && /Keyman/.test(bz) && !/Still needed/i.test(bz), '4. the Business slide (what is still needed is for the adviser: not shown)');
   await p.screenshot({ path: out + '/r29-business.png' });
   await p.evaluate(() => OV.present.go('lastfna')); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => { const t = document.querySelector('#pSlide').innerText; return /Needs & shortfall/.test(t) && /FNA CP \d+ · 10\/12\/2025 - no 2026 FNA on file, the latest FNA is from 2025/.test(t) && /The needs analysis/.test(t) && !document.querySelector('#pres').classList.contains('onmap'); }), '5. Your last needs analysis opens the Needs & shortfall slide with the FNA as it is (Studio 3.0)');
+  ok(await p.evaluate(() => { const t = document.querySelector('#pSlide').innerText; return /Needs & shortfall/.test(t) && /FNA · CP \d+/.test(t) && /Dated 10\/12\/2025/.test(t) && /No 2026 FNA on file; the latest FNA is from 2025/.test(t) && /The needs analysis/.test(t) && !document.querySelector('#pres').classList.contains('onmap'); }), '5. Your last needs analysis opens the Needs & shortfall slide with the FNA as it is (Studio 3.0)');
   await p.evaluate(() => OV.present.close());
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/r29.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString().replace(/\s+/g, ' ');

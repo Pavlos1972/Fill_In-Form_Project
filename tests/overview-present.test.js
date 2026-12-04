@@ -40,25 +40,27 @@ const say = (s, id) => pres.cover(s).filter(c => c.id === id)[0].text;
 const W = pres.WORDING;
 
 test('Studio 3.0 (spec 2, 15): the tabs follow the menu, which page each holds, and a tab with nothing to show is left off', () => {
-  assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'group', 'investments', 'retirement', 'needs', 'servicing', 'newq', 'invgoals', 'business', 'other'], 'Studio 3.0 (spec 2): the menu\'s order');
-  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'review' /* Studio 3.9 (Paul's choice A): Needs & shortfall heads This review */, 'review', 'review', 'review', 'biz', 'also'], 'every tab sits under its heading (the front page under none)');
+  assert.deepStrictEqual(pres.TABS.map(t => t.id), ['map', 'policies', 'group', 'investments', 'retirement', 'other', 'needs', 'servicing', 'newq', 'invgoals', 'business'], 'Studio 3.9.2: the Studio\'s order; Medical aid, will & short-term moved in under Where you are now');
+  assert.deepStrictEqual(pres.TABS.map(t => t.group || null), [null, 'now', 'now', 'now', 'now', 'now' /* Studio 3.9.2: no Also in place */, 'review' /* Studio 3.9 (Paul's choice A): Needs & shortfall heads This review */, 'review', 'review', 'review', 'biz'], 'every tab sits under its heading (the front page under none)');
   assert.ok(pres.TABS.every(t => !/\d/.test(t.l)), 'no number on any tab');
   assert.deepStrictEqual(pres.TABS.filter(t => t.blocks.length > 1).map(t => t.blocks), [['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'], ['fna', 'shortfallQuote', 'reduced', 'comparative'], ['proposed', 'goals']], 'three tabs hold several blocks each, so no block of the Studio is lost');
-  assert.deepStrictEqual(pres.ORDER, ['map', 'policies', 'group', 'investments', 'retire', 'needs', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business', 'other'], 'Studio 3.0 (spec 2): Back / Next follow the menu');
+  assert.deepStrictEqual(pres.ORDER, ['map', 'policies', 'group', 'investments', 'retire', 'other', 'needs', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange', 'fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business'], 'Studio 3.9.2: Back / Next follow the tabs');
+  assert.deepStrictEqual(pres.TAB_GROUPS.map(g => g.id), ['now', 'review', 'biz'], 'Studio 3.9.2: no Also in place heading');
   schema.BLOCKS.forEach(b => assert.ok(pres.TAB_OF[b.id] || (b.id === 'shortfall' && pres.TAB_OF.needs === 'needs'), b.id + ' has a tab (Studio 3.0 spec 7.6: the shortfall block is drawn on Needs & shortfall)'));
   assert.ok(!pres.TABS.some(t => t.id === 'instalment' || t.id === 'lastfna' || t.id === 'shortfall'), 'Studio 3.0 (spec 7.6, 15): the last FNA and the shortfall are one Needs & shortfall tab; no Instalment Protector tab');
   const b = store.blank();
-  assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map', 'policies', 'group', 'investments', 'retirement', 'needs', 'other'], 'an empty overview: the front page and the pages of Where you are now; every quote and investment tab is left off');
+  assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map'], 'Studio 3.9.2 (Paul): an empty overview: only the front page; every empty section is hidden in the Presentation (the Studio and the PDF keep them)');
   assert.strictEqual(pres.firstBlock(b, 'newq'), null); assert.strictEqual(pres.firstBlock(b, 'map'), 'map');
   const s = sample(); assert.strictEqual(pres.firstBlock(s, 'newq'), 'reduced', 'Studio 3.8 (Paul, item 9): the FNA is on Needs & shortfall, never a quote tab');
   const c = store.addQuote(s, 'comparative'); c.insurer = 'Old Mutual'; c.number = '5'; assert.deepStrictEqual(pres.tabBlocks(s, 'comparative'), ['reduced', 'comparative'], 'the blocks under one tab that hold something can all be opened');
-  const gs = stateOf(answers({ has_group: 'No' })); assert.strictEqual(pres.tabOn(gs, 'group'), true, 'the Group benefits page is always there (it says so when there is nothing)');
-  const next = sample(); next.blocks.fna.quotes = []; assert.strictEqual(pres.tabOn(next, 'newq'), true, 'the reduced quotes are still there'); assert.strictEqual(pres.tabOn(next, 'needs'), true, 'Needs & shortfall always opens (it says there is no FNA on file)');
+  const gs = stateOf(answers({ has_group: 'No' })); assert.strictEqual(pres.tabOn(gs, 'group'), true, 'a group risk item listed in the Fact Find gives the Group risk benefits tab (Studio 3.9.2: shown only with a group risk item)');
+  assert.strictEqual(pres.tabOn(store.blank(), 'group'), false, 'Studio 3.9.2: no group risk item: the tab is hidden');
+  const next = sample(); next.blocks.fna.quotes = []; assert.strictEqual(pres.tabOn(next, 'newq'), true, 'the reduced quotes are still there'); assert.strictEqual(pres.tabOn(next, 'needs'), false, 'Studio 3.9.2: no FNA shown: Needs & shortfall is hidden in the Presentation'); assert.strictEqual(pres.tabOn(sample(), 'needs'), true, 'with an FNA it opens');
   next.blocks.reduced.quotes = []; assert.strictEqual(pres.tabOn(next, 'newq'), false, 'no new business quote: the tab is left off');
-  assert.deepStrictEqual(pres.shownOrder(b), ['map', 'policies', 'group', 'investments', 'retire', 'needs', 'other']); assert.ok(pres.shownOrder(sample()).indexOf('needs') > pres.shownOrder(sample()).indexOf('group'));
+  assert.deepStrictEqual(pres.shownOrder(b), ['map']); assert.deepStrictEqual(pres.shownOrder(sample()).slice(0, 5), ['map', 'policies', 'group', 'retire', 'needs'], 'Studio 3.9.2: only sections with content, in the tabs\' order'); assert.ok(pres.shownOrder(sample()).indexOf('needs') > pres.shownOrder(sample()).indexOf('group'));
   const js = app('js/ov-present.js');
   assert.ok(!/b\.n \+ '\. '|bl\.n \+|<i>' \+ b\.n/.test(js), 'no block number is drawn on a page title or card');
-  assert.ok(!/disabled title=/.test(js), 'Studio 3.0 (spec 15): a tab with nothing to show is left off, not greyed');
+  assert.ok(!/disabled title=(?!"Document not linked")/.test(js), 'Studio 3.0 (spec 15): a tab with nothing to show is left off, not greyed (Studio 3.9.2: the only disabled button is the View button of a document not linked)');
   assert.ok(!/text-decoration: line-through/.test(app('css/present.css')), 'no strike-through anywhere');
 });
 
@@ -162,7 +164,7 @@ test('the design: white, the Wealth Revolution blue and orange, rounded 16px cor
 test('the quote table is the PDF\'s: totals always, the premium bar says "Monthly premium · rates" with the total on the right, full terms, the ACI in the quote\'s words, accelerated or standalone (Studio 3.4: drawn from the one standard table)', () => {
   const js = app('js/ov-present.js'), cj = app('js/ov-calc.js');
   assert.ok(/data-keys="total-lump"/.test(js) && /data-keys="total-ip"/.test(js) && /esc\(cv\.label\)/.test(js) && /esc\(iv\.label\)/.test(js) && /label: 'Total covers'/.test(cj) && /label: 'Total income protected'/.test(cj), 'the two totals rows are always drawn under a quote (Studio 3.4: "Total covers" and "Total income protected", from calc.stdTable)');
-  assert.ok(/Monthly premium' \+ \(T\.rates \? ' \u00b7 ' \+ esc\(T\.rates\) : ''\)/.test(js) && /<td class="l" colspan="9">Monthly premium/.test(js) && /td\(AP\(T\.premium\), '', 'prem'\)/.test(js), 'the blue premium bar: the label and the rates on the left (nine columns), the total in the Premium column');
+  assert.ok(/<td class="l" colspan="9">Monthly premium<\/td>/.test(js) && !/Monthly premium' \+ \(T\.rates/.test(js) && /td\(AP\(T\.premium\), '', 'prem'\)/.test(js), 'the blue premium bar: the label on the left (nine columns), the total in the Premium column (Studio 3.9.2: the rates show once, in the heading card, not again in the bar)');
   assert.ok(/td\(r\.termNA \? '<span class=\"na\">N\/A<\/span>' : esc\(r\.term\), 'l term'\)/.test(js) && /tt = termText\(l, x, state\)/.test(cj), 'the whole term is printed (it wraps), in the standard words (Studio 3.0 spec 4.2)');
   assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)|calc\.fmtAci\(it\)/.test(js) && /calc\.stdTable\(c, state\(\)\)/.test(js) && /T\.aci \? '<span class="a aci"/.test(js) && /'aci', ' rowspan="' \+ n \+ '"'/.test(js), 'the ACI is ONE merged cell in the document\'s words');
   const q = { aci: 10 }; assert.strictEqual(calc.fmtAci(q), '10% fixed'); q.aciText = '7.5% + age adjuster'; assert.strictEqual(calc.fmtAci(q), '7.5% + age adjuster'); assert.strictEqual(calc.fmtAci({ aci: null }), '');

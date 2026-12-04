@@ -78,7 +78,7 @@ srv.listen(0, async () => {
   const d0 = await p0.$$eval('#main .dvbtn', es => es.map(e => ({ dis: e.disabled, off: e.classList.contains('off'), t: e.title })));
   ok(d0.length >= 5 && d0.every(x => x.dis && x.off && /not connected/i.test(x.t)), '0. with no folder connected every View button on Current personal risk policies is greyed and says why on hover (' + d0.length + ' buttons): ' + (d0[0] || {}).t);
   await p0.evaluate(() => OV.present.open()); await p0.waitForTimeout(300); await p0.evaluate(() => OV.present.go('policies')); await p0.waitForTimeout(400);
-  ok(await p0.evaluate(() => document.querySelectorAll('#pres .dvbtn').length > 0 && [...document.querySelectorAll('#pres .dvbtn')].every(e => e.hidden)), '0. in the Presentation a button that cannot open its file is not shown at all (nothing greyed in front of a client)');
+  ok(await p0.evaluate(() => document.querySelectorAll('#pres .dvbtn').length > 0 && [...document.querySelectorAll('#pres .dvbtn')].every(e => !e.hidden && e.disabled && e.classList.contains('nolinkdoc') && e.textContent.trim() === 'Document not linked')), '0. Studio 3.9.2: in the Presentation a button that cannot open its file is a disabled "Document not linked" button (every section has a button, never none)');
   await p0.evaluate(() => OV.present.close()); await p0.close();
 
   /* ---- connect the folders the way the adviser does (on the Risk Application page, shared storage) ---- */
@@ -187,10 +187,10 @@ srv.listen(0, async () => {
 
   /* ---- 5. the Presentation: clean, inside the full-screen element, a click never opens the row behind it ---- */
   await p.evaluate(() => OV.present.open(true)); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(700);
-  const pv = await p.$$eval('#pres .dvbtn', es => es.map(e => ({ hidden: e.hidden, t: e.textContent.trim(), cls: e.className })));
-  ok(pv.length >= 5 && pv.filter(x => !x.hidden).length === 3 && pv.every(x => /dvp/.test(x.cls)), '14. on the Presentation\'s policy list the 3 policies that can be opened have a button and the others have none (shown ' + pv.filter(x => !x.hidden).length + ' of ' + pv.length + ')');
+  const pv = await p.$$eval('#pres .dvbtn', es => es.map(e => ({ hidden: e.hidden, dis: e.disabled, t: e.textContent.trim(), cls: e.className, vw: e.getAttribute('data-vw') })));
+  ok(pv.length >= 5 && pv.every(x => !x.hidden && /dvp/.test(x.cls)) && new Set(pv.filter(x => !x.dis).map(x => x.vw)).size === 3 && !pv.some(x => x.dis && pv.some(y => !y.dis && y.vw === x.vw)) && pv.filter(x => x.dis).every(x => /nolinkdoc/.test(x.cls) && x.t === 'Document not linked'), '14. on the Presentation\'s policy list the 3 policies that can be opened have a working button and the others a disabled "Document not linked" button (Studio 3.9.2; an opened policy\'s heading card repeats its button; working policies ' + new Set(pv.filter(x => !x.dis).map(x => x.vw)).size + ', buttons ' + pv.length + '): ' + JSON.stringify(pv.map(x => [x.vw, x.dis])));
   await p.screenshot({ path: out + '/r6-pres.png' });
-  const first = await p.evaluate(() => { const e = [...document.querySelectorAll('#pres .dvbtn')].filter(x => !x.hidden)[0]; return e.getAttribute('data-vw'); });
+  const first = await p.evaluate(() => { const e = [...document.querySelectorAll('#pres .dvbtn')].filter(x => !x.hidden && !x.disabled)[0]; return e.getAttribute('data-vw'); });
   await p.click('#pres [data-vw="' + first + '"]'); await p.waitForSelector('.dvo.dvpres .dvpage canvas', { timeout: 20000 }); await p.waitForTimeout(500);
   const pw = await p.evaluate(() => { const o = document.querySelector('.dvo'); return { inside: !!o.closest('#pres'), fs: !!document.fullscreenElement, parent: o.parentElement.id || o.parentElement.tagName, still: OV.present.ps.pol, h: Math.round(o.querySelector('.dvwin').getBoundingClientRect().height), vh: innerHeight, title: o.querySelector('.dvt').textContent }; });
   ok(pw.still === null && /^Policy schedule: /.test(pw.title), '15. clicking View never opens the policy row behind it: "' + pw.title + '"');
@@ -203,7 +203,7 @@ srv.listen(0, async () => {
   ok(!(await p.$('.dvo')) && await p.evaluate(() => OV.present.isOpen), '16. Esc closes only the window: the Presentation stays open');
   await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(500);
   const pq = await p.$$eval('#pres .dvbtn:not([hidden])', es => es.map(e => e.textContent.trim())); ok(pq.indexOf('View quote') >= 0, '17. the quote page has "View quote": ' + pq.join(', '));
-  await p.click('#pres .dvbtn:not([hidden])'); await p.waitForSelector('.dvo.dvpres .dvpage canvas', { timeout: 20000 }); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  await p.click('#pres .dvbtn:not([hidden]):not(:disabled)'); await p.waitForSelector('.dvo.dvpres .dvpage canvas', { timeout: 20000 }); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
   await p.evaluate(() => OV.present.close()); await p.waitForTimeout(200);
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); srv.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);

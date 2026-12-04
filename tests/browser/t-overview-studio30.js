@@ -86,7 +86,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(!/R0 p\.m\. +N\/A/.test(all) && !/Not found/.test(all), '3. no "Not found" in the PDF');
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   const tabs = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent));
-  ok(tabs.join('|').indexOf('Your risk policy') > 0 && /Servicing change/.test(tabs.join('|')) && tabs.indexOf('Also in place') === tabs.length - 1, '14. the Presentation tabs follow the menu: ' + tabs.join(' | '));
+  ok(tabs.join('|').indexOf('Your risk policy') > 0 && tabs.indexOf('Servicing quotes') > tabs.indexOf('Needs & shortfall') && !tabs.includes('Also in place') && tabs.indexOf('Medical aid, will & short-term') < tabs.indexOf('Needs & shortfall') && tabs[tabs.length - 1] === 'Business', '14. the Presentation tabs follow the menu (Studio 3.9.2: Servicing quotes; Medical aid, will & short-term under Where you are now; no Also in place; Business last): ' + tabs.join(' | '));
   const front = await p.evaluate(() => document.querySelector('#pSlide').innerText);
   ok(!/R\d/.test(front), 'j. no figures on the Presentation\'s front page');
   await p.screenshot({ path: out + '/s30-present.png' });

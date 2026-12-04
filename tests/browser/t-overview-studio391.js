@@ -49,9 +49,9 @@ srv.listen(0, async () => {
     ok(/Exclusions 1-5\): included in this quote/.test(pt) && /Exclusion 4&5/.test(pt) && /Invented condition number 5 and anything/.test(pt), 'PDF: the short line, the marks and the quote\'s block');
     await p.click('#btnPresent'); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('svShortfall')); await p.waitForTimeout(400);
     let pv = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-    ok(/included in this quote/.test(pv) && /Exclusion 3/.test(pv) && /Exclusion 4&5/.test(pv) && /Loadings and exclusions/.test(pv), 'Presentation: the short line, the marks and the block');
+    ok(!/included in this quote/.test(pv) && /Exclusion 3/.test(pv) && /Exclusion 4&5/.test(pv) && /Loadings & exclusions \(\d+\)/.test(pv), 'Presentation: the marks and the terms button; Studio 3.9.2: the red "included in this quote" line is dropped when every term is included (the marks show it; the Studio and the PDF keep it, above)');
     await p.screenshot({ path: out + '/s391-pres-all.png' });
-    ok(await p.evaluate(() => { const r = document.querySelector('#pSlide .qhead .rates.red'); return !!r && /Non-smoker rates/.test(r.textContent) && getComputedStyle(r).color === 'rgb(179, 38, 30)'; }), 'Presentation (Paul 15:16): the rates in red beside the quote\'s number');
+    ok(await p.evaluate(() => { const r = document.querySelector('#pSlide .hcard .rates[data-uni=rates]'); return !!r && /Non-smoker rates/.test(r.textContent) && getComputedStyle(r).color === 'rgb(179, 38, 30)'; }), 'Presentation (Paul 15:16): the rates in red beside the quote\'s number');
     await p.click('#pSlide [data-act="tview"]'); await p.waitForTimeout(300);
     const big = await p.evaluate(() => { const w = document.querySelector('.termsov .tvw'); return w ? parseFloat(getComputedStyle(w).fontSize) : 0; });
     ok(big >= 20, 'Presentation (Paul 15:13): the full-size view in large text: ' + big + 'px');

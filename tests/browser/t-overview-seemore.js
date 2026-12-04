@@ -141,12 +141,12 @@ srv.listen(0, async () => {
   ok(pr.bg === 'rgb(255, 255, 255)', '8. the Presentation has a white background: ' + pr.bg);
   ok(pr.logo, '8. the Wealth Revolution logo is in the bar');
   const frontTxt = await pg.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(pr.tabs === 'Front page,Your risk policy,Group risk benefits,Investments,Retirement and pension / provident funds,Needs & shortfall,Also in place' && pr.off === 0 && pr.cards === 5 && /Nothing was quoted in this review\./.test(frontTxt) && !/R\d/.test(frontTxt), '8. (Studio 3.8, Paul, item 2: tab names renamed) with nothing in the overview (Studio 3.0) the Front page and the tabs of Where the client is now are there and open, the front page has one plain card each for those (no figures), no This review section and one small line saying nothing was quoted: ' + JSON.stringify(pr));
+  ok(pr.tabs === 'Front page' && pr.off === 0 && pr.cards === 0 && /Nothing was quoted in this review\./.test(frontTxt) && !/R\d/.test(frontTxt), '8. Studio 3.9.2: with nothing in the overview the Presentation shows only the Front page (empty sections are left off, no greyed tab, no "No ... recorded" card, no figures) and one small line saying nothing was quoted: ' + JSON.stringify(pr));
   await pg.screenshot({ path: out + '/seemore-present-map.png' });
   await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => OV.present.ps.tab === 'policies'), '8. next goes to Current personal risk policies: the five pages of Where you are now are always open (round 2.1)');
+  ok(await pg.evaluate(() => OV.present.ps.tab === 'map'), '8. next stays on the Front page: there is no page with something to show (Studio 3.9.2: empty pages are left off the Presentation, the PDF keeps them)');
   await pg.keyboard.press('ArrowLeft'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => OV.present.ps.tab === 'map' && document.querySelectorAll('.pcard').length === 5 && /Nothing was quoted in this review\./.test(document.querySelector('#pSlide').innerText)), '8. back returns to the Front page: no card for a quote, one small line says nothing was quoted (Studio 3.0)');
+  ok(await pg.evaluate(() => OV.present.ps.tab === 'map' && document.querySelectorAll('.pcard').length === 0 && /Nothing was quoted in this review\./.test(document.querySelector('#pSlide').innerText)), '8. back returns to the Front page: no card for a quote, one small line says nothing was quoted (Studio 3.0)');
   await pg.keyboard.press('Escape');
   await pg.evaluate(ff => { const S = OV.store, D = OV.docs, st = S.blank(); S.fillFromFactFind(st, JSON.stringify(ff), 'ff.json');
     D.applyQuote(st, 'fna', { insurer: 'BrightRock', number: '100000001', aci: 7.5, aciText: '7.5% + age rater', premium: 2900, lines: [{ type: 'household', life: { lump: 800000, monthly: 5000 }, abi: 5 }, { type: 'child', name: 'Amy', sname: 'See', life: { lump: 500000, monthly: 5000 }, abi: 5 }] }, 'fna.pdf'); OV.app.setState(st); }, FFJ);
