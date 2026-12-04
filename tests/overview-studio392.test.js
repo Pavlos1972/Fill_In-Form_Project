@@ -84,3 +84,11 @@ test('the page is 3.9.2, the layout stays 0.1, the changed files carry new tags'
   const h = app('overview.html');
   ['css/overview.css', 'css/present.css', 'css/view.css', 'js/ov-schema.js', 'js/ov-pdf.js', 'js/ov-ui.js', 'js/ov-present.js', 'js/ov-pres.js', 'js/ov-view.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261204h') >= 0, f));
 });
+
+test('Fix Skills chat faults on 72b06bd: the servicing page is headed "Servicing quotes" with the servicing icon; the front-page card says servicing quote; the Needs note says only what is new', () => {
+  const js = nocom(app('js/ov-present.js'));
+  assert.ok(/ico\(sv \? 'policies' : b\.id\)/.test(js) && /sv \? 'Servicing quotes' : b\.title/.test(js), 'the heading and the icon of every servicing page');
+  assert.ok(/'No ' \+ yr \+ ' FNA on file; the latest FNA is from '/.test(js) && !/fnaline">' \+ esc\(line\)/.test(js), 'the note under the FNA card repeats no CP or date');
+  const s = LV.build(OV), st = P.story(s), sv = st.sections.filter(x => x.id === 'review')[0].cards.filter(c => /^sv:/.test(c.id))[0];
+  assert.ok(sv && sv.head === 'Servicing quotes' && /servicing quote(s)? for your BrightRock policy this review\.$/.test(sv.text) && !/change/i.test(sv.text + sv.head), 'the card: ' + (sv && sv.text));
+});

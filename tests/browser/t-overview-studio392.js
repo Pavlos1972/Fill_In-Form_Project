@@ -94,6 +94,7 @@ srv.listen(0, async () => {
     await p.click('#pSlide .svsw [data-act="svgo"]'); await p.waitForTimeout(400);
     ok(/2 of 3/.test((await head()).sw), 'the selector moves to the next servicing quote');
     await p.screenshot({ path: out + '/s392-servicing.png' });
+    ok(await p.evaluate(() => { const h = document.querySelector('#pSlide .phead'); return !!h && h.querySelector('.ptitle').innerText.trim() === 'Servicing quotes' && !!h.querySelector('.pico svg path'); }), 'the servicing page is headed "Servicing quotes" (never "change") with the servicing icon (Fix Skills chat, fault 1)');
     /* the new quote */
     await p.evaluate(() => OV.present.go('comparative')); await p.waitForTimeout(400);
     H = await head();
@@ -103,6 +104,12 @@ srv.listen(0, async () => {
       return { whole, fits: e.scrollWidth <= td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 1, fs: getComputedStyle(e).fontSize }; });
     ok(!aci || (aci.whole && aci.fits && aci.fs === '12px'), '"Not on document" in the ACI cell: whole words, inside the cell, 12px like an ACI figure: ' + JSON.stringify(aci));
     await p.screenshot({ path: out + '/s392-new.png' });
+    /* Fix Skills chat, fault 2: an FNA of an earlier review on Needs & shortfall: the card says its CP and date once; the note under it says only what is new */
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.evaluate(() => { const q = OV.store.addQuote(OV.app.state, 'fna'); q.insurer = 'BrightRock'; q.number = '120000999'; q.date = '12/12/2025'; q.premium = 2400; OV.app.redraw(); });
+    await p.click('#btnPresent'); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('needs')); await p.waitForTimeout(400);
+    const fl = await txt('#pSlide .fnaline'), fh = await head();
+    ok(/^No 20\d\d FNA on file; the latest FNA is from 2025$/.test(fl) && !/CP|12\/12\/2025/.test(fl) && fh && /CP 120000999/.test(fh.title) && /12\/12\/2025/.test(fh.meta), 'Needs & shortfall: the CP and date only in the card, the note only what is new: "' + fl + '"');
     /* View buttons everywhere */
     for (const t of ['group', 'investments', 'retire', 'other']) {
       const okT = await p.evaluate(t => { try { OV.present.go(t); } catch (e) { return 'error'; } return OV.present.ps.tab === t; }, t); if (okT !== true) continue;

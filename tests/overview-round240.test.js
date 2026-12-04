@@ -172,7 +172,7 @@ test('Studio 3.0 (spec 15), 3.9.2: the front page has two sections here: where y
   assert.strictEqual(st.sections[1].cards[0].id, 'needs', 'Studio 3.9 / 3.9.2: Needs & shortfall heads This review');
   const c = id => st.sections.reduce((a, x) => a.concat(x.cards), []).filter(x => x.id === id || x.id.indexOf(id + ':') === 0)[0];
   assert.strictEqual(c('policies').text, 'You have one policy with BrightRock right now. We\u2019ll show you what it covers.');
-  const sv = c('sv'); assert.strictEqual(sv.head, 'Servicing quotes', 'Studio 3.9.2: the client-friendly name of the section'); assert.strictEqual(sv.text, 'One change to your BrightRock policy this review.', 'the spec\'s own example sentence'); assert.strictEqual(sv.opens, 'servicing');
+  const sv = c('sv'); assert.strictEqual(sv.head, 'Servicing quotes', 'Studio 3.9.2: the client-friendly name of the section'); assert.strictEqual(sv.text, 'One servicing quote for your BrightRock policy this review.', 'the spec\'s own example sentence'); assert.strictEqual(sv.opens, 'servicing');
   assert.strictEqual(c('needs').text, 'Your last needs analysis is from 2025; none was done in 2027.', 'the spec\'s own example sentence'); assert.deepStrictEqual(c('needs').chip, { text: '2025', kind: 'old' }); assert.strictEqual(c('needs').head, 'Needs & shortfall');
   assert.ok(c('group').chip.kind === 'old' && c('group').chip.text === '2025', c('group').text);
   assert.ok(!c('reduced') && !c('comparative') && !c('goals'), 'a quote or report nobody has is left off');
