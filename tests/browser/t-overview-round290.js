@@ -26,7 +26,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.screenshot({ path: out + '/r29-front.png' });
   await p.evaluate(() => OV.present.go('retire')); await p.waitForTimeout(200);
   const ret = await p.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(/Retirement funds/.test(ret) && /Northwind Provident Fund/.test(ret) && /01\/07\/2020/.test(ret) && /R800\.00 p\.m\./.test(ret) && /R1,200\.00 p\.m\./.test(ret), '3. the Retirement funds slide (Studio 3.0: employee and employer contributions in columns of their own)');
+  ok(/Retirement and pension \/ provident funds/.test(ret) /* Studio 3.8 (Paul, item 2): renamed */ && /Northwind Provident Fund/.test(ret) && /01\/07\/2020/.test(ret) && /R800\.00 p\.m\./.test(ret) && /R1,200\.00 p\.m\./.test(ret), '3. the Retirement funds slide (Studio 3.0: employee and employer contributions in columns of their own)');
   await p.screenshot({ path: out + '/r29-retirement.png' });
   await p.evaluate(() => OV.present.go('business')); await p.waitForTimeout(200);
   const bz = await p.evaluate(() => document.querySelector('#pSlide').innerText);
@@ -37,7 +37,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(() => OV.present.close());
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/r29.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString().replace(/\s+/g, ' ');
-  ok(/Retirement funds/.test(all) && /Northwind Provident Fund/.test(all) && /31\/08\/2025 \[2025\]/.test(all), '6. the PDF has a Retirement funds page');
+  ok(/Retirement and pension \/ provident funds/.test(all) /* Studio 3.8 (Paul, item 2): renamed */ && /Northwind Provident Fund/.test(all) && /31\/08\/2025 \[2025\]/.test(all), '6. the PDF has a Retirement funds page');
   ok(/Marsh Agri \(Pty\) Ltd/.test(all) && /Existing business policies/.test(all) && /R8,000,000/.test(all), '6. the PDF has the Business page');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

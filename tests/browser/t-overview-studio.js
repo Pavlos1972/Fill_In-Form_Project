@@ -62,7 +62,7 @@ srv.listen(0, async () => {
   await p0.goto(base + 'overview.html'); await p0.waitForTimeout(500);
   ok(await p0.evaluate(() => document.title === 'Client Overview Studio' && document.querySelector('h1').textContent === 'Client Overview Studio'), '1. the page is called Client Overview Studio in its heading and its tab');
   ok(await p0.evaluate(() => OV.app.aiOn() && !FF.lookup.getSettings().apiKey), '1. reading is ON to start with (and there is no key yet)');
-  await p0.evaluate(() => { OV.app.fillFactFindText(JSON.stringify({ app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Dina' }, sname: { v: 'Docs' } }, l: { kids: [], debts: [], risk: [], grp: [], ret_ra: [], inv: [], raq: [], invq: [], bfred: [] } }), 'ff.json'); OV.app.go('fna'); });
+  await p0.evaluate(() => { OV.app.fillFactFindText(JSON.stringify({ app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Dina' }, sname: { v: 'Docs' } }, l: { kids: [], debts: [], risk: [], grp: [], ret_ra: [], inv: [], raq: [], invq: [], bfred: [] } }), 'ff.json'); OV.app.go('review:new'); });          // Studio 3.8 (Paul, item 1): go('fna') opens Needs & shortfall; the + Add FNA quote button is on New policy quotes
   await p0.click('[data-upc=fna]'); await p0.waitForTimeout(400);
   ok(/Nothing was chosen/.test(await p0.evaluate(() => document.querySelector('#toast').textContent)) && await p0.evaluate(() => window.__picks.length) === 1 && await p0.evaluate(() => window.__picks[0].startIn) === null, '1. with no folders connected the normal file window opens by itself (and closing it chooses nothing)');
   await c0.close();
@@ -97,7 +97,7 @@ srv.listen(0, async () => {
   ok(nav.titles === nav.entries && nav.entries === 9 && /grey/.test(nav.sf) && /No FNA on file/.test(nav.sfTitle), '3. every menu entry has a hover text, and the Needs & shortfall dot is grey while there is no FNA (its hover says so): ' + nav.sfTitle);
 
   /* ---- 4. an FNA from the client's folder: the file window opens in 3. Quotes; the quote and its guide are read ---- */
-  await p.evaluate(() => OV.app.go('fna'));
+  await p.evaluate(() => OV.app.go('review:new'));          // Studio 3.8 (Paul, item 1): go('fna') opens Needs & shortfall; the add buttons are on New policy quotes
   const adds = await p.evaluate(() => [...document.querySelectorAll('[data-upc]')].map(x => x.textContent));
   ok(adds[0] === '+ Add FNA quote…' && adds.indexOf('+ Add reduced quote…') > 0, '4. New policy quotes has + Add FNA quote… first, then the other kinds (Studio 3.0: one page for the new policy quotes): ' + adds.join(' | '));
   await open(['NB', 'Docs, Dina', '3. Quotes', 'BR FNA - 100000011 - R2900.00 - 19.11.26.pdf']); await kinds({ quote: QUOTE, cmp: CMP });
@@ -113,13 +113,15 @@ srv.listen(0, async () => {
   ok(!q.lines.some(l => l.st === 'confirmed' && l.by !== 'page') && q.by === 'page' && q.lines.every(l => l.st === 'verify' || l.match === 'quote' || l.match === 'factfind'), '4. nothing read is marked as checked by a person: only the page confirms a line (it is in the quote, or it matches the Fact Find)');
   const msg = await side();
   ok(/Compared with the Fact Find \(1 children, 1 debts\)/.test(msg) && /differences are flagged amber/.test(msg) && /change moment pay-out is filled in/.test(msg), '4. the Documents card says it compared with the Fact Find and what it flagged: ' + msg.slice(0, 260));
-  const flags = await p.evaluate(() => [...document.querySelectorAll('.qcard:last-of-type tr.ffdiff')].map(r => ({ need: (r.querySelector('.need').innerText + ' ' + [...r.querySelectorAll('.need input')].map(i => i.value).join(' ')).replace(/\s+/g, ' ').trim(), title: r.title })));
+  await p.evaluate(() => { OV.app.go('now:needs'); OV.app.openAll(); }); await p.waitForTimeout(200);          // Studio 3.8 (Paul, item 1): the FNA's card (with its amber lines) is on Needs & shortfall
+  const flags = await p.evaluate(() => [...document.querySelectorAll('#main [data-row^="blocks.fna.quotes"] tr.ffdiff')].map(r => ({ need: (r.querySelector('.need').innerText + ' ' + [...r.querySelectorAll('.need input')].map(i => i.value).join(' ')).replace(/\s+/g, ' ').trim(), title: r.title })));
   ok(flags.length === 3 && flags.some(f => /Amy/.test(f.need) && /surname "Docs"/.test(f.title)) && flags.some(f => /Cleo/.test(f.need) && /not in the Fact Find/.test(f.title)) && flags.some(f => /Home loan/.test(f.need) && /bank "Other Bank"/.test(f.title) && /instalment of R11,000; the Fact Find has R12,000/.test(f.title)), '4. the lines that differ are marked amber with what differs: ' + JSON.stringify(flags.map(f => f.need)));
   ok(JSON.stringify((await st()).factFind.facts) === factsBefore && q.lines.filter(l => l.type === 'child')[0].sname === 'Docz', '4. nothing was overwritten: the Fact Find is as it was and the document\'s own surname is kept');
   const chk = await p.evaluate(() => document.querySelector('#checks').textContent);
   ok(/Amy/.test(chk) && /Cleo/.test(chk), '4. the Checks list the differences too');
-  const dots = await p.evaluate(() => ({ sf: document.querySelector('[data-edot="now:needs"]').className, fna: document.querySelector('[data-edot="review:new"]').className, fnaTitle: document.querySelector('[data-edot="review:new"]').closest('button').title }));
-  ok(/green/.test(dots.sf) && /amber/.test(dots.fna) && /Amy/.test(dots.fnaTitle), '4. once the FNA has figures the Needs & shortfall dot is green; the New policy quotes dot is amber with its reason on hover: ' + dots.fnaTitle.slice(0, 90));
+  /* Studio 3.8 (Paul, item 1): the FNA belongs to Needs & shortfall, so that dot carries its checks (amber, the reasons on hover); New policy quotes holds no quote here */
+  const dots = await p.evaluate(() => ({ sf: document.querySelector('[data-edot="now:needs"]').className, fna: document.querySelector('[data-edot="review:new"]').className, sfTitle: document.querySelector('[data-edot="now:needs"]').closest('button').title }));
+  ok(/amber/.test(dots.sf) && /Amy/.test(dots.sfTitle) && !/amber/.test(dots.fna), '4. once the FNA has figures the Needs & shortfall dot is amber with the FNA\'s reasons on hover; the New policy quotes dot is not: ' + dots.sfTitle.slice(0, 90) + ' / ' + dots.fna);
   await p.screenshot({ path: out + '/studio-fna.png', fullPage: true });
 
   /* ---- 5. a goal analysis report and a proposed investment from their folders ---- */

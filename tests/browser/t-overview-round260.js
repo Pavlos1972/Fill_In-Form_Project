@@ -46,8 +46,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* a 2026 FNA: it is this review's FNA */
   await p.evaluate(() => { const q = OV.store.addQuote(OV.app.state, 'fna'); q.number = '120000204'; q.date = '23/11/2026'; q.premium = 1000; OV.app.redraw(); });
   await p.waitForTimeout(200);
+  /* Studio 3.8 (Paul, item 1): the FNA is shown only on Needs & shortfall, never on New policy quotes */
   const nt = await p.evaluate(() => document.querySelector('#main').innerText);
-  ok(/FNA CP 120000204/.test(nt) && nt.indexOf('120000204') < nt.indexOf('120000203') && !/120000201/.test(nt) && !/no 2026 FNA/.test(await p.evaluate(() => document.querySelector('#nav').innerText)), '4. with a 2026 FNA it comes first on New policy quotes, the 2025 one leaves, and the menu no longer says no 2026 FNA');
+  await p.evaluate(() => OV.app.go('now:needs')); await p.waitForTimeout(150);
+  const nn = await p.evaluate(() => document.querySelector('#main').innerText);
+  ok(!/120000204/.test(nt) && /120000203/.test(nt) && /FNA CP 120000204/.test(nn) && !/120000201/.test(nn) && !/no 2026 FNA/.test(await p.evaluate(() => document.querySelector('#nav').innerText)), '4. with a 2026 FNA it is on Needs & shortfall (not on New policy quotes), the 2025 one leaves, and the menu no longer says no 2026 FNA');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' FAILED' : 'all pass'); process.exit(bad ? 1 : 0);

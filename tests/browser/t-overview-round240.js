@@ -44,7 +44,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   const s2 = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#main section.needfna')].map(e => e.innerText.replace(/\s+/g, ' ')), earlier: [...document.querySelectorAll('#main .needfna h3')].filter(h => /FNA on file/.test(h.textContent)).length, hist: OV.calc.historyList(OV.app.state).map(x => x.q.number).sort().join(','), menu: document.querySelector('[data-esub="now:needs"]').textContent }));
   ok(s2.secs.length === 1 && /100770103/.test(s2.secs[0]) && !s2.earlier && s2.hist === '100770101,100770102' && !/no 2027/.test(s2.menu), '2. a 2027 FNA takes over: one FNA on Needs & shortfall, no earlier-review sentence, the two older ones are History: ' + JSON.stringify([s2.earlier, s2.hist, s2.menu]));
   await p.evaluate(() => OV.app.go('review:new')); await p.waitForTimeout(200);
-  ok(/FNA CP 100770103/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '2. this review\'s FNA is also a quote on New policy quotes');
+  /* Studio 3.8 (Paul, item 1): the FNA is only on Needs & shortfall, never on New policy quotes */
+  ok(!/FNA CP 100770103/.test(await p.evaluate(() => document.querySelector('#main').innerText)) && (await p.evaluate(() => OV.calc.reviewQuotes(OV.app.state, 'fna').length)) === 0, '2. this review\'s FNA is NOT on New policy quotes (Studio 3.8: only on Needs & shortfall)');
   P = await pdfOf('golden-240b.pdf'); pg = text(P.file, P.ids.indexOf('needs') + 1);
   ok(/100770103/.test(pg) && !/100770101|100770102|FNA on file/.test(pg), '2. the PDF\'s Needs & shortfall page carries only the 2027 FNA and no note');
 
@@ -122,7 +123,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   await p.setViewportSize({ width: 1280, height: 720 }); await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('map')); await p.waitForTimeout(1300);
   const fp = await p.evaluate(() => ({ secs: [...document.querySelectorAll('#pSlide .psec')].map(e => e.querySelector('.pst').textContent + ':' + e.querySelectorAll('.pcard').length).join('|'), sv: [...document.querySelectorAll('#pSlide .pcard')].filter(c => /Straight increase/.test(c.textContent)).map(c => c.querySelector('.cs').textContent + ' [' + ((c.querySelector('.pyr') || {}).textContent || '') + ']')[0], left: (document.querySelector('.pleft') || {}).textContent || '', scale: (m => m ? +m[1] : 0)(/scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform)), fits: (e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1)(document.querySelector('#pSlide')) }));
   const svCard = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].filter(c => /Servicing change/.test(c.textContent)).map(c => c.innerText.replace(/\s+/g, ' '))[0] || '');
-  ok(/^Where you are now:5\|This review:3\|Also in place:1$/.test(fp.secs) && /One change to your BrightRock policy this review\./.test(svCard) && !/R\d/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '5. the front page with a servicing quote (Studio 3.0, spec 15 and Paul\'s answer j): This review has a card for the change to the BrightRock policy, in a plain sentence with no figures: ' + fp.secs + ' / ' + svCard);
+  ok(/^Where you are now:5\|This review:2\|Also in place:1$/.test(fp.secs) /* Studio 3.8 (Paul, item 1): no "New policy: needs analysis quote" card */ && /One change to your BrightRock policy this review\./.test(svCard) && !/R\d/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '5. the front page with a servicing quote (Studio 3.0, spec 15 and Paul\'s answer j): This review has a card for the change to the BrightRock policy, in a plain sentence with no figures: ' + fp.secs + ' / ' + svCard);
   ok(fp.scale >= 0.45 && fp.fits, '5. at 1280x720 the front page is drawn at ' + fp.scale + ' of its design size and fits the screen (the floor of the plain page is 0.55; a servicing section makes it taller)');
   await p.screenshot({ path: out + '/r24-present-front-servicing.png' });
   await p.evaluate(() => OV.present.close()); await p.setViewportSize({ width: 1440, height: 1100 });
@@ -147,7 +148,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
     [[1, 7250], [2, 1180.5]].forEach(a => { const l = q.lines[a[0]]; l.life.lump = 100000; l.life.monthly = a[1]; l.lsd.lump = 100000; l.lsd.monthly = a[1]; l.ip.monthly = a[1]; l.accelerated = true; l.st = 'confirmed'; });
     OV.app.redraw();
   });
-  await p.evaluate(() => { OV.app.go('svFna'); OV.app.openAll(); }); await p.waitForTimeout(250);
+  await p.evaluate(() => { OV.app.go('review:servicing'); OV.app.openAll(); }); await p.waitForTimeout(250);          // Studio 3.8 (Paul, item 1): go('svFna') now opens Needs & shortfall; the empty servicing page is Servicing quotes
   const svT = await p.evaluate(() => (document.querySelector('#main .empty-list') || {}).textContent || '');
   ok(/^No servicing quotes this review\.$/.test(svT) && !/FNA on file/.test(svT), '6. an empty Servicing FNA page does not claim "No FNA on file" while the client has an FNA: ' + svT);
   await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(150);
