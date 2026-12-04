@@ -555,3 +555,10 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 .qcard header .rates.red { margin-left: 8px; font-size: 13px; white-space: nowrap; }
 /* Studio 3.9.1 (Paul 16:17): a document read with no loadings and no exclusions: a green label, nothing to open */
 .stdrates { display: inline-block; color: #2d6a3e; background: #e6f4ea; border: 1px solid #b7dcc2; border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 12.5px; cursor: default; }
+/* Studio 3.9.2 (Paul's answer 1): "Not on document" in the ACI cell: the size of an ACI figure, whole words, never broken mid-word; the column widths do not change */
+.ovt.std td.aci1c { padding-left: 1px; padding-right: 1px; }
+.ovt.std td.aci1c .aci .notdoc { display: inline-block; font-size: 11.5px; line-height: 1.25; overflow-wrap: normal; word-break: keep-all; hyphens: none; letter-spacing: -.02em; }
+.ovt.std td.aci1c .aci:has(.notdoc) { overflow-wrap: normal; }
+/* Studio 3.9.2: the Instalment Protector note in red; the hourglass of the Waiting period */
+.ovt small.ip.red { color: var(--bad); font-weight: 600; }
+.ovt th svg.hg { display: block; margin: 0 auto 2px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }

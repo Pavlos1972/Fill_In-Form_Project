@@ -78,3 +78,6 @@
 .dvpb { border: 0; background: transparent; color: #fff; font-size: 15px; line-height: 1; width: 26px; height: 24px; border-radius: 999px; cursor: pointer; }
 .dvpb:hover, .dvpb:focus-visible { background: rgba(255, 255, 255, .22); outline: none; }
 .dvpang { font-size: 11px; min-width: 26px; text-align: center; }
+/* Studio 3.9.2: a document that cannot be reached: a disabled button that says so */
+.dvbtn.nolinkdoc, .dvbtn.nolinkdoc:hover { background: #f1f3f5; color: #8a96a0; border-color: #d5dbe0; box-shadow: none; cursor: not-allowed; }
+.pres .hcard .dvbtn.dvp { margin-top: 0; }

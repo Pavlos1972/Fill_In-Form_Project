@@ -373,7 +373,7 @@
   var STD_COLGROUP = '<colgroup><col class="s-need"><col class="s-term"><col class="s-life"><col class="s-sev"><col class="s-lsd"><col class="s-ip"><col class="s-wait"><col class="s-aci"><col class="s-abi"><col class="s-prem"></colgroup>';
   function stdHeadHTML(T, pol) {
     var h = T.head, rf = function (pid) { return pol ? calc.policyTermLabels(pol, pid).map(function (x) { return '<small class="rednote ref polref" title="From the insurer\'s underwriting terms">' + esc(x) + '</small>'; }).join('') : ''; };          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
-    return '<thead><tr><th class="need">' + esc(h.need) + '</th><th>' + esc(h.term) + '</th><th>' + esc(h.life) + rf('life') + '</th><th>' + esc(h.sev) + rf('sev') + '</th><th>' + esc(h.lsd) + '<small>' + esc(h.age) + '</small>' + rf('lsd') + '</th><th>' + esc(h.ip) + '<small>' + esc(h.age) + '</small>' + rf('ip') + '</th><th>' + esc(h.wait) + '</th><th>' + esc(h.aci) + '</th><th>' + esc(h.abi) + '</th><th>' + esc(h.prem) + '</th></tr></thead>';
+    return '<thead><tr><th class="need">' + esc(h.need) + '</th><th>' + esc(h.term) + '</th><th>' + esc(h.life) + rf('life') + '</th><th>' + esc(h.sev) + rf('sev') + '</th><th>' + esc(h.lsd) + '<small>' + esc(h.age) + '</small>' + rf('lsd') + '</th><th>' + esc(h.ip) + '<small>' + esc(h.age) + '</small>' + rf('ip') + '</th><th>' + '<svg class="hg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg>' + esc(h.wait) + '</th><th>' + esc(h.aci) + '</th><th>' + esc(h.abi) + '</th><th>' + esc(h.prem) + '</th></tr></thead>';
   }
   var NA_TD = '<td class="c"><span class="na">N/A</span></td>';
   function stdRowHTML(cpath, c, T, r, k) {
@@ -390,7 +390,7 @@
       if ('monthly' in cell && cell.monthly === 'N/A') x += '<span class="na">N/A</span><small class="sm">' + esc(r.mlabel) + '</small>';          // Studio 3.7 (item 5): paid by the spouse
       else if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +
         (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm' + (r.mneed && pid === 'life' ? ' need' : '') + '">' + esc(pid === 'life' || !r.mneed ? r.mlabel : 'Income portion p.m.') + '</small>') + viaNote(l, pid, p);
-      if (cell.instalment) x += '<small class="ip">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';
+      if (cell.instalment) x += '<small class="ip red">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';          /* Studio 3.9.2: the note in red */
       return '<td class="c">' + x + '</td>';
     }
     var flag = lineFlag(l.id);
@@ -408,7 +408,7 @@
       '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td><td colspan="4"></td></tr>' +
       '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' +
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
-      '<tr class="tot prem"><td colspan="9">Monthly premium' + (T.rates ? ' <small>' + esc(T.rates) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
+      '<tr class="tot prem"><td colspan="9">Monthly premium</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
   }
   function linesTable(cpath, c, isPolicy, grid) {
     var T = calc.stdTable(c, state), kind = isPolicy ? 'ptot' : 'qtot';

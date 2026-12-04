@@ -404,3 +404,6 @@
 .pres small.red.ipced { color: #b3261e; font-weight: 700; }
 .pres .ptgt { align-items: center; }
 .pres .ptabs .ptab { padding-top: 5px; padding-bottom: 5px; }
+/* Studio 3.9.2 (Paul's answer 1): "Not on document" in the ACI cell is the same size as an ACI figure, whole words on one or two lines, never broken mid-word; the column widths do not change */
+.pres .ptbl.std td.mid[data-pil="aci"] { padding-left: 2px; padding-right: 2px; }
+.pres .ptbl.std td.mid .na.notdoc { display: inline-block; font-size: 12px; line-height: 1.25; white-space: normal; overflow-wrap: normal; word-break: keep-all; hyphens: none; letter-spacing: -.01em; }

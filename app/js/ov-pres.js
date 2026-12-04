@@ -291,10 +291,10 @@
     sevUpTo200: 'Severe illness: the up to 200% extender', sevAdvanced: 'Severe illness: the advanced option', traumaIQ: 'Trauma IQ', sevChild: 'Severe illness for the children (10% doubling to 20% with child care cover)', sevChildExtra: 'Extra conditions for the children', sevChildClaim: 'What a child’s claim also pays',
     rareChildhood: 'Children’s rare childhood diseases', ipClaimRoutes: 'Income protector: the two ways to claim', ipWaiting: 'Income protector: the waiting period',
     childCare: 'Child care cover', debt: 'Debts', debtAccelerated: 'Accelerated debt cover', debtStandalone: 'Standalone debt cover', household: 'Household needs', death: 'Death-related needs', dread: 'Additional expense needs (dread)',
-    instalmentProtector: 'Instalment Protector', childCover: 'Child care cover (older key)', conversion: 'Conversion'
+    wait: 'Waiting period', instalmentProtector: 'Instalment Protector', childCover: 'Child care cover (older key)', conversion: 'Conversion'
   };
   var KP_SECTIONS = { insured: 'The life insured', children: 'The children' };
-  var PIL_EXTRA = { sev: ['sevUpTo200', 'sevAdvanced', 'traumaIQ', 'sevChild', 'sevChildExtra', 'sevChildClaim'], ip: ['ipClaimRoutes', 'ipWaiting'] };
+  var PIL_EXTRA = { wait: ['ipWaiting'], sev: ['sevUpTo200', 'sevAdvanced', 'traumaIQ', 'sevChild', 'sevChildExtra', 'sevChildClaim'], ip: ['ipClaimRoutes', 'ipWaiting'] };
   function bkey(b) { return String(b == null ? '' : b).toLowerCase().replace(/[^a-z0-9]/g, ''); }
   function sectionOf(p) {
     var s = bkey(p.section);
@@ -370,6 +370,20 @@
     return { id: 'aci', section: 'insured', text: 'Premiums rise ' + x + '% a year' + (/age/i.test(t) ? ', plus the age adjuster.' : '.'), source: q.policyNo && !q.number ? 'This policy, ' + q.policyNo : 'This quote' + (q.number ? ', ' + (/bright/i.test(q.insurer || '') ? 'CP ' : 'quote ') + q.number : ''), generated: true };          // Studio 3.5.2 (item 6): a policy's ACI card too
   }
 
+  /* Studio 3.9.2 (Paul's redesign, item 5): two more cards built from the client's own policy or quote, like the ACI card: the Waiting period (the hourglass chip) and the Instalment Protector (moved off the slide into the Income
+     protector key points and a debt line's). */
+  var IP_SENTENCE = 'Instalment Protector: if you are retrenched, the insurer pays each debt\u2019s instalment straight to the bank, for a period set by the insurer\u2019s rules.';
+  function srcOf(q) { return q.policyNo && !q.number ? 'This policy, ' + q.policyNo : 'This quote' + (q.number ? ', ' + (/bright/i.test(q.insurer || '') ? 'CP ' : 'quote ') + q.number : ''); }
+  function waitCard(q) {
+    if (!q) return null;
+    var w = []; calc.activeLines(q).forEach(function (l) { var v = calc.waitVal(l); if (v && v !== 'N/A' && v !== '-' && w.indexOf(v) < 0) w.push(v); });
+    if (!w.length) return null;
+    return { id: 'wait', section: 'insured', text: 'The income protector starts paying after a waiting period of ' + w.join(' or ') + '.', source: srcOf(q), generated: true };
+  }
+  function instalmentCard(q) {
+    if (!q || !calc.activeLines(q).some(function (l) { return l.type === 'debt' && l.ip && typeof l.ip === 'object' && calc.isNum(l.ip.monthly) && l.ip.monthly > 0; })) return null;
+    return { id: 'instalment', section: 'insured', text: IP_SENTENCE, source: srcOf(q), generated: true };
+  }
   /* Placeholder cards (same layout) shown for a BrightRock quote until the checked library is found; they state no fact. Paul's switch (Key points: on / off) hides them like any card. */
   var PLACEHOLDER_SOURCE = 'BrightRock quote, page to come';
   var PLACEHOLDERS = {
@@ -390,9 +404,12 @@
     o = o || {}; var cards = [];
     if (o.pil === 'aci') { var a = aciCard(o.quote); if (a) cards = [a]; }
     else if (o.pil || (o.extra && o.extra.length)) {
-      var bens = benefitsFor(o.pil, o.extra);
-      if (o.kp) cards = pointsFor(o.kp.points, o.insurer, bens, o.product);
-      else if (/bright/i.test(o.insurer || '') && o.pil && o.placeholders !== false) cards = placeholdersFor(o.pil).slice(0, KP_MAX);
+      var bens = benefitsFor(o.pil, o.extra), gen = [];
+      if (o.pil === 'wait') { var wc = waitCard(o.quote); if (wc) gen.push(wc); }
+      if (o.pil === 'ip' || (o.extra || []).indexOf('instalmentProtector') >= 0) { var ic = instalmentCard(o.quote); if (ic) gen.push(ic); }
+      if (o.kp) cards = pointsFor(o.kp.points, o.insurer, bens, o.product, KP_MAX - gen.length);
+      else if (/bright/i.test(o.insurer || '') && o.pil && o.placeholders !== false) cards = placeholdersFor(o.pil).slice(0, Math.max(0, KP_MAX - gen.length));
+      cards = gen.concat(cards);
     }
     var sections = [], by = {};
     cards.forEach(function (c) { var k = c.section || 'insured'; if (!by[k]) { by[k] = { key: k, label: null, cards: [] }; sections.push(by[k]); } by[k].cards.push(c); });
@@ -403,6 +420,6 @@
   }
 
   return { tabLabel: tabLabel, TAB_GROUPS: TAB_GROUPS, TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
-    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, placeholdersFor: placeholdersFor, keyCards: keyCards,
+    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, waitCard: waitCard, instalmentCard: instalmentCard, IP_SENTENCE: IP_SENTENCE, placeholdersFor: placeholdersFor, keyCards: keyCards,
     KP_BENEFITS: KP_BENEFITS, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });

@@ -206,15 +206,23 @@
      It never lists the client's folder: 0.95 did, by itself, as soon as a button was on the screen, and a search of a big OneDrive folder behind the adviser's back could hold up "Load from client folder". */
   var paintT = null;
   function paint() { if (typeof document === 'undefined' || paintT) return; paintT = setTimeout(function () { paintT = null; paintNow(); }, 120); }
+  var NOT_LINKED = 'Document not linked';
+  function notLinked(b, on) {
+    if (!b.hasAttribute('data-lbl')) b.setAttribute('data-lbl', b.innerHTML);
+    b.hidden = false; b.disabled = !!on; b.classList.toggle('nolinkdoc', !!on);
+    b.innerHTML = on ? ICON + NOT_LINKED : b.getAttribute('data-lbl');
+    if (on) b.title = NOT_LINKED;
+  }
   function paintNow() {
     if (typeof document === 'undefined') return;
     var a = app(); if (!a) return; sameClient(); vs.paints = (vs.paints || 0) + 1;
     [].forEach.call(document.querySelectorAll('.dvbtn[data-vw]'), function (b) {
       var ref = refFor(a.state, b.getAttribute('data-vw')), pres = b.getAttribute('data-vm') === 'pres';
-      if (!ref) { b.hidden = true; return; }
+      if (!ref) { if (pres) notLinked(b, true); else b.hidden = true; return; }
       var st = statusOf(ref); b.title = st.text;
       if (b.classList.contains('dvlink')) { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('nolink', !st.ok); return; }          // a link stays as text when its document is not found
-      if (pres || ref.soft) { b.hidden = !st.ok; b.disabled = false; } else { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('off', !st.ok); }          // Studio 3.4: a statement looked for by its number shows no button when none is found
+      if (pres) { notLinked(b, !st.ok); return; }          /* Studio 3.9.2 (Paul's redesign, item 6): in the Presentation a document that cannot be reached shows a disabled "Document not linked" button, never no button */
+      if (ref.soft) { b.hidden = !st.ok; b.disabled = false; } else { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('off', !st.ok); }          // Studio 3.4: a statement looked for by its number shows no button when none is found
     });
   }
   /* Lists the client's files for the buttons WITHOUT asking Chrome anything. Started by a click (the Presentation opens), never by the page by itself; stops after the walk's time limit (folders-ui TIMEOUTS.walk). */
@@ -502,6 +510,6 @@
 
   return {
     VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    open: open, show: show, readFile: readFile, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
+    NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });
