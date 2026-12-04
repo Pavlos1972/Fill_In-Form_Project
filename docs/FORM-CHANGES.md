@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.7: 4 December 2026 (Studio 3.6.1 to 3.7; the Fact Find, the Risk Application and the Investment Application keep their numbers)
+
+- **No Fact Find id, list, column, choice, sum or tax table changed.** The Overview's saved file: contract revision ff (optional keys only): group item `statements`, `riskSrc`, `deathBenefit`; debt line `paidBy`; block 11 item `startDate`; `factFind.facts.debts[].payer`; the old-overview reading's `will`.
+- **File name:** the overview's `.json` and the Studio's PDF are *WR Overview - (Surname, Name) - updated dd.mm.yy* (`schema.fileName`, `pdfName`); the old shape *WR Overview - dd.mm.yy - (Surname, Name)* is the office's own PDF name and is never written by the Studio (`schema.sitamahName`).
+- **Behaviour:** every group document is read and placed by what it holds (`docs.placeGroupDoc`); a fund statement updates the one fund row; quotes of this review are ticked when the Fact Find did not ask for them (amber check `notasked`); a debt the spouse pays is N/A, a joint debt the client's half (both with a red note); this review's own overview is never an old one; the policy's own guide is also found by the policy number; a debt's printed 0% ABI is shown; a Capital Legacy will fills the will line.
+
 ## Fact Find 6.2.1 and Client Overview Studio 3.6.1: 3 December 2026 (Fact Find 6.2 to 6.2.1, Client Overview Studio 3.6 to 3.6.1; the Risk Application and the Investment Application keep their numbers; Overview contract revision ee unchanged)
 
 - **No box id, list, column, choice, sum, tax table or saved-file key added, removed or relabelled.** The saved Fact Find says `schema: "6.2.1"`; `worked` unchanged. (6.2.1 is the relay's own number: compared as decimals it reads as 6.2, and nothing in the form or the skills depends on it being higher.)

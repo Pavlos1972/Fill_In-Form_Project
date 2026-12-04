@@ -5,7 +5,7 @@
   else { root.OV = root.OV || {}; root.OV.schema = factory(); }
 })(typeof self !== 'undefined' ? self : this, function () {
   /* VERSION is the layout of the saved file (docs/OVERVIEW-DATA-CONTRACT.md): the filling skill stops on one it does not know. PAGE_VERSION is the page's own version, which changes with every stage. */
-  var VERSION = '0.1', PAGE_VERSION = '3.6.1', APP_ID = 'wr-overview';
+  var VERSION = '0.1', PAGE_VERSION = '3.7', APP_ID = 'wr-overview';
 
   /* The four pillars, in the order of the columns. life and lsd have a lump sum and a monthly figure; sev only a lump sum; ip only a monthly figure. */
   var PILLARS = [
@@ -180,11 +180,14 @@
     return a && b ? a + ', ' + b : (a || b);
   }
   function clientFull(state) { var h = (state && state.header) || {}; return [h.fname, h.sname].map(safeName).filter(Boolean).join(' '); }
-  /* "WR Overview - dd.mm.yy - (Surname, Name)": the saved file (.json) and the PDF have the same name; only the ending differs. A new date is a new version. */
+  /* Studio 3.7 (Paul, 04/12/2026, item 6): "WR Overview - (Surname, Name) - updated dd.mm.yy" for the saved file (.json) AND the Studio's PDF (the date: the overview date, else today). The old shape "WR Overview - dd.mm.yy - (Surname, Name)" is
+     Sitamah's own PDF name, so a Studio PDF could have written over it: the Studio never uses it again. */
   function fileName(state) {
     var d = parseDMY(state && state.header && state.header.overviewDate) || parseDMY(todayDMY());
-    return 'WR Overview - ' + two(d.d) + '.' + two(d.m) + '.' + two(d.y % 100) + ' - (' + (clientName(state) || 'New client') + ')';
+    return 'WR Overview - (' + (clientName(state) || 'New client') + ') - updated ' + two(d.d) + '.' + two(d.m) + '.' + two(d.y % 100);
   }
+  /* Sitamah's PDF name ("WR Overview - dd.mm.yy - (Surname, Name)"): the Studio never writes a file of this shape. */
+  function sitamahName(name) { return /^WR Overview - \d{2}\.\d{2}\.\d{2} - \(/i.test(String(name || '')); }
   /* The year folder the overview goes in (the year of its date). */
   /* The year of THIS review (round 2.4): the overview's own date (Paul, 30 November 13:16: "the review year (the overview date)"), else the meeting date, else the date of the Fact Find (its Date completed), else today. The sentence about an
      FNA, the year chips and the group statement all use it, so they agree with each other. (A review whose Fact Find was in November and whose overview is dated in January is therefore the January year: the sentence only states the years, it does not call the quote old.) */
@@ -197,6 +200,6 @@
 
   return { PAGES: PAGES, MENU_GROUPS: MENU_GROUPS, pagesById: pagesById, pageOfBlock: pageOfBlock, NEED_BLOCKS: NEED_BLOCKS, version: VERSION, pageVersion: PAGE_VERSION, released: 'December 2026', APP_ID: APP_ID, PILLARS: PILLARS, PILLAR_SHORT: PILLAR_SHORT, GROUPS: GROUPS, groupsById: groupsById, BLOCKS: BLOCKS, blocksById: blocksById, blockOfQuote: blockOfQuote, QUOTE_KINDS: QUOTE_KINDS, NB_KINDS: NB_KINDS, SV_KINDS: SV_KINDS, isServicingKind: isServicingKind, SV_MEANING: SV_MEANING, INSURERS: INSURERS,
     STATUS: STATUS, statusLabel: statusLabel, UW: UW, uwLabel: uwLabel, UW_ISSUED: UW_ISSUED, UW_DECLINED: UW_DECLINED, LEGACY_STATUS: LEGACY_STATUS, TERM_BENEFITS: TERM_BENEFITS, LOADING_KINDS: LOADING_KINDS, loadingKindLabel: loadingKindLabel, BROKER_RECORD: BROKER_RECORD, NEED_GROUPS: NEED_GROUPS, COLUMN_GROUPS: COLUMN_GROUPS, needGroupById: needGroupById, columnGroupById: columnGroupById, cellOf: cellOf, cellsBenefit: cellsBenefit,BENEFIT_PILLARS: BENEFIT_PILLARS, LINE_TYPES: LINE_TYPES, lineTypesById: lineTypesById, STANDARDS: STANDARDS, PROPOSED_TYPES: PROPOSED_TYPES, CONTRIBUTIONS: CONTRIBUTIONS,
-    contributionLabel: contributionLabel, OTHER_KEYS: OTHER_KEYS, FIGURES: FIGURES, GROUP_KINDS: GROUP_KINDS, PAID_BY: PAID_BY, ST_LABEL: ST_LABEL, fileName: fileName, yearOf: yearOf, reviewYear: reviewYear, clientName: clientName,
+    contributionLabel: contributionLabel, OTHER_KEYS: OTHER_KEYS, FIGURES: FIGURES, GROUP_KINDS: GROUP_KINDS, PAID_BY: PAID_BY, ST_LABEL: ST_LABEL, fileName: fileName, sitamahName: sitamahName, yearOf: yearOf, reviewYear: reviewYear, clientName: clientName,
     clientFull: clientFull, parseDMY: parseDMY, todayDMY: todayDMY, safeName: safeName };
 });

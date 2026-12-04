@@ -58,8 +58,12 @@
   /* ---------- 1. which file belongs to an item ---------- */
   /* The thing to open for the item at `path` ("blocks.fna.quotes.0", "blocks.policies.items.1", "...quotes.0.cmp" for a pay-out guide): its role, the file name the overview holds, and what a search can use. null when the item has no such document. */
   function refFor(state, path) {
-    var m = /^blocks\.([A-Za-z]+)\.(items|quotes)\.(\d+)(\.cmp|\.letter)?$/.exec(String(path || '')); if (!m || !state || !state.blocks) return null;
+    var m = /^blocks\.([A-Za-z]+)\.(items|quotes)\.(\d+)(\.cmp|\.letter|\.statements\.(\d+))?$/.exec(String(path || '')); if (!m || !state || !state.blocks) return null;
     var block = m[1], list = state.blocks[block] && state.blocks[block][m[2]], o = list && list[+m[3]]; if (!o || o.removed || (m[4] === '.cmp' && !o.cmp && !o.cmpFile) || (m[4] === '.letter' && !(o.offer && o.offer.letter))) return null;
+    if (m[5] != null) {          /* Studio 3.7 (item 2): one of the statements attached to a group item */
+      var st = Array.isArray(o.statements) ? o.statements[+m[5]] : null; if (!st || !st.file || /\.json$/i.test(st.file)) return null;
+      return { path: String(path), block: block, role: 'statement', name: String(st.file), number: '', policyNo: String(o.policyNo || ''), insurer: String(o.provider || ''), product: '', kind: '', bright: false, required: false, label: String(st.file), show: true };
+    }
     var role = m[4] === '.cmp' ? 'guide' : m[4] === '.letter' ? 'letter' : BLOCK_ROLE[block]; if (!role) return null;
     var src = o.src || {}, ref = { path: String(path), block: block, role: role, name: '', number: '', policyNo: '', insurer: '', product: '', kind: '', bright: false, required: false, label: '' };
     if (role === 'schedule') {

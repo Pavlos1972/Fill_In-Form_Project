@@ -53,13 +53,14 @@ test('the schema: eleven blocks in the fixed order, four pillars, three decision
   assert.strictEqual(schema.version, '0.1');
 });
 
-test('the file name is "WR Overview - dd.mm.yy - (Surname, Name)" and the year folder is the year of the overview date', () => {
+test('the file name is "WR Overview - (Surname, Name) - updated dd.mm.yy" (Studio 3.7, item 6: never Sitamah\'s "WR Overview - dd.mm.yy - (...)") and the year folder is the year of the overview date', () => {
   const s = filled(); s.header.overviewDate = '15/12/2026';
-  assert.strictEqual(schema.fileName(s), 'WR Overview - 15.12.26 - (Client, Test)');
+  assert.strictEqual(schema.fileName(s), 'WR Overview - (Client, Test) - updated 15.12.26');
   assert.strictEqual(store.fileName(s), schema.fileName(s)); assert.strictEqual(schema.yearOf(s), '2026');
-  s.header.overviewDate = '03/01/2027'; assert.strictEqual(schema.fileName(s), 'WR Overview - 03.01.27 - (Client, Test)'); assert.strictEqual(schema.yearOf(s), '2027');
-  const b = store.blank(); b.header.overviewDate = '01/02/2027'; assert.strictEqual(schema.fileName(b), 'WR Overview - 01.02.27 - (New client)');
-  const odd = store.blank(); odd.header.fname = 'Test: A'; odd.header.sname = 'Cl/ient'; odd.header.overviewDate = '01/02/2027'; assert.strictEqual(schema.fileName(odd), 'WR Overview - 01.02.27 - (Client, Test A)'.replace('Client', 'Client'), 'characters a file name cannot hold are taken out');
+  s.header.overviewDate = '03/01/2027'; assert.strictEqual(schema.fileName(s), 'WR Overview - (Client, Test) - updated 03.01.27'); assert.strictEqual(schema.yearOf(s), '2027');
+  const b = store.blank(); b.header.overviewDate = '01/02/2027'; assert.strictEqual(schema.fileName(b), 'WR Overview - (New client) - updated 01.02.27');
+  const odd = store.blank(); odd.header.fname = 'Test: A'; odd.header.sname = 'Cl/ient'; odd.header.overviewDate = '01/02/2027'; assert.strictEqual(schema.fileName(odd), 'WR Overview - (Client, Test A) - updated 01.02.27', 'characters a file name cannot hold are taken out');
+  assert.ok(!schema.sitamahName(schema.fileName(s)) && schema.sitamahName('WR Overview - 04.12.26 - (Client, Test).pdf'), 'the Studio never makes Sitamah\'s name');
 });
 
 test('figures: rand is written R1,034,800 and R637.85, a difference +R1,000 or −R1,000', () => {
@@ -212,7 +213,7 @@ test('opening tidies a file a skill wrote: missing ids, statuses and pillar cell
 
 test('the checks: net income, children, debts, the shortfall quote, the standards, printed totals, the age, the budget, gaps', () => {
   const s = filled(), q = fnaFilled(s), ids = () => check.run(s).problems.map(p => p.id);
-  assert.deepStrictEqual(ids().filter(i => i !== 'gaps'), [], 'a right FNA: nothing to flag');
+  assert.deepStrictEqual(ids().filter(i => i !== 'gaps' && i !== 'notasked'), [], 'a right FNA: nothing to flag (Studio 3.7: this fixture\'s Fact Find asks for no FNA, so the FNA is also marked not asked for)');
   const kid = q.lines.filter(l => l.type === 'child')[0], debt = q.lines.filter(l => l.type === 'debt')[0];
   kid.life.monthly = 4000;
   const a = check.run(s).problems;

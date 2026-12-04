@@ -92,7 +92,7 @@ srv.listen(0, async () => {
   const t0 = await tree();
   await act('#btnSave'); await finish();
   const name = await base1(), YEAR = ['NB', 'Client, Test', '1. Overview', '2027'];
-  ok(name === 'WR Overview - 05.01.27 - (Client, Test)', '1. the file name: ' + name);
+  ok(name === 'WR Overview - (Client, Test) - updated 05.01.27', '1. the file name (Studio 3.7: never the office\'s "WR Overview - dd.mm.yy - (...)"): ' + name);
   const jn1 = await jname(), body = await peek(YEAR.concat([jn1 + '.json']), 'file');
   ok(body && JSON.parse(body).app === 'wr-overview' && JSON.parse(body).header.sname === 'Client', '1. the overview is in the client\'s 1. Overview\\2027 folder, which was made');
   ok(/^Saved to Client, Test \\ 1\. Overview \\ 2027 \(the folder was made\)\. Wrong folder\? Use Save as/.test(await toast()), '1. the message says where it went and that the folder was made: ' + (await toast()).slice(0, 130));
@@ -103,10 +103,10 @@ srv.listen(0, async () => {
   /* the PDF goes beside it, in the same year folder */
   const t1 = await tree();
   await act('#btnPdf'); await finish();
-  const pbody = await peek(YEAR.concat([name + '.pdf']), 'file');
+  const pbody = await peek(YEAR.concat([jn1 + '.pdf']), 'file');          // Studio 3.7 (item 6): the PDF has the saved overview's own name
   ok(pbody && pbody.startsWith('%PDF-'), '1. the PDF is beside the saved file, and is a PDF');
   ok(/PDF saved and checked/.test(await toast()) && /Saved in Client, Test \\ 1\. Overview \\ 2027/.test(await toast()) && (await calls()).length === 0, '1. the PDF message says checked and where; no window');
-  ok(diff(t1, await tree()).join('|') === 'NB/Client, Test/1. Overview/2027/' + name + '.pdf', '1. only the PDF was added');
+  ok(diff(t1, await tree()).join('|') === 'NB/Client, Test/1. Overview/2027/' + jn1 + '.pdf', '1. only the PDF was added');
 
   /* ---- 2. a client with no "1. Overview" at all: both folders are made, inside the client's folder ---- */
   await fresh(); await client('Frank', 'Fresh', '05/01/2027');

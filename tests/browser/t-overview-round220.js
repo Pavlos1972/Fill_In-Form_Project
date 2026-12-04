@@ -105,61 +105,29 @@ srv.listen(0, async () => {
   ok(M.reduced.cls === 'notasked' && M.reduced.dot === 'na', '1. a quote kind nobody asked for is known as not asked for and its block dot is dashed (it never turns its page red)');
   await p.screenshot({ path: out + '/r22-menu.png', clip: { x: 0, y: 0, width: 330, height: 1100 } });
 
-  /* ---- 2. Load: only the asked-for quotes are ticked, every other quote is listed once with an Add it button ---- */
+  /* ---- 2. Load (Studio 3.7, Paul 04/12/2026, item 4: replaces round 2.2 for these): EVERY quote of this review is ticked and loaded; the ones the Fact Find did not ask for are marked "not asked for in the Fact Find" ---- */
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist .pkh');
   const pick = () => p.evaluate(() => {
     const d = document.querySelector('dialog.fdlg[open]'), rows = [...d.querySelectorAll('.flist label')].map(e => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), on: e.querySelector('input').checked, inNot: !!e.closest('details.pknot'), btn: (b => b ? b.textContent : null)(e.querySelector('button.addit')) }));
-    const det = d.querySelector('details.pknot'); return { rows, summary: det ? det.querySelector('summary').textContent : '', open: det ? det.open : null };
+    return { rows, group: !!d.querySelector('details.pknot') };
   });
   let L1 = await pick(); const row = re => L1.rows.filter(r => re.test(r.t))[0] || null;
   const fna = row(/BR FNA - 100000401/), svsf = row(/BR Serv Shortfall - 100000404/), red = row(/BR Reduced - 100000402/), cmpo = row(/BR CMPO - 100000402/), cq = row(/BR Quote - 100000403/), inc = row(/BR Serv Increase - 100000405/), bare = row(/BR Serv Quote - 100000406/);
-  ok(fna && fna.on && !fna.inNot && !fna.btn && svsf && svsf.on && !svsf.inNot, '2. the two asked-for quotes are ticked, listed in the main list, with no Add it button: ' + JSON.stringify([fna && fna.on, svsf && svsf.on]));
-  ok([red, cmpo, cq, inc, bare].every(r => r && !r.on && r.inNot && r.btn === 'Add it'), '2. the five others (a bare Serv quote too) are unticked, sit in the group and each has an Add it button: ' + JSON.stringify([red, cmpo, cq, inc, bare].map(r => r && [r.on, r.inNot, r.btn])));
-  ok(L1.summary === 'Found, not asked for (5)' && L1.open === false, '2. the group is headed "Found, not asked for" and says how many: ' + L1.summary + ' / open ' + L1.open);
-  ok(red && /found, not asked for \(the Fact Find does not ask for reduced quotes\)/.test(red.t) && cmpo && /found, not asked for/.test(cmpo.t), '2. each says why, and the pay-out guide goes with its quote (Reduced quotes): ' + (cmpo && cmpo.t));
+  ok(fna && fna.on && svsf && svsf.on, '2. the two asked-for quotes are ticked');
+  ok([red, cmpo, cq, inc, bare].every(r => r && r.on && !r.inNot && !r.btn) && !L1.group, '2. the five others are ticked too, in the main list, with no Add it button and no "Found, not asked for" group: ' + JSON.stringify([red, cmpo, cq, inc, bare].map(r => r && [r.on, r.inNot, r.btn])));
+  ok(red && /not asked for in the Fact Find/.test(red.t) && !/not asked for in the Fact Find/.test(fna.t), '2. each says it was not asked for in the Fact Find: ' + (red && red.t));
   await p.screenshot({ path: out + '/r22-list.png' });
   await p.click('dialog.fdlg [data-yes]'); await waitDone(p); await p.waitForTimeout(900);
-  const S = await p.evaluate(() => { const s = OV.app.state, q = b => s.blocks[b].quotes.filter(x => !x.removed).map(x => x.number); return { fna: q('fna'), svsf: q('svShortfall'), red: q('reduced'), cq: q('comparative'), inc: q('svIncrease'), reads: window.__api.map(t => /READ:(\w+)/.exec(t)[1]).sort().join(',') }; });
-  ok(S.fna.join() === '100000401' && S.svsf.join() === '100000404' && !S.red.length && !S.cq.length && !S.inc.length, '2. Load filled the two asked-for blocks and nothing else: ' + JSON.stringify(S));
-  ok(!/red|cq|svinc|cmpo/.test(S.reads) && /fna/.test(S.reads) && /svsf/.test(S.reads), '2. the others were never sent to the reading: ' + S.reads);
+  const S = await p.evaluate(() => { const s = OV.app.state, q = b => s.blocks[b].quotes.filter(x => !x.removed).map(x => x.number); return { fna: q('fna'), svsf: q('svShortfall'), red: q('reduced'), cq: q('comparative'), inc: q('svIncrease'), dec: q('svReduction'), reads: window.__api.map(t => /READ:(\w+)/.exec(t)[1]).sort().join(','), notasked: OV.check.run(s, { ran: true }).problems.filter(x => x.id === 'notasked').map(x => x.block).sort() }; });
+  ok(S.fna.join() === '100000401' && S.svsf.join() === '100000404' && S.red.join() === '100000402' && S.cq.join() === '100000403' && S.inc.join() === '100000405' && S.dec.join() === '100000406', '2. Load filled every block: ' + JSON.stringify(S));
+  ok(JSON.stringify(S.notasked) === JSON.stringify(['comparative', 'reduced', 'svIncrease', 'svReduction']), '2. the four not asked for carry the amber check: ' + S.notasked.join(','));
   M = await menu();
-  ok(M.fna.state === 'Asked for · loaded (1)' && M.svShortfall.state === 'Asked for · loaded (1)' && M.reduced.state === 'Not asked for' && await sum() === 'Quotes: asked for 2 · loaded 2 · outstanding 0', '2. the checklist after the load: ' + JSON.stringify([M.fna.state, M.svShortfall.state, M.reduced.state]) + ' / ' + await sum());
+  ok(M.fna.state === 'Asked for · loaded (1)' && /^Not asked for in the Fact Find · loaded \(1\)$/.test(M.reduced.state), '2. the checklist after the load: ' + JSON.stringify([M.fna.state, M.reduced.state]));
   await p.screenshot({ path: out + '/r22-menu-loaded.png', clip: { x: 0, y: 0, width: 330, height: 1100 } });
-
-  /* ---- 3. a second Load: Add it on a quote that was found but not asked for; it is loaded, and its line reads Added ---- */
-  await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist .pkh');
-  L1 = await pick(); ok(L1.summary === 'Found, not asked for (5)' && L1.rows.filter(r => r.btn).length === 5, '3. the same five are found again and still not asked for: ' + L1.summary);
-  await p.evaluate(() => { document.querySelector('dialog.fdlg[open] details.pknot').open = true; });
-  const clickAdd = re => p.evaluate(re => { const l = [...document.querySelectorAll('dialog.fdlg[open] .flist label')].filter(x => new RegExp(re).test(x.textContent))[0]; l.querySelector('button.addit').click(); }, re);
-  await clickAdd('BR Reduced - 100000402'); await p.waitForTimeout(80);
-  L1 = await pick(); const red2 = row(/BR Reduced - 100000402/), cmpo2 = row(/BR CMPO - 100000402/);
-  ok(red2 && red2.on && red2.btn === 'Added', '3. Add it ticks the file and the button then says Added: ' + JSON.stringify(red2 && [red2.on, red2.btn]));
-  ok(cmpo2 && !cmpo2.on, '3. the pay-out guide has its own Add it (it is not added by the quote\'s button)');
-  await clickAdd('BR Reduced - 100000402'); L1 = await pick(); ok(!row(/BR Reduced - 100000402/).on && row(/BR Reduced - 100000402/).btn === 'Add it', '3. a second click takes it back: Add it again');
-  const clickName = re => p.evaluate(re => { const l = [...document.querySelectorAll('dialog.fdlg[open] .flist label')].filter(x => new RegExp(re).test(x.textContent))[0]; l.querySelector('span').click(); }, re);
-  await clickName('BR Quote - 100000403'); L1 = await pick(); ok(row(/BR Quote - 100000403/).on && row(/BR Quote - 100000403/).btn === 'Added', '3. a click on the file\'s NAME ticks it and the button says Added too: ' + JSON.stringify(row(/BR Quote - 100000403/)));
-  await clickName('BR Quote - 100000403'); L1 = await pick(); ok(!row(/BR Quote - 100000403/).on && row(/BR Quote - 100000403/).btn === 'Add it', '3. and a second click on the name takes it back: Add it');
-  await clickAdd('BR Reduced - 100000402'); await clickAdd('BR CMPO - 100000402'); await clickAdd('BR Serv Quote - 100000406');
-  await p.screenshot({ path: out + '/r22-list-added.png' });
-  await p.click('dialog.fdlg [data-yes]'); await waitDone(p); await p.waitForTimeout(900);
-  const T = await p.evaluate(() => { const s = OV.app.state, q = b => s.blocks[b].quotes.filter(x => !x.removed).map(x => x.number); return { fnaN: q('fna').length, dec: q('svReduction'), inc: q('svIncrease'), red: q('reduced'), cmp: s.blocks.reduced.quotes.filter(x => !x.removed && x.cmp).length }; });
-  ok(T.red.join() === '100000402' && T.cmp === 1, '3. the Reduced quote the adviser added was loaded with its pay-out guide: ' + JSON.stringify(T));
-  ok(T.dec.join() === '100000406' && !T.inc.length, '3. the bare quote (R900, below the policy\'s R1,000) landed in Straight REDUCTION, the block its premium chose: ' + JSON.stringify([T.dec, T.inc]));
-  ok(T.fnaN === 1, '3. the FNA that was already loaded was not loaded a second time: ' + T.fnaN);
-  M = await menu();
-  ok(M.reduced.state === 'Added · loaded (1)' && M.reduced.cls === 'added' && M.svReduction.state === 'Added · loaded (1)' && M.svIncrease.state === 'Not asked for' && M.comparative.state === 'Not asked for', '3. the lines read Added · loaded (1) for what was added, and Not asked for for the rest: ' + JSON.stringify([M.reduced.state, M.svReduction.state, M.svIncrease.state, M.comparative.state]));
-  ok(M.reduced.dot !== 'na' && M.svReduction.dot !== 'na', '3. an added block is no longer dashed');
-  ok(await sum() === 'Quotes: asked for 2 · loaded 2 · outstanding 0 · added 2', '3. the summary counts what was added: ' + await sum());
-  await p.screenshot({ path: out + '/r22-menu-added.png', clip: { x: 0, y: 0, width: 330, height: 1100 } });
-  /* the block that was added is needed from then on: a third Load lists the other quotes of that block in the main list, ticked */
-  await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist .pkh');
-  L1 = await pick(); const inc3 = row(/BR Serv Increase - 100000405/);
-  ok(inc3 && !inc3.on && inc3.inNot && L1.summary === 'Found, not asked for (2)', '3. a third Load: Straight increase is still not asked for (nothing was added to it): ' + JSON.stringify([inc3 && [inc3.on, inc3.inNot], L1.summary]));
-  await p.click('dialog.fdlg [data-no]'); await p.waitForTimeout(150);
 
   /* ---- 4. + Add quote on a block makes it needed ("Added"); an older file's needed key is ignored and not written again; nothing was written to the folders ---- */
   await p.evaluate(() => { const q = OV.store.addQuote(OV.app.state, 'svincrease'); q.number = '100000499'; OV.app.redraw(); }); await p.waitForTimeout(150);
-  M = await menu(); ok(M.svIncrease.state === 'Added · loaded (1)', '4. a quote added to Straight increase by hand (the + Add quote button does the same) makes it Added: ' + M.svIncrease.state);
+  M = await menu(); ok(/^Not asked for in the Fact Find · loaded \(\d\)$/.test(M.svIncrease.state), '4. a quote added to Straight increase by hand (the + Add quote button does the same) counts with the one loaded: ' + M.svIncrease.state);
   const back = await p.evaluate(() => { const j = JSON.parse(OV.store.toJSON(OV.app.state)); j.blocks.comparative.needed = true; j.blocks.fna.needed = false; const o = OV.store.fromJSON(JSON.stringify(j)); return { fna: o.blocks.fna.needed, cmp: o.blocks.comparative.needed, saved: /"needed"/.test(OV.store.toJSON(o)), asked: JSON.stringify(o.factFind.facts.asked.blocks) }; });
   ok(back.fna === undefined && back.cmp === undefined && !back.saved && back.asked === JSON.stringify({ fna: true, svShortfall: true }), '4. a file saved by 2.2 or 2.3 with the adviser\'s tick opens without it, and Save leaves it out; the Fact Find\'s answer is kept: ' + JSON.stringify(back));
   ok(await p.evaluate(() => window.__writes) === 0, '4. nothing was created, written or removed in any folder');
@@ -170,7 +138,7 @@ srv.listen(0, async () => {
   M = await menu(); ok(Object.values(M).every(x => x.state === '') && await sum() === '', '5. blank request boxes: no line says asked for or not asked for, and there is no summary: ' + await sum());
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist .pkh');
   L1 = await pick(); const quoteRows = L1.rows.filter(r => /BR (FNA|Serv|Reduced|Quote|CMPO)/.test(r.t));
-  ok(L1.summary === '' && quoteRows.length === 7 && quoteRows.every(r => !r.inNot && !r.btn), '5. there is no "Found, not asked for" group: all seven quotes are in the main list: ' + JSON.stringify([L1.summary, quoteRows.length]));
+  ok(!L1.group && quoteRows.length === 7 && quoteRows.every(r => !r.inNot && !r.btn), '5. there is no "Found, not asked for" group: all seven quotes are in the main list: ' + JSON.stringify([L1.group, quoteRows.length]));
   ok(quoteRows.filter(r => r.on).length >= 5, '5. and they are ticked, as before 2.2: ' + quoteRows.filter(r => r.on).length + ' of 7 (the older year or paperwork rules still hold some back)');
   await p.screenshot({ path: out + '/r22-list-none.png' });
   await p.click('dialog.fdlg [data-no]'); await p.waitForTimeout(200);
@@ -179,8 +147,7 @@ srv.listen(0, async () => {
   await p.evaluate(ff => { const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json'); OV.app.setState(s); window.__api = []; window.__tracking = false; }, FFJ);
   await p.evaluate(() => OV.app.checkPass()); await waitDone(p); await p.waitForTimeout(300);
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist .pkh');
-  await p.evaluate(() => { document.querySelector('dialog.fdlg[open] details.pknot').open = true; });
-  await clickAdd('BR Reduced - 100000402');
+  /* Studio 3.7: the quote not asked for is ticked by itself (no Add it any more) */
   await p.evaluate(async () => { const root = await navigator.storage.getDirectory(), nb = await root.getDirectoryHandle('NB'), cl = await nb.getDirectoryHandle('Test, Sia'), q = await cl.getDirectoryHandle('3. Quotes'); await q.removeEntry('BR Reduced - 100000402 - R1,400.00 - 05.01.27 - (S Test).pdf'); });
   await p.click('dialog.fdlg [data-yes]'); await waitDone(p); await p.waitForTimeout(900);
   await p.evaluate(() => OV.app.go('review:new')); await p.waitForTimeout(250);          // Studio 3.0: a block's note is drawn on its page (New policy quotes), not in the menu

@@ -69,7 +69,7 @@ test('Studio 3.0 (spec 2, 12): a cover and one page for each menu page that has 
   assert.strictEqual(pages.length, 9);
   assert.ok(sizes.slice(1).every(f => f[0] === 297 && f[1] >= 210), 'every page is 297 mm wide and at least 210 mm tall: ' + JSON.stringify(sizes));
   assert.deepStrictEqual(display, ['fullpage', 'single']);
-  assert.ok(/WR Overview - 05\.01\.27 - \(Client, Test\)/.test(props.title));
+  assert.ok(/WR Overview - \(Client, Test\) - updated 05\.01\.27/.test(props.title))          // Studio 3.7 (item 6);
 });
 
 test('every page has the row of tabs (Studio 3.0 spec 2: the menu\'s pages), and each tab is a link to its page', () => {
