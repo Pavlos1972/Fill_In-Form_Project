@@ -339,3 +339,50 @@
 .termsov .redno, .termsov .rednote { color: #b3261e; font-weight: 700; }
 /* Studio 3.9.1 (Paul 16:17): Standard rates, green, not a button */
 .pres .stdrates { display: inline-block; color: #2d6a3e; background: #e6f4ea; border: 1px solid #b7dcc2; border-radius: 999px; padding: 4px 14px; font-weight: 700; font-size: 14px; cursor: default; }
+
+/* Studio 3.9.2 (Paul's redesign): the front page bigger and centred; the Wealth Revolution logo on a white tile in the banner, left of the client's name */
+.pres .pmap .phero { justify-content: flex-start; padding: 34px 44px; border-radius: 24px; background: linear-gradient(120deg, #1d9bd7, #1a6f9e); }
+.pres .pmap .phero .hlogo { position: relative; z-index: 1; flex: none; width: 84px; height: 84px; border-radius: 20px; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .15); }
+.pres .pmap .phero .hlogo img { width: 64px; height: auto; display: block; }
+.pres .pmap .phero .hn { flex: 1 1 auto; }
+.pres .pmap .phero .ov { letter-spacing: .35em; font-size: 14px; }
+.pres .pmap .phero .nm { font-size: 52px; font-weight: 800; }
+.pres .pmap .phero .dt { font-size: 22px; padding: 10px 24px; }
+.pres .pmap h2.pwelcome { text-align: center; font-size: 34px; margin: 6px 6px 18px; }
+.pres .pmap h3.pst { text-align: center; font-size: 16px; letter-spacing: .12em; margin: 10px 8px 10px; }
+.pres .pmap .pcards { gap: 18px; }
+.pres .pmap .pcard { flex: 0 1 226px; width: auto; min-width: 214px; border-radius: 18px; padding: 16px 16px; align-content: start; grid-template-columns: 62px minmax(0, 1fr); column-gap: 16px; }
+.pres .pmap .pcard .pico { width: 62px; height: 62px; }
+.pres .pmap .pcard .pico svg { width: 32px; height: 32px; }
+.pres .pmap .pcard .ct { font-size: 20px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; }
+.pres .pmap .pcard .ct .cth { flex: none; }
+.pres .pmap .pcard .cs { font-size: 17px; line-height: 1.4; margin-top: 10px; }
+.pres .pmap .pleft { text-align: center; }
+/* Studio 3.9.2: tab names are never cut off: the row wraps instead */
+.pres .ptabs { flex-wrap: wrap; row-gap: 6px; }
+.pres .ptgt { flex-wrap: wrap; row-gap: 6px; }
+.pres .ptab, .pres .ptgh { overflow: visible; text-overflow: clip; }
+.pres .ptab { padding-left: 12px; padding-right: 12px; font-size: 13.5px; }
+.pres .ptabs, .pres .ptgt { gap: 6px; }
+/* Studio 3.9.2: each front-page card is a centred stack: icon circle, title, year chip, sentence */
+.pres .pmap .pcard { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 14px 13px; }
+.pres .pmap .pcard .pico { width: 50px; height: 50px; }
+.pres .pmap .pcard .pico svg { width: 26px; height: 26px; }
+.pres .pmap .pcard .ct { font-size: 19px; align-items: center; margin-top: 8px; gap: 4px; line-height: 1.15; }
+.pres .pmap .pcard .cs { font-size: 16px; line-height: 1.38; margin-top: 7px; }
+/* Studio 3.9.2: sized so that a full front page still fits a 1280x720 screen at 55% or more */
+.pres .pmap .phero { padding: 24px 40px; }
+.pres .pmap .phero .hlogo { width: 74px; height: 74px; border-radius: 18px; }
+.pres .pmap .phero .hlogo img { width: 58px; }
+.pres .pmap .phero .nm { font-size: 48px; margin-top: 4px; }
+.pres .pmap h2.pwelcome { font-size: 30px; margin: 2px 6px 10px; }
+.pres .pmap h3.pst { font-size: 15px; margin: 6px 8px 8px; }
+.pres .pmap .pcards { gap: 12px; }
+.pres .pmap .pcard { padding: 12px 12px 11px; }
+.pres .pmap .pcard .pico { width: 44px; height: 44px; }
+.pres .pmap .pcard .ct { font-size: 18px; margin-top: 6px; }
+.pres .pmap .pcard .cs { font-size: 15px; line-height: 1.35; margin-top: 6px; }
+.pres .ptab { padding-left: 11px; padding-right: 11px; font-size: 12.5px; white-space: normal; max-width: 158px; line-height: 1.15; border-radius: 16px; text-align: center; }
+.pres .ptabs, .pres .ptgt { gap: 4px; }
+.pres .ptg { padding-left: 6px; }
+.pres .ptabs { margin-left: 12px; margin-right: 12px; }
