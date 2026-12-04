@@ -123,7 +123,7 @@ test('item 9: an FNA (servicing or new business) is shown ONLY under Needs & sho
   assert.strictEqual(calc.fnaShown(s).quote, f, 'on Needs & shortfall');
   assert.strictEqual(calc.reviewQuotes(s, 'svShortfall').length, 1, 'the servicing shortfall, reduced and increase quotes stay on Servicing quotes');
   assert.ok(/if \(id === 'fna' \|\| id === 'svFna'\) return NEEDS;/.test(app('js/ov-ui.js')), 'the screen');
-  assert.ok(/if \(!fs\.last\) y = quoteBlock\(doc, y, state, q\)/.test(app('js/ov-pdf.js')), 'the PDF draws the whole FNA quote block on Needs & shortfall');
+  assert.ok(/if \(!fs\.last\) \{ chainOf\(state, q, schema\.blockOfQuote\[q\.kind\]\)\.forEach/.test(app('js/ov-pdf.js')), 'the PDF draws the whole FNA quote block, with its counter offers, on Needs & shortfall');
 });
 
 test('item 10 and 3.7.1: the PDF and the Presentation show only the Value of your change moment pay-out table; a single Fact Find contribution shows on the pension row (POI needed only for the employer)', () => {
