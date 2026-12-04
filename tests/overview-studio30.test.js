@@ -198,7 +198,7 @@ test('spec 8: every quote is one block with the nine parts in order; the heading
   assert.deepStrictEqual(['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction', 'svchange', 'fna', 'shortfall', 'reduced', 'comparative'].map(k => calc.KIND_LABEL[k]), ['Servicing FNA', 'Servicing shortfall', 'Servicing reduced', 'Straight increase', 'Straight reduction', 'Servicing change', 'FNA', 'Shortfall', 'Reduced', 'Comparative']);
   const ui = app('js/ov-ui.js'), card = ui.slice(ui.indexOf('function quoteCard('), ui.indexOf('\n  }\n', ui.indexOf('function quoteCard(')));
   const order = ['class="kchip"', 'calc.quoteHeading(q', 'class="onpol"', 'class="qdet"', 'linesTable(p, q, false)', 'payout', 'Compared with what you have now', 'svChangesHTML(q)', '<h4>Decision</h4>'].map(x => card.lastIndexOf(x));
-  assert.ok(order.every(i => i > 0), 'all nine parts are there'); assert.ok(card.indexOf("'<p class=\"qdet\">'") < card.indexOf("linesTable(p, q, false) + payout") && card.indexOf('<h4>Decision</h4>') > card.indexOf('svChangesHTML(q)'), 'in the order of spec 8');
+  assert.ok(order.every(i => i > 0), 'all nine parts are there'); assert.ok(card.indexOf("'<p class=\"qdet\">'") < card.indexOf("linesTable(p, q, false)") && card.indexOf("linesTable(p, q, false)") < card.indexOf(") + payout +") /* Studio 3.9.1: a servicing quote's own Loadings and exclusions between its lines and its pay-out */ && card.indexOf('<h4>Decision</h4>') > card.indexOf('svChangesHTML(q)'), 'in the order of spec 8');
   assert.ok(/payoutBlock\(q, p\)/.test(card) && /calc\.cmpMissing\(o\)/.test(ui), 'a BrightRock quote with no CMPO guide says so (Studio 3.5: "Change moment pay-out guide not on file (CP ...)")');
 });
 

@@ -85,7 +85,7 @@ function xlsx() {
   const gtxt = cp.execFileSync('pdftotext', ['-f', String(gp), '-l', String(gp), file, '-']).toString().replace(/\s+/g, ' ');
   ok(/These are 2025 benefits/.test(gtxt), '4. the PDF\'s group page says which year the benefits are');
   const ptxt = cp.execFileSync('pdftotext', ['-f', String(pp), '-l', String(pp), '-layout', file, '-']).toString(), prem = ptxt.split('\n').filter(l => /Monthly premium/.test(l)).pop() || '';
-  ok(/Monthly premium\s{20,}R4,850\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
+  ok(/Monthly premium(?:\s+(?:Non-)?[Ss]moker rates)?\s{20,}R4,850\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
 
   /* item 10 (Paul, 09:42): the BrightRock income balance rule. A fresh Daniel Marsh: balanced first; then the FNA loses its debt instalment and the policy its death-related income portion; the servicing change keeps its own totals */
   const fresh = async (mod) => p.evaluate(([src, ff, mod]) => {

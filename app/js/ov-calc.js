@@ -619,7 +619,7 @@
   function policyTerms(it) {
     var t = it && it.terms, has = termsCount(t) > 0, nm = { life: 'Life cover', sev: 'Severe illness', lsd: 'Lump sum disability', ip: 'Income protector' };
     var tc = it && it.termsCheck && typeof it.termsCheck === 'object' ? it.termsCheck : null, warn = termsUnchecked(it);
-    if (!has) return { has: false, none: tc && (tc.status === 'none' || tc.status === 'absent') ? NO_TERMS : '', warn: warn, notYet: !tc ? NOT_YET : '', loadings: [], exclusions: [], src: null };          // the "no terms" line ONLY when a schedule was actually read and shows none
+    if (!has) return { has: false, none: tc && (tc.status === 'none' || tc.status === 'absent') ? NO_TERMS : '', standard: !!(tc && (tc.status === 'none' || tc.status === 'absent')), warn: warn, notYet: !tc ? NOT_YET : '', loadings: [], exclusions: [], src: null };          // the "no terms" line ONLY when a schedule was actually read and shows none
     var loadings = [];
     PILLAR_IDS.forEach(function (pid) { policyTermLabels({ terms: { loadings: t.loadings || [] } }, pid).forEach(function (x) { loadings.push({ pillar: pid, label: nm[pid], text: x }); }); });
     var exclusions = (t.exclusions || []).filter(function (e) { return e && (exNo(e) || String(e.what || e.words || '').trim()); }).map(function (e, i) {
@@ -637,27 +637,56 @@
   /* where the terms of a policy were read from (Studio only): "BrightRock servicing quote CP 127000000 (05/11/2026)" */
   function termsSource(it) {
     var s = it && it.terms && it.terms.src; if (!s) return '';
-    var what = s.kind === 'schedule' ? 'the policy schedule' : s.kind === 'servicing' ? 'the servicing quote' : s.kind === 'counteroffer' ? 'the counter offer letter' : s.kind === 'quote' ? 'the quote the policy was issued from' : s.kind === 'acceptance' ? 'the acceptance documents' : 'a document';
+    var what = s.kind === 'own' ? 'this quote\'s Underwriting terms' : s.kind === 'schedule' ? 'the policy schedule' : s.kind === 'servicing' ? 'the servicing quote' : s.kind === 'counteroffer' ? 'the counter offer letter' : s.kind === 'quote' ? 'the quote the policy was issued from' : s.kind === 'acceptance' ? 'the acceptance documents' : 'a document';
     return 'Read from ' + what + (s.number ? ' CP ' + s.number : '') + (s.file ? ': ' + s.file : '') + (isNum(s.page) ? ', page ' + s.page : '') + (s.date ? ' (' + s.date + ')' : '');
   }
   /* Paul's rule 5: a servicing quote on a policy that has terms carries a red note; when the quote prints its own terms, the policy's terms it leaves out are named (an amber check) */
-  function servicingTermsNote(state, q) {
-    if (!isServicing(q)) return '';
-    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return '';
-    return 'This policy has loadings / exclusions (' + termsPhrase(it.terms) + '): make sure they are included in this quote before it is loaded into the overview';
-  }
-  function missingTerms(state, q) {
-    if (!isServicing(q) || !q.printedTerms) return [];
-    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return [];
-    var pt = q.printedTerms, out = [];
+  /* Studio 3.9.1 (Paul 15:11): a servicing quote on a policy with terms is compared with the policy item by item (an exclusion by its number AND its pillars, a loading by its % AND its pillar). BrightRock carries the policy's terms into a
+     servicing quote by itself, so all present is the usual case. Returns null (not a servicing quote on a policy with terms) or { checked: the quote's terms page was read, missing: ['Exclusion 4 (severe illness)' ...], all: checked and nothing missing }. */
+  var PIL_WORD = { life: 'life cover', sev: 'severe illness', lsd: 'lump sum disability', ip: 'income protector' };
+  function exPillars(e) { return termRefs({ terms: { exclusions: [e] } }).reduce(function (a, r) { r.pillars.forEach(function (p) { if (a.indexOf(p) < 0) a.push(p); }); return a; }, []).sort(); }
+  function ldPillars(l) { return PILLAR_IDS.filter(function (pid) { return policyTermLabels({ terms: { loadings: [l] } }, pid).length; }); }
+  function termsMatch(state, q) {
+    if (!isServicing(q)) return null;
+    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return null;
+    var pt = q.printedTerms, checked = !!pt && pt.status !== 'unreadable', out = [];
     (it.terms.loadings || []).forEach(function (l) {
       if (!l || !isNum(l.pct) || !(l.pct > 0)) return;
-      var pid = policyTermLabels({ terms: { loadings: [l] } }, 'life').length ? 'life' : PILLAR_IDS.filter(function (x) { return policyTermLabels({ terms: { loadings: [l] } }, x).length; })[0];
-      if (!policyTermLabels({ terms: { loadings: pt.loadings || [] } }, pid).some(function (x) { return x === pctText(l.pct) + ' loading'; })) out.push(pctText(l.pct) + ' loading on ' + termBenefit(l).toLowerCase());
+      var want = ldPillars(l).join(','), has = checked && (pt.loadings || []).some(function (x) { return x && isNum(x.pct) && Math.abs(x.pct - l.pct) < 0.005 && ldPillars(x).join(',') === want; });
+      if (!has) out.push(pctText(l.pct) + ' loading on ' + ldPillars(l).map(function (p) { return PIL_WORD[p]; }).join(', '));
     });
-    var have = (pt.exclusions || []).map(exNo);
-    (it.terms.exclusions || []).forEach(function (e) { var no = exNo(e); if (no && have.indexOf(no) < 0) out.push('Exclusion ' + no); });
-    return out;
+    (it.terms.exclusions || []).forEach(function (e) {
+      var no = exNo(e); if (!no) return;
+      var want = exPillars(e).join(','), hit = checked ? (pt.exclusions || []).filter(function (x) { return exNo(x) === no; })[0] : null;
+      if (!hit || exPillars(hit).join(',') !== want) out.push('Exclusion ' + no + ' (' + exPillars(e).map(function (p) { return PIL_WORD[p]; }).join(', ') + ')');
+    });
+    return { checked: checked, missing: out, all: checked && !out.length };
+  }
+  /* Paul's rule 5 (3.9) and 3.9.1: the red note on a servicing quote whose policy has terms: "...: included in this quote" when the quote prints them all, else the full warning */
+  function servicingTermsNote(state, q) {
+    var m = termsMatch(state, q); if (!m) return '';
+    var it = servicingPolicy(state, q);
+    return 'This policy has loadings / exclusions (' + termsPhrase(it.terms) + '): ' + (m.all ? 'included in this quote' : 'make sure they are included in this quote before it is loaded into the overview');
+  }
+  function missingTerms(state, q) { var m = termsMatch(state, q); return m && m.checked ? m.missing : []; }
+  /* the quote's OWN terms as a policy-like item for the red marks and the block (only what the quote prints) */
+  function quoteTermsItem(q) {
+    var pt = q && q.printedTerms; if (!pt) return null;
+    return { id: 'q-' + q.id, terms: termsCount(pt) ? { loadings: pt.loadings || [], exclusions: pt.exclusions || [], src: { kind: 'own', file: pt.file || (q.src && q.src.file) || '', page: isNum(pt.page) ? pt.page : null, number: q.number || '', date: q.date || '' } } : null, termsCheck: { status: pt.status || 'printed', file: pt.file || '', pages: pt.pages || [] } };
+  }
+  /* the block of a servicing quote: shown when the quote prints terms or its policy has them; in the quote's words */
+  var STANDARD = 'Standard rates';          /* Studio 3.9.1 (Paul 16:17): a document read with no loadings and no exclusions: a green label, never a button */
+  function quoteTerms(state, q) {
+    var pt = q && q.printedTerms, std = !!(q && !q.counterOf && pt && (pt.status === 'none' || (pt.status === 'printed' && !termsCount({ loadings: pt.loadings, exclusions: pt.exclusions }))));
+    var STD = { has: false, none: 'This quote prints no loadings or exclusions.', standard: true, warn: '', notYet: '', loadings: [], exclusions: [], src: null, item: { id: 'q-' + (q && q.id) } };
+    if (!isServicing(q)) return std ? STD : null;          // a new quote: the green label when its own terms page was read and prints none (a counter offer's terms come from its letter)
+    var m = termsMatch(state, q), qi = quoteTermsItem(q), printed = qi && termsCount(qi.terms);
+    if (!printed && !m) return std ? STD : null;          // a servicing quote on a policy with no terms
+    var T = printed ? policyTerms(qi) : { has: false, loadings: [], exclusions: [], src: null };
+    T.warn = m && !m.checked ? 'Terms not checked in this quote' : '';
+    T.none = !printed && m && m.checked ? 'This quote prints no loadings or exclusions.' : ''; T.standard = !!T.none && !T.warn;
+    T.notYet = ''; T.item = qi;
+    return T;
   }
 
   /* Block 1: the policies that are not removed, and every accepted quote that has been issued (policy number and start date): it is shown here as a WR policy and no longer as a quote.
@@ -669,7 +698,7 @@
       if (isServicing(root)) return;                                                                          // round 2.0: an accepted servicing quote changes the policy it is about: it never becomes a second policy
       var q = chainIssued(state, root);                                                                       // round 1.2: when the insurer sent a counter offer, the policy that issues is the counter offer the client accepted
       if (!q || have[norm(q.policyNo)]) return;
-      out.push({ derived: true, item: { id: q.id, wr: true, insurer: q.insurer, product: q.productName || (q.kind === 'fna' ? 'FNA' : q.kind), policyNo: q.policyNo, doc: q.startDate, premium: q.premium, aci: q.aci, aciText: q.aciText || null, abi: null,
+      out.push({ derived: true, item: { id: q.id, wr: true, insurer: q.insurer, product: q.productName || (q.kind === 'fna' ? 'FNA' : q.kind), policyNo: q.policyNo, doc: q.startDate, premium: q.premium, aci: q.aci, aciText: q.aciText || null, rates: q.rates || null, abi: null,
         ipAge: q.disabilityAge, benefits: q.benefits || {}, lines: q.lines || [], cmp: q.cmp || null, st: q.st, src: q.src, by: q.by, fromQuote: q.id } });
     });
     return out;
@@ -829,6 +858,17 @@
   /* The FNA the shortfall is worked from (spec 7.6): this review's FNA when there is one (a servicing FNA counts as this year's FNA), the newest of them; otherwise the LAST FNA (Background, from an earlier year). Never a counter offer. */
   /* The quotes of THIS review in a block (spec 6 and 9): the last FNA of an earlier year (Background) is shown only on Needs & shortfall, never as a change or a quote of this review. */
   function reviewQuotes(state, blockId) { if (blockId === 'fna' || blockId === 'svFna') return [];          /* Studio 3.8 (Paul, item 9): an FNA, servicing or new business, is shown ONLY under Needs & shortfall */ var fs = fnaShown(state); return mainQuotes(state, blockId).filter(function (q) { return !(fs && fs.last && fs.quote === q); }); }
+  /* Studio 3.9.1 (Paul 15:16: "a very important point"): every policy and every quote shows its rates in RED beside its number: as the document prints them, else the Fact Find's smoker answer (marked as from the Fact Find), else nothing
+     (an amber check). Returns { text: 'Non-smoker rates' | 'Smoker rates', from: 'doc' | 'ff', label } or null. The Presentation lost the rates from its quote heading in Studio 3.0 (they went to a grey detail line); policies never had them. */
+  function normRates(v) { var t = String(v == null ? '' : v).trim(); if (!t) return ''; return /non[\s-]*smok/i.test(t) ? 'Non-smoker rates' : /smok/i.test(t) ? 'Smoker rates' : t; }
+  /* a policy or quote a document filled (a schedule, a quote, Astute): only then can its smoker status be "not on the document" */
+  function readFromDoc(x) { return !!x && (x.by === 'page' || x.by === 'skill' || !!(x.src && x.src.file)) && x.st !== 'ff' && x.st !== 'empty'; }
+  function ratesOf(state, x) {
+    if (!x) return null;
+    var d = normRates(x.rates); if (d) return { text: d, from: 'doc', label: d };
+    var ff = state && state.factFind && state.factFind.facts && state.factFind.facts.header && state.factFind.facts.header.smoker, t = normRates(ff);
+    return t ? { text: t, from: 'ff', label: t + ' (from the Fact Find)' } : null;
+  }
   /* Studio 3.9 (Paul's choice A, 04/12 14:25): the menu line of Needs & shortfall (now at the top of This review) says which FNA is used: "2026 FNA", "No 2026 FNA - using the 2025 FNA (dd/mm/yyyy)" (the FNA's own date), or "No FNA on file" */
   function needsLabel(state) {
     var fs = fnaShown(state), y = schema.reviewYear(state); if (!fs) return 'No FNA on file';
@@ -1330,7 +1370,7 @@
     String(note == null ? '' : note).split(/;\s*/).forEach(function (x) { var m = /^broker\s.*?(\s*\((?:Fact Find|Summary Notes)[^)]*\).*)?$/i.exec(x.trim()); if (m) { if (m[1]) tag = m[1]; } else out.push(x); });
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
-  return { payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { STANDARD: STANDARD, readFromDoc: readFromDoc, normRates: normRates, ratesOf: ratesOf, payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, termsMatch: termsMatch, quoteTermsItem: quoteTermsItem, quoteTerms: quoteTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     policySummary: policySummary, policySummaryTotals: policySummaryTotals, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

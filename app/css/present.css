@@ -327,3 +327,15 @@
 /* Studio 3.9 (Paul): a current policy's loadings and exclusions */
 .pres th small.polref { display: block; color: #b3261e; font-weight: 700; font-size: 11px; line-height: 1.2; margin-top: 2px; }
 .pres .polterms .tsee { margin-left: 8px; font-size: 12px; vertical-align: middle; }
+/* Studio 3.9.1 (Paul 15:13, 15:16): the rates in red beside the number; the Loadings and exclusions button and its full-size view in large readable text */
+.pres .qhead .rates.red, .pres small.rates.red { color: #b3261e; font-weight: 700; }
+.pres .qhead .rates.red { margin-left: 8px; font-size: 14px; white-space: nowrap; }
+.pres .pchip.termsbtn { background: #b3261e; border-color: #b3261e; color: #fff; font-weight: 700; margin-right: 10px; }
+.termsov { position: fixed; inset: 0; z-index: 2147482000; background: rgba(12, 24, 36, .6); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.termsov .tvbox { background: #fff; border-radius: 16px; width: min(1100px, 100%); max-height: 100%; overflow: auto; padding: 28px 36px; color: #1c2b36; font-family: inherit; }
+.termsov .tvbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.termsov h2 { font-size: 30px; margin: 0; } .termsov h3 { font-size: 24px; margin: 18px 0 8px; color: #0b6aa2; }
+.termsov .tvld li, .termsov .tvh { font-size: 22px; margin: 6px 0; } .termsov .tvw { font-size: 21px; line-height: 1.45; margin: 4px 0 16px; }
+.termsov .redno, .termsov .rednote { color: #b3261e; font-weight: 700; }
+/* Studio 3.9.1 (Paul 16:17): Standard rates, green, not a button */
+.pres .stdrates { display: inline-block; color: #2d6a3e; background: #e6f4ea; border: 1px solid #b7dcc2; border-radius: 999px; padding: 4px 14px; font-weight: 700; font-size: 14px; cursor: default; }

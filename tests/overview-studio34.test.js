@@ -71,7 +71,7 @@ test('fault 9: a current BrightRock policy\'s own pay-out guide is matched by it
   const got = docs.applyCmp(s, { number: '999999999', policyNo: '700000001', activationDate: '01/05/2033', rows: [{ key: 'total', today: 100000, projected: 250000, payoutDate: '01/05/2033' }] }, 'BR CMPO - 700000001.pdf');
   assert.strictEqual(got, p); assert.ok(p.cmp && p.cmp.rows.length === 1);
   assert.ok(/"policyNo": "the policy number when the guide prints one/.test(app('js/ov-docs.js')));
-  assert.ok(/gridLinesTable\(it, it\.ipAge \|\| age\) \+ (?:termsView\(it\) \+ )?cmpView\(it\)/.test(app('js/ov-present.js')), 'the Presentation shows it under the policy (Studio 3.5: or says it is not on file)');
+  assert.ok(/gridLinesTable\(it, it\.ipAge \|\| age\) \+ (?:termsView\(it\) \+ )?(?:\(cmpView\(it\) \? '<p class="pnote"><button type="button" class="psub" data-act="pcmp"|cmpView\(it\))/.test(app('js/ov-present.js')), 'the Presentation shows it with the policy (Studio 3.5: or says it is not on file; 3.9.1, Paul\'s ruling 15:48: behind its sub-tab)');
 });
 
 test('item 10: when one front-page card shows its year, every card does', () => {

@@ -32,7 +32,7 @@ const filled = () => { const s = store.blank(); store.fillFromFactFind(s, JSON.s
 const set = (s, p, v, k) => store.setPath(s, p, v, k || 'money');
 /* A BrightRock FNA for the invented client whose three income-linked pillars each add up to R40,000 a month. */
 function fnaFilled(s) {
-  const q = store.addQuote(s, 'fna'); q.number = '100000001'; q.aci = 10; q.premium = 2900; q.date = '19/11/2026';
+  const q = store.addQuote(s, 'fna'); q.number = '100000001'; q.aci = 10; q.premium = 2900; q.date = '19/11/2026'; q.rates = 'Non-smoker rates';          // Studio 3.9.1: a BrightRock quote prints its rates
   const L = q.lines, get = t => L.filter(l => l.type === t);
   const put = (l, life, lsd, ip, abi) => { l.life.lump = life[0]; l.life.monthly = life[1]; l.lsd.lump = lsd[0]; l.lsd.monthly = lsd[1]; if (ip != null && l.ip !== 'N/A') l.ip.monthly = ip; l.abi = abi; l.st = 'verify'; l.by = 'skill'; };
   put(get('household')[0], [800000, 5000], [900000, 12500], 22500, 5);
@@ -260,7 +260,8 @@ test('the dot of every block: grey when waiting, amber when it needs a look, gre
   fnaFilled(s); assert.strictEqual(d().fna, 'amber'); assert.strictEqual(d().shortfall, 'green');
   calc.activeLines(s.blocks.fna.quotes[0]).forEach(l => { l.st = 'confirmed'; }); s.blocks.fna.quotes[0].st = 'confirmed'; assert.strictEqual(d().fna, 'amber', 'still the missing change moment pay-out guide');
   s.blocks.fna.quotes[0].cmp = { rows: [] }; assert.strictEqual(d().fna, 'green');
-  s.blocks.policies.items[0].st = 'confirmed'; assert.strictEqual(d().policies, 'green');
+  s.blocks.policies.items[0].st = 'confirmed'; s.blocks.policies.items[0].rates = 'Non-smoker rates';          // Studio 3.9.1: a schedule prints its rates
+  assert.strictEqual(d().policies, 'green');
 });
 
 test('the page: every script is loaded in order from its own folder, the build matches, and every page\'s Other forms menu lists the Client Overview', () => {

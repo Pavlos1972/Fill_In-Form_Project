@@ -32,7 +32,7 @@ const PDF = global.window.OV.pdf;
 
 /* The standard: every row of the table as { section, item, screen, pdf, pres }. */
 function standard() {
-  const md = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8');
+  const md = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8').split('## Uniformity')[0];          // Studio 3.9.1: the uniformity section has its own table (tests/browser/t-overview-uniform.js)
   return md.split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Section\s*\|/.test(l)).map(l => { const c = l.split('|').slice(1, -1).map(x => x.trim()); return { section: c[0], item: c[1], screen: c[2], pdf: c[3], pres: c[4] }; });
 }
 const has = (text, item) => new RegExp('(^|[^A-Za-z])' + item.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(text);
