@@ -126,6 +126,7 @@
 
     /* Fact Find 6.2 / Studio 3.6: a figure the documents prove that differs from one Paul typed or ticked in the Fact Find is never written over it: an amber check with both values (from the last Save) */
     ROW = null; (Array.isArray(state.ffClashes) ? state.ffClashes : []).forEach(function (c) { if (c && c.label) add('ffclash', 'policies', c.label, c.what + ': the Fact Find says ' + fmtR(c.ff) + ' (typed or ticked there), the ' + (c.src || 'document') + ' says ' + fmtR(c.ov) + '. The Fact Find was not changed: correct it there, or the document.'); });
+    if (facts) (facts.debts || []).forEach(function (d) { var po = calc.payerOf(d); if (po.clash) add('debt.payer', 'policies', 'Debt ' + (d.desc || d.type || '') + (d.prov ? ', ' + d.prov : ''), po.clash + '.'); });          // Studio 3.9 (Paul 14:29): the amounts decide who pays; the Payer box that disagrees is named
     if (facts) {
       calc.active(B.policies.items).forEach(function (it) {
         ROW = it.id;
@@ -376,8 +377,9 @@
   /* Studio 3.7 (Paul, 04/12/2026, item 5): who pays a debt, from the Fact Find's Payer. Spouse: the client pays nothing, so the monthly instalment of life cover and lump sum disability is N/A (with the red note "Monthly instalment paid
      by spouse"), never counted, never missing. Joint (50/50): the client's half shows (the Fact Find's own instalment is already the client's half) with the red note "50% of instalment paid by spouse". Returns 1 when the line changed. */
   function payerSettle(l, d) {
-    var who = d ? String(d.payer || '').toLowerCase() : '', want = who === 'spouse' ? 'spouse' : who === 'joint' ? 'joint' : '', was = l.paidBy || '', ch = 0;
+    var po = d ? calc.payerOf(d) : { who: '' }, want = po.who, was = l.paidBy || '', ch = 0;          // Studio 3.9 (Paul 14:29): who pays is read from ALL the debt's boxes, not the Payer box alone
     if (want) { if (was !== want) { l.paidBy = want; ch = 1; } } else if (was) { delete l.paidBy; ch = 1; }
+    if (want === 'joint' && isNum(po.spouse)) { if (l.spouseInst !== po.spouse) { l.spouseInst = po.spouse; ch = 1; } } else if (l.spouseInst !== undefined) { delete l.spouseInst; ch = 1; }
     ['life', 'lsd'].forEach(function (pid) {
       var c = l[pid]; if (!c || typeof c !== 'object') return;
       if (want === 'spouse' && c.monthly !== 'N/A') { c.monthly = 'N/A'; if (l.oldsrc) delete l.oldsrc[pid + '.monthly']; if (l.via) delete l.via[pid + '.monthly']; ch = 1; }

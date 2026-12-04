@@ -12,9 +12,9 @@ const schema = require('../app/js/schema.js');
 const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
 
 test('the version is 5.6 or later and the build matches in all four pages', () => {
-  assert.match(schema.version, /^(?:5\.[6789]|6\.[012](?:\.1)?)$/);
-  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[6789]|6\.[012](?:\.1)?)'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="(?:5\.[6789]|6\.[012](?:\.1)?)">/, f));
+  assert.match(schema.version, /^(?:5\.[6789]|6\.[0123](?:\.1)?)$/);
+  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[6789]|6\.[0123](?:\.1)?)'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="(?:5\.[6789]|6\.[0123](?:\.1)?)">/, f));
 });
 
 test('the changed scripts have a new ?v= tag in the Fact Find page', () => {

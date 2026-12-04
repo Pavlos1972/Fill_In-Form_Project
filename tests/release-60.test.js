@@ -59,8 +59,8 @@ test('a Paul K business assurance policy is not asked for either; the old "how .
 });
 
 test('the version is 6.0 (the decimal after 5.9) and the build matches in all four pages', () => {
-  assert.match(schema.version, /^6\.[012](?:\.1)?$/); assert.ok(parseFloat('6.0') > parseFloat('5.9'));          // 6.0, or 6.1 which followed it
+  assert.match(schema.version, /^6\.[0123](?:\.1)?$/); assert.ok(parseFloat('6.0') > parseFloat('5.9'));          // 6.0, or 6.1 which followed it
   const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
-  assert.match(app('js/build.js'), /var BUILD = '6\.[012](?:\.1)?'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="6\.[012](?:\.1)?"/, f));
+  assert.match(app('js/build.js'), /var BUILD = '6\.[0123](?:\.1)?'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="6\.[0123](?:\.1)?"/, f));
 });

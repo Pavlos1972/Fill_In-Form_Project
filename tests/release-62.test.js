@@ -103,7 +103,7 @@ test('the Fact Find saves its history and review; Retirement annuities, Pension 
   const s = fstore.blank(), j = JSON.parse(fstore.toJSON(s)); j.history = [{ when: 'w', what: 'x', old: '', new: 'y', from: 'Overview' }]; j.review = { year: 2027, from: 'f', started: '01/11/2027', note: 'n' };
   const o = fstore.fromJSON(JSON.stringify(j));
   assert.strictEqual(o.history.length, 1); assert.strictEqual(o.review.year, 2027);
-  assert.match(schema.version, /^6\.2(?:\.1)?$/);
+  assert.match(schema.version, /^6\.(2(?:\.1)?|3)$/);
 });
 test('the pages: no Update Fact Find button; Save writes the Fact Find; Start next review on both pages; review.js loaded; Studio 3.6', () => {
   const ov = app('overview.html'), ix = app('index.html'), ui = app('js/ov-ui.js');

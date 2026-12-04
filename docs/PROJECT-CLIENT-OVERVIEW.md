@@ -847,6 +847,8 @@ Paul's requirements of 13:04 to 13:22, relayed by the Fix Skills chat (the full 
 
 **Needs & shortfall at the top of This review (Paul's choice A, 14:25):** `schema.PAGES` gives `now:needs` the group `review` (the id stays: it is used across the code), the PDF still always prints it (`seqOf`), the Presentation's tab sits under This review; `calc.needsLabel` gives the menu line. Paul's 14:25 rule that every output follows both changes: the servicing note is in the PDF (`quoteBlock`) and the Presentation (`svIntro`) as well as the Studio.
 
+**Who pays a debt (Paul 14:29, a real client: Payer Spouse with both instalments filled, shown as paid by spouse):** one reading in both pages, the Fact Find's `calc.debtPayer` and the Overview's `calc.payerOf`, from the two instalments (the Payer box only when neither is filled, or for a business or ex-spouse debt); `check.payerSettle` sets `paidBy` and `spouseInst`; `calc.payNoteOf` gives the red note; check `debt.payer` names a Payer box that disagrees. **My decisions:** a Payer box of Joint with only the client's instalment (an older file) is read as the client's and checked; the check sits on Personal risk policies.
+
 **Not certain:** never on Paul's OneDrive and never on a real scanned schedule (the Fix Skills chat tests two real folders before the merge); a schedule read before 3.9 has no `termsCheck` until it is read again by Load.
 
 ## 63b. Client Overview Studio 3.8.2: the Overview always updates the Fact Find (4 December)

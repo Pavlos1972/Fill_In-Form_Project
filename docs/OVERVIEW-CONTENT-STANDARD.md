@@ -42,6 +42,8 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Monthly instalment | yes | yes | yes |
 | Personal risk policies | Instalment Protector | yes | yes | yes |
 | Personal risk policies | To be ceded to the bank | yes | yes | yes |
+| Personal risk policies | 50% of instalment paid by spouse | if any | if any | if any |
+| Personal risk policies | Spouse pays | if any | if any | if any |
 | Personal risk policies | Standalone | yes | yes | yes |
 | Personal risk policies | Broker on record: Wealth Revolution | yes | yes | yes |
 | Personal risk policies | Loadings and exclusions | yes | if any | if any |
@@ -141,6 +143,7 @@ Rules the table does not list but that hold everywhere:
 
 - **No *Correct by hand*, anywhere** (Paul, 02/12/2026): lines, quote details, terms and pay-outs come only from documents.
 - **No working words in the client's PDF or Presentation:** *to check*, *Accept*, *from Fact Find, waiting for document*, the page buttons (*Replace quote*, *Remove quote*, *Upload ...*, *+ Add ...*, *Next / Back*), the boxes' labels, *Statements on file*, *Value: two sources disagree*.
+- **Who pays a debt (Studio 3.9, Paul 14:29)** is read from ALL the Fact Find debt's boxes: both instalments filled = joint (the client's own Instalment shows, *50% of instalment paid by spouse* when equal, else *Spouse pays R... of the instalment*); only the spouse's = *Monthly instalment paid by spouse* with N/A; only the client's = no note; a Payer box that disagrees is an amber check in the Studio only. The same on every policy, FNA and quote debt line.
 - **Order (Studio 3.9, Paul's choice A):** *Where the client is now* (Personal risk policies, Group risk benefits, Investments, Retirement and pension / provident funds, Medical aid, will & short-term), then *This review* headed by **Needs & shortfall**, then Servicing quotes, New policy quotes, Investments & goals; the same order on the screen's menu, in the PDF's pages and in the Presentation's tabs. The menu line of Needs & shortfall says which FNA is used: *2026 FNA*, *No 2026 FNA - using the 2025 FNA (dd/mm/yyyy)*, or *No FNA on file*.
 - An **FNA** (servicing or new business) is shown **only under Needs & shortfall** (with its counter offers, terms, pay-out and comparison).
 - **Servicing quotes** shows the servicing shortfall, reduced, increase, reduction and change quotes; **New policy quotes** the new business shortfall, reduced and comparative quotes.

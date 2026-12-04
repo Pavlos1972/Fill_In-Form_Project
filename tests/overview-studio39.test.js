@@ -120,3 +120,34 @@ test('the Needs & shortfall menu line says which FNA is used: "2026 FNA", "No 20
 test('the servicing-quote note is in every output: the screen, the PDF and the Presentation (Paul 14:25)', () => {
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.match(app(f), /servicingTermsNote/, f));
 });
+
+/* Paul 14:29: who pays a debt, from ALL its boxes (an invented debt shaped like the real one: Payer Spouse, both instalments filled) */
+const FFcalc = require(APP + '/js/calc.js');
+function debtClient(payer, inst, sinst) {
+  const s = LV.build(OV), d = s.factFind.facts.debts[0];
+  d.payer = payer; d.inst = inst; d.sinst = sinst;
+  check.settleAll(s);
+  const q = sv(s), l = q.lines.filter(x => x.type === 'debt' && !x.removed)[0];
+  return { s, q, l, row: calc.stdTable(q, s).rows.filter(r => r.line === l)[0] };
+}
+test('a debt with Payer Spouse but BOTH instalments filled is JOINT: the client\'s own instalment shows, the note says 50%, an amber check names the Payer box', () => {
+  const { s, l, row } = debtClient('Spouse', 12400, 12400);
+  assert.strictEqual(l.paidBy, 'joint');
+  assert.notStrictEqual(l.life.monthly, 'N/A', 'never "paid by spouse"');
+  assert.strictEqual(row.payNote, '50% of instalment paid by spouse');
+  const ck = check.run(s).problems.filter(p => p.id === 'debt.payer');
+  assert.strictEqual(ck.length, 1); assert.match(ck[0].message, /Payer box says Spouse but both instalments are filled - shown as joint; please correct the Fact Find's Payer/);
+});
+test('the other readings: unequal halves name the spouse\'s figure; only the spouse instalment = paid by spouse; only the client\'s = the client, no note', () => {
+  let r = debtClient('Joint', 12400, 8000); assert.strictEqual(r.row.payNote, 'Spouse pays R8,000 of the instalment');
+  r = debtClient('Joint', null, 12400); assert.strictEqual(r.l.paidBy, 'spouse'); assert.strictEqual(r.row.payNote, 'Monthly instalment paid by spouse');
+  r = debtClient('Spouse', 12400, null); assert.ok(!r.l.paidBy, 'the client pays'); assert.strictEqual(r.row.payNote, '');
+  assert.ok(check.run(r.s).problems.some(p => p.id === 'debt.payer'), 'Payer Spouse with only the client\'s instalment: the check');
+  r = debtClient('', 12400, null); assert.ok(!check.run(r.s).problems.some(p => p.id === 'debt.payer'), 'no Payer, the client\'s instalment: no check');
+});
+test('the Fact Find\'s own take-home reading follows the same rule (the BrightRock Risk Calculation\'s instalment protector)', () => {
+  assert.deepStrictEqual(FFcalc.debtPayer({ payer: 'Spouse', inst: 'R 19 785.00', sinst: 'R 19 785.00' }), { who: 'joint', clash: true });
+  assert.strictEqual(FFcalc.paidByClient({ d: { payer: 'Spouse', inst: 'R 19 785.00', sinst: 'R 19 785.00' } }), true, 'the client\'s half comes off his take-home pay');
+  assert.strictEqual(FFcalc.paidByClient({ d: { payer: 'Spouse', inst: '', sinst: 'R 19 785.00' } }), false);
+  assert.strictEqual(FFcalc.paidByClient({ d: { payer: 'Business', inst: 'R 5 000.00' } }), false, 'a business debt keeps its Payer box');
+});

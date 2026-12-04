@@ -25,7 +25,17 @@
 
   /* A debt comes off the client's take-home income when the client pays it: the Payer is Client, or not set yet. Debts paid by the spouse, jointly, by the business or by an ex-spouse or partner are somebody
      else's repayments: they are left out of the household needs and of the instalment protector. */
-  function paidByClient(r) { var p = String(r.d.payer || '').trim(); return p === '' || p === 'Client' || p === 'Joint'; }      // a Joint debt: the Instalment box holds the client's own half (the spouse's half is in Spouse instalment)
+  /* Fact Find 6.3 / Studio 3.9 (Paul, 04/12 14:29): who pays a debt is read from ALL its boxes, not the Payer box alone. For a debt whose Payer is the client, joint, the spouse or not set: the client's Instalment AND the Spouse instalment
+     filled = joint (the client pays his own Instalment); only the Spouse instalment = paid by the spouse; only the client's Instalment = the client; neither = the Payer box as before. A debt paid by the business or an ex-spouse keeps its Payer box.
+     Returns { who: 'client' | 'joint' | 'spouse' | 'other', clash: the Payer box disagrees with the amounts }. */
+  var AMOUNT_PAYERS = ['', 'Client', 'Joint', 'Spouse'];
+  function debtPayer(d) {
+    d = d || {}; var p = String(d.payer || '').trim(), mine = util.num(d.inst) > 0, sp = util.num(d.sinst) > 0, box = p === 'Spouse' ? 'spouse' : p === 'Joint' ? 'joint' : p === '' || p === 'Client' ? 'client' : 'other';
+    if (AMOUNT_PAYERS.indexOf(p) < 0 || (!mine && !sp)) return { who: box, clash: false };
+    var who = mine && sp ? 'joint' : sp ? 'spouse' : 'client';
+    return { who: who, clash: p !== '' && who !== box };
+  }
+  function paidByClient(r) { var w = debtPayer(r.d).who; return w === 'client' || w === 'joint'; }      // a Joint debt: the Instalment box holds the client's own half (the spouse's half is in Spouse instalment)
   function debtSum(ctx, others) { return ctx.rows('debts').reduce(function (a, r) { return a + (paidByClient(r) !== !!others ? util.num(r.d.inst) : 0); }, 0); }
   /* The income protection insured amount split for the quote: the take-home income (Insured amount), the debts the client is paying off (one line each, from the Debts page: what each instalment is) that get an
      instalment protector ceded to the bank, and what is left for the household. Each debt can be switched off (row.off on the debt, see store.setProtect): it is then not protected and not in the total.
@@ -35,7 +45,7 @@
   function ipSplit(ctx) {
     var insured = ctx.v('net') ? ctx.n('net') : null, rows = [], total = 0, all = 0, on = 0, elsewhere = 0, elsewhereTotal = 0;
     ctx.rows('debts').forEach(function (r, i) {
-      var inst = util.num(String(r.d.payer || '') === 'Spouse' ? r.d.sinst : r.d.inst); if (!(inst > 0)) return;          // a spouse's debt carries the instalment in Spouse instalment
+      var inst = util.num(debtPayer(r.d).who === 'spouse' ? r.d.sinst : r.d.inst); if (!(inst > 0)) return;          // a spouse's debt carries the instalment in Spouse instalment; 6.3: who pays is read from the amounts too
       if (!paidByClient(r)) { elsewhere++; elsewhereTotal += inst; return; }
       var prot = r.off !== true;
       rows.push({ i: i, label: IP_NAMES[r.d.type] || (r.d.type === 'Other' && r.d.desc) || r.d.desc || (r.d.type === 'Other' ? 'Other debt' : r.d.type) || 'Debt', prov: r.d.prov || '', inst: inst, on: prot });
@@ -149,5 +159,5 @@
   }
   var fieldNotes = { dr: function (ctx) { return !ctx.rows('debts').length && ctx.v('has_debts') === 'No' ? 'Client has no debts' : ''; } };
   function fieldNote(name, ctx) { return name && fieldNotes[name] ? fieldNotes[name](ctx) : ''; }
-  return { apptPassed: apptPassed, fieldNote: fieldNote, sumShown: sumShown, colShown: colShown, paidByClient: paidByClient, ipSplit: ipSplit, field: field, rowCalc: rowCalc, showIf: showIf, condFields: condFields, clientAge: clientAge, meetingDate: meetingDate, DUTY_IDS: DUTY_IDS, totalIncome: totalIncome };
+  return { apptPassed: apptPassed, fieldNote: fieldNote, sumShown: sumShown, colShown: colShown, debtPayer: debtPayer, paidByClient: paidByClient, ipSplit: ipSplit, field: field, rowCalc: rowCalc, showIf: showIf, condFields: condFields, clientAge: clientAge, meetingDate: meetingDate, DUTY_IDS: DUTY_IDS, totalIncome: totalIncome };
 });

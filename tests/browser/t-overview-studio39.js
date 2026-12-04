@@ -11,6 +11,8 @@ const GRID = () => ({ status: 'printed', termsPage: 6, exclusionsPage: 6, cells:
   { need: 'needs', column: 'permanent', loading: null, exclusions: ['1*', '2*'] }, { need: 'needs', column: 'death', loading: null, exclusions: ['3*'] }, { need: 'dread', column: 'permanent', loading: null, exclusions: ['4*', '5*'] }],
   exclusions: [1, 2, 3, 4, 5].map(i => ({ no: i + '*', type: 'Medical', what: 'Invented condition number ' + i + ' and anything that follows from it.', page: 6 })) });
 function make(uw) { const s = LV.build(OVn), pol = s.blocks.policies.items[0]; OVn.docs.applyPolicy(s, pol, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: LV.POLICY, scheduleDate: '21/10/2026', premium: 2300, aci: 10, lines: LV.quoteLines(), uwTerms: uw }, 'BR Cover Summary - 21.10.26.pdf'); OVn.check.settleAll(s); return (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(s)); }
+function makePayer() { const s = LV.build(OVn), d = s.factFind.facts.debts[0]; d.payer = 'Spouse'; d.inst = 12400; d.sinst = 12400; OVn.check.settleAll(s); return (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(s)); }
+const PAYER = makePayer();
 const EXCL = make(GRID()), LOAD = make({ status: 'printed', termsPage: 6, cells: [{ need: 'needs', column: 'death', loading: 25, exclusions: [] }], exclusions: [] }), UNREAD = make({ status: 'unreadable', unreadablePages: [6], cells: [], exclusions: [] });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
@@ -81,6 +83,16 @@ srv.listen(0, async () => {
     const pt2 = await pdfText('s39-load.pdf');
     ok(/25% loading/.test(pt2), 'PDF: the 25% loading');
     await p.screenshot({ path: out + '/s39-studio-loading.png' });
+    /* 3b. Paul 14:29: Payer Spouse but both instalments filled = JOINT: the client's own instalment and "50% of instalment paid by spouse", never "paid by spouse"; on the screen, in the PDF, in the Presentation */
+    await load(PAYER); await p.evaluate(() => OV.app.go('svShortfall')); await p.waitForTimeout(300); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
+    const sm = await p.evaluate(() => document.querySelector('#main').innerText);
+    ok(/50% of instalment paid by spouse/.test(sm) && !/Monthly instalment paid by spouse/.test(sm), 'Studio: joint, never "paid by spouse"');
+    const pp = await pdfText('s39-payer.pdf');
+    ok(/50% of instalment paid by spouse/.test(pp) && !/Monthly instalment paid by spouse/.test(pp), 'PDF: joint');
+    await p.click('#btnPresent'); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('svShortfall')); await p.waitForTimeout(400);
+    const pq = await p.evaluate(() => document.querySelector('#pSlide').innerText);
+    ok(/50% of instalment paid by spouse/.test(pq) && !/Monthly instalment paid by spouse/.test(pq), 'Presentation: joint');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); if (await p.$('#pres:not([hidden])')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
     /* 4. a schedule page that could not be read: an amber check, never the "no terms" line */
     await load(UNREAD); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
     const blk3 = await p.evaluate(() => { const d = document.querySelector('#main .under.terms'); return d ? d.innerText.replace(/\s+/g, ' ') : ''; });
