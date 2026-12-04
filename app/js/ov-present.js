@@ -280,8 +280,10 @@
     if (!ps0.length) return head(b) + empty('No personal risk policies in place.');
     var one = ps.pol != null ? ps0[ps.pol] : null;
     if (one) {
-      var it = one.item, ppath = idxOf('policies', 'items', it);
-      return head(b, hb(true)) + '<div class="qhead" data-uni="head"><button type="button" class="pchip back" data-act="polall">&larr; All policies</button><span class="badge accepted">Current policy</span><span class="qkind">Policy schedule</span><span class="qinfo">' + esc([calc.polName(it), it.product, calc.polStart(it), calc.isNum(it.premium) ? calc.fmtPrem(it.premium) + ' p.m.' : ''].filter(Boolean).join(' \u00b7 '))          /* Studio 3.1: the trade name and number; Start, never DOC; 3.9.1 (uniform with a quote): a status, a kind chip and the premium */ + '</span>' + ratesTag(it) + vp(ppath) + '</div>' + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + detLine(it) + linesTable(it, true, it.ipAge || age) + termsView(it) + ipNoteP(it) + (it.cmp ? '<div class="qhead"><span class="qinfo"></span>' + vp(ppath && ppath + '.cmp') + '</div>' : '') + cmpView(it);
+      var it = one.item, ppath = idxOf('policies', 'items', it), cmpH = cmpView(it), psub = cmpH && ps.sub === 'cmp' ? 'cmp' : 'quote';          /* Studio 3.9.1 (Paul's ruling 15:48, option B): the pay-out sits behind a sub-tab, as on a quote */
+      var ptabs = cmpH ? tools('<span class="psubs">' + [['quote', 'The policy'], ['cmp', 'Your change moment pay-out']].map(function (x) { return '<button type="button" class="psub' + (x[0] === psub ? ' on' : '') + '" data-act="psub" data-s="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</span>') : '';
+      if (psub === 'cmp') return head(b, '') + '<div class="qhead" data-uni="head"><button type="button" class="pchip back" data-act="polall">&larr; All policies</button><span class="badge accepted">Current policy</span><span class="qkind">Policy schedule</span><span class="qinfo">' + esc([calc.polName(it), it.product, calc.polStart(it)].filter(Boolean).join(' \u00b7 ')) + '</span>' + ratesTag(it) + vp(ppath && ppath + '.cmp') + '</div>' + ptabs + cmpH;
+      return head(b, hb(true)) + '<div class="qhead" data-uni="head"><button type="button" class="pchip back" data-act="polall">&larr; All policies</button><span class="badge accepted">Current policy</span><span class="qkind">Policy schedule</span><span class="qinfo">' + esc([calc.polName(it), it.product, calc.polStart(it), calc.isNum(it.premium) ? calc.fmtPrem(it.premium) + ' p.m.' : ''].filter(Boolean).join(' \u00b7 '))          /* Studio 3.1: the trade name and number; Start, never DOC; 3.9.1 (uniform with a quote): a status, a kind chip and the premium */ + '</span>' + ratesTag(it) + vp(ppath) + '</div>' + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + ptabs + detLine(it) + linesTable(it, true, it.ipAge || age) + termsView(it) + ipNoteP(it);
     }
     var ageH = ageText(age), ri = calc.replacementInfo(s), rows = ps0.map(function (e, i) {
       var pc = calc.pendingChange(s, e.item), pn = calc.policyNote(s, e, ri), pnote = (pc ? '<small class="pendnote">Pending: ' + esc(pc.text) + '</small>' : '') + (pn ? '<small class="rednote">' + esc(pn.text) + '</small>' + (pn.brokerText ? '<small class="' + (pn.record === 'moves' && !pn.date ? 'rednote' : 'bnote') + '">' + esc(pn.brokerText) + '</small>' : '') : '');
@@ -294,7 +296,7 @@
     rows += tot('Total', pt.all, pt.premium.all, 'tot');          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return /bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; }); }).map(function (e) {
-      var it = e.item; return '<h3 class="plines">' + esc([calc.polName(it), it.product, calc.polStart(it)].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age) + termsView(it) + cmpView(it);          /* Studio 3.4 (fault 9): the policy's own pay-out under its lines */
+      var it = e.item, pi = ps0.indexOf(e); return '<h3 class="plines">' + esc([calc.polName(it), it.product, calc.polStart(it)].filter(Boolean).join(' \u00b7 ')) + '</h3>' + gridLinesTable(it, it.ipAge || age) + termsView(it) + (cmpView(it) ? '<p class="pnote"><button type="button" class="psub" data-act="pcmp" data-i="' + pi + '">Your change moment pay-out</button></p>' : '');          /* Studio 3.9.1 (Paul's ruling 15:48): the pay-out is one click away, behind the policy's own sub-tab, not under its lines */
     }).join('');
     return head(b, hb(!!lineTabs)) + tools('<span class="phint">Click a policy to see it on its own</span>') +          /* Studio 3.5.2 (item 6): the page shows every BrightRock policy's lines, so it has the Key points switch too */
       tbl(POL_W, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + th('Waiting period') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols') + lineTabs;
@@ -551,7 +553,9 @@
     render();
   }
   function setSub(sub) {
-    var b = tabBlock(); if (!b || b.kind !== 'quotes') return false;
+    var b = tabBlock();
+    if (b && b.id === 'policies' && ps.pol != null && (sub === 'cmp' || sub === 'quote')) { var pe = calc.policies(state())[ps.pol]; if (!pe || (sub === 'cmp' && !cmpView(pe.item))) return false; ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true; }          // Studio 3.9.1: a policy's pay-out sub-tab
+    if (!b || b.kind !== 'quotes') return false;
     var q = currentQuote(b); if (!q || (sub === 'cmp' && !(q.cmp || q.cmpFile || calc.cmpApplies(q)))) return false;          // Studio 3.5: the tab opens to say the guide is not on file too
     ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true;
   }
@@ -603,6 +607,8 @@
       else if (act === 'exw') { var xk = el.getAttribute('data-k'); ps.exShut[xk] = !ps.exShut[xk]; render(); }
       else if (act === 'pil') setPil(el.getAttribute('data-p'), true);
       else if (act === 'pol') go('policies', undefined, +el.getAttribute('data-i'));
+      else if (act === 'psub') { ps.sub = el.getAttribute('data-s'); ps.pil = null; ps.rows = []; render(); }          // Studio 3.9.1: a policy's sub-tabs
+      else if (act === 'pcmp') { go('policies', undefined, +el.getAttribute('data-i')); ps.sub = 'cmp'; render(); }
       else if (act === 'polall') { ps.pol = null; ps.pil = null; ps.rows = []; render(); }
       else if (tr) { var keys = tr.getAttribute('data-keys').split('|'); setRows([keys[keys.length - 1]], true); }
     });

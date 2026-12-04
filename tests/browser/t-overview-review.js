@@ -65,7 +65,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const pv = await text('#pSlide'); ok(/Total for all your needs/.test(pv) && /R30,000/.test(pv) && /R80,000/.test(pv) && /R20,000/.test(pv), '4. the Presentation shows the typed pay-out in its tab');
   const money = s => (s.match(/R\d[\d,]*(?:\.\d\d)?/g) || []);
   const got = new Set();
-  for (const [id, pol] of [['policies', undefined], ['policies', 0], ['policies', 1]]) { await p.evaluate(a => OV.present.go(a[0], undefined, a[1]), [id, pol]); await p.waitForTimeout(40); money(await text('#pSlide')).forEach(x => got.add(x)); }
+  for (const [id, pol] of [['policies', undefined], ['policies', 0], ['policies', 1]]) { await p.evaluate(a => OV.present.go(a[0], undefined, a[1]), [id, pol]); await p.waitForTimeout(40); money(await text('#pSlide')).forEach(x => got.add(x)); if (pol !== undefined && await p.evaluate(() => { const b = document.querySelector('#pSlide .psub[data-s="cmp"]'); if (b) b.click(); return !!b; })) { await p.waitForTimeout(40); money(await text('#pSlide')).forEach(x => got.add(x)); } }          // Studio 3.9.1 (Paul's ruling 15:48): a policy's pay-out is behind its sub-tab
   const pdfSet = new Set(money(page(2).replace(/\s+/g, ' '))), onlyP = [...got].filter(x => !pdfSet.has(x)), onlyF = [...pdfSet].filter(x => !got.has(x));
   ok(onlyP.length === 0 && onlyF.length === 0, '4. the policies page and the Presentation hold the same figures, the policy\'s pay-out included' + (onlyP.length ? ' (only in the Presentation: ' + onlyP + ')' : '') + (onlyF.length ? ' (only in the PDF: ' + onlyF + ')' : ''));
   await p.evaluate(() => { OV.present.go('policies', undefined, 1); });

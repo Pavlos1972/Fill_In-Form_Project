@@ -22,6 +22,8 @@ const q0 = OVn.calc.allQuotes(s0).filter(x => x.number === LV.CP.shortfall)[0];
 OVn.docs.applyQuote(s0, 'svShortfall', { insurer: 'BrightRock', number: q0.number, date: '05/11/2026', premium: 2900, rates: 'Non-smoker rates', lines: LV.quoteLines(), uwTerms: GRID() }, 'BR Serv Quote.pdf', { onPolicy: q0.onPolicy });
 const f0 = OVn.store.addQuote(s0, 'comparative'); f0.insurer = 'BrightRock'; f0.number = '130000600'; f0.date = '20/11/2026'; f0.premium = 3100; f0.rates = 'Non-smoker rates'; f0.st = 'verify'; f0.by = 'page'; f0.lines = LV.quoteLines().map(l => OVn.store.newLine(l.type, l));
 [pol0, OVn.calc.allQuotes(s0).filter(x => x.number === LV.CP.shortfall)[0], f0].forEach(x => (x.lines || []).forEach(l => { if (l.type === 'debt') l.ip = { monthly: 12400 }; }));
+const CMP = n => ({ number: n, asAt: '01/11/2026', rows: [{ key: 'total', label: 'Total for all your needs', today: 41000, projected: 96000 }, { key: 'retire', label: 'Your retirement needs', today: 41000, projected: 96000, payout: '30 April 2043' }] });
+pol0.cmp = CMP(LV.POLICY); OVn.calc.allQuotes(s0).filter(x => x.number === LV.CP.shortfall)[0].cmp = CMP(LV.CP.shortfall);          // Studio 3.9.1 (Paul's ruling 15:48): the pay-out behind a sub-tab on both
 OVn.check.settleAll(s0);
 const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(s0));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };
@@ -47,6 +49,17 @@ srv.listen(0, async () => {
     [['head', 'rates'], ['rates', 'det'], ['det', 'table'], ['table', 'terms'], ['terms', 'ipnote'], ['table', 'ipnote']].forEach(pr => ok(order(pr[0], pr[1]), '"' + pr[0] + '" comes before "' + pr[1] + '" on every kind'));
     const common = P.filter(u => S.includes(u) && N.includes(u)), same = [P, S, N].every(x => JSON.stringify(x.filter(u => common.includes(u))) === JSON.stringify(common));
     ok(same, 'the elements every kind has come in the same order on every kind: ' + common.join(' > '));
+    for (const [nm, g] of [['policy', () => OV.present.go('policies', undefined, 0)], ['servicing quote', () => OV.present.go('svShortfall')]]) {          // Paul's ruling (04/12 15:48, option B)
+      await p.evaluate(g); await p.waitForTimeout(300);
+      const m = await p.evaluate(() => ({ inline: !!document.querySelector('#pSlide .cmph'), tab: !!document.querySelector('#pSlide .psub[data-s="cmp"]') }));
+      ok(!m.inline && m.tab, 'the ' + nm + ': no pay-out on the main view, a "Your change moment pay-out" sub-tab: ' + JSON.stringify(m));
+      await p.click('#pSlide .psub[data-s="cmp"]'); await p.waitForTimeout(300);
+      const t = await p.evaluate(() => document.querySelector('#pSlide').innerText);
+      ok(/Total for all your needs/.test(t) && /R96,000/.test(t) && /Your retirement needs/.test(t), 'the ' + nm + '\'s sub-tab shows the whole pay-out');
+      if (nm === 'policy') await p.screenshot({ path: out + '/uni-policy-payout.png' });
+    }
+    await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
+    ok(!(await p.$('#pSlide .cmph')) && !!(await p.$('#pSlide [data-act="pcmp"]')), 'the all-policies page: no pay-out under the lines, a button that opens it');
     ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   } catch (e) { ok(false, 'script error: ' + e.message); }
   await b.close(); srv.close(); console.log(bad ? 'FAILED ' + bad : 'ALL PASSED'); process.exit(bad ? 1 : 0);
