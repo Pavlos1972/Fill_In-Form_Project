@@ -74,7 +74,7 @@ test('a review year: the client, policies, group, investments, goals and other c
   assert.strictEqual(JSON.stringify(old), before, 'the old overview is unchanged');
   assert.strictEqual(s.header.fname, 'Test'); assert.strictEqual(s.header.sname, 'Client'); assert.strictEqual(s.header.broker, old.header.broker); assert.strictEqual(s.header.netIncome, old.header.netIncome);
   assert.strictEqual(s.header.overviewDate, '21/11/2027'); assert.strictEqual(s.header.meetingDate, null, 'a new meeting'); assert.strictEqual(s.header.astuteDate, null, 'a new Astute report');
-  assert.deepStrictEqual(s.header.previous, { date: '05/01/2027', file: 'WR Overview - 05.01.27 - (Client, Test)' });
+  assert.deepStrictEqual(s.header.previous, { date: '05/01/2027', file: 'WR Overview - (Client, Test) - updated 05.01.27' });          // Studio 3.7 (item 6)
   assert.notStrictEqual(schema.fileName(s), schema.fileName(old), 'a new date is a new file: last year\'s file is kept'); assert.strictEqual(schema.yearOf(s), '2028', 'Studio 3.6: the year after last review\'s (2027), or this year when that is later');
   assert.ok(s.factFind && s.factFind.file === 'ff.json', 'the link to the Fact Find is kept'); assert.deepStrictEqual(s.settings, old.settings);
   ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(b => { assert.strictEqual(calc.quotes(s, b).filter(q => calc.quoteRole(s, q).role !== 'history' && calc.quoteRole(s, q).role !== 'background').length, 0, b + ': last year\'s quotes are not this review\'s'); s.blocks[b].quotes.forEach(q => assert.ok(!q.policyNo || q.number !== 'P-555', 'a quote that became a policy is carried as the policy, not as a quote')); });          // Studio 3.6 (Paul 03/12): last year's quotes come along as History

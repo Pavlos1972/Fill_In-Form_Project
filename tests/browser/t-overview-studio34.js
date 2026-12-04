@@ -12,7 +12,7 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[456]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.4');
+  ok(/Version 3\.[4567]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.4');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     /* a child and three debts on every table, and a second BrightRock policy */
@@ -61,7 +61,7 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
   ok(studio.every(t => JSON.stringify(t.tots.slice(-2)) === JSON.stringify(['Total covers', 'Total income protected'])) && !studio.some(t => /Total lump sum/.test(t.text)), '1g. the totals rows are Total covers and Total income protected (never Total lump sum)');
   /* the ABI: base increase 3% plus the need's tracker */
   const abi = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const t = document.querySelector('#main table.lines.std'); return [...t.querySelectorAll('tbody tr.ln')].map(tr => { const c = [...tr.cells], i = c.length === 10 ? 8 : 7; const inp = c[i].querySelector('input'); return (inp ? inp.value + (inp.value ? '%' : '') : c[i].textContent).replace(/%%/, '%').trim(); }); });
-  ok(abi[0] === '5%' && abi.slice(2, 5).every(x => /N\/A/.test(x)) && abi[5] === '3%', '2. ABI = base increase + tracker on the screen (household 5%, every debt N/A, death 3%): ' + abi.join(' / '));
+  ok(abi[0] === '5%' && abi.slice(2, 5).every(x => /N\/A|^0%$/.test(x)) && abi[5] === '3%', '2. ABI = base increase + tracker on the screen (household 5%, a debt N/A or, Studio 3.7, the 0% its schedule prints; death 3%): ' + abi.join(' / '));
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); document.querySelector('#main table.lines.std').scrollIntoView(); }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 's34-studio.png') });
 
   /* the Presentation */

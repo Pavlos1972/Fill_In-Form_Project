@@ -90,7 +90,7 @@ test('the checklist: asked for and nothing loaded is outstanding; asked for and 
   let c = calc.checklist(s), r = c.rows;
   assert.deepStrictEqual([r.fna.state, r.fna.text], ['loaded', 'Asked for \u00b7 loaded (1)']); assert.deepStrictEqual([r.svShortfall.state, r.svShortfall.text], ['outstanding', 'Asked for \u00b7 outstanding']);
   assert.deepStrictEqual([r.comparative.state, r.comparative.text], ['outstanding', 'Asked for \u00b7 outstanding']);
-  assert.deepStrictEqual([r.svReduction.state, r.svReduction.text], ['added', 'Added \u00b7 loaded (1)']); assert.deepStrictEqual([r.reduced.state, r.reduced.text], ['notasked', 'Not asked for']);
+  assert.deepStrictEqual([r.svReduction.state, r.svReduction.text], ['added', 'Not asked for in the Fact Find \u00b7 loaded (1)']); assert.deepStrictEqual([r.reduced.state, r.reduced.text], ['notasked', 'Not asked for']);
   assert.deepStrictEqual([c.asked, c.loaded, c.outstanding, c.added, c.known], [3, 1, 2, 1, true]);
   const blank = store.blank(); store.addQuote(blank, 'fna').number = '100880003'; c = calc.checklist(blank);
   assert.deepStrictEqual([c.rows.fna.state, c.rows.fna.text, c.rows.reduced.state, c.rows.reduced.text, c.known], ['loaded', 'Loaded (1)', 'unknown', '', false], 'no Fact Find read: nothing is said about what is asked for');
@@ -164,7 +164,7 @@ test('an overview read before the asked-for blocks were kept does not say the Fa
 /* ---------- 6. Load and the screen ---------- */
 test('Load ticks only the needed quotes and lists the others once, each with an Add it button; there is no tick box, only the checklist line and the summary', () => {
   const ui = app('js/ov-ui.js'), css = app('css/overview.css');
-  assert.ok(/notAsked\.has\(f\)\) return false/.test(ui) && /calc\.needed\(state, blk\)\.on === false/.test(ui), 'tickPlan leaves a quote of a block that is not needed unticked (and nothing is known: nothing is held back)');
+  assert.ok(!/notAsked\.has\(f\)\) return false/.test(ui) && /calc\.needed\(state, blk\)\.on === false/.test(ui), 'Studio 3.7 (item 4): a quote of this review the Fact Find did not ask for is still ticked (it is only marked)');
   assert.ok(/<details class="pknot"' \+ \(anyAsked \? '' : ' open'\) \+ '><summary>Found, not asked for \(/.test(ui) && /data-add/.test(ui) && /'Added' : 'Add it'/.test(ui), 'the others are listed once, each with an Add it button that says Added');
   assert.ok(/c\.bare && blk === 'svIncrease'/.test(ui), 'a bare Serv quote is asked for when either straight line is');
   assert.ok(!/stateHTML\(b\.id\)/.test(ui) && !/data-navsum/.test(ui) && !/data-needblock/.test(ui), 'Studio 3.0 (spec 2): no "Not asked for" lines and no summary in the menu (one small line per entry), and no check box on a page');
@@ -172,8 +172,8 @@ test('Load ticks only the needed quotes and lists the others once, each with an 
 });
 
 test('the page is 2.2 (the decimal after 2.1), the layout stays 0.1, and the saved file gains the optional keys of revision q', () => {
-  assert.ok(/^(2\.[23456789]|3\.[0123456](?:\.[123456])?)$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130[ab]|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|20261203[abcde]))').test(html), f)); assert.ok(/css\/overview\.css\?v=(?:20261125c|20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|20261203[abcde]))/.test(html), 'overview.css');
+  assert.ok(/^(2\.[23456789]|3\.[01234567](?:\.[123456])?)$/.test(schema.pageVersion), 'the page is 2.2 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.1'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125c|20261130[ab]|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4a)))').test(html), f)); assert.ok(/css\/overview\.css\?v=(?:20261125c|20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4a)))/.test(html), 'overview.css');
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision q/.test(contract) && /Revision r/.test(contract) && /blocks\.<id>\.needed|`needed`/.test(contract) && /asked\.blocks/.test(contract), 'the contract says revision q and lists the two keys; revision r (2.4) takes the first one away');
 });

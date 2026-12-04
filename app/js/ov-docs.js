@@ -67,7 +67,8 @@
     else if (/reduced/.test(low)) block = 'reduced';
     else if (/^\s*br[\s_-]+quote([^a-z]|$)/.test(low)) block = 'comparative';                                  // round 2.1: BR Quote - ... is a comparative quote (the new naming guide)
     else if (/astute/.test(low)) block = 'astute';
-    else if (/group|funds ?at ?work|benefit statement|membership certificate|certificate|provident|pension|preservation/.test(low)) block = 'group';          // a provident, pension or preservation fund statement is a group-block document (Paul, 25 November)
+    else if (/capital[ _-]?legacy/.test(low)) block = 'other';          // Studio 3.7 (item 9): a Capital Legacy document goes to the will line, never to Current personal risk policies
+    else if (/group|funds ?at ?work|benefit statement|membership certificate|certificate|provident|pension|preservation|retirement fund|umbrella fund|fund booklet|member booklet|benefit booklet|alex(ander)?[ _-]?forbes/.test(low)) block = 'group';          // Studio 3.7 (item 3): a fund administrator's statement (Alex Forbes) is a retirement fund document, never an investment          // a provident, pension or preservation fund statement is a group-block document (Paul, 25 November)
     else if (/(optimal|tax[ _-]?free|retirement annuity|endowment|unit trust|living annuity|investment).*(quote|proposal|illustration)|(quote|proposal|illustration).*(optimal|tax[ _-]?free|retirement annuity|endowment|living annuity)/.test(low)) block = 'proposed';
     else if (/(momentum|sanlam|discovery|liberty|old mutual|hollard|assupol|metropolitan|absa|bidvest|clientele).*(quote|proposal|illustration)|comparative/.test(low)) block = 'comparative';
     else if (/schedule|policy|(^|[^a-z])ps([^a-z]|$)/.test(low)) block = 'policies';
@@ -134,6 +135,7 @@
       'Lump sum disability: the product name (for example Absolute Protector Plus), OOD (own occupation) or AOD/OD, accelerated or standalone, to what age (for example 65). ' +
       'Income protector: for example payable for the first 24 months, or after 24 months to age 65, with the waiting period. Say only what the schedule says. ' +
       CMP_Q + ' ' + BR_GRID + ' ' +
+      'ANNUAL BENEFIT INCREASE (Studio 3.7): a BrightRock schedule prints, NEED BY NEED, the annual (yearly) benefit increase of each need (in the cover summary or the benefit details pages; e.g. 5% for child care, 0% for a debt, 3% for death-related and additional expense needs). Search EVERY page and give it in each line\'s "abi" exactly as printed for THAT need; 0 is a value (a debt\'s 0% is written 0, never null); write "Not found" only when the schedule prints no increase for that need. ' +
       'The need-by-need lines (types household, child, debt, death, dread) belong ONLY to a BrightRock policy: for a BrightRock policy give one line for each need. For EVERY OTHER insurer (Liberty, Discovery, Old Mutual, Momentum, Sanlam, Hollard ...) a policy is ONE row with its benefits: give exactly ONE line of type "other", labelled with the product name, whose "life", "sev", "lsd" and "ip" cells hold the amounts of that policy\'s benefits (the lump sums, and the income protector a month). ' +
       'NEVER use the types household, child, debt, death or dread for a policy that is not BrightRock, whatever the schedule lists.',
     group: 'This is a group risk benefit statement, a membership certificate or a pension / provident fund statement (it may be a scan or a print made of pictures: read the page images). Return { "provider": "text", "statementDate": "dd/mm/yyyy", "basis": "e.g. 1.5 x insurance salary", "paidBy": "employer" | "employee" | "both" | null, "monthlyCost": n, "ipWaiting": "text", "aci": n, "abi": n, ' +
@@ -151,7 +153,7 @@
     goal: 'This is a Retirement Goal Analysis Report (RGAR) or an Education Goal Analysis Report (EGAR). Return { "kind": "rgar" | "egar", "note": "a short reason, only if the report says it could not be done or is not applicable, else null", "currentValuePm": n (the current value in rand a month, gross), "futureValuePm": n (the future value in rand a month, gross), "aci": n, "premium": n (the monthly premium) }.',
     ffnotes: 'These are the notes a South African financial adviser typed on a Fact Find about a client\'s medical aid, gap cover, will (the legacy protection plan may be mentioned there) and short-term insurance. Return { "items": { "medical": { "company": "text", "product": "text", "premium": n (a month) }, "gap": { ... }, "will": { ... }, "legacy": { ... }, "shortterm": { ... } } }. ' +
       'Copy ONLY what the notes say about each cover (the company or insurer, the product or plan, the monthly premium as a number); write null for anything they do not say, and leave a cover out when the notes say nothing about it. Never guess.',
-    oldfig: 'This is the client\'s latest CLIENT OVERVIEW (a spreadsheet or a PDF) or the client\'s latest older FACT FIND, read only for figures a newer document does not print. Return { "date": "dd/mm/yyyy (the date of the document)", "blocks": [ { "kind": "policy" | "fna" | "quote" | "factfind" (an overview: policy for a current policy schedule block, fna for the FNA quote block, quote for any other quote block; a Fact Find: ONE block of kind factfind with its debts section), "insurer": "text or null", "number": "the policy number (policy) or the CP / quote number (fna, quote) printed for that block, or null", "policyNo": "for a quote block on an existing policy (e.g. PROPOSED PERSONAL COVER / BRIGHTROCK SERVICING <quote no> on <policy no>): the policy number after on; the quote number goes in number; else null", "debts": [ { "name": "the debt as written, e.g. Home loan", "bank": "the lender, or null", "instalment": n (its monthly instalment in THAT block) } ], "deathIncomePortion": n or null (the death-related income portion per month in THAT block), "householdWaiting": "the household income protector\'s waiting period in THAT block as printed, e.g. 1 month, or null" } ] }. One entry per block of the overview; a figure belongs to the block it is printed in and never to another. Only figures the overview prints; null for anything that is not there. Never guess. ',
+    oldfig: 'This is the client\'s latest CLIENT OVERVIEW (a spreadsheet or a PDF) or the client\'s latest older FACT FIND, read only for figures a newer document does not print. Return { "date": "dd/mm/yyyy (the date of the document)", "blocks": [ { "kind": "policy" | "fna" | "quote" | "factfind" (an overview: policy for a current policy schedule block, fna for the FNA quote block, quote for any other quote block; a Fact Find: ONE block of kind factfind with its debts section), "insurer": "text or null", "number": "the policy number (policy) or the CP / quote number (fna, quote) printed for that block, or null", "policyNo": "for a quote block on an existing policy (e.g. PROPOSED PERSONAL COVER / BRIGHTROCK SERVICING <quote no> on <policy no>): the policy number after on; the quote number goes in number; else null", "debts": [ { "name": "the debt as written, e.g. Home loan", "bank": "the lender, or null", "instalment": n (its monthly instalment in THAT block) } ], "deathIncomePortion": n or null (the death-related income portion per month in THAT block), "householdWaiting": "the household income protector\'s waiting period in THAT block as printed, e.g. 1 month, or null" } ], "will": { "company": "the will or legacy provider the document names for the client\'s will, e.g. Capital Legacy", "policyNo": "its number as printed, e.g. PN1234567", "startDate": "dd/mm/yyyy (its date of commencement)", "premium": n (a month) } or null }. One entry per block of the overview; a figure belongs to the block it is printed in and never to another. Only figures the overview prints; null for anything that is not there. Never guess. ',
     bremail: 'This is an e-mail from BrightRock (or a copy of one) about quotes it prepared for a client. Return { "quotes": [ { "number": "the CP or quote number the e-mail names for that quote, as printed", "kind": "fna" | "shortfall" | "reduced" | null, "deathIncomePortion": n (the income portion per month of the death-related needs of THAT quote, a plain number), "note": "text or null" } ] }. ' +
       'Give one entry for every quote the e-mail states a death-related income portion for; copy the figure exactly as the e-mail states it; write null when the e-mail does not give it for a quote; never work anything out and never guess.',
     followup: 'These are Follow-Up Appointment Summary Notes written after a later meeting with a client of a South African financial adviser. Return { "date": "dd/mm/yyyy (the date of the meeting or of the notes)", "items": { "medical": "...", "gap": "...", "will": "...", "legacy": "...", "shortterm": "..." } }. ' +
@@ -381,8 +383,11 @@
     var src = srcOf('schedule', file), b = (data && data.benefits) || {};
     if (s(data.insurer)) item.company = s(data.insurer); if (s(data.product)) item.product = s(data.product); if (s(data.policyNo)) item.policyNo = s(data.policyNo); if (s(data.broker)) item.docBroker = s(data.broker);
     if (data.premium !== undefined && data.premium !== null) item.premium = n(data.premium);
+    if (dmy(data.doc)) item.startDate = dmy(data.doc);
     var note = [b.life, b.lsd, b.ip].filter(Boolean).join(' / '); if (note) item.note = note;
-    item.st = 'verify'; item.by = 'page'; item.src = src; return item;
+    item.st = 'verify'; item.by = 'page'; item.src = src;
+    if (/capital\s*legacy/i.test(s(data.insurer) + ' ' + String(file || '')) && item.key !== 'will') fillWill(state, { company: s(data.insurer) || 'Capital Legacy', policyNo: data.policyNo, startDate: data.doc, premium: data.premium }, file);          // Studio 3.7 (item 9): a Capital Legacy plan is also the will line
+    return item;
   }
   /* The Follow-Up Appointment Summary Notes of a later meeting (round 2, 23 November): what each cover of block 11 has progressed since the Fact Find is added to that item's note, with where it came from, "(Summary Notes dd/mm)".
      Nothing is overwritten: the Fact Find's part of the note stays in front. Returns { filled: [item names], date }. */
@@ -524,6 +529,49 @@
       item.st = 'verify'; item.by = 'page'; item.src = src; calc.settleSources(item, ['value'], 'value'); return item;
     }
     item.st = 'verify'; item.by = 'page'; item.src = src; return item;
+  }
+  /* ---------- Studio 3.7 (Paul, 04/12/2026, items 1 to 3): every group-related document, placed by what it holds ----------
+     A document with rand risk amounts (life, severe illness, lump sum disability, income protector) is a GROUP RISK source: it fills the group risk item only when it is the BEST source read so far (an analysis named "Group Risk
+     Benefits <employer> - dd.mm.yy" first, then the one with the most risk amounts, then the newest); the provider comes from that document, never an old Fact Find name. A fund booklet or fund statement (a fund value, or a pension /
+     provident / preservation fund with no rand risk amounts) fills the ONE pension or provident row of that fund (the Fact Find's row is updated, never a second row added), its kind from the document, maybe its death benefit. Every
+     document is attached to the item it was placed on (`statements`: one entry per document, each viewable). Returns { item, role: 'risk' | 'fund', filled, added }. */
+  function riskRands(d) { return ['life', 'sev', 'lsd', 'ip'].filter(function (k) { var c = d && d[k]; return c && typeof c === 'object' && calc.isNum(n(c.amount)) && n(c.amount) > 0; }).length; }
+  function fundKindOf(d, file) { var t = (s(d && d.provider) + ' ' + s(d && d.kind) + ' ' + String(file || '')).toLowerCase(); return /preservation/.test(t) ? 'preservation' : /pension/.test(t) ? 'pension' : /provident/.test(t) ? 'provident' : /retirement fund|umbrella|alex(ander)?\s*forbes/.test(t) ? 'fund' : null; }
+  function isGroupAnalysis(file) { return /group\s*risk\s*benefits?/i.test(String(file || '')); }
+  function employerOf(file) { var m = /group\s*risk\s*benefits?\s+(.+?)\s+-\s+\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}/i.exec(String(file || '')); return m ? m[1].trim() : ''; }
+  function attachStatement(item, file, date, role) {
+    var f = String(file || ''); if (!f) return;
+    item.statements = Array.isArray(item.statements) ? item.statements : [];
+    var had = item.statements.filter(function (x) { return x && x.file === f; })[0];
+    if (had) { had.date = date || had.date || null; had.role = role; return; }
+    item.statements.push({ file: f, date: date || null, role: role });
+  }
+  function blankGroup(kind, extra) { return Object.assign({ id: 'grp-' + Math.random().toString(36).slice(2, 9), kind: kind, provider: '', notInFF: true, st: 'empty', src: null, by: 'page', removed: false, life: { amount: null, endAge: null }, sev: { amount: null, endAge: null }, lsd: { amount: null, endAge: null }, ip: { amount: null, endAge: null }, funeral: { amount: null, endAge: null } }, extra || {}); }
+  function placeGroupDoc(state, data, file) {
+    data = data || {}; var items = state.blocks.group.items, live = calc.groupItems(state), risk = riskRands(data), fk = fundKindOf(data, file), analysis = isGroupAnalysis(file), val = calc.isNum(n(data.value)), date = dmy(data.statementDate) || null;
+    var asFund = !analysis && (val || (!!fk && !risk)), res = { item: null, role: asFund ? 'fund' : 'risk', filled: false, added: false };
+    if (asFund) {
+      var funds = live.filter(function (g) { return g.kind !== 'risk'; }), hit = matchItem(funds, { policyNo: data.policyNo, provider: s(data.provider) }, function (x) { return x.provider; });
+      if (!hit || hit.ambiguous) { var same = fk && fk !== 'fund' ? funds.filter(function (g) { return g.kind === fk; }) : []; hit = funds.length === 1 ? funds[0] : same.length === 1 ? same[0] : null; }          // the Fact Find's ONE fund row is this fund: updated, never a second row
+      if (!hit) { hit = blankGroup(fk && fk !== 'fund' ? fk : 'provident'); items.push(hit); res.added = true; }
+      if (fk && fk !== 'fund') hit.kind = fk;          // the kind as the document says it (a Pension Fund is a pension fund)
+      if (s(data.provider) && (!s(hit.provider) || /pension|provident|preservation|fund/i.test(s(data.provider)))) hit.provider = s(data.provider);          // the fund's own name (Hartwell Pension Fund); an administrator's name (Alexander Forbes) never replaces it
+      var db = data.life && typeof data.life === 'object' ? n(data.life.amount) : null; if (calc.isNum(db) && db > 0) hit.deathBenefit = db;
+      applyGroup(state, hit, data, file); attachStatement(hit, file, date || hit.statementDate, 'fund'); res.item = hit; res.filled = true; return res;
+    }
+    var risks = live.filter(function (g) { return g.kind === 'risk'; }), who = s(data.provider) || employerOf(file);
+    var rh = matchItem(risks, { provider: who }, function (x) { return x.provider; });
+    if (!rh || rh.ambiguous) rh = risks.length === 1 ? risks[0] : risks.filter(function (g) { return !g.riskSrc; })[0] || null;
+    if (!rh) { rh = blankGroup('risk'); items.push(rh); res.added = true; }
+    attachStatement(rh, file, date, 'risk');
+    var score = (analysis ? 1000 : 0) + risk * 10 + (data.life && data.life.multiple != null ? 1 : 0), dk = dateKey(date), cur = rh.riskSrc;
+    var better = (risk > 0 || score > 0) && (!cur || score > cur.score || (score === cur.score && dk >= (cur.dk || 0)));
+    if (better) {
+      ['life', 'sev', 'lsd', 'ip', 'funeral'].forEach(function (k) { rh[k] = { amount: null, endAge: null }; });          // the best source's figures only: never an old Fact Find's or a weaker document's left beside them
+      if (who) rh.provider = who;
+      applyGroup(state, rh, data, file); rh.riskSrc = { file: String(file || ''), score: score, dk: dk }; res.filled = true;
+    }
+    res.item = rh; return res;
   }
   function applyInvestment(state, item, data, file, o) {
     o = o || {}; var src = srcOf(o.kind === 'astute' ? 'astute' : 'schedule', file);
@@ -856,12 +904,17 @@
   }
   /* Studio 3.5 (Paul 14:57, 14:58): which old documents are read: the NEWEST overview and the NEWEST old-style Fact Find, whatever their year (2015 if that is the newest); never one behind them; never the PDF of the current
      Fact Find (Audio to Text), which is source (1) itself. entries: [{ name, dir, date, item }]. Returns { overview, factFind, skipped: [{ item, name, why }] }. */
-  function pickOldSources(entries) {
+  /* Studio 3.7 (Paul, 04/12/2026, item 7): `before` (a yyyymmdd number: the day THIS review started) leaves out every overview or old Fact Find dated on or after it: this review's own overview (Sitamah's PDF made today) is never an
+     "old" overview. The newest one dated before the review is read, whatever its year. */
+  function pickOldSources(entries, before) {
     var es = (entries || []).map(function (e) { return { e: e, ff: /fact ?find/i.test(e.name || ''), cur: /audio to text/i.test(e.name || ''), k: calc.overviewRank(e.name, e.date, e.dir) }; });
+    var late = before ? es.filter(function (x) { return x.k && (x.k % 10000 ? x.k >= before : Math.floor(x.k / 10000) > Math.floor(before / 10000)); }) : [];
+    es = es.filter(function (x) { return late.indexOf(x) < 0; });
+    var lateOut = late.map(function (x) { return { item: x.e.item, name: x.e.name, why: 'it is dated on or after the start of this review, so it is this review\u2019s own ' + (x.ff ? 'Fact Find' : 'overview') + ', not an old one' }; });
     var by = function (a, b) { return b.k - a.k; }, ov = es.filter(function (x) { return !x.ff; }).sort(by)[0], ff = es.filter(function (x) { return x.ff && !x.cur; }).sort(by)[0];
     return { overview: ov ? ov.e : null, factFind: ff ? ff.e : null, skipped: es.filter(function (x) { return x !== ov && x !== ff; }).map(function (x) {
       return { item: x.e.item, name: x.e.name, why: x.cur ? 'the current Fact Find is read from its own file' : 'only the newest ' + (x.ff ? 'old Fact Find (' + ff.e.name + ')' : 'overview (' + ov.e.name + ')') + ' is read' };
-    }) };
+    }).concat(lateOut) };
   }
   function applyOldFigures(state, data, file, fileDate) {
     data = data || {}; var d = dmy(data.date) || fileDate || '', word = oldWord(file), filled = [], blocks = Array.isArray(data.blocks) ? data.blocks : [];
@@ -894,7 +947,23 @@
         if (did) { if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); }
       });
     });
+    var wl = data.will && typeof data.will === 'object' ? fillWill(state, data.will, file, 'oldfig') : null; if (wl) filled.push(wl);          // Studio 3.7 (item 9)
     return { filled: filled, word: word, date: d };
+  }
+  /* Studio 3.7 (Paul, 04/12/2026, item 9): a Capital Legacy will (its number, start date and premium) found in the client's documents or an older overview fills the EMPTY boxes of the will line (block 11), amber until checked; nothing
+     typed or checked is replaced. Returns the will item when something was filled, else null. */
+  function fillWill(state, info, file, kind) {
+    info = info || {}; var it = (state.blocks.other.items || []).filter(function (x) { return x && x.key === 'will' && !x.removed; })[0]; if (!it) return null;
+    var co = s(info.company || info.insurer), no = s(info.policyNo), sd = dmy(info.startDate || info.doc), pr = n(info.premium), did = false;
+    if (!co && !no) return null;
+    if (it.st === 'confirmed' && it.by === 'person') return null;
+    var empty = function (v) { return v === null || v === undefined || String(v).trim() === ''; };
+    if (co && empty(it.company)) { it.company = co; did = true; }
+    if (no && empty(it.policyNo)) { it.policyNo = no; did = true; }
+    if (sd && empty(it.startDate)) { it.startDate = sd; did = true; }
+    if (calc.isNum(pr) && !calc.isNum(it.premium)) { it.premium = pr; did = true; }
+    if (!did) return null;
+    it.st = 'verify'; it.by = 'page'; it.src = srcOf(kind === 'oldfig' ? 'oldfig' : 'schedule', file); return it;
   }
   var settleOldv = calc.settleOldv;
   /* What an old overview saved as Excel (.xlsx) says, as plain text for the reading: the zip is read in the page, never changed. inflate(bytes) gives a promise of the raw-deflated bytes (DecompressionStream in the browser). */
@@ -932,7 +1001,7 @@
     if (!data || typeof data !== 'object') return true;
     var has = function (v) { return v !== undefined && v !== null && v !== '' && !(typeof v === 'number' && !isFinite(v)); };
     var kind = SPEC_OF[block];
-    if (kind === 'oldfig') return !(Array.isArray(data.blocks) && data.blocks.some(function (b) { return b && ((Array.isArray(b.debts) && b.debts.some(function (d) { return d && (calc.isNum(n(d.instalment)) || s(d.bank)); })) || calc.isNum(n(b.deathIncomePortion))); }));
+    if (kind === 'oldfig') return !(data.will && typeof data.will === 'object' && (s(data.will.policyNo) || s(data.will.company))) && !(Array.isArray(data.blocks) &&          /* Studio 3.7 (item 9): a will number alone is something read */ data.blocks.some(function (b) { return b && ((Array.isArray(b.debts) && b.debts.some(function (d) { return d && (calc.isNum(n(d.instalment)) || s(d.bank)); })) || calc.isNum(n(b.deathIncomePortion))); }));
     if (kind === 'quote') return !(data.lines && data.lines.length) && !has(data.premium);
     if (kind === 'proposal') return !has(data.lump) && !has(data.monthly) && !has(data.netInvested);
     if (kind === 'goal') return !has(data.currentValuePm) && !has(data.futureValuePm) && !has(data.premium);
@@ -946,6 +1015,6 @@
     return !Object.keys(data).some(function (k) { return has(data[k]) && typeof data[k] !== 'object'; }) && !Object.keys(data).some(function (k) { var v = data[k]; return v && typeof v === 'object' && Object.keys(v).some(function (j) { return has(v[j]); }); });
   }
 
-  return { zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

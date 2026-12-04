@@ -106,7 +106,7 @@
       var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 27 : 17) : 9, r.chip ? 17 : 9);          // Studio 3.5.6: room for the Instalment Protector labels wrapped in their cell
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
-        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment }, styles: { minCellHeight: tall } };
+        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
       };
       var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip'),
         r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
@@ -146,7 +146,9 @@
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
     if (o.monthly === calc.NO_INFO) { one('No information', FS.small, AMBERTXT, true); one('available', FS.small, AMBERTXT, true); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); return; }          // Studio 3.2 (item 10)
-    if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); }          // Studio 3.5.2 (item 4): Income portion p.m. needed, in red
+    if (o.monthly === 'N/A') { one('N/A', FS.body, MUTED, false); one(o.label, FS.small, MUTED, false); }          // Studio 3.7 (item 5): paid by the spouse
+    else if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); }          // Studio 3.5.2 (item 4): Income portion p.m. needed, in red
+    if (o.pay) one(o.pay, FS.small, RED, true);
   }
   /* Studio 3.4: the ten columns of the standard table, the same widths as the screen's (Need 13%, Term 11%, Life 11%, Severe 10%, Lump sum 11%, Income 10%, Waiting 9%, ACI 9%, ABI 6%, Premium 10%) */
   var STD_W = [41, 30, 33, 30, 33, 28, 25, 16, 13, 24];
@@ -410,7 +412,7 @@
     var rows = [['medical', 'Medical aid', 'No medical aid.'], ['gap', 'Gap cover', 'No gap cover.'], ['will', 'Will', 'No will recorded.'], ['legacy', 'Legacy protection plan', ''], ['shortterm', 'Short-term insurance', 'No short-term insurance recorded.']].filter(function (r) { var it = by(r[0]); return it && (r[0] !== 'legacy' || (holds(it) && !same)); }).map(function (r) {
       var it = by(r[0]), w = r[0] === 'will' && same ? leg : null, has = holds(it) || !!w, a = String((ans[r[0]] || {}).value || ''), bk = (ans[r[0]] || {}).broker;
       var prov = has ? (calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '-') : (/^(no|none)$/i.test(a) ? r[2] : '-')          /* "No gap cover." only when the Fact Find says none */;
-      var plan = [it.product, it.policyNo].filter(Boolean).join('  |  ') + (w ? ' Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
+      var plan = [it.product, it.policyNo, it.startDate ? 'start ' + it.startDate : ''].filter(Boolean).join('  |  ') + (w ? ' Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
       var bob = bkOf(it, it.key), broker = has || it.ffBroker ? bob.text : '-';          /* Studio 3.5.3 (items 4, 5): Wealth Revolution (Valerie / Cameron), another broker, or not known */
       return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (has || it.ffBroker ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(calc.noteNoBroker(it.note) + (r[0] === 'shortterm' ? (it.note ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')), styles: { halign: 'left', fontSize: FS.small + 1 } }];
     });

@@ -35,8 +35,8 @@ test('acceptance 3: no R0 on a benefit that is not part of its need, never "Not 
 
 test('acceptance 4: every need line has its ACI, its own ABI, a type (Standalone by default) and the debt bank where the Fact Find has it (spec 4.3)', () => {
   const s = marsh(), p = policy(s);
-  assert.deepStrictEqual(p.lines.map(l => calc.abiVal(l, p)), [5, 'N/A', 3, 3], 'each line its own ABI from the document (Studio 3.4: a debt has no ABI)');
-  assert.strictEqual(calc.abiList(p), '5% / 3% / 3%', 'Studio 3.4: the ABI list names each need\'s ABI in the standard order, debts skipped');
+  assert.deepStrictEqual(p.lines.map(l => calc.abiVal(l, p)), [5, 0, 3, 3], 'each line its own ABI from the document (Studio 3.7, Paul 04/12/2026: a debt\'s 0% as the policy schedule prints it)');
+  assert.strictEqual(calc.abiList(p), '5% / 0% / 3% / 3%', 'Studio 3.7 (item 8): the ABI list names each need\'s ABI as the schedule prints it, the debt\'s 0% too');
   const tr = { baseIncrease: 3, lines: [store.newLine('household', { tracker: 2 }), store.newLine('death', { tracker: 0 }), Object.assign(store.newLine('child'), { abi: 1 }), Object.assign(store.newLine('dread'), { abi: 5 }), store.newLine('debt')] };
   assert.deepStrictEqual(tr.lines.map(l => calc.abiVal(l, tr)), [5, 3, 4, 5, 'N/A'], 'Studio 3.4: base increase + tracker; an older ABI below the base is a tracker, the base or more is the whole ABI; a debt N/A');
   const one = { abi: 4, src: { kind: 'schedule' }, st: 'verify', lines: [store.newLine('household'), store.newLine('death')] };

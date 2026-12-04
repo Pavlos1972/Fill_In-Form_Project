@@ -29,14 +29,14 @@ test('N/A and no box: the additional expense line has ONE valid cell (severe ill
   const s = marsh(), T = calc.stdTable(policy(s), s), dr = T.rows.filter(r => r.type === 'dread')[0], db = T.rows.filter(r => r.type === 'debt')[0];
   assert.deepStrictEqual(['life', 'sev', 'lsd', 'ip'].map(k => !!dr.cells[k].na), [true, false, true, true]);
   assert.ok(dr.wait.na, 'no waiting period on the additional expense line');
-  assert.ok(db.abi.na, 'a debt line\'s ABI is N/A');
+  assert.strictEqual(db.abi.v, 0, 'Studio 3.7 (item 8): a debt\'s ABI as the policy schedule prints it (0%)');
 });
 
 test('ABI per need = the yearly base increase plus that need\'s tracker (3% + 2% = 5%; a tracker of 0% gives 3%)', () => {
   const s = marsh(), p = policy(s); p.baseIncrease = 3;
   ofType(p, 'household').tracker = 2; ofType(p, 'death').tracker = 0; ofType(p, 'dread').tracker = 0;
   const T = calc.stdTable(p, s), abi = T.rows.map(r => r.abi.na ? 'N/A' : r.abi.v);
-  assert.deepStrictEqual(abi, [5, 'N/A', 3, 3]);
+  assert.deepStrictEqual(abi, [5, 0, 3, 3]);          // Studio 3.7 (item 8): the debt's printed 0%
   assert.ok(/"tracker"/.test(app('js/ov-docs.js')) && /"baseIncrease"/.test(app('js/ov-docs.js')), 'the reading asks for each need\'s tracker and the base increase');
 });
 

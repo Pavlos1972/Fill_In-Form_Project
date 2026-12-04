@@ -11,10 +11,10 @@ const code = f => app(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '
 
 test('the layout is still 0.1, the saved file gains no key, the changed scripts have new tags', () => {
   const schema = require('../app/js/ov-schema.js');
-  assert.ok(/^(0\.9[89]|1\.[0123456789]|2\.[0123456789]|3\.[0123456](?:\.[123456])?)$/.test(schema.pageVersion), 'the page version moves on (1.0 now)'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(0\.9[89]|1\.[0123456789]|2\.[0123456789]|3\.[01234567](?:\.[123456])?)$/.test(schema.pageVersion), 'the page version moves on (1.0 now)'); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['ov-schema', 'ov-ui', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203)[a-z])').test(h), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203)[a-z])/.test(app(f)), f));
+  ['ov-schema', 'ov-ui', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])').test(h), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])/.test(app(f)), f));
 });
 
 test('the permission question is asked after queryWait even when Chrome has not answered the first question, and the first answer still counts (folders-ui.js)', () => {

@@ -72,7 +72,13 @@
     download(blob, name); toast(util.saveFailText(name, e, true), 20000);
     return true;
   }
-  function currentBase() { return fileBase || store.fileName(state); }
+  /* Studio 3.7 (item 7): the day THIS review started (the earliest of the meeting, the Fact Find's Date completed and the overview date; else today), as yyyymmdd */
+  function reviewStartKey() {
+    var h = state.header, f = state.factFind && state.factFind.facts && state.factFind.facts.header, ks = [h.meetingDate, f && f.date, h.overviewDate].map(function (x) { var d = schema.parseDMY(x); return d ? d.y * 10000 + d.m * 100 + d.d : 0; }).filter(Boolean);
+    if (ks.length) return Math.min.apply(null, ks);
+    var t = new Date(); return t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate();
+  }
+  function currentBase() { return fileBase && !schema.sitamahName(fileBase) ? fileBase : store.fileName(state); }          // Studio 3.7 (item 6): never Sitamah's name
   function readBack(h, text) {
     if (!h || !h.getFile) return Promise.resolve('unchecked');
     return h.getFile().then(function (f) { return f.text(); }).then(function (t) { return t === text ? 'ok' : 'different'; }, function () { return 'unchecked'; });
@@ -122,7 +128,7 @@
       }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });
     });
   }
-  function pdfName() { return schema.fileName(state) + '.pdf'; }
+  function pdfName() { return ovJsonName() + '.pdf'; }          // Studio 3.7 (item 6): the PDF has the overview's own name, never Sitamah's "WR Overview - dd.mm.yy - (...)"
   function makePdf() { return OV.pdf.build(state); }
   /* The PDF goes beside the saved file (the same year folder); a first PDF finds the client's folder like a first Save. */
   function savePdf() {
@@ -372,14 +378,15 @@
     var l = r.line, i = (c.lines || []).indexOf(l), p = cpath + '.lines.' + i, n = T.rows.length;
     var need = '<b>' + esc(r.need) + '</b>';
     if (l.type === 'child') need += '<div class="two">' + inp(p + '.name', 'text', '', 'Name') + inp(p + '.sname', 'text', '', 'Surname') + '</div>';
-    else if (l.type === 'debt') need += '<div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '');          /* Studio 3.5.4 (item 5) */
+    else if (l.type === 'debt') need += '<div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '') + (r.payNote ? '<small class="paynote">' + esc(r.payNote) + '</small>' : '');          /* Studio 3.5.4 (item 5); Studio 3.7 (item 5): who pays it */
     else if (l.type === 'other') need = inp(p + '.label', 'text', '', 'Description');
     if (r.chip) need += '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // the type chip: Accelerated or Standalone
     function pillar(pid) {
       var cell = r.cells[pid]; if (cell.na) return NA_TD;
       var x = '';
       if ('lump' in cell) x += inp(p + '.' + pid + '.lump', 'money');
-      if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +
+      if ('monthly' in cell && cell.monthly === 'N/A') x += '<span class="na">N/A</span><small class="sm">' + esc(r.mlabel) + '</small>';          // Studio 3.7 (item 5): paid by the spouse
+      else if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +
         (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm' + (r.mneed && pid === 'life' ? ' need' : '') + '">' + esc(pid === 'life' || !r.mneed ? r.mlabel : 'Income portion p.m.') + '</small>') + viaNote(l, pid, p);
       if (cell.instalment) x += '<small class="ip">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';
       return '<td class="c">' + x + '</td>';
@@ -778,7 +785,7 @@
       var it = r.it, at = state.blocks.other.items.indexOf(it), p = 'blocks.other.items.' + at, w = r.with, has = holdsOther(it) || !!w, fo = (state.factFind && state.factFind.facts && state.factFind.facts.other) || {}, ffb = ({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).broker;
       var ffans = String(({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).value || '').trim();          // "No gap cover." only when the Fact Find says none
       var bname = it.broker || (ffb && !/^(other broker|paul k)$/i.test(ffb) ? ffb : '');          // spec 4.2: the other broker's name (short-term: Cameron Maritz)
-      var plan = [it.product, it.policyNo].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
+      var plan = [it.product, it.policyNo, it.startDate ? 'start ' + it.startDate : ''].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
       var note = calc.noteNoBroker(it.note) + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : '');
       return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + (it.key === 'legacy' || w ? vb(w ? 'blocks.other.items.' + state.blocks.other.items.indexOf(w) : p) : '') + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');
@@ -788,7 +795,7 @@
   function otherCard(it, i) {
     var p = 'blocks.other.items.' + i, nm = (schema.OTHER_KEYS.filter(function (k) { return k.key === it.key; })[0] || { l: it.key }).l;
     return '<article class="qcard" data-row="' + p + '"><header><span data-tickfor="' + p + '">' + bkIcon(it, it.key) + '</span><h3>' + esc(nm) + '</h3>' + stb(p) + (it.key === 'legacy' ? vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|other">Upload policy schedule&hellip;</button>' : '') + '</header><div class="grid qh">' +
-      lab('Company', inp(p + '.company', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Broker on record', '<div class="bkro">' + bkCell(it, it.key) + '</div>')          /* Studio 3.5.3 (items 4, 5): the same broker on record as the row (calc.brokerOf: the folder, the document, the Fact Find), never a second answer that could disagree */ + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + lab('Note', area(p + '.note', 3), 'wide') + '</div></article>';
+      lab('Company', inp(p + '.company', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date')) + lab('Broker on record', '<div class="bkro">' + bkCell(it, it.key) + '</div>')          /* Studio 3.5.3 (items 4, 5): the same broker on record as the row (calc.brokerOf: the folder, the document, the Fact Find), never a second answer that could disagree */ + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + lab('Note', area(p + '.note', 3), 'wide') + '</div></article>';
   }
 
   /* ---------- 7.6 Needs & shortfall: the FNA shown and the shortfall worked from it ---------- */
@@ -928,6 +935,14 @@
   function policyUnder(it, p) { return it.cmp || it.cmpFile || calc.cmpApplies(it) ? '<div class="under">' + payoutBlock(it, p) + '</div>' : ''; }          /* Studio 3.5: every BrightRock policy shows its own guide's block, or says it was not found */
 
   /* ---------- block 3: group benefits and personal investments ---------- */
+  /* Studio 3.7 (item 2): every statement attached to a group item (one per document found), each with its own View button; the one that holds the actual risk figures says so */
+  function stmtsHTML(it, p, mode) {
+    var list = Array.isArray(it.statements) ? it.statements : []; if (!list.length) return '';
+    return '<div class="stmts"><b>Statements on file (' + list.length + ')</b>' + list.map(function (st, k) {
+      var main = it.riskSrc && it.riskSrc.file === st.file;
+      return '<span class="stmt' + (main ? ' stmtsrc' : '') + '">' + esc(st.file) + (st.date ? ' <small>' + esc(st.date) + '</small>' : '') + (main ? ' <small class="okline">the actual risk figures</small>' : '') + ' ' + (OV.view ? OV.view.button(state, p + '.statements.' + k, mode) : '') + '</span>';
+    }).join('') + '</div>';
+  }
   function groupCard(it, i) {
     var p = 'blocks.group.items.' + i, body;
     if (it.kind === 'risk') {
@@ -936,10 +951,10 @@
         '<div class="grid qh pg">' + PIL.map(function (pl) { return lab(pl.l + (pl.id === 'ip' ? ' (R p.m.)' : ' (R)'), inp(p + '.' + pl.id + '.amount', 'money')) + lab(pl.l + ': benefit ends', inp(p + '.' + pl.id + '.endAge', 'text', '', 'e.g. 65 or Whole of life')); }).join('') + lab('Funeral cover, member (R)', inp(p + '.funeral.amount', 'money')) + lab('Funeral cover ends', inp(p + '.funeral.endAge', 'text', '', 'e.g. 65 or Whole of life')) + '</div>';
     } else {
       body = '<div class="grid qh">' + lab('Provider', inp(p + '.provider', 'text')) + lab('Fund value (R)', inp(p + '.value', 'money')) + lab('Employer contribution (R p.m.)', inp(p + '.employer', 'money')) + lab('Employee contribution (R p.m.)', inp(p + '.employee', 'money')) +
-        lab('Annual contribution increase (%)', inp(p + '.aci', 'pct')) + lab('Note', inp(p + '.note', 'text', '', 'e.g. POI needed')) +
+        lab('Annual contribution increase (%)', inp(p + '.aci', 'pct')) + lab('Death benefit (R), as the statement prints it', inp(p + '.deathBenefit', 'money')) + lab('Note', inp(p + '.note', 'text', '', 'e.g. POI needed')) +
         lab('Start date', inp(p + '.startDate', 'date')) + lab('Value date (statement)', inp(p + '.statementDate', 'date')) + lab('Rate of return (%), only as the fund states it', inp(p + '.returnRate', 'pct')) + lab('Rate of return basis', inp(p + '.returnBasis', 'text', '', 'e.g. p.a. (IRR to 30/09/2026)')) + '</div>';
     }
-    return '<article class="qcard" data-row="' + p + '"><header><h3>' + esc(schema.GROUP_KINDS[it.kind] || it.kind) + ' · ' + esc(calc.nameNo(it.provider, it.policyNo) || '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|group">Upload statement&hellip;</button></header>' + body + '</article>';
+    return '<article class="qcard" data-row="' + p + '"><header><h3>' + esc(schema.GROUP_KINDS[it.kind] || it.kind) + ' · ' + esc(calc.nameNo(it.provider, it.policyNo) || '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|group">Upload statement&hellip;</button></header>' + stmtsHTML(it, p, 'studio') + body + '</article>';
   }
   /* Round 2.7 (rulebook section 6): a group benefit Astute lists with R0 keeps the latest amount on file, and says so (an amber note for the adviser; not printed). */
   function zeroNotes() {
@@ -1523,7 +1538,7 @@
     } else if (!data) {
       res.msg = name + ': recorded. Use the Upload button on the item it is for, and type its details (or switch reading on in Settings).';
     } else if (block === 'other') {
-      if (!o.target) { res.msg = name + ': use the Upload button on the legacy protection plan.'; res.warn = true; }
+      if (!o.target) { var wi = D.fillWill(state, { company: data.insurer || 'Capital Legacy', policyNo: data.policyNo, startDate: data.doc, premium: data.premium }, name); res.msg = name + ': ' + (wi ? 'the will line is filled in from it (Capital Legacy number, start date, premium); amber until it is checked.' : 'nothing new for the will line (its boxes are filled already). For the legacy protection plan use the Upload button on it.'); if (!wi) res.warn = true; }          /* Studio 3.7 (item 9) */
       else { D.applyOther(state, o.target, data, name); res.msg = name + ': the legacy protection plan is filled in; amber until it is checked.'; }
     } else if (block === 'astute') {
       var a = D.applyAstute(state, data, name);
@@ -1534,6 +1549,13 @@
         if (r.skipped.length) res.msg += ' Left as they are: ' + r.skipped.join('; ') + '.';
         if (r.unmatched.length) { res.msg += ' In Astute but not in the Fact Find\u2019s ' + g[1] + ': ' + r.unmatched.join(', ') + '.'; res.warn = true; }
       });
+    } else if ((block === 'group' || (block === 'investments' && !o.target && D.fundKindOf(data, name) && /pension|provident|preservation|retirement fund|umbrella|forbes/i.test([data.provider, data.product, name].join(' ')))) && !o.target) {          /* Studio 3.7 (Paul, 04/12/2026, items 1 to 3): every group-related document is placed by what it holds; a fund statement read as an investment goes to its fund row, never to Investments */
+      var gd = block === 'investments' ? { provider: data.provider, kind: data.product, value: data.gross, statementDate: data.valueDate, startDate: data.startDate, policyNo: data.policyNo, returnRate: data.returnRate, returnBasis: data.returnBasis, broker: data.broker } : data;
+      var pg = D.placeGroupDoc(state, gd, name), gi = pg.item; block = 'group';
+      if (file.wrLinked) gi.brokerFolder = file.wrLinked;
+      res.item = gi;
+      res.msg = name + ': ' + (pg.role === 'fund' ? 'the ' + (schema.GROUP_KINDS[gi.kind] || gi.kind || 'fund').toLowerCase() + ' row of ' + (gi.provider || 'the fund') + ' is filled in from it' + (pg.added ? ' (not in the Fact Find: added and marked)' : ' (the Fact Find\u2019s row, updated)') : pg.filled ? 'the group risk benefits of ' + (gi.provider || 'the scheme') + ' are filled in from it (the document with the actual risk figures)' : 'attached to the group risk benefits of ' + (gi.provider || 'the scheme') + ' (another document holds the actual risk figures)') + '; amber until checked.';
+      if (pg.added) res.warn = true;
     } else {
       var item = o.target || D.matchItem(listOf(block), data, nameOf(block));
       if (item && item.ambiguous) { res.msg = name + ': more than one item could be this one (' + item.ambiguous.map(function (x) { return (x.insurer || x.provider || 'item') + (x.policyNo ? ' ' + x.policyNo : '') + (calc.isNum(x.premium) ? ' R' + x.premium : ''); }).join(', ') + '). Use the Upload button on the right item.'; res.warn = true; }
@@ -1615,6 +1637,20 @@
     var k = function (f) { var c = D.classify(f.name) || {}, d = schema.parseDMY(c.date || ''); return d ? d.y * 10000 + d.m * 100 + d.d : 0; };
     return hits.sort(function (a, b) { return k(b) - k(a) || ((b.lastModified || 0) - (a.lastModified || 0)); })[0];
   }
+  /* Studio 3.7 (item 8): the policy folder whose name carries the policy's number, its files and the files of its Policy Schedules folder (and that folder's year folders): read only. Resolves { file, num } or null. */
+  function policyGuideSearch(client, nums) {
+    var FL = window.FF && FF.folders; if (!FL || !FL.findFiles || !client || !client.entries) return Promise.resolve(null);
+    var dirs = [];
+    return (async function () {
+      for await (var e of client.entries()) if (e[1].kind === 'directory' && nums.some(function (nn) { return nn.length >= 5 && String(e[0]).replace(/\D/g, ' ').split(' ').indexOf(nn) >= 0; })) dirs.push(e[1]);
+      for (var i = 0; i < dirs.length; i++) {
+        var fs = await FL.findFiles(dirs[i], DOC_RE);
+        for await (var s of dirs[i].entries()) if (s[1].kind === 'directory' && /schedule/i.test(s[0])) fs = fs.concat(await FL.findFiles(s[1], DOC_RE));
+        for (var j = 0; j < nums.length; j++) { var h = guideIn(fs, nums[j]); if (h) return { file: h, num: nums[j] }; }
+      }
+      return null;
+    })().catch(function () { return null; });
+  }
   function autoGuide(q, o) {
     var num = String(q.number || '').replace(/\D/g, '');
     if (!(calc.cmpApplies(q) || (q.cmpFile && !q.cmp)) || (q.cmp && !calc.cmpStale(q.cmp))) return Promise.resolve(null);          /* Studio 3.5.4 (item 3): a guide on file with no pay-out read is read again too */          /* Studio 3.5.1: a block saved before the guide's other figures were read is read again from its guide */          /* Studio 3.5: every BrightRock quote with a household need, and a BrightRock policy */
@@ -1627,11 +1663,15 @@
       if (o.guides) o.guides[num] = true;
       return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q, owner: q, refresh: !!(q.cmp && calc.cmpStale(q.cmp)) }); }).then(function (r) { if (q.cmp) { delete q.cmpFile; delete q.cmpWhy; } else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; q.cmpWhy = 'open'; return { msg: calc.cmpUnread(q), warn: true }; });          /* Studio 3.5.4 (item 3): a file that cannot be opened is never called a scan */
     }
-    var pool = (o.pool || []).filter(function (f) { return DOC_RE.test(f.name); }), hit = guideIn(pool, num);
+    /* Studio 3.7 (Paul, 04/12/2026, item 8): a current policy's own guide is also filed under its POLICY number ("BR CMPO - <policy no>" in the policy folder's Policy Schedules): both numbers are looked for */
+    var nums = q.kind ? [num] : [String(q.quoteNo || '').replace(/\D/g, ''), String(q.policyNo || '').replace(/\D/g, '')].filter(Boolean);
+    var inAny = function (fs) { for (var j = 0; j < nums.length; j++) { var h = guideIn(fs, nums[j]); if (h) { num = nums[j]; return h; } } return null; };
+    var pool = (o.pool || []).filter(function (f) { return DOC_RE.test(f.name); }), hit = inAny(pool);
     if (hit) return read(hit);
-    function search(dir) { return FL && FL.findFiles && dir ? FL.findFiles(dir, DOC_RE).then(function (fs) { var h = guideIn(fs, num); return h ? read(h) : none; }, function () { return none; }) : Promise.resolve(none); }
+    function search(dir) { return FL && FL.findFiles && dir ? FL.findFiles(dir, DOC_RE).then(function (fs) { var h = inAny(fs); return h ? read(h) : none; }, function () { return none; }) : Promise.resolve(none); }
     if (o.dir) return search(o.dir);
     if (!FU || !FU.clientFolder) return Promise.resolve(none);
+    if (!q.kind) return FU.clientFolder({ sname: state.header.sname, fname: state.header.fname }, 'client').then(function (res) { return res.reason ? none : policyGuideSearch(res.handle, nums).then(function (h) { if (h) { num = h.num; return read(h.file); } return none; }); }, function () { return none; });
     return FU.clientFolder({ sname: state.header.sname, fname: state.header.fname }, 'quote').then(function (res) { return res.reason ? { msg: 'No change moment pay-out guide was looked for: ' + (REASONS[res.reason] || 'the client’s folder could not be opened.'), warn: true } : search(res.handle); }, function () { return none; });
   }
   function blockChoices() { return [['followup', 'Follow-Up Summary Notes'], ['fna', 'FNA quote'], ['shortfallQuote', 'Shortfall quote'], ['reduced', 'Reduced quote'], ['comparative', 'Comparative quote'], ['svFna', 'Servicing FNA quote'], ['svShortfall', 'Servicing shortfall quote'], ['svReduced', 'Servicing reduced quote'], ['svIncrease', 'Straight increase quote'], ['svReduction', 'Straight reduction quote'], ['policies', 'Current policy schedule'], ['group', 'Group or fund statement'], ['investments', 'Investment statement'], ['proposed', 'Proposed investment'], ['goals', 'Goal analysis report'], ['astute', 'Astute report'], ['cmp', 'Change moment pay-out guide'], ['', 'Skip it']]; }
@@ -1803,7 +1843,7 @@
       })
       .then(function () {                                                                                // Studio 3.2: the old overviews and Fact Finds, newest first, only while a figure is still missing
         /* Studio 3.5 (Paul 14:47): ONLY the client's NEWEST overview is read for a missing figure ("the latest overview, and that is it"); older overviews and old Fact Finds are never read for figures */
-        var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }));
+        var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }), reviewStartKey());
         pk.skipped.forEach(function (x) { log.push({ msg: x.name + ': not read for figures: ' + x.why + '.', warn: false }); });
         return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); });
       })
@@ -1887,6 +1927,8 @@
       if (blk && calc.needed(state, blk).on === false) notAsked.set(f, blk);
     });
     var tick = res.files.map(function (f) {
+      var gc = D.classify(f.name, (f.rel || []).join(' \\ '));
+      if (gc && gc.block === 'group' && !(F && F.isManual && F.isManual(f.name))) return true;          // Studio 3.7 (Paul, 04/12/2026, item 1): EVERY group-related document is read (benefit statements, fund booklets and statements, Group Risk Benefits analyses); the page decides which holds the risk figures
       if (f.group != null) { var g = groups[f.group], pr = plan && plan.live ? plan.live[f.group] : null; return !!(g && g.block && f.role !== 'manual' && g.pick && g.pick.file === f && !(pr && pr.ff === 'none')); }          // a policy the Fact Find does not list would be read and then refused (this page follows the Fact Find), so it is not ticked: the chip says why
       var c = D.classify(f.name, (f.rel || []).join(' \\ '));
       var base = !!(c && !c.viaReview && (c.block !== 'followup' || f === tickFu) && (c.block !== 'astute' || !tickAs.best || f === tickAs.best));          // a document that is a quote only because it sits in a Review folder (1.6) is listed as one and left for the adviser to tick: nothing says it IS a quote
@@ -1894,7 +1936,7 @@
       if (base && past.has(f)) return false;                                                                   // Studio 3.4 (fault 8): only quotes of THIS review (the latest FNA keeps its own rule)
       if (base && older.has(f)) return false;                                                                  // an older year's quote (round 1.6: every kind, the latest year folder first)
       if (base && signedTwin.get(f) === true) return false;                                                    // round 2.1: a signed copy beside its unsigned quote
-      if (base && notAsked.has(f)) return false;                                                               // round 2.2: a quote nobody asked for is listed, not ticked
+      /* Studio 3.7 (Paul, 04/12/2026, item 4): a quote of THIS review is always loaded and ticked, also when the Fact Find did not ask for it (it is marked amber "not asked for in the Fact Find"); replaces round 2.2's unticked list */
       return base && (!kn.tick.has(f) || kn.tick.get(f));
     });
     /* Studio 3.2 (item 4): the Group benefits page is never empty when a statement exists: when no group statement is ticked, the newest found is (a statement of this year first, else the newest of any year) */
@@ -1956,10 +1998,10 @@
     /* Studio 3.0 (spec 14.2 and 6): a document of an earlier year is not read; it is listed only in the folded "Not used (earlier years)" list at the end, with the quotes of this overview that are History (each can come back:
        Back to this review, Paul's answer i) and the folders that are not live. */
     var earlier = function (x) { var w = tp.older && tp.older.get(x.f); return (tp.past && tp.past.has(x.f)) || (!!w && /^(older year|no year found)/.test(String(w))); }          /* Studio 3.4 (fault 8): a quote of an earlier review goes to the folded list only */, restOld = rest.filter(earlier); rest = rest.filter(function (x) { return !earlier(x); });
-    var restNot = rest.filter(function (x) { return tp.notAsked && tp.notAsked.has(x.f); }), restAsked = rest.filter(function (x) { return !(tp.notAsked && tp.notAsked.has(x.f)); });          // round 2.2
+    var restNot = [], restAsked = rest;          // Studio 3.7 (item 4): a quote of this review the Fact Find did not ask for is listed with the others, ticked
     var rowOf2 = function (x) {
       var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ '));
-      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; found, not asked for (the Fact Find does not ask for ' + schema.blocksById[tp.notAsked.get(x.f)].title.toLowerCase() + '): click Add it to load it with the others' : ''), '', '', !!(tp.notAsked && tp.notAsked.has(x.f)));
+      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; not asked for in the Fact Find: loaded all the same and marked amber' : ''), '', '', false);
     };
     restAsked.forEach(rowOf2);
     var anyAsked = restAsked.some(function (x) { var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ ')); return c && schema.blocksById[c.block] && schema.blocksById[c.block].need; });

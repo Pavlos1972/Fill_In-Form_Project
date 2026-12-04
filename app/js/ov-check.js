@@ -49,6 +49,7 @@
         var cf = conflicts.filter(function (c) { return c.quote === q; })[0];
         if (calc.isServicing(q) && !calc.servicingPolicy(state, q)) add('sv.policy', block, where, q.onPolicy ? 'The current policy this quote is tied to (' + [q.onPolicy.insurer, q.onPolicy.number].filter(Boolean).join(' ') + ') is not in Current personal risk policies (it is no longer there, or its schedule has not been read yet): read its schedule, or choose the policy again.' : 'A servicing quote is about ONE current policy: choose which one (the policy box on the quote).');
         if (q.nameKind && q.nameKind !== q.kind && schema.blockOfQuote[q.nameKind]) add('kind.name', block, where, 'The file name says ' + schema.blocksById[schema.blockOfQuote[q.nameKind]].title.toLowerCase() + '; its lines ' + ({ svchange: 'add AND remove lines', svincrease: 'only add or raise lines', svreduction: 'only remove or lower lines' }[q.kind] || 'say otherwise') + ', so it is shown as ' + schema.blocksById[block].title + '.');          // Studio 3.0 (spec 9): the kind follows the lines
+        if (!calc.parentOf(state, q) && schema.blocksById[block] && schema.blocksById[block].need && calc.needed(state, block).by === 'added') add('notasked', block, where, 'Not asked for in the Fact Find: this quote of this review was found in the client\u2019s folder and loaded.', null, 'Not asked for in the Fact Find');          /* Studio 3.7 (Paul, 04/12/2026, item 4) */
         if (cf) add('accept.second', block, where, 'Another quote is also accepted (' + cf.others.map(qLabel).join(' and ') + '): only one quote can be accepted, unless this is a deliberate second policy alongside the first (tick that on the quote).');
         if (kind === 'fna' && isNum(h.netIncome) && figures) {
           [['life', t.life.monthly, 'Life cover'], ['lsd', t.lsd.monthly, 'Lump sum disability'], ['ip', t.ip.monthly, 'Income protector']].forEach(function (x) {
@@ -161,7 +162,7 @@
       ROW = g.id;
       var where = g.provider || 'Group benefit';
       if (calc.isNum(g.lifeMultiple)) add('group.multiple', 'group', where, 'The group life is stated only as ' + g.lifeMultiple + ' x pensionable salary' + (calc.isNum(g.salary) ? ' (salary ' + fmtR(g.salary) + ')' : '') + ': check the amount with the scheme.');          // Studio 3.3 (item 3)
-      if (g.kind === 'risk') schema.PILLARS.forEach(function (p) { var c = g[p.id]; if (c && isNum(c.amount) && (c.endAge == null || c.endAge === '')) add('gaps', 'group', where, p.l + ': the age the benefit ends is not filled in (read it from the statement).'); });
+      if (g.kind === 'risk') schema.PILLARS.forEach(function (p) { var c = g[p.id]; if (c && isNum(c.amount) && c.amount > 0 && (c.endAge == null || c.endAge === '')) add('gaps', 'group', where, p.l + ': the age the benefit ends is not filled in (read it from the statement).'); });
       else if (g.st !== 'ff' && g.st !== 'empty' && g.employer == null && g.employee == null) add('gaps', 'group', where, 'The contributions are not filled in: a payslip (POI) is needed.');
       if (g.kind === 'risk' && g.astuteZero && g.astuteZero.list && g.astuteZero.list.length) add('gaps', 'group', where, 'Astute ' + (g.astuteZero.date || '') + ' lists ' + g.astuteZero.list.length + ' benefit' + (g.astuteZero.list.length > 1 ? 's' : '') + ' with R0: the latest amounts on file are kept. Ask the employer / insurer for a current statement.');          // round 2.7, rulebook section 6
     });
@@ -369,6 +370,18 @@
   }
   /* Studio 3.5 (Paul 14:57): source (1) of a missing figure is the client's CURRENT Fact Find (the JSON the Studio reads): a debt's monthly instalment it holds fills the empty cell (life cover and lump sum disability, the debt's
      one instalment) of every BrightRock policy and quote, with ONE source kept (`oldsrc`, named only in the Checks panel). Then the newest overview, then the newest old Fact Find (ov-docs.js applyOldFigures). No other quote is a source. */
+  /* Studio 3.7 (Paul, 04/12/2026, item 5): who pays a debt, from the Fact Find's Payer. Spouse: the client pays nothing, so the monthly instalment of life cover and lump sum disability is N/A (with the red note "Monthly instalment paid
+     by spouse"), never counted, never missing. Joint (50/50): the client's half shows (the Fact Find's own instalment is already the client's half) with the red note "50% of instalment paid by spouse". Returns 1 when the line changed. */
+  function payerSettle(l, d) {
+    var who = d ? String(d.payer || '').toLowerCase() : '', want = who === 'spouse' ? 'spouse' : who === 'joint' ? 'joint' : '', was = l.paidBy || '', ch = 0;
+    if (want) { if (was !== want) { l.paidBy = want; ch = 1; } } else if (was) { delete l.paidBy; ch = 1; }
+    ['life', 'lsd'].forEach(function (pid) {
+      var c = l[pid]; if (!c || typeof c !== 'object') return;
+      if (want === 'spouse' && c.monthly !== 'N/A') { c.monthly = 'N/A'; if (l.oldsrc) delete l.oldsrc[pid + '.monthly']; if (l.via) delete l.via[pid + '.monthly']; ch = 1; }
+      else if (want !== 'spouse' && was === 'spouse' && c.monthly === 'N/A') { c.monthly = null; ch = 1; }          // no longer the spouse's: the client's instalment is filled again
+    });
+    return ch;
+  }
   function fillInstalments(state) {
     var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], all = calc.active(state.blocks.policies.items).filter(function (it) { return /bright/i.test(it.insurer || ''); });
     if (!ffDebts.length) return 0;
@@ -378,7 +391,8 @@
       var lines = calc.activeLines(q), ffOf = {};
       calc.matchDebts(lines, ffDebts).pairs.forEach(function (p) { ffOf[p.line.id] = p.ff; });
       lines.forEach(function (l) {
-        if (l.type !== 'debt' || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst)) return;
+        if (l.type === 'debt') n += payerSettle(l, ffOf[l.id]);          // Studio 3.7 (item 5)
+        if (l.type !== 'debt' || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst) || l.paidBy === 'spouse') return;
         var did = false;
         ['life', 'lsd'].forEach(function (pid) {
           if (!l[pid] || typeof l[pid] !== 'object') return;          // a cell that is N/A on this line is never made into a figure
@@ -474,5 +488,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { checkKey: checkKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { checkKey: checkKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });
