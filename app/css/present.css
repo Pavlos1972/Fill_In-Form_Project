@@ -407,3 +407,22 @@
 /* Studio 3.9.2 (Paul's answer 1): "Not on document" in the ACI cell is the same size as an ACI figure, whole words on one or two lines, never broken mid-word; the column widths do not change */
 .pres .ptbl.std td.mid[data-pil="aci"] { padding-left: 2px; padding-right: 2px; }
 .pres .ptbl.std td.mid .na.notdoc { display: inline-block; font-size: 12px; line-height: 1.25; white-space: normal; overflow-wrap: normal; word-break: keep-all; hyphens: none; letter-spacing: -.01em; }
+/* Studio 3.9.2: the heading card kept compact so every quote still fits 1280x720 at 55% or more: the View button on the title's row, the rates pill and the terms button side by side under the premium */
+.pres .hcard { padding: 10px 16px; margin-bottom: 8px; }
+.pres .hcard .hview { flex-basis: auto; order: 3; }
+.pres .hcard .hmeta { order: 4; }
+.pres .hcard .hl > .pchips, .pres .hcard .hl > .svsw { order: 5; }
+.pres .hcard .hr { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; max-width: 360px; gap: 6px 8px; }
+.pres .hcard .hprem { flex-basis: 100%; text-align: right; }
+.pres .ptbl small.red.ipced { font-size: 10.5px; line-height: 1.1; letter-spacing: -.01em; }
+.pres .phead { margin: 2px 2px 6px; gap: 6px 12px; }
+.pres .pnote.fnaline { margin: 0 4px 4px; }
+.pres .ptools { margin-bottom: 6px; }
+.pres .phead .pbtns2 .pbtn { padding-top: 3px; padding-bottom: 3px; }
+.pres .hcard { padding: 8px 16px; }
+.pres .hcard .htitle { font-size: 21px; }
+.pres .hcard .hprem { font-size: 26px; }
+.pres .hcard .hprem { line-height: 1; }
+.pres .hcard .hr { gap: 5px 8px; }
+.pres .hcard .rates.red { padding: 2px 11px; }
+.pres .hcard .termsbtn, .pres .hcard .stdrates { padding-top: 3px; padding-bottom: 3px; }

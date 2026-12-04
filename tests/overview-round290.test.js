@@ -22,9 +22,9 @@ function marsh() {
 }
 const cards = st => st.sections.reduce((a, x) => a.concat(x.cards.map(c => Object.assign({ sec: x.id }, c))), []);
 
-test('Studio 3.0 (spec 7.6, 15): the front page: the last FNA is told on the Needs & shortfall card under Where the client is now, with no premium, and is not a quote of this review', () => {
+test('Studio 3.0 (spec 7.6, 15), 3.9.2: the front page: the last FNA is told on the Needs & shortfall card at the top of This review, with no premium, and is not a quote of this review', () => {
   const st = pres.story(marsh()), c = cards(st), last = c.find(x => x.id === 'needs');
-  assert.ok(last && last.sec === 'now', 'under Where you are now');
+  assert.ok(last && last.sec === 'review' && st.sections.find(x => x.id === 'review').cards[0].id === 'needs', 'Studio 3.9 / 3.9.2: the first card of This review');
   assert.strictEqual(last.text, 'Your last needs analysis is from 2025; none was done in 2026.', 'the spec\'s own sentence');
   assert.doesNotMatch(last.text, /R\d/, 'no premium for the last FNA');
   assert.ok(!c.some(x => x.id === 'fna'), 'not a quote of this review');
@@ -40,14 +40,13 @@ test('the front page follows the rulebook\'s order: Where you are now, This revi
   cards(st).filter(x => x.sec === 'also').forEach(x => assert.ok(['medical', 'will', 'shortterm'].includes(x.id), x.id + ' in Also in place'));
 });
 
-test('Studio 3.0 (spec 2, 15): the tabs follow the menu: Retirement funds and Needs & shortfall under Where the client is now; Business and then Also in place last', () => {
+test('Studio 3.0 (spec 2, 15), 3.9.2: the tabs follow the Studio: Retirement funds under Where the client is now, Needs & shortfall heads This review, Business last; empty sections hidden', () => {
   const s = marsh();
   assert.ok(pres.tabOn(s, 'needs') && !pres.blockOn(s, 'fna'), 'the last FNA opens on Needs & shortfall, not as an FNA quote');
   assert.ok(pres.tabOn(s, 'retirement') && pres.tabOn(s, 'business'));
   const o = pres.shownOrder(s);
-  assert.deepStrictEqual(o.slice(0, 6), ['map', 'policies', 'group', 'investments', 'retire', 'needs']);
-  assert.deepStrictEqual(o.slice(-2), ['business', 'other'], 'Business, then Also in place, last');
-  const n = store.blank(); assert.ok(!pres.tabOn(n, 'business') && pres.tabOn(n, 'retirement') && pres.tabOn(n, 'needs'), 'no business: left off; the pages of Where the client is now are always there (spec 15)');
+  assert.deepStrictEqual(o, ['map', 'policies', 'retire', 'needs', 'business'], 'Studio 3.9.2: only the sections with content (no group, investments or medical aid here), in the tabs\' order; Business last');
+  const n = store.blank(); assert.ok(!pres.tabOn(n, 'business') && !pres.tabOn(n, 'retirement') && !pres.tabOn(n, 'needs'), 'no business, no fund, no FNA: each left off (Studio 3.9.2: empty sections hidden in the Presentation)');
 });
 
 test('History never reaches the Presentation: a quote the client turned down is not a slide', () => {

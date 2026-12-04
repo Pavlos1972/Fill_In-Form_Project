@@ -1,4 +1,4 @@
-# Client Overview Studio: the content standard (Studio 3.9.1)
+# Client Overview Studio: the content standard (Studio 3.9.2)
 
 Paul's rule of 4 December 2026 (spec section 20.16, item 10): **one standard says what EVERY section shows on the screen (the Studio), in the PDF and in the Presentation, so nothing appears that is not listed.** The Studio is Paul's working page; the PDF and the Presentation are for the client.
 
@@ -19,7 +19,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Cover and client details | Astute report date | yes | no | no |
 | Cover and client details | here’s what we’ll cover today | no | no | yes |
 | Personal risk policies | Personal risk policies | yes | yes | yes |
-| Personal risk policies | Insurer | yes | yes | yes |
+| Personal risk policies | Insurer | yes | yes | if any |
 | Personal risk policies | Policy number | yes | yes | yes |
 | Personal risk policies | Date of commencement | yes | no | no |
 | Personal risk policies | Schedule date not printed | yes | yes | yes |
@@ -41,7 +41,8 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Income portion p.m. | yes | yes | yes |
 | Personal risk policies | Monthly instalment | yes | yes | yes |
 | Personal risk policies | Instalment Protector | yes | yes | yes |
-| Personal risk policies | To be ceded to the bank | yes | yes | yes |
+| Personal risk policies | To be ceded to the bank | yes | yes | no |
+| Personal risk policies | Instalment Protector, ceded to the bank (in red, the Presentation's income protector cell of a debt; Studio 3.9.2) | no | no | if any |
 | Personal risk policies | 50% of instalment paid by spouse | if any | if any | if any |
 | Personal risk policies | Spouse pays | if any | if any | if any |
 | Personal risk policies | Standalone | yes | yes | yes |
@@ -67,7 +68,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Group risk benefits | the actual risk figures | yes | no | no |
 | Group risk benefits | View statement | yes | no | yes |
 | Investments | Investments | yes | yes | yes |
-| Investments | No personal investments in place. | yes | yes | yes |
+| Investments | No personal investments in place. | yes | yes | no |
 | Retirement and pension / provident funds | Retirement and pension / provident funds | yes | yes | yes |
 | Retirement and pension / provident funds | Pension fund | yes | yes | yes |
 | Retirement and pension / provident funds | Through employer | yes | yes | yes |
@@ -77,13 +78,13 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Retirement and pension / provident funds | Fact Find | yes | yes | yes |
 | Retirement and pension / provident funds | Value: two sources disagree. | yes | no | no |
 | Retirement and pension / provident funds | Employee contribution (R p.m.) | yes | no | no |
-| Medical aid, will & short-term | Medical aid, will & short-term | yes | yes | yes |
-| Medical aid, will & short-term | Medical aid | yes | yes | yes |
+| Medical aid, will & short-term | Medical aid, will & short-term | yes | yes | if any |
+| Medical aid, will & short-term | Medical aid | yes | yes | if any |
 | Medical aid, will & short-term | Gap cover | yes | yes | if any |
 | Medical aid, will & short-term | Will | yes | yes | yes |
-| Medical aid, will & short-term | Short-term insurance | yes | yes | yes |
+| Medical aid, will & short-term | Short-term insurance | yes | yes | if any |
 | Medical aid, will & short-term | Managed by Cameron Maritz | yes | yes | if any |
-| Medical aid, will & short-term | This was not discussed in our last meeting. | no | no | yes |
+| Medical aid, will & short-term | This was not discussed in our last meeting. | no | no | no |
 | Needs & shortfall | Needs & shortfall | yes | yes | yes |
 | Needs & shortfall | Shortfall | yes | yes | yes |
 | Needs & shortfall | Current cover | yes | yes | yes |
@@ -93,7 +94,11 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Needs & shortfall | The needs analysis | no | no | yes |
 | Needs & shortfall | The shortfall | yes | no | yes |
 | Needs & shortfall | Servicing FNA | yes | yes | yes |
-| Servicing quotes | Servicing quotes | yes | yes | no |
+| Servicing quotes | Servicing quotes | yes | yes | yes |
+| Servicing quotes | 1 of n (the compact servicing selector, only with more than one servicing quote; Studio 3.9.2) | no | no | if any |
+| Servicing quotes | Document not linked (a View button whose document cannot be reached; Studio 3.9.2) | no | no | if any |
+| Servicing quotes | Loadings & exclusions (n) (the red button in the heading card; Studio 3.9.2) | no | no | if any |
+| Servicing quotes | Waiting period | yes | yes | yes |
 | Servicing quotes | Servicing shortfall | yes | yes | yes |
 | Servicing quotes | Servicing reduced | yes | yes | yes |
 | Servicing quotes | Straight increase | yes | yes | yes |
@@ -167,7 +172,9 @@ Rules the table does not list but that hold everywhere:
 
 Every policy schedule, FNA, shortfall, reduced, comparative, servicing and new policy quote is presented the SAME way: what one has, every other that has it shows in the same place and wording. **Uniformity never removes anything: when kinds differ, the missing element is ADDED (the richer version wins); anything that would be removed needs Paul's yes first.** On the Presentation each element carries `data-uni`; `tests/browser/t-overview-uniform.js` draws a policy, a servicing quote and a new quote on the invented client and fails when an element one has is missing from another that has it, or comes in another order. *if it has one*: shown only when that policy or quote has the thing (terms, a debt with an Instalment Protector).
 
-| Element (in this order) | data-uni | Policy | Servicing quote | New quote |
+**Studio 3.9.2 (Paul's Presentation redesign, GO 04/12 16:37; NOTHING removed, uniformity by adding):** in the PRESENTATION every policy and every quote has ONE heading card (`data-uni="head"`): a status badge; a title naming the kind and the number (*BrightRock Policy schedule · <no>*, *BrightRock Servicing quote · CP <no>* (never *change*), *Servicing shortfall quote*, *Reduced quote*, *<Insurer> Comparative quote · Quote <no>*); ONE meta line (`meta`: a policy *product · Start · Schedule date · Disability to age · Broker on record*; a quote *Dated · changes <insurer> policy <no> · starts · Disability to age*); a View button (*Document not linked*, disabled, when the document cannot be reached); the premium big on the right; under it ONE red rates pill (`rates`) and EITHER the red *Loadings & exclusions (n)* button (`terms`) OR the green *Standard rates* (`std`). The grey detail line (`det`) and the Instalment Protector sentence (`ipnote`) are no longer drawn on the Presentation's slides: every fact of the detail line is on the same page (rates: the pill; disability to age: the meta line; ACI: the ACI column; monthly premium: the big premium and the bar), and the sentence is the first Income protector key point (and a debt line's), with *Instalment Protector, ceded to the bank* in red in the debt's income protector cell. The Studio screen and the PDF keep both exactly as before. The servicing *On <policy>* line is in the meta line; the red *...: included in this quote* line goes when every term is printed (the warning when something is missing stays); the servicing selector is a compact *‹ 1 of n ›* only when there is more than one servicing quote. A Waiting period chip and column heading with an hourglass; its key point says the waiting period of the policy or quote.
+
+| Element (in this order; 3.9.1, still true of the Studio screen and the PDF) | data-uni | Policy | Servicing quote | New quote |
 |---|---|---|---|---|
 | Heading line: a status badge, a kind chip, insurer, number, date, monthly premium | head | yes | yes | yes |
 | Rates in red beside the number (*Non-smoker rates* / *Smoker rates*, else the Fact Find's, marked) | rates | yes | yes | yes |

@@ -19,14 +19,14 @@ const NOW = ['policies', 'group', 'investments', 'other', 'shortfall'];
 const QUOTE_PAGES = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna', 'shortfallQuote', 'reduced', 'comparative'];
 
 /* ---------- 1. what prints ---------- */
-test('where the client is now always has a page, and an empty overview still opens all five in the Presentation', () => {
+test('where the client is now always has a page (Studio and PDF); an empty overview opens only the front page in the Presentation (Studio 3.9.2)', () => {
   const s = store.blank();
   NOW.forEach(id => assert.ok(calc.pageShown(s, id), id + ' prints'));
   QUOTE_PAGES.forEach(id => assert.ok(!calc.pageShown(s, id), id + ' has no quote, so no page'));
-  ['policies', 'group', 'investments', 'retire', 'needs', 'other'].forEach(id => assert.ok(pres.blockOn(s, id), id + ' opens in the Presentation (Studio 3.0 spec 2: the shortfall block is drawn on Needs & shortfall)'));
+  ['policies', 'group', 'investments', 'retire', 'needs', 'other'].forEach(id => assert.ok(!pres.blockOn(s, id), id + ' is hidden in the Presentation while empty (Studio 3.9.2, Paul: empty sections hidden only in the Presentation; the Studio and the PDF keep them)'));
   QUOTE_PAGES.forEach(id => assert.ok(!pres.blockOn(s, id), id + ' does not open without a quote'));
-  assert.deepStrictEqual(pres.shownOrder(s), ['map', 'policies', 'group', 'investments', 'retire', 'needs', 'other'], 'Studio 3.0 (spec 2): the menu\'s order; Also in place comes last');
-  ['policies', 'group', 'investments', 'retirement', 'needs', 'other'].forEach(t => assert.ok(pres.tabOn(s, t), t + ' tab is on'));
+  assert.deepStrictEqual(pres.shownOrder(s), ['map'], 'Studio 3.9.2: an empty overview\'s Presentation is only the front page');
+  ['policies', 'group', 'investments', 'retirement', 'needs', 'other'].forEach(t => assert.ok(!pres.tabOn(s, t), t + ' tab is hidden while empty (Studio 3.9.2)'));
   ['servicing', 'newq', 'invgoals'].forEach(t => assert.ok(!pres.tabOn(s, t), t + ' tab is left off'));
 });
 

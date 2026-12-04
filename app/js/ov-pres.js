@@ -261,7 +261,7 @@
     /* B. this review */
     var byPol = {}, polOrder = [];
     SV_BLOCKS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { var pol = calc.servicingPolicy(state, q), k = pol ? pol.id : 'none'; if (!byPol[k]) { byPol[k] = { pol: pol, n: 0 }; polOrder.push(k); } byPol[k].n++; }); });
-    polOrder.forEach(function (k) { var e = byPol[k], ins = e.pol ? calc.tradeName(e.pol.insurer) : ''; rv.push(card('sv:' + k, e.n > 1 ? 'Servicing changes' : 'Servicing change', 'policies', capital(words(e.n)) + ' change' + (e.n > 1 ? 's' : '') + ' to your ' + (ins ? ins + ' ' : '') + 'policy this review.', 'servicing')); });
+    polOrder.forEach(function (k) { var e = byPol[k], ins = e.pol ? calc.tradeName(e.pol.insurer) : ''; rv.push(card('sv:' + k, 'Servicing quotes', 'policies', capital(words(e.n)) + ' change' + (e.n > 1 ? 's' : '') + ' to your ' + (ins ? ins + ' ' : '') + 'policy this review.', 'servicing')); });
     var fq = main('fna')[0];
     if (fq && !fnaBackground(state)) { var fdst = decisionState(state, 'fna'); rv.push(card('fna', 'New policy: needs analysis quote', 'fna', W.fna[fdst] || W.fna.some, 'newq')); }
     if (main('shortfallQuote').length) rv.push(card('shortfallQuote', 'New policy: shortfall quote', 'shortfall', W.shortfall.some, 'newq'));
@@ -421,5 +421,5 @@
 
   return { tabLabel: tabLabel, TAB_GROUPS: TAB_GROUPS, TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
     WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, waitCard: waitCard, instalmentCard: instalmentCard, IP_SENTENCE: IP_SENTENCE, placeholdersFor: placeholdersFor, keyCards: keyCards,
-    KP_BENEFITS: KP_BENEFITS, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
+    KP_BENEFITS: KP_BENEFITS, PIL_EXTRA: PIL_EXTRA, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });

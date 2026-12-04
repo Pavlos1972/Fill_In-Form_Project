@@ -45,7 +45,9 @@ test('faults 3 and 4: no green bar under a menu entry, no stray line under a pag
 test('fault 5: the trade name and number on policy, group, investment and fund headings', () => {
   assert.strictEqual(calc.nameNo('BrightRock Life Ltd', '700000001'), 'BrightRock 700000001');
   assert.ok((app('js/ov-ui.js').match(/calc\.(nameNo|polName|contractId)\(/g) || []).length >= 5, 'the Studio\'s policy, group, investment and fund headings');
-  ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok((app(f).match(/calc\.(nameNo|polName)\(/g) || []).length >= 2 && /tradeName\(i\.provider\)/.test(app(f)), f + ': policy rows by name and number; investment and fund rows by trade name beside their own policy-number column'));
+  ['js/ov-pdf.js'].forEach(f => assert.ok((app(f).match(/calc\.(nameNo|polName)\(/g) || []).length >= 2 && /tradeName\(i\.provider\)/.test(app(f)), f + ': policy rows by name and number; investment and fund rows by trade name beside their own policy-number column'));
+  const pv = app('js/ov-present.js');          // Studio 3.9.2: the Presentation's policy heading is the one heading card, "<Insurer> Policy schedule \u00b7 <policy no>"; the policies table keeps calc.polName
+  assert.ok((pv.match(/calc\.(nameNo|polName)\(/g) || []).length >= 1 && /title: \(calc\.tradeName\(it\.insurer\) \|\| 'Policy'\) \+ ' Policy schedule \\u00b7 ' \+ \(String\(it\.policyNo/.test(pv) && /tradeName\(i\.provider\)/.test(pv), 'js/ov-present.js: policy rows and the heading card by name and number; investment and fund rows by trade name beside their own policy-number column');
 });
 
 test('fault 6: never "Not found" in a figure cell or a check sentence; a fund\'s source in words', () => {
