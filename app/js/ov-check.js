@@ -106,7 +106,9 @@
         });
         if (isNum(q.aci) && isNum(std.aci) && q.aci !== std.aci && lines.length) add('standards', block, where, 'The annual contribution increase is ' + q.aci + '%; your standard is ' + std.aci + '%.');
         calc.misplaced(q).forEach(function (m) { add('misplaced', block, where, misText(m), m.line.id); });          // Studio 3.5.6: a figure in a cell the table shows as N/A is not counted: say so
-        var mt = calc.missingTerms(state, q); if (mt.length) add('terms.missing', block, where, 'The policy\'s ' + mt.join(', ') + (mt.length > 1 ? ' are' : ' is') + ' not in this quote\'s Underwriting terms: make sure they are included before it is loaded into the overview.');          // Studio 3.9 (Paul, rule 5)
+        var tm = calc.termsMatch(state, q);          // Studio 3.9 (Paul, rule 5) and 3.9.1: item by item, number and pillar
+        if (tm && !tm.checked) add('terms.quote.unchecked', block, where, 'Terms not checked in this quote: its Underwriting terms page ' + (q.printedTerms && q.printedTerms.status === 'unreadable' ? 'could not be read' : 'has not been read yet (Replace quote reads it)') + '.');
+        else if (tm && tm.missing.length) add('terms.missing', block, where, 'The policy\'s ' + tm.missing.join(', ') + (tm.missing.length > 1 ? ' are' : ' is') + ' not in this quote\'s Underwriting terms as the policy has ' + (tm.missing.length > 1 ? 'them' : 'it') + ': make sure they are included before it is loaded into the overview.');
         if (q.printedTotals) {
           schema.PILLARS.forEach(function (p) {
             var pt = q.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return;

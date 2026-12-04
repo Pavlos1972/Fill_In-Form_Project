@@ -413,7 +413,7 @@
     var body = T.rows.map(function (r, k) { return stdRowHTML(cpath, c, T, r, k); }).join('') || '<tr><td colspan="10" class="empty">No lines yet.</td></tr>';
     var gone = (c.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, t = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="10"><span class="gone">' + esc((l.label || t.l) + (l.name ? ' · ' + l.name + ' ' + (l.sname || '') : '') + (l.debt ? ' · ' + l.debt : '')) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
     var tot = isPolicy && !calc.activeLines(c).length ? '' : '<tbody data-comp="' + kind + '|' + c.id + '">' + compHTML(kind, c.id) + '</tbody>';
-    var table = '<table class="ovt lines std' + (isPolicy ? '' : ' qlines') + (grid ? ' pgrid' : '') + '">' + STD_COLGROUP + stdHeadHTML(T, isPolicy ? c : null) + '<tbody>' + body + gone + '</tbody>' + tot + '</table>';
+    var table = '<table class="ovt lines std' + (isPolicy ? '' : ' qlines') + (grid ? ' pgrid' : '') + '">' + STD_COLGROUP + stdHeadHTML(T, isPolicy ? c : calc.isServicing(c) ? calc.quoteTermsItem(c) : null) + '<tbody>' + body + gone + '</tbody>' + tot + '</table>';
     if (grid) return table;          // Studio 3.3 (item 2): an open policy card sits in the policies table's own grid
     var ced = T.rows.some(function (r) { return r.cells.ip && r.cells.ip.instalment; });
     return '<div class="ovw">' + table + '</div>' + (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') +
@@ -901,7 +901,7 @@
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
       '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
       (sv && calc.servicingTermsNote(state, q) ? '<p class="rednote svterms">' + esc(calc.servicingTermsNote(state, q)) + '</p>' : '') +          /* Studio 3.9 (Paul, rule 5) */
-      linesTable(p, q, false) + payout +
+      linesTable(p, q, false) + (sv ? (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : ''; })() : '') + payout +          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
       (q.counterOf && !calc.activeLines(q).length ? '' : '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>') +
       (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') +
       '<div class="under decision"><h4>Decision</h4>' + decision + quoteStates(q, p) + breBox(q) + '</div></article>';
@@ -934,8 +934,8 @@
       lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
   }
   /* Studio 3.9 (Paul): the "Loadings and exclusions" block of a current policy, below its premium and above its change moment pay-out, opening with See more: each loading (pillar, %) and each exclusion (number, type, the insurer's own wording) */
-  function termsBlockHTML(it) {
-    var T = calc.policyTerms(it), k = 'terms:' + it.id;
+  function termsBlockHTML(it, T0) {
+    var T = T0 || calc.policyTerms(it), k = 'terms:' + it.id;          /* Studio 3.9.1: a servicing quote's own block too (T0 = calc.quoteTerms) */
     if (!T.has) return '<div class="under terms" data-terms="' + esc(it.id) + '"><h4>Loadings and exclusions</h4>' + (T.warn ? '<p class="amberline">' + esc(T.warn) + '.</p>' : T.none ? '<p class="foot">' + esc(T.none) + '</p>' : '<p class="foot muted">' + esc(T.notYet) + '</p>') + '</div>';
     var body = (T.warn ? '<p class="amberline">' + esc(T.warn) + '.</p>' : '') +
       (T.loadings.length ? '<ul class="tlist">' + T.loadings.map(function (l) { return '<li><b>' + esc(l.label) + ':</b> <span class="rednote">' + esc(l.text) + '</span></li>'; }).join('') + '</ul>' : '') +

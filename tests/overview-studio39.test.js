@@ -80,7 +80,7 @@ test('a servicing quote on a policy with terms: the red note; a quote that print
   const q = sv(s);
   assert.strictEqual(calc.servicingTermsNote(s, q), 'This policy has loadings / exclusions (Exclusions 1-5): make sure they are included in this quote before it is loaded into the overview');
   q.printedTerms = docs.termsFromGrid({ cells: [{ need: 'needs', column: 'death', exclusions: ['3*'] }], exclusions: [{ no: '3*', type: 'Medical', what: 'x' }] }, 'q.pdf');
-  assert.deepStrictEqual(calc.missingTerms(s, q), ['Exclusion 1', 'Exclusion 2', 'Exclusion 4', 'Exclusion 5']);
+  assert.deepStrictEqual(calc.missingTerms(s, q), ['Exclusion 1 (lump sum disability)', 'Exclusion 2 (lump sum disability)', 'Exclusion 4 (severe illness)', 'Exclusion 5 (severe illness)'], 'Studio 3.9.1: each named with its pillar');
   assert.ok(check.run(s).problems.some(x => x.id === 'terms.missing'), 'an amber check');
   q.printedTerms = docs.termsFromGrid(GRID(), 'q.pdf');
   assert.ok(!check.run(s).problems.some(x => x.id === 'terms.missing'), 'all there: no check');
@@ -93,7 +93,7 @@ test('the terms survive Save and Open; the screen, the PDF and the Presentation 
   const back = store.fromJSON(store.toJSON(s)); check.settleAll(back);
   assert.strictEqual(pol(back).terms.exclusions.length, 5); assert.strictEqual(pol(back).termsCheck.status, 'printed');
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/policyTermLabels/.test(app(f)) && /policyTerms\(/.test(app(f)), f + ' draws the labels and the block'));
-  assert.strictEqual(schema.pageVersion, '3.9');
+  assert.ok(/^3\.9(\.1)?$/.test(schema.pageVersion));
   assert.ok(/Revision ii/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')));
 });
 

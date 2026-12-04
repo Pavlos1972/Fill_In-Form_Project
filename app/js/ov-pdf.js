@@ -174,13 +174,14 @@
     if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c), isPolicy));          // spec 4.4: every table has its totals rows
     if (!body.length) return y;
     var head = stdHeadRow(c, age);
-    if (isPolicy) { var rl = ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.policyTermLabels(c, pid).join('\n'); }); if (rl.some(Boolean)) head.push(['', ''].concat(rl.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), ['', '', '', ''])); }          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
+    var tOwner = isPolicy ? c : calc.isServicing(c) ? calc.quoteTermsItem(c) : null;          /* Studio 3.9.1: a servicing quote's own terms too */
+    if (tOwner) { var rl = ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.policyTermLabels(tOwner, pid).join('\n'); }); if (rl.some(Boolean)) head.push(['', ''].concat(rl.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), ['', '', '', ''])); }          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
     return table(doc, y, { head: head, body: body, colw: STD_W, align: ['left', 'left'], draw: drawOv });
   }
   /* Studio 3.9 (Paul): the "Loadings and exclusions" of a current policy, under its premium and above its change moment pay-out: each loading (pillar, %), each exclusion (number, type, the insurer's own wording). The PDF is the full record: printed open.
      Nothing is printed while the terms were not checked (a page that could not be read is an amber check in the Studio, never the "no terms" line). */
-  function policyTermsPDF(doc, y, it) {
-    var T = calc.policyTerms(it); if (!T.has && !T.none) return y;
+  function policyTermsPDF(doc, y, it, T0) {
+    var T = T0 || calc.policyTerms(it); if (!T.has && !T.none) return y;          /* Studio 3.9.1: T0 = a servicing quote's own terms (calc.quoteTerms) */
     setText(doc, DEEP, FS.sub, true); doc.text('Loadings and exclusions', M, y + 5); y += 8;
     if (!T.has) return note(doc, y, T.none);
     if (T.loadings.length) y = table(doc, y, { head: [['Loading on', 'Loading']], colw: [60, 213], align: ['left', 'left'], body: T.loadings.map(function (l) { return [{ content: t(l.label), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(l.text), styles: { halign: 'left', fontStyle: 'bold', textColor: RED } }]; }) }) + 2;
@@ -346,6 +347,7 @@
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;
     y = ipNote(doc, y, q);
+    if (sv) { var qt = calc.quoteTerms(state, q); if (qt) y = policyTermsPDF(doc, y + 2, qt.item || {}, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
     if (q.counterOf) y = counterHead(doc, y + 2, state, q);
     y = cmpTable(doc, y + 2, q, state);
     if (!(q.counterOf && !calc.activeLines(q).length)) y = compareTable(doc, y + 3, state, q);

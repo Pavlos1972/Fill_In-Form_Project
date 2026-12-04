@@ -637,27 +637,53 @@
   /* where the terms of a policy were read from (Studio only): "BrightRock servicing quote CP 127000000 (05/11/2026)" */
   function termsSource(it) {
     var s = it && it.terms && it.terms.src; if (!s) return '';
-    var what = s.kind === 'schedule' ? 'the policy schedule' : s.kind === 'servicing' ? 'the servicing quote' : s.kind === 'counteroffer' ? 'the counter offer letter' : s.kind === 'quote' ? 'the quote the policy was issued from' : s.kind === 'acceptance' ? 'the acceptance documents' : 'a document';
+    var what = s.kind === 'own' ? 'this quote\'s Underwriting terms' : s.kind === 'schedule' ? 'the policy schedule' : s.kind === 'servicing' ? 'the servicing quote' : s.kind === 'counteroffer' ? 'the counter offer letter' : s.kind === 'quote' ? 'the quote the policy was issued from' : s.kind === 'acceptance' ? 'the acceptance documents' : 'a document';
     return 'Read from ' + what + (s.number ? ' CP ' + s.number : '') + (s.file ? ': ' + s.file : '') + (isNum(s.page) ? ', page ' + s.page : '') + (s.date ? ' (' + s.date + ')' : '');
   }
   /* Paul's rule 5: a servicing quote on a policy that has terms carries a red note; when the quote prints its own terms, the policy's terms it leaves out are named (an amber check) */
-  function servicingTermsNote(state, q) {
-    if (!isServicing(q)) return '';
-    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return '';
-    return 'This policy has loadings / exclusions (' + termsPhrase(it.terms) + '): make sure they are included in this quote before it is loaded into the overview';
-  }
-  function missingTerms(state, q) {
-    if (!isServicing(q) || !q.printedTerms) return [];
-    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return [];
-    var pt = q.printedTerms, out = [];
+  /* Studio 3.9.1 (Paul 15:11): a servicing quote on a policy with terms is compared with the policy item by item (an exclusion by its number AND its pillars, a loading by its % AND its pillar). BrightRock carries the policy's terms into a
+     servicing quote by itself, so all present is the usual case. Returns null (not a servicing quote on a policy with terms) or { checked: the quote's terms page was read, missing: ['Exclusion 4 (severe illness)' ...], all: checked and nothing missing }. */
+  var PIL_WORD = { life: 'life cover', sev: 'severe illness', lsd: 'lump sum disability', ip: 'income protector' };
+  function exPillars(e) { return termRefs({ terms: { exclusions: [e] } }).reduce(function (a, r) { r.pillars.forEach(function (p) { if (a.indexOf(p) < 0) a.push(p); }); return a; }, []).sort(); }
+  function ldPillars(l) { return PILLAR_IDS.filter(function (pid) { return policyTermLabels({ terms: { loadings: [l] } }, pid).length; }); }
+  function termsMatch(state, q) {
+    if (!isServicing(q)) return null;
+    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return null;
+    var pt = q.printedTerms, checked = !!pt && pt.status !== 'unreadable', out = [];
     (it.terms.loadings || []).forEach(function (l) {
       if (!l || !isNum(l.pct) || !(l.pct > 0)) return;
-      var pid = policyTermLabels({ terms: { loadings: [l] } }, 'life').length ? 'life' : PILLAR_IDS.filter(function (x) { return policyTermLabels({ terms: { loadings: [l] } }, x).length; })[0];
-      if (!policyTermLabels({ terms: { loadings: pt.loadings || [] } }, pid).some(function (x) { return x === pctText(l.pct) + ' loading'; })) out.push(pctText(l.pct) + ' loading on ' + termBenefit(l).toLowerCase());
+      var want = ldPillars(l).join(','), has = checked && (pt.loadings || []).some(function (x) { return x && isNum(x.pct) && Math.abs(x.pct - l.pct) < 0.005 && ldPillars(x).join(',') === want; });
+      if (!has) out.push(pctText(l.pct) + ' loading on ' + ldPillars(l).map(function (p) { return PIL_WORD[p]; }).join(', '));
     });
-    var have = (pt.exclusions || []).map(exNo);
-    (it.terms.exclusions || []).forEach(function (e) { var no = exNo(e); if (no && have.indexOf(no) < 0) out.push('Exclusion ' + no); });
-    return out;
+    (it.terms.exclusions || []).forEach(function (e) {
+      var no = exNo(e); if (!no) return;
+      var want = exPillars(e).join(','), hit = checked ? (pt.exclusions || []).filter(function (x) { return exNo(x) === no; })[0] : null;
+      if (!hit || exPillars(hit).join(',') !== want) out.push('Exclusion ' + no + ' (' + exPillars(e).map(function (p) { return PIL_WORD[p]; }).join(', ') + ')');
+    });
+    return { checked: checked, missing: out, all: checked && !out.length };
+  }
+  /* Paul's rule 5 (3.9) and 3.9.1: the red note on a servicing quote whose policy has terms: "...: included in this quote" when the quote prints them all, else the full warning */
+  function servicingTermsNote(state, q) {
+    var m = termsMatch(state, q); if (!m) return '';
+    var it = servicingPolicy(state, q);
+    return 'This policy has loadings / exclusions (' + termsPhrase(it.terms) + '): ' + (m.all ? 'included in this quote' : 'make sure they are included in this quote before it is loaded into the overview');
+  }
+  function missingTerms(state, q) { var m = termsMatch(state, q); return m && m.checked ? m.missing : []; }
+  /* the quote's OWN terms as a policy-like item for the red marks and the block (only what the quote prints) */
+  function quoteTermsItem(q) {
+    var pt = q && q.printedTerms; if (!pt) return null;
+    return { id: 'q-' + q.id, terms: termsCount(pt) ? { loadings: pt.loadings || [], exclusions: pt.exclusions || [], src: { kind: 'own', file: pt.file || (q.src && q.src.file) || '', page: isNum(pt.page) ? pt.page : null, number: q.number || '', date: q.date || '' } } : null, termsCheck: { status: pt.status || 'printed', file: pt.file || '', pages: pt.pages || [] } };
+  }
+  /* the block of a servicing quote: shown when the quote prints terms or its policy has them; in the quote's words */
+  function quoteTerms(state, q) {
+    if (!isServicing(q)) return null;
+    var m = termsMatch(state, q), qi = quoteTermsItem(q), printed = qi && termsCount(qi.terms);
+    if (!printed && !m) return null;
+    var T = printed ? policyTerms(qi) : { has: false, loadings: [], exclusions: [], src: null };
+    T.warn = m && !m.checked ? 'Terms not checked in this quote' : '';
+    T.none = !printed && m && m.checked ? 'This quote prints no loadings or exclusions.' : '';
+    T.notYet = ''; T.item = qi;
+    return T;
   }
 
   /* Block 1: the policies that are not removed, and every accepted quote that has been issued (policy number and start date): it is shown here as a WR policy and no longer as a quote.
@@ -1330,7 +1356,7 @@
     String(note == null ? '' : note).split(/;\s*/).forEach(function (x) { var m = /^broker\s.*?(\s*\((?:Fact Find|Summary Notes)[^)]*\).*)?$/i.exec(x.trim()); if (m) { if (m[1]) tag = m[1]; } else out.push(x); });
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
-  return { payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, termsMatch: termsMatch, quoteTermsItem: quoteTermsItem, quoteTerms: quoteTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     policySummary: policySummary, policySummaryTotals: policySummaryTotals, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

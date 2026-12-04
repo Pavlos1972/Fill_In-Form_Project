@@ -1,0 +1,68 @@
+'use strict';
+/* Client Overview Studio 3.9.1 (Paul's GO 04/12 15:11): a servicing quote on a policy with terms is compared with the policy item by item. On the INVENTED client Lena Voss only (the real client's case is reproduced in shape:
+   needs + permanent = Exclusions 1 and 2, needs + death = Exclusion 3, additional expense needs + permanent = Exclusions 4 and 5, no additional charges, on the policy AND on its servicing quote). Every test fails on the released 3.9. */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const APP = process.env.OV_APP || path.join(__dirname, '..', 'app');
+const util = require(APP + '/js/util.js'); global.FF = { util };
+const OV = { schema: require(APP + '/js/ov-schema.js'), calc: require(APP + '/js/ov-calc.js'), store: require(APP + '/js/ov-store.js'), docs: require(APP + '/js/ov-docs.js'), check: require(APP + '/js/ov-check.js') };
+const { schema, calc, docs, check } = OV;
+const LV = require('./fixtures/lena-voss.js');
+const app = f => fs.readFileSync(path.join(APP, f), 'utf8');
+const pol = s => s.blocks.policies.items.filter(i => !i.removed)[0];
+const sv = (s, n) => calc.allQuotes(s).filter(q => q.number === (n || LV.CP.shortfall))[0];
+const cell = (need, column, ex) => ({ need, column, loading: null, exclusions: ex });
+const ex = n => ({ no: n + '*', type: 'Medical', what: 'Invented condition number ' + n + ' and anything that follows from it.', page: 6 });
+const GRID = (opts) => { opts = opts || {}; const nos = opts.nos || [1, 2, 3, 4, 5];
+  const cells = [cell('needs', 'permanent', nos.filter(n => n <= 2).map(n => n + '*')), cell('needs', opts.three || 'death', nos.filter(n => n === 3).map(n => n + '*')), cell('dread', 'permanent', nos.filter(n => n >= 4).map(n => n + '*'))].filter(c => c.exclusions.length);
+  return { status: 'printed', termsPage: 5, exclusionsPage: 5, cells, exclusions: nos.map(ex) }; };
+function client(quoteGrid, kind) {
+  const s = LV.build(OV), p = pol(s);
+  docs.applyPolicy(s, p, { insurer: 'BrightRock', policyNo: LV.POLICY, scheduleDate: '21/10/2026', lines: LV.quoteLines(), uwTerms: GRID() }, 'BR Cover Summary - 21.10.26.pdf');
+  const q = sv(s, kind);
+  if (quoteGrid !== undefined) docs.applyQuote(s, schema.blockOfQuote[q.kind], { insurer: 'BrightRock', number: q.number, date: '05/11/2026', premium: q.premium, lines: LV.quoteLines(), uwTerms: quoteGrid }, 'BR Serv Quote - ' + q.number + ' - 05.11.26.pdf', { onPolicy: q.onPolicy });
+  check.settleAll(s); return { s, q: sv(s, kind) };
+}
+
+test('the real case: the servicing quote prints all five exclusions: "included in this quote", the same red marks as the policy, its own block, no check', () => {
+  const { s, q } = client(GRID());
+  assert.strictEqual(calc.servicingTermsNote(s, q), 'This policy has loadings / exclusions (Exclusions 1-5): included in this quote');
+  const qi = calc.quoteTermsItem(q);
+  assert.deepStrictEqual(['life', 'sev', 'lsd', 'ip'].map(p => calc.policyTermLabels(qi, p).join('|')), ['Exclusion 3', 'Exclusion 4&5', 'Exclusion 1&2', ''], 'the quote\'s pillar headings: the same marks as the policy');
+  const T = calc.quoteTerms(s, q); assert.ok(T.has && T.exclusions.length === 5 && !T.warn); assert.match(T.exclusions[4].what, /^Invented condition number 5/);
+  assert.match(calc.termsSource(qi), /this quote's Underwriting terms .*BR Serv Quote - .*, page 5/);
+  const pr = check.run(s).problems; assert.ok(!pr.some(x => (x.id === 'terms.missing' || x.id === 'terms.quote.unchecked') && x.where.indexOf(q.number) >= 0), 'no amber check on this quote (the client\'s other servicing quotes, never read for their terms, rightly have one)');
+});
+
+test('an exclusion missing from the quote: the full warning, an amber check naming exactly it, the marks show only what the quote prints', () => {
+  const { s, q } = client(GRID({ nos: [1, 2, 3, 4] }));
+  assert.match(calc.servicingTermsNote(s, q), /make sure they are included in this quote before it is loaded into the overview$/);
+  const ck = check.run(s).problems.filter(x => x.id === 'terms.missing'); assert.strictEqual(ck.length, 1); assert.match(ck[0].message, /The policy's Exclusion 5 \(severe illness\) is not in this quote/);
+  assert.deepStrictEqual(calc.policyTermLabels(calc.quoteTermsItem(q), 'sev'), ['Exclusion 4'], 'only what the quote prints');
+});
+
+test('an exclusion on a DIFFERENT pillar counts as missing (number and pillar must both agree)', () => {
+  const { s, q } = client(GRID({ three: 'permanent' }));
+  assert.deepStrictEqual(calc.missingTerms(s, q), ['Exclusion 3 (life cover)']);
+  assert.match(calc.servicingTermsNote(s, q), /make sure/);
+});
+
+test('the quote\'s terms page unreadable (or never read): the full warning and the amber "Terms not checked in this quote"', () => {
+  let r = client({ status: 'unreadable', unreadablePages: [5], cells: [], exclusions: [] });
+  assert.match(calc.servicingTermsNote(r.s, r.q), /make sure/);
+  assert.strictEqual(calc.quoteTerms(r.s, r.q).warn, 'Terms not checked in this quote');
+  assert.ok(check.run(r.s).problems.some(x => x.id === 'terms.quote.unchecked' && /could not be read/.test(x.message)));
+  r = client(undefined);          // a servicing quote read before 3.9: its terms page was never read
+  assert.ok(check.run(r.s).problems.some(x => x.id === 'terms.quote.unchecked' && /Replace quote reads it/.test(x.message)));
+});
+
+test('every servicing quote kind; the screen, the PDF and the Presentation draw the quote\'s marks and block; page 3.9.1', () => {
+  const { s, q } = client(GRID(), LV.CP.increase);
+  assert.strictEqual(q.kind, 'svincrease'); assert.match(calc.servicingTermsNote(s, q), /included in this quote$/);
+  assert.match(app('js/ov-ui.js'), /calc\.isServicing\(c\) \? calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-ui.js'), /calc\.quoteTerms\(state, q\)/);
+  assert.match(app('js/ov-pdf.js'), /calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-pdf.js'), /calc\.quoteTerms\(state, q\)/);
+  assert.match(app('js/ov-present.js'), /calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-present.js'), /calc\.quoteTerms\(state\(\), q\)/);
+  assert.strictEqual(schema.pageVersion, '3.9.1');
+});

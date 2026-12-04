@@ -96,7 +96,8 @@
   /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE, drawn from calc.stdTable as the screen and the PDF draw it ---------- */
   var STD_W = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];
   function stdHeadP(c, age, pol) {
-    var h = calc.stdHead(c, state()), ag = age ? ageText(age) : '\n' + h.age, rf = function (x, pid) { var l = pol ? calc.policyTermLabels(c, pid) : []; return l.length ? x.replace('</span></th>', '</span>' + l.map(function (t) { return '<small class="rednote ref polref">' + esc(t) + '</small>'; }).join('') + '</th>') : x; };          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
+    var own = pol ? c : calc.isServicing(c) ? calc.quoteTermsItem(c) : null;          /* Studio 3.9.1: a servicing quote's own terms too */
+    var h = calc.stdHead(c, state()), ag = age ? ageText(age) : '\n' + h.age, rf = function (x, pid) { var l = own ? calc.policyTermLabels(own, pid) : []; return l.length ? x.replace('</span></th>', '</span>' + l.map(function (t) { return '<small class="rednote ref polref">' + esc(t) + '</small>'; }).join('') + '</th>') : x; };          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
     return th(h.need, '', 'l') + th(h.term, '', 'l') + rf(th(h.life, 'life'), 'life') + rf(th(h.sev, 'sev'), 'sev') + rf(th(h.lsd + ag, 'lsd'), 'lsd') + rf(th(h.ip + ag, 'ip'), 'ip') + th(h.wait) + th(h.aci, 'aci') + th(h.abi, 'abi') + th(h.prem, '', 'prem');
   }
   function linesTable(c, isPolicy, age) {
@@ -131,8 +132,8 @@
   }
   function gridLinesTable(c, age) { return linesTable(c, true, age); }
   /* Studio 3.9 (Paul): the "Loadings and exclusions" of a current policy, under its table and above its change moment pay-out, opening with See more / See less (kept in ps.termsOpen: render() draws the slide again). Nothing while the terms were not checked. */
-  function termsView(it) {
-    var T = calc.policyTerms(it); if (!T.has && !T.none) return '';
+  function termsView(it, T0) {
+    var T = T0 || calc.policyTerms(it); if (!T.has && !T.none) return '';          /* Studio 3.9.1: T0 = a servicing quote's own terms */
     if (!T.has) return '<div class="uwv polterms"><h4>Loadings and exclusions</h4><p class="bnote">' + esc(T.none) + '</p></div>';
     var open = !!(ps.termsOpen && ps.termsOpen[it.id]);
     var h = '<div class="uwv polterms"><h4>Loadings and exclusions <button type="button" class="pchip tsee" data-act="tsee" data-k="' + esc(it.id) + '" aria-expanded="' + open + '">' + (open ? 'See less' : 'See more') + '</button></h4><p class="bnote">' + esc(calc.termsPhrase(it.terms)) + '</p>';
@@ -199,6 +200,7 @@
     if (sub === 'uw') return out + extra;
     var age0 = q.disabilityAge || state().header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age0 ? 'Disability to age ' + age0 : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : '', calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     out += (sv ? svIntro(q) : '') + (det.length ? '<p class="pnote qdet">' + esc(det.join(' \u00b7 ')) + '</p>' : '') + linesTable(q, false, age0);          // spec 8 parts 3 to 5
+    if (sv) { var qt = calc.quoteTerms(state(), q); if (qt) out += termsView(qt.item || { id: 'q-' + q.id }, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions */
     if (q.counterOf) out += counterPrem(q);
     if (calc.activeLines(q).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; })) out += note('Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.');
     return out;
