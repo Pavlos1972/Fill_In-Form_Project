@@ -192,14 +192,14 @@ srv.listen(0, async () => {
   for (const [pg, name] of [[pageOf(/Underwriting outcome/), 'quote'], [polPage, 'policies']]) if (pg) cp.execFileSync('pdftoppm', ['-f', String(pg), '-l', String(pg), '-r', '90', '-png', '-singlefile', pdfFile, out + '/r13-pdf-' + name]);
 
   /* ---- 7. the Presentation ---- */
-  /* Studio 3.8 (Paul, item 1): the FNA is on the Presentation's Needs & shortfall tab, whose sub-tabs are the needs analysis, the shortfall,
-     Compared with what you have now and the pay-out; it has no "Underwriting and replacements" sub-tab: the decision is the line above the table */
-  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('needs')); await p.waitForTimeout(500);
+  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(500);
   const subsList = await p.$$eval('#pres .psub', es => es.map(e => e.textContent.trim()));
-  ok(subsList.filter(x => x !== 'Your change moment pay-out').join('|') === 'The needs analysis|The shortfall|Compared with what you have now' && !(await p.$('#pres .psub[data-s=uw]')), '7. the FNA is on Needs & shortfall with its own sub-tabs, no underwriting sub-tab (Studio 3.8): ' + subsList.join(' | '));
-  ok(!(await p.$('#pres .uwv')), '7. and the needs analysis page itself carries no terms tables');
-  const pq = await p.evaluate(() => { const e = document.querySelector('#pres'); return { t: e.innerText.replace(/\s+/g, ' '), det: (e.querySelector('.qdet') || {}).textContent || '', w: e.scrollWidth, cw: e.clientWidth }; });
-  ok(/Accepted with loadings and exclusions/.test(pq.det), '7. the Presentation says where the FNA stands, above its table: "' + pq.det + '"');
+  ok(subsList.filter(x => x !== 'Your change moment pay-out').join('|') === 'The quote|Compared with what you have now|Underwriting and replacements|The shortfall', '7. (Studio 3.8, item 9: the FNA is on Needs & shortfall, with The shortfall beside its own tabs) the terms and the replacements have a sub-tab of their own, so the quote page itself stays readable: ' + subsList.join(' | '));
+  ok(!(await p.$('#pres .uwv')), '7. and "The quote" page itself carries none of them');
+  await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(500);
+  const pq = await p.evaluate(() => { const e = document.querySelector('#pres'); return { t: e.innerText.replace(/\s+/g, ' '), badge: [...e.querySelectorAll('.badge')].map(b => b.textContent.trim()), uwv: !!e.querySelector('.uwv'), tables: e.querySelectorAll('.uwv table').length, w: e.scrollWidth, cw: e.clientWidth }; });
+  ok(/Underwriting outcome/.test(pq.t) && /Accepted with loadings and exclusions/.test(pq.t) && pq.uwv && pq.tables === 2, '7. the Presentation shows the badge and both tables (loadings, exclusions): ' + pq.badge.join(', '));
+  ok(/Replacing your existing policies/.test(pq.t) && /Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500600/.test(pq.t), '7. and which policy the quote replaces');
   ok(pq.w <= pq.cw + 1, '7. the page does not scroll sideways (' + pq.w + ' / ' + pq.cw + ')');
   await p.screenshot({ path: out + '/r13-pres-quote.png' });
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(500);

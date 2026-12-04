@@ -203,7 +203,7 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => !OV.pres.blockOn(OV.app.state, 'fna')), '6. the Presentation has no FNA quote tab (Studio 3.8)');
   await p.evaluate(() => OV.present.go('needs')); await p.waitForTimeout(500);
   const pn = await p.evaluate(() => { const e = document.querySelector('#pres'); return { text: e.innerText.replace(/\s+/g, ' '), subs: [...e.querySelectorAll('.psub')].map(b => b.textContent.trim()), sw: e.scrollWidth, cw: e.clientWidth }; });
-  ok(/400500600/.test(pn.text) && pn.subs.indexOf('The needs analysis') >= 0 && pn.subs.indexOf('The shortfall') >= 0 && pn.subs.indexOf('Underwriting and replacements') < 0 && pn.sw <= pn.cw + 1, '6. the FNA is on the Needs & shortfall tab with the tabs ' + pn.subs.join(' | '));
+  ok(/400500600/.test(pn.text) && pn.subs.indexOf('The quote') >= 0 && pn.subs.indexOf('The shortfall') >= 0 && pn.sw <= pn.cw + 1, '6. the FNA is on the Needs & shortfall tab with the tabs ' + pn.subs.join(' | '));
   ok(!/5,?420\.01/.test(pn.text) && !/4,?999\.99/.test(pn.text), '6. ONE premium in the Presentation as well (no figure a cent off the letter, before or after)');
   await p.screenshot({ path: out + '/r15-pres-terms.png' }); await p.evaluate(() => OV.present.close());
 

@@ -173,14 +173,14 @@
     var c = calc.servicingChanges(state(), q); if (!c.bright) return '';
     return '<h3 class="psvh">What changes</h3>' + (c.sentences.length ? '<ul class="psvchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : note('Nothing changed on any need.'));
   }
-  function quotesView(b) {
+  function quotesView(b, more) {
     var qs = calc.shownQuotes(state(), b.id);
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
-    var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!(q.cmp || q.cmpFile || calc.cmpApplies(q)), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) ? 'quote' : ps.sub;
+    var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!(q.cmp || q.cmpFile || calc.cmpApplies(q)), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
     var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '')) + '</button>'; }).join('') + '</span>' : '';
     var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
     var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteHead(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath)) + chips);
-    out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</span>');
+    out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + (more || '') + '</span>');
     if (sub === 'cmp') return out + cmpView(q);
     if (sub === 'cmpr') return out + compareView(q) + (sv ? svChanges(q) : '');
     if (sub === 'uw') return out + extra;
@@ -305,6 +305,7 @@
   function needsView() {
     var s = state(), fs = calc.fnaShown(s), sf = calc.shortfall(s), b = { id: 'shortfall', title: 'Needs & shortfall' }, yr = schema.reviewYear(s);
     if (!fs) return head(b) + empty('No FNA on file.');
+    if (!fs.last && ps.sub !== 'sf') return quotesView({ id: schema.blockOfQuote[fs.quote.kind], title: 'Needs & shortfall' }, '<button type="button" class="psub" data-act="nsub" data-s="sf">The shortfall</button>');          /* Studio 3.8 (item 9): an FNA of this review is shown here as every quote is (its counter offers, underwriting and replacements, pay-out, comparison), with the shortfall beside it */
     var q = fs.quote, d = schema.parseDMY(q.date), sub = ps.sub === 'sf' ? 'sf' : ps.sub === 'cmpr' && !fs.last ? 'cmpr' : (ps.sub === 'cmp' && (q.cmp || q.cmpFile || calc.cmpApplies(q)) ? 'cmp' : 'fna');
     var line = fs.last ? calc.fnaHeadline(s, fs) :          /* Studio 3.5.5: the FNA's CP number and date, with Paul's sentence when it is from an earlier review, the same as the Studio and the PDF */ 'Your needs analysis: ' + calc.quoteId(q) + '.';
     var out = head(b, sub === 'fna' ? hb(true) : hb(false)) + '<div class="qhead"><span class="qinfo">' + esc(line) + '</span>' + vp(idxOf(schema.blockOfQuote[q.kind], 'quotes', q)) + '</div>' +
@@ -505,7 +506,7 @@
 
   /* ---------- moving ---------- */
   /* Round 2.9: the Studio block a slide shows (Your last needs analysis is the FNA block, shown as it is). */
-  function tabBlock() { return schema.blocksById[ps.tab] || { id: ps.tab, title: ps.tab }; }
+  function tabBlock() { if (ps.tab === 'needs') { var fs = calc.fnaShown(state()); if (fs && !fs.last) return schema.blocksById[schema.blockOfQuote[fs.quote.kind]]; } return schema.blocksById[ps.tab] || { id: ps.tab, title: ps.tab }; }          /* Studio 3.8 (item 9): an FNA of this review on Needs & shortfall is a quote: its sub-tabs work there */
   function go(tab, qi, pol) {
     if (tab === 'shortfall' || ((tab === 'fna' || tab === 'lastfna') && !P.blockOn(state(), 'fna'))) { if (tab === 'shortfall') ps.sub = 'sf'; tab = 'needs'; }          // Studio 3.0: the last FNA and the shortfall are on Needs & shortfall
     if (!schema.blocksById[tab] && tab !== 'map' && !VIEWS[tab]) return;

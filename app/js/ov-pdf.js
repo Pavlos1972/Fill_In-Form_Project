@@ -428,7 +428,7 @@
     setText(doc, fs.last ? AMBERTXT : DEEP, FS.sub + 1, true);
     var hl = doc.splitTextToSize ? doc.splitTextToSize(t(calc.fnaHeadline(state, fs)), CW) : [t(calc.fnaHeadline(state, fs))]; doc.text(hl, M, y + 5); y += 3 + 5 * hl.length;          // Studio 3.5.5 (Paul): the FNA's CP number and date, with his sentence when it is from an earlier review
     y += 8;          /* Studio 3.5.5: the FNA's name, CP number and date are on the heading line above; the table keeps its place on the page (the golden quote table is unchanged) */          /* no premium on the Needs page: the Studio and the Presentation show none (and a last FNA carries none: the rulebook); the quote's premium is on New policy quotes */
-    if (!fs.last) y = quoteBlock(doc, y, state, q) + 2;          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only: its whole quote block (decision, table, premium, pay-out, comparison) */
+    if (!fs.last) { chainOf(state, q, schema.blockOfQuote[q.kind]).forEach(function (x, j) { if (j) y += 6; y = quoteBlock(doc, y, state, x); }); y += 2; }          /* with its counter offers, as every quote page */          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only: its whole quote block (decision, table, premium, pay-out, comparison) */
     else { y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;
     y = cmpTable(doc, y + 2, q, state) + 2; }          // Studio 3.3 (item 4): the FNA's change moment pay-out, as on the Studio and the Presentation
     setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); setText(doc, INK, 8.5, false); doc.text(t('worked out from ' + calc.quoteId(q)), M + 24, y + 5); y += 8;
