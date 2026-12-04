@@ -49,7 +49,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Loadings and exclusions | yes | if any | if any |
 | Personal risk policies | Non-smoker rates | if any | if any | if any |
 | Personal risk policies | Current policy | if any | if any | if any |
-| Personal risk policies | No loadings or exclusions apply to this policy. | if any | if any | if any |
+| Personal risk policies | Standard rates | if any | if any | if any |
 | Personal risk policies | Loadings and exclusions not checked | if any | no | no |
 | Personal risk policies | Read from the policy schedule | if any | no | no |
 | Personal risk policies | Life cover description | yes | no | no |
@@ -104,6 +104,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | included in this quote | if any | if any | if any |
 | Servicing quotes | Terms not checked in this quote | if any | no | no |
 | Servicing quotes | Loadings and exclusions | if any | if any | if any |
+| Servicing quotes | Standard rates | if any | if any | if any |
 | Servicing quotes | Smoker status not on the document | if any | no | no |
 | Servicing quotes | Disability to age | yes | yes | yes |
 | Servicing quotes | Reason for the change | yes | no | no |
@@ -115,6 +116,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | Income portion p.m. needed | yes | yes | yes |
 | New policy quotes | New policy quotes | yes | no | no |
 | New policy quotes | No new policy quotes this review. | yes | no | no |
+| New policy quotes | Standard rates | if any | if any | if any |
 | Change moment pay-out | Your change moment pay-out value | yes | yes | yes |
 | Change moment pay-out | Total for all your needs | yes | yes | yes |
 | Change moment pay-out | Your retirement needs | yes | yes | yes |
@@ -157,6 +159,7 @@ Rules the table does not list but that hold everywhere:
 - **Servicing quotes** shows the servicing shortfall, reduced, increase, reduction and change quotes; **New policy quotes** the new business shortfall, reduced and comparative quotes.
 - The **change moment pay-out** in the PDF and the Presentation is only the *Value of your change moment pay-out* table and its lines; the monthly payments and the year-by-year projections are in the Studio only.
 - An empty group cell is **N/A**, never a dash; a figure no source on file has is **Not available** in amber (a quote only); a current policy's need with no income portion is **N/A**.
+- **Standard rates** (Studio 3.9.1, Paul 04/12 16:17-16:18): on every policy and quote, when the document was read and shows no loadings and no exclusions, the red *Loadings and exclusions* button is replaced by a GREEN *Standard rates* label that cannot be clicked; only terms give the red button; a page that could not be read, or was never read: neither (the amber check stays).
 - A **current policy's loadings and exclusions** (Studio 3.9): small red words under the pillar heading (*Exclusion 3*, *Exclusion 4&5*, *25% loading*) and a *Loadings and exclusions* block below the premium and above the change moment pay-out (See more / See less on the screen and in the Presentation, printed open in the PDF). *No loadings or exclusions apply to this policy.* only when a schedule was read and shows none; nothing in the PDF or the Presentation while the terms were not checked.
 - The pension fund row reads the **fund's own name**, with *administered by ...*; the group risk scheme reads the **employer's** name.
 
@@ -170,7 +173,7 @@ Every policy schedule, FNA, shortfall, reduced, comparative, servicing and new p
 | Rates in red beside the number (*Non-smoker rates* / *Smoker rates*, else the Fact Find's, marked) | rates | yes | yes | yes |
 | Detail line: Rates, Disability to age, ACI, Monthly premium | det | yes | yes | yes |
 | The standard table (the same columns, order and labels; red pillar marks under the headings when there are terms) | table | yes | yes | yes |
-| Loadings and exclusions: a red button opening the full-size view (the Studio and the PDF: the full block) | terms | if it has one | if it has one | if it has one |
+| Loadings and exclusions: a red button opening the full-size view (the Studio and the PDF: the full block); **a document read with no loadings and no exclusions: a GREEN *Standard rates* label that cannot be clicked** (Paul, 04/12 16:17); terms not checked: neither (the amber check stays) | terms | if it has one | if it has one | if it has one |
 | Instalment Protector note | ipnote | if it has one | if it has one | if it has one |
 
 **Kind-specific, not a difference:** a servicing quote's *On <policy>* line, reason and comparison with the policy; a policy's replacement and pending notes; a new quote's comparison, underwriting and counter offers. **The change moment pay-out (Paul's ruling, 04/12/2026 15:48, option B):** in the Presentation it sits behind the *Your change moment pay-out* sub-tab on BOTH a policy and a quote (a policy's view has *The policy* / *Your change moment pay-out*; the all-policies page shows a button that opens it, not the block under the lines), so nothing needs scrolling; the content is whole, nothing removed. The Studio screen and the PDF stay as they are (the PDF prints only the *Value of your change moment pay-out* table). `tests/browser/t-overview-uniform.js` checks it.

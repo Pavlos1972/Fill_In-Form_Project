@@ -553,3 +553,5 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 /* Studio 3.9.1 (Paul 15:16): smoker / non-smoker rates in red beside the number */
 .rates.red { color: #b3261e; font-weight: 700; }
 .qcard header .rates.red { margin-left: 8px; font-size: 13px; white-space: nowrap; }
+/* Studio 3.9.1 (Paul 16:17): a document read with no loadings and no exclusions: a green label, nothing to open */
+.stdrates { display: inline-block; color: #2d6a3e; background: #e6f4ea; border: 1px solid #b7dcc2; border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 12.5px; cursor: default; }

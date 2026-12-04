@@ -89,3 +89,20 @@ test('Paul 15:13: in the Presentation the terms are a red Loadings and exclusion
   assert.match(pres, /function openTerms\(/); assert.match(pres, /class="tvw"/, 'the full-size view holds the wording');
   assert.match(app('js/ov-ui.js'), /function termsBlockHTML/, 'the Studio keeps the full block'); assert.match(app('js/ov-pdf.js'), /function policyTermsPDF/, 'the PDF keeps the full block');
 });
+
+/* Paul 16:17-16:18: a document read with NO loadings and NO exclusions shows a GREEN "Standard rates" label (not a button); terms: the red button; not checked: neither (the amber check stays) */
+test('Standard rates: a policy and every quote kind read with no terms get the green label; terms get the red button; an unreadable page gets neither', () => {
+  const s = LV.build(OV), p = pol(s);
+  docs.applyPolicy(s, p, { insurer: 'BrightRock', policyNo: LV.POLICY, scheduleDate: '21/10/2026', lines: LV.quoteLines(), uwTerms: { status: 'none', termsPage: 6, cells: [], exclusions: [] } }, 'BR Cover Summary - 21.10.26.pdf');
+  const q = sv(s); docs.applyQuote(s, schema.blockOfQuote[q.kind], { insurer: 'BrightRock', number: q.number, date: '05/11/2026', premium: q.premium, lines: LV.quoteLines(), uwTerms: { status: 'none', termsPage: 5, cells: [], exclusions: [] } }, 'BR Serv Quote - ' + q.number + '.pdf', { onPolicy: q.onPolicy });
+  const nq = OV.store.addQuote(s, 'comparative'); nq.insurer = 'BrightRock'; nq.number = '130000600'; nq.printedTerms = { status: 'none', cells: [], exclusions: [] };
+  check.settleAll(s);
+  assert.strictEqual(calc.STANDARD, 'Standard rates');
+  assert.ok(calc.policyTerms(pol(s)).standard, 'the policy: standard');
+  assert.ok(calc.quoteTerms(s, sv(s)).standard, 'the servicing quote on a policy with no terms: standard');
+  assert.ok(calc.quoteTerms(s, nq).standard, 'a new quote: standard');
+  const r = client(GRID()); assert.ok(!calc.policyTerms(pol(r.s)).standard && calc.policyTerms(pol(r.s)).has, 'terms: not standard (the red button)');
+  const u = client({ status: 'unreadable', unreadablePages: [5], cells: [], exclusions: [] }); assert.ok(!(calc.quoteTerms(u.s, u.q) || {}).standard, 'unreadable: neither');
+  const p2 = LV.build(OV); const pp = pol(p2); pp.termsCheck = { status: 'unreadable', file: 'x.pdf', pages: [6] }; assert.ok(!calc.policyTerms(pp).standard, 'a schedule page that could not be read: neither');
+  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.match(app(f), /calc\.STANDARD/, f + ' draws the green label'));
+});

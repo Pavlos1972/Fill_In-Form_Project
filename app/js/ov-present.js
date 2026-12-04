@@ -137,6 +137,7 @@
   var TV = {};
   function termsView(it, T0) {
     var T = T0 || calc.policyTerms(it); if (!T.has && !T.none) return '';
+    if (T.standard && !T.warn) return '<p class="polterms" data-uni="terms"><span class="stdrates" title="' + esc(T.none) + '">' + calc.STANDARD + '</span></p>';          // Studio 3.9.1 (Paul 16:17): green, not a button
     if (!T.has) return '<p class="bnote polterms" data-uni="terms">' + esc(T.none) + '</p>';
     TV[it.id] = { T: T, title: (it.id && String(it.id).indexOf('q-') === 0 ? 'Loadings and exclusions of this quote' : 'Loadings and exclusions of this policy') };
     return '<div class="polterms" data-uni="terms"><button type="button" class="pchip termsbtn" data-act="tview" data-k="' + esc(it.id) + '">Loadings and exclusions</button><span class="bnote">' + esc(calc.termsPhrase(it.terms)) + '</span></div>';
@@ -219,7 +220,7 @@
     if (sub === 'uw') return out + extra;
     var age0 = q.disabilityAge || state().header.disabilityAge;
     out += (sv ? svIntro(q) : '') + detLine(q) + linesTable(q, false, age0);          // spec 8 parts 3 to 5
-    if (sv) { var qt = calc.quoteTerms(state(), q); if (qt) out += termsView(qt.item || { id: 'q-' + q.id }, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions */
+    { var qt = calc.quoteTerms(state(), q); if (qt) out += termsView(qt.item || { id: 'q-' + q.id }, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions */
     if (q.counterOf) out += counterPrem(q);
     out += ipNoteP(q);
     return out;

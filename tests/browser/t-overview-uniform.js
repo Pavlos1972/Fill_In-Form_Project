@@ -25,6 +25,13 @@ const f0 = OVn.store.addQuote(s0, 'comparative'); f0.insurer = 'BrightRock'; f0.
 const CMP = n => ({ number: n, asAt: '01/11/2026', rows: [{ key: 'total', label: 'Total for all your needs', today: 41000, projected: 96000 }, { key: 'retire', label: 'Your retirement needs', today: 41000, projected: 96000, payout: '30 April 2043' }] });
 pol0.cmp = CMP(LV.POLICY); OVn.calc.allQuotes(s0).filter(x => x.number === LV.CP.shortfall)[0].cmp = CMP(LV.CP.shortfall);          // Studio 3.9.1 (Paul's ruling 15:48): the pay-out behind a sub-tab on both
 OVn.check.settleAll(s0);
+const s1 = LV.build(OVn), pol1 = s1.blocks.policies.items[0];          // Paul 16:17: a state where every document was read and shows NO terms
+OVn.docs.applyPolicy(s1, pol1, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: LV.POLICY, scheduleDate: '21/10/2026', premium: 2300, aci: 10, rates: 'Non-smoker rates', lines: LV.quoteLines(), uwTerms: { status: 'none', termsPage: 6, cells: [], exclusions: [] } }, 'BR Cover Summary - 21.10.26.pdf');
+const q1 = OVn.calc.allQuotes(s1).filter(x => x.number === LV.CP.shortfall)[0];
+OVn.docs.applyQuote(s1, 'svShortfall', { insurer: 'BrightRock', number: q1.number, date: '05/11/2026', premium: 2900, rates: 'Non-smoker rates', lines: LV.quoteLines(), uwTerms: { status: 'none', termsPage: 5, cells: [], exclusions: [] } }, 'BR Serv Quote.pdf', { onPolicy: q1.onPolicy });
+const f1 = OVn.store.addQuote(s1, 'comparative'); f1.insurer = 'BrightRock'; f1.number = '130000600'; f1.date = '20/11/2026'; f1.premium = 3100; f1.rates = 'Non-smoker rates'; f1.st = 'verify'; f1.by = 'page'; f1.printedTerms = { status: 'none', cells: [], exclusions: [] }; f1.lines = LV.quoteLines().map(l => OVn.store.newLine(l.type, l));
+OVn.check.settleAll(s1);
+const STATE1 = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(s1));
 const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(s0));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
@@ -60,6 +67,21 @@ srv.listen(0, async () => {
     }
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
     ok(!(await p.$('#pSlide .cmph')) && !!(await p.$('#pSlide [data-act="pcmp"]')), 'the all-policies page: no pay-out under the lines, a button that opens it');
+    /* Paul 16:17-16:18: no terms on the document: a GREEN "Standard rates" label that cannot be clicked, on the policy and every quote, screen, PDF and Presentation */
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.evaluate(x => { const st = OV.store.fromJSON(x); OV.check.settleAll(st); OV.app.setState(st); OV.app.openAll(); }, STATE1); await p.waitForTimeout(300);
+    for (const pg of ['policies', 'svShortfall', 'comparative']) { await p.evaluate(x => OV.app.go(x), pg); await p.waitForTimeout(300); const m = await p.evaluate(() => { const e = document.querySelector('#main .stdrates'); return { on: !!e, txt: e && e.textContent, col: e && getComputedStyle(e).color, btn: !!(e && e.closest('button')) }; }); ok(m.on && m.txt === 'Standard rates' && /45, 106, 62/.test(m.col) && !m.btn, 'Studio ' + pg + ': green Standard rates, not a button: ' + JSON.stringify(m)); }
+    await p.click('#btnPresent'); await p.waitForTimeout(400);
+    for (const [nm, g] of [['policy', () => OV.present.go('policies', undefined, 0)], ['servicing quote', () => OV.present.go('svShortfall')], ['new quote', () => OV.present.go('comparative')]]) {
+      await p.evaluate(g); await p.waitForTimeout(300);
+      const m = await p.evaluate(() => { const e = document.querySelector('#pSlide .stdrates'); return { on: !!e, btn: !!document.querySelector('#pSlide [data-act="tview"]'), clickable: !!(e && e.closest('button,[data-act]')) }; });
+      ok(m.on && !m.btn && !m.clickable, 'Presentation ' + nm + ': Standard rates, no red button, nothing to click: ' + JSON.stringify(m));
+    }
+    await p.screenshot({ path: out + '/uni-standard.png' });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    const sb = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), sf = out + '/uni-standard.pdf'; fs.writeFileSync(sf, Buffer.from(sb));
+    const stx = cp.execFileSync('pdftotext', [sf, '-']).toString();
+    ok((stx.match(/Standard rates/g) || []).length >= 3 && !/Loadings and exclusions/.test(stx), 'PDF: Standard rates on the policy, the servicing quote and the new quote; no Loadings and exclusions block: ' + (stx.match(/Standard rates/g) || []).length);
     ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   } catch (e) { ok(false, 'script error: ' + e.message); }
   await b.close(); srv.close(); console.log(bad ? 'FAILED ' + bad : 'ALL PASSED'); process.exit(bad ? 1 : 0);

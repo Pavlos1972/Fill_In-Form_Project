@@ -182,6 +182,7 @@
      Nothing is printed while the terms were not checked (a page that could not be read is an amber check in the Studio, never the "no terms" line). */
   function policyTermsPDF(doc, y, it, T0) {
     var T = T0 || calc.policyTerms(it); if (!T.has && !T.none) return y;          /* Studio 3.9.1: T0 = a servicing quote's own terms (calc.quoteTerms) */
+    if (T.standard && !T.warn) { setText(doc, GREEN, FS.sub, true); doc.text(t(calc.STANDARD), M, y + 5); setText(doc, INK, FS.body, false); return y + 8; }          // Studio 3.9.1 (Paul 16:17): green "Standard rates"
     setText(doc, DEEP, FS.sub, true); doc.text('Loadings and exclusions', M, y + 5); y += 8;
     if (!T.has) return note(doc, y, T.none);
     if (T.loadings.length) y = table(doc, y, { head: [['Loading on', 'Loading']], colw: [60, 213], align: ['left', 'left'], body: T.loadings.map(function (l) { return [{ content: t(l.label), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(l.text), styles: { halign: 'left', fontStyle: 'bold', textColor: RED } }]; }) }) + 2;
@@ -351,7 +352,7 @@
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;
     y = ipNote(doc, y, q);
-    if (sv) { var qt = calc.quoteTerms(state, q); if (qt) y = policyTermsPDF(doc, y + 2, qt.item || {}, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
+    { var qt = calc.quoteTerms(state, q); if (qt) y = policyTermsPDF(doc, y + 2, qt.item || {}, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
     if (q.counterOf) y = counterHead(doc, y + 2, state, q);
     y = cmpTable(doc, y + 2, q, state);
     if (!(q.counterOf && !calc.activeLines(q).length)) y = compareTable(doc, y + 3, state, q);

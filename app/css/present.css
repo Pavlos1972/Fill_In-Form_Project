@@ -337,3 +337,5 @@
 .termsov h2 { font-size: 30px; margin: 0; } .termsov h3 { font-size: 24px; margin: 18px 0 8px; color: #0b6aa2; }
 .termsov .tvld li, .termsov .tvh { font-size: 22px; margin: 6px 0; } .termsov .tvw { font-size: 21px; line-height: 1.45; margin: 4px 0 16px; }
 .termsov .redno, .termsov .rednote { color: #b3261e; font-weight: 700; }
+/* Studio 3.9.1 (Paul 16:17): Standard rates, green, not a button */
+.pres .stdrates { display: inline-block; color: #2d6a3e; background: #e6f4ea; border: 1px solid #b7dcc2; border-radius: 999px; padding: 4px 14px; font-weight: 700; font-size: 14px; cursor: default; }
