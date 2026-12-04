@@ -388,7 +388,7 @@
 .pres .ptabs { margin-left: 12px; margin-right: 12px; }
 /* Studio 3.9.2 (Paul's redesign, item 3): one heading card for a policy and every quote */
 .pres .hcard { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin: 0 2px 10px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 3px 12px rgba(15, 110, 153, .08); }
-.pres .hcard .hl { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.pres .hcard .hcl { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .pres .hcard .htitle { margin: 0; font-size: 22px; font-weight: 800; color: var(--wr-deep); letter-spacing: -.01em; }
 .pres .hcard .hmeta { flex-basis: 100%; margin: 0; font-size: 14px; color: var(--muted); }
 .pres .hcard .hview { flex-basis: 100%; display: flex; gap: 8px; align-items: center; }
@@ -411,7 +411,7 @@
 .pres .hcard { padding: 10px 16px; margin-bottom: 8px; }
 .pres .hcard .hview { flex-basis: auto; order: 3; }
 .pres .hcard .hmeta { order: 4; }
-.pres .hcard .hl > .pchips, .pres .hcard .hl > .svsw { order: 5; }
+.pres .hcard .hcl > .pchips, .pres .hcard .hcl > .svsw { order: 5; }
 .pres .hcard .hr { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; max-width: 360px; gap: 6px 8px; }
 .pres .hcard .hprem { flex-basis: 100%; text-align: right; }
 .pres .ptbl small.red.ipced { font-size: 10.5px; line-height: 1.1; letter-spacing: -.01em; }
@@ -426,3 +426,10 @@
 .pres .hcard .hr { gap: 5px 8px; }
 .pres .hcard .rates.red { padding: 2px 11px; }
 .pres .hcard .termsbtn, .pres .hcard .stdrates { padding-top: 3px; padding-bottom: 3px; }
+/* Studio 3.9.2: the column chips (one more with the Waiting period) sit on the page title's row */
+.pres .phead .pbtns2 { gap: 5px; }
+.pres .phead .pbtn { padding: 4px 7px 4px 6px; }
+.pres .phead .pswitch { margin-left: 2px; }
+.pres .phead .pbtn { font-size: 11.5px; } .pres .phead .pswitch { font-size: 12px; padding-right: 9px; }
+.pres .phead .pbtn { padding: 4px 6px 4px 5px; gap: 3px; }
+.pres .phead { column-gap: 8px; } .pres .phead > .sp { min-width: 0; }

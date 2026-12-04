@@ -181,7 +181,7 @@
     return '<button type="button" class="pchip termsbtn" data-uni="terms" data-act="tview" data-k="' + esc(key) + '">Loadings &amp; exclusions (' + n + ')</button>';
   }
   function hcard(o) {
-    return '<div class="hcard" data-uni="head"><div class="hl">' + (o.back || '') + '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span><h3 class="htitle">' + esc(o.title) + '</h3>' +
+    return '<div class="hcard" data-uni="head"><div class="hcl">' + (o.back || '') + '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span><h3 class="htitle">' + esc(o.title) + '</h3>' +
       (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
       '<div class="hr"><b class="hprem">' + (calc.isNum(o.premium) ? esc(calc.fmtPrem(o.premium)) + ' <small>p.m.</small>' : '<span class="none">Premium not on file</span>') + '</b>' + (o.rates || '') + (o.terms || '') + '</div></div>';
   }

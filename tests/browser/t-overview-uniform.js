@@ -1,5 +1,5 @@
-/* UNIFORM PRESENTATION (Paul's standing rule, 04/12 15:17 and 15:19; Studio 3.9.1): a policy, a servicing quote and a new quote are presented the SAME way. The Presentation draws each element with data-uni (head, rates, det, table,
-   terms, ipnote); this test fails when an element one of them has is missing from another that has it, or comes in another order. Invented client Lena Voss.
+/* UNIFORM PRESENTATION (Paul's standing rule, 04/12 15:17 and 15:19; Studio 3.9.1): a policy, a servicing quote and a new quote are presented the SAME way. The Presentation draws each element with data-uni (head, meta, rates, terms or std, table;
+   Studio 3.9.2: det and ipnote are no longer drawn on the Presentation); this test fails when an element one of them has is missing from another that has it, or comes in another order. Invented client Lena Voss.
    The INVENTED client Lena Voss: her BrightRock schedule is read with its Underwriting terms page (as an image-only scan is read: the reading returns the grid), needs + permanent = Exclusions 1 and 2, needs + death = Exclusion 3,
    additional expense needs + permanent = Exclusions 4 and 5. A second invented state has only a 25% loading on life cover; a third a schedule page that could not be read. Screenshots s39-*. */
 const { chromium } = require(process.argv[2] + '/playwright');
@@ -50,10 +50,12 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.present.go('svShortfall')); await p.waitForTimeout(400); const S = await seq(); await p.screenshot({ path: out + '/uni-servicing.png' });
     await p.evaluate(() => OV.present.go('comparative')); await p.waitForTimeout(400); const N = await seq(); await p.screenshot({ path: out + '/uni-new.png' });
     console.log('policy: ' + P.join(' > ') + '\nservicing: ' + S.join(' > ') + '\nnew: ' + N.join(' > '));
-    ['head', 'rates', 'det', 'table', 'ipnote'].forEach(u => ok(P.includes(u) && S.includes(u) && N.includes(u), 'every kind has "' + u + '"'));
+    ['head', 'meta', 'rates', 'table'].forEach(u => ok(P.includes(u) && S.includes(u) && N.includes(u), 'every kind has "' + u + '"'));
+    ['det', 'ipnote'].forEach(u => ok(!P.includes(u) && !S.includes(u) && !N.includes(u), 'Studio 3.9.2: no kind draws "' + u + '" on the Presentation (a duplicate of the heading card / the Income protector key point; the Studio screen and the PDF keep it)'));
+    ok([P, S, N].map(x => x.filter(u => u !== 'svswitch')).every(x => x[0] === 'head' && x[1] === 'meta' && x[2] === 'rates' && x[x.length - 1] === 'table'), 'Studio 3.9.2: every kind is the heading card (head > meta > rates, then the terms button or Standard rates), then the table (the servicing quote\'s "1 of n" selector sits in its heading card)');
     ok(P.includes('terms') && S.includes('terms'), 'the policy and the servicing quote (both have terms) have the Loadings and exclusions button');
     const order = (a, b) => [P, S, N].every(x => !x.includes(a) || !x.includes(b) || x.indexOf(a) < x.indexOf(b));
-    [['head', 'rates'], ['rates', 'det'], ['det', 'table'], ['table', 'terms'], ['terms', 'ipnote'], ['table', 'ipnote']].forEach(pr => ok(order(pr[0], pr[1]), '"' + pr[0] + '" comes before "' + pr[1] + '" on every kind'));
+    [['head', 'meta'], ['meta', 'rates'], ['rates', 'terms'], ['rates', 'std'], ['terms', 'table'], ['std', 'table'], ['rates', 'table']].forEach(pr => ok(order(pr[0], pr[1]), '"' + pr[0] + '" comes before "' + pr[1] + '" on every kind'));
     const common = P.filter(u => S.includes(u) && N.includes(u)), same = [P, S, N].every(x => JSON.stringify(x.filter(u => common.includes(u))) === JSON.stringify(common));
     ok(same, 'the elements every kind has come in the same order on every kind: ' + common.join(' > '));
     for (const [nm, g] of [['policy', () => OV.present.go('policies', undefined, 0)], ['servicing quote', () => OV.present.go('svShortfall')]]) {          // Paul's ruling (04/12 15:48, option B)

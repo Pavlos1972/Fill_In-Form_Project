@@ -63,7 +63,7 @@ srv.listen(0, async () => {
   ok(FNA.test(pn) && SENT.test(pn), 'Presentation, Needs & shortfall: the FNA with its CP number, date and Paul\'s sentence');
   await p.screenshot({ path: out + '/s355-pres-needs.png' });
   const ps = await slide('svChange');
-  ok(SV.test(ps), 'Presentation, the servicing change: CP number, date and the policy it is on: ' + (ps.match(/BrightRock Servicing change[^R]*/) || [''])[0]);
+  ok(/BrightRock Servicing quote · CP 120000002/.test(ps) && /Dated 05\/11\/2026 · changes BrightRock policy 700000001/.test(ps), 'Presentation, the servicing change: CP number, date and the policy it is on (Studio 3.9.2: the heading card, "<Insurer> Servicing quote · CP n" and the meta line "Dated ... · changes <insurer> policy <no>"): ' + (ps.match(/BrightRock Servicing[^R]*/) || [''])[0]);
   await p.screenshot({ path: out + '/s355-pres-servicing.png' });
   const pp = await slide('policies');
   ok(POL.every(r => r.test(pp)), 'Presentation, policies: insurer, number and Start date');

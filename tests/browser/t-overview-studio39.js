@@ -49,7 +49,7 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(400);
     let pres = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
     ok(/Exclusion 3/.test(pres) && /Exclusion 4&5/.test(pres) && /Exclusion 1&2/.test(pres), 'Presentation: the red labels under the pillar headings');
-    ok(/Loadings and exclusions/.test(pres) && !/Invented condition number 1/.test(pres), 'Presentation (Studio 3.9.1, Paul 15:13): a red Loadings and exclusions button, the wording not on the slide');
+    ok(/Loadings & exclusions \(5\)/.test(pres) && await p.evaluate(() => !!document.querySelector('#pSlide .hcard .termsbtn[data-uni=terms]')) && !/Invented condition number 1/.test(pres), 'Presentation (Studio 3.9.1, Paul 15:13): a red Loadings and exclusions button, the wording not on the slide (Studio 3.9.2: "Loadings & exclusions (5)" in the heading card)');
     await p.click('#pSlide [data-act="tview"]'); await p.waitForTimeout(300);
     const tv = await p.evaluate(() => { const o = document.querySelector('.termsov'); return o ? o.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Invented condition number 1 and anything/.test(tv) && /Exclusion 5/.test(tv), 'Presentation: the button opens the full-size view with each exclusion\'s wording');
@@ -71,8 +71,13 @@ srv.listen(0, async () => {
     ok(/This policy has loadings \/ exclusions \(Exclusions 1-5\): make sure they are included in this quote before it is loaded into the overview/.test(ps), 'PDF: the servicing-quote note');
     await p.click('#btnPresent'); await p.waitForTimeout(400);
     const tabs = await p.evaluate(() => document.querySelector('#pres').innerText.replace(/\s+/g, ' '));
-    const tR = tabs.search(/This review/i), tN = tabs.indexOf('Needs & short'), tS = tabs.search(/Servicing chang/);
-    ok(tR >= 0 && tN > tR && tS > tN, 'Presentation: the Needs & shortfall tab heads This review');
+    const tR = tabs.search(/This review/i), tN = tabs.indexOf('Needs & short'), tS = tabs.search(/Servicing quotes/);          // Studio 3.9.2: always Servicing quotes
+    ok(tR >= 0 && tN < 0 && tS > tR, 'Presentation: Lena has no FNA, so Needs & shortfall is left off the Presentation (Studio 3.9.2: an empty section has no tab; the Studio and the PDF keep it, above) and This review starts with Servicing quotes: ' + tabs.slice(0, 300));
+    await p.evaluate(() => { OV.present.close(); const st = OV.app.state, q = OV.store.addQuote(st, 'fna'); q.insurer = 'BrightRock'; q.number = '190000009'; q.date = '01/12/2026'; q.premium = 1000; window.__s39fna = q; OV.app.redraw(); }); await p.click('#btnPresent'); await p.waitForTimeout(400);          // an FNA of this review, only for this check
+    const tabs2 = await p.evaluate(() => document.querySelector('#pTabs').innerText.replace(/\s+/g, ' '));
+    const t2R = tabs2.search(/This review/i), t2N = tabs2.indexOf('Needs & short'), t2S = tabs2.search(/Servicing quotes/);
+    ok(t2R >= 0 && t2N > t2R && t2S > t2N, 'Presentation: with an FNA the Needs & shortfall tab heads This review, before Servicing quotes: ' + tabs2);
+    await p.evaluate(() => { OV.present.close(); window.__s39fna.removed = true; OV.app.redraw(); }); await p.click('#btnPresent'); await p.waitForTimeout(400);
     await p.evaluate(() => OV.present.go('svShortfall')); await p.waitForTimeout(400);
     const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
     ok(/This policy has loadings \/ exclusions \(Exclusions 1-5\)/.test(pv), 'Presentation: the servicing-quote note');
