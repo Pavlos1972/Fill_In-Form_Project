@@ -29,40 +29,42 @@ srv.listen(0, async () => {
   const errs = [];
   const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
+  /* Studio 3.8 (Paul, item 1): an FNA has no quote tab in the Presentation and its counter offers are shown with it on Needs & shortfall, so this
+     pillar test uses a REDUCED quote and its counter offer (the same tables, the same references, the same terms) */
   await p.evaluate(({ ff, LINE, CHILD, DEBT, DEATH, DREAD, LETTER }) => {
     const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json');
     const lines = () => [LINE, CHILD, DEBT, DEATH, DREAD].map(l => JSON.parse(JSON.stringify(l)));
-    const q = OV.docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '400500600', date: '19/11/2026', premium: 5000, lines: lines() }, 'BR FNA - 400500600.pdf').quote;
-    OV.store.setStatus(s, 'blocks.fna.quotes.0', 'accepted'); OV.store.setUw(s, 'blocks.fna.quotes.0', 'both');
+    const q = OV.docs.applyQuote(s, 'reduced', { insurer: 'BrightRock', number: '400500600', date: '19/11/2026', premium: 5000, lines: lines() }, 'BR FNA - 400500600.pdf').quote;
+    OV.store.setStatus(s, 'blocks.reduced.quotes.0', 'accepted'); OV.store.setUw(s, 'blocks.reduced.quotes.0', 'both');
     OV.docs.applyCounterLetter(s, q, LETTER, 'Pia cover terms (Cover Proposal 400500600 400500777).pdf');
-    OV.docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '400500777', date: '28/11/2026', premium: 5420, aciText: 'Premiums rise with the age adjuster', lines: lines() }, 'Pia Cover Proposal 400500777.pdf', { counterOf: q.id });
+    OV.docs.applyQuote(s, 'reduced', { insurer: 'BrightRock', number: '400500777', date: '28/11/2026', premium: 5420, aciText: 'Premiums rise with the age adjuster', lines: lines() }, 'Pia Cover Proposal 400500777.pdf', { counterOf: q.id });
     OV.app.setState(s); OV.app.openAll();
   }, { ff: FFJ, LINE, CHILD, DEBT, DEATH, DREAD, LETTER });
-  await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(600);
-  const S = await p.evaluate(() => OV.app.state), cnt = S.blocks.fna.quotes[1];
-  ok(S.blocks.fna.quotes.length === 2 && cnt.counterOf === S.blocks.fna.quotes[0].id && cnt.lines.length === 5 && cnt.terms.loadings.length === 4 && cnt.terms.exclusions.length === 2, '0. the counter offer has its five lines, four loadings (one under each pillar) and two exclusions');
+  await p.evaluate(() => OV.app.go('reduced')); await p.waitForTimeout(600);
+  const S = await p.evaluate(() => OV.app.state), cnt = S.blocks.reduced.quotes[1];
+  ok(S.blocks.reduced.quotes.length === 2 && cnt.counterOf === S.blocks.reduced.quotes[0].id && cnt.lines.length === 5 && cnt.terms.loadings.length === 4 && cnt.terms.exclusions.length === 2, '0. the counter offer has its five lines, four loadings (one under each pillar) and two exclusions');
 
   /* ---- 1 and 2. the Studio's table ---- */
-  const grid = await p.evaluate(() => [...document.querySelectorAll('[data-row="blocks.fna.quotes.1"] table.qlines tr.ln')].map(r => ({ label: r.querySelector('td').textContent.replace(/\s+/g, ' ').trim(), cells: [...r.querySelectorAll('td.c')].slice(0, 4).map(td => ({ refs: [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('|'), main: ([...td.querySelectorAll('input')].map(i => i.value).join(' ') + ' ' + [...td.childNodes].filter(n => !(n.nodeType === 1 && /ref|foot|bd|via|rednote/.test(n.className || ''))).map(n => n.textContent).join(' ')).replace(/\s+/g, ' ').trim() })) })));
+  const grid = await p.evaluate(() => [...document.querySelectorAll('[data-row="blocks.reduced.quotes.1"] table.qlines tr.ln')].map(r => ({ label: r.querySelector('td').textContent.replace(/\s+/g, ' ').trim(), cells: [...r.querySelectorAll('td.c')].slice(0, 4).map(td => ({ refs: [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('|'), main: ([...td.querySelectorAll('input')].map(i => i.value).join(' ') + ' ' + [...td.childNodes].filter(n => !(n.nodeType === 1 && /ref|foot|bd|via|rednote/.test(n.className || ''))).map(n => n.textContent).join(' ')).replace(/\s+/g, ' ').trim() })) })));
   ok(grid.length === 5, '1. the Studio draws the five lines: ' + grid.map(g => g.label.slice(0, 18)).join(' / '));
   ok(grid.every(g => g.cells.every(c => !c.refs)), '1. NO red reference on any line of the Studio\u2019s table (household, child care, debt, death-related, additional expense): ' + JSON.stringify(grid.map(g => g.cells.map(c => c.refs))));
-  ok(await p.evaluate(() => document.querySelectorAll('[data-row="blocks.fna.quotes.1"] table.qlines tr.ln small.rednote.ref').length === 0 && document.querySelectorAll('[data-row="blocks.fna.quotes.1"] table.qlines tr.tot.refs small.rednote.ref').length === 7), '1. and none anywhere but the Loadings and exclusions row (seven references: four loadings, and the two exclusions in the columns of the pillars they apply to: exclusion 4* is under two)');
-  const tot = await p.evaluate(() => [...document.querySelectorAll('[data-row="blocks.fna.quotes.1"] tr.tot.refs td.c')].map(td => [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('|')));
+  ok(await p.evaluate(() => document.querySelectorAll('[data-row="blocks.reduced.quotes.1"] table.qlines tr.ln small.rednote.ref').length === 0 && document.querySelectorAll('[data-row="blocks.reduced.quotes.1"] table.qlines tr.tot.refs small.rednote.ref').length === 7), '1. and none anywhere but the Loadings and exclusions row (seven references: four loadings, and the two exclusions in the columns of the pillars they apply to: exclusion 4* is under two)');
+  const tot = await p.evaluate(() => [...document.querySelectorAll('[data-row="blocks.reduced.quotes.1"] tr.tot.refs td.c')].map(td => [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('|')));
   ok(JSON.stringify(tot) === JSON.stringify(['+6% loading', '+11% loading|Exclusion 4*', '+14% loading|Exclusion 5*', '+9% loading|Exclusion 4*']), '2. the Loadings and exclusions row carries each pillar’s loading and exclusion once, in its column (life, severe illness, lump sum disability, income protector): ' + JSON.stringify(tot));
-  const terms = await p.evaluate(() => ({ ld: [...document.querySelectorAll('[data-row="blocks.fna.quotes.1"] table.terms.ld tbody tr')].map(r => r.querySelector('td').textContent.replace(/\s+/g, ' ').trim()), ex: [...document.querySelectorAll('[data-row="blocks.fna.quotes.1"] table.terms.ex tbody tr')].map(r => r.querySelectorAll('td')[1].textContent.replace(/\s+/g, ' ').trim()) }));
+  const terms = await p.evaluate(() => ({ ld: [...document.querySelectorAll('[data-row="blocks.reduced.quotes.1"] table.terms.ld tbody tr')].map(r => r.querySelector('td').textContent.replace(/\s+/g, ' ').trim()), ex: [...document.querySelectorAll('[data-row="blocks.reduced.quotes.1"] table.terms.ex tbody tr')].map(r => r.querySelectorAll('td')[1].textContent.replace(/\s+/g, ' ').trim()) }));
   ok(terms.ld.length === 4 && /^Income protector/.test(terms.ld[0]) && /^Lump sum disability/.test(terms.ld[1]) && /^Life cover/.test(terms.ld[2]) && /^Severe illness/.test(terms.ld[3]), '4. each loading names ONE pillar: ' + terms.ld.map(t => t.slice(0, 40)).join(' | '));
   ok(/Additional expense needs$/.test(terms.ld[3]) && !/recover from/.test(terms.ld[3]) && /recover from$/.test(terms.ld[0]), '4. the additional expense row is not said to be "recover from": "' + terms.ld[3] + '"');
   ok(terms.ex.length === 2 && /^Severe illness, income protector/.test(terms.ex[0]) && /^Lump sum disability/.test(terms.ex[1]), '4. an exclusion printed in two cells lists its two pillars, one in one: ' + terms.ex.join(' | '));
   const all = await p.evaluate(() => document.body.innerText + ' ' + document.body.textContent);
   ok(!/severe illness and income protector/i.test(all), '4. the combined label is nowhere on the screen');
-  await p.locator('[data-row="blocks.fna.quotes.1"]').screenshot({ path: out + '/r16-pillars-studio.png' });
+  await p.locator('[data-row="blocks.reduced.quotes.1"]').screenshot({ path: out + '/r16-pillars-studio.png' });
 
   /* ---- the Presentation ---- */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(700);
-  const card = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + ' | ' + c.querySelector('.cs').textContent).filter(t => /^New policy: needs analysis/.test(t))[0] || '');          // Studio 3.0: the card heading is "New policy: needs analysis quote"
-  ok(/The insurer has sent a counter offer for this cover, and we.ll go through it with you\./.test(card), '4b. the Overview page\u2019s FNA card says what stands: "' + card + '"');
+  const card = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + ' | ' + c.querySelector('.cs').textContent).filter(t => /^New policy: reduced quote/.test(t))[0] || '');          // Studio 3.0: the card heading is "New policy: reduced quote"
+  ok(/The insurer has sent a counter offer for this more affordable cover, and we.ll go through it with you\./.test(card), '4b. the Overview page\u2019s reduced quote card says what stands: "' + card + '"');
   await p.screenshot({ path: out + '/r16-overview-cards.png' });
-  await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(500);
+  await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(500);
   await p.click('#pres .pchip[data-act=q][data-i="1"]'); await p.waitForTimeout(600);
   const pg = await p.evaluate(() => [...document.querySelectorAll('#pres .ptbl tr[data-label]')].map(r => ({ label: r.getAttribute('data-label'), cells: [...r.children].slice(2, 6).map(td => ({ refs: [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('|'), main: [...td.childNodes].filter(n => !(n.nodeType === 1 && /ref|foot|bd|via|rednote|bdesc/.test(n.className || ''))).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() })) })));
   ok(pg.length === 5, '5. the Presentation draws the five lines: ' + pg.map(g => g.label).join(' / '));

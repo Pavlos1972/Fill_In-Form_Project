@@ -50,14 +50,15 @@ srv.listen(0, async () => {
   const load = (withTerms) => p.evaluate(({ ff, LINE, DEATH, DREAD, LETTER, withTerms }) => {
     const s = OV.store.blank(); OV.store.fillFromFactFind(s, JSON.stringify(ff), 'ff.json');
     const lines = () => [LINE, DEATH, DREAD].map(l => JSON.parse(JSON.stringify(l)));
-    const q = OV.docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '400500600', date: '19/11/2026', premium: 5000, lines: lines() }, 'BR FNA - 400500600.pdf').quote;
-    OV.store.setStatus(s, 'blocks.fna.quotes.0', 'accepted'); OV.store.setUw(s, 'blocks.fna.quotes.0', 'both');
+    /* Studio 3.8 (Paul, item 1): an FNA has no quote tab in the Presentation (its counter offers are shown with it on Needs & shortfall), so this test uses a REDUCED quote and its counter offer */
+    const q = OV.docs.applyQuote(s, 'reduced', { insurer: 'BrightRock', number: '400500600', date: '19/11/2026', premium: 5000, lines: lines() }, 'BR FNA - 400500600.pdf').quote;
+    OV.store.setStatus(s, 'blocks.reduced.quotes.0', 'accepted'); OV.store.setUw(s, 'blocks.reduced.quotes.0', 'both');
     if (withTerms) OV.docs.applyCounterLetter(s, q, LETTER, 'Pia cover terms (Cover Proposal 400500600 400500777).pdf');
-    else OV.store.addCounterOffer(s, 'blocks.fna.quotes.0', { number: '400500777' });
-    OV.docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '400500777', date: '28/11/2026', premium: 5420.01, aciText: 'Premiums rise with the age adjuster', lines: lines() }, 'Pia Cover Proposal 400500777.pdf', { counterOf: q.id });
-    OV.app.setState(s); OV.app.go('fna');
+    else OV.store.addCounterOffer(s, 'blocks.reduced.quotes.0', { number: '400500777' });
+    OV.docs.applyQuote(s, 'reduced', { insurer: 'BrightRock', number: '400500777', date: '28/11/2026', premium: 5420.01, aciText: 'Premiums rise with the age adjuster', lines: lines() }, 'Pia Cover Proposal 400500777.pdf', { counterOf: q.id });
+    OV.app.setState(s); OV.app.go('reduced');
   }, { ff: FFJ, LINE, DEATH, DREAD, LETTER, withTerms });
-  const CARD = '[data-row="blocks.fna.quotes.1"]';
+  const CARD = '[data-row="blocks.reduced.quotes.1"]';
   const blockText = () => p.evaluate(sel => (document.querySelector(sel + ' .uwdecision') || { innerText: '' }).innerText.replace(/\s+/g, ' '), CARD);
 
   /* ---- 1. the Studio's block ---- */
@@ -91,7 +92,7 @@ srv.listen(0, async () => {
   ok(r1.mailOpen && /filled in from the e-mail/.test(r1.msg), '3. the e-mail fold stays open and says what happened: ' + r1.msg);
   ok(/Subject: Underwriting outcome \(Cover Proposal: 400500600 400500777\)/.test(r1.title) && /From: The Underwriting Team/.test(r1.title), '3. the subject and sender are on the reason (hover): ' + r1.title);
   await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200); await p.locator(CARD).screenshot({ path: out + '/r17-block-reason.png' }); await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200);
-  const st1 = (await p.evaluate(() => OV.app.state)).blocks.fna.quotes[1].terms.reason; ok(st1.st === 'verify' && st1.by === 'page' && st1.src.kind === 'uwemail' && st1.src.subject === 'Underwriting outcome (Cover Proposal: 400500600 400500777)' && st1.src.sender === 'The Underwriting Team' && st1.src.date === '12/11/2026' && st1.text === 'raised blood pressure at the medical.', '3. the saved reason: ' + JSON.stringify(st1));
+  const st1 = (await p.evaluate(() => OV.app.state)).blocks.reduced.quotes[1].terms.reason; ok(st1.st === 'verify' && st1.by === 'page' && st1.src.kind === 'uwemail' && st1.src.subject === 'Underwriting outcome (Cover Proposal: 400500600 400500777)' && st1.src.sender === 'The Underwriting Team' && st1.src.date === '12/11/2026' && st1.text === 'raised blood pressure at the medical.', '3. the saved reason: ' + JSON.stringify(st1));
   ok((await p.evaluate(() => window.__mail.length)) === 0, '3. a text e-mail in the real wording is read on this computer: NO call went to the reading, with the key saved');
   // a second e-mail as a FILE: the button opens the file window; it names the quote and replaces an amber reason
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click(CARD + ' [data-uwfile]')]);
@@ -107,7 +108,7 @@ srv.listen(0, async () => {
   await p.click(CARD + ' [data-confirmterms]'); await p.waitForTimeout(400);
   const t1 = await p.evaluate(sel => ({ amber: !!document.querySelector(sel + ' .uwreason.tocheck'), btn: !!document.querySelector(sel + ' [data-confirmterms]'), line: !!document.querySelector(sel + ' p.amberline:not(.premwarn):not(.cmpmiss):not(.cmpunread)') }), CARD);
   ok(!t1.amber && !t1.btn && !t1.line, '3. Terms checked confirms the terms AND the reason: no amber, no button');
-  const st2 = (await p.evaluate(() => OV.app.state)).blocks.fna.quotes[1].terms.reason; ok(st2.st === 'confirmed' && st2.by === 'person', '3. the reason is now checked by a person');
+  const st2 = (await p.evaluate(() => OV.app.state)).blocks.reduced.quotes[1].terms.reason; ok(st2.st === 'confirmed' && st2.by === 'person', '3. the reason is now checked by a person');
   await p.fill(CARD + ' textarea[data-uw-text]', reply('400500600 400500777', 'a third note.')); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(800);
   ok(/typed or checked already: kept/.test(await p.evaluate(sel => document.querySelector(sel + ' [data-uw-msg]').textContent, CARD)) && /high cholesterol/.test(await p.evaluate(sel => document.querySelector(sel + ' .uwreason').innerText, CARD)), '3. a checked reason is never replaced by a later e-mail');
 
@@ -132,10 +133,10 @@ srv.listen(0, async () => {
   /* ---- 2b. a premium typed on the counter offer quote ---- */
   await load(true); await p.waitForTimeout(400);
   await p.evaluate(sel => { const b = document.querySelector(sel + ' [data-see]'); if (b && !document.querySelector(sel + ' .uwdecision')) b.click(); }, CARD); await p.waitForTimeout(300);
-  const PB = CARD + ' input[data-p="blocks.fna.quotes.1.premium"]';
+  const PB = CARD + ' input[data-p="blocks.reduced.quotes.1.premium"]';
   ok(await p.evaluate(sel => !!document.querySelector(sel + ' p.premwarn') && /after R5,420 p\.m\./.test(document.querySelector(sel + ' .premline').textContent), CARD), '2b. before typing: the warning and the line "after R5,420" are there');
-  await p.evaluate(() => { OV.store.setPath(OV.app.state, 'blocks.fna.quotes.1.premium', '5500', 'money'); OV.app.redraw(); }); await p.waitForTimeout(500);          // Studio 3.5.3: no fold to correct a quote by hand (the store's own path, as a corrected reading)
-  const pt = await p.evaluate(sel => ({ warn: !!document.querySelector(sel + ' p.premwarn'), line: document.querySelector(sel + ' .premline').textContent, box: (document.querySelector(sel + ' input[data-p="blocks.fna.quotes.1.premium"]') || { value: '' }).value, q: OV.app.state.blocks.fna.quotes[1].offer, prem: OV.app.state.blocks.fna.quotes[1].premium }), CARD);
+  await p.evaluate(() => { OV.store.setPath(OV.app.state, 'blocks.reduced.quotes.1.premium', '5500', 'money'); OV.app.redraw(); }); await p.waitForTimeout(500);          // Studio 3.5.3: no fold to correct a quote by hand (the store's own path, as a corrected reading)
+  const pt = await p.evaluate(sel => ({ warn: !!document.querySelector(sel + ' p.premwarn'), line: document.querySelector(sel + ' .premline').textContent, box: (document.querySelector(sel + ' input[data-p="blocks.reduced.quotes.1.premium"]') || { value: '' }).value, q: OV.app.state.blocks.reduced.quotes[1].offer, prem: OV.app.state.blocks.reduced.quotes[1].premium }), CARD);
   ok(!pt.warn && /after R5,500 p\.m\./.test(pt.line) && pt.q.revPremium === 5500 && pt.q.quotePremium === 5500 && pt.prem === 5500, '2b. a premium typed on the counter offer quote is the adviser\u2019s check of the figure: the warning goes, the line under it and the letter\u2019s stored figure follow at once: ' + JSON.stringify({ warn: pt.warn, line: pt.line.slice(0, 60), rev: pt.q.revPremium }));
 
   /* ---- 3b. round 1.4: the exact wording of a real reply is read on this computer: no key, nothing sent ---- */
@@ -145,39 +146,39 @@ srv.listen(0, async () => {
   const mail0 = await p.evaluate(() => window.__mail.length);
   const REPLY = 'Subject: Re: Counter-offer - Your BrightRock application - The cover terms we can offer you (Cover Proposal: 400500600 400500777) for Pia Pillar\nFrom: The Distribution Specialist\nDate: Thu, 12 Nov 2026 09:14:00 +0200\n\nPlease see below feedback from UW regarding the loadings and exclusions placed on this cover proposal:\n\nTerms: Life cover +6% / Perm & Temp disability +9% and excluding a lower back condition\n\nOur decision is based on the information we received - raised blood pressure,\nan elevated cholesterol reading and a lower back condition.\n\nHere’s a summary of the terms we offered, mapped to the different benefits on our product grid:\nDecision Approved / Additional charge Medical 9%';
   await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200); await p.fill(CARD + ' textarea[data-uw-text]', REPLY); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(600);
-  const loc = await p.evaluate(sel => ({ line: (document.querySelector(sel + ' .uwreason') || { innerText: '' }).innerText.replace(/\s+/g, ' '), msg: document.querySelector(sel + ' [data-uw-msg]').textContent, mail: window.__mail.length, r: OV.app.state.blocks.fna.quotes[1].terms.reason }), CARD);
+  const loc = await p.evaluate(sel => ({ line: (document.querySelector(sel + ' .uwreason') || { innerText: '' }).innerText.replace(/\s+/g, ' '), msg: document.querySelector(sel + ' [data-uw-msg]').textContent, mail: window.__mail.length, r: OV.app.state.blocks.reduced.quotes[1].terms.reason }), CARD);
   ok(/Reason raised blood pressure, an elevated cholesterol reading and a lower back condition\./.test(loc.line) && /12\/11\/2026/.test(loc.line), '6. the real wording is read: the reason from the paragraph, wrapped lines joined, the grid left out: ' + loc.line);
   ok(/read on this computer: nothing was sent anywhere/.test(loc.msg) && loc.mail === mail0, '6. no key was needed and NOTHING was sent (no call to the reading): ' + loc.msg);
   ok(loc.r.st === 'verify' && loc.r.src.subject.indexOf('Cover Proposal: 400500600 400500777') > 0 && loc.r.src.sender === 'The Distribution Specialist' && loc.r.src.date === '12/11/2026', '6. the subject (with both Cover Proposal numbers), sender and date are on the reason');
   // an older reply with no such paragraph and no key: said plainly, nothing filled
-  await p.evaluate(() => { OV.store.setUwReason(OV.app.state, 'blocks.fna.quotes.1', ''); OV.app.go('fna'); }); await p.waitForTimeout(300);
+  await p.evaluate(() => { OV.store.setUwReason(OV.app.state, 'blocks.reduced.quotes.1', ''); OV.app.go('reduced'); }); await p.waitForTimeout(300);
   await p.fill(CARD + ' textarea[data-uw-text]', 'Subject: Re: Counter-offer (Cover Proposal: 400500600 400500777)\n\nUnfortunately the original terms we have offered will stand after the review.'); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(600);
-  const old = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, reason: OV.app.state.blocks.fna.quotes[1].terms.reason }), CARD);
+  const old = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, reason: OV.app.state.blocks.reduced.quotes[1].terms.reason }), CARD);
   ok(/No .Our decision is based on the information we received. paragraph was found/.test(old.msg) && /type the reason in Correct by hand/.test(old.msg) && !old.reason, '6. an older reply with no such paragraph, and no key: it says so and fills nothing: ' + old.msg.slice(0, 90));
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-test-key', model: 'claude-test' }));
   // the same older reply WITH the key saved: still nothing is sent and nothing is filled (Paul chose the exact wording: the page does not guess at a reply that has no such paragraph)
   const mail1 = await p.evaluate(() => window.__mail.length);
   await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(600);
-  const old2 = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, reason: OV.app.state.blocks.fna.quotes[1].terms.reason, mail: window.__mail.length }), CARD);
+  const old2 = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, reason: OV.app.state.blocks.reduced.quotes[1].terms.reason, mail: window.__mail.length }), CARD);
   ok(/paragraph was found/.test(old2.msg) && !old2.reason && old2.mail === mail1, '6. the same older reply WITH the key saved: no call went out and nothing was filled in: ' + old2.msg.slice(0, 80));
   // a PDF or a picture of the e-mail cannot be read here: that one goes to the reading
   const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click(CARD + ' [data-uwfile]')]);
   await fc2.setFiles({ name: 'UW reply scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }); await p.waitForTimeout(900);
-  const scan = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, text: ((OV.app.state.blocks.fna.quotes[1].terms.reason) || {}).text, mail: window.__mail.length }), CARD);
+  const scan = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, text: ((OV.app.state.blocks.reduced.quotes[1].terms.reason) || {}).text, mail: window.__mail.length }), CARD);
   ok(scan.mail === mail1 + 1 && /filled in from the e-mail/.test(scan.msg) && !/read on this computer/.test(scan.msg) && scan.text === 'From a scanned e-mail.', '6. a PDF of the e-mail IS sent to the reading (it cannot be read here) and fills the reason: ' + scan.msg.slice(0, 70));
 
   /* ---- 4. the Presentation ---- */
   await load(true); await p.waitForTimeout(300);
-  await p.evaluate(() => { const q = OV.app.state.blocks.fna.quotes[1]; OV.store.setUwReason(OV.app.state, 'blocks.fna.quotes.1', 'Raised blood pressure at the medical.'); q.terms.reason.st = 'verify'; q.terms.reason.by = 'page'; q.terms.reason.src = { kind: 'uwemail', date: '12/11/2026', subject: 's', sender: 'u', file: 'f.eml' }; });
-  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(400);
+  await p.evaluate(() => { const q = OV.app.state.blocks.reduced.quotes[1]; OV.store.setUwReason(OV.app.state, 'blocks.reduced.quotes.1', 'Raised blood pressure at the medical.'); q.terms.reason.st = 'verify'; q.terms.reason.by = 'page'; q.terms.reason.src = { kind: 'uwemail', date: '12/11/2026', subject: 's', sender: 'u', file: 'f.eml' }; });
+  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(400);
   await p.click('#pres .pchip[data-act=q][data-i="1"]'); await p.waitForTimeout(500); await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(500);
   const hid = await p.evaluate(() => ({ reason: document.querySelectorAll('#pSlide .uwsum .uwreason').length, loadings: document.querySelectorAll('#pSlide .uwsum ul.uwld li').length, ex: document.querySelectorAll('#pSlide .uwsum .uwex').length }));
   ok(hid.reason === 0 && hid.loadings === 4 && hid.ex === 2, '6. a reason read from an e-mail and not yet ticked is NOT in the Presentation (the loadings and exclusions are): ' + JSON.stringify(hid));
   const pdf0 = out + '/r18-unticked.pdf'; fs.writeFileSync(pdf0, Buffer.from(await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))))));
   const pg0 = parseInt(/Pages:\s+(\d+)/.exec(cp.execFileSync('pdfinfo', [pdf0]).toString())[1], 10); let t0 = ''; for (let i = 1; i <= pg0; i++) { const tx = cp.execFileSync('pdftotext', ['-f', String(i), '-l', String(i), '-raw', pdf0, '-']).toString().replace(/\s+/g, ' '); if (/Underwriting decision/.test(tx)) t0 += tx; }
   ok(/Life cover \+6% loading/.test(t0) && !/Reason:/.test(t0) && !/Raised blood pressure/.test(t0), '6. nor is it in the PDF until ticked (the loadings are)');
-  ok(await p.evaluate(() => { OV.app.go('fna'); return true; }) && !!(await p.evaluate(() => OV.app.state.blocks.fna.quotes[1].terms.reason.st === 'verify')), '6. (it is still amber in the Studio)');
-  await p.evaluate(() => OV.store.confirmTerms(OV.app.state, 'blocks.fna.quotes.1')); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => { OV.app.go('reduced'); return true; }) && !!(await p.evaluate(() => OV.app.state.blocks.reduced.quotes[1].terms.reason.st === 'verify')), '6. (it is still amber in the Studio)');
+  await p.evaluate(() => OV.store.confirmTerms(OV.app.state, 'blocks.reduced.quotes.1')); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(300);
   await p.click('#pres .pchip[data-act=q][data-i="1"]'); await p.waitForTimeout(400); await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(500);
   const pr = await p.evaluate(() => { const r = document.querySelector('#pSlide .uwsum'); return r ? { h4: r.querySelector('h4').textContent, h5: r.querySelector('h5').textContent, ld: [...r.querySelectorAll('ul.uwld li')].map(li => li.querySelector('b').textContent + '=' + li.querySelector('.rednote').textContent), reason: (r.querySelector('.uwreason') || { innerText: '' }).innerText.replace(/\s+/g, ' '), ex: [...r.querySelectorAll('.uwex')].map(e => ({ no: e.querySelector('.redno').textContent, wording: (e.querySelector('.exw') || { textContent: null }).textContent, btn: e.querySelector('.exh em').textContent })) } : null; });
   ok(!!pr && pr.h4 === 'Underwriting decision' && pr.h5 === 'Underwriting terms of the counter offer letter: loadings and exclusions' && pr.ld.length === 4 && /Reason Raised blood pressure at the medical\. \(underwriter.s e-mail, 12\/11\/2026\)/.test(pr.reason), '4. the Presentation draws the same summary: ' + JSON.stringify(pr && [pr.h5, pr.ld.length, pr.reason]));
@@ -191,7 +192,7 @@ srv.listen(0, async () => {
   const f2 = await fits(); ok(f2.fits && f2.noScroll, '4. and the slide still fits: ' + JSON.stringify(f2)); await p.screenshot({ path: out + '/r17-pres-folded.png' });
   await p.click('#pSlide .uwex:nth-of-type(1) .exh'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.querySelectorAll('#pSlide .uwex .exw').length === 2), '4. a second click brings the wording back');
-  await p.click('#pSlide .uwex:nth-of-type(1) .exh'); await p.waitForTimeout(200); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(300);
+  await p.click('#pSlide .uwex:nth-of-type(1) .exh'); await p.waitForTimeout(200); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(300);
   await p.click('#pres .pchip[data-act=q][data-i="1"]'); await p.waitForTimeout(300); await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.querySelectorAll('#pSlide .uwex.shut').length === 1), '4. the fold is kept while the adviser moves between pages');
   await p.evaluate(() => OV.present.close());
@@ -210,8 +211,8 @@ srv.listen(0, async () => {
 
   /* ---- 4b. a realistic long wording, three exclusions: does the slide still read, open and folded? ---- */
   const LONG = 'We will not pay any claim that arises directly or indirectly from, is caused by, or is in any way related to a condition of the lower back or spine, including a disc, a nerve or a muscle disorder, whether or not it was diagnosed, treated or investigated before the cover started or before this revised proposal was issued, and whether the condition is the sole cause of the claim or only one of several causes. This exclusion applies for as long as the cover remains in force and also to any increase in cover that is made at a later date, unless we agree otherwise in writing.';
-  await p.evaluate(LONG => { const q = OV.app.state.blocks.fna.quotes[1]; q.terms.exclusions.forEach(e => { e.what = LONG; }); q.terms.exclusions.push({ no: '6*', benefit: 'Life cover', what: LONG.replace('lower back or spine', 'neck'), why: 'Medical', st: 'verify', by: 'page', applies: [{ need: 'needs', column: 'death' }], page: 4 }); }, LONG);
-  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(400);
+  await p.evaluate(LONG => { const q = OV.app.state.blocks.reduced.quotes[1]; q.terms.exclusions.forEach(e => { e.what = LONG; }); q.terms.exclusions.push({ no: '6*', benefit: 'Life cover', what: LONG.replace('lower back or spine', 'neck'), why: 'Medical', st: 'verify', by: 'page', applies: [{ need: 'needs', column: 'death' }], page: 4 }); }, LONG);
+  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(400);
   await p.click('#pres .pchip[data-act=q][data-i="1"]'); await p.waitForTimeout(400); await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(500);
   const scaleOf = () => p.evaluate(() => { const m = /scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform || ''); return m ? parseFloat(m[1]) : 1; });
   const fits2 = () => p.evaluate(() => { const st = document.querySelector('#pStage'), sl = document.querySelector('#pSlide'), r = sl.getBoundingClientRect(), s2 = st.getBoundingClientRect(); return r.bottom <= s2.bottom + 2 && r.top >= s2.top - 2 && st.scrollHeight <= st.clientHeight + 2; });
