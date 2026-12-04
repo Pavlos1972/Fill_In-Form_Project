@@ -5,7 +5,7 @@
   else { root.OV = root.OV || {}; root.OV.schema = factory(); }
 })(typeof self !== 'undefined' ? self : this, function () {
   /* VERSION is the layout of the saved file (docs/OVERVIEW-DATA-CONTRACT.md): the filling skill stops on one it does not know. PAGE_VERSION is the page's own version, which changes with every stage. */
-  var VERSION = '0.1', PAGE_VERSION = '3.7', APP_ID = 'wr-overview';
+  var VERSION = '0.1', PAGE_VERSION = '3.8', APP_ID = 'wr-overview';
 
   /* The four pillars, in the order of the columns. life and lsd have a lump sum and a monthly figure; sev only a lump sum; ip only a monthly figure. */
   var PILLARS = [
@@ -31,9 +31,9 @@
      a page id is never saved. The Business group is there only when the client has a business. */
   var PAGES = [
     { id: 'policies', group: 'now', title: 'Personal risk policies', blocks: ['policies'] },
-    { id: 'group', group: 'now', title: 'Group benefits', blocks: ['group'] },
+    { id: 'group', group: 'now', title: 'Group risk benefits', blocks: ['group'] },
     { id: 'investments', group: 'now', title: 'Investments', blocks: ['investments'] },
-    { id: 'now:retire', group: 'now', title: 'Retirement funds', blocks: ['investments', 'group'] },
+    { id: 'now:retire', group: 'now', title: 'Retirement and pension / provident funds', blocks: ['investments', 'group'] },
     { id: 'other', group: 'now', title: 'Medical aid, will & short-term', blocks: ['other'] },
     { id: 'now:needs', group: 'now', title: 'Needs & shortfall', blocks: ['shortfall'] },
     { id: 'review:servicing', group: 'review', title: 'Servicing quotes', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'] },
@@ -48,7 +48,7 @@
   var groupsById = {}; GROUPS.forEach(function (g) { groupsById[g.id] = g; });
   var BLOCKS = [
     { id: 'policies', n: 1, group: 'now', title: 'Personal risk policies', kind: 'policies', ff: true, add: 'Add policy schedule' },
-    { id: 'group', n: 2, group: 'now', title: 'Group benefits', kind: 'group', ff: true },
+    { id: 'group', n: 2, group: 'now', title: 'Group risk benefits', kind: 'group', ff: true },
     { id: 'investments', n: 3, group: 'now', title: 'Investments', kind: 'investments', ff: true },
     { id: 'other', n: 4, group: 'now', title: 'Medical aid, will & short-term', kind: 'other' },
     { id: 'shortfall', n: 5, group: 'now', title: 'Needs & shortfall', kind: 'shortfall' },

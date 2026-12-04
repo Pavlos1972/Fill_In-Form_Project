@@ -28,10 +28,10 @@ test('A (Paul 14:57): a missing figure comes from three sources in order (the cu
   check.settleAll(s);
   assert.strictEqual(pd.life.monthly, 11500, '(1) the current Fact Find\'s instalment'); assert.strictEqual(pd.oldsrc['life.monthly'].kind, 'factfind-json'); assert.strictEqual(qd.lsd.monthly, 11500);
   docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500, debts: [{ name: 'House - Oakview', instalment: 99999 }] }, { kind: 'fna', number: '110000001', deathIncomePortion: 48500 }] }, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
-  assert.strictEqual(pd.life.monthly, 11500, 'the overview never replaces the current Fact Find\'s figure');
+  assert.strictEqual(pd.life.monthly, 99999, 'Studio 3.8 (Paul, item 6): the newest overview\'s block with the same number comes BEFORE the current Fact Find');
   assert.strictEqual(pde.life.monthly, 38500, '(2) the policy block'); assert.strictEqual(qde.life.monthly, 48500, '(2) the FNA block, never the policy block\'s');
   docs.applyOldFigures(s, { date: '05/03/2024', blocks: [{ kind: 'factfind', deathIncomePortion: 1, debts: [{ name: 'House - Oakview', instalment: 1 }] }] }, 'WR Fact Find - 05.03.24 - (Daniel Marsh).pdf', '');
-  assert.strictEqual(pde.life.monthly, 38500, '(3) the old Fact Find only gives what the overview did not'); assert.strictEqual(pd.life.monthly, 11500);
+  assert.strictEqual(pde.life.monthly, 38500, '(3) the old Fact Find only gives what the overview did not'); assert.strictEqual(pd.life.monthly, 99999);
   assert.ok(!pde.oldv && !pde.via, 'no candidate list and no reference text kept on the line');
 });
 
@@ -49,7 +49,7 @@ test('A: NO reference text on any quote or policy (no Use buttons, no "old docum
   assert.ok(/function viaNote\(\) \{ return ''; \}/.test(ui), 'no note under a figure');
   assert.ok(/!SRC_IDS\[p\.id\]/.test(ui), 'no source words under a need');
   const s = marsh(), p = policy(s), pde = ofType(p, 'death'), q = fna(s), qde = ofType(q, 'death'); pde.life.monthly = null; qde.life.monthly = null;
-  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500 }, { kind: 'fna', deathIncomePortion: 48500 }] }, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
+  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500 }, { kind: 'fna', number: '110000001', deathIncomePortion: 48500 }] }, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
   const lines = check.run(s, { ran: true }).problems.filter(x => x.id === 'oldfig');
   assert.strictEqual(lines.length, 1, 'one line for the document, naming both figures'); assert.match(lines[0].message, /2 figures .* newest overview WR Overview - 01\.06\.25/);
 });
@@ -57,7 +57,7 @@ test('A: NO reference text on any quote or policy (no Use buttons, no "old docum
 test('A: a figure in none of the three sources reads "No information available" in plain amber, on a policy too (a debt instalment and the death-related income portion)', () => {
   const s = marsh(), p = policy(s), d = ofType(p, 'debt'), de = ofType(p, 'death'); d.life.monthly = null; d.lsd.monthly = null; de.life.monthly = null;
   assert.strictEqual(calc.cellVal(d, 'life', 'monthly', p), calc.NO_INFO); assert.strictEqual(calc.cellVal(d, 'lsd', 'monthly', p), calc.NO_INFO); assert.strictEqual(calc.cellVal(de, 'life', 'monthly', p), calc.NO_INFO);
-  assert.ok(/if \(o\.monthly === calc\.NO_INFO\) \{ one\('No information', FS\.small, AMBERTXT/.test(app('js/ov-pdf.js')), 'the PDF draws it amber, never red');
+  assert.ok(/if \(o\.monthly === calc\.NO_INFO\) \{ one\(calc\.NO_INFO, FS\.small, AMBERTXT/.test(app('js/ov-pdf.js')), 'the PDF draws it amber, never red');
 });
 
 test('fault 2: the balance rule judges ONLY the initial BrightRock FNA; a current policy schedule is never judged', () => {

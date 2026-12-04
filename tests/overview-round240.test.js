@@ -184,9 +184,9 @@ test('one provider, one spelling: NinetyOne and Ninety One are one provider; the
 test('Studio 3.0 (spec 15): an FNA of this review is a card of its own under This review and the needs card says it was done this review; a client with nothing has only the pages of Where you are now, saying so', () => {
   const s = storyState(); s.blocks.fna.quotes[0].date = '04/01/2027';
   let st = pres.story(s), cards = st.sections.reduce((a, x) => a.concat(x.cards), []);
-  assert.ok(cards.some(x => x.id === 'fna' && st.sections.filter(y => y.id === 'review')[0].cards.indexOf(x) >= 0), 'the FNA of this review is under This review');
+  assert.ok(!cards.some(x => x.id === 'fna'), 'Studio 3.8 (Paul, item 9): the FNA of this review is under Needs & shortfall only (the needs card), never a card under This review');
   assert.ok(/^Your needs analysis was done this review\./.test(cards.filter(x => x.id === 'needs')[0].text) && !/No 2027 FNA on file/.test(cards.filter(x => x.id === 'needs')[0].text));
-  s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); assert.strictEqual(st.sections.filter(x => x.id === 'review')[0].title, 'This review');
+  s.blocks.svIncrease.quotes[0].removed = true; st = pres.story(s); { const rv = st.sections.filter(x => x.id === 'review')[0]; assert.ok(!rv || rv.title === 'This review'); }
   const bare = store.blank(); bare.header.overviewDate = '05/01/2027'; st = pres.story(bare);
   assert.deepStrictEqual(st.sections.map(x => x.id), ['now'], 'Where you are now is always there (spec 15), nothing else');
   assert.ok(st.sections[0].cards.every(k => /^No |don\u2019t have/.test(k.text)), 'each card says there is nothing');
@@ -200,9 +200,9 @@ test('the page draws the sections, a year chip on a card and the small line; the
 });
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
-  assert.ok(/^(2\.[456789]|3\.[01234567](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4a)))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4a)))').test(html), f + '.css'));
+  assert.ok(/^(2\.[456789]|3\.[012345678](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[ab])))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[ab])))').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');

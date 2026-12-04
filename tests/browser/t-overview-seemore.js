@@ -105,7 +105,7 @@ srv.listen(0, async () => {
   ok(await pg.evaluate(() => [...document.querySelectorAll('#checks .docline.ok')].some(x => /BrightRock FNA CP 100000001 checked/.test(x.textContent)) && [...document.querySelectorAll('#checks .docline.ok')].some(x => /BrightRock FNA CP 100000001 change moment pay-out checked/.test(x.textContent))), '5. "BrightRock FNA CP 100000001 checked" and one for its change moment pay-out');
   if (!await pg.evaluate(() => !!document.querySelector('#main .qcard [data-del]'))) { await pg.click('#main .qcard .see'); await pg.waitForTimeout(100); }
   await pg.click('#main .qcard [data-del]'); await pg.waitForTimeout(150);
-  ok(await pg.evaluate(() => /BrightRock FNA CP 100000001 removed\./.test(document.querySelector('#main .gone').textContent) && !!document.querySelector('#main .gone [data-undo]')), '6. "BrightRock FNA … removed. Undo" shows after removing a quote');
+  ok(await pg.evaluate(() => /BrightRock FNA CP 100000001 removed\./.test((document.querySelector('#main .gone') || {}).textContent || '') && !!document.querySelector('#main .gone [data-undo]')), '6. "BrightRock FNA … removed. Undo" shows after removing a quote');
   await pg.waitForTimeout(10500);
   ok(await pg.evaluate(() => !document.querySelector('#main .gone')), '6. the notice has gone after about 10 seconds');
 
@@ -141,7 +141,7 @@ srv.listen(0, async () => {
   ok(pr.bg === 'rgb(255, 255, 255)', '8. the Presentation has a white background: ' + pr.bg);
   ok(pr.logo, '8. the Wealth Revolution logo is in the bar');
   const frontTxt = await pg.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(pr.tabs === 'Front page,Your risk policy,Group benefits,Investments,Retirement funds,Needs & shortfall,Also in place' && pr.off === 0 && pr.cards === 5 && /Nothing was quoted in this review\./.test(frontTxt) && !/R\d/.test(frontTxt), '8. with nothing in the overview (Studio 3.0) the Front page and the tabs of Where the client is now are there and open, the front page has one plain card each for those (no figures), no This review section and one small line saying nothing was quoted: ' + JSON.stringify(pr));
+  ok(pr.tabs === 'Front page,Your risk policy,Group risk benefits,Investments,Retirement and pension / provident funds,Needs & shortfall,Also in place' && pr.off === 0 && pr.cards === 5 && /Nothing was quoted in this review\./.test(frontTxt) && !/R\d/.test(frontTxt), '8. (Studio 3.8, Paul, item 2: tab names renamed) with nothing in the overview (Studio 3.0) the Front page and the tabs of Where the client is now are there and open, the front page has one plain card each for those (no figures), no This review section and one small line saying nothing was quoted: ' + JSON.stringify(pr));
   await pg.screenshot({ path: out + '/seemore-present-map.png' });
   await pg.keyboard.press('ArrowRight'); await pg.waitForTimeout(150);
   ok(await pg.evaluate(() => OV.present.ps.tab === 'policies'), '8. next goes to Current personal risk policies: the five pages of Where you are now are always open (round 2.1)');

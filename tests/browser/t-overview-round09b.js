@@ -105,7 +105,7 @@ srv.listen(0, async () => {
   ok(mid.reading >= 1 && mid.searching >= 1 && mid.notes === 0 && mid.reds === 0, '2. while documents are read: some blocks read, the others still search, and nothing says "none found": ' + JSON.stringify(mid));
   await quiet(); await p.screenshot({ path: out + '/r2-reading.png', clip: { x: 0, y: 0, width: 520, height: 900 } });
   await p.waitForFunction(() => !document.querySelector('#nav .prog:not([hidden]).reading, #nav .prog:not([hidden]).searching, #nav .prog:not([hidden]).waiting, #nav .prog:not([hidden]).checking'), null, { timeout: 60000 }); await p.waitForTimeout(300);
-  ok(await dot('reduced') === 'red' && (await entry('review:new')).sub === '1 quote', '2. only when the search is over is the reduced quotes block checked, nothing there (its own dot); New policy quotes says what was found: "' + (await entry('review:new')).sub + '"');
+  ok(await dot('reduced') === 'red' && /None this review|Asked for/.test((await entry('review:new')).sub), '2. (Studio 3.8 (Paul, item 1): the FNA is on Needs & shortfall, so New policy quotes holds no quote) only when the search is over is the reduced quotes block checked, nothing there (its own dot); New policy quotes says what was found: "' + (await entry('review:new')).sub + '"');
   ok(await dot('fna') !== 'red' && await dot('policies') !== 'red', '2. a block that found something is not red');
   ok(!(await p.$('#resultsDlg')) && (await p.evaluate(() => document.querySelectorAll('dialog[open]').length)) === 0, '3. there is no "What was loaded" pop-up and no dialog is open after the load');
   await quiet(); await p.screenshot({ path: out + '/r2-after.png', clip: { x: 0, y: 0, width: 520, height: 900 } });

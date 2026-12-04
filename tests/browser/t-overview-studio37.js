@@ -48,7 +48,7 @@ const TREE = {
 };
 const QL = JSON.parse(JSON.stringify(MD.POLICY_LINES));
 const READS = {
-  ovtoday: { date: '04/12/2026', blocks: [{ kind: 'fna', deathIncomePortion: 99999 }] },
+  ovtoday: { date: '04/12/2026', blocks: [{ kind: 'fna', deathIncomePortion: 99999 }], will: { company: 'Capital Legacy', policyNo: 'PN5550001', startDate: '01/05/2021', premium: 151.2 } },          // Studio 3.8 (Paul, item 6): this review's overview is read; a block with no CP number gives nothing
   ov25: { date: '20/11/2025', blocks: [], will: { company: 'Capital Legacy', policyNo: 'PN5550001', startDate: '01/05/2021', premium: 151.2 } },
   booklet: MD.BOOKLET.data, analysis: MD.ANALYSIS.data, cert: { provider: 'Hartwell', statementDate: '01/03/2026', life: { amount: 900000 } },
   forbes: { provider: 'Alexander Forbes', statementDate: '30/09/2026', value: 562500, policyNo: '880011' },
@@ -112,14 +112,14 @@ srv.listen(0, async () => {
       inv: s.blocks.investments.items.filter(i => !i.removed).map(i => i.provider), sv: ['svShortfall', 'svReduced'].map(b => OV.calc.quotes(s, b).length), notasked: OV.check.run(s, { ran: true }).problems.filter(x => x.id === 'notasked').map(x => x.block),
       cmp: pol.cmp && pol.cmp.rows && pol.cmp.rows.length, will: [w.company, w.policyNo, w.startDate, w.premium], retire: OV.calc.retirementFunds(s).length };
   });
-  ok(api.indexOf('ov25') >= 0 && api.indexOf('ovtoday') < 0, '7. the newest overview BEFORE this review is read; this review\'s own (made today) never: ' + api.join(','));
+  ok(api.indexOf('ovtoday') >= 0 && api.indexOf('ov25') < 0, '7 (Studio 3.8, Paul item 6): the newest overview is read, this review\'s own included; only the newest: ' + api.join(','));
   ok(A.risks.length === 1 && A.risks[0][0] === 'Hartwell Engineering' && A.risks[0][1] === 2400000 && A.risks[0][2] === 41000 && /Group Risk Benefits/.test(A.risks[0][3] || ''), '1. group risk from the analysis, provider from the document (not Northwind Ltd): ' + JSON.stringify(A.risks));
   ok(A.risks[0][4] >= 2, '2. the group risk item carries every statement found for it: ' + A.risks[0][4]);
   ok(A.funds.length === 1 && A.funds[0][0] === 'pension' && /Hartwell Pension Fund/.test(A.funds[0][1]) && A.funds[0][3] === 1800000 && A.retire === 1, '3. ONE fund row, a pension fund, its death benefit; the Alex Forbes statement updated it: ' + JSON.stringify(A.funds));
   ok(!A.inv.some(x => /forbes/i.test(x || '')), '3. no fund statement in Investments: ' + JSON.stringify(A.inv));
   ok(A.sv[0] === 1 && A.sv[1] === 1 && A.notasked.indexOf('svShortfall') >= 0 && A.notasked.indexOf('svReduced') >= 0, '4. both servicing quotes loaded, each marked not asked for: ' + JSON.stringify(A));
   ok(A.cmp >= 1, '8. the policy\'s own pay-out guide (BR CMPO - <policy no> in Policy Schedules) was found and read: ' + A.cmp);
-  ok(A.will[1] === 'PN5550001' && A.will[2] === '01/05/2021' && A.will[3] === 151.2, '9. the will line from the older overview: ' + JSON.stringify(A.will));
+  ok(A.will[1] === 'PN5550001' && A.will[2] === '01/05/2021' && A.will[3] === 151.2, '9. the will line from the newest overview: ' + JSON.stringify(A.will));
 
   /* the screen */
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(300);

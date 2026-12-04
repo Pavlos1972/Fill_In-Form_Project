@@ -50,8 +50,8 @@ test('Studio 3.0 (spec 2, 15): the tabs follow the menu, which page each holds, 
   const b = store.blank();
   assert.deepStrictEqual(pres.TABS.filter(t => pres.tabOn(b, t.id)).map(t => t.id), ['map', 'policies', 'group', 'investments', 'retirement', 'needs', 'other'], 'an empty overview: the front page and the pages of Where you are now; every quote and investment tab is left off');
   assert.strictEqual(pres.firstBlock(b, 'newq'), null); assert.strictEqual(pres.firstBlock(b, 'map'), 'map');
-  const s = sample(); assert.strictEqual(pres.firstBlock(s, 'newq'), 'fna');
-  const c = store.addQuote(s, 'comparative'); c.insurer = 'Old Mutual'; c.number = '5'; assert.deepStrictEqual(pres.tabBlocks(s, 'comparative'), ['fna', 'reduced', 'comparative'], 'the blocks under one tab that hold something can all be opened');
+  const s = sample(); assert.strictEqual(pres.firstBlock(s, 'newq'), 'reduced', 'Studio 3.8 (Paul, item 9): the FNA is on Needs & shortfall, never a quote tab');
+  const c = store.addQuote(s, 'comparative'); c.insurer = 'Old Mutual'; c.number = '5'; assert.deepStrictEqual(pres.tabBlocks(s, 'comparative'), ['reduced', 'comparative'], 'the blocks under one tab that hold something can all be opened');
   const gs = stateOf(answers({ has_group: 'No' })); assert.strictEqual(pres.tabOn(gs, 'group'), true, 'the Group benefits page is always there (it says so when there is nothing)');
   const next = sample(); next.blocks.fna.quotes = []; assert.strictEqual(pres.tabOn(next, 'newq'), true, 'the reduced quotes are still there'); assert.strictEqual(pres.tabOn(next, 'needs'), true, 'Needs & shortfall always opens (it says there is no FNA on file)');
   next.blocks.reduced.quotes = []; assert.strictEqual(pres.tabOn(next, 'newq'), false, 'no new business quote: the tab is left off');
@@ -68,7 +68,7 @@ test('the Overview page: ONE wording table; each area gets the sentence its rule
   const r = store.addQuote(s, 'reduced'); r.insurer = 'Old Mutual'; r.number = '2'; r.premium = 1400;
   const cards = pres.cover(s);
   assert.deepStrictEqual(cards.map(c => c.id), ['policies', 'fna', 'shortfall', 'reduced', 'group', 'retirement', 'investments', 'goals', 'medical', 'will', 'shortterm']);
-  assert.deepStrictEqual(cards.map(c => c.head), ['Current personal risk policies', 'Life cover: FNA quote', 'Shortfall', 'Reduced quote', 'Group benefits', 'Retirement planning', 'Investments', 'Goal analysis', 'Medical aid', 'Will', 'Short-term insurance']);
+  assert.deepStrictEqual(cards.map(c => c.head), ['Current personal risk policies', 'Life cover: FNA quote', 'Shortfall', 'Reduced quote', 'Group risk benefits', 'Retirement planning', 'Investments', 'Goal analysis', 'Medical aid', 'Will', 'Short-term insurance']);
   assert.strictEqual(say(s, 'policies'), 'You have one policy with Other Insurer right now. We\u2019ll show you what it covers.');
   assert.strictEqual(say(s, 'fna'), 'Based on our last meeting, we\u2019ll show you what you ideally need to take out.');
   if (calc.shortfall(s).has) assert.strictEqual(say(s, 'shortfall'), 'We\u2019ll show you the gap between what you have and what you need.');
@@ -168,7 +168,7 @@ test('the quote table is the PDF\'s: totals always, the premium bar says "Monthl
   const q = { aci: 10 }; assert.strictEqual(calc.fmtAci(q), '10% fixed'); q.aciText = '7.5% + age adjuster'; assert.strictEqual(calc.fmtAci(q), '7.5% + age adjuster'); assert.strictEqual(calc.fmtAci({ aci: null }), '');
   assert.ok(/r\.chip \? '<small class="cov">' \+ esc\(r\.chip\)/.test(js) && /chip: l\.type === 'other' \? '' : accText\(l\)/.test(app('js/ov-calc.js')) && /'Standalone'/.test(app('js/ov-calc.js')), 'the cover type is shown under every need (Standalone unless the document says accelerated)');
   assert.ok(/r\.wait\.na \? '<span class="na">N\/A<\/span>'/.test(js), 'a child line shows N/A for the waiting period (the store makes it so)');
-  assert.ok(/th\('Need'\) \+ th\('Group benefits'\) \+ th\('Investments'\) \+ th\('Retirement funds'\) \+ th\('Current cover'\) \+ th\('Shortfall'\)/.test(js) && /td\(v\(sf\.short\[p\]\), 'sf'\)/.test(js), 'Studio 3.0 (spec 7.6): the shortfall is Need | Group benefits | Investments | Retirement funds | Current cover | Shortfall, the shortfall in red (td.sf)');
+  assert.ok(/th\('Need'\) \+ th\('Group risk benefits'\) \+ th\('Investments'\) \+ th\('Retirement & pension funds'\) \+ th\('Current cover'\) \+ th\('Shortfall'\)/.test(js) && /td\(v\(sf\.short\[p\]\), 'sf'\)/.test(js), 'Studio 3.0 (spec 7.6): the shortfall is Need | Group benefits | Investments | Retirement funds | Current cover | Shortfall, the shortfall in red (td.sf)');
   assert.ok(/empty\('No group benefits in place\.'\)/.test(js), 'Studio 3.0 (spec 7.2): no group benefits: one line');
   assert.ok(/'<p><span>Broker<\/span>/.test(js) && /class="ocards"/.test(js), 'the other page is cards');
 });
@@ -282,7 +282,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[01234567](?:\.[123456])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[012345678](?:\.[123456])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {

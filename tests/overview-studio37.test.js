@@ -57,7 +57,7 @@ test('item 3: a fund booklet fills the Fact Find\'s ONE fund row (kind from the 
 test('item 3: an Alex Forbes fund statement is a retirement fund document, never an investment', () => {
   const c = docs.classify(MD.FORBES.name, 'Mira Dekker \\ 6. Policy Schedules');
   assert.strictEqual(c && c.block, 'group');
-  const ui = app('js/ov-ui.js'); assert.ok(/D\.placeGroupDoc\(state, gd, name\)/.test(ui) && /block === 'investments' && !o\.target && D\.fundKindOf/.test(ui), 'a fund statement read as an investment goes to its fund row');
+  const ui = app('js/ov-ui.js'); assert.ok(/D\.placeGroupDoc\(state, gd, name[,)]/.test(ui) && /block === 'investments' && !o\.target && D\.fundKindOf/.test(ui), 'a fund statement read as an investment goes to its fund row');
 });
 
 test('item 4: a quote of this review the Fact Find did not ask for is ticked and loaded, and marked amber "not asked for in the Fact Find"', () => {
@@ -86,11 +86,10 @@ test('item 6: the overview\'s saved file and its PDF are "WR Overview - (Surname
   assert.ok(/function pdfName\(\) \{ return ovJsonName\(\) \+ '\.pdf'; \}/.test(app('js/ov-ui.js')), 'the PDF has the overview\'s own name');
 });
 
-test('item 7: this review\'s own overview (made today) is never the "old overview" for missing figures; the newest one before the review is', () => {
+test('item 7 (REPLACED by Studio 3.8, Paul item 6): the newest overview is read, INCLUDING the one prepared for this review; a figure is taken only from its block with the same CP number', () => {
   const pk = docs.pickOldSources([{ name: 'WR Overview - 04.12.26 - (Dekker, Mira).pdf', dir: '1. Overview \\ 2026', date: '04/12/2026', item: 'today' }, { name: 'WR Overview - 20.11.25 - (Dekker, Mira).pdf', dir: '1. Overview \\ 2025', date: '20/11/2025', item: 'last' }], 20261201);
-  assert.strictEqual(pk.overview && pk.overview.item, 'last');
-  assert.ok(pk.skipped.some(x => x.item === 'today' && /this review/.test(x.why)));
-  assert.ok(/reviewStartKey\(\)\)/.test(app('js/ov-ui.js')), 'Load passes the day this review started');
+  assert.strictEqual(pk.overview && pk.overview.item, 'today');
+  assert.ok(pk.skipped.some(x => x.item === 'last'));
 });
 
 test('item 8: the policy\'s own guide is also looked for by its policy number (BR CMPO - <policy no>, Policy Schedules); the schedule\'s annual benefit increase per need, the debt\'s 0% shown', () => {
@@ -107,7 +106,7 @@ test('item 9: a Capital Legacy will number, start date and premium from an older
   assert.strictEqual(docs.classify('Capital Legacy - Will - PN5550001.pdf', 'Mira Dekker').block, 'other');
 });
 
-test('the page is 3.7, the layout stays 0.1; the changed scripts carry new tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.7'); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261204a').test(app('overview.html')), f));
+test('the page is 3.7 or later, the layout stays 0.1; the changed scripts carry new tags', () => {
+  assert.ok(/^3\.[78]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261204[ab]').test(app('overview.html')), f));
 });

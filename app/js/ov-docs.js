@@ -7,7 +7,7 @@
   else { root.OV = root.OV || {}; root.OV.docs = factory(root.FF.util, root.OV.schema, root.OV.calc, root.OV.store); }
 })(typeof self !== 'undefined' ? self : this, function (util, schema, calc, store) {
   var ENDPOINT = 'https://api.anthropic.com/v1/messages', API_VERSION = '2023-06-01';
-  var BLOCK_LABEL = { followup: 'Follow-Up Summary Notes', policies: 'Current personal risk policies', fna: 'FNA quote', group: 'Group benefits', shortfallQuote: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', investments: 'Current investments', astute: 'Astute report', cmp: 'Change moment pay-out guide', proposed: 'Proposed investment', goals: 'Goal analysis report', other: 'Legacy protection plan', bremail: 'BrightRock email', counterletter: 'Counter offer letter', uwemail: 'Underwriter\'s e-mail',
+  var BLOCK_LABEL = { followup: 'Follow-Up Summary Notes', policies: 'Current personal risk policies', fna: 'FNA quote', group: 'Group risk benefits', shortfallQuote: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', investments: 'Current investments', astute: 'Astute report', cmp: 'Change moment pay-out guide', proposed: 'Proposed investment', goals: 'Goal analysis report', other: 'Legacy protection plan', bremail: 'BrightRock email', counterletter: 'Counter offer letter', uwemail: 'Underwriter\'s e-mail',
     svFna: 'Servicing FNA quote', svShortfall: 'Servicing shortfall quote', svReduced: 'Servicing reduced quote', svIncrease: 'Straight increase quote', svChange: 'Servicing change quote', svReduction: 'Straight reduction quote' };
   var QUOTE_OF = { fna: 'fna', shortfallQuote: 'shortfall', reduced: 'reduced', comparative: 'comparative', svFna: 'svfna', svShortfall: 'svshortfall', svReduced: 'svreduced', svIncrease: 'svincrease', svReduction: 'svreduction', svChange: 'svchange' };
 
@@ -128,7 +128,7 @@
       'For a quote that does not list needs separately (other insurers), give one line of type "other" for each benefit with its label. printedTotals is only a figure the document itself LABELS as a total (Total, Total cover); never one need\'s own figure (the household\'s monthly figure is not a total); leave it null if it prints none. ' +
       'A quote\'s own Underwriting terms grid (additional charge, exclusions) is never read here: loadings and exclusion numbers come from the insurer\'s counter offer letter only. ' +
       CMP_Q + ' ' + BR_GRID,
-    policy: 'This is a policy schedule from ANY insurer. Return { "insurer": "text", "product": "text", "policyNo": "text", "quoteNo": "the cover proposal (CP) number the policy was issued from, when the schedule prints one, else null", "doc": "dd/mm/yyyy (date of commencement)", "scheduleDate": "dd/mm/yyyy (the date printed on the schedule itself, or null)", "premium": n (monthly), "aci": n, "aciText": "the yearly premium increase as the schedule words it: a fixed increase as e.g. 10% fixed, an age-rated one as e.g. 7.5% + age rated, or null (never the yearly base increase)", "abi": n, "baseIncrease": n (the yearly BASE benefit increase printed for the policy, e.g. 3), "ipAge": n (the age disability and income cover run to: 65 unless the schedule says 70), "ceded": true only when the schedule says the policy or a benefit is ceded, else false, "broker": "the broker or financial adviser the schedule names as broker on record, as printed, or null", "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } or null (only a figure the schedule itself LABELS as a total; never one need\'s own figure, such as the household\'s monthly) }. ' +
+    policy: 'This is a policy schedule from ANY insurer. Return { "docKind": "personal policy" when it is a policy the CLIENT owns (a schedule, cover summary or contract), or "group benefit statement" / "retirement fund statement" when it is an employer\'s group risk benefit statement, a membership certificate or a pension / provident / umbrella fund statement (then the other fields may be null), "insurer": "text", "product": "text", "policyNo": "text", "quoteNo": "the cover proposal (CP) number the policy was issued from, when the schedule prints one, else null", "doc": "dd/mm/yyyy (date of commencement)", "scheduleDate": "dd/mm/yyyy (the date printed on the schedule itself, or null)", "premium": n (monthly), "aci": n, "aciText": "the yearly premium increase as the schedule words it: a fixed increase as e.g. 10% fixed, an age-rated one as e.g. 7.5% + age rated, or null (never the yearly base increase)", "abi": n, "baseIncrease": n (the yearly BASE benefit increase printed for the policy, e.g. 3), "ipAge": n (the age disability and income cover run to: 65 unless the schedule says 70), "ceded": true only when the schedule says the policy or a benefit is ceded, else false, "broker": "the broker or financial adviser the schedule names as broker on record, as printed, or null", "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } or null (only a figure the schedule itself LABELS as a total; never one need\'s own figure, such as the household\'s monthly) }. ' +
       '"aciPoints" is the yearly premium increase in ONE to THREE very short points, at most 40 characters each, the gist only (for example "Reviewed yearly after year 1", "Extra cover priced pro rata"); NEVER a paragraph; null when the schedule only gives a percentage. ' +
       'The four "benefits" are a very short description of each benefit, read from the schedule, for ANY insurer: ONE or TWO short lines each (about 60 characters), no amounts, null for a benefit the policy does not have. ' +
       'Life cover: whole of life or term, and to what age. Severe illness: the product name and type (for example Living Lifestyle Plus), standalone or accelerated, a top-up and an extended option if there are any, whole of life. ' +
@@ -139,7 +139,7 @@
       'The need-by-need lines (types household, child, debt, death, dread) belong ONLY to a BrightRock policy: for a BrightRock policy give one line for each need. For EVERY OTHER insurer (Liberty, Discovery, Old Mutual, Momentum, Sanlam, Hollard ...) a policy is ONE row with its benefits: give exactly ONE line of type "other", labelled with the product name, whose "life", "sev", "lsd" and "ip" cells hold the amounts of that policy\'s benefits (the lump sums, and the income protector a month). ' +
       'NEVER use the types household, child, debt, death or dread for a policy that is not BrightRock, whatever the schedule lists.',
     group: 'This is a group risk benefit statement, a membership certificate or a pension / provident fund statement (it may be a scan or a print made of pictures: read the page images). Return { "provider": "text", "statementDate": "dd/mm/yyyy", "basis": "e.g. 1.5 x insurance salary", "paidBy": "employer" | "employee" | "both" | null, "monthlyCost": n, "ipWaiting": "text", "aci": n, "abi": n, ' +
-      '"salary": n (the annual benefit or pensionable salary as printed, or null), "life": { "amount": n, "endAge": "age or Whole of life as printed", "multiple": n (the death benefit as a multiple of salary when printed, e.g. 4 for 4x GLA, else null) }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "...", "period": "the initial period of the income disability benefit as printed, or null" }, "funeral": { "amount": n (the member\'s own funeral cover), "spouse": n, "children": n (or the children\'s cover as printed), "endAge": "..." }, "value": n (fund value), "policyNo": "the member or policy number as printed, or null", "broker": "the broker or financial adviser the statement names, as printed, or null", "contribWords": "the contributions exactly as the statement words them, e.g. EE 0.00% ER 3.450%, or null", "employer": n (a month, only as printed), "employee": n (a month, only as printed), "startDate": "dd/mm/yyyy (when the client joined the fund, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null" }. ' +
+      '"salary": n (the annual benefit or pensionable salary as printed, or null), "life": { "amount": n, "endAge": "age or Whole of life as printed", "multiple": n (the death benefit as a multiple of salary when printed, e.g. 4 for 4x GLA, else null) }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "...", "period": "the initial period of the income disability benefit as printed, or null" }, "funeral": { "amount": n (the member\'s own funeral cover), "spouse": n, "children": n (or the children\'s cover as printed), "endAge": "..." }, "value": n (fund value), "employerName": "the EMPLOYER (company) the statement or certificate is for, as printed, or null", "fundName": "the pension / provident / umbrella fund\'s own name, as printed, or null", "policyNo": "the member or policy number as printed, or null", "broker": "the broker or financial adviser the statement names, as printed, or null", "contribWords": "the contributions exactly as the statement words them, e.g. EE 0.00% ER 3.450%, or null", "employer": n (a month, only as printed), "employee": n (a month, only as printed), "startDate": "dd/mm/yyyy (when the client joined the fund, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null" }. ' +
       'Write "Not found" in endAge when the statement does not give the age a benefit ends.',
     investment: 'This is an investment or retirement annuity statement or schedule. Return { "provider": "text", "product": "text", "policyNo": "text", "valueDate": "dd/mm/yyyy", "valueKind": "schedule", "gross": n (fund value), "penalty": n (Section 14 transfer penalty), "startDate": "dd/mm/yyyy (the start or inception date, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null", "aci": n (the yearly contribution increase; write "Not found" if the schedule does not give it), "monthly": n (the monthly premium or contribution) }.',
     astute: 'This is an Astute report. Return { "reportDate": "dd/mm/yyyy", "investments": [ { "provider": "text", "product": "text", "policyNo": "text", "startDate": "dd/mm/yyyy or null", "gross": n, "monthly": n, "page": n } ], ' +
@@ -484,7 +484,8 @@
         var line = calc.activeLines(q).filter(function (l) { return l.type === 'death'; })[0];
         if (!line) { res.unmatched.push((num || q.number || 'a quote') + ' (no death-related line)'); return; }
         var cur = line.life && typeof line.life === 'object' ? line.life.monthly : null;
-        if (calc.isNum(cur)) return;                                                                          // the quote printed it, or a person typed it: kept
+        if (calc.isNum(cur) && !(line.oldsrc && line.oldsrc['life.monthly'])) return;                                                                          // the quote printed it, or a person typed it: kept
+        if (line.oldsrc) delete line.oldsrc['life.monthly'];          /* Studio 3.8 (Paul, item 6): the quote's own e-mail comes before an overview or a Fact Find */
         if (!line.life || typeof line.life !== 'object') line.life = { lump: null, monthly: null };
         line.life.monthly = v; line.via = line.via || {}; line.via['life.monthly'] = 'from the BrightRock email' + (date ? ' ' + dm(date) : '');
         if (res.filled.indexOf(q) < 0) res.filled.push(q);
@@ -547,31 +548,56 @@
     item.statements.push({ file: f, date: date || null, role: role });
   }
   function blankGroup(kind, extra) { return Object.assign({ id: 'grp-' + Math.random().toString(36).slice(2, 9), kind: kind, provider: '', notInFF: true, st: 'empty', src: null, by: 'page', removed: false, life: { amount: null, endAge: null }, sev: { amount: null, endAge: null }, lsd: { amount: null, endAge: null }, ip: { amount: null, endAge: null }, funeral: { amount: null, endAge: null } }, extra || {}); }
-  function placeGroupDoc(state, data, file) {
-    data = data || {}; var items = state.blocks.group.items, live = calc.groupItems(state), risk = riskRands(data), fk = fundKindOf(data, file), analysis = isGroupAnalysis(file), val = calc.isNum(n(data.value)), date = dmy(data.statementDate) || null;
-    var asFund = !analysis && (val || (!!fk && !risk)), res = { item: null, role: asFund ? 'fund' : 'risk', filled: false, added: false };
-    if (asFund) {
-      var funds = live.filter(function (g) { return g.kind !== 'risk'; }), hit = matchItem(funds, { policyNo: data.policyNo, provider: s(data.provider) }, function (x) { return x.provider; });
+  /* Studio 3.8 (Paul, items 2, 3, 5): the CURRENT employer: the employer of the newest Group Risk Benefits analysis named among the client's files (`names`), else the Fact Find's employer, else the employer a group risk item holds. */
+  var EMP_STOP = { pty: 1, ltd: 1, limited: 1, inc: 1, the: 1, group: 1, holdings: 1, sa: 1, co: 1, company: 1, and: 1 };
+  var empWords = function (t) { return String(t || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(function (w) { return w.length > 1 && !EMP_STOP[w]; }); };
+  function sameEmployer(a, b) { var x = empWords(a), y = empWords(b); if (!x.length || !y.length) return true; return x.some(function (w) { return y.indexOf(w) >= 0; }); }
+  function currentEmployer(state, names) {
+    var best = '', bk = -1; (names || []).forEach(function (nm) { var e = employerOf(nm); if (!e) return; var c = classify(nm), k = dateKey(c && c.date); if (k > bk) { bk = k; best = e; } }); if (best) return best;          // Paul names the CURRENT employer's analysis Group Risk Benefits <employer> - dd.mm.yy: it comes first (a Fact Find can still name an old employer)
+    var ff = state && state.factFind && state.factFind.facts && state.factFind.facts.header && s(state.factFind.facts.header.employer); if (ff) return ff;
+    var g = ((state && state.blocks && state.blocks.group && state.blocks.group.items) || []).filter(function (x) { return x && !x.removed && x.kind === 'risk' && s(x.employer); })[0];
+    return g ? s(g.employer) : '';
+  }
+  function hasFundPart(d) { return calc.isNum(n(d && d.value)) || calc.isNum(n(d && d.employee)) || calc.isNum(n(d && d.employer)) || !!s(d && d.contribWords); }
+  /* Studio 3.8 (Paul, items 1 to 3 and 5): placed by what the document IS and holds. o: { employer, names }. An old employer's document is DROPPED (never shown); a combined statement (risk benefits + a fund) fills BOTH the group
+     risk item and the fund row, the SAME document attached to each; a Group Risk Benefits analysis gives the EMPLOYER as the scheme's provider (never the administrator). Returns { item, items, role: 'risk' | 'fund' | 'both', filled,
+     added, dropped, why }. */
+  function placeGroupDoc(state, data, file, o) {
+    data = data || {}; o = o || {}; var items = state.blocks.group.items, live = calc.groupItems(state), risk = riskRands(data), fk = fundKindOf(data, file), analysis = isGroupAnalysis(file), date = dmy(data.statementDate) || null;
+    var docEmp = employerOf(file) || s(data.employerName), cur = o.employer != null ? s(o.employer) : currentEmployer(state, o.names);
+    if (cur && docEmp && !sameEmployer(cur, docEmp)) return { item: null, items: [], role: null, filled: false, added: false, dropped: true, why: 'it is from ' + docEmp + ', not the client’s current employer (' + cur + '), so it was not loaded' };
+    var other = ['sev', 'lsd', 'ip'].filter(function (k) { var c = data[k]; return c && typeof c === 'object' && calc.isNum(n(c.amount)) && n(c.amount) > 0; }).length;          // a fund's own death benefit (life alone) is not group risk
+    var fundPart = !analysis && (hasFundPart(data) || (!!fk && !risk)), riskPart = analysis || other > 0 || (risk > 0 && !fk) || !fundPart;
+    var res = { item: null, items: [], role: fundPart && riskPart ? 'both' : fundPart ? 'fund' : 'risk', filled: false, added: false, dropped: false };
+    if (fundPart) {
+      var funds = live.filter(function (g) { return g.kind !== 'risk'; }), hit = matchItem(funds, { policyNo: data.policyNo, provider: s(data.fundName) || s(data.provider) }, function (x) { return x.provider; });
       if (!hit || hit.ambiguous) { var same = fk && fk !== 'fund' ? funds.filter(function (g) { return g.kind === fk; }) : []; hit = funds.length === 1 ? funds[0] : same.length === 1 ? same[0] : null; }          // the Fact Find's ONE fund row is this fund: updated, never a second row
       if (!hit) { hit = blankGroup(fk && fk !== 'fund' ? fk : 'provident'); items.push(hit); res.added = true; }
-      if (fk && fk !== 'fund') hit.kind = fk;          // the kind as the document says it (a Pension Fund is a pension fund)
-      if (s(data.provider) && (!s(hit.provider) || /pension|provident|preservation|fund/i.test(s(data.provider)))) hit.provider = s(data.provider);          // the fund's own name (Hartwell Pension Fund); an administrator's name (Alexander Forbes) never replaces it
-      var db = data.life && typeof data.life === 'object' ? n(data.life.amount) : null; if (calc.isNum(db) && db > 0) hit.deathBenefit = db;
-      applyGroup(state, hit, data, file); attachStatement(hit, file, date || hit.statementDate, 'fund'); res.item = hit; res.filled = true; return res;
+      var older = !!(hit.statementDate && date && dateKey(date) < dateKey(hit.statementDate) && Array.isArray(hit.statements) && hit.statements.some(function (x) { return x && x.role === 'fund'; }));          // only the newest statement of the fund fills it
+      if (!older) {
+        if (fk && fk !== 'fund') hit.kind = fk;          // the kind as the document says it (a Pension Fund is a pension fund)
+        var fname = s(data.fundName) || s(data.provider);
+        if (fname && (!s(hit.provider) || /pension|provident|preservation|fund/i.test(fname))) hit.provider = fname;          // the fund's own name; an administrator's name (Alexander Forbes) never replaces it
+        var db = data.life && typeof data.life === 'object' ? n(data.life.amount) : null; if (calc.isNum(db) && db > 0 && !riskPart) hit.deathBenefit = db;
+        applyGroup(state, hit, riskPart ? Object.assign({}, data, { life: null, sev: null, lsd: null, ip: null, funeral: null }) : data, file); res.filled = true;
+      }
+      attachStatement(hit, file, date || hit.statementDate, 'fund'); res.item = hit; res.items.push(hit);
+      if (!riskPart) return res;
     }
-    var risks = live.filter(function (g) { return g.kind === 'risk'; }), who = s(data.provider) || employerOf(file);
-    var rh = matchItem(risks, { provider: who }, function (x) { return x.provider; });
+    var who = s(data.employerName) || (/forbes|administrat|umbrella|fund/i.test(s(data.provider)) ? '' : s(data.provider)) || employerOf(file);          // the employer the document names, never the administrator
+    var risks = live.filter(function (g) { return g.kind === 'risk'; }), rh = matchItem(risks, { provider: who }, function (x) { return x.provider; });
     if (!rh || rh.ambiguous) rh = risks.length === 1 ? risks[0] : risks.filter(function (g) { return !g.riskSrc; })[0] || null;
     if (!rh) { rh = blankGroup('risk'); items.push(rh); res.added = true; }
     attachStatement(rh, file, date, 'risk');
-    var score = (analysis ? 1000 : 0) + risk * 10 + (data.life && data.life.multiple != null ? 1 : 0), dk = dateKey(date), cur = rh.riskSrc;
-    var better = (risk > 0 || score > 0) && (!cur || score > cur.score || (score === cur.score && dk >= (cur.dk || 0)));
+    if (docEmp) rh.employer = docEmp;
+    var score = (analysis ? 1000 : 0) + risk * 10 + (data.life && data.life.multiple != null ? 1 : 0), dk = dateKey(date), was = rh.riskSrc;
+    var better = (risk > 0 || score > 0) && (!was || score > was.score || (score === was.score && dk >= (was.dk || 0)));
     if (better) {
       ['life', 'sev', 'lsd', 'ip', 'funeral'].forEach(function (k) { rh[k] = { amount: null, endAge: null }; });          // the best source's figures only: never an old Fact Find's or a weaker document's left beside them
       if (who) rh.provider = who;
-      applyGroup(state, rh, data, file); rh.riskSrc = { file: String(file || ''), score: score, dk: dk }; res.filled = true;
+      applyGroup(state, rh, fundPart ? Object.assign({}, data, { value: null }) : data, file); rh.riskSrc = { file: String(file || ''), score: score, dk: dk }; res.filled = true;
     }
-    res.item = rh; return res;
+    if (!res.item) res.item = rh; res.items.push(rh); return res;
   }
   function applyInvestment(state, item, data, file, o) {
     o = o || {}; var src = srcOf(o.kind === 'astute' ? 'astute' : 'schedule', file);
@@ -882,18 +908,21 @@
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;
     if (zeroMissing(l, key)) return true;          /* Studio 3.5.4 (item 4) */
     var src = l.oldsrc && l.oldsrc[key]; if (!src) return false;          // printed on the document or typed: never replaced
-    if (src.kind === 'factfind-json') return false;          // the current Fact Find comes first (Paul 14:57)
-    if (isFF(file) !== isFF(src.file)) return isFF(src.file);          // the overview's figure always wins over the Fact Find's
-    return oldDkey(d) > oldDkey(src.date);          // only by a newer document of the same kind (a later load that found one)
+    /* Studio 3.8 (Paul, item 6): the order is (a) the BrightRock e-mail for that quote (never in oldsrc: never replaced here), (b) the newest overview's block with the SAME number, (c) the current Fact Find, (d) the older Fact Find */
+    if (!isFF(file)) return src.kind === 'factfind-json' || isFF(src.file) || oldDkey(d) > oldDkey(src.date);          // an overview beats both Fact Finds, and an older overview
+    if (src.kind === 'factfind-json' || !isFF(src.file)) return false;          // an older Fact Find never beats the current one or an overview
+    return oldDkey(d) > oldDkey(src.date);
   }
   var oldWord = calc.oldWord;
   var digits = function (x) { return String(x || '').replace(/\D/g, ''); };
   function blockFor(blocks, ow) {          // the block of the overview that matches the item; by its number, or the one block of that kind when neither side has a number; an old Fact Find's debts are the client's, for every item
-    var ff = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() === 'factfind'; })[0]; if (ff) return ff;
+    var ff = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() === 'factfind'; })[0]; if (ff) return { kind: 'factfind', debts: ff.debts };          /* Studio 3.8: an old Fact Find gives the client's debts only, never a quote's death-related income portion */
     var kind = !ow.o.kind ? 'policy' : (ow.o.kind === 'fna' || ow.o.kind === 'svfna') ? 'fna' : 'quote';
     var mine = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() === kind; }), own = digits(ow.o.kind ? ow.o.number : ow.o.policyNo);
     var hit = own ? mine.filter(function (b) { return digits(b.number) === own || digits(b.quoteNo) === own; })[0] : null;
     if (hit) return hit;
+    /* Studio 3.8 (Paul, item 6): a quote or an FNA takes a figure ONLY from the block with the SAME CP number, under any kind; never a block on the same policy, never the one block of its kind */
+    if (kind !== 'policy') return own ? blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0] || null : null;
     if (kind === 'quote' && own) {          /* Studio 3.5.4 (item 4): a quote block filed under another kind but printing this quote's number; a servicing quote by the policy it is on when its block is the only one on that policy */
       hit = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0]; if (hit) return hit;
       var on = digits(ow.o.onPolicy && ow.o.onPolicy.number);
@@ -908,7 +937,7 @@
      "old" overview. The newest one dated before the review is read, whatever its year. */
   function pickOldSources(entries, before) {
     var es = (entries || []).map(function (e) { return { e: e, ff: /fact ?find/i.test(e.name || ''), cur: /audio to text/i.test(e.name || ''), k: calc.overviewRank(e.name, e.date, e.dir) }; });
-    var late = before ? es.filter(function (x) { return x.k && (x.k % 10000 ? x.k >= before : Math.floor(x.k / 10000) > Math.floor(before / 10000)); }) : [];
+    var late = [];          /* Studio 3.8 (Paul, item 6, replaces 3.7 item 7): the overview prepared for THIS review is read too; a figure is taken only from its block with the same CP number */
     es = es.filter(function (x) { return late.indexOf(x) < 0; });
     var lateOut = late.map(function (x) { return { item: x.e.item, name: x.e.name, why: 'it is dated on or after the start of this review, so it is this review\u2019s own ' + (x.ff ? 'Fact Find' : 'overview') + ', not an old one' }; });
     var by = function (a, b) { return b.k - a.k; }, ov = es.filter(function (x) { return !x.ff; }).sort(by)[0], ff = es.filter(function (x) { return x.ff && !x.cur; }).sort(by)[0];
@@ -1015,6 +1044,6 @@
     return !Object.keys(data).some(function (k) { return has(data[k]) && typeof data[k] !== 'object'; }) && !Object.keys(data).some(function (k) { var v = data[k]; return v && typeof v === 'object' && Object.keys(v).some(function (j) { return has(v[j]); }); });
   }
 
-  return { zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

@@ -19,7 +19,7 @@ function xlsx() {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[234567]/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.2 or later (3.5)');
+  ok(/Version 3\.[2345678]/ /* Studio 3.8 (Paul, item 3) */.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.2 or later (3.5)');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     OV.check.settleAll(s); OV.app.setState(s); OV.app.linkFactFindText(JSON.stringify(D.FF), 'Fact Find (Audio to Text) - 20.11.26 - (Daniel Marsh).json');
@@ -62,7 +62,7 @@ function xlsx() {
   const text = await p.evaluate(async (bytes) => OV.docs.xlsxText(new Uint8Array(bytes), u8 => new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), xlsx());
   ok(text === 'Home loan | Instalment | 11500', '2. an old overview in Excel is read in the page as text ("' + text + '")');
   await p.evaluate(() => { const s = OV.app.state, q = OV.calc.quotes(s, 'fna')[0], d = q.lines.find(l => l.type === 'debt'); d.life.monthly = 'Not found'; d.lsd.monthly = 'Not found'; delete d.oldsrc;
-    OV.docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'fna', debts: [{ name: d.debt, instalment: 11800 }] }] }, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
+    OV.docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'fna', number: q.number, debts: [{ name: d.debt, instalment: 11800 }] }] }          /* Studio 3.8 (Paul, item 5): an overview's FNA block is used only when it prints the same CP number */, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
     OV.docs.applyOldFigures(s, { date: '01/03/2024', blocks: [{ kind: 'factfind', debts: [{ name: d.debt, instalment: 11000 }] }] }, 'WR Fact Find - 01.03.24 - (Daniel Marsh).pdf', '');
     OV.app.setState(s); OV.app.go('review:new'); });
   await p.evaluate(() => OV.app.go('now:needs')); await p.waitForTimeout(200); await p.evaluate(() => OV.app.openAll()); await p.waitForTimeout(200);
@@ -103,19 +103,19 @@ function xlsx() {
   ok(b1.red === 2 && b1.note.length === 1 && b1.note[0] === 'Does not balance: information is missing.', '10. the FNA with a missing instalment: life cover and lump sum disability totals red, one short sentence (' + JSON.stringify(b1) + ')');
   await p.screenshot({ path: out + '/s32-balance-fna.png' });
   const b2 = await studioBal('policies');
-  ok(b2.red === 0 && b2.note.length === 0 && b2.noinfo.length === 1 && /\.life\.monthly\|No information available$/.test(b2.noinfo[0]), '10. Studio 3.5 (Paul): the policy is never judged: no red, no sentence; its missing death-related income portion reads "No information available" in plain amber (' + JSON.stringify(b2) + ')');
+  ok(b2.red === 0 && b2.note.length === 0 && b2.noinfo.length === 1 && /\.life\.monthly\|Not available$/          /* Studio 3.8 (Paul, item 4): Not available */.test(b2.noinfo[0]), '10. Studio 3.5 (Paul): the policy is never judged: no red, no sentence; its missing death-related income portion reads "No information available" in plain amber (' + JSON.stringify(b2) + ')');
   const chk = await p.evaluate(() => OV.check.realOnes(OV.app.last.problems).filter(x => x.id === 'balance').map(x => x.message));
   ok(chk.length === 1 && /Missing: the monthly instalment of House - Oakview\./.test(chk[0]), '10. one amber check, the FNA\'s, naming the missing line (the policy is not judged)');
   ok(await p.evaluate(() => { const sv = OV.calc.allQuotes(OV.app.state).find(q => q.kind === 'svchange'); return !!sv && OV.calc.incomeBalance(sv) === null; }), '10. the servicing change (totals R32,000 / R82,000 / R50,000) is not judged');
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400);
   await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(300);
-  const pb = await p.evaluate(() => ({ red: document.querySelectorAll('#pres td.unbal').length, note: [...document.querySelectorAll('#pres tr.balnote')].map(e => e.textContent.trim()), noinfo: /No information available/.test(document.querySelector('#pres').innerText) }));
+  const pb = await p.evaluate(() => ({ red: document.querySelectorAll('#pres td.unbal').length, note: [...document.querySelectorAll('#pres tr.balnote')].map(e => e.textContent.trim()), noinfo: /Not available/.test(document.querySelector('#pres').innerText)          /* Studio 3.8 (Paul, item 4) */ }));
   ok(pb.red === 0 && !pb.note.length && pb.noinfo, '10. the Presentation: the policy carries no red and no sentence, and says No information available (' + JSON.stringify(pb) + ')');
   await p.evaluate(() => OV.present.close && OV.present.close());
   const bb = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const f10 = out + '/s32-balance.pdf'; fs.writeFileSync(f10, Buffer.from(bb));
   const ids10 = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids), all10 = cp.execFileSync('pdftotext', ['-f', String(ids10.indexOf('policies') + 1), '-l', String(ids10.indexOf('policies') + 1), f10, '-']).toString().replace(/\s+/g, ' ');
-  ok(!/Does not balance/.test(all10) && /No information available/.test(all10), '10. the PDF\'s policy page says the same (no balance sentence on the policy)');
+  ok(!/Does not balance/.test(all10) && /Not available/.test(all10)          /* Studio 3.8 (Paul, item 4) */, '10. the PDF\'s policy page says the same (no balance sentence on the policy)');
 
   ok(!errs.length, 'no page errors (' + errs.join(' | ') + ')');
   console.log(bad ? bad + ' FAILED' : 'all passed'); await b.close(); process.exit(bad ? 1 : 0);

@@ -122,7 +122,8 @@ srv.listen(0, async () => {
       cmp: [P.cmp && P.cmp.rows.length, Q.cmp && Q.cmp.rows.length, SV.cmp && SV.cmp.rows.length], bal: OV.calc.incomeBalance(P) };
   });
   ok(F.found, 'A. the policy, the FNA and the servicing quote were loaded');
-  ok(F.pd[0] === 11500 && F.pd[1] === 11500 && F.pd[2] === 'factfind-json', 'A. the policy\'s debt instalment: from source (1), the current Fact Find (R11,500), in both cells; never the overview\'s R92,025: ' + JSON.stringify(F.pd));
+  /* Studio 3.8 (Paul, item 5): the newest overview's block with the SAME policy number comes before the current Fact Find */
+  ok(F.pd[0] === 92025 && F.pd[1] === 92025 && /01\.06\.25/.test(F.pd[3]), 'A. the policy\'s debt instalment: from the newest overview\'s block with the same policy number (R92,025), in both cells, before the current Fact Find\'s R11,500: ' + JSON.stringify(F.pd));
   ok(F.pde[0] === 38500 && /01\.06\.25/.test(F.pde[1]), 'A. the policy\'s death-related income portion: from source (2), the newest overview\'s POLICY block (R38,500): ' + JSON.stringify(F.pde));
   ok(F.ph[0] === '1 month' && /01\.06\.25/.test(F.ph[1]), 'A. the policy\'s household waiting period the schedule left out: 1 month, from the newest overview: ' + JSON.stringify(F.ph));
   ok(F.fd[0] === 11500 && F.fd[1] === 'factfind-json' && F.fde[0] === 48500 && /01\.06\.25/.test(F.fde[1]), 'A. the FNA: the debt from the current Fact Find, the death-related income portion from the overview\'s FNA block (R48,500, never the policy block\'s): ' + JSON.stringify([F.fd, F.fde]));
@@ -194,12 +195,12 @@ srv.listen(0, async () => {
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); const fp = out + '/s35.pdf'; fs.writeFileSync(fp, Buffer.from(bytes));
   const ptxt = cp.execFileSync('pdftotext', ['-layout', fp, '-']).toString();
   const heads = (ptxt.match(/Value of your change moment pay-out - Daniel Marsh/g) || []).length;
-  ok(heads >= 3 && /Your change moment pay-out value/.test(ptxt) && /30 April 2043/.test(ptxt) && /R77,992/.test(ptxt) && /grow by 5\.0% at each policy anniversary/.test(ptxt) && /Retirement age 65/.test(ptxt) && /Monthly payments after the pay-out date/.test(ptxt) && /First monthly payment\s+R1,128/.test(ptxt) && /Year-by-year projections/.test(ptxt) && /1 May 2040\s+63\s+R154,418/.test(ptxt) && !/Contact us|Which cover feeds/.test(ptxt), 'B. the PDF: the block under the policy, the FNA and the servicing quote (' + heads + ' headings), as printed, with the monthly payments and the year-by-year tables printed open (never the guide\'s explanation, contact page or which cover feeds it)');
+  ok(heads >= 3 && /Your change moment pay-out value/.test(ptxt) && /30 April 2043/.test(ptxt) && /R77,992/.test(ptxt) && /grow by 5\.0% at each policy anniversary/.test(ptxt) && /Retirement age 65/.test(ptxt) && !/Monthly payments after the pay-out date/.test(ptxt) && !/Year-by-year projections/.test(ptxt) && !/R154,418/.test(ptxt) && !/Contact us|Which cover feeds/.test(ptxt), 'B. the PDF: the block under the policy, the FNA and the servicing quote (' + heads + ' headings), as printed, the value table and its lines only: no monthly payments, no year-by-year tables (Studio 3.8, Paul, item 6) (never the guide\'s explanation, contact page or which cover feeds it)');
   ok(!REF.test(ptxt), 'A. the PDF carries no reference text');
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   await p.evaluate(() => OV.present.go('needs')); await p.waitForTimeout(250); await p.evaluate(() => { const b2 = [...document.querySelectorAll('#pres .psub')].filter(x => /pay-out/.test(x.textContent))[0]; if (b2) b2.click(); }); await p.waitForTimeout(300);
   const PR = await p.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(/Value of your change moment pay-out - Daniel Marsh/.test(PR) && /R77,992/.test(PR) && /30 April 2043/.test(PR) && /Monthly payments after the pay-out date/.test(PR) && /R1,128/.test(PR) && /Year-by-year projections/.test(PR) && !/R154,418/.test(PR) && !REF.test(PR), 'B. the Presentation: the FNA\'s pay-out block, the same format, the monthly payments, the year-by-year fold closed; no reference text');
+  ok(/Value of your change moment pay-out - Daniel Marsh/.test(PR) && /R77,992/.test(PR) && /30 April 2043/.test(PR) && !/Monthly payments after the pay-out date/.test(PR) && !/Year-by-year projections/.test(PR) && !/R154,418/.test(PR) && !REF.test(PR), 'B. the Presentation: the FNA\'s pay-out block, the same format, the value table only (Studio 3.8, Paul, item 6: no monthly payments, no year-by-year fold); no reference text');
   await p.screenshot({ path: out + '/s35-pres-payout.png' });
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.screenshot({ path: out + '/s35-pres-policies.png' });
   const PP = await p.evaluate(() => document.querySelector('#pSlide').innerText);

@@ -110,7 +110,7 @@ srv.listen(0, async () => {
   cp.execFileSync('pdftoppm', ['-r', '60', '-f', '2', '-l', '2', '-png', f0, out + '/r21-pdf-empty']);
   await p.click('#btnPresent'); await p.waitForTimeout(300);
   const P0 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent + ':' + (t.disabled ? 'off' : 'on')).join('|') }));
-  ok(P0.tabs === 'Front page:on|Your risk policy:on|Group benefits:on|Investments:on|Retirement funds:on|Needs & shortfall:on|Also in place:on', '1. the Presentation: the tabs of Where the client is now are open (Studio 3.0 names, menu order); with no quote at all no quote tab is shown: ' + P0.tabs);
+  ok(P0.tabs === 'Front page:on|Your risk policy:on|Group risk benefits:on|Investments:on|Retirement and pension / provident funds:on|Needs & shortfall:on|Also in place:on', '1. the Presentation: the tabs of Where the client is now are open (Studio 3.0 names, menu order; Studio 3.8, Paul, item 2: renamed); with no quote at all no quote tab is shown: ' + P0.tabs);
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
   const O0 = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
   ok(/Medical aid/.test(O0) && /This was not discussed in our last meeting\./.test(O0), '1. the Medical aid, will & short-term page of an empty overview still opens and says each cover was not discussed: ' + O0.slice(0, 160));

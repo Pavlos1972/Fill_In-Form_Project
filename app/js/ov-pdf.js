@@ -145,7 +145,7 @@
     if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, MUTED, false); one('To be ceded to the bank', FS.small, RED, true); } return; }
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
-    if (o.monthly === calc.NO_INFO) { one('No information', FS.small, AMBERTXT, true); one('available', FS.small, AMBERTXT, true); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); return; }          // Studio 3.2 (item 10)
+    if (o.monthly === calc.NO_INFO) { one(calc.NO_INFO, FS.small, AMBERTXT, true); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); return; }          // Studio 3.2 (item 10)
     if (o.monthly === 'N/A') { one('N/A', FS.body, MUTED, false); one(o.label, FS.small, MUTED, false); }          // Studio 3.7 (item 5): paid by the spouse
     else if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); }          // Studio 3.5.2 (item 4): Income portion p.m. needed, in red
     if (o.pay) one(o.pay, FS.small, RED, true);
@@ -204,6 +204,7 @@
     cb.lines.forEach(function (x, i) { y = note(doc, i ? y - 3.5 : y + 1, x); });          // the guide's own lines, close together as on the guide
     /* Studio 3.5 (Paul 15:37): the monthly payments, then the guide's year-by-year tables printed open (the PDF is the full record) */
     var GREY = { halign: 'left', fillColor: [228, 231, 235], textColor: [40, 48, 58] };
+    if (CONTENT_ONLY_VALUE) return y;          /* Studio 3.8 (Paul, item 10): the PDF shows only the Value of your change moment pay-out table (the content standard); the monthly payments and the year-by-year projections stay in the Studio */
     if (cb.monthly.length) y = table(doc, y + 2, { head: [[{ content: 'Monthly payments after the pay-out date', colSpan: 2, styles: GREY }]], colw: [120, 60], align: ['left', 'center'], body: cb.monthly.map(function (r) { return [t(r[0]), ctr(t(r[1]))]; }) });
     var pt = function (title, last, rows) { setText(doc, DEEP, FS.small + 1, true); doc.text(t(title), M, y + 6); y = table(doc, y + 8, { head: [['Date', 'Age next', last].map(function (x) { return { content: x, styles: { halign: 'center', fillColor: LGREY, textColor: [40, 48, 58] } }; })], colw: [60, 30, 90], align: ['center', 'center', 'center'], body: rows.map(function (r) { return [ctr(t(r.date)), ctr(t(r.age)), ctr(calc.cmpAmt(r.amount))]; }) }); };
     if (cb.hasProj) { setText(doc, DEEP, FS.sub, true); doc.text('Year-by-year projections', M, y + 7); y += 8;
@@ -212,6 +213,7 @@
       cb.proj.child.forEach(function (c) { pt(c.title, 'Childcare change moment pay-out amount', c.rows); }); }
     return y;
   }
+  var CONTENT_ONLY_VALUE = true;
   function compareTable(doc, y, state, q) {
     var c = calc.compare(state, q); setText(doc, DEEP, FS.sub, true); doc.text('Compared with what you have now', M, y + 5); y += 8;
     var row = function (label, r, d) { var f = function (v) { return right(v === 'N/A' ? 'N/A' : d ? calc.fmtDiff(v) : A(v), d ? { fontStyle: 'bold', fillColor: PALE } : {}); };          /* Studio 3.5.3 (item 6) */ return [{ content: label, styles: { halign: 'left', fontStyle: d ? 'bold' : 'normal', fillColor: d ? PALE : [255, 255, 255] } }, f(r.life), f(r.sev), f(r.lsd), f(r.ip), f(r.premium)]; };
@@ -365,7 +367,7 @@
     var cellOf = function (g, k) {
       var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;
       var src = c && c.from === 'astute' ? 'Astute ' + (c.date || '') : (g.statementDate ? 'Statement ' + g.statementDate : (g.src && g.src.kind === 'factfind' ? 'Fact Find' : '')), d = c && c.from === 'astute' ? c.date : g.statementDate, yr = calc.olderYear(state, d);
-      return { amount: has ? (k === 'ip' ? PM(c.amount) : A(c.amount)) : (zero ? 'Not supplied' : '-'), ends: c && c.endAge != null && c.endAge !== '' && c.endAge !== 'Not found' ? (/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : String(c.endAge)) : '-', wait: k === 'ip' ? (g.ipWaiting || '-') : 'N/A', src: has || zero ? src + (yr ? '  [' + yr + ']' : '') : '-' };
+      return { amount: has ? (k === 'ip' ? PM(c.amount) : A(c.amount)) : (zero ? 'Not supplied' : 'N/A'), ends: c && c.endAge != null && c.endAge !== '' && c.endAge !== 'Not found' ? (/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : String(c.endAge)) : 'N/A', wait: k === 'ip' ? (g.ipWaiting || 'N/A') : 'N/A', src: has || zero ? src + (yr ? '  [' + yr + ']' : '') : 'N/A' };          /* Studio 3.8 (3.7.1 b): N/A, never a dash */
     };
     var body = ROWS.map(function (r) {
       var cs = gs.map(function (g) { return cellOf(g, r[0]); }), join = function (f) { return cs.map(f).join('\n'); };
@@ -393,7 +395,7 @@
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), fs = calc.retirementFunds(state), tt = calc.fundTotals(state);
     if (!fs.length) return empty(doc, y, 'No retirement funds in place.');
     var rows = fs.map(function (f) {
-      var ee = calc.isNum(f.employee) ? PMP(f.employee) : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
+      var ee = calc.isNum(f.employee) ? PMP(f.employee) + (f.employeeFrom ? '\n(' + f.employeeFrom + ')' : '') : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
       return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(f.policyNo || 'Not on file'), center(f.startDate || 'Not on file'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
         right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
     });
@@ -426,14 +428,15 @@
     setText(doc, fs.last ? AMBERTXT : DEEP, FS.sub + 1, true);
     var hl = doc.splitTextToSize ? doc.splitTextToSize(t(calc.fnaHeadline(state, fs)), CW) : [t(calc.fnaHeadline(state, fs))]; doc.text(hl, M, y + 5); y += 3 + 5 * hl.length;          // Studio 3.5.5 (Paul): the FNA's CP number and date, with his sentence when it is from an earlier review
     y += 8;          /* Studio 3.5.5: the FNA's name, CP number and date are on the heading line above; the table keeps its place on the page (the golden quote table is unchanged) */          /* no premium on the Needs page: the Studio and the Presentation show none (and a last FNA carries none: the rulebook); the quote's premium is on New policy quotes */
-    y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;
-    y = cmpTable(doc, y + 2, q, state) + 2;          // Studio 3.3 (item 4): the FNA's change moment pay-out, as on the Studio and the Presentation
+    if (!fs.last) { chainOf(state, q, schema.blockOfQuote[q.kind]).forEach(function (x, j) { if (j) y += 6; y = quoteBlock(doc, y, state, x); }); y += 2; }          /* with its counter offers, as every quote page */          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only: its whole quote block (decision, table, premium, pay-out, comparison) */
+    else { y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;
+    y = cmpTable(doc, y + 2, q, state) + 2; }          // Studio 3.3 (item 4): the FNA's change moment pay-out, as on the Studio and the Presentation
     setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); setText(doc, INK, 8.5, false); doc.text(t('worked out from ' + calc.quoteId(q)), M + 24, y + 5); y += 8;
     var rows = [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector (R p.m.)']].map(function (r) {
       var k = r[0], life = k === 'life', v = function (n) { return k === 'ip' ? PM(n) : A(n); };
       return [{ content: r[1], styles: { halign: 'left', fontStyle: 'bold' } }, right(v(s.fna[k])), right(s.group[k] ? v(s.group[k]) : '-'), right(life && s.pi.gross ? A(s.pi.gross) : '-'), right(life && s.rf.value ? A(s.rf.value) : '-'), right(v(s.cover[k])), right(v(s.short[k]), { fontStyle: 'bold', fillColor: ORANGE })];
     });
-    y = table(doc, y, { head: [['Pillar', 'Need', 'Group benefits', 'Investments', 'Retirement funds', 'Current cover', 'Shortfall']], colw: [55, 36, 36, 36, 38, 36, 36], align: ['left'], body: rows });
+    y = table(doc, y, { head: [['Pillar', 'Need', 'Group risk benefits', 'Investments', 'Retirement & pension funds', 'Current cover', 'Shortfall']], colw: [55, 36, 36, 36, 38, 36, 36], align: ['left'], body: rows });
     y = note(doc, y + 1, 'Worked out from the ' + calc.quoteId(q) + '. Your investments and retirement funds count towards the life cover shortfall; your group benefits count towards their own cover. Your personal risk policies are not counted.');
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
     return sq ? note(doc, y, 'Shortfall quote: see ' + sq + '.', INK) : y;

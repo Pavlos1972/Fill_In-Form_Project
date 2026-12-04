@@ -350,20 +350,21 @@
       var covered = function (x) { var ws = words([x.desc, x.type, x.prov].join(' ')); return words(l.debt).every(function (t) { return ws.some(function (w) { return w === t || (t.length >= 3 && w.indexOf(t) === 0) || (w.length >= 3 && t.indexOf(w) === 0); }); }); };
       return !!mine.length && covered(d) && ffDebts.filter(covered).length === 1;
     };
+    var isDebt = function (l, d) { return named(l, d) || calc.debtIs(l, d, ffDebts); };          /* Studio 3.8 (Paul, item 7): by its name, else its balance and term */
     owners.forEach(function (o) {
       var lines = calc.activeLines(o), pairs = calc.matchDebts(lines, ffDebts).pairs, mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
       pairs.forEach(function (p) {
         var l = p.line, d = p.ff, wasBlank = blank(l.debt);
         if (wasBlank && (d.desc || d.type)) { l.debt = d.desc || d.type; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
-        if (blank(l.bank) && d.prov && (wasBlank || named(l, d))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
+        if (blank(l.bank) && d.prov && (wasBlank || isDebt(l, d))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
       });
       lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {
-        var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (named(l, own.ff) || (l.via && l.via.debt));
+        var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (isDebt(l, own.ff) || (l.via && l.via.debt));
         if (ok) return;
         var fromPage = l.via && l.via.bank === 'from the Fact Find';
-        var other = pairs.some(function (p) { return p.line !== l && norm(p.ff.prov) === norm(l.bank); }) && !ffDebts.some(function (d) { return norm(d.prov) === norm(l.bank) && named(l, d); });
+        var other = pairs.some(function (p) { return p.line !== l && norm(p.ff.prov) === norm(l.bank); }) && !ffDebts.some(function (d) { return norm(d.prov) === norm(l.bank) && isDebt(l, d); });
         if (fromPage || other || calc.foreignBank(state, l)) { delete l.bank; if (l.via) { delete l.via.bank; if (!Object.keys(l.via).length) delete l.via; } n++;
-          var o2 = mine(l); if (o2 && o2.ff.prov && named(l, o2.ff)) { l.bank = o2.ff.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; } }          // Studio 3.5.6: then its own Fact Find debt's bank, if the Fact Find has one
+          var o2 = mine(l); if (o2 && o2.ff.prov && isDebt(l, o2.ff)) { l.bank = o2.ff.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; } }          // Studio 3.5.6: then its own Fact Find debt's bank, if the Fact Find has one
       });
     });
     return n;
@@ -397,7 +398,7 @@
         ['life', 'lsd'].forEach(function (pid) {
           if (!l[pid] || typeof l[pid] !== 'object') return;          // a cell that is N/A on this line is never made into a figure
           var m = l[pid].monthly, was = l.oldsrc && l.oldsrc[pid + '.monthly'];
-          if (!(m === null || m === undefined || m === '' || m === 'Not found' || m === calc.NO_INFO) && !(was && was.kind !== 'factfind-json')) return;          // the current Fact Find comes before the overview and the old Fact Find
+          if (!(m === null || m === undefined || m === '' || m === 'Not found' || m === calc.NO_INFO) && !(was && was.kind !== 'factfind-json' && /fact ?find/i.test(String(was.file || '')))) return;          /* Studio 3.8 (Paul, item 6): the order is the quote's e-mail, the newest overview (same CP number), the current Fact Find, the older Fact Find: the current Fact Find fills an empty cell or replaces only an OLDER Fact Find's figure */          // the current Fact Find comes before the overview and the old Fact Find
           l[pid].monthly = ffOf[l.id].inst; l.oldsrc = l.oldsrc || {}; l.oldsrc[pid + '.monthly'] = { file: String(file), date: '', kind: 'factfind-json' };
           if (l.via) { delete l.via[pid + '.monthly']; if (!Object.keys(l.via).length) delete l.via; }
           did = true;

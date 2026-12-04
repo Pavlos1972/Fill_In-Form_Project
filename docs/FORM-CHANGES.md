@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.8: 4 December 2026 (Studio 3.7 to 3.8; the Fact Find, the Risk Application and the Investment Application keep their numbers)
+
+- **No Fact Find id, list, column, choice, sum or tax table changed.** The Overview reads the Fact Find's existing box `employer` (`factFind.facts.header.employer`). The Overview's saved file: contract revision gg (one optional key: `employer` on a group risk item).
+- **Headings renamed:** *Group benefits* is *Group risk benefits*; *Retirement funds* is *Retirement and pension / provident funds* (page and block ids unchanged: `group`, `now:retire`).
+- **Behaviour:** group and fund documents placed by what they are, the current employer only, combined statements split; missing quote figures from the quote's e-mail, then the newest overview's block with the same CP number, then the current Fact Find, then the older Fact Find (*Not available* when none); a debt's bank from the Fact Find debt it matches by balance and term; every FNA only under Needs & shortfall; no monthly payments or year-by-year projections in the PDF or the Presentation (`docs/OVERVIEW-CONTENT-STANDARD.md`).
+
 ## Client Overview Studio 3.7: 4 December 2026 (Studio 3.6.1 to 3.7; the Fact Find, the Risk Application and the Investment Application keep their numbers)
 
 - **No Fact Find id, list, column, choice, sum or tax table changed.** The Overview's saved file: contract revision ff (optional keys only): group item `statements`, `riskSrc`, `deathBenefit`; debt line `paidBy`; block 11 item `startDate`; `factFind.facts.debts[].payer`; the old-overview reading's `will`.
