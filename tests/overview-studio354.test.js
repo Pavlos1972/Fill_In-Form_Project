@@ -98,10 +98,10 @@ test('item 4: a servicing quote\'s death-related income portion of R0 beside a l
   const s2 = marsh(), q2 = change(s2);
   docs.applyOldFigures(s2, { date: '01/12/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500 }, { kind: 'policy', number: '120000002', deathIncomePortion: 41000 }] }, 'Client Overview.pdf', '01/12/2025');
   assert.strictEqual(ofType(q2, 'death').life.monthly, 41000);
-  /* or print only the policy it is on: the one quote block on that policy */
+  /* Studio 3.8 (Paul, item 6): a block with NO quote number is never taken for this quote, even when it is the one quote block on its policy (never a figure of another quote number) */
   const s3 = marsh(), q3 = change(s3);
   docs.applyOldFigures(s3, { date: '01/12/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500 }, { kind: 'quote', number: null, policyNo: '700000001', deathIncomePortion: 41000 }] }, 'Client Overview.pdf', '01/12/2025');
-  assert.strictEqual(ofType(q3, 'death').life.monthly, 41000);
+  assert.notStrictEqual(ofType(q3, 'death').life.monthly, 41000);
   assert.ok(/"policyNo": "for a quote block on an existing policy/.test(app('js/ov-docs.js')), 'the reading asks for the policy a servicing block is on, and the quote number apart');
 });
 
@@ -133,8 +133,8 @@ test('item 6: a long label wraps inside its own Presentation cell (To be ceded t
 });
 
 test('the page is 3.5.4, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=2026120(?:3[abcde]|4a)').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=2026120(?:3[abcde]|4a)').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=2026120(?:3[abcde]|4[ab])').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=2026120(?:3[abcde]|4[ab])').test(html), f + '.css'));
 });

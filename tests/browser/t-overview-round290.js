@@ -8,7 +8,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version (2\.9|3\.[01234567](?:\.[123456])?)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.9 (3.0 since Studio 3.0)');
+  ok(/Version (2\.9|3\.[012345678](?:\.[123456])?)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.9 (3.0 since Studio 3.0)');
   await p.evaluate(() => {
     const S = OV.app.state; S.header.fname = 'Daniel'; S.header.sname = 'Marsh'; S.header.meetingDate = '20/11/2026'; S.header.overviewDate = '25/11/2026';
     S.blocks.policies.items.push({ id: 'p1', insurer: 'BrightRock', policyNo: '700000001', premium: 4850, wr: true, lines: [], removed: false, st: 'verify', by: 'person' });

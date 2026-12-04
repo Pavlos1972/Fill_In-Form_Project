@@ -132,7 +132,7 @@ test('item 10: the missing instalment is filled from the newest overview into BO
   const s = marsh();
   [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = null; delete d.via; delete d.oldsrc; });
   assert.ok(!/incomeBalance|net income/.test(app('js/ov-docs.js').split('function applyOldFigures')[1].split('\n  function ')[0]), 'the fill never uses the rule');
-  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', debts: [{ name: 'House - Oakview', instalment: 11500 }] }, { kind: 'fna', debts: [{ name: 'House - Oakview', instalment: 11500 }] }] }, 'Client Overview 2025.xlsx', '01/06/2025');
+  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', debts: [{ name: 'House - Oakview', instalment: 11500 }] }, { kind: 'fna', number: '110000001', debts: [{ name: 'House - Oakview', instalment: 11500 }] }] }, 'Client Overview 2025.xlsx', '01/06/2025');
   [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); assert.strictEqual(d.life.monthly, 11500); assert.strictEqual(d.lsd.monthly, 11500); assert.strictEqual(d.oldsrc['lsd.monthly'].file, 'Client Overview 2025.xlsx'); });
   assert.ok(calc.incomeBalance(fna(s)).ok);
 });

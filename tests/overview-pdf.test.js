@@ -61,7 +61,7 @@ function filled() {
 const all = () => pages.map(p => p.join(' \n ')).join(' \n ');
 const page = i => pages[i].join(' \n ');
 const POS = {}; PDF.pagesOf(filled()).ids.forEach((id, i) => { POS[id] = i; });                         // round 2.0: the pages follow the four headings (policies, group, investments, other, shortfall, then the quotes), a page with nothing in it is not there
-const FNA = POS.newq;                                                                                    // Studio 3.0 (spec 10): the FNA quote is on the one New policy quotes page (the cover is page 0)
+const FNA = POS.needs;          // Studio 3.8 (Paul, item 9): an FNA is shown ONLY under Needs & shortfall                                                                                    // Studio 3.0 (spec 10): the FNA quote is on the one New policy quotes page (the cover is page 0)
 
 test('Studio 3.0 (spec 2, 12): a cover and one page for each menu page that has something, each A4 wide and at least A4 tall; single-page view', () => {
   PDF.build(filled());
@@ -90,7 +90,7 @@ test('the cover: the client\'s name, "Your financial overview", the date, the br
 test('the quote: its status, CP number, lines, totals, premium, and the change moment pay-out and comparison on the SAME page (Studio 3.4: the standard table: "Total covers", debt and bank joined by a middle dot)', () => {
   PDF.build(filled());
   const t = page(FNA);
-  ['7. New policy quotes', 'Pending client decision', 'BrightRock FNA CP 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan \u00b7 Test Bank', 'Death-related needs',
+  ['6. Needs & shortfall', 'Pending client decision', 'BrightRock FNA CP 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan \u00b7 Test Bank', 'Death-related needs',
     'Total covers', 'R3,900,000', 'R500,000', 'R3,280,000', 'Total income protected', 'R40,000 p.m.', 'N/A', 'Monthly premium', 'R2,900'].forEach(x => assert.ok(t.includes(x), 'the FNA page has: ' + x));
   ['Your change moment pay-out', 'Total for all your needs', 'Your retirement needs', 'Amy Client', 'R80,000', 'R60,000', '31/12/2046', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', '+R2,900,000', '+R800']
     .forEach(x => assert.ok(t.includes(x), 'the same page has: ' + x));
@@ -113,12 +113,12 @@ test('Studio 3.0 (spec 7, 10, 11): the pages: policies with their total, group b
   ['1. Personal risk policies', 'Other Insurer', 'Our Insurer', 'Total', 'R1,000,000', 'R300,000', 'R500,000', 'R10,000 p.m.', 'R2,100'].forEach(x => assert.ok(pol.includes(x), 'policies: ' + x));
   assert.ok(!/Total: other brokers|Grand total/.test(pol), 'Studio 3.0 (spec 7.1): one total row, per pillar and premium');
   const grp = page(POS.group);
-  ['2. Group benefits', 'Group life cover', 'Severe illness', 'Lump sum disability', 'Income disability (p.m.)', 'Funeral cover', 'Test Group', 'R810,000', 'To age 70'].forEach(x => assert.ok(grp.includes(x), 'group: ' + x));
+  ['2. Group risk benefits', 'Group life cover', 'Severe illness', 'Lump sum disability', 'Income disability (p.m.)', 'Funeral cover', 'Test Group', 'R810,000', 'To age 70'].forEach(x => assert.ok(grp.includes(x), 'group: ' + x));
   assert.ok(!/Personal investments|Test RA Co/.test(grp), 'Studio 3.0 (spec 7.2): investments and retirement funds are not on the group page');
   assert.ok(page(POS.investments).includes('3. Investments') && page(POS.investments).includes('No personal investments in place.'), 'Studio 3.0 (spec 7.3): discretionary money only: the RA is a retirement fund');
-  ['4. Retirement funds', 'Test RA Co', 'RA', 'R50,000', 'R600.00 p.m.', 'Total'].forEach(x => assert.ok(page(POS.retire).includes(x), 'retirement funds (Studio 3.1: contributions with two decimals): ' + x));
+  ['4. Retirement and pension / provident funds', 'Test RA Co', 'RA', 'R50,000', 'R600.00 p.m.', 'Total'].forEach(x => assert.ok(page(POS.retire).includes(x), 'retirement funds (Studio 3.1: contributions with two decimals): ' + x));
   const sf = page(POS.needs);
-  ['6. Needs & shortfall', 'Shortfall', 'Group benefits', 'Investments', 'Retirement funds', 'Current cover', 'R3,900,000', 'R810,000'].forEach(x => assert.ok(sf.includes(x), 'needs & shortfall: ' + x));
+  ['6. Needs & shortfall', 'Shortfall', 'Group risk benefits', 'Investments', 'Retirement & pension funds', 'Current cover', 'R3,900,000', 'R810,000'].forEach(x => assert.ok(sf.includes(x), 'needs & shortfall: ' + x));
   assert.ok(sf.includes(calc.fmtR(3900000 - 810000 - 50000)), 'the life cover shortfall is worked out the same as on the screen (Studio 3.0 spec 7.6: the RA counts as a retirement fund)');
   ['8. Investments & goals', 'Proposed investments', 'Retirement annuity (RA)', 'Old Mutual', 'R5,000', 'Goal analysis reports', 'Retirement Goal Analysis Report (RGAR)', 'Client did not request one at this time'].forEach(x => assert.ok(page(POS.goals).includes(x), 'investments & goals: ' + x));
   ['5. Medical aid, will & short-term', 'Medical aid', 'Test Medical', 'Short-term insurance'].forEach(x => assert.ok(page(POS.other).includes(x), 'other: ' + x));
@@ -205,7 +205,7 @@ test('a removed quote is not printed; a second quote of the same kind gets its o
   q2.uw = 'standard'; store.setRemoved(s, 'blocks.reduced.quotes.1', true); PDF.build(s);
   assert.ok(!page(RED).includes('100000002') && n(page(RED)) === base);
   const f = filled(), o = store.addQuote(f, 'fna'); o.number = '100000009'; o.premium = 3100; o.date = '01/01/2020'; PDF.build(f);
-  assert.ok(!all().includes('100000009') && n(page(FNA)) === base, 'a second FNA, older than the first, is not printed: only the latest FNA is');
+  assert.ok(!all().includes('100000009'), 'a second FNA, older than the first, is not printed: only the latest FNA is');
 });
 
 test('an issued quote is printed in block 1 as a policy of ours, not in its quote block', () => {

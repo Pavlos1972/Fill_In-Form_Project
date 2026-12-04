@@ -18,9 +18,9 @@
   var TABS = [
     { id: 'map', l: 'Front page', blocks: ['map'] },
     { id: 'policies', l: 'Your risk policy', group: 'now', blocks: ['policies'] },
-    { id: 'group', l: 'Group benefits', group: 'now', blocks: ['group'] },
+    { id: 'group', l: 'Group risk benefits', group: 'now', blocks: ['group'] },
     { id: 'investments', l: 'Investments', group: 'now', blocks: ['investments'] },
-    { id: 'retirement', l: 'Retirement funds', group: 'now', blocks: ['retire'] },
+    { id: 'retirement', l: 'Retirement and pension / provident funds', group: 'now', blocks: ['retire'] },
     { id: 'needs', l: 'Needs & shortfall', group: 'now', blocks: ['needs'] },
     { opt: true, id: 'servicing', l: 'Servicing change', group: 'review', blocks: SV_BLOCKS },
     { opt: true, id: 'newq', l: 'New policies', group: 'review', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
@@ -68,14 +68,14 @@
     if (id === 'map' || NOW_IDS[id]) return true;
     if (id === 'instalment') return instalmentLines(state).length > 0;
     if (id === 'business') return !!calc.business(state).shown;
-    if (id === 'fna') return calc.quotes(state, 'fna').length > 0 && !fnaBackground(state);          // a last FNA of an earlier year is on Needs & shortfall, not a quote of this review
+    if (id === 'fna') return false;          /* Studio 3.8 (Paul, item 9): every FNA is on Needs & shortfall, never a quote tab */
     if (id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
     if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.reviewQuotes(state, id).length > 0;
     if (id === 'proposed') return calc.shownProposed(state).length > 0;
     if (id === 'goals') return calc.active(B.goals && B.goals.items).some(function (g) { return g.requested; });
     return false;
   }
-  function fnaBackground(state) { var fs = calc.fnaShown(state); return !!fs && fs.last && fs.quote.kind === 'fna'; }
+  function fnaBackground(state) { return !!calc.fnaShown(state); }          /* Studio 3.8 (Paul, item 9) */
   function blockOn(state, id) { return hasContent(state, id); }
   function tabOn(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return !!t && t.blocks.some(function (b) { return blockOn(state, b); }); }
   function firstBlock(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return t ? (t.blocks.filter(function (b) { return blockOn(state, b); })[0] || null) : null; }
@@ -136,7 +136,7 @@
     { id: 'fna', head: 'Life cover: FNA quote', icon: 'fna', opens: 'fna' },
     { id: 'shortfall', head: 'Shortfall', icon: 'shortfall', opens: 'shortfall' },
     { id: 'reduced', head: 'Reduced quote', icon: 'reduced', opens: 'reduced' },
-    { id: 'group', head: 'Group benefits', icon: 'group', opens: null },
+    { id: 'group', head: 'Group risk benefits', icon: 'group', opens: null },
     { id: 'retirement', head: 'Retirement planning', icon: 'retire', opens: null },
     { id: 'investments', head: 'Investments', icon: 'investments', opens: null },
     { id: 'goals', head: 'Goal analysis', icon: 'goals', opens: null },
@@ -233,11 +233,11 @@
     /* A. where you are now */
     var pt = sentenceFor(state, 'policies'); now.push(card('policies', 'Your risk policy', 'policies', pt === W.notDiscussed ? 'No personal risk policies are recorded.' : pt, 'policies'));
     var gtx = sentenceFor(state, 'group'), gd = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y - a.y; })[0];
-    now.push(card('group', 'Group benefits', 'group', gtx === W.notDiscussed ? 'No group benefits are recorded.' : gtx, 'group', gd && gd.y < yr ? { text: String(gd.y), kind: 'old' } : null));
+    now.push(card('group', 'Group risk benefits', 'group', gtx === W.notDiscussed ? 'No group benefits are recorded.' : gtx, 'group', gd && gd.y < yr ? { text: String(gd.y), kind: 'old' } : null));
     var di = calc.discretionary(state), prov = unique(di.map(function (i) { return i.provider; }));
     now.push(card('investments', 'Investments', 'investments', !di.length ? 'You don’t have any personal investments right now.' : di.length === 1 ? 'You have one investment' + (prov.length ? ' with ' + listOf(prov) : '') + '.' : 'You have ' + words(di.length) + ' investments' + (prov.length ? ' with ' + listOf(prov) : '') + '.', 'investments'));
     var rf = calc.retirementFunds(state), rfp = unique(rf.map(function (f) { return f.provider; }));
-    now.push(card('retirement', 'Retirement funds', 'retire', !rf.length ? 'No retirement funds are recorded.' : (rf.length === 1 ? 'You have one retirement fund' : 'You have ' + words(rf.length) + ' retirement funds') + (rfp.length ? ' with ' + listOf(rfp) : '') + '.', 'retirement'));
+    now.push(card('retirement', 'Retirement and pension / provident funds', 'retire', !rf.length ? 'No retirement funds are recorded.' : (rf.length === 1 ? 'You have one retirement fund' : 'You have ' + words(rf.length) + ' retirement funds') + (rfp.length ? ' with ' + listOf(rfp) : '') + '.', 'retirement'));
     var fs = calc.fnaShown(state), fd = fs && schema.parseDMY(fs.quote.date);
     now.push(card('needs', 'Needs & shortfall', 'shortfall', !fs ? 'No FNA on file.' : fs.last ? 'Your last needs analysis is from ' + (fd ? fd.y : 'an earlier year') + '; none was done in ' + yr + '.' : 'Your needs analysis was done this review. We’ll show you the gap between what you have and what you need.', 'needs', fs && fd && fd.y < yr ? { text: String(fd.y), kind: 'old' } : null));
     sections.push({ id: 'now', title: 'Where you are now', cards: now });

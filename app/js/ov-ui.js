@@ -693,7 +693,7 @@
   function groupSchemes() { return calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }); }
   function groupCell(g, k) {
     var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;
-    var amount = has ? (k === 'ip' ? pm(c.amount) : amt(c.amount)) : (zero ? '<span class="na notdoc" title="Astute lists it with R0: not supplied, never no cover">Not supplied</span>' : (c && c.amount === 'Not found' ? '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>' : '<span class="none">&ndash;</span>'));
+    var amount = has ? (k === 'ip' ? pm(c.amount) : amt(c.amount)) : (zero ? '<span class="na notdoc" title="Astute lists it with R0: not supplied, never no cover">Not supplied</span>' : (c && c.amount === 'Not found' ? '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>' : '<span class="na">N/A</span>'));          /* Studio 3.8 (3.7.1 b): an empty group cell is N/A, never a dash */
     var ends = c && c.endAge != null && c.endAge !== '' && c.endAge !== 'Not found' ? (/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : String(c.endAge)) : '';
     var wait = k === 'ip' ? (g.ipWaiting || '') : 'N/A';
     var src = c && c.from === 'astute' ? { kind: 'astute', date: c.date } : (g.src && g.src.kind === 'factfind' && !g.statementDate ? { kind: 'factfind', date: (g.ffv && g.ffv.date) || (state.factFind && state.factFind.facts && state.factFind.facts.header && state.factFind.facts.header.date) } : { kind: 'group', date: g.statementDate });
@@ -704,8 +704,8 @@
     if (!gs.length) return emptyLine('No group benefits in place.');
     var rows = GROUP_ROWS.map(function (r) {
       var cells = gs.map(function (g) { return { g: g, c: groupCell(g, r[0]) }; }), lines = function (f) { return cells.map(function (x) { return '<div class="gl">' + f(x) + '</div>'; }).join(''); };
-      return '<tr data-gben="' + r[0] + '"><td><b>' + esc(r[1]) + '</b></td><td>' + lines(function (x) { return bkIcon(x.g) + ' ' + esc(calc.tradeName(x.g.provider) || 'Group scheme'); }) + '</td><td class="c">' + lines(function (x) { return x.c.amount; }) + '</td><td class="c">' + lines(function (x) { return esc(x.c.ends) || '<span class="none">&ndash;</span>'; }) + '</td><td class="c">' +
-        lines(function (x) { return x.c.wait === 'N/A' ? '<span class="na">N/A</span>' : (esc(x.c.wait) || '<span class="none">&ndash;</span>'); }) + '</td><td>' + lines(function (x) { return x.c.src || '<span class="none">&ndash;</span>'; }) + '</td></tr>';
+      return '<tr data-gben="' + r[0] + '"><td><b>' + esc(r[1]) + '</b></td><td>' + lines(function (x) { return bkIcon(x.g) + ' ' + esc(calc.tradeName(x.g.provider) || 'Group scheme'); }) + '</td><td class="c">' + lines(function (x) { return x.c.amount; }) + '</td><td class="c">' + lines(function (x) { return esc(x.c.ends) || '<span class="na">N/A</span>'; }) + '</td><td class="c">' +
+        lines(function (x) { return x.c.wait === 'N/A' ? '<span class="na">N/A</span>' : (esc(x.c.wait) || '<span class="na">N/A</span>'); }) + '</td><td>' + lines(function (x) { return x.c.src || '<span class="na">N/A</span>'; }) + '</td></tr>';
     }).join('');
     return '<div class="ovw"><table class="ovt grp"><thead><tr><th>Benefit</th><th>Provider</th><th>Amount</th><th>Ends at</th><th>Waiting period</th><th>Source and date</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
@@ -720,7 +720,7 @@
   function groupBlock() {
     var items = state.blocks.group.items;
     return pnote('The five group benefits, each from its newest statement (Astute where it is newer). Investments and retirement funds have their own pages.') + (calc.groupYearNote(state) ? '<p class="yearnote">' + esc(calc.groupYearNote(state)) + '</p>' : '') + '<div data-comp="grouptab|">' + groupTable() + '</div>' + groupDetailHTML() + groupFlag() + zeroNotes() +
-      items.map(function (it, i) { if (it.removed || it.kind !== 'risk') return ''; var o = isOpen(it.id); return '<div class="seemorerow"><b>' + esc(calc.tradeName(it.provider) || 'Group scheme') + '</b> ' + seeBtn(it.id) + '</div>' + (o ? groupCard(it, i) : ''); }).join('');
+      items.map(function (it, i) { if (it.removed || it.kind !== 'risk') return ''; var o = isOpen(it.id); return '<div class="seemorerow"><b>' + esc(calc.tradeName(it.provider) || 'Group scheme') + '</b> ' + seeBtn(it.id) + '</div>' + (o ? groupCard(it, i) : stmtsHTML(it, 'blocks.group.items.' + i, 'studio')); }).join('');          /* Studio 3.8 (Paul, item 5): the statements on file are shown, never only under See more */
   }
 
   /* ---------- 7.3 Investments: the discretionary money only (tax-free savings, unit trusts, endowments, other plans) ---------- */
@@ -745,12 +745,12 @@
     var dtl = items.map(function (i) { return isOpen(i.id) ? '<tbody class="dtl" data-dtl="' + esc(i.id) + '"><tr><td colspan="7">' + invCard(i, state.blocks.investments.items.indexOf(i)) + '</td></tr></tbody>' : ''; }).join('');
     return '<div class="ovw"><table class="ovt inv"><thead><tr><th>Investment</th><th>Policy number</th><th>Start date</th><th>Value</th><th>Value date and source</th><th>Contribution p.m.</th><th>Rate of return</th></tr></thead>' + rows + '<tbody data-comp="invtot|">' + invTots() + '</tbody>' + dtl + '</table></div>';
   }
-  function investmentsBlock() { return pnote('Discretionary investments, each value from its newest statement. Retirement annuities are on Retirement funds.') + invTable(); }
+  function investmentsBlock() { return pnote('Discretionary investments, each value from its newest statement. Retirement annuities are on Retirement and pension / provident funds.') + invTable(); }
 
   /* ---------- 7.4 Retirement funds: every RA, pension, provident and preservation fund ---------- */
   function fundRow(f) {
     var it = f.item, p = 'blocks.' + f.block + '.items.' + state.blocks[f.block].items.indexOf(it), poi = '<span class="na notdoc" title="No payslip on file">POI needed</span>';
-    var ee = calc.isNum(f.employee) ? '<span class="a">' + RP(f.employee) + '</span><small class="pm">p.m.</small>' + (f.type === 'RA' && calc.isNum(f.increase) ? '<small class="d">+' + esc(calc.fmtPct(f.increase)) + ' a year</small>' : '') : (f.employerFund ? poi : amt(null));
+    var ee = calc.isNum(f.employee) ? '<span class="a">' + RP(f.employee) + '</span><small class="pm">p.m.</small>' + (f.employeeFrom ? '<small class="d ffsrc">' + esc(f.employeeFrom) + '</small>' : '') + (f.type === 'RA' && calc.isNum(f.increase) ? '<small class="d">+' + esc(calc.fmtPct(f.increase)) + ' a year</small>' : '') : (f.employerFund ? poi : amt(null));
     var er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? '<span class="a">' + RP(f.employer) + '</span><small class="pm">p.m.</small>' : poi);
     return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(it) + ' <b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + bkText(it) + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + (f.policyNo ? esc(f.policyNo) : '<span class="none nof">Not on file</span>') + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none nof">Not on file</span>') +
       '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + pickHTML(it, p, f.block === 'investments' ? ['gross', 'monthly'] : ['value']) + '</td><td class="c">' + ee + (f.words ? '<small class="d src cwords">' + esc(calc.contribLine(f.words)) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
@@ -803,17 +803,18 @@
     var fs = calc.fnaShown(state), s = calc.shortfall(state), y = schema.reviewYear(state);
     if (!fs) return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds.') + emptyLine('No FNA on file.');
     var q = fs.quote, bid = schema.blockOfQuote[q.kind], i = state.blocks[bid].quotes.indexOf(q), p = 'blocks.' + bid + '.quotes.' + i, d = schema.parseDMY(q.date);
-    var head = calc.fnaHeadline(state, fs) + (fs.last ? '' : ': it is also on ' + (calc.isServicing(q) ? 'Servicing quotes' : 'New policy quotes') + '.');          /* Studio 3.5.5 (Paul): the FNA's CP number and date on its heading, with his sentence when it is from an earlier review */
+    var head = calc.fnaHeadline(state, fs);          /* Studio 3.8 (Paul, item 9): the FNA is on this page only */          /* Studio 3.5.5 (Paul): the FNA's CP number and date on its heading, with his sentence when it is from an earlier review */
     var sf = shortfallTable();
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
     return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds (personal risk policies are never counted).') +
-      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ' ' + vb(p) + ' ' + seeBtn('nf:' + q.id) + '</p>'          /* Studio 3.5.3: the FNA's own View quote here too */ + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>' +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
+      (!fs.last ? '<section class="needfna" data-sec="fna"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3>' + cardOf({ q: q, block: bid }) + '</section>' :          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only, as its whole quote card */
+      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ' ' + vb(p) + ' ' + seeBtn('nf:' + q.id) + '</p>'          /* Studio 3.5.3: the FNA's own View quote here too */ + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>') +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
       '<section data-sec="shortfall"><h3 class="secth">Shortfall <small class="sfref">worked out from ' + esc(calc.quoteId(q)) + '</small></h3><div data-comp="sf|">' + sf + '</div><p class="foot">Worked out from the ' + esc(calc.quoteId(q)) + '. Investment and retirement fund values reduce the life cover shortfall only; group benefits reduce their own pillars.</p>' + (sq ? '<p class="foot sqline">Shortfall quote: see ' + esc(sq) + '.</p>' : '') + '</section>';
   }
   function shortfallTable() {
     var s = calc.shortfall(state); if (!s.has) return '';
     var rows = [['life', 'Life cover', R], ['sev', 'Severe illness', R], ['lsd', 'Lump sum disability', R], ['ip', 'Income protector (R p.m.)', R]];
-    var none = '<span class="none">&ndash;</span>', sf = '<div class="ovw"><table class="ovt sf"><thead><tr><th>Pillar</th><th>Need</th><th>Group benefits</th><th>Investments</th><th>Retirement funds</th><th>Current cover</th><th>Shortfall</th></tr></thead><tbody>' + rows.map(function (r) {
+    var none = '<span class="none">&ndash;</span>', sf = '<div class="ovw"><table class="ovt sf"><thead><tr><th>Pillar</th><th>Need</th><th>Group risk benefits</th><th>Investments</th><th>Retirement &amp; pension funds</th><th>Current cover</th><th>Shortfall</th></tr></thead><tbody>' + rows.map(function (r) {
       var k = r[0], life = k === 'life';
       return '<tr><td>' + r[1] + '</td><td class="c">' + (k === 'ip' ? pm(s.fna[k]) : amt(s.fna[k])) + '</td><td class="c">' + (s.group[k] ? (k === 'ip' ? pm(s.group[k]) : amt(s.group[k])) : none) + '</td><td class="c">' + (life && s.pi.gross ? amt(s.pi.gross) : none) + '</td><td class="c">' + (life && s.rf.value ? amt(s.rf.value) : none) + '</td><td class="c">' + (k === 'ip' ? pm(s.cover[k]) : amt(s.cover[k])) + '</td><td class="c"><b class="a sfv">' + (k === 'ip' ? R(s.short[k]) + ' p.m.' : R(s.short[k])) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>';
@@ -831,7 +832,7 @@
   }
   function newPage() {
     var qs = nbQuotes(), canSf = calc.hasGroupRisk(state) || calc.discretionary(state).length > 0 || calc.retirementFunds(state).length > 0;
-    return pnote('New policy quotes this review, in the order FNA, Shortfall, Reduced, Comparative.' + (canSf ? '' : ' No shortfall quote: the client has no group benefits or investments.')) +
+    return pnote('New policy quotes this review, in the order Shortfall, Reduced, Comparative (the FNA is under Needs & shortfall).' + (canSf ? '' : ' No shortfall quote: the client has no group benefits or investments.')) +
       (qs.length ? qs.map(function (x) { return '<div data-sec="' + x.block + '">' + cardOf(x) + '</div>'; }).join('') : emptyLine('No new policy quotes this review.')) + removedNotes(NB_IDS) +
       '<div class="blockacts">' + NB_IDS.filter(function (id) { return id !== 'shortfallQuote' || canSf; }).map(function (id) { var b = schema.blocksById[id]; return '<button type="button" class="addrow' + (id === 'fna' ? ' big' : '') + '" data-upc="' + id + '" title="Opens the client\'s folder: pick the document and the page reads the whole quote.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button>'; }).join(' ') + '</div>';
   }
@@ -913,7 +914,7 @@
   }
   function quotesBlock(b) {
     var list = (state.blocks[b.id].quotes || []), live = calc.shownQuotes(state, b.id).filter(function (q) { return !polFilter || polKey(calc.parentOf(state, q) || q) === polFilter; }), gone = list.filter(function (q) { return q.removed; }), hid = calc.hiddenQuotes(state, b.id);
-    var note = b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? '<p class="blue">A shortfall quote is only needed when the client has group risk (see Group benefits & personal investments). There is none yet.</p>' : '';
+    var note = b.id === 'shortfallQuote' && !calc.hasGroupRisk(state) ? '<p class="blue">A shortfall quote is only needed when the client has group risk (see Group risk benefits). There is none yet.</p>' : '';
     var cards = live.map(function (q) { var i = list.indexOf(q); return quoteCard(q, i, b.id); }).join('');
     var removed = gone.map(function (q) { var i = list.indexOf(q), path = 'blocks.' + b.id + '.quotes.' + i; return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join('');
     var older = hid.length ? '<p class="foot hiddenfna">' + (hid.length === 1 ? 'One ' + esc(b.one) + ' is' : hid.length + ' ' + esc(b.one) + 's are') + ' kept in this file but not shown here, in the PDF or in the Presentation (History, not shown): ' + hid.map(function (q) { return esc(check.qTitle(q) + (q.date ? ' \u00b7 ' + q.date : ' \u00b7 no date') + ': ' + calc.quoteRole(state, q).why) + ' <button type="button" class="lnk" data-del="blocks.' + b.id + '.quotes.' + list.indexOf(q) + '">Remove it</button>' + (q.status === 'notaccepted' || calc.declined(q) ? ' <button type="button" class="lnk" data-revive="blocks.' + b.id + '.quotes.' + list.indexOf(q) + '">Back to this review</button>' : ''); }).join('; ') + '</p>' : '';
@@ -1022,13 +1023,13 @@
   var BIZ = 'biz:main', RETIRE = 'now:retire', NEEDS = 'now:needs', SVQ = 'review:servicing', NBQ = 'review:new', GOALS = 'review:goals', REVIEW_SV = 'review:sv:', NB_IDS = ['fna', 'shortfallQuote', 'reduced', 'comparative'], SV_IDS = schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; });
   var polFilter = null, want = null;
   function polKey(q) { var o = q && q.onPolicy; return o && (o.id || o.number) ? String(o.id || o.number) : 'none'; }
-  function fnaBackground(id) { var fs = calc.fnaShown(state); return !!fs && fs.last && schema.blockOfQuote[fs.quote.kind] === (id || 'fna'); }          // the block whose last FNA of an earlier year is on Needs & shortfall (fna or svFna)
+  function fnaBackground(id) { var fs = calc.fnaShown(state); return !!fs && schema.blockOfQuote[fs.quote.kind] === (id || 'fna'); }          /* Studio 3.8 (Paul, item 9): the FNA shown is always on Needs & shortfall */          // the block whose last FNA of an earlier year is on Needs & shortfall (fna or svFna)
   /* The page an id is drawn on: a page id is itself; a block is drawn on its page (the last FNA of an earlier year on Needs & shortfall). */
   function pageOf(id) {
     if (!id || id === CLIENT) return CLIENT;
     if (id.indexOf(REVIEW_SV) === 0) return SVQ;
     if (id === 'counters' || id === 'review:newpolicies') return NBQ;
-    if ((id === 'fna' || id === 'svFna') && fnaBackground(id) && !calc.reviewQuotes(state, id).length) return NEEDS;
+    if (id === 'fna' || id === 'svFna') return NEEDS;          /* Studio 3.8 (Paul, item 9) */
     var p = schema.pageOfBlock(id); return schema.pagesById[p] ? p : CLIENT;
   }
   function menuPages() { return schema.PAGES.filter(function (p) { return p.id !== BIZ || calc.business(state).shown; }); }
@@ -1551,10 +1552,14 @@
       });
     } else if ((block === 'group' || (block === 'investments' && !o.target && D.fundKindOf(data, name) && /pension|provident|preservation|retirement fund|umbrella|forbes/i.test([data.provider, data.product, name].join(' ')))) && !o.target) {          /* Studio 3.7 (Paul, 04/12/2026, items 1 to 3): every group-related document is placed by what it holds; a fund statement read as an investment goes to its fund row, never to Investments */
       var gd = block === 'investments' ? { provider: data.provider, kind: data.product, value: data.gross, statementDate: data.valueDate, startDate: data.startDate, policyNo: data.policyNo, returnRate: data.returnRate, returnBasis: data.returnBasis, broker: data.broker } : data;
-      var pg = D.placeGroupDoc(state, gd, name), gi = pg.item; block = 'group';
-      if (file.wrLinked) gi.brokerFolder = file.wrLinked;
+      var pg = D.placeGroupDoc(state, gd, name, { employer: o.employer, names: (o.pool || []).map(function (f) { return f.name; }) }), gi = pg.item; block = 'group';
+      if (pg.dropped) { res.msg = name + ': ' + pg.why + '.'; res.dropped = true; D.logDoc(state, name, 'group', 'dropped'); return res; }          /* Studio 3.8 (Paul, item 2): an old employer's document is not shown */
+      pg.items.forEach(function (x) { if (file.wrLinked) x.brokerFolder = file.wrLinked; });
       res.item = gi;
-      res.msg = name + ': ' + (pg.role === 'fund' ? 'the ' + (schema.GROUP_KINDS[gi.kind] || gi.kind || 'fund').toLowerCase() + ' row of ' + (gi.provider || 'the fund') + ' is filled in from it' + (pg.added ? ' (not in the Fact Find: added and marked)' : ' (the Fact Find\u2019s row, updated)') : pg.filled ? 'the group risk benefits of ' + (gi.provider || 'the scheme') + ' are filled in from it (the document with the actual risk figures)' : 'attached to the group risk benefits of ' + (gi.provider || 'the scheme') + ' (another document holds the actual risk figures)') + '; amber until checked.';
+      var fundTxt = function (x) { return 'the ' + (schema.GROUP_KINDS[x.kind] || x.kind || 'fund').toLowerCase() + ' row of ' + (x.provider || 'the fund') + ' is filled in from it' + (pg.added && x.notInFF ? ' (not in the Fact Find: added and marked)' : ' (the Fact Find\u2019s row, updated)'); };
+      var rk = pg.items.filter(function (x) { return x.kind === 'risk'; })[0], fd = pg.items.filter(function (x) { return x.kind !== 'risk'; })[0];
+      var riskTxt = rk ? (pg.filled ? 'the group risk benefits of ' + (rk.provider || 'the scheme') + ' are filled in from it' : 'attached to the group risk benefits of ' + (rk.provider || 'the scheme') + ' (another document holds the actual risk figures)') : '';
+      res.msg = name + ': ' + (pg.role === 'both' ? 'a combined statement: ' + riskTxt + ', and ' + fundTxt(fd) + ' (the same document is attached to both)' : pg.role === 'fund' ? fundTxt(fd) : riskTxt) + '; amber until checked.';
       if (pg.added) res.warn = true;
     } else {
       var item = o.target || D.matchItem(listOf(block), data, nameOf(block));
@@ -1587,7 +1592,7 @@
      Resolves { msg, warn } or { unknown: true, file }. A BrightRock quote that was read gets its change moment pay-out by itself (the guide "BR CMPO - <CP number>" is looked for and read). */
   function intakeOne(file, o) {
     o = o || {}; if (file.wrTarget && !o.target) o = Object.assign({}, o, { target: file.wrTarget });                 // the legacy plan's own item is the target of a statement found in its policy folder
-    var cls = D.classify(file.name, dirOf(file, o)), block = o.block || file.wrBlock || (cls && cls.block);          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
+    var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
     if (!block) return Promise.resolve({ unknown: true, file: file });
     cls = cls || { number: '', date: '' };
     if (block === 'bremail') return intakeEmail(file, o, cls);
@@ -1611,6 +1616,7 @@
         if (block === 'followup') { notice = 'Read: nothing new for these covers'; data = { items: {} }; }          // the notes were read; they say nothing about medical aid, gap cover, will, legacy plan or short-term: not an error
         else { failure = 'Claude read the document but found no figures in it (a scan it could not read, or not the kind of document it was said to be).'; data = null; }
       }
+      if (block === 'policies' && data && !o.block && /group|fund|benefit statement|membership/i.test(String(data.docKind || ''))) { progEnd(nb, 'done', 'A group or fund statement: read again as one'); return intakeOne(file, Object.assign({}, o, { block: 'group' })); }          /* Studio 3.8 (Paul, item 1): a document read as a policy schedule that says it is a group benefit or fund statement goes to Group risk benefits */
       progStep(nb, 80, 'Filling it in…');
       if (block === 'cmp' && !data) o = Object.assign({}, o, { cmpWhy: lwhy === 'scan' && read ? 'scankey' : lwhy || (read ? 'table' : 'scan') });          /* Studio 3.5.4 (item 3) */
       var r = put(file, block, cls, data, o);

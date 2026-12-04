@@ -18,12 +18,12 @@ test('the menu\'s first page is Personal risk policies (Studio 3.0 spec 2; it wa
 test('Studio 3.0 (spec 2): the menu is ten pages at most under Where the client is now, This review and Business; no folds, no sub-lists of quote kinds', () => {
   const ui = app('js/ov-ui.js');
   assert.deepStrictEqual(schema.MENU_GROUPS.map(g => g.title), ['Where the client is now', 'This review', 'Business']);
-  assert.deepStrictEqual(schema.PAGES.map(p => p.title), ['Personal risk policies', 'Group benefits', 'Investments', 'Retirement funds', 'Medical aid, will & short-term', 'Needs & shortfall', 'Servicing quotes', 'New policy quotes', 'Investments & goals', 'Business cover']);
+  assert.deepStrictEqual(schema.PAGES.map(p => p.title), ['Personal risk policies', 'Group risk benefits', 'Investments', 'Retirement and pension / provident funds', 'Medical aid, will & short-term', 'Needs & shortfall', 'Servicing quotes', 'New policy quotes', 'Investments & goals', 'Business cover']);
   assert.ok(/REVIEW_SV = 'review:sv:'/.test(ui) && /SVQ = 'review:servicing'/.test(ui) && /NBQ = 'review:new'/.test(ui), 'one Servicing quotes page and one New policy quotes page (older review:sv: addresses still lead there)');
   assert.ok(!/class="navsub"/.test(ui) && !/Each kind of servicing quote/.test(ui) && !/Each kind of new business quote/.test(ui) && !/function reviewHTML\(id\)/.test(ui), 'no sub-lists of quote kinds in the menu');
 });
 
 test('the page is 2.6 (the decimal after 2.5), the layout stays 0.1, no key is added, the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[6789]|3\.[01234567](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  const html = app('overview.html'); ['ov-schema', 'ov-ui', 'ov-pres', 'ov-docs'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4a)))').test(html), f));
+  assert.ok(/^(2\.[6789]|3\.[012345678](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  const html = app('overview.html'); ['ov-schema', 'ov-ui', 'ov-pres', 'ov-docs'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[ab])))').test(html), f));
 });
