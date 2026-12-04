@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.8.1: 4 December 2026 (Studio 3.8 to 3.8.1; the Fact Find, the Risk Application and the Investment Application keep their numbers)
+
+- **No Fact Find id, list, column, choice, sum or tax table changed.** The Overview's saved file: contract revision hh (one optional key: `administrator` on a fund item).
+- **Behaviour:** the fund row reads the fund's own name, with *administered by ...* under it; a current policy's need with no income portion (none printed, or R0) shows N/A, never *Not available*.
+
 ## Client Overview Studio 3.8: 4 December 2026 (Studio 3.7 to 3.8; the Fact Find, the Risk Application and the Investment Application keep their numbers)
 
 - **No Fact Find id, list, column, choice, sum or tax table changed.** The Overview reads the Fact Find's existing box `employer` (`factFind.facts.header.employer`). The Overview's saved file: contract revision gg (one optional key: `employer` on a group risk item).
