@@ -82,7 +82,7 @@ test('Studio screen and PDF: the rates once (beside the number), the Instalment 
 test('the page is 3.9.2, the layout stays 0.1, the changed files carry new tags', () => {
   assert.strictEqual(schema.pageVersion, '3.9.2'); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['css/overview.css', 'css/present.css', 'css/view.css', 'js/ov-schema.js', 'js/ov-pdf.js', 'js/ov-ui.js', 'js/ov-present.js', 'js/ov-pres.js', 'js/ov-view.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261204h') >= 0 || h.indexOf(f + '?v=20261204i') >= 0, f));
+  ['css/overview.css', 'css/present.css', 'css/view.css', 'js/ov-schema.js', 'js/ov-pdf.js', 'js/ov-ui.js', 'js/ov-present.js', 'js/ov-pres.js', 'js/ov-view.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261204h') >= 0 || h.indexOf(f + '?v=20261204i') >= 0 || h.indexOf(f + '?v=20261204j') >= 0, f));
 });
 
 test('Fix Skills chat faults on 72b06bd: the servicing page is headed "Servicing quotes" with the servicing icon; the front-page card says servicing quote; the Needs note says only what is new', () => {
@@ -107,5 +107,14 @@ test('the Fix Skills chat\'s STOP: a document read by an older reader is found (
   const back = store.fromJSON((j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(s)));
   assert.strictEqual(back.documents[back.documents.length - 1].reader, '3.9.2', 'kept through Save and Open');
   const ui = nocom(app('js/ov-ui.js'));
-  assert.ok(/!D\.staleQuote\(have\)/.test(ui) && /Re-read with ' \+ D\.READER/.test(ui) && /Terms not read yet - /.test(ui) && /btnReread/.test(ui), 'never skipped, counted, the amber line, the menu item');
+  assert.ok(/!D\.staleQuote\(have, state\)/.test(ui) && /Re-read with ' \+ D\.READER/.test(ui) && /Terms not read yet - /.test(ui) && /btnReread/.test(ui), 'never skipped, counted, the amber line, the menu item');
+});
+
+test('a document already read by THIS version is never read again, even when it has no terms page (no printedTerms): no second call and no second payment at every Load', () => {
+  const s = LV.build(OV), q = OV.calc.allQuotes(s)[0];
+  q.src = { file: 'BR Serv Shortfall - n.pdf' }; (q.lines || []).forEach(l => { l.st = 'verify'; }); delete q.printedTerms;
+  s.documents = [{ id: 'd1', file: 'BR Serv Shortfall - n.pdf', block: 'svShortfall', how: 'read', at: '2026-12-04T17:00:00.000Z' }];
+  assert.ok(OV.docs.staleQuote(q, s), 'read by an older reader (no reader version): stale');
+  s.documents.push({ id: 'd2', file: 'BR Serv Shortfall - n.pdf', block: 'svShortfall', how: 'read', at: '2026-12-04T17:30:00.000Z', reader: '3.9.2' });
+  assert.ok(!OV.docs.staleQuote(q, s) && !OV.docs.staleFiles(s)['BR Serv Shortfall - n.pdf'], 'read by 3.9.2: never stale again');
 });

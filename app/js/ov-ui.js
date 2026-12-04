@@ -903,7 +903,7 @@
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
       '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
       (sv && calc.servicingTermsNote(state, q) ? '<p class="rednote svterms">' + esc(calc.servicingTermsNote(state, q)) + '</p>' : '') +          /* Studio 3.9 (Paul, rule 5) */
-      linesTable(p, q, false) + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : D.staleQuote(q) ? notReadHTML('q-' + q.id) : ''; })() + payout +          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
+      linesTable(p, q, false) + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : D.staleQuote(q, state) ? notReadHTML('q-' + q.id) : ''; })() + payout +          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
       (q.counterOf && !calc.activeLines(q).length ? '' : '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>') +
       (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') +
       '<div class="under decision"><h4>Decision</h4>' + decision + quoteStates(q, p) + breBox(q) + '</div></article>';
@@ -1621,7 +1621,7 @@
     if (block === 'oldfig') return intakeOld(file, o, cls);
     if (D.QUOTE_OF[block] && !o.replaces && cls.number) {                                                    // its number says it is a quote that is already loaded and read: it is not read (or paid for) twice
       var have = D.quoteIn(state, block, cls.number);
-      if (have && D.quoteRead(have) && !D.staleQuote(have) && !(rereadAll && rereadSet()[file.name])) {          /* Studio 3.9.2: a quote read by an older reader is read again (the same number merges into it) */                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
+      if (have && D.quoteRead(have) && !D.staleQuote(have, state) && !(rereadAll && rereadSet()[file.name])) {          /* Studio 3.9.2: a quote read by an older reader is read again (the same number merges into it) */                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
         var nb0 = navBlockOf(block, o.quote), ticked = check.autoMatch(state, have);
         if (!(prog[nb0] && prog[nb0].st === 'done')) { progStart(nb0); progEnd(nb0, 'done', 'Already loaded' + (ticked ? ', ' + ticked + (ticked === 1 ? ' line' : ' lines') + ' checked again' : '')); }
         return Promise.resolve({ msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again (to read it again, use Replace quote on it).' + (ticked ? ' ' + ticked + (ticked === 1 ? ' line was' : ' lines were') + ' checked against the quote.' : ''), dupe: true });
@@ -1858,7 +1858,7 @@
     function one(f, oo) {
       var num = (D.classify(f.name) || {}).number;
       if (oo.block === 'cmp' || (!oo.block && isGuide(f))) { if (num && o.guides[num]) { count++; return Promise.resolve(); } }          // its quote has read it already
-      var c0 = D.classify(f.name, dirOf(f, oo)), q0 = c0 && D.QUOTE_OF[c0.block] && c0.number ? D.quoteIn(state, c0.block, c0.number) : null, was = !!rer[f.name] || !!(q0 && D.staleQuote(q0));          /* Studio 3.9.2: read by an older reader */
+      var c0 = D.classify(f.name, dirOf(f, oo)), q0 = c0 && D.QUOTE_OF[c0.block] && c0.number ? D.quoteIn(state, c0.block, c0.number) : null, was = !!rer[f.name] || !!(q0 && D.staleQuote(q0, state));          /* Studio 3.9.2: read by an older reader */
       return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; if (was && !/not read again/.test(r.msg || '')) rerN++; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
     }
     function chain(list, mk) { return list.reduce(function (p, f) { return p.then(function () { return one(f, mk(f)); }); }, Promise.resolve()); }

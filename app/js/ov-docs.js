@@ -267,12 +267,14 @@
   /* Studio 3.9.2 (the Fix Skills chat's STOP, Paul: "nothing may be missing"): a document read by an OLDER reader lacks what the current reader reads (a policy's terms and rates: termsCheck; a BrightRock quote's own terms page:
      printedTerms). Load from client folder reads such a document again (ticked, never skipped as "already loaded"). */
   var READER = schema.pageVersion;
-  function stalePolicy(it) { return !!(it && !it.removed && it.src && it.src.file && it.src.kind !== 'astute' && !it.termsCheck && !calc.termsCount(it.terms)); }
-  function staleQuote(q) { return !!(q && !q.removed && !q.counterOf && /bright/i.test(q.insurer || '') && quoteRead(q) && !q.printedTerms); }
+  /* a document the CURRENT reader has already read is never stale (a quote whose document has no terms page has no printedTerms, and must not be read, and paid for, at every Load) */
+  function readNow(state, file) { var f = String(file || ''); return !!(state && f && (state.documents || []).some(function (d) { return d && d.how === 'read' && d.reader === READER && d.file === f; })); }
+  function stalePolicy(it, state) { return !!(it && !it.removed && it.src && it.src.file && it.src.kind !== 'astute' && !it.termsCheck && !calc.termsCount(it.terms) && !readNow(state, it.src.file)); }
+  function staleQuote(q, state) { return !!(q && !q.removed && !q.counterOf && /bright/i.test(q.insurer || '') && quoteRead(q) && !q.printedTerms && !readNow(state, q.src && q.src.file)); }
   function staleFiles(state) {
     var out = {};
-    calc.active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).forEach(function (it) { if (stalePolicy(it)) out[String(it.src.file)] = 'policy'; });
-    calc.allQuotes(state).forEach(function (q) { if (staleQuote(q) && q.src && q.src.file) out[String(q.src.file)] = 'quote'; });
+    calc.active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).forEach(function (it) { if (stalePolicy(it, state)) out[String(it.src.file)] = 'policy'; });
+    calc.allQuotes(state).forEach(function (q) { if (staleQuote(q, state) && q.src && q.src.file) out[String(q.src.file)] = 'quote'; });
     return out;
   }
   function qkey(num) { return String(num == null ? '' : num).replace(/\D/g, ''); }
