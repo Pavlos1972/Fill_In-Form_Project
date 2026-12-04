@@ -56,7 +56,7 @@ test('A: NO reference text on any quote or policy (no Use buttons, no "old docum
 
 test('A: a figure in none of the three sources reads "No information available" in plain amber, on a policy too (a debt instalment and the death-related income portion)', () => {
   const s = marsh(), p = policy(s), d = ofType(p, 'debt'), de = ofType(p, 'death'); d.life.monthly = null; d.lsd.monthly = null; de.life.monthly = null;
-  assert.strictEqual(calc.cellVal(d, 'life', 'monthly', p), calc.NO_INFO); assert.strictEqual(calc.cellVal(d, 'lsd', 'monthly', p), calc.NO_INFO); assert.strictEqual(calc.cellVal(de, 'life', 'monthly', p), calc.NO_INFO);
+  assert.strictEqual(calc.cellVal(d, 'life', 'monthly', p), calc.NO_INFO); assert.strictEqual(calc.cellVal(d, 'lsd', 'monthly', p), calc.NO_INFO); assert.strictEqual(calc.cellVal(de, 'life', 'monthly', p), 'N/A', 'Studio 3.8.1 (Paul): a current policy\'s missing income portion is N/A (the debt instalment stays Not available)');
   assert.ok(/if \(o\.monthly === calc\.NO_INFO\) \{ one\(calc\.NO_INFO, FS\.small, AMBERTXT/.test(app('js/ov-pdf.js')), 'the PDF draws it amber, never red');
 });
 
