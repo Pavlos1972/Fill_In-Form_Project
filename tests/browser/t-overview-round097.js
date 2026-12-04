@@ -190,11 +190,11 @@ srv.listen(0, async () => {
 
   /* ---- 10. Upload from client folder: one folder open, the other never answered: the file window opens in the client's folder ---- */
   p = await fresh({ NB: { state: 'granted' }, CF: { state: 'prompt', answer: 'never' } });
-  await p.evaluate(() => { window.__opened = []; window.showOpenFilePicker = async o => { window.__opened.push(!!(o && o.startIn)); const e = new Error('cancelled'); e.name = 'AbortError'; throw e; }; OV.app.go('fna'); });
+  await p.evaluate(() => { window.__opened = []; window.showOpenFilePicker = async o => { window.__opened.push(!!(o && o.startIn)); const e = new Error('cancelled'); e.name = 'AbortError'; throw e; }; OV.app.go('reduced'); });          // Studio 3.8 (Paul, item 1): the FNA is on Needs & shortfall; the upload buttons stay on New policy quotes
   await p.waitForTimeout(300);
   const up = await p.$('[data-upc]');
   if (up) { await up.click(); await p.waitForTimeout(1500); ok(await p.evaluate(() => window.__opened.length) === 1, '10. Upload from client folder opens the file window in the client’s folder although Client Files never answered'); }
-  else ok(false, '10. there is an Upload from client folder button on the FNA page');
+  else ok(false, '10. there is an Upload from client folder button on the New policy quotes page');
   await p.close();
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

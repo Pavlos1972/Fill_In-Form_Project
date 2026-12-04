@@ -98,7 +98,7 @@ srv.listen(0, async () => {
   /* Load from client folder with no folders connected: the normal file window opens by itself (several files) */
   const fc = p0.waitForEvent('filechooser'); await p0.click('#btnReadFolder'); const chooser = await fc;
   ok(chooser.isMultiple() && /not connected|normal file window/.test(await p0.evaluate(() => document.querySelector('#toast').textContent)), '1. Load from client folder, with no folders connected, opens the normal file window by itself');
-  await p0.evaluate(() => OV.app.go('fna')); await p0.click('[data-upc=fna]'); await p0.waitForTimeout(500);
+  await p0.evaluate(() => OV.app.go('reduced')); await p0.click('[data-upc=fna]');          // Studio 3.8 (Paul, item 1): go('fna') opens Needs & shortfall; the + Add FNA quote button stays on New policy quotes await p0.waitForTimeout(500);
   const pk0 = await p0.evaluate(() => window.__picks);
   ok(pk0.length === 1 && pk0[0].startIn === null && pk0[0].id === 'overview-docs', '1. Upload from client folder, with no folders connected, opens the normal file window by itself: ' + JSON.stringify(pk0));
   ok(await p0.evaluate(() => !/Upload from another folder|\+ Add new|Add another/.test(document.querySelector('#main').textContent) && /\+ Add [A-Za-z ]+quote/.test(document.querySelector('#main').textContent) && !/type in by hand/.test(document.querySelector('#main').textContent) && (function () { var u = [...document.querySelectorAll('#main [data-upc]')].map(b => b.dataset.upc); return u.indexOf('fna') >= 0 && new Set(u).size === u.length; })()), '1. one "+ Add ... quote" button for each kind on the New policy quotes page (Studio 3.0) and no "type in by hand" link (round 2.0: a quote is added whole)');

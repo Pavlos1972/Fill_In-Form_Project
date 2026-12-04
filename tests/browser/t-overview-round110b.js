@@ -160,13 +160,13 @@ srv.listen(0, async () => {
   ok(!!size && parseFloat(size[2]) > parseFloat(size[1]), '4. that PDF page is a tall page made to fit the content: ' + (size ? size[1] + ' x ' + size[2] + ' pt' : 'unknown'));
   const polTxt = pp ? raw(pp) : ''; ok(pp > 0 && /Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500600/.test(polTxt.replace(/\s+/g, ' ')) && new RegExp(LONGP.slice(0, 30)).test(polTxt.replace(/\s+/g, ' ')) && /Astute 20\/11\/2026/.test(polTxt.replace(/\s+/g, ' ')), '4. the PDF policies page keeps the long product line, the Astute date and the red note apart (page ' + pp + ')');
   for (const [pg, name] of [[qp, 'quote'], [pp, 'policies']]) if (pg) cp.execFileSync('pdftoppm', ['-f', String(pg), '-l', String(pg), '-r', '80', '-png', '-singlefile', pdfFile, out + '/r14-pdf-' + name]);
-  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('fna')); await p.waitForTimeout(600);
+  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('needs')); await p.waitForTimeout(600);          // Studio 3.8 (Paul, item 1): the FNA is on the Needs & shortfall tab
   const qScale = await p.evaluate(() => { const t = document.querySelector('#pres .ptbl'), e = document.querySelector('#pres'); return { th: Math.round(t.getBoundingClientRect().height), tw: Math.round(t.getBoundingClientRect().width), vh: innerHeight, sh: e.scrollHeight, ch: e.clientHeight }; });
   ok(qScale.sh <= qScale.ch + 1, '4. the full quote page ("The quote" sub-tab) fits the screen (' + qScale.sh + ' of ' + qScale.ch + ' px) with its table ' + qScale.tw + ' px wide');
   await p.screenshot({ path: out + '/r14-pres-quote.png' });
-  await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(500);
-  const ps = await p.evaluate(() => { const e = document.querySelector('#pres'), body = e.querySelector('.pmain') || e; return { sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight, text: e.innerText.replace(/\s+/g, ' '), fs: parseFloat(getComputedStyle(document.querySelector('#pres .ptbl td') || e).fontSize) }; });
-  ok(ps.sw <= ps.cw + 1 && /Underwriting outcome/.test(ps.text) && /Replacing your existing policies/.test(ps.text), '4. the Presentation shows the full quote with its terms and replacements without scrolling sideways (' + ps.sw + '/' + ps.cw + ', height ' + ps.sh + '/' + ps.ch + ', table text ' + ps.fs + ' px)');
+  /* Studio 3.8 (Paul, item 1): the FNA's tab has no "Underwriting and replacements" sub-tab; the decision is the line above the needs table */
+  const ps = await p.evaluate(() => { const e = document.querySelector('#pres'); return { sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight, uw: !!e.querySelector('.psub[data-s=uw]'), det: (e.querySelector('.qdet') || {}).textContent || '', fs: parseFloat(getComputedStyle(document.querySelector('#pres .ptbl td') || e).fontSize) }; });
+  ok(ps.sw <= ps.cw + 1 && !ps.uw && /Accepted/.test(ps.det), '4. the Presentation shows the full FNA on Needs & shortfall with its decision, no underwriting sub-tab, without scrolling sideways (' + ps.sw + '/' + ps.cw + ', height ' + ps.sh + '/' + ps.ch + ', table text ' + ps.fs + ' px, "' + ps.det + '")');
   await p.screenshot({ path: out + '/r14-pres-uw.png' });
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(500); await p.screenshot({ path: out + '/r14-pres-policies.png' }); await p.evaluate(() => OV.present.close());
 
