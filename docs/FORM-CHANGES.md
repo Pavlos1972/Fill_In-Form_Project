@@ -7,7 +7,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 ## Client Overview Studio 3.9: 4 December 2026 (Studio 3.8.2 to 3.9; the Fact Find, the Risk Application and the Investment Application keep their numbers)
 
 - **No Fact Find id, list, column, choice, sum or tax table changed.** The Overview's saved file: contract revision ii (optional keys only): `terms` { `loadings`, `exclusions`, `src` } and `termsCheck` { `status`, `file`, `pages`, `date` } on a current policy item; `printedTerms` on a quote (its own Underwriting terms page, kept apart from `terms`).
-- **Behaviour:** a current policy's loadings and exclusions from its own documents (the newest schedule first, a scanned page read as a picture; else the newest servicing quote, issuing quote or counter offer of that policy number), red words under the pillar heading, a *Loadings and exclusions* block, the servicing quote's red note and amber check.
+- **Behaviour:** a current policy's loadings and exclusions from its own documents (the newest schedule first, a scanned page read as a picture; else the newest servicing quote, issuing quote or counter offer of that policy number), red words under the pillar heading, a *Loadings and exclusions* block, the servicing quote's red note and amber check (on the screen, in the PDF and in the Presentation); Needs & shortfall moves to the top of *This review* (menu, PDF, Presentation), its menu line naming the FNA used; nothing moves in the saved file.
 
 ## Client Overview Studio 3.8.2: 4 December 2026 (Studio 3.8.1 to 3.8.2; the Fact Find, the Risk Application and the Investment Application keep their numbers)
 

@@ -57,6 +57,23 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.app.go('svShortfall')); await p.waitForTimeout(300); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
     const sv = await p.evaluate(() => [...document.querySelectorAll('#main .svterms')].map(x => x.textContent));
     ok(sv.some(x => x === 'This policy has loadings / exclusions (Exclusions 1-5): make sure they are included in this quote before it is loaded into the overview'), 'Studio, Servicing quotes: the red note: ' + JSON.stringify(sv.slice(0, 1)));
+    /* 2b. Paul's choice A (14:25): Needs & shortfall heads This review; its menu line says which FNA; the same order in the PDF and the Presentation; the servicing note in the PDF and the Presentation too */
+    const nav = await p.evaluate(() => document.querySelector('#nav').innerText);
+    const iRev = nav.search(/This review/i), iNeeds = nav.indexOf('Needs & shortfall'), iSv = nav.indexOf('Servicing quotes'), iWhere = nav.search(/Where the client is now/i);
+    ok(iWhere >= 0 && iRev > iWhere && iNeeds > iRev && iSv > iNeeds, 'Studio menu: Needs & shortfall is at the top of This review, above Servicing quotes');
+    ok(/No FNA on file/.test(nav.slice(iNeeds, iSv)), 'Studio menu: the Needs & shortfall line says No FNA on file (Lena has none)');
+    const ps = await pdfText('s39-order.pdf'), no = re => { const m = new RegExp('(\\d+)\\. ' + re).exec(ps); return m ? +m[1] : -1; }, pM = no('Medical aid, will & short-term'), pN = no('Needs & shortfall'), pS = no('Servicing quotes');
+    ok(pM > 0 && pN === pM + 1 && pS === pN + 1, 'PDF: Needs & shortfall after Where you are now, before Servicing quotes');
+    ok(/This policy has loadings \/ exclusions \(Exclusions 1-5\): make sure they are included in this quote before it is loaded into the overview/.test(ps), 'PDF: the servicing-quote note');
+    await p.click('#btnPresent'); await p.waitForTimeout(400);
+    const tabs = await p.evaluate(() => document.querySelector('#pres').innerText.replace(/\s+/g, ' '));
+    const tR = tabs.search(/This review/i), tN = tabs.indexOf('Needs & short'), tS = tabs.search(/Servicing chang/);
+    ok(tR >= 0 && tN > tR && tS > tN, 'Presentation: the Needs & shortfall tab heads This review');
+    await p.evaluate(() => OV.present.go('svShortfall')); await p.waitForTimeout(400);
+    const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
+    ok(/This policy has loadings \/ exclusions \(Exclusions 1-5\)/.test(pv), 'Presentation: the servicing-quote note');
+    await p.screenshot({ path: out + '/s39-pres-servicing.png' });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); if (await p.$('#pres:not([hidden])')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
     /* 3. a 25% loading on life cover only */
     await load(LOAD); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
     const h2 = await heads();

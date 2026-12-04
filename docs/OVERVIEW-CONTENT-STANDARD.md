@@ -96,7 +96,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | Pending client decision | yes | yes | yes |
 | Servicing quotes | What changes | yes | yes | yes |
 | Servicing quotes | Nothing changed on any need. | yes | yes | yes |
-| Servicing quotes | make sure they are included in this quote | if any | no | no |
+| Servicing quotes | make sure they are included in this quote | if any | if any | if any |
 | Servicing quotes | Reason for the change | yes | no | no |
 | Servicing quotes | Replace quote | yes | no | no |
 | Servicing quotes | Remove quote | yes | no | no |
@@ -141,6 +141,7 @@ Rules the table does not list but that hold everywhere:
 
 - **No *Correct by hand*, anywhere** (Paul, 02/12/2026): lines, quote details, terms and pay-outs come only from documents.
 - **No working words in the client's PDF or Presentation:** *to check*, *Accept*, *from Fact Find, waiting for document*, the page buttons (*Replace quote*, *Remove quote*, *Upload ...*, *+ Add ...*, *Next / Back*), the boxes' labels, *Statements on file*, *Value: two sources disagree*.
+- **Order (Studio 3.9, Paul's choice A):** *Where the client is now* (Personal risk policies, Group risk benefits, Investments, Retirement and pension / provident funds, Medical aid, will & short-term), then *This review* headed by **Needs & shortfall**, then Servicing quotes, New policy quotes, Investments & goals; the same order on the screen's menu, in the PDF's pages and in the Presentation's tabs. The menu line of Needs & shortfall says which FNA is used: *2026 FNA*, *No 2026 FNA - using the 2025 FNA (dd/mm/yyyy)*, or *No FNA on file*.
 - An **FNA** (servicing or new business) is shown **only under Needs & shortfall** (with its counter offers, terms, pay-out and comparison).
 - **Servicing quotes** shows the servicing shortfall, reduced, increase, reduction and change quotes; **New policy quotes** the new business shortfall, reduced and comparative quotes.
 - The **change moment pay-out** in the PDF and the Presentation is only the *Value of your change moment pay-out* table and its lines; the monthly payments and the year-by-year projections are in the Studio only.

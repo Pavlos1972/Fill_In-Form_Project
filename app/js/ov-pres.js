@@ -21,7 +21,7 @@
     { id: 'group', l: 'Group risk benefits', group: 'now', blocks: ['group'] },
     { id: 'investments', l: 'Investments', group: 'now', blocks: ['investments'] },
     { id: 'retirement', l: 'Retirement and pension / provident funds', group: 'now', blocks: ['retire'] },
-    { id: 'needs', l: 'Needs & shortfall', group: 'now', blocks: ['needs'] },
+    { id: 'needs', l: 'Needs & shortfall', group: 'review', blocks: ['needs'] },          // Studio 3.9 (Paul's choice A): at the top of This review
     { opt: true, id: 'servicing', l: 'Servicing change', group: 'review', blocks: SV_BLOCKS },
     { opt: true, id: 'newq', l: 'New policies', group: 'review', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
     { opt: true, id: 'invgoals', l: 'Investments & goals', group: 'review', blocks: ['proposed', 'goals'] },

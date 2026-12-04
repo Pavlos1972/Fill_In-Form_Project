@@ -35,7 +35,7 @@
     { id: 'investments', group: 'now', title: 'Investments', blocks: ['investments'] },
     { id: 'now:retire', group: 'now', title: 'Retirement and pension / provident funds', blocks: ['investments', 'group'] },
     { id: 'other', group: 'now', title: 'Medical aid, will & short-term', blocks: ['other'] },
-    { id: 'now:needs', group: 'now', title: 'Needs & shortfall', blocks: ['shortfall'] },
+    { id: 'now:needs', group: 'review', title: 'Needs & shortfall', blocks: ['shortfall'] },          // Studio 3.9 (Paul's choice A, 04/12 14:25): an FNA is review work, so Needs & shortfall heads This review (the id stays)
     { id: 'review:servicing', group: 'review', title: 'Servicing quotes', blocks: ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'] },
     { id: 'review:new', group: 'review', title: 'New policy quotes', blocks: ['fna', 'shortfallQuote', 'reduced', 'comparative'] },
     { id: 'review:goals', group: 'review', title: 'Investments & goals', blocks: ['proposed', 'goals'] },

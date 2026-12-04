@@ -66,7 +66,7 @@
   function goalsHold(state) { return calc.shownProposed(state).length > 0 || calc.active(state.blocks.goals.items).some(function (g) { return g.requested; }); }
   function seqOf(state) {
     return schema.PAGES.filter(function (p) {
-      if (p.group === 'now') return true;
+      if (p.group === 'now' || p.id === 'now:needs') return true;          // Studio 3.9: Needs & shortfall always prints, now at the top of This review
       if (p.id === 'review:servicing') return svQuotes(state).length > 0;
       if (p.id === 'review:new') return nbQuotes(state).length > 0;
       if (p.id === 'review:goals') return goalsHold(state);
@@ -341,7 +341,7 @@
     y = quoteHeader(doc, y, q, state);
     var er = calc.earlierOf(state, q); if (er) y = note(doc, y, er.text, AMBERTXT);
     var sv = calc.isServicing(q);
-    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK); }
+    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK); var tn = calc.servicingTermsNote(state, q); if (tn) y = note(doc, y, tn, RED); }          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : '', calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;

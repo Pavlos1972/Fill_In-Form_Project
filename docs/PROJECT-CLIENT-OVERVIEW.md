@@ -845,6 +845,8 @@ Paul's requirements of 13:04 to 13:22, relayed by the Fix Skills chat (the full 
 
 **My decisions, for Paul to correct:** (1) a policy's terms are shown as red words under the pillar heading; the totals row *Loadings and exclusions* stays for quotes only; (2) an exclusion number keeps its insurer number without the asterisk (*Exclusion 4&5*); (3) when no schedule has been read for its terms (an older file, a policy only Astute has filled) the Studio says in grey *not checked yet*, and the PDF and the Presentation say nothing; (4) a page that could not be read still lets a quote's terms show, with the amber check; (5) exclusions are compared by number when a servicing quote prints its own terms; (6) where the terms were read (file and page) is shown in the Studio only.
 
+**Needs & shortfall at the top of This review (Paul's choice A, 14:25):** `schema.PAGES` gives `now:needs` the group `review` (the id stays: it is used across the code), the PDF still always prints it (`seqOf`), the Presentation's tab sits under This review; `calc.needsLabel` gives the menu line. Paul's 14:25 rule that every output follows both changes: the servicing note is in the PDF (`quoteBlock`) and the Presentation (`svIntro`) as well as the Studio.
+
 **Not certain:** never on Paul's OneDrive and never on a real scanned schedule (the Fix Skills chat tests two real folders before the merge); a schedule read before 3.9 has no `termsCheck` until it is read again by Load.
 
 ## 63b. Client Overview Studio 3.8.2: the Overview always updates the Fact Find (4 December)

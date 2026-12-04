@@ -96,3 +96,27 @@ test('the terms survive Save and Open; the screen, the PDF and the Presentation 
   assert.strictEqual(schema.pageVersion, '3.9');
   assert.ok(/Revision ii/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')));
 });
+
+test('Paul\'s choice A (14:25): Needs & shortfall heads This review in the menu, the PDF and the Presentation; nothing moves in the saved file', () => {
+  const pages = schema.PAGES, at = id => pages.findIndex(p => p.id === id), needs = pages[at('now:needs')];
+  assert.strictEqual(needs.group, 'review', 'in This review');
+  const review = pages.filter(p => p.group === 'review').map(p => p.id);
+  assert.deepStrictEqual(review.slice(0, 4), ['now:needs', 'review:servicing', 'review:new', 'review:goals'], 'at the top, above Servicing quotes, New policy quotes and Investments & goals');
+  assert.ok(!pages.filter(p => p.group === 'now').some(p => p.id === 'now:needs'), 'no longer under Where the client is now');
+  assert.match(app('js/ov-pres.js'), /id: 'needs', l: 'Needs & shortfall', group: 'review'/, 'the Presentation\'s tab heads This review');
+  assert.match(app('js/ov-pdf.js'), /p\.group === 'now' \|\| p\.id === 'now:needs'/, 'the PDF still always prints it, in the new order');
+});
+
+test('the Needs & shortfall menu line says which FNA is used: "2026 FNA", "No 2026 FNA - using the 2025 FNA (dd/mm/yyyy)", "No FNA on file"', () => {
+  const none = LV.build(OV); check.settleAll(none);
+  assert.strictEqual(calc.needsLabel(none), 'No FNA on file');
+  const old = LV.build(OV), f1 = store.addQuote(old, 'fna'); f1.insurer = 'BrightRock'; f1.number = '130000501'; f1.date = '12/12/2025'; f1.lines = LV.quoteLines().map(l => store.newLine(l.type, l)); check.settleAll(old);
+  assert.strictEqual(calc.needsLabel(old), 'No 2026 FNA - using the 2025 FNA (12/12/2025)');
+  const now = LV.build(OV), f2 = store.addQuote(now, 'fna'); f2.insurer = 'BrightRock'; f2.number = '130000502'; f2.date = '20/11/2026'; f2.lines = LV.quoteLines().map(l => store.newLine(l.type, l)); check.settleAll(now);
+  assert.strictEqual(calc.needsLabel(now), '2026 FNA');
+  assert.match(app('js/ov-ui.js'), /if \(pid === NEEDS\) return calc\.needsLabel\(state\)/, 'the menu draws it');
+});
+
+test('the servicing-quote note is in every output: the screen, the PDF and the Presentation (Paul 14:25)', () => {
+  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.match(app(f), /servicingTermsNote/, f));
+});

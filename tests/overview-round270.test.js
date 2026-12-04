@@ -75,7 +75,7 @@ test('Studio 3.0 (spec 7.3, 7.4): the investment tables (screen, PDF, Presentati
   assert.match(app('js/ov-pdf.js'), /'Investment', 'Policy number', 'Start date', 'Value', 'Value date and source', 'Contribution p\.m\.', 'Rate of return'/);
   assert.match(app('js/ov-present.js'), /th\('Investment', '', 'l'\) \+ th\('Policy number'\) \+ th\('Start date'\) \+ th\('Value'\) \+ th\('Value date and source', '', 'l'\) \+ th\('Contribution p\.m\.'\) \+ th\('Rate of return'\)/);
   assert.match(ui, /RETIRE = 'now:retire'/);
-  assert.deepStrictEqual(schema.PAGES.filter(p => p.group === 'now').map(p => p.id), ['policies', 'group', 'investments', 'now:retire', 'other', 'now:needs'], 'Back and Next follow the menu');
+  assert.deepStrictEqual(schema.PAGES.filter(p => p.group === 'now').map(p => p.id), ['policies', 'group', 'investments', 'now:retire', 'other'], 'Back and Next follow the menu (Studio 3.9: Needs & shortfall now heads This review)');
   assert.match(ui, /<th>Fund<\/th><th>Type<\/th><th>Policy number<\/th><th>Start date<\/th><th>Value<\/th><th>Value date and source<\/th><th>Employee contribution p\.m\.<\/th><th>Employer contribution p\.m\.<\/th>/);
 });
 

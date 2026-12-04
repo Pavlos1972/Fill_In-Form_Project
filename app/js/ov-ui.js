@@ -1061,7 +1061,7 @@
     if (pid === 'investments') { var i = calc.discretionary(state).length; return i ? plural(i, 'investment') : 'None'; }
     if (pid === RETIRE) { var f = calc.retirementFunds(state).length; return f ? plural(f, 'fund') : 'None'; }
     if (pid === 'other') { var o = calc.active(B.other.items).filter(holdsOther).length; return o ? o + ' in place' : 'None recorded'; }
-    if (pid === NEEDS) { var fs = calc.fnaShown(state), y = schema.reviewYear(state); if (!fs) return 'No FNA on file'; var d = schema.parseDMY(fs.quote.date); return fs.last ? (d ? d.y + ' FNA (no ' + y + ' FNA)' : 'Last FNA (no ' + y + ' FNA)') : (d ? d.y : y) + ' FNA'; }
+    if (pid === NEEDS) return calc.needsLabel(state);          /* Studio 3.9 (Paul's choice A): the menu says which FNA is used */
     if (pid === SVQ) { var s = svPolicies().reduce(function (t, e) { return t + e.n; }, 0); return s ? plural(s, 'quote') : (askedNotLoaded(pid) ? 'Asked for: not loaded yet' : 'None this review'); }
     if (pid === NBQ) { var nb = nbQuotes().length; return nb ? plural(nb, 'quote') : (askedNotLoaded(pid) ? 'Asked for: not loaded yet' : 'None this review'); }          // Studio 3.1: the one grey line says when a quote was asked for and none is loaded          // the same words as Servicing quotes; what was asked for and not loaded is said on the page
     if (pid === GOALS) { var pr = calc.shownProposed(state).length, gl = calc.active(B.goals.items).filter(function (x) { return x.requested; }).map(function (x) { return x.kind.toUpperCase(); }); return [pr ? plural(pr, 'proposal') : '', gl.join(', ')].filter(Boolean).join(' · ') || 'None requested'; }
