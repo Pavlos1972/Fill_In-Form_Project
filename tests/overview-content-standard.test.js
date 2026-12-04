@@ -33,9 +33,9 @@ const PDF = global.window.OV.pdf;
 /* The standard: every row of the table as { section, item, screen, pdf, pres }. */
 function standard() {
   const md = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8');
-  return md.split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Section\s*\|/.test(l)).map(l => { const c = l.split('|').slice(1, -1).map(x => x.trim()); return { section: c[0], item: c[1], screen: c[2] === 'yes', pdf: c[3] === 'yes', pres: c[4] === 'yes' }; });
+  return md.split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Section\s*\|/.test(l)).map(l => { const c = l.split('|').slice(1, -1).map(x => x.trim()); return { section: c[0], item: c[1], screen: c[2], pdf: c[3], pres: c[4] }; });
 }
-const has = (text, item) => new RegExp('(^|[^A-Za-z])' + item.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '([^A-Za-z]|$)').test(text);
+const has = (text, item) => new RegExp('(^|[^A-Za-z])' + item.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(text);
 /* Lena's whole overview: her policy, the current employer's group risk and fund, three servicing quotes (one with a guide that prints monthly payments and year-by-year projections), this review's overview read. */
 function lena() {
   const s = LV.build({ schema, calc, store, docs, check }), names = LV.FILES.map(f => f.name);
@@ -52,16 +52,16 @@ function lena() {
 
 test('the content standard is written down as one table (section, item, screen, PDF, Presentation)', () => {
   const st = standard();
-  assert.ok(st.length >= 10, 'rows: ' + st.length);
-  assert.ok(st.some(r => r.item === 'Year-by-year projections' && r.screen && !r.pdf && !r.pres), 'Paul: the year-by-year projections are not in the PDF or the Presentation');
-  assert.ok(st.some(r => r.item === 'Value of your change moment pay-out' && r.pdf && r.pres), 'only the value table stays');
+  assert.ok(st.length >= 100, 'Studio 3.8.1: every section and item: rows: ' + st.length);
+  ['Cover and client details', 'Personal risk policies', 'Group risk benefits', 'Investments', 'Retirement and pension / provident funds', 'Medical aid, will & short-term', 'Needs & shortfall', 'Servicing quotes', 'New policy quotes', 'Change moment pay-out', 'Compared with what you have now', 'Investments & goals', 'Every section'].forEach(sec => assert.ok(st.some(r => r.section === sec), 'the section ' + sec));
+  assert.ok(st.every(r => ['yes', 'no', 'if any'].includes(r.screen) && ['yes', 'no', 'if any'].includes(r.pdf) && ['yes', 'no', 'if any'].includes(r.pres)), 'every cell is yes, no or if any');
+  assert.ok(st.some(r => r.item === 'Year-by-year projections' && r.screen === 'yes' && r.pdf === 'no' && r.pres === 'no'), 'Paul: the year-by-year projections are not in the PDF or the Presentation');
+  assert.ok(st.some(r => r.item === 'Correct by hand' && r.screen === 'no' && r.pdf === 'no' && r.pres === 'no'), 'Paul (02/12/2026): no Correct by hand anywhere');
 });
 
 test('the PDF shows nothing the standard leaves out of it, and everything it puts in', () => {
   PDF.build(lena());
   const text = pages.map(p => p.join('\n')).join('\n');
-  standard().forEach(r => {
-    if (!r.pdf) assert.ok(!has(text, r.item), 'the PDF must not show: ' + r.item + ' (' + r.section + ')');
-    else assert.ok(has(text, r.item), 'the PDF must show: ' + r.item + ' (' + r.section + ')');
-  });
+  standard().forEach(r => { if (r.pdf === 'no') assert.ok(!has(text, r.item), 'the PDF must not show: ' + r.item + ' (' + r.section + ')'); });          // the yes rows need the whole Load: tests/browser/t-overview-studio38.js checks them
+  ['Value of your change moment pay-out', 'Group risk benefits', 'Retirement and pension / provident funds', 'Needs & shortfall'].forEach(x => assert.ok(has(text, x), 'the PDF shows ' + x));
 });

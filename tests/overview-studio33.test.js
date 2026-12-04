@@ -105,7 +105,7 @@ test('item 3: a provident fund statement that states only a multiple (4x GLA wit
   const s = marsh(), f = calc.groupItems(s).filter(x => x.kind === 'provident')[0];
   docs.applyGroup(s, f, { provider: 'Northwind Provident Fund', date: '28/02/2026', value: 450000, salary: 480000, life: { multiple: 4 } }, 'Northwind Provident Statement 2026.pdf');
   const d = calc.groupDetail(f);
-  assert.ok(d.some(x => x.check && x.text === 'Group life: 4 x pensionable salary (salary R480,000) - to check'), JSON.stringify(d));
+  assert.ok(d.some(x => x.check && x.text === 'Group life: 4 x pensionable salary (salary R480,000)'), JSON.stringify(d));
   const p = check.run(s, { ran: true }).problems.filter(x => x.id === 'group.multiple');
   assert.strictEqual(p.length, 1); assert.ok(!/1,920,000/.test(p[0].message), 'never multiplied out');
 });

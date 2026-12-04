@@ -996,7 +996,7 @@
     if (g.life && isNum(g.life.multiple)) out.push({ text: 'Death benefit: ' + g.life.multiple + ' x salary' + (isNum(g.life.amount) ? ' = ' + fmtR(g.life.amount) : '') + ends(g.life.endAge) });
     if (g.funeral && (g.funeral.spouse != null || g.funeral.children != null)) out.push({ text: 'Funeral cover: member ' + (isNum(g.funeral.amount) ? fmtR(g.funeral.amount) : '-') + (g.funeral.spouse != null ? ', spouse ' + (isNum(g.funeral.spouse) ? fmtR(g.funeral.spouse) : g.funeral.spouse) : '') + (g.funeral.children != null ? ', children ' + (isNum(g.funeral.children) ? fmtR(g.funeral.children) : g.funeral.children) : '') + ends(g.funeral.endAge) });
     if (g.ip && g.ip.period) out.push({ text: 'Income disability: ' + (isNum(g.ip.amount) ? fmtR(g.ip.amount) + ' p.m.' : '') + ' initial period ' + g.ip.period + ends(g.ip.endAge) });
-    if (isNum(g.lifeMultiple)) out.push({ text: 'Group life: ' + g.lifeMultiple + ' x pensionable salary' + (isNum(g.salary) ? ' (salary ' + fmtR(g.salary) + ')' : '') + ' - to check', check: true });
+    if (isNum(g.lifeMultiple)) out.push({ text: 'Group life: ' + g.lifeMultiple + ' x pensionable salary' + (isNum(g.salary) ? ' (salary ' + fmtR(g.salary) + ')' : ''), check: true });          /* Studio 3.8.1 (content standard): "to check" is the Studio's word only; the PDF and the Presentation never print it */
     return out;
   }
   function groupHasFigures(g) { return !!g && (['life', 'sev', 'lsd', 'ip', 'funeral'].some(function (k) { return g[k] && isNum(g[k].amount) && g[k].amount > 0; }) || (g.life && isNum(g.life.multiple)) || isNum(g.lifeMultiple)); }

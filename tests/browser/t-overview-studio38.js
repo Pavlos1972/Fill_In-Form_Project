@@ -149,11 +149,15 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/s38-servicing.png' });
 
   /* the PDF and the Presentation, held to the content standard */
-  const STD = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8').split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Section\s*\|/.test(l)).map(l => { const c = l.split('|').slice(1, -1).map(x => x.trim()); return { item: c[1], pdf: c[3] === 'yes', pres: c[4] === 'yes' }; });
-  const has = (t, item) => new RegExp('(^|[^A-Za-z])' + item.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '([^A-Za-z]|$)').test(t);
+  const STD = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8').split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Section\s*\|/.test(l)).map(l => { const c = l.split('|').slice(1, -1).map(x => x.trim()); return { item: c[1], screen: c[2], pdf: c[3], pres: c[4] }; });
+  const has = (t, item) => new RegExp('(^|[^A-Za-z])' + item.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(t);
+  const want = (col, t, r) => col === 'if any' ? true : col === 'yes' ? has(t, r.item) : !has(t, r.item);
+  /* Studio 3.8.1: the SCREEN column too: every Studio page with every card open, its text, its boxes' values and placeholders */
+  const ST = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); let all = ''; for (const pg of ['client', 'policies', 'group', 'investments', 'now:retire', 'other', 'now:needs', 'review:servicing', 'review:new', 'review:goals']) { OV.app.go(pg); OV.app.openAll(); await w(150); const m = document.querySelector('#main'); all += '\n' + m.innerText + '\n' + [...m.querySelectorAll('input, textarea')].map(i => (i.value || '') + ' ' + (i.placeholder || '')).join('\n'); } return all.replace(/\s+/g, ' '); });
+  STD.forEach(r => ok(want(r.screen, ST, r), '10. screen ' + r.screen + ': ' + r.item));
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); const fp = out + '/s38.pdf'; fs.writeFileSync(fp, Buffer.from(bytes));
-  const ptxt = cp.execFileSync('pdftotext', ['-layout', fp, '-']).toString().replace(/\s+/g, ' ');
-  STD.forEach(r => ok(r.pdf ? has(ptxt, r.item) : !has(ptxt, r.item), '10. PDF ' + (r.pdf ? 'shows' : 'never shows') + ': ' + r.item));
+  const ptxt = cp.execFileSync('pdftotext', ['-layout', fp, '-']).toString().replace(/\s+/g, ' '), ptxt2 = cp.execFileSync('pdftotext', [fp, '-']).toString().replace(/\s+/g, ' ');
+  STD.forEach(r => ok(want(r.pdf, ptxt2, r), '10. PDF ' + r.pdf + ': ' + r.item));
   ok(/Corvane Logistics/.test(ptxt) && !/Brennan/.test(ptxt) && [...ptxt.matchAll(/Alexander Forbes/g)].every(m => /administered by/.test(ptxt.slice(Math.max(0, m.index - 160), m.index))),          /* Studio 3.8.1: the administrator only as its small line */ '2, 5. in the PDF: the current employer only, never the old one or the administrator');
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   const PT = await p.evaluate(async () => {
@@ -163,7 +167,7 @@ srv.listen(0, async () => {
       for (const sb of subs) { const btn = document.querySelector('#pSlide .psub[data-s="' + sb + '"]'); if (btn) { btn.click(); await wait(120); all += '\n' + document.querySelector('#pSlide').innerText; } } }
     return all;
   });
-  STD.forEach(r => ok(r.pres ? has(PT, r.item) : !has(PT, r.item), '10. Presentation ' + (r.pres ? 'shows' : 'never shows') + ': ' + r.item));
+  STD.forEach(r => ok(want(r.pres, PT.replace(/\s+/g, ' '), r), '10. Presentation ' + r.pres + ': ' + r.item));
   await p.evaluate(() => OV.present.go('group')); await p.waitForTimeout(300); await p.screenshot({ path: out + '/s38-pres-group.png' });
   await p.click('#pBtnClose'); await p.waitForTimeout(200);
   ok(!errs.length, 'no page error: ' + errs.join(' | '));

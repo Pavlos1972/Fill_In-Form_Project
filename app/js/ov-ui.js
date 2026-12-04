@@ -713,7 +713,7 @@
     return old.map(function (g) { return '<p class="amber zeronote grpflag">' + esc('Group figures are the latest we have (statement ' + g.statementDate + '). Ask the employer for a current statement.') + '</p>'; }).join('');
   }
   function groupDetailHTML() {          // Studio 3.3 (item 3): the salary, the multiple, the funeral of spouse and children, the income benefit's initial period, a multiple-only group life (to check)
-    var ls = []; calc.groupItems(state).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { ls.push('<li' + (d.check ? ' class="tocheck"' : '') + '><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + ':</b> ' + esc(d.text) + '</li>'); }); });
+    var ls = []; calc.groupItems(state).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { ls.push('<li' + (d.check ? ' class="tocheck"' : '') + '><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + ':</b> ' + esc(d.text) + (d.check ? ' - to check' : '') + '</li>'); }); });
     return ls.length ? '<ul class="grpdetail">' + ls.join('') + '</ul>' : '';
   }
   function groupBlock() {

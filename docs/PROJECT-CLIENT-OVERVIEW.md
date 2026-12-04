@@ -841,6 +841,8 @@ Paul's requirements of 13:04 to 13:22, relayed by the Fix Skills chat (the full 
 
 **My decisions, for Paul to correct:** an administrator is recognised by its name (Alexander Forbes / Alexforbes / *administrat...*); a fund row whose provider is an administrator takes the first fund name a document gives (a statement's `fundName`, the booklet, the analysis's `fundName`); the N/A rule for a current policy covers the income portion of the household, child care and death-related lines (life cover and lump sum disability); a debt's missing instalment on a policy still reads *Not available* (it should exist); a figure an overview's block with the SAME policy number gives still fills a policy's BLANK income portion (Paul's 3.4 fault 1), but never a printed R0.
 
+**Items (b) and (c), added the same day:** the content standard lists every item the three outputs draw for the invented full-folder client, measured from their real text and then checked against Paul's rules (no working words, buttons or box labels in the PDF or the Presentation); matching ignores capitals and needs whole words; three items are *if any* (the client has none); three ambiguous rows were left out (*Group benefits*, *Client decision*, *The quote*: their words also occur inside other phrases). The counter offer's typed terms tables and reason box are removed with the *Correct by hand* fold; the store's typing functions stay, unused by the page.
+
 **Not certain:** never on Paul's OneDrive; tried on the invented client only (the Fix Skills chat tests the real folder).
 
 ## 62. Client Overview Studio 3.8: Paul's faults on 3.7 (4 December, 11:16, spec 20.16)

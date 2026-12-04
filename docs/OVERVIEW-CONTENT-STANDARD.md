@@ -1,32 +1,143 @@
-# Client Overview Studio: the content standard (Studio 3.8)
+# Client Overview Studio: the content standard (Studio 3.8.1)
 
-Paul's rule of 4 December 2026 (spec section 20.16, item 10): **one standard says what the screen, the PDF and the Presentation show for each section.** The Studio (the screen) is Paul's working page and holds everything; the PDF and the Presentation are for the client and show only what this table allows.
+Paul's rule of 4 December 2026 (spec section 20.16, item 10): **one standard says what EVERY section shows on the screen (the Studio), in the PDF and in the Presentation, so nothing appears that is not listed.** The Studio is Paul's working page; the PDF and the Presentation are for the client.
 
-`tests/overview-content-standard.test.js` reads the table below and fails when the PDF shows an item marked `no` in the PDF column, or leaves out an item marked `yes` (for a section the test client has). `tests/browser/t-overview-studio38.js` does the same for the Presentation. **To change what a page shows, change this table first.** Each *Item* is the exact words the page prints.
+**How it is enforced:** `tests/browser/t-overview-studio38.js` loads the invented client Lena Voss (`tests/fixtures/lena-voss.js`, shaped like a real review client's full folder) through a real *Load from client folder*, then reads the text of every Studio page (with the boxes' values and placeholders), the PDF and every Presentation tab and sub-tab, and checks EVERY row: an item marked `yes` must be there, an item marked `no` must not. `tests/overview-content-standard.test.js` checks every `no` row of the PDF column in Node. Matching ignores capitals (the Presentation draws some labels in capitals) and needs whole words. `if any` = shown when the client has one (Lena has none, so it is not checked). **To change what a page shows, change this table first.** Each *Item* is the exact words the page prints.
 
-The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch, not in this repository; the Fix Skills chat copies this table into its section 20.16.
+The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the Fix Skills chat copies this table into its section 20.16.
 
 | Section | Item | Screen | PDF | Presentation |
 |---|---|---|---|---|
+| Cover and client details | Your financial overview | no | yes | no |
+| Cover and client details | by Broker | no | yes | no |
+| Cover and client details | Client details | yes | no | no |
+| Cover and client details | First names | yes | no | no |
+| Cover and client details | Surname | yes | no | no |
+| Cover and client details | Date of birth | yes | no | no |
+| Cover and client details | Overview date | yes | no | no |
+| Cover and client details | Date of the meeting | yes | no | no |
+| Cover and client details | Astute report date | yes | no | no |
+| Cover and client details | here’s what we’ll cover today | no | no | yes |
 | Personal risk policies | Personal risk policies | yes | yes | yes |
+| Personal risk policies | Insurer | yes | yes | yes |
+| Personal risk policies | Policy number | yes | yes | yes |
+| Personal risk policies | Date of commencement | yes | no | no |
+| Personal risk policies | Schedule date not printed | yes | yes | yes |
+| Personal risk policies | Household needs | yes | yes | yes |
+| Personal risk policies | Debt | yes | yes | yes |
+| Personal risk policies | Death-related needs | yes | yes | yes |
+| Personal risk policies | Additional expense needs (dread) | yes | yes | yes |
+| Personal risk policies | Life cover | yes | yes | yes |
+| Personal risk policies | Severe illness | yes | yes | yes |
+| Personal risk policies | Lump sum disability | yes | yes | yes |
+| Personal risk policies | Income protector | yes | yes | yes |
+| Personal risk policies | Waiting period | yes | yes | yes |
+| Personal risk policies | ACI | yes | yes | yes |
+| Personal risk policies | ABI | yes | yes | yes |
+| Personal risk policies | Premium | yes | yes | yes |
 | Personal risk policies | Total covers | yes | yes | yes |
+| Personal risk policies | Total income protected | yes | yes | yes |
+| Personal risk policies | Monthly premium | yes | yes | yes |
+| Personal risk policies | Income portion p.m. | yes | yes | yes |
+| Personal risk policies | Monthly instalment | yes | yes | yes |
+| Personal risk policies | Instalment Protector | yes | yes | yes |
+| Personal risk policies | To be ceded to the bank | yes | yes | yes |
+| Personal risk policies | Standalone | yes | yes | yes |
+| Personal risk policies | Broker on record: Wealth Revolution | yes | yes | yes |
+| Personal risk policies | Life cover description | yes | no | no |
+| Personal risk policies | Cession | yes | no | no |
+| Personal risk policies | View policy schedule | yes | no | no |
+| Personal risk policies | Upload policy schedule | yes | no | no |
+| Personal risk policies | Add policy schedule | yes | no | no |
 | Group risk benefits | Group risk benefits | yes | yes | yes |
 | Group risk benefits | Group life cover | yes | yes | yes |
+| Group risk benefits | Income disability (p.m.) | yes | yes | yes |
 | Group risk benefits | Funeral cover | yes | yes | yes |
+| Group risk benefits | Ends at | yes | yes | yes |
+| Group risk benefits | Source and date | yes | yes | yes |
 | Group risk benefits | Statements on file | yes | no | no |
-| Group risk benefits | Group benefits | no | no | no |
+| Group risk benefits | the actual risk figures | yes | no | no |
+| Group risk benefits | View statement | yes | no | yes |
+| Investments | Investments | yes | yes | yes |
+| Investments | No personal investments in place. | yes | yes | yes |
 | Retirement and pension / provident funds | Retirement and pension / provident funds | yes | yes | yes |
+| Retirement and pension / provident funds | Pension fund | yes | yes | yes |
+| Retirement and pension / provident funds | Through employer | yes | yes | yes |
+| Retirement and pension / provident funds | administered by | yes | yes | yes |
+| Retirement and pension / provident funds | POI needed | yes | yes | yes |
+| Retirement and pension / provident funds | Total employer contributions: POI needed | yes | yes | if any |
+| Retirement and pension / provident funds | Fact Find | yes | yes | yes |
+| Retirement and pension / provident funds | Value: two sources disagree. | yes | no | no |
+| Retirement and pension / provident funds | Employee contribution (R p.m.) | yes | no | no |
+| Medical aid, will & short-term | Medical aid, will & short-term | yes | yes | yes |
+| Medical aid, will & short-term | Medical aid | yes | yes | yes |
+| Medical aid, will & short-term | Gap cover | yes | yes | if any |
+| Medical aid, will & short-term | Will | yes | yes | yes |
+| Medical aid, will & short-term | Short-term insurance | yes | yes | yes |
+| Medical aid, will & short-term | Managed by Cameron Maritz | yes | yes | if any |
+| Medical aid, will & short-term | This was not discussed in our last meeting. | no | no | yes |
 | Needs & shortfall | Needs & shortfall | yes | yes | yes |
 | Needs & shortfall | Shortfall | yes | yes | yes |
-| Servicing quotes | Value of your change moment pay-out | yes | yes | yes |
-| Servicing quotes | Monthly payments after the pay-out date | yes | no | no |
-| Servicing quotes | Year-by-year projections | yes | no | no |
+| Needs & shortfall | Current cover | yes | yes | yes |
+| Needs & shortfall | Does not balance: information is missing. | yes | yes | yes |
+| Needs & shortfall | Shortfall quote: see Servicing quotes. | yes | yes | no |
+| Needs & shortfall | Your personal risk policies are not counted. | no | yes | yes |
+| Needs & shortfall | The needs analysis | no | no | yes |
+| Needs & shortfall | The shortfall | yes | no | yes |
+| Needs & shortfall | Servicing FNA | yes | yes | yes |
+| Servicing quotes | Servicing quotes | yes | yes | no |
+| Servicing quotes | Servicing shortfall | yes | yes | yes |
+| Servicing quotes | Servicing reduced | yes | yes | yes |
+| Servicing quotes | Straight increase | yes | yes | yes |
+| Servicing quotes | Pending client decision | yes | yes | yes |
+| Servicing quotes | What changes | yes | yes | yes |
+| Servicing quotes | Nothing changed on any need. | yes | yes | yes |
+| Servicing quotes | Reason for the change | yes | no | no |
+| Servicing quotes | Replace quote | yes | no | no |
+| Servicing quotes | Remove quote | yes | no | no |
+| Servicing quotes | View quote | yes | no | yes |
+| Servicing quotes | Paste BrightRock email | yes | no | no |
+| Servicing quotes | Not available | yes | yes | yes |
+| Servicing quotes | Income portion p.m. needed | yes | yes | yes |
+| New policy quotes | New policy quotes | yes | no | no |
+| New policy quotes | No new policy quotes this review. | yes | no | no |
+| Change moment pay-out | Your change moment pay-out value | yes | yes | yes |
+| Change moment pay-out | Total for all your needs | yes | yes | yes |
+| Change moment pay-out | Your retirement needs | yes | yes | yes |
+| Change moment pay-out | Projected value at your change moment date | yes | yes | yes |
+| Change moment pay-out | Pay-out date | yes | yes | yes |
+| Change moment pay-out | View guide | yes | no | yes |
+| Change moment pay-out | Remove guide | yes | no | no |
+| Change moment pay-out | Monthly payments after the pay-out date | yes | no | no |
+| Change moment pay-out | Growth before the pay-out date | yes | no | no |
+| Change moment pay-out | Monthly pay-outs after the pay-out date | yes | no | no |
+| Change moment pay-out | Year-by-year projections | yes | no | no |
+| Compared with what you have now | Compared with what you have now | yes | yes | yes |
+| Compared with what you have now | What you have now | yes | yes | yes |
+| Compared with what you have now | This quote | yes | yes | yes |
+| Compared with what you have now | Difference | yes | yes | yes |
+| Investments & goals | Investments & goals | yes | no | no |
+| Investments & goals | Proposed investments | yes | no | no |
+| Investments & goals | No investment quotes this review. | yes | no | no |
+| Investments & goals | Goal analysis reports | yes | no | no |
+| Investments & goals | Retirement Goal Analysis Report (RGAR) | yes | no | no |
+| Investments & goals | Client did not request one at this time. | yes | no | no |
 | Every section | To check | yes | no | no |
 | Every section | Accept | yes | no | no |
-| Every section | Correct by hand | yes | no | no |
+| Every section | Correct by hand | no | no | no |
+| Every section | from Fact Find, waiting for document | yes | no | no |
+| Every section | This overview | yes | no | no |
+| Every section | Next: | yes | no | no |
+| Every section | Back: | yes | no | no |
+| Every section | Key points: on | no | no | yes |
+| Every section | N/A | yes | yes | yes |
 
 Rules the table does not list but that hold everywhere:
 
-- An **FNA** (servicing or new business) is shown **only under Needs & shortfall** (item 9): never on Servicing quotes or New policy quotes.
-- **Servicing quotes** shows the servicing shortfall, reduced, increase, reduction and change quotes; **New policy quotes** shows the new business shortfall, reduced and comparative quotes.
-- An empty group cell is **N/A**, never a dash (3.7.1 b); a figure no source on file has is **Not available**, in amber (item 6).
+- **No *Correct by hand*, anywhere** (Paul, 02/12/2026): lines, quote details, terms and pay-outs come only from documents.
+- **No working words in the client's PDF or Presentation:** *to check*, *Accept*, *from Fact Find, waiting for document*, the page buttons (*Replace quote*, *Remove quote*, *Upload ...*, *+ Add ...*, *Next / Back*), the boxes' labels, *Statements on file*, *Value: two sources disagree*.
+- An **FNA** (servicing or new business) is shown **only under Needs & shortfall** (with its counter offers, terms, pay-out and comparison).
+- **Servicing quotes** shows the servicing shortfall, reduced, increase, reduction and change quotes; **New policy quotes** the new business shortfall, reduced and comparative quotes.
+- The **change moment pay-out** in the PDF and the Presentation is only the *Value of your change moment pay-out* table and its lines; the monthly payments and the year-by-year projections are in the Studio only.
+- An empty group cell is **N/A**, never a dash; a figure no source on file has is **Not available** in amber (a quote only); a current policy's need with no income portion is **N/A**.
+- The pension fund row reads the **fund's own name**, with *administered by ...*; the group risk scheme reads the **employer's** name.
