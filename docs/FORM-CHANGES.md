@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.9: 4 December 2026 (Studio 3.8.2 to 3.9; the Fact Find, the Risk Application and the Investment Application keep their numbers)
+
+- **No Fact Find id, list, column, choice, sum or tax table changed.** The Overview's saved file: contract revision ii (optional keys only): `terms` { `loadings`, `exclusions`, `src` } and `termsCheck` { `status`, `file`, `pages`, `date` } on a current policy item; `printedTerms` on a quote (its own Underwriting terms page, kept apart from `terms`).
+- **Behaviour:** a current policy's loadings and exclusions from its own documents (the newest schedule first, a scanned page read as a picture; else the newest servicing quote, issuing quote or counter offer of that policy number), red words under the pillar heading, a *Loadings and exclusions* block, the servicing quote's red note and amber check.
+
 ## Client Overview Studio 3.8.2: 4 December 2026 (Studio 3.8.1 to 3.8.2; the Fact Find, the Risk Application and the Investment Application keep their numbers)
 
 - **No Fact Find id, list, column, choice, sum or tax table changed; no Overview key added.** The Overview's Save now writes into existing Fact Find boxes: a list row's `val`, `contrib`, `prem` or `spend` from a document that won by its date (also over a ticked row, marked to verify, with a history entry), and the Will notes box `n_will` (one *From Overview dd/mm* line).

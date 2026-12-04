@@ -474,17 +474,19 @@
      severe and ICB"), so it is shown once per pillar, in the Loadings and exclusions row under the totals, never on a line. A loading is a cell of BrightRock's letter (a need group and a column group) or a benefit a person typed; an exclusion
      is numbered as the insurer numbers it and lists the cells it applies to. Derived: nothing is stored per line. */
   function pctText(p) { return (Math.round(p * 100) / 100) + '%'; }
+  var PILLAR_IDS = ['life', 'sev', 'lsd', 'ip'];
   function termRefs(q) {
     var out = [], t = q && q.terms || {};
     (t.loadings || []).forEach(function (l) {
       if (!l || !isNum(l.pct) || !(l.pct > 0)) return;
-      var col = schema.cellOf(l.need, l.column), pil = col ? col.pillars : (schema.BENEFIT_PILLARS[l.benefit] || schema.BENEFIT_PILLARS['All benefits']);          // the need group decides the pillar where the table says so (round 1.3)
+      var col = schema.cellOf(l.need, l.column), pil = col ? col.pillars : PILLAR_IDS.indexOf(l.pillar) >= 0 ? [l.pillar] : (schema.BENEFIT_PILLARS[l.benefit] || schema.BENEFIT_PILLARS['All benefits']);          // the need group decides the pillar where the table says so (round 1.3); Studio 3.9 (contract revision ii): a loading may name its pillar
       out.push({ kind: 'loading', text: '+' + pctText(l.pct) + ' loading', pillars: pil });
     });
     (t.exclusions || []).forEach(function (e, i) {
       if (!e) return;
       var label = 'Exclusion ' + (String(e.no == null ? '' : e.no).trim() || (i + 1)), cells = Array.isArray(e.applies) ? e.applies.filter(function (a) { return a && schema.columnGroupById[a.column]; }) : [];
-      if (!cells.length) { out.push({ kind: 'exclusion', text: label, pillars: schema.BENEFIT_PILLARS[e.benefit] || schema.BENEFIT_PILLARS['All benefits'] }); return; }
+      var own = Array.isArray(e.pillars) ? e.pillars.filter(function (x) { return PILLAR_IDS.indexOf(x) >= 0; }) : [];          // Studio 3.9 (contract revision ii): an exclusion may list its pillars
+      if (!cells.length) { out.push({ kind: 'exclusion', text: label, pillars: own.length ? own : schema.BENEFIT_PILLARS[e.benefit] || schema.BENEFIT_PILLARS['All benefits'] }); return; }
       cells.forEach(function (a) { out.push({ kind: 'exclusion', text: label, pillars: schema.cellOf(a.need, a.column).pillars }); });
     });
     return out;
@@ -497,6 +499,8 @@
     if (r.column && schema.columnGroupById[r.column]) return schema.cellOf(r.need, r.column).benefit;          // round 1.3: the need group decides (needs + recover = income protector, dread + recover = severe illness); a file saved by 1.2 opens with the new label because the stored `benefit` is never read here
     var cells = Array.isArray(r.applies) ? r.applies.filter(function (a) { return a && schema.columnGroupById[a.column]; }) : [];
     if (cells.length) return schema.cellsBenefit(cells);
+    if (Array.isArray(r.pillars) && r.pillars.length) { var nm = { life: 'Life cover', sev: 'Severe illness', lsd: 'Lump sum disability', ip: 'Income protector' }, ps = PILLAR_IDS.filter(function (x) { return r.pillars.indexOf(x) >= 0; }); return ps.length === 4 ? 'All benefits' : ps.map(function (x, i) { return i ? nm[x].charAt(0).toLowerCase() + nm[x].slice(1) : nm[x]; }).join(', '); }          // Studio 3.9: an exclusion that names its pillars
+    if (r.pillar && PILLAR_IDS.indexOf(r.pillar) >= 0) return { life: 'Life cover', sev: 'Severe illness', lsd: 'Lump sum disability', ip: 'Income protector' }[r.pillar];
     return r.benefit || '';
   }
   /* The letter's text can put an exclusion's own number (with its asterisk) in the middle of the paragraph that explains it. The number is never part of the wording: out it goes, but only when it carries a mark that is not a digit or a letter
@@ -524,15 +528,121 @@
     schema.PILLARS.forEach(function (p) { var l = refsTotal(q, p.id).filter(function (r) { return r.kind === 'loading'; }); if (l.length) loadings.push({ pillar: p.id, label: schema.PILLAR_SHORT[p.id] || p.l, texts: l.map(function (r) { return r.text; }) }); });
     (Array.isArray(t.exclusions) ? t.exclusions : []).forEach(function (e, i) {
       if (!e || typeof e !== 'object') return;
-      var what = typeof e.what === 'string' ? e.what.trim() : '', no = String(e.no == null ? '' : e.no).trim();
+      var what = typeof e.what === 'string' ? e.what.trim() : typeof e.words === 'string' ? e.words.trim() : '', no = String(e.no == null ? '' : e.no).trim();          // Studio 3.9: a policy's row may say words / type
       if (!what && !no) return;
-      exclusions.push({ no: no || String(i + 1), label: 'Exclusion ' + (no || (i + 1)), benefit: termBenefit(e), what: what, page: isNum(e.page) ? e.page : null, type: typeof e.why === 'string' ? e.why.trim() : '', st: e.st || null, index: i });
+      exclusions.push({ no: no || String(i + 1), label: 'Exclusion ' + (no || (i + 1)), benefit: termBenefit(e), what: what, page: isNum(e.page) ? e.page : null, type: typeof e.why === 'string' && e.why.trim() ? e.why.trim() : typeof e.type === 'string' ? e.type.trim() : '', st: e.st || null, index: i });
     });
     var heading = loadings.length && exclusions.length ? 'loadings and exclusions' : loadings.length ? 'loadings' : exclusions.length ? 'exclusions' : '',
       kind = loadings.length && exclusions.length ? 'both' : loadings.length ? 'loadings' : exclusions.length ? 'exclusions' : null;
     var reason = loadings.length || termsReason(q) ? termsReason(q) : null;
     if (reason && opts && opts.client && reason.st === 'verify') reason = null;          // Paul, 25 November (question 1): a reason read from an e-mail waits for his tick before the PDF or the Presentation shows it to the client; the Studio shows it, in amber
     return { heading: heading, kind: kind, decision: kind ? schema.uwLabel[kind] : '', loadings: loadings, reason: reason, exclusions: exclusions };
+  }
+
+  /* ---------- Studio 3.9 (Paul, 4 December): loadings and exclusions on a CURRENT POLICY (contract revision ii) ----------
+     A current policy carries terms { loadings, exclusions, src } in the same shape as a quote's (revisions n and o); a loading may name its pillar, an exclusion its pillars. They come ONLY from that policy's own documents: the newest schedule that
+     prints them always wins; otherwise the newest of the documents of THAT policy number that print them: a servicing quote's own Underwriting terms page (printedTerms), the accepted quote it was issued from (printedTerms) or its counter offer letter
+     (a counter offer's terms carry over when the policy number matches). Nothing is typed. */
+  function termsCount(t) { t = t && typeof t === 'object' ? t : {}; return (Array.isArray(t.loadings) ? t.loadings.filter(function (l) { return l && isNum(l.pct) && l.pct > 0; }).length : 0) + (Array.isArray(t.exclusions) ? t.exclusions.filter(function (e) { return e && (String(e.no == null ? '' : e.no).trim() || String(e.what || e.words || '').trim()); }).length : 0); }
+  function exNo(e) { return String(e && e.no != null ? e.no : '').replace(/\*/g, '').trim(); }
+  var digits = function (v) { return String(v == null ? '' : v).replace(/\D/g, ''); };
+  /* every document of THIS policy that prints terms: [{ terms, src: { kind, quote, number, file, date } }] */
+  function termsCandidates(state, it) {
+    var pn = digits(it && it.policyNo), cp = digits(it && it.quoteNo), out = [];
+    if (!pn && !cp) return out;
+    var push = function (q, t, kind) { if (!termsCount(t)) return; out.push({ terms: t, src: { kind: kind, quote: q.id, number: q.number || '', file: (q.src && q.src.file) || (q.offer && q.offer.letter) || '', date: (kind === 'counteroffer' && q.offer && q.offer.readAt) || q.date || (q.src && q.src.date) || '' } }); };
+    allQuotes(state).forEach(function (q) {
+      if (!q || q.removed) return;
+      var onIt = isServicing(q) && (servicingPolicy(state, q) === it || (pn.length >= 5 && digits(q.onPolicy && q.onPolicy.number) === pn));
+      var root = q.counterOf ? parentOf(state, q) : q, rootNo = digits(root && root.number), issuedNo = digits(q.policyNo) || digits(root && root.policyNo);
+      var mine = onIt || (pn && issuedNo === pn) || (cp && (digits(q.number) === cp || rootNo === cp || digits(q.offer && q.offer.revisedNumber) === cp));
+      if (!mine) return;
+      if (q.counterOf) { if (!counterDead(state, root)) push(q, q.terms, 'counteroffer'); return; }
+      push(q, q.printedTerms, isServicing(q) ? 'servicing' : 'quote');
+    });
+    return out;
+  }
+  /* settle every current policy's terms from its documents (run when a file opens and after a load): returns how many policies changed */
+  function settlePolicyTerms(state) {
+    var n = 0;
+    active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).forEach(function (it) {
+      var cur = it.terms && typeof it.terms === 'object' ? it.terms : null, ck = cur && cur.src && cur.src.kind, tc = it.termsCheck && typeof it.termsCheck === 'object' ? it.termsCheck : null;
+      if (ck === 'schedule') return;                                                                      // the newest schedule printed its Underwriting terms (or printed them all No): it always wins (the Fix Skills chat, 4 December: read a scanned page as an image, never skip it)
+      if (tc && tc.status === 'none') return;                                                             // the schedule's grid says No everywhere: no quote is asked
+      var best = null;
+      termsCandidates(state, it).forEach(function (c) { if (!best || dk(c.src.date) >= dk(best.src.date)) best = c; });          // only when the newest schedule has no Underwriting terms section (or none was read): the newest quote, servicing quote or counter offer of THAT policy
+      if (cur && termsCount(cur) && ck && ck !== 'quote' && ck !== 'servicing' && ck !== 'counteroffer' && (!best || dk(cur.src.date) >= dk(best.src.date))) return;          // a document the skill read (a counter offer letter, acceptance documents) that is newer
+      if (!best) { if (cur && (ck === 'quote' || ck === 'servicing' || ck === 'counteroffer') && !termsCandidates(state, it).length) { delete it.terms; n++; } return; }          // the quote it came from is gone
+      var next = { loadings: JSON.parse(JSON.stringify(best.terms.loadings || [])), exclusions: JSON.parse(JSON.stringify(best.terms.exclusions || [])), src: best.src };
+      if (cur && JSON.stringify({ l: cur.loadings, e: cur.exclusions, s: cur.src }) === JSON.stringify({ l: next.loadings, e: next.exclusions, s: next.src })) return;
+      it.terms = next; n++;
+    });
+    return n;
+  }
+  /* the red words under a policy's pillar heading: each loading ("25% loading"), then the exclusions as one ("Exclusion 1&2") */
+  function policyTermLabels(it, pid) {
+    var t = it && it.terms; if (!termsCount(t)) return [];
+    var out = [], nos = [];
+    (t.loadings || []).forEach(function (l) { if (!l || !isNum(l.pct) || !(l.pct > 0)) return; var col = schema.cellOf(l.need, l.column), pil = col ? col.pillars : PILLAR_IDS.indexOf(l.pillar) >= 0 ? [l.pillar] : (schema.BENEFIT_PILLARS[l.benefit] || PILLAR_IDS); if (pil.indexOf(pid) >= 0) { var x = pctText(l.pct) + ' loading'; if (out.indexOf(x) < 0) out.push(x); } });
+    termRefs({ terms: { exclusions: t.exclusions || [] } }).forEach(function (r) { if (r.pillars.indexOf(pid) < 0) return; var no = r.text.replace(/^Exclusion\s+/, '').replace(/\*/g, '').trim(); if (no && nos.indexOf(no) < 0) nos.push(no); });
+    if (nos.length) out.push((nos.length > 1 ? 'Exclusion ' : 'Exclusion ') + nos.join('&'));
+    return out;
+  }
+  /* "Exclusions 1-5" / "Exclusion 3" / "25% loading on life cover": the policy's terms in a few words */
+  function termsPhrase(t) {
+    if (!termsCount(t)) return '';
+    var nos = (t.exclusions || []).map(exNo).filter(Boolean), parts = [], nm = { life: 'life cover', sev: 'severe illness', lsd: 'lump sum disability', ip: 'income protector' };
+    (t.loadings || []).forEach(function (l) { if (!l || !isNum(l.pct) || !(l.pct > 0)) return; var b = termBenefit(l); parts.push(pctText(l.pct) + ' loading' + (b ? ' on ' + b.charAt(0).toLowerCase() + b.slice(1) : '')); });
+    if (nos.length) {
+      var num = nos.map(Number), run = nos.length > 2 && num.every(function (x, i) { return isFinite(x) && (!i || x === num[i - 1] + 1); });
+      parts.push((nos.length > 1 ? 'Exclusions ' : 'Exclusion ') + (run ? nos[0] + '-' + nos[nos.length - 1] : nos.join(', ').replace(/, ([^,]*)$/, ' and $1')));
+    }
+    return parts.join('; ');
+  }
+  /* the lines of the "Loadings and exclusions" block of a current policy, the same on the screen, in the PDF and in the Presentation */
+  var NO_TERMS = 'No loadings or exclusions apply to this policy.';
+  function policyTerms(it) {
+    var t = it && it.terms, has = termsCount(t) > 0, nm = { life: 'Life cover', sev: 'Severe illness', lsd: 'Lump sum disability', ip: 'Income protector' };
+    var tc = it && it.termsCheck && typeof it.termsCheck === 'object' ? it.termsCheck : null, warn = termsUnchecked(it);
+    if (!has) return { has: false, none: tc && (tc.status === 'none' || tc.status === 'absent') ? NO_TERMS : '', warn: warn, notYet: !tc ? NOT_YET : '', loadings: [], exclusions: [], src: null };          // the "no terms" line ONLY when a schedule was actually read and shows none
+    var loadings = [];
+    PILLAR_IDS.forEach(function (pid) { policyTermLabels({ terms: { loadings: t.loadings || [] } }, pid).forEach(function (x) { loadings.push({ pillar: pid, label: nm[pid], text: x }); }); });
+    var exclusions = (t.exclusions || []).filter(function (e) { return e && (exNo(e) || String(e.what || e.words || '').trim()); }).map(function (e, i) {
+      return { no: exNo(e) || String(i + 1), label: 'Exclusion ' + (exNo(e) || (i + 1)), type: String(e.why || e.type || '').trim(), benefit: termBenefit(e), what: String(e.what || e.words || '').trim() };
+    });
+    return { has: true, none: '', warn: warn, notYet: '', loadings: loadings, exclusions: exclusions, src: t.src || null };
+  }
+  /* a schedule page that could not be read leaves the terms NOT checked (an amber check, never the "no terms" line) */
+  var NOT_YET = 'Loadings and exclusions not checked yet: the policy schedule has not been read for them.';
+  function termsUnchecked(it) {
+    var tc = it && it.termsCheck; if (!tc || tc.status !== 'unreadable') return '';
+    var pg = Array.isArray(tc.pages) && tc.pages.length ? (tc.pages.length > 1 ? ' pages ' + tc.pages.join(', ') : ' page ' + tc.pages[0]) : '';
+    return 'Loadings and exclusions not checked: ' + (tc.file || 'the policy schedule') + pg + ' could not be read';
+  }
+  /* where the terms of a policy were read from (Studio only): "BrightRock servicing quote CP 127000000 (05/11/2026)" */
+  function termsSource(it) {
+    var s = it && it.terms && it.terms.src; if (!s) return '';
+    var what = s.kind === 'schedule' ? 'the policy schedule' : s.kind === 'servicing' ? 'the servicing quote' : s.kind === 'counteroffer' ? 'the counter offer letter' : s.kind === 'quote' ? 'the quote the policy was issued from' : s.kind === 'acceptance' ? 'the acceptance documents' : 'a document';
+    return 'Read from ' + what + (s.number ? ' CP ' + s.number : '') + (s.file ? ': ' + s.file : '') + (isNum(s.page) ? ', page ' + s.page : '') + (s.date ? ' (' + s.date + ')' : '');
+  }
+  /* Paul's rule 5: a servicing quote on a policy that has terms carries a red note; when the quote prints its own terms, the policy's terms it leaves out are named (an amber check) */
+  function servicingTermsNote(state, q) {
+    if (!isServicing(q)) return '';
+    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return '';
+    return 'This policy has loadings / exclusions (' + termsPhrase(it.terms) + '): make sure they are included in this quote before it is loaded into the overview';
+  }
+  function missingTerms(state, q) {
+    if (!isServicing(q) || !q.printedTerms) return [];
+    var it = servicingPolicy(state, q); if (!it || !termsCount(it.terms)) return [];
+    var pt = q.printedTerms, out = [];
+    (it.terms.loadings || []).forEach(function (l) {
+      if (!l || !isNum(l.pct) || !(l.pct > 0)) return;
+      var pid = policyTermLabels({ terms: { loadings: [l] } }, 'life').length ? 'life' : PILLAR_IDS.filter(function (x) { return policyTermLabels({ terms: { loadings: [l] } }, x).length; })[0];
+      if (!policyTermLabels({ terms: { loadings: pt.loadings || [] } }, pid).some(function (x) { return x === pctText(l.pct) + ' loading'; })) out.push(pctText(l.pct) + ' loading on ' + termBenefit(l).toLowerCase());
+    });
+    var have = (pt.exclusions || []).map(exNo);
+    (it.terms.exclusions || []).forEach(function (e) { var no = exNo(e); if (no && have.indexOf(no) < 0) out.push('Exclusion ' + no); });
+    return out;
   }
 
   /* Block 1: the policies that are not removed, and every accepted quote that has been issued (policy number and start date): it is shown here as a WR policy and no longer as a quote.
@@ -1199,7 +1309,7 @@
     String(note == null ? '' : note).split(/;\s*/).forEach(function (x) { var m = /^broker\s.*?(\s*\((?:Fact Find|Summary Notes)[^)]*\).*)?$/i.exec(x.trim()); if (m) { if (m[1]) tag = m[1]; } else out.push(x); });
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
-  return { debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     policySummary: policySummary, policySummaryTotals: policySummaryTotals, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

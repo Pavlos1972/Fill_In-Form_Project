@@ -106,6 +106,7 @@
         });
         if (isNum(q.aci) && isNum(std.aci) && q.aci !== std.aci && lines.length) add('standards', block, where, 'The annual contribution increase is ' + q.aci + '%; your standard is ' + std.aci + '%.');
         calc.misplaced(q).forEach(function (m) { add('misplaced', block, where, misText(m), m.line.id); });          // Studio 3.5.6: a figure in a cell the table shows as N/A is not counted: say so
+        var mt = calc.missingTerms(state, q); if (mt.length) add('terms.missing', block, where, 'The policy\'s ' + mt.join(', ') + (mt.length > 1 ? ' are' : ' is') + ' not in this quote\'s Underwriting terms: make sure they are included before it is loaded into the overview.');          // Studio 3.9 (Paul, rule 5)
         if (q.printedTotals) {
           schema.PILLARS.forEach(function (p) {
             var pt = q.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return;
@@ -129,6 +130,7 @@
       calc.active(B.policies.items).forEach(function (it) {
         ROW = it.id;
         calc.misplaced(it).forEach(function (m) { add('misplaced', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', misText(m), m.line.id); });          // Studio 3.5.6
+        var tw = calc.termsUnchecked(it); if (tw) add('terms.unchecked', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', tw + '.');          // Studio 3.9 (the Fix Skills chat): a schedule page that could not be read: never the "no terms" line
         if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
           var lt = calc.totals(it);
           schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k]) && !lineFigure(it, p.id, k, pt[k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
@@ -432,6 +434,7 @@
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
     n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    n += calc.settlePolicyTerms(state);          // Studio 3.9: a current policy's loadings and exclusions from its own documents
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check
       (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {

@@ -324,3 +324,6 @@
 /* Studio 3.5.4 (item 6): the red and amber notes under a figure are set tight, so wrapping in their own cell costs the least height (the slide stays at or above 55% at 1280x720) */
 .pres .ptbl small.red, .pres .ptbl small.amb { font-size: 11px; line-height: 1.05; }
 .pres .ptbl td small { line-height: 1.08; }
+/* Studio 3.9 (Paul): a current policy's loadings and exclusions */
+.pres th small.polref { display: block; color: #b3261e; font-weight: 700; font-size: 11px; line-height: 1.2; margin-top: 2px; }
+.pres .polterms .tsee { margin-left: 8px; font-size: 12px; vertical-align: middle; }

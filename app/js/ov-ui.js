@@ -369,9 +369,9 @@
   /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE, drawn from calc.stdTable for every policy schedule, FNA, servicing quote and new quote ----------
      The same ten columns, the same row order and the same words as the PDF and the Presentation; only the content changes with the client. A cell that is not part of the need is N/A with no box. */
   var STD_COLGROUP = '<colgroup><col class="s-need"><col class="s-term"><col class="s-life"><col class="s-sev"><col class="s-lsd"><col class="s-ip"><col class="s-wait"><col class="s-aci"><col class="s-abi"><col class="s-prem"></colgroup>';
-  function stdHeadHTML(T) {
-    var h = T.head;
-    return '<thead><tr><th class="need">' + esc(h.need) + '</th><th>' + esc(h.term) + '</th><th>' + esc(h.life) + '</th><th>' + esc(h.sev) + '</th><th>' + esc(h.lsd) + '<small>' + esc(h.age) + '</small></th><th>' + esc(h.ip) + '<small>' + esc(h.age) + '</small></th><th>' + esc(h.wait) + '</th><th>' + esc(h.aci) + '</th><th>' + esc(h.abi) + '</th><th>' + esc(h.prem) + '</th></tr></thead>';
+  function stdHeadHTML(T, pol) {
+    var h = T.head, rf = function (pid) { return pol ? calc.policyTermLabels(pol, pid).map(function (x) { return '<small class="rednote ref polref" title="From the insurer\'s underwriting terms">' + esc(x) + '</small>'; }).join('') : ''; };          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
+    return '<thead><tr><th class="need">' + esc(h.need) + '</th><th>' + esc(h.term) + '</th><th>' + esc(h.life) + rf('life') + '</th><th>' + esc(h.sev) + rf('sev') + '</th><th>' + esc(h.lsd) + '<small>' + esc(h.age) + '</small>' + rf('lsd') + '</th><th>' + esc(h.ip) + '<small>' + esc(h.age) + '</small>' + rf('ip') + '</th><th>' + esc(h.wait) + '</th><th>' + esc(h.aci) + '</th><th>' + esc(h.abi) + '</th><th>' + esc(h.prem) + '</th></tr></thead>';
   }
   var NA_TD = '<td class="c"><span class="na">N/A</span></td>';
   function stdRowHTML(cpath, c, T, r, k) {
@@ -399,9 +399,9 @@
       (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShow(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
       (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td>' : '') + '</tr>';
   }
-  function stdTotRowsHTML(c, T, bal) {
+  function stdTotRowsHTML(c, T, bal, isPolicy) {
     var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; }, cv = T.totals[0], iv = T.totals[1];
-    var refs = c && c.terms ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
+    var refs = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
     return (refs.some(Boolean) ? '<tr class="tot refs"><td colspan="2">Loadings and exclusions</td><td class="c">' + refs[0] + '</td><td class="c">' + refs[1] + '</td><td class="c">' + refs[2] + '</td><td class="c">' + refs[3] + '</td><td colspan="4"></td></tr>' : '') +
       '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td><td colspan="4"></td></tr>' +
       '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' +
@@ -413,7 +413,7 @@
     var body = T.rows.map(function (r, k) { return stdRowHTML(cpath, c, T, r, k); }).join('') || '<tr><td colspan="10" class="empty">No lines yet.</td></tr>';
     var gone = (c.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, t = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="10"><span class="gone">' + esc((l.label || t.l) + (l.name ? ' · ' + l.name + ' ' + (l.sname || '') : '') + (l.debt ? ' · ' + l.debt : '')) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
     var tot = isPolicy && !calc.activeLines(c).length ? '' : '<tbody data-comp="' + kind + '|' + c.id + '">' + compHTML(kind, c.id) + '</tbody>';
-    var table = '<table class="ovt lines std' + (isPolicy ? '' : ' qlines') + (grid ? ' pgrid' : '') + '">' + STD_COLGROUP + stdHeadHTML(T) + '<tbody>' + body + gone + '</tbody>' + tot + '</table>';
+    var table = '<table class="ovt lines std' + (isPolicy ? '' : ' qlines') + (grid ? ' pgrid' : '') + '">' + STD_COLGROUP + stdHeadHTML(T, isPolicy ? c : null) + '<tbody>' + body + gone + '</tbody>' + tot + '</table>';
     if (grid) return table;          // Studio 3.3 (item 2): an open policy card sits in the policies table's own grid
     var ced = T.rows.some(function (r) { return r.cells.ip && r.cells.ip.instalment; });
     return '<div class="ovw">' + table + '</div>' + (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') +
@@ -424,7 +424,7 @@
   function compHTML(name, id) {
     var q;
     if (name === 'qtot') { q = store.findQuote(state, id); return q ? stdTotRowsHTML(q, calc.stdTable(q, state), calc.incomeBalance(q)) : ''; }          // Studio 3.4: the standard table's totals          // spec 4.4: the document's printed totals where it printed them
-    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? stdTotRowsHTML(po, calc.stdTable(po, state), calc.incomeBalance(po)) : ''; }
+    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? stdTotRowsHTML(po, calc.stdTable(po, state), calc.incomeBalance(po), true) : ''; }
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
     if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
@@ -675,7 +675,7 @@
     var dtl = '';          /* Studio 3.5.1 (Paul 16:18): the Total row stays directly under the policy rows; an opened policy's detail opens below it */
     var rows = ps.map(function (e, i) {
       var at = state.blocks.policies.items.indexOf(e.item);
-      dtl += (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl" data-dtl="' + esc(e.item.id) + '"><tr><td colspan="10">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="10" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr>' +
+      dtl += (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl" data-dtl="' + esc(e.item.id) + '"><tr><td colspan="10">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="10" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr><tr><td colspan="10">' + termsBlockHTML(e.item) + '</td></tr>' +
         (policyUnder(e.item, 'blocks.policies.items.' + at) ? '<tr><td colspan="10">' + policyUnder(e.item, 'blocks.policies.items.' + at) + '</td></tr>' : '') + '</tbody>' : '');          /* Studio 3.3 (item 2) */
       return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri);
     }).join('');
@@ -900,6 +900,7 @@
     var payout = calc.cmpApplies(q) || q.cmp || q.cmpFile ? '<div class="under">' + payoutBlock(q, p) + '</div>' : '';          /* Studio 3.5: one pay-out block everywhere */
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
       '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
+      (sv && calc.servicingTermsNote(state, q) ? '<p class="rednote svterms">' + esc(calc.servicingTermsNote(state, q)) + '</p>' : '') +          /* Studio 3.9 (Paul, rule 5) */
       linesTable(p, q, false) + payout +
       (q.counterOf && !calc.activeLines(q).length ? '' : '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>') +
       (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') +
@@ -930,7 +931,17 @@
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
       lab('Life cover description', inp(p + '.benefits.life', 'text', '', 'e.g. Whole of life')) + lab('Severe illness description', inp(p + '.benefits.sev', 'text', '', 'e.g. Living Lifestyle Plus, standalone')) + lab('Lump sum disability description', inp(p + '.benefits.lsd', 'text', '', 'e.g. Absolute Protector Plus, OOD, to age 65')) + lab('Income protector description', inp(p + '.benefits.ip', 'text', '', 'e.g. after 24 months, to age 65')) +
-      lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + (split ? '' : linesTable(p, it, true) + policyUnder(it, p)) + '</article>';
+      lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
+  }
+  /* Studio 3.9 (Paul): the "Loadings and exclusions" block of a current policy, below its premium and above its change moment pay-out, opening with See more: each loading (pillar, %) and each exclusion (number, type, the insurer's own wording) */
+  function termsBlockHTML(it) {
+    var T = calc.policyTerms(it), k = 'terms:' + it.id;
+    if (!T.has) return '<div class="under terms" data-terms="' + esc(it.id) + '"><h4>Loadings and exclusions</h4>' + (T.warn ? '<p class="amberline">' + esc(T.warn) + '.</p>' : T.none ? '<p class="foot">' + esc(T.none) + '</p>' : '<p class="foot muted">' + esc(T.notYet) + '</p>') + '</div>';
+    var body = (T.warn ? '<p class="amberline">' + esc(T.warn) + '.</p>' : '') +
+      (T.loadings.length ? '<ul class="tlist">' + T.loadings.map(function (l) { return '<li><b>' + esc(l.label) + ':</b> <span class="rednote">' + esc(l.text) + '</span></li>'; }).join('') + '</ul>' : '') +
+      (T.exclusions.length ? '<div class="ovw"><table class="ovt texcl"><thead><tr><th>Exclusion</th><th>Type</th><th>Benefits it covers</th><th>What it means</th></tr></thead><tbody>' + T.exclusions.map(function (e) { return '<tr><td class="rednote"><b>' + esc(e.label) + '</b></td><td>' + esc(e.type) + '</td><td>' + esc(e.benefit) + '</td><td>' + esc(e.what) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      '<p class="foot src">' + esc(calc.termsSource(it)) + '</p>';
+    return '<div class="under terms" data-terms="' + esc(it.id) + '"><h4>Loadings and exclusions ' + seeBtn(k) + '</h4><p class="foot">' + esc(calc.termsPhrase(it.terms)) + '</p>' + (isOpen(k) ? body : '') + '</div>';
   }
   function policyUnder(it, p) { return it.cmp || it.cmpFile || calc.cmpApplies(it) ? '<div class="under">' + payoutBlock(it, p) + '</div>' : ''; }          /* Studio 3.5: every BrightRock policy shows its own guide's block, or says it was not found */
 

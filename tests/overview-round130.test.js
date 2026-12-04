@@ -29,7 +29,7 @@ const mkLetter = o => Object.assign({ originalNumber: '400500600', revisedNumber
 const problems = s => check.run(s, { ran: true, done: { fna: true } }).problems;
 
 test('the page is 1.3 (the layout stays 0.1), the changed scripts carry new tags', () => {
-  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[012345678](?:\.[123456])?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
+  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-check'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[n-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])').test(app('overview.html')), f));
 });
 
@@ -161,7 +161,7 @@ test('(a) BrightRock’s private glyphs for "ti" (U+E000, U+E001) are put right 
 test('the reading prompts: the letter’s asks for "ti", for the number outside the wording and for the letter alone; the quote’s says its own terms grid is never read; no prompt carries a real example number', () => {
   const lp = docs.promptFor('counterletter', {}), qp = docs.promptFor('fna', {});
   assert.ok(/"ti"/.test(lp) && /odd characters/.test(lp), 'the glyphs'); assert.ok(/never part of the wording/.test(lp) && /leave it out of "what"/.test(lp), 'the number'); assert.ok(/THIS letter only/.test(lp), 'the letter alone');
-  assert.ok(/Underwriting terms grid/.test(qp) && /counter offer letter only/.test(qp), 'the quote prompt');
+  assert.ok(/Underwriting terms page/.test(qp) && /kept APART from the quote.s terms/.test(qp) && /from its letter only/.test(qp), 'the quote prompt (Studio 3.9: the quote\'s own grid is read, but kept apart; a counter offer\'s terms still come from its letter only)');
   ['ov-docs.js', 'ov-ui.js', 'ov-calc.js', 'ov-check.js', 'ov-pdf.js', 'ov-present.js', 'ov-pres.js', 'ov-schema.js'].forEach(f => assert.ok(!/\b1\*/.test(app('js/' + f)), f + ' has no "1*"'));
   assert.ok(/for example 4\*/.test(lp), 'the invented example');
 });
