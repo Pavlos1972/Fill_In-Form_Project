@@ -99,12 +99,12 @@ test('item 3: no "Correct the quote\'s details" on any quote (FNA, servicing, ne
 
 test('items 4 and 5: the broker on record: green for Wealth Revolution and its specialists (named), red for another broker, amber when not known; folder, document and Fact Find', () => {
   const b = (it, k) => calc.brokerOf(it, k);
-  assert.deepStrictEqual([b({ ffBroker: 'Paul K' }).st, b({ ffBroker: 'Paul K' }).text], ['wr', 'Wealth Revolution']);
+  assert.deepStrictEqual([b({ ffBroker: 'Paul K' }).st, b({ ffBroker: 'Paul K' }).text], ['wr', 'Paul Kafentzis']);          // Studio 3.9.4 (Paul, item 2): Wealth Revolution is shown as Paul Kafentzis
   assert.strictEqual(b({ ffBroker: 'Paul K', key: 'medical' }).text, 'Wealth Revolution (Valerie)', 'medical aid with us is Valerie');
   assert.strictEqual(b({ ffBroker: 'Paul K' }, 'gap').text, 'Wealth Revolution (Valerie)', 'gap cover too');
   assert.strictEqual(b({ ffBroker: 'Cameron Maritz', key: 'shortterm' }).text, 'Wealth Revolution (Cameron)', 'short-term with Cameron');
   assert.strictEqual(b({ docBroker: 'Valerie (Wealth Revolution)' }).st, 'wr');
-  assert.strictEqual(b({ ffBroker: 'Paul K', key: 'will', company: 'Capital Legacy' }).text, 'Wealth Revolution', 'a will with Capital Legacy where we are broker');
+  assert.strictEqual(b({ ffBroker: 'Paul K', key: 'will', company: 'Capital Legacy' }).text, 'Paul Kafentzis', 'a will with Capital Legacy where we are broker');
   assert.deepStrictEqual([b({ ffBroker: 'Other broker' }).st, b({ ffBroker: 'Other broker' }).text], ['not', 'Another broker']);
   assert.strictEqual(b({ ffBroker: 'Through company' }).text, 'Through the company');
   assert.deepStrictEqual([b({}).st, b({}).text], ['unknown', 'Broker on record not known'], 'never a guess');
@@ -123,7 +123,7 @@ test('items 4 and 5 in the PDF: the Retirement funds page and every other page s
   const s = marsh(), med = s.blocks.other.items.filter(i => i.key === 'medical')[0]; med.ffBroker = 'Paul K';
   PDF.build(s); const ids = PDF.pagesOf(s).ids, pg = id => pages[ids.indexOf(id)].join(' \n ');
   assert.ok(/Broker on record: Another broker/.test(pg('retire')), 'Retirement funds: ' + pg('retire').slice(0, 300));
-  assert.ok(/Broker on record: Wealth Revolution/.test(pg('policies')), 'Personal risk policies');
+  assert.ok(/Broker on record: Paul Kafentzis/.test(pg('policies')), 'Personal risk policies');
   assert.ok(/Wealth Revolution \(Valerie\)/.test(pg('other')) && /Wealth Revolution \(Cameron\)/.test(pg('other')) && /Broker on record not known/.test(pg('other')), 'Medical aid, will & short-term');
 });
 
@@ -137,8 +137,8 @@ test('item 6: "Compared with what you have now": an income protector nobody has 
 });
 
 test('the page is 3.5.3, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[3456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[123])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[3456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5a))').test(html), f));
-  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5a))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]))').test(html), f));
+  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]))').test(html), f + '.css'));
 });

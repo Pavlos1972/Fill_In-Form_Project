@@ -121,6 +121,34 @@
       return { name: r.handle.name, handle: r.handle };
     });
   }
+  /* Studio 3.9.4 (Paul 05/12, item 1a): a quote's status chosen on its badge in the Presentation. The choice is the Studio's own (store.setStatusChoice), so the Studio redraws the same way, and the overview is saved straight away
+     into the SAME file (renamed in place "- updated dd.mm.yy" by saveRenamed, never copied), as the Fact Find panel saves. Only the overview file is written. Resolves { name, history, prev } or rejects (the change stays on the
+     screen, unsaved, with the reason). prev: what the quote said before, so the Presentation can undo it. */
+  function quotePath(id) { var out = null; schema.QUOTE_KINDS.forEach(function (k) { var b = schema.blockOfQuote[k]; (state.blocks[b].quotes || []).forEach(function (q, i) { if (q.id === id) out = 'blocks.' + b + '.quotes.' + i; }); }); return out; }
+  function saveOverviewOnly() {
+    var FU = window.FF && FF.foldersUI;
+    if (state.newer) return Promise.reject(new Error('this file was made by a newer version, so it is read-only here'));
+    if (!fileHandle || !FU || !FU.saveRenamed) return Promise.reject(new Error('the overview was not opened from the client’s folder: press Save in the Studio once'));
+    var name = ovJsonName() + '.json', text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
+    return FU.saveRenamed(fileHandle, name, blob, {}).then(function (r) {
+      fileHandle = r.handle; fileBase = r.handle.name.replace(/\.json$/i, ''); lastFolder = r.label || lastFolder; rememberHandle(r.handle);
+      return readBack(r.handle, text).then(function (v) {
+        if (v === 'different') throw new Error('the saved file does not match the overview');
+        dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); redraw();
+        if (FS) { var orec = FS.record('overview', ovWho(), r.handle.name, 'overview', r.handle); if (orec) loadedAt = syncSeen = orec.at; }
+        return { name: r.handle.name, handle: r.handle };
+      });
+    });
+  }
+  function setQuoteStatus(id, choice, prev) {
+    var path = quotePath(id), q = path && store.findQuote(state, id); if (!q) return Promise.reject(new Error('that quote is no longer in the overview'));
+    var before = { status: q.status, uw: q.uw === undefined ? undefined : q.uw, statusBy: q.statusBy };
+    if (prev) { q.status = prev.status; if (prev.uw === undefined) delete q.uw; else q.uw = prev.uw; if (prev.statusBy === undefined) delete q.statusBy; else q.statusBy = prev.statusBy; }
+    else if (!store.setStatusChoice(state, path, choice)) return Promise.reject(new Error('that status cannot be set on this quote'));
+    touch(); redraw();
+    var hist = calc.quoteRole(state, q).role === 'history';
+    return saveOverviewOnly().then(function (r) { return { name: r.name, history: hist, prev: before }; }, function (e) { e.prev = before; e.history = hist; throw e; });
+  }
   function ffSayText(res) {
     if (!res) return '';
     if (res.error) return ' The Fact Find could not be updated (' + res.error + '): nothing in it changed.';
@@ -823,7 +851,7 @@
     var sq = calc.mainQuotes(state, 'shortfallQuote').length ? 'New policy quotes' : (calc.mainQuotes(state, 'svShortfall').length ? 'Servicing quotes' : '');
     return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds (personal risk policies are never counted).') + removedNotes(['fna', 'svFna']) +
       (!fs.last ? '<section class="needfna" data-sec="fna"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3>' + cardOf({ q: q, block: bid }) + '</section>' :          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only, as its whole quote card */
-      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ' ' + vb(p) + ' ' + seeBtn('nf:' + q.id) + '</p>'          /* Studio 3.5.3: the FNA's own View quote here too */ + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>') +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
+      '<section class="needfna" data-sec="fna" data-row="' + p + '"><h3 class="secth" data-earlier="' + q.id + '">' + esc(head) + '</h3><p class="foot">' + esc(check.qTitle(q)) + (calc.isNum(q.premium) ? ' · ' + esc(RP(q.premium)) + ' p.m.' : '') + ((calc.acceptanceOf(state, q) || {}).verdict || q.status !== 'pending' ? ' <span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' : '') + ' ' + vb(p) + ' ' + seeBtn('nf:' + q.id) + '</p>'          /* Studio 3.5.3: the FNA's own View quote here too */ + (isOpen('nf:' + q.id) ? linesTable(p, q, false) + '<div class="under">' + payoutBlock(q, p) + '</div>' : '') + '</section>') +          /* Studio 3.5 (Paul): the FNA starts closed here too and opens only through its See more; its change moment pay-out under it */          /* Studio 3.3 (item 4): the FNA's change moment pay-out block here too */
       '<section data-sec="shortfall"><h3 class="secth">Shortfall <small class="sfref">worked out from ' + esc(calc.quoteId(q)) + '</small></h3><div data-comp="sf|">' + sf + '</div><p class="foot">Worked out from the ' + esc(calc.quoteId(q)) + '. Investment and retirement fund values reduce the life cover shortfall only; group benefits reduce their own pillars.</p>' + (sq ? '<p class="foot sqline">Shortfall quote: see ' + esc(sq) + '.</p>' : '') + '</section>';
   }
   function shortfallTable() {
@@ -2531,7 +2559,7 @@
   try { restoredBase = restored ? (localStorage.getItem(DRAFT_KEY + '-file') || '') : ''; } catch (e) { restoredBase = ''; }
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
-  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+  window.OV.app = { setQuoteStatus: setQuoteStatus, saveOverviewOnly: saveOverviewOnly, openText: openText, get fileName() { return fileHandle ? fileHandle.name : ""; }, get dirty() { return dirty; }, linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
