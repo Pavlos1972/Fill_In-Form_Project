@@ -35,6 +35,6 @@ test('the page is 1.9, no key is added, the heading chip says Not linked to PK, 
   assert.ok(/if \(p\.notLinked\) chips\.push\(\{ cls: '', text: 'Not linked to PK' \}\)/.test(ui), 'the heading says it');
   assert.ok(!/\/linked to pk\/\.test/.test(fo), 'no bare test for "linked to pk" is left in folders.js (it also matches "not linked to pk")');
   assert.ok(/wordIn: wordIn/.test(fo));
-  ['ov-schema', 'ov-ui', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124w|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])').test(html), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124w|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])/.test(app(f)), f));
+  ['ov-schema', 'ov-ui', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124w|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])').test(html), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124w|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])/.test(app(f)), f));
 });

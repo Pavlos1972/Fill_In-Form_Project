@@ -205,9 +205,9 @@ test('spec 8: every quote is one block with the nine parts in order; the heading
 test('spec 6 and Paul\'s answer g: the pending banner says "signed <date>" once the adviser typed it; one new optional key, signedDate', () => {
   const s = settled(), q = s.blocks.svChange.quotes[0], pol = policy(s);
   Object.assign(q, { status: 'accepted', uw: 'standard', startDate: '01/02/2027' });
-  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing change 120000002). The new schedule replaces these lines when it arrives.');
+  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing quote · CP 120000002). The new schedule replaces these lines when it arrives.');
   q.signedDate = '10/11/2026';
-  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing change 120000002, signed 10/11/2026). The new schedule replaces these lines when it arrives.');
+  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing quote · CP 120000002, signed 10/11/2026). The new schedule replaces these lines when it arrives.');
   assert.strictEqual(store.fromJSON(store.toJSON(s)).blocks.svChange.quotes[0].signedDate, '10/11/2026', 'kept through Save and Open');
   assert.ok(/lab\('Signed on', inp\(p \+ '\.signedDate', 'date'\)\)/.test(app('js/ov-ui.js')), 'the Signed on box under the decision');
 });

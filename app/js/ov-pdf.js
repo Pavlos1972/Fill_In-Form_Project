@@ -234,7 +234,7 @@
     var c = calc.compare(state, q); setText(doc, DEEP, FS.sub, true); doc.text('Compared with what you have now', M, y + 5); y += 8;
     var row = function (label, r, d) { var f = function (v) { return right(v === 'N/A' ? 'N/A' : d ? calc.fmtDiff(v) : A(v), d ? { fontStyle: 'bold', fillColor: PALE } : {}); };          /* Studio 3.5.3 (item 6) */ return [{ content: label, styles: { halign: 'left', fontStyle: d ? 'bold' : 'normal', fillColor: d ? PALE : [255, 255, 255] } }, f(r.life), f(r.sev), f(r.lsd), f(r.ip), f(r.premium)]; };
     return table(doc, y, { head: [['', 'Life cover', 'Severe illness', 'Lump sum disability', 'Income protector p.m.', 'Monthly premium']], colw: [63, 42, 42, 42, 42, 42], align: ['left', 'right', 'right', 'right', 'right', 'right'],
-      body: [row('What you have now', c.view.now), row('This quote', c.view.quote), row('Difference', c.view.diff, true)].concat(c.after ? [row(c.after.label, c.view.after)] : []) });
+      body: [row(calc.compareLabels(state, q).now, c.view.now), row(calc.compareLabels(state, q).quote, c.view.quote), row('Difference', c.view.diff, true)].concat(c.after ? [row(c.after.label, c.view.after)] : []) });
   }
   /* The underwriting decision of a counter offer (round 1.3, Paul 25 November): the decision and ONE plain summary, "Underwriting terms of the counter offer letter": the loadings of the pillars that carry one, the ONE reason for them, and every exclusion
      once with the pillars it covers and the insurer's own wording. The same words as the screen and the Presentation (calc.termsSummary). A reason read from the e-mail and not yet checked prints too, as an amber term does. */

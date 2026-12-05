@@ -291,5 +291,14 @@ test('the Presentation reads the overview and never writes to it', () => {
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/OV\.store\.|store\.(setPath|addQuote|addLine|setRemoved|fillFromFactFind)|state\(\)\.[A-Za-z.\[\]'"]+\s*=[^=]/.test(ui), 'no write to the overview state');
   assert.ok(!/OV\.app\.(setState|redraw|ingest)/.test(ui), 'no call that changes the page');
-  assert.ok(!/<input|<select|<textarea|contenteditable/i.test(ui), 'nothing in the Presentation can be typed into');
+  /* Studio 3.9.3 (Paul's request): the Fact Find panel (#pFF) is the ONE place with typeable boxes; they are built only by ffInput and saved only through OV.app.saveFactFindText (the client's Fact Find file) */
+  const a = ui.indexOf('function ffInput('), b = ui.indexOf('function ffShown(');
+  assert.ok(a > 0 && b > a, 'the Fact Find panel builds its boxes in ffInput');
+  const fi = ui.slice(a, b), rest = ui.slice(0, a) + ui.slice(b);
+  assert.ok(/<input/.test(fi) && /<select/.test(fi) && /<textarea/.test(fi), 'the panel\'s boxes are in ffInput');
+  assert.ok(!/<input|<select|<textarea|contenteditable/i.test(rest), 'nothing else in the Presentation can be typed into');
+  assert.ok(!/contenteditable/i.test(ui), 'no contenteditable anywhere');
+  const calls = (ui.match(/OV\.app\.[A-Za-z]+/g) || []).filter(x => !/^OV\.app\.(state|ffText)$/.test(x));
+  assert.deepStrictEqual([...new Set(calls)], ['OV.app.saveFactFindText'], 'the only save path is OV.app.saveFactFindText (it reads only state and ffText)');
+  assert.ok(!/createWritable|showSaveFilePicker|FF\.foldersUI\.(?!rootFile\b)/.test(ui), 'the Presentation never writes a file itself');
 });

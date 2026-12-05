@@ -120,8 +120,8 @@ test('the page is 1.8, no key is added, the entries carry the product, the walk 
   assert.ok(/!\/signed\/\.test\(low\)/.test(fo) && /!NOT_SCHEDULE\.test\(low\)/.test(fo), 'never a signed copy, a letter, a quote or a form');
   assert.ok(/quoteSub: quoteSub/.test(fo), 'quoteSub is exported');
   const D2 = app('js/ov-docs.js'); assert.ok(/PAPERWORK = \/signed\|accept\|letter\|sroa/.test(D2) && /QUOTEISH = \/quote\|proposal\|illustration/.test(D2), 'Paul: "3 leave": the paperwork and quote words are as they were');
-  ['ov-schema', 'ov-docs', 'ov-ui', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[vw]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])').test(html), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124[vw]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])/.test(app(f)), f));
+  ['ov-schema', 'ov-docs', 'ov-ui', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[vw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])').test(html), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124[vw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])/.test(app(f)), f));
 });
 
 /* ---------- the ranking of a Review folder's schedule against the policy's other schedules (pinned, whatever it is) ---------- */

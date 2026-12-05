@@ -107,6 +107,20 @@
       return { error: (e && e.message) || 'could not be written', wb: wb };
     });    });
   }
+  /* Studio 3.9.3 (Paul 05/12, item 5): the Presentation's Fact Find panel saves here. The SAME linked file is written (renamed in place "- updated dd.mm.yy" in its own folder, never copied; the old name removed by
+     saveRenamed), then the overview is filled from it straight away (fillFromFactFind: a figure a document gives still wins), and the client's other open tabs are told (filesync). Resolves { name, changes } or rejects. */
+  function saveFactFindText(text) {
+    var FU = window.FF && FF.foldersUI, R = window.FF && FF.review, j;
+    try { j = JSON.parse(text); } catch (e) { return Promise.reject(new Error('the changed Fact Find is not valid')); }
+    if (!ffHandle || !FU || !FU.saveRenamed) return Promise.reject(new Error('the Fact Find file is not linked from the client\u2019s folder (Link Fact Find… at the top of the Studio)'));
+    var name = (R ? R.ffName(j, schema.todayDMY()) : (state.factFind && state.factFind.file || 'Fact Find').replace(/\.json$/i, '')) + '.json';
+    return FU.saveRenamed(ffHandle, name, new Blob([text], { type: 'application/json' }), {}).then(function (r) {
+      ffHandle = r.handle; ffSeen = Math.max(ffSeen, Date.now());
+      fillFactFind(text, r.handle.name, true);
+      if (FS && r.handle) { var frec = FS.record('factfind', ovWho(), r.handle.name, 'overview', r.handle); if (frec) ffSeen = frec.at; }
+      return { name: r.handle.name, handle: r.handle };
+    });
+  }
   function ffSayText(res) {
     if (!res) return '';
     if (res.error) return ' The Fact Find could not be updated (' + res.error + '): nothing in it changed.';
@@ -439,7 +453,7 @@
     return '';
   }
   function compareHTML(q) {
-    var c = calc.compare(state, q), V = c.view, rows = [['What you have now', V.now, false], ['This quote', V.quote, false], ['Difference', V.diff, true]].concat(V.after ? [[esc(c.after.label), V.after, false]] : []);          /* Studio 3.5.3 (item 6): an income protector nobody has is N/A */
+    var c = calc.compare(state, q), V = c.view, CL = calc.compareLabels(state, q), rows = [[esc(CL.now), V.now, false], [esc(CL.quote), V.quote, false], ['Difference', V.diff, true]].concat(V.after ? [[esc(c.after.label), V.after, false]] : []);          /* Studio 3.5.3 (item 6): an income protector nobody has is N/A */
     return '<div class="ovw"><table class="ovt cmp"><thead><tr><th></th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability</th><th>Income protector <small>p.m.</small></th><th>Monthly premium</th></tr></thead><tbody>' +
       rows.map(function (r) {
         var f = function (v) { return r[2] && v !== 'N/A' ? '<span class="a ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : '') + '">' + calc.fmtDiff(v) + '</span>' : amt(v); };
@@ -2517,7 +2531,7 @@
   try { restoredBase = restored ? (localStorage.getItem(DRAFT_KEY + '-file') || '') : ''; } catch (e) { restoredBase = ''; }
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
-  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+  window.OV.app = { linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;

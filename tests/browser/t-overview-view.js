@@ -78,7 +78,7 @@ srv.listen(0, async () => {
   const d0 = await p0.$$eval('#main .dvbtn', es => es.map(e => ({ dis: e.disabled, off: e.classList.contains('off'), t: e.title })));
   ok(d0.length >= 5 && d0.every(x => x.dis && x.off && /not connected/i.test(x.t)), '0. with no folder connected every View button on Current personal risk policies is greyed and says why on hover (' + d0.length + ' buttons): ' + (d0[0] || {}).t);
   await p0.evaluate(() => OV.present.open()); await p0.waitForTimeout(300); await p0.evaluate(() => OV.present.go('policies')); await p0.waitForTimeout(400);
-  ok(await p0.evaluate(() => document.querySelectorAll('#pres .dvbtn').length > 0 && [...document.querySelectorAll('#pres .dvbtn')].every(e => !e.hidden && e.disabled && e.classList.contains('nolinkdoc') && e.textContent.trim() === 'Document not linked')), '0. Studio 3.9.2: in the Presentation a button that cannot open its file is a disabled "Document not linked" button (every section has a button, never none)');
+  ok(await p0.evaluate(() => { const bs = [...document.querySelectorAll('#pres .dvbtn')], vis = bs.filter(e => !e.hidden); return vis.length > 0 && vis.every(e => e.disabled && e.classList.contains('nolinkdoc') && e.textContent.trim() === 'Document not linked') && bs.filter(e => e.hidden).every(e => e.hasAttribute('data-dup')); }), '0. Studio 3.9.2: in the Presentation a button that cannot open its file is a disabled "Document not linked" button (every section has a button, never none); Studio 3.9.3: a second button for the same document is hidden as a duplicate');
   await p0.evaluate(() => OV.present.close()); await p0.close();
 
   /* ---- connect the folders the way the adviser does (on the Risk Application page, shared storage) ---- */

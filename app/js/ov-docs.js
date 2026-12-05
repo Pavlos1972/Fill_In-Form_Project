@@ -266,7 +266,8 @@
   }
   /* Studio 3.9.2 (the Fix Skills chat's STOP, Paul: "nothing may be missing"): a document read by an OLDER reader lacks what the current reader reads (a policy's terms and rates: termsCheck; a BrightRock quote's own terms page:
      printedTerms). Load from client folder reads such a document again (ticked, never skipped as "already loaded"). */
-  var READER = schema.pageVersion;
+  var READER = '3.9.2';          /* Studio 3.9.3: the READER's own version, not the page's: it moves only when what a reading takes from a document changes (3.9.2: terms, rates, a quote's own terms page). Tied to the page version, every
+     page release would make every document "read by an older reader" and read (and paid for) again at the next Load. */
   /* a document the CURRENT reader has already read is never stale (a quote whose document has no terms page has no printedTerms, and must not be read, and paid for, at every Load) */
   function readNow(state, file) { var f = String(file || ''); return !!(state && f && (state.documents || []).some(function (d) { return d && d.how === 'read' && d.reader === READER && d.file === f; })); }
   function stalePolicy(it, state) { return !!(it && !it.removed && it.src && it.src.file && it.src.kind !== 'astute' && !it.termsCheck && !calc.termsCount(it.terms) && !readNow(state, it.src.file)); }

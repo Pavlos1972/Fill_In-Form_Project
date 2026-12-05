@@ -64,15 +64,17 @@ test('every servicing quote kind; the screen, the PDF and the Presentation draw 
   assert.match(app('js/ov-ui.js'), /calc\.isServicing\(c\) \? calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-ui.js'), /calc\.quoteTerms\(state, q\)/);
   assert.match(app('js/ov-pdf.js'), /calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-pdf.js'), /calc\.quoteTerms\(state, q\)/);
   assert.match(app('js/ov-present.js'), /calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-present.js'), /calc\.quoteTerms\(state\(\), q\)/);
-  assert.match(schema.pageVersion, /^3\.9\.[12]$/);
+  assert.match(schema.pageVersion, /^3\.9\.[123]$/);
 });
 
 /* Paul 15:16 ("a very important point"): smoker / non-smoker rates in red beside the number of every policy and quote */
 test('the rates: as the document prints them, else the Fact Find\'s smoker answer (marked), else an amber check; a servicing quote on other rates than its policy: a check', () => {
   const { s, q } = client(GRID()), p = pol(s);
   assert.deepStrictEqual(calc.ratesOf(s, p), { text: 'Non-smoker rates', from: 'doc', label: 'Non-smoker rates' });
+  delete q.rates;
+  assert.deepStrictEqual(calc.ratesOf(s, q), { text: 'Non-smoker rates', from: 'policy', label: 'Non-smoker rates' }, 'Studio 3.9.3: a quote that prints no rates takes the schedule of the policy it is on, before the Fact Find');
   delete p.rates; s.factFind.facts.header.smoker = 'Smoker';
-  assert.deepStrictEqual(calc.ratesOf(s, p), { text: 'Smoker rates', from: 'ff', label: 'Smoker rates (from the Fact Find)' });
+  assert.deepStrictEqual(calc.ratesOf(s, p), { text: 'Smoker rates', from: 'ff', label: 'Smoker rates' }, 'the Fact Find fallback (Studio 3.9.3: no source wording in the label)');
   q.rates = 'Non-smoker'; let pr = check.run(s).problems;
   assert.ok(pr.some(x => x.id === 'rates.differ' && /non-smoker rates; the policy it is on is on smoker rates/.test(x.message)), 'a different rate on the policy and its quote: an amber check');
   delete s.factFind.facts.header.smoker; pr = check.run(s).problems;

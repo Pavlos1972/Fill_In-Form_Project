@@ -224,8 +224,26 @@
       if (pres) { notLinked(b, !st.ok); return; }          /* Studio 3.9.2 (Paul's redesign, item 6): in the Presentation a document that cannot be reached shows a disabled "Document not linked" button, never no button */
       if (ref.soft) { b.hidden = !st.ok; b.disabled = false; } else { b.hidden = false; b.disabled = !st.ok; b.classList.toggle('off', !st.ok); }          // Studio 3.4: a statement looked for by its number shows no button when none is found
     });
+    dedupe(a.state);
     /* Studio 3.9.2: a button's label may change after the Presentation sized its slide; tell it to size the slide again */
     try { document.dispatchEvent(new CustomEvent('ov-view-painted')); } catch (e) { /* an old browser: nothing to tell */ }
+  }
+  /* Studio 3.9.3 (Paul 05/12, item 3): ONE View button per document per screen. The same document (the same file, or the same item when no file is named; an Astute report counts once per page) shown twice on one
+     screen keeps ONE button: the one in a heading card (the Presentation's heading card, a Studio card's header), else the first; the others are hidden (data-dup). A link in a sentence (dvlink) is not a View button. */
+  function docKey(ref) { return ref.role + '|' + (ref.name ? ref.name.toLowerCase() + (ref.astute && ref.page ? '#' + ref.page : '') : ref.path); }
+  function dedupe(st) {
+    if (typeof document === 'undefined') return;
+    var groups = {};
+    [].forEach.call(document.querySelectorAll('.dvbtn[data-vw]:not(.dvlink)'), function (b) {
+      if (b.hasAttribute('data-dup')) { b.removeAttribute('data-dup'); b.hidden = false; }
+      var ref = refFor(st, b.getAttribute('data-vw')); if (!ref) return;
+      var k = (b.getAttribute('data-vm') || '') + '|' + docKey(ref); (groups[k] = groups[k] || []).push(b);
+    });
+    Object.keys(groups).forEach(function (k) {
+      var bs = groups[k].filter(function (b) { return !b.hidden; }); if (bs.length < 2) return;
+      var keep = bs.filter(function (b) { return b.closest && b.closest('.hcard, .qcard > header'); })[0] || bs[0];
+      bs.forEach(function (b) { if (b !== keep) { b.hidden = true; b.setAttribute('data-dup', '1'); } });
+    });
   }
   /* Lists the client's files for the buttons WITHOUT asking Chrome anything. Started by a click (the Presentation opens), never by the page by itself; stops after the walk's time limit (folders-ui TIMEOUTS.walk). */
   function warm() {
@@ -511,7 +529,7 @@
   }
 
   return {
-    VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
+    VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
     NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

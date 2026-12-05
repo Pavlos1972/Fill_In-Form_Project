@@ -24,7 +24,7 @@ test('an accepted straight increase that starts after the overview date is a Pen
   const s = marsh(), it = policy(s); increase(s);
   const pc = calc.pendingChange(s, it);
   assert.ok(pc, 'there is a pending change');
-  assert.match(pc.text, /^Accepted change: from 01\/02\/2027 this policy becomes R6,120\.00 p\.m\. \(Straight increase 120000002\)\. The new schedule replaces these lines when it arrives\.$/, 'Studio 3.0 (spec 6): the spec\'s words (", signed <date>" only when the signed date is known)');
+  assert.match(pc.text, /^Accepted change: from 01\/02\/2027 this policy becomes R6,120\.00 p\.m\. \(Servicing quote · CP 120000002\)\. The new schedule replaces these lines when it arrives\.$/, 'Studio 3.0 (spec 6): the spec\'s words (", signed <date>" only when the signed date is known)');
   assert.ok(/pendNote\(e\)/.test(app('js/ov-ui.js')) && /calc\.pendingChange\(state, e\.item\)/.test(app('js/ov-pdf.js')) && /calc\.pendingChange\(s, e\.item\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation all draw it');
 });
 
@@ -81,5 +81,5 @@ test('Studio 3.0 (spec 7.3, 7.4): the investment tables (screen, PDF, Presentati
 
 test('the page is 2.7 (the decimal after 2.6), the layout stays 0.1; the quote table is untouched', () => {
   assert.ok(/^(2\.[789]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.7') > parseFloat('2.6'));
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij])))').test(html), f));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5a)))').test(html), f));
 });
