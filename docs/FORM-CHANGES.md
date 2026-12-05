@@ -11,7 +11,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 - New check `rates.ffdiff` (Studio screen only): a schedule's rates the Fact Find's smoker answer contradicts.
 - `OV.view.dedupe`, `OV.view.docKey`: one View button per document per screen.
 - The Presentation's Fact Find panel writes the linked Fact Find file: the typed boxes (`f.<id>` with `st: confirmed`, or a list cell `l.<list>[i].d.<col>` with the row confirmed), one history entry per change (`from: 'Overview Presentation (Fact Find panel)'`) and `modified`; nothing else in the file changes; the file is renamed in place *- updated dd.mm.yy*.
-- `READER` (`js/ov-docs.js`) is its own version `'3.9.2'`, no longer the page version (documents read by 3.9.2 are not read again).
+- `READER` (`js/ov-docs.js`) is its own version `'3.9.3'`, no longer the page version; `READS` (terms `3.9.2`, rates `3.9.3`): a document an older reader read is read again only for the field its item lacks. The readings ask for the smoker status in any form (`docs.smokerRates`).
 
 ## Client Overview Studio 3.9.2: 4 December 2026 (Studio 3.9.1 to 3.9.2; the Fact Find 6.3, the Risk Application 1.6 and the Investment Application 1.5 keep their numbers)
 

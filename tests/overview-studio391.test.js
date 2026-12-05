@@ -79,7 +79,7 @@ test('the rates: as the document prints them, else the Fact Find\'s smoker answe
   assert.ok(pr.some(x => x.id === 'rates.differ' && /non-smoker rates; the policy it is on is on smoker rates/.test(x.message)), 'a different rate on the policy and its quote: an amber check');
   delete s.factFind.facts.header.smoker; pr = check.run(s).problems;
   assert.ok(pr.some(x => x.id === 'rates.missing' && /Smoker status not on the document/.test(x.message)), 'neither: the amber check');
-  assert.match(app('js/docs.js'.replace('docs', 'ov-docs')), /"rates": "the rates the schedule prints, EXACTLY as printed/, 'the schedule reading asks for the rates');
+  assert.match(app('js/docs.js'.replace('docs', 'ov-docs')), /"rates": "the rates the schedule prints/, 'the schedule reading asks for the rates');
   assert.match(app('js/ov-ui.js'), /ratesSpan\(q\)/); assert.match(app('js/ov-ui.js'), /ratesSpan\(it\)/);
   assert.match(app('js/ov-pdf.js'), /calc\.ratesOf\(state, q\)/); assert.match(app('js/ov-pdf.js'), /calc\.ratesOf\(state, e\.item\)/);
   assert.match(app('js/ov-present.js'), /function ratesTag/); assert.match(app('js/ov-present.js'), /ratesTag\(q\)/); assert.match(app('js/ov-present.js'), /ratesTag\(it\)/);

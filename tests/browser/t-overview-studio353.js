@@ -1,6 +1,6 @@
 /* Client Overview Studio 3.5.3 (Fix Skills chat, 2 December, after Paul tested 3.5.2 on a real client at 18:21). On the INVENTED client "Marsh, Daniel" (tests/fixtures/daniel-marsh.js) over a REAL folder tree in the browser's private file system.
    (1) Rotation through EVERY viewer path (the Studio's View policy schedule, View quote, View guide, View statement, View Astute report; the Presentation's View button and its statement link; Chrome's own viewer when pdf.js cannot
-   open the file), with a picture-only PDF shaped like the real one (tests/browser/ryan-like-pdf.js: 8 portrait pages, 612 x 792, /Rotate 0) that MIXES orientations as Paul's real Cover Summary does: pages 1, 2, 3, 5, 7, 8
+   open the file), with a picture-only PDF shaped like the real one (tests/browser/scanned-cover-pdf.js: 8 portrait pages, 612 x 792, /Rotate 0) that MIXES orientations as Paul's real Cover Summary does: pages 1, 2, 3, 5, 7, 8
    upright, page 4 sideways in its pixels (a scan: nothing in the file says it is turned), page 6 sideways by its placement: page 6 opens upright by itself; page 4's own Rotate right turns page 4 upright while 1, 6 and 8 stay as
    they are; the top Rotate right still turns every page; the page's own turn is remembered when the file is opened again; Reset puts every page back as it opened.
    (2) an accepted check leaves the card and the count and stays in the Checks panel as accepted by Paul, also after Save and Open; a schedule's HOUSEHOLD figure is not a printed total; (3) no "Correct the quote's details";
@@ -15,7 +15,7 @@ const OVn = { schema: require(APP + '/js/ov-schema.js'), calc: require(APP + '/j
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript', '.json': 'application/json' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
-const PDF = [...require('./ryan-like-pdf.js')(8, { upright: [1, 2, 3, 5, 7, 8], pixel: [4] })];          // the real document MIXES orientations: 1, 2, 3, 5, 7, 8 upright; 4 sideways in its pixels (a scan); 6 sideways by its placement
+const PDF = [...require('./scanned-cover-pdf.js')(8, { upright: [1, 2, 3, 5, 7, 8], pixel: [4] })];          // the real document MIXES orientations: 1, 2, 3, 5, 7, 8 upright; 4 sideways in its pixels (a scan); 6 sideways by its placement
 const FILES = {
   '6. Policy Schedules': ['BR Personal Covers - 700000001 - Schedule - 01.05.26.pdf', 'Coronation TFSA - Statement - 22.10.26.pdf', 'Northwind Ltd - Benefit Statement - 15.12.25.pdf'],
   '3. Quotes': ['BR FNA - 110000001 - R10400.00 - 10.12.25 - (D Marsh).pdf', 'BR CMPO - 110000001.pdf'],

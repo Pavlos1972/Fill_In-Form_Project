@@ -103,9 +103,9 @@ test('the Fix Skills chat\'s STOP: a document read by an older reader is found (
   pol.termsCheck = { status: 'none' }; q.printedTerms = { status: 'none', cells: [], exclusions: [] };
   assert.ok(!OV.docs.stalePolicy(pol) && !OV.docs.staleQuote(q), 'read by the current reader: not stale');
   OV.docs.logDoc(s, 'z.pdf', 'policies', 'read');
-  assert.strictEqual(s.documents[s.documents.length - 1].reader, '3.9.2', 'every document read keeps the reader version');
+  assert.strictEqual(s.documents[s.documents.length - 1].reader, OV.docs.READER, 'every document read keeps the reader version');
   const back = store.fromJSON((j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(s)));
-  assert.strictEqual(back.documents[back.documents.length - 1].reader, '3.9.2', 'kept through Save and Open');
+  assert.strictEqual(back.documents[back.documents.length - 1].reader, OV.docs.READER, 'kept through Save and Open');
   const ui = nocom(app('js/ov-ui.js'));
   assert.ok(/!D\.staleQuote\(have, state\)/.test(ui) && /Re-read with ' \+ D\.READER/.test(ui) && /Terms not read yet - /.test(ui) && /btnReread/.test(ui), 'never skipped, counted, the amber line, the menu item');
 });

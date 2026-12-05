@@ -139,3 +139,32 @@ test('(5) the panel has NO voice: no microphone, speech or dictation code; the S
 test('version 3.9.3', () => {
   assert.strictEqual(OV.schema.pageVersion, '3.9.3');
 });
+
+/* The Fix Skills chat's pre-test of 3.9.3 (a real scanned Cover Summary): its ONLY smoker text is the life assured's line on page 1, "Name: <name> (male, non-smoker)". */
+test('(2, fix) a scanned schedule whose only smoker text is "(male, non-smoker)" on page 1: the reading is asked for it in any form and the policy gets Non-smoker rates from the SCHEDULE', () => {
+  const D = OV.docs;
+  ['policies', 'fna', 'svShortfall'].forEach(b => assert.ok(/\(male, non-smoker\)/.test(D.promptFor(b)) && /scanned pages included/.test(D.promptFor(b)), b + ': the reading is told every form the smoker status takes'));
+  assert.strictEqual(D.smokerRates({ lifeAssured: 'Name: A Tester (male, non-smoker)' }), 'Non-smoker rates');
+  assert.strictEqual(D.smokerRates({ rates: 'Name: A Tester (male, non-smoker)' }), 'Non-smoker rates');
+  assert.strictEqual(D.smokerRates({ rates: 'Smoker status: Smoker' }), 'Smoker rates');
+  assert.strictEqual(D.smokerRates({ rates: null }), '');
+  const s = LV.build(OV), p = pol(s); delete p.rates; s.factFind.facts.header.smoker = 'Smoker';
+  D.applyPolicy(s, p, { insurer: 'BrightRock', product: 'Personal Cover', policyNo: LV.POLICY, scheduleDate: '21/10/2026', premium: 2300, lifeAssured: 'Name: A Tester (male, non-smoker)', lines: LV.quoteLines() }, 'BR Cover Summary - 21.10.26.pdf');
+  const r = calc.ratesOf(s, p);
+  assert.deepStrictEqual([r.text, r.from], ['Non-smoker rates', 'doc'], 'from the schedule, not the Fact Find');
+});
+
+test('(2, fix) a policy or quote read by an OLDER reader with no rates is read again ONCE; one already read with its rates, or read by this reader, is never read (or paid for) again', () => {
+  const D = OV.docs, s = LV.build(OV), p = pol(s), q = sv(s), F = 'BR Cover Summary - 21.10.26.pdf', G = 'BR Serv Shortfall - x.pdf';
+  p.src = Object.assign({}, p.src || {}, { kind: 'schedule', file: F }); p.termsCheck = { status: 'printed' }; delete p.rates;
+  q.src = { file: G }; (q.lines || []).forEach(l => { l.st = 'verify'; }); q.printedTerms = { status: 'none', cells: [], exclusions: [] }; q.rates = '';
+  s.documents = [{ id: 'd1', file: F, block: 'policies', how: 'read', at: '2026-12-04T18:55:00.000Z', reader: '3.9.2' }, { id: 'd2', file: G, block: 'svShortfall', how: 'read', at: '2026-12-04T18:55:00.000Z', reader: '3.9.2' }];
+  assert.ok(D.stalePolicy(p, s), 'the policy read by 3.9.2 with its terms but no rates is read again');
+  assert.ok(D.staleQuote(q, s), 'the same for a quote');
+  p.rates = 'Non-smoker rates'; q.rates = 'Non-smoker rates';
+  assert.ok(!D.stalePolicy(p, s) && !D.staleQuote(q, s), 'read by 3.9.2 WITH rates: never read again');
+  delete p.rates; q.rates = '';
+  s.documents.push({ id: 'd3', file: F, block: 'policies', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER }, { id: 'd4', file: G, block: 'svShortfall', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER });
+  assert.ok(!D.stalePolicy(p, s) && !D.staleQuote(q, s), 'read by this reader and still no rates (the document says nothing): not read again at every Load');
+  assert.strictEqual(D.READER, '3.9.3');
+});

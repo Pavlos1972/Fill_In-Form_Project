@@ -1,7 +1,7 @@
 /* A picture-only PDF shaped like the real Cover Summary Paul tested on (structure only, nothing of the client): 8 portrait pages of 612 x 792 points, /Rotate 0, every page one or two image XObjects drawn SIDEWAYS
    (the picture's own top runs down the LEFT edge of the page, so the page reads bottom to top until it is turned right once). Each picture has a dark band along its own top edge and a small dark block in its own
    top-left corner, so a check of the drawn canvas can tell upright (band at the top), upside down (band at the bottom) and sideways. Used by tests/browser/t-overview-studio353.js.
-   Studio 3.5.3 (the real document MIXES orientations): ryanLikePdf(8, { upright: [1, 2, 3, 5, 7, 8], pixel: [4] }) draws pages 1, 2, 3, 5, 7, 8 as normal upright portrait pictures, page 4 sideways in its
+   Studio 3.5.3 (the real document MIXES orientations): scannedCoverPdf(8, { upright: [1, 2, 3, 5, 7, 8], pixel: [4] }) draws pages 1, 2, 3, 5, 7, 8 as normal upright portrait pictures, page 4 sideways in its
    PIXELS (an upright picture whose content lies on its side, as a scan: nothing in the file says it is turned) and the rest (page 6) sideways by the picture's placement (the file's drawing turns it). */
 const zlib = require('zlib');
 function pixels(w, h, pageNo) {                                                                            // RGB, the picture's own top rows dark (the band), a dark block in its top-left corner, white elsewhere
@@ -21,7 +21,7 @@ function turnedImage(w, h, pageNo) {                                            
   for (let y = 0; y < w; y++) { raw[y * (h * 3 + 1)] = 0; for (let x = 0; x < h; x++) { const cx = w - 1 - y, cy = x, so = cy * (w * 3 + 1) + 1 + cx * 3, o = y * (h * 3 + 1) + 1 + x * 3; raw[o] = src[so]; raw[o + 1] = src[so + 1]; raw[o + 2] = src[so + 2]; } }
   return zlib.deflateSync(raw);
 }
-module.exports = function ryanLikePdf(pages, opt) {
+module.exports = function scannedCoverPdf(pages, opt) {
   pages = pages || 8; opt = opt || {}; const UP = opt.upright || [], PX = opt.pixel || [];
   const objs = [];                                                                                        // [number, body (Buffer or string)]
   const W = 612, H = 792, IW = 220, IH = 170;                                                            // the picture is landscape in its own pixels: it fills the portrait page turned on its side

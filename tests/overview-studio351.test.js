@@ -14,7 +14,7 @@ const marsh = () => { const s = DM.build(OV); check.settleAll(s); return s; };
 const policy = s => s.blocks.policies.items.filter(i => i.policyNo === '700000001')[0];
 
 /* A BrightRock policy as a schedule reading gave it on the real file: the additional expense line came back as a plain benefit line labelled "Additional expense needs" (no "(dread)"), with R0, N/A and blank cells */
-function ryanLike(s) {
+function scanLike(s) {
   const p = policy(s);
   p.lines = p.lines.filter(l => l.type !== 'dread');
   p.lines.push(store.newLine('other', { label: 'Additional expense needs', life: { lump: 0, monthly: null }, sev: { lump: 540000 }, lsd: 'N/A', ip: { monthly: null }, waiting: '' }));
@@ -23,7 +23,7 @@ function ryanLike(s) {
 }
 
 test('fault 1: a BrightRock line labelled "Additional expense needs" (no "(dread)") IS the additional expense need: every cell but severe illness is N/A, whatever the document gave', () => {
-  const s = marsh(), p = ryanLike(s), T = calc.stdTable(p, s), r = T.rows.filter(x => x.type === 'dread')[0];
+  const s = marsh(), p = scanLike(s), T = calc.stdTable(p, s), r = T.rows.filter(x => x.type === 'dread')[0];
   assert.ok(r, 'recognised by its label as the additional expense line');
   assert.ok(r.cells.life.na && r.cells.lsd.na && r.cells.ip.na && r.wait.na, 'life, lump sum disability, income protector and waiting are plain N/A');
   assert.strictEqual(r.cells.sev.lump, 540000, 'only severe illness holds a figure');
@@ -52,8 +52,8 @@ test('faults 2 and 3: Total covers under Income protector is the income protecto
   assert.ok(/td class="c">' \+ pm\(cv\.ip\)/.test(app('js/ov-ui.js')) && /PM\(cv\.ip\)\]/.test(app('js/ov-pdf.js')) && /td\(PM\(cv\.ip\), '', 'ip'\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print it');
 });
 
-test('fault 2 on the Ryan-like policy: its totals rows have no empty cell', () => {
-  const s = marsh(), p = ryanLike(s), T = calc.stdTable(p, s);
+test('fault 2 on the scanned-schedule-like policy: its totals rows have no empty cell', () => {
+  const s = marsh(), p = scanLike(s), T = calc.stdTable(p, s);
   T.totals.forEach(t => ['life', 'sev', 'lsd', 'ip'].forEach(k => assert.ok(t[k] === 'N/A' || calc.isNum(t[k]), t.label + ' ' + k + ' has a value or N/A')));
 });
 
