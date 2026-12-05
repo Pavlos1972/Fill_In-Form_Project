@@ -753,11 +753,22 @@
       var other = pols.filter(function (p) { var pq = digits(p.quoteNo), sd = schema.parseDMY(p.src && p.src.docDate), sk = sd ? sd.y * 10000 + sd.m * 100 + sd.d : 0; return pq && pq !== cp && (!sk || !qk || sk >= qk); })[0];
       if (other) return { verdict: 'notaccepted', policy: other, why: schedOf(other) + ' says policy ' + (other.policyNo || '') + ' was issued from CP ' + digits(other.quoteNo) + ', not from this quote (CP ' + cp + ').' };
     }
-    var b = schema.blockOfQuote[q.kind], later = rawQuotes(state, b).filter(function (x) { if (x === q || x.removed || parentOf(state, x) || !accepted(x)) return false; var xk = quoteKey(x); if (!xk || !qk || xk <= qk) return false; return !isServicing(q) || String((x.onPolicy && (x.onPolicy.id || x.onPolicy.number)) || '') === String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || ''); })[0];
-    if (later) return { verdict: 'notaccepted', why: 'A later quote of the same kind was accepted: ' + quoteId(later) + '.' };
+    /* 3.9.4 fix (a): for a servicing quote, a later ACCEPTED quote in ANY servicing block on the same policy (not only the same block); a new business quote: a later accepted quote of the same block */
+    var polKey = function (x) { var sp = isServicing(x) ? servicingPolicy(state, x) : null; return sp ? 'i:' + sp.id : String((x.onPolicy && (x.onPolicy.id || x.onPolicy.number)) || ''); };
+    var blocks = isServicing(q) ? schema.BLOCKS.filter(function (bl) { return bl.servicing; }).map(function (bl) { return bl.id; }) : [schema.blockOfQuote[q.kind]];
+    var later = [].concat.apply([], blocks.map(function (bid) { return rawQuotes(state, bid); })).filter(function (x) { if (x === q || x.removed || parentOf(state, x) || !accepted(x)) return false; var xk = quoteKey(x); if (!xk || !qk || xk <= qk) return false; return !isServicing(q) || polKey(x) === polKey(q); }).sort(function (a, c) { return quoteKey(a) - quoteKey(c); })[0];
+    if (later) return { verdict: 'notaccepted', why: 'A later quote on the same policy was accepted: ' + quoteId(later) + ' (' + (schema.statusLabel[later.status] || 'Accepted') + ').' };
     if (q.signed) return { verdict: 'accepted', why: 'A signed copy of this quote is on file' + (q.src && q.src.file ? ' (' + q.src.file + ')' : '') + '.' };
     var doc = cp ? (state.documents || []).filter(function (x) { var f = String((x && (x.file || x.name)) || ''); return f.replace(/\D/g, ' ').split(/\s+/).indexOf(cp) >= 0 && /signed|accept/i.test(f); })[0] : null;
     if (doc) return { verdict: 'accepted', why: (doc.file || doc.name) + ' names this quote (CP ' + cp + ') as signed or accepted.' };
+    /* 3.9.4 fix (b): a current schedule dated on or after the quote whose monthly premium AND cover do not match the quote's: the quote was not taken up */
+    var qt = activeLines(q).length ? totals(q) : null, qp = Number(q.premium);
+    var cov = function (t) { return [t.life.lump, t.sev.lump, t.lsd.lump, t.ip.monthly].map(function (v) { return Number(v) || 0; }); };
+    var R = function (v) { return 'R' + Math.round(v).toLocaleString('en-US'); };
+    if (qt && isFinite(qp) && qp > 0) {
+      var miss = pols.filter(function (p) { var sd = schema.parseDMY(p.src && p.src.docDate), sk = sd ? sd.y * 10000 + sd.m * 100 + sd.d : 0, pp = Number(p.premium); if (!sk || !qk || sk < qk || !isFinite(pp) || pp <= 0 || !activeLines(p).length) return false; var a = cov(totals(p)), c = cov(qt); return Math.abs(pp - qp) > 1 && a.some(function (v, i) { return Math.abs(v - c[i]) > 1; }); })[0];
+      if (miss) { var mt = totals(miss); return { verdict: 'notaccepted', policy: miss, why: schedOf(miss) + ' does not match this quote' + (cp ? ' (CP ' + cp + ')' : '') + ': premium ' + R(Number(miss.premium)) + ' p.m. against the quote\'s ' + R(qp) + ', life cover ' + R(Number(mt.life.lump) || 0) + ' against ' + R(Number(qt.life.lump) || 0) + '. The quote was not taken up.' }; }
+    }
     pols.forEach(function (p) { looked.push(schedOf(p) + (digits(p.quoteNo) ? ' names CP ' + digits(p.quoteNo) + ' and is dated before the quote' : ' prints no cover proposal number')); });
     return { verdict: null, why: 'Acceptance not confirmed: ' + (cp ? '' : 'the quote has no CP number; ') + (looked.length ? looked.join('; ') : 'no current policy of this insurer is on file') + '; no later accepted quote, no signed copy or acceptance letter of CP ' + (cp || '-') + ' found. Set the status on the quote.' };
   }

@@ -63,6 +63,57 @@ test('(3) a later accepted quote of the same kind on the same policy, or a signe
   assert.strictEqual(calc.acceptanceOf(s, q).verdict, 'accepted');
 });
 
+/* 3.9.4 fix (the Fix Skills chat's test on a real client): the schedule prints NO cover proposal number, the later accepted quote sits in ANOTHER servicing block on the same policy, the later schedule does not match the quote */
+const svQuote = (s, kind, num, date, status, extra) => store.addQuote(s, kind, Object.assign({ insurer: 'BrightRock', number: num, date, status, uw: status === 'accepted' ? 'pending' : undefined, onPolicy: { id: pol(s).id, insurer: 'BrightRock', number: pol(s).policyNo }, lines: [] }, extra || {}));
+function olderWithLines(s, premium, factor) {
+  const q = withOld(s, { premium });
+  q.lines = pol(s).lines.filter(l => !l.removed).map(l => { const n = store.newLine(l.type, JSON.parse(JSON.stringify(l))); ['life', 'sev', 'lsd'].forEach(k => { if (n[k] && typeof n[k].lump === 'number') n[k].lump = Math.round(n[k].lump * factor); }); return n; });
+  return q;
+}
+
+test('(3a) a later ACCEPTED quote in ANOTHER servicing block on the same policy: Not accepted (no CP on the schedule)', () => {
+  const s = LV.build(OV), p = pol(s); p.quoteNo = '';
+  const q = withOld(s);
+  svQuote(s, 'svshortfall', '130000888', '25/11/2026', 'accepted');
+  const a = calc.acceptanceOf(s, q);
+  assert.strictEqual(a.verdict, 'notaccepted', a.why);
+  assert.ok(/130000888/.test(a.why), a.why);
+  assert.strictEqual(calc.statusText(q, s), 'Not accepted');
+  assert.strictEqual(checksOf(s, 'accept.unconfirmed').length, 0, 'decided: no amber check');
+});
+
+test('(3a) a later accepted quote on ANOTHER policy decides nothing', () => {
+  const s = LV.build(OV), p = pol(s); p.quoteNo = '';
+  const q = withOld(s);
+  store.addQuote(s, 'svshortfall', { insurer: 'BrightRock', number: '130000889', date: '25/11/2026', status: 'accepted', uw: 'pending', onPolicy: { id: null, insurer: 'BrightRock', number: '700999999' }, lines: [] });
+  assert.strictEqual(calc.acceptanceOf(s, q).verdict, null);
+});
+
+test('(3b) a current schedule dated after the quote whose premium AND cover do not match it: Not accepted, the evidence named', () => {
+  const s = LV.build(OV), p = pol(s); p.quoteNo = ''; p.src = Object.assign({}, p.src, { kind: 'schedule', docDate: '01/03/2026', file: 'BR Cover Summary - scanned.pdf' });
+  const q = olderWithLines(s, 3100, 1.5);
+  const a = calc.acceptanceOf(s, q);
+  assert.strictEqual(a.verdict, 'notaccepted', a.why);
+  assert.ok(/BR Cover Summary - scanned\.pdf/.test(a.why) && /premium R2,300/.test(a.why) && /R3,100/.test(a.why) && /not taken up/.test(a.why), a.why);
+});
+
+test('(3b) the schedule matches the quote, or is dated before it: no verdict from the figures', () => {
+  const s = LV.build(OV), p = pol(s); p.quoteNo = ''; p.src = Object.assign({}, p.src, { kind: 'schedule', docDate: '01/03/2026' });
+  const q = olderWithLines(s, 2300, 1);
+  assert.strictEqual(calc.acceptanceOf(s, q).verdict, null, 'same figures: not judged');
+  const s2 = LV.build(OV), p2 = pol(s2); p2.quoteNo = ''; p2.src = Object.assign({}, p2.src, { docDate: '01/06/2025' });
+  assert.strictEqual(calc.acceptanceOf(s2, olderWithLines(s2, 3100, 1.5)).verdict, null, 'dated before the quote');
+});
+
+test('(3) the real shape: no CP on the schedule, a later accepted quote in another servicing block, a non-matching later schedule: NOT ACCEPTED', () => {
+  const s = LV.build(OV), p = pol(s); p.quoteNo = ''; p.src = Object.assign({}, p.src, { kind: 'schedule', docDate: '01/03/2026', file: 'BR Cover Summary - scanned.pdf' });
+  const q = olderWithLines(s, 3100, 1.5);
+  svQuote(s, 'svchange', '130000901', '27/11/2026', 'accepted');
+  assert.strictEqual(calc.acceptanceOf(s, q).verdict, 'notaccepted');
+  assert.strictEqual(calc.statusClass(q, s), 'notaccepted');
+  assert.strictEqual(checksOf(s, 'accept.unconfirmed').length, 0);
+});
+
 test('(3) Paul\'s own status always wins; a quote of THIS review is never judged', () => {
   const s = LV.build(OV), p = pol(s); p.quoteNo = '130000999'; p.src = Object.assign({}, p.src, { docDate: '15/03/2026' });
   const q = withOld(s), i = s.blocks.svFna.quotes.indexOf(q);
