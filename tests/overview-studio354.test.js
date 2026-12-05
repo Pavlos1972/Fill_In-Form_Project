@@ -38,7 +38,7 @@ test('item 1: the broker mark follows the documents; the Fact Find and a documen
   assert.strictEqual(d.st, 'unknown', 'amber');
   assert.strictEqual(d.text, 'Broker on record differs: Fact Find says Another broker, schedule says Wealth Revolution (Valerie)');
   const f = b({ brokerFolder: 'pk', ffBroker: 'Other broker' }); assert.strictEqual(f.st, 'unknown'); assert.match(f.text, /^Broker on record differs: Fact Find says Another broker, folder says Linked to PK$/);
-  assert.match(b({ kind: 'provident', docBroker: 'Paul Kafentzis', ffBroker: 'Other broker' }).text, /statement says Wealth Revolution$/, 'a fund names its statement');
+  assert.match(b({ kind: 'provident', docBroker: 'Paul Kafentzis', ffBroker: 'Other broker' }).text, /statement says Paul Kafentzis$/, 'a fund names its statement');
   assert.strictEqual(b({ key: 'medical', ffBroker: 'Paul K', docBroker: 'Valerie' }).st, 'wr', 'they agree: green');
   assert.strictEqual(b({ docBroker: 'Valerie' }, 'medical').st, 'wr', 'only the document: it decides');
 });
@@ -133,8 +133,8 @@ test('item 6: a long label wraps inside its own Presentation cell (To be ceded t
 });
 
 test('the page is 3.5.4, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[123])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=2026120(?:3[abcde]|4[abcdefghij]|5a)').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=2026120(?:3[abcde]|4[abcdefghij]|5a)').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=2026120(?:3[abcde]|4[abcdefghij]|5[ab])').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=2026120(?:3[abcde]|4[abcdefghij]|5[ab])').test(html), f + '.css'));
 });

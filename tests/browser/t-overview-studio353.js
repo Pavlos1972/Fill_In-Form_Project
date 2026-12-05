@@ -170,11 +170,11 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/s353-broker-other.png', fullPage: false });
   await p.evaluate(() => OV.app.go('biz:main')); await p.waitForTimeout(250);
   studio.biz = await p.evaluate(() => [...document.querySelectorAll('#main table.bizpol [data-bk]')].map(x => x.getAttribute('data-bk') + ' ' + x.textContent.trim()));
-  ok(studio.pol && studio.pol.bk === 'wr' && /Broker on record: Wealth Revolution/.test(studio.pol.t), 'items 4: Personal risk policies: green tick, Broker on record: Wealth Revolution: ' + JSON.stringify(studio.pol));
+  ok(studio.pol && studio.pol.bk === 'wr' && /Broker on record: Paul Kafentzis/.test(studio.pol.t), 'items 4: Personal risk policies: green tick, Broker on record: Wealth Revolution: ' + JSON.stringify(studio.pol));
   ok(studio.ret.length >= 2 && studio.ret.every(r => r[0] && r[1]), 'item 4: Retirement funds: every fund has its broker on record: ' + JSON.stringify(studio.ret));
   ok(studio.inv.length >= 1 && studio.inv.every(x => x === 'not'), 'item 4: Investments: another broker, a red cross: ' + JSON.stringify(studio.inv));
   ok(studio.grp >= 1, 'item 4: Group benefits: the provider has its broker mark (' + studio.grp + ')');
-  ok(studio.oth.some(x => /Wealth Revolution \(Valerie\)/.test(x)) && studio.oth.some(x => /Wealth Revolution \(Cameron\)/.test(x)) && studio.oth.some(x => /Will.*Wealth Revolution/.test(x)), 'item 5: medical aid with Valerie, short-term with Cameron, the will with Capital Legacy where we are broker: ' + JSON.stringify(studio.oth));
+  ok(studio.oth.some(x => /Wealth Revolution \(Valerie\)/.test(x)) && studio.oth.some(x => /Wealth Revolution \(Cameron\)/.test(x)) && studio.oth.some(x => /Will.*Paul Kafentzis/.test(x)), 'item 5: medical aid with Valerie, short-term with Cameron, the will with Capital Legacy where we are broker: ' + JSON.stringify(studio.oth));
   ok(studio.biz.length === 1 && /^not .*Another broker/.test(studio.biz[0]), 'item 4: Business cover: the Keyman policy with another broker: ' + JSON.stringify(studio.biz));
   /* an item whose broker is not known is amber, never a guess */
   const unk = await p.evaluate(() => { const st = OV.app.state, it = st.blocks.investments.items.filter(i => i.provider === 'Coronation')[0]; delete it.ffBroker; it.wr = false; OV.app.setState(st); OV.app.go('investments'); return 1; }); await p.waitForTimeout(300);

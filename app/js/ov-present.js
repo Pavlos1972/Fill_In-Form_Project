@@ -166,7 +166,7 @@
      Instalment Protector note; every element carries data-uni so the uniformity test can compare a policy, a servicing quote and a new quote. */
   function ratesTag(x) { var r = calc.ratesOf(state(), x); return r ? '<span class="rates red" data-uni="rates">' + esc(r.label) + '</span>' : ''; }
   function detLine(x) {
-    var age0 = x.disabilityAge || x.ipAge || state().header.disabilityAge, r = calc.ratesOf(state(), x), det = [r ? 'Rates: ' + r.label : '', age0 ? 'Disability to age ' + age0 : '', calc.fmtAci(x) ? 'ACI ' + calc.fmtAci(x) : '', calc.isNum(x.premium) ? 'Monthly premium ' + calc.fmtPrem(x.premium) : ''].filter(Boolean);
+    var r = calc.ratesOf(state(), x), det = [r ? 'Rates: ' + r.label : '', calc.fmtAci(x) ? 'ACI ' + calc.fmtAci(x) : '', calc.isNum(x.premium) ? 'Monthly premium ' + calc.fmtPrem(x.premium) : ''].filter(Boolean);
     return det.length ? '<p class="pnote qdet" data-uni="det">' + esc(det.join(' \u00b7 ')) + '</p>' : '';
   }
   function ipNoteP(x) { return calc.activeLines(x).some(function (l) { return l.type === 'debt' && calc.isNum(l.ip && l.ip.monthly) && l.ip.monthly > 0; }) ? '<p class="pnote" data-uni="ipnote">Instalment Protector: if you are retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : ''; }
@@ -181,8 +181,32 @@
     TV[key] = { T: T, title: String(key).indexOf('q-') === 0 ? 'Loadings and exclusions of this quote' : 'Loadings and exclusions of this policy' };
     return '<button type="button" class="pchip termsbtn" data-uni="terms" data-act="tview" data-k="' + esc(key) + '">Loadings &amp; exclusions (' + n + ')</button>';
   }
+  /* Studio 3.9.4 (Paul 05/12, item 1a): a quote's status badge is a button in the Presentation: it opens the Studio's own status list; a choice applies at once (every slide and the Studio redraw) and the overview is saved in place.
+     The Presentation changes nothing else (the Fact Find panel is the one other thing it writes). */
+  function stBadge(qid, cls, text) { return '<button type="button" class="badge stbtn ' + esc(cls) + '" data-act="stmenu" data-q="' + esc(qid) + '" aria-haspopup="menu" title="Change the status of this quote">' + esc(text) + ' <span class="stcaret" aria-hidden="true">&#9662;</span></button>'; }
+  var st = { menu: null, msg: '', warn: false, undo: null, timer: null };
+  function stMenuOpen(btn) {
+    var q = OV.store.findQuote(state(), btn.getAttribute('data-q')); if (!q) return;
+    var m = document.getElementById('pStMenu'), cur = calc.statusChoice(q), list = calc.STATUS_CHOICES.filter(function (c) { return !q.counterOf || c.id === 'pending' || c.id === 'accepted' || c.id === 'notaccepted'; });
+    m.innerHTML = list.map(function (c) { return '<button type="button" role="menuitemradio" aria-checked="' + (c.id === cur) + '" class="stopt' + (c.id === cur ? ' on' : '') + '" data-act="stset" data-q="' + esc(q.id) + '" data-v="' + esc(c.id) + '">' + esc(q.counterOf && c.id === 'accepted' ? 'Accepted' : c.l) + '</button>'; }).join('');
+    var r = btn.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 300)) + 'px'; m.style.top = (r.bottom + 4) + 'px'; m.hidden = false; st.menu = q.id;
+  }
+  function stMenuClose() { var m = document.getElementById('pStMenu'); if (m) { m.hidden = true; m.innerHTML = ''; } st.menu = null; }
+  function stSay(msg, warn, undo) {
+    var t = document.getElementById('pStMsg'); if (!t) return; clearTimeout(st.timer); st.undo = undo || null;
+    t.innerHTML = msg ? '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button" class="pb" data-act="stundo">Undo</button>' : '') : ''; t.className = 'pstmsg' + (warn ? ' warn' : ''); t.hidden = !msg;
+    if (msg) st.timer = setTimeout(function () { t.hidden = true; st.undo = null; }, undo ? 12000 : 7000);
+  }
+  function stSet(qid, choice, prev) {
+    stMenuClose();
+    return OV.app.setQuoteStatus(qid, choice, prev).then(function (r) {
+      render(); var q = OV.store.findQuote(state(), qid);
+      stSay((prev ? 'Status put back' : 'Status: ' + calc.statusText(q, state())) + '. Saved to ' + r.name + '.' + (r.history && !prev ? ' The quote is not taken up, so it moves to History (not shown).' : ''), false, prev ? null : { qid: qid, prev: r.prev });
+      return r;
+    }, function (e) { render(); stSay('Status changed on the screen but NOT saved: ' + ((e && e.message) || 'the overview could not be written') + '.', true, e && e.prev && !prev ? { qid: qid, prev: e.prev } : null); return null; });
+  }
   function hcard(o) {
-    return '<div class="hcard" data-uni="head"><div class="hcl">' + (o.back || '') + '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span><h3 class="htitle">' + esc(o.title) + '</h3>' +
+    return '<div class="hcard" data-uni="head"><div class="hcl">' + (o.back || '') + (o.qid ? stBadge(o.qid, o.cls, o.badge) : '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span>') + '<h3 class="htitle">' + esc(o.title) + '</h3>' +
       (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
       '<div class="hr"><b class="hprem">' + (calc.isNum(o.premium) ? esc(calc.fmtPrem(o.premium)) + ' <small>p.m.</small>' : '<span class="none">Premium not on file</span>') + '</b>' + (o.rates || '') + (o.terms || '') + '</div></div>';
   }
@@ -191,15 +215,14 @@
     var kt = q.counterOf ? 'Counter offer' : KIND_TITLE[q.kind] || 'Quote';
     var meta = [q.date ? 'Dated ' + q.date : 'Date not on file'];
     if (calc.isServicing(q)) { var no = String((pol && pol.policyNo) || o.number || '').trim(); meta.push(pol || no ? 'changes ' + [calc.tradeName((pol && pol.insurer) || o.insurer || q.insurer), 'policy', no || 'number not on file'].filter(Boolean).join(' ') : 'not tied to a current policy'); }
-    if (q.startDate) meta.push('starts ' + q.startDate);
-    if (age0) meta.push('Disability to age ' + age0);
+    if (q.startDate) meta.push('starts ' + q.startDate);          // Studio 3.9.4 (Paul 05/12, item 1b): no disability age on the heading card's dated line (the column headings still say Age 65)
     var qt = calc.quoteTerms(s, q);
-    return hcard({ cls: calc.statusClass(q, s), badge: calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra,
+    return hcard({ cls: calc.statusClass(q, s), badge: calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id,
       premium: q.premium, rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
   }
   function policyCard(it, view, back) {
     var s = state(), age0 = it.ipAge || it.disabilityAge || s.header.disabilityAge, bk = calc.brokerOf(it, 'policy');
-    var meta = [it.product, calc.polStart(it), calc.schedWord(it), age0 ? 'Disability to age ' + age0 : '', bk && bk.text ? 'Broker on record: ' + bk.text : ''].filter(Boolean);
+    var meta = [it.product, calc.polStart(it), calc.schedWord(it), bk && bk.text ? (bk.st === 'unknown' ? bk.text : 'Broker on record: ' + bk.text) : ''].filter(Boolean);          // Studio 3.9.4 (item 1b): no disability age; item 2: Broker on record: Paul Kafentzis
     return hcard({ back: back, cls: 'accepted', badge: 'Current policy', title: (calc.tradeName(it.insurer) || 'Policy') + ' Policy schedule \u00b7 ' + (String(it.policyNo || '').trim() || 'policy number not on file'), meta: meta, view: view,
       premium: it.premium, rates: ratesTag(it), terms: termsBtn(calc.policyTerms(it), it.id) });
   }
@@ -215,7 +238,7 @@
     return '<span class="svsw" data-uni="svswitch">' + btn(at - 1, '&lsaquo;', 'Previous servicing quote') + '<b>' + (at + 1) + ' of ' + L.length + '</b>' + btn(at + 1, '&rsaquo;', 'Next servicing quote') + '</span>';
   }
   function quoteHead(q, right) {          // Studio 3.0 (spec 8 parts 1 and 2): the kind chip and "<Insurer> <kind> <number> · <date> · R<premium> p.m."
-    return '<div class="qhead" data-uni="head"><span class="badge ' + esc(calc.statusClass(q, state())) + '">' + esc(calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q, state())) + '</span><span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q, state())) + '</span>' + ratesTag(q) + (right || '') + '</div>';
+    return '<div class="qhead" data-uni="head">' + stBadge(q.id, calc.statusClass(q, state()), calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q, state())) + '<span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q, state())) + '</span>' + ratesTag(q) + (right || '') + '</div>';
   }
   function cmpView(q) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, the grey band over Today / Projected / Pay-out date, the rows as printed (amounts as printed, a date only where the guide prints one), the guide's own lines */
     var m = q.cmp, H = '<h3 class="plines cmph">' + esc(calc.cmpHeading(state())) + '</h3>';
@@ -730,13 +753,17 @@
       '<button type="button" class="ptab fftab" id="pFFTab" data-act="ffpanel" title="The client\u2019s Fact Find, inside the Presentation">Fact Find</button>' +
       '<button type="button" class="pb" id="pBtnFull" title="Fill the whole screen with the Presentation: the client sees no Chrome tabs, address bar or bookmarks">Full screen</button>' +
       '<button type="button" class="pb" id="pBtnClose" title="Back to the overview (Esc)">Close &#10005;</button></div><div class="ptabs" id="pTabs"></div>' +
-      '<div class="pmain" id="pMain"><div class="pstage" id="pStage"><div class="pslide" id="pSlide"></div></div><aside class="ppanel" id="pPanel" hidden></aside></div><div class="pff" id="pFF" hidden></div>';
+      '<div class="pmain" id="pMain"><div class="pstage" id="pStage"><div class="pslide" id="pSlide"></div></div><aside class="ppanel" id="pPanel" hidden></aside></div><div class="pff" id="pFF" hidden></div><div class="pstmenu" id="pStMenu" role="menu" hidden></div><div class="pstmsg" id="pStMsg" role="status" hidden></div>';
     document.body.appendChild(root);
     root.addEventListener('click', function (ev) {
       var vw = ev.target.closest('[data-vw]');                                                       // a View button: the document opens inside the page (a click on it never opens the row behind it)
       if (vw) { ev.preventDefault(); ev.stopPropagation(); if (OV.view) OV.view.open(vw.getAttribute('data-vw'), vw, 'pres'); return; }
       var tr = ev.target.closest('tr[data-keys]'), el = ev.target.closest('[data-act]'), hd = ev.target.closest('th[data-pil]'), act = el && el.getAttribute('data-act');
       var ptw = ev.target.closest('.ptw[data-std]'); if (ptw) ps.at = +ptw.getAttribute('data-std');          // Studio 3.5.2 (item 6): the table clicked decides whose key points show
+      if (act === 'stset') { stSet(el.getAttribute('data-q'), el.getAttribute('data-v')); return; }          // Studio 3.9.4 (item 1a)
+      if (act === 'stundo') { if (st.undo) stSet(st.undo.qid, null, st.undo.prev); return; }
+      if (act === 'stmenu') { ev.stopPropagation(); if (st.menu === el.getAttribute('data-q')) stMenuClose(); else stMenuOpen(el); return; }
+      if (st.menu) stMenuClose();
       var ffa = ev.target.closest('[data-ffact]'); if (ffa) { onFFClick(ffa); return; }          // Studio 3.9.3: the Fact Find panel
       if (ev.target.closest('#pFF')) return;
       if (ev.target.closest('#pBtnClose')) { if (closeFF()) close(); return; }
@@ -773,6 +800,7 @@
         if (ev.key === 'Escape') { ev.preventDefault(); closeFF(); }
         return;
       }
+      if (st.menu && ev.key === 'Escape') { ev.preventDefault(); stMenuClose(); return; }          // Studio 3.9.4: Esc closes the status list first
       if (ev.key === 'Escape') {
         ev.preventDefault();
         if (fsEl()) exitFs();                                                                            // the first Esc leaves full screen (the browser usually does it before the page hears the key)
@@ -814,6 +842,7 @@
   function close() {
     if (!open) return;
     if (ff.open && !closeFF()) return;          // Studio 3.9.3: the Presentation does not close over unsaved Fact Find changes
+    stMenuClose();
     exitFs(); open = false; root.hidden = true; document.body.style.overflow = prevOverflow;
   }
   var btn = $('#btnPresent'); if (btn) btn.addEventListener('click', function () { openPres(); });

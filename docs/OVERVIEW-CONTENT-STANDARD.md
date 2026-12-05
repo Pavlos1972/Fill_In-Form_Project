@@ -46,7 +46,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | 50% of instalment paid by spouse | if any | if any | if any |
 | Personal risk policies | Spouse pays | if any | if any | if any |
 | Personal risk policies | Standalone | yes | yes | yes |
-| Personal risk policies | Broker on record: Wealth Revolution | yes | yes | yes |
+| Personal risk policies | Broker on record: Paul Kafentzis | yes | yes | yes |
 | Personal risk policies | Loadings and exclusions | yes | if any | if any |
 | Personal risk policies | Non-smoker rates | if any | if any | if any |
 | Personal risk policies | Current policy | if any | if any | if any |
@@ -111,7 +111,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | Loadings and exclusions | if any | if any | if any |
 | Servicing quotes | Standard rates | if any | if any | if any |
 | Servicing quotes | Smoker status not on the document | if any | no | no |
-| Servicing quotes | Disability to age | yes | yes | yes |
+| Servicing quotes | Disability to age | yes | yes | no |
 | Servicing quotes | Reason for the change | yes | no | no |
 | Servicing quotes | Replace quote | yes | no | no |
 | Servicing quotes | Remove quote | yes | no | no |
@@ -184,5 +184,7 @@ Every policy schedule, FNA, shortfall, reduced, comparative, servicing and new p
 | Instalment Protector note | ipnote | if it has one | if it has one | if it has one |
 
 **Studio 3.9.3 (Paul 05/12, NOTHING removed):** every servicing quote has, in the Presentation, *Compared with what you have now* and *What changes* (green adds, red removes) on its sub-tab beside *The quote* and *Your change moment pay-out* (the Studio screen and the PDF draw them under the quote); the compare rows are *What you have now (<insurer> <policy no>)* for a servicing quote and *This quote (CP <no>)* on all three. The rates are only *Non-smoker rates* / *Smoker rates* (red) on all three, never any source wording (the schedule first, then the quote, the Fact Find only when no document prints them); a schedule the Fact Find contradicts is a Studio check only. ONE View button per document per screen: a document shown twice keeps the heading card's button. The policy's pending line: *Servicing quote · CP <no>*. The Presentation's *Fact Find* tab (green, at the right end of the top bar) opens the client's Fact Find inside the Presentation, read-only until Edit (typing only, no voice).
+
+**Studio 3.9.4 (Paul 05/12 11:58):** the meta line no longer carries *Disability to age* on the Presentation (the column headings keep *Age 65*; the Studio screen and the PDF keep it); a quote's status badge is a button on the Presentation (the Studio's statuses plus Not accepted; the choice saved into the overview file in place); the broker on record that is Wealth Revolution / Paul / WR reads *Broker on record: Paul Kafentzis* on all three outputs (another broker as printed); an older quote's verdict (*Accepted · now policy <no>* / *Not accepted*) is on its badge on all three outputs, and *Acceptance not confirmed* is a Studio check only.
 
 **Kind-specific, not a difference:** a servicing quote's *On <policy>* line, reason and comparison with the policy; a policy's replacement and pending notes; a new quote's comparison, underwriting and counter offers. **The change moment pay-out (Paul's ruling, 04/12/2026 15:48, option B):** in the Presentation it sits behind the *Your change moment pay-out* sub-tab on BOTH a policy and a quote (a policy's view has *The policy* / *Your change moment pay-out*; the all-policies page shows a button that opens it, not the block under the lines), so nothing needs scrolling; the content is whole, nothing removed. The Studio screen and the PDF stay as they are (the PDF prints only the *Value of your change moment pay-out* table). `tests/browser/t-overview-uniform.js` checks it.

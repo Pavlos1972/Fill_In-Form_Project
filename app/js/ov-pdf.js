@@ -194,7 +194,7 @@
   /* ---------- quotes ---------- */
   var BADGE = { pending: [[253, 239, 207], [143, 82, 0]], accepted: [[223, 240, 227], GREEN], notaccepted: [[251, 227, 224], RED], declined: [[251, 227, 224], RED], medical: [[251, 227, 224], RED], underwriting: [[225, 242, 250], DEEP] };
   function quoteHeader(doc, y, q, state) {
-    var b = BADGE[calc.statusClass(q, state)] || BADGE.pending, got = state && calc.liveCounter(state, q), refused = !!got && calc.counterDead(state, q), label = refused ? 'Counter offer not accepted' : calc.statusText(q), bw = Math.max(48, label.length * 2.5 + 8);          // the badge stays short: a counter offer received is said in the line beside it
+    var b = BADGE[calc.statusClass(q, state)] || BADGE.pending, got = state && calc.liveCounter(state, q), refused = !!got && calc.counterDead(state, q), label = refused ? 'Counter offer not accepted' : ((calc.acceptanceOf(state, q) || {}).verdict ? calc.statusText(q, state) : calc.statusText(q)), bw = Math.max(48, label.length * 2.5 + 8);          // Studio 3.9.4 (item 3): an older quote's verdict (Accepted / Not accepted); the badge stays short: a counter offer received is said in the line beside it
     doc.setFillColor.apply(doc, b[0]); doc.setDrawColor.apply(doc, b[1]); doc.setLineWidth(0.4); doc.roundedRect(M, y, bw, 8, 1.8, 1.8, 'FD');
     setText(doc, b[1], 9.5, true); doc.text(t(label), M + bw / 2, y + 5.4, { align: 'center' });
     var n = '', kind = '';
@@ -448,6 +448,7 @@
     var q = fs.quote, d = schema.parseDMY(q.date);
     setText(doc, fs.last ? AMBERTXT : DEEP, FS.sub + 1, true);
     var hl = doc.splitTextToSize ? doc.splitTextToSize(t(calc.fnaHeadline(state, fs)), CW) : [t(calc.fnaHeadline(state, fs))]; doc.text(hl, M, y + 5); y += 3 + 5 * hl.length;          // Studio 3.5.5 (Paul): the FNA's CP number and date, with his sentence when it is from an earlier review
+    if (fs.last && ((calc.acceptanceOf(state, q) || {}).verdict || q.status !== 'pending')) { setText(doc, calc.statusClass(q, state) === 'notaccepted' ? RED : INK, 9, true); doc.text(t('Status: ' + calc.statusText(q, state)), M, y + 5); y += 5; }          // Studio 3.9.4 (item 3): an older FNA's verdict (Accepted / Not accepted), once it is decided
     y += 8;          /* Studio 3.5.5: the FNA's name, CP number and date are on the heading line above; the table keeps its place on the page (the golden quote table is unchanged) */          /* no premium on the Needs page: the Studio and the Presentation show none (and a last FNA carries none: the rulebook); the quote's premium is on New policy quotes */
     if (!fs.last) { chainOf(state, q, schema.blockOfQuote[q.kind]).forEach(function (x, j) { if (j) y += 6; y = quoteBlock(doc, y, state, x); }); y += 2; }          /* with its counter offers, as every quote page */          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only: its whole quote block (decision, table, premium, pay-out, comparison) */
     else { y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;

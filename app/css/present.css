@@ -471,3 +471,15 @@
 .pres table.fft td .ffin { min-width: 90px; }
 .pres .ffnone { padding: 30px; font-size: 17px; color: var(--muted); }
 .pres .pbar .ptab.fftab { flex: 0 0 auto; margin-right: 6px; }          /* Studio 3.9.3: the tab sits at the right end of the top bar: in the tab row it took a line of its own at 1280 px and the slides lost height */
+/* Studio 3.9.4 (Paul 05/12, item 1a): a quote's status badge is a button; its list opens under it; one line says what was saved, with Undo */
+.pres button.badge.stbtn { cursor: pointer; font-family: inherit; line-height: inherit; }
+.pres button.badge.stbtn:hover, .pres button.badge.stbtn:focus-visible { box-shadow: 0 0 0 3px rgba(39, 168, 224, .35); outline: none; }
+.pres .stcaret { font-size: 11px; }
+.pres .pstmenu { position: fixed; z-index: 60; background: #fff; border: 1px solid #cfd8e0; border-radius: 12px; box-shadow: 0 10px 30px rgba(15, 40, 60, .22); padding: 6px; display: flex; flex-direction: column; min-width: 280px; }
+.pres .pstmenu .stopt { text-align: left; border: 0; background: none; padding: 8px 12px; border-radius: 8px; font: inherit; font-size: 15px; cursor: pointer; color: #1d2b36; }
+.pres .pstmenu .stopt:hover, .pres .pstmenu .stopt:focus-visible { background: var(--wr-soft); outline: none; }
+.pres .pstmenu .stopt.on { font-weight: 700; color: var(--wr-deep); }
+.pres .pstmsg { position: fixed; z-index: 61; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1d2b36; color: #fff; border-radius: 12px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; font-size: 15px; max-width: min(860px, 92vw); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.pres .pstmsg.warn { background: #8f2a1d; }
+.pres .pstmsg[hidden], .pres .pstmenu[hidden] { display: none; }
+.pres .pstmsg .pb { background: #fff; color: #1d2b36; }

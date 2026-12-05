@@ -4,6 +4,16 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.9.4: 5 December 2026 (Studio 3.9.3 to 3.9.4; the Fact Find 6.3, the Risk Application 1.6 and the Investment Application 1.5 keep their numbers)
+
+- **No Fact Find id, list or box changed. The Overview's saved file gains ONE optional key (contract revision kk): `statusBy` (`"person"`) on a quote whose status the adviser chose (Studio or the Presentation's badge).** Page 3.9.4, tags `20261205b` (present.css, ov-schema, ov-calc, ov-store, ov-check, ov-ui, ov-present, ov-pdf).
+- **Item 3 widened (no key):** the Fix Skills chat's test on a real client (05/12): (a) for a servicing quote a later accepted quote in ANY servicing block on the same policy = Not accepted (not only the same block); (b) a current schedule dated on or after the quote whose monthly premium AND cover (life, severe illness, lump sum disability, income protector) do not match the quote's = Not accepted, not taken up, with both figures in the reason (a quote with no premium or no lines, or a schedule with no date, is not judged this way); a signed copy still wins; the amber check only when no rule decides.
+- New calculations: `calc.acceptanceOf` (an older pending quote's verdict from the policy's `quoteNo`, a later accepted quote, a signed copy; never stored), `calc.STATUS_CHOICES`, `calc.statusChoice`; `store.setStatusChoice`; `statusText` / `statusClass` show the verdict.
+- New check `accept.unconfirmed` (Studio screen only, never printed or presented).
+- The broker on record that is Wealth Revolution / Paul / WR is shown as *Paul Kafentzis* (display only).
+- The Presentation's heading cards drop *Disability to age* (display only).
+- `OV.app.setQuoteStatus`, `OV.app.saveOverviewOnly`: the Presentation's status choice saved into the same overview file, renamed in place.
+
 ## Client Overview Studio 3.9.3: 5 December 2026 (Studio 3.9.2 to 3.9.3; the Fact Find 6.3, the Risk Application 1.6 and the Investment Application 1.5 keep their numbers)
 
 - **No key added or removed (contract revision jj unchanged); no Fact Find id, list or box changed.** Page 3.9.3, tags `20261205a` (present.css, ov-schema, ov-calc, ov-check, ov-pdf, ov-view, ov-ui, ov-present); the Studio now also loads `js/schema.js` (the Fact Find's own definition) and the new `js/ov-ffpanel.js`.
