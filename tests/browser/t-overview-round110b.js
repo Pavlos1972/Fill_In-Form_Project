@@ -112,7 +112,7 @@ srv.listen(0, async () => {
   ok(bL && !bL.dis && bL.text === 'View policy schedule' && /Liberty Schedule L-900/.test(bL.t), '2. the Liberty policy has its schedule: ' + (bL && bL.t));
   await p.screenshot({ path: out + '/r14-policies.png' });
   const openAt = async (path, page, label) => {
-    await p.evaluate(pth => document.querySelector('[data-vw="' + pth + '"]').scrollIntoView({ block: 'center' }), path); await p.click('[data-vw="' + path + '"]');
+    await p.evaluate(pth => document.querySelector('[data-vw="' + pth + '"]:not([hidden])').scrollIntoView({ block: 'center' }), path); await p.click('[data-vw="' + path + '"]:not([hidden])');
     await p.waitForSelector('.dvo .dvpage canvas', { timeout: 20000 }); await p.waitForTimeout(800);
     const w = await p.evaluate(() => { const paper = document.querySelector('.dvo .dvpaper'), pr = paper.getBoundingClientRect(), pg = [...document.querySelectorAll('.dvo .dvpage')]; return { title: document.querySelector('.dvo .dvt').textContent, sub: document.querySelector('.dvo .dvs').textContent, tops: pg.map(x => Math.round(x.getBoundingClientRect().top - pr.top)) }; });
     ok(/^Astute report: Astute Report - 20\.11\.26\.pdf$/.test(w.title) && new RegExp('page ' + page).test(w.sub) && Math.abs(w.tops[page - 1]) <= 20, '2. ' + label + ' opens the 2026 report at page ' + page + ': "' + w.title + '", "' + w.sub + '", page tops ' + JSON.stringify(w.tops));

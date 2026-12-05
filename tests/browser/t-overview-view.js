@@ -114,9 +114,9 @@ srv.listen(0, async () => {
   await p.evaluate(() => { const e = document.querySelector('[data-vw].off'); if (e) e.scrollIntoView({ block: 'center' }); }); await p.screenshot({ path: out + '/r6-greyed.png' });
 
   /* ---- 2. a click opens the window inside the page ---- */
-  await p.evaluate(path => { const e = document.querySelector('[data-vw="' + path + '"]'); e.scrollIntoView({ block: 'center' }); document.getElementById('main').scrollTop += 30; }, pa(i8844)); await p.waitForTimeout(150);
+  await p.evaluate(path => { const e = document.querySelector('[data-vw="' + path + '"]:not([hidden])'); e.scrollIntoView({ block: 'center' }); document.getElementById('main').scrollTop += 30; }, pa(i8844)); await p.waitForTimeout(150);
   const before = await p.evaluate(() => ({ y: window.scrollY, m: document.getElementById('main').scrollTop }));
-  await p.click('[data-vw="' + pa(i8844) + '"]');
+  await p.click('[data-vw="' + pa(i8844) + '"]:not([hidden])');
   await p.waitForSelector('.dvo .dvpage canvas', { timeout: 20000 }); await p.waitForTimeout(400);
   const w1 = await p.evaluate(() => ({ n: document.querySelectorAll('.dvo .dvpage').length, title: document.querySelector('.dvo .dvt').textContent, pct: document.querySelector('.dvpct').textContent, role: document.querySelector('.dvo').getAttribute('role'), modal: document.querySelector('.dvo').getAttribute('aria-modal'), pages: window.open === undefined ? 0 : 1, tabs: 1, sub: document.querySelector('.dvs').textContent }));
   ok(w1.n === 2 && w1.title === 'Policy schedule: BR Policy Summary Schedule - 8844.pdf' && w1.pct === '100%' && w1.role === 'dialog' && w1.modal === 'true', '2. the window opens over the screen with the 2 pages of the SUMMARY schedule (not the 40-page manual): "' + w1.title + '", ' + w1.n + ' pages, ' + w1.pct);
@@ -139,10 +139,10 @@ srv.listen(0, async () => {
   ok(!after.open && after.y === before.y && after.m === before.m, '4. Esc closes the window and the screen is exactly where it was (scroll ' + before.m + ' -> ' + after.m + ')');
   ok(after.focus === pa(i8844), '4. the focus goes back to the button that opened it');
   /* the Close button, and a click on the dark edge */
-  await p.click('[data-vw="' + pa(i8844) + '"]'); await p.waitForSelector('.dvo .dvpage canvas'); await p.click('.dvo .dvclose'); await p.waitForTimeout(200);
+  await p.click('[data-vw="' + pa(i8844) + '"]:not([hidden])'); await p.waitForSelector('.dvo .dvpage canvas'); await p.click('.dvo .dvclose'); await p.waitForTimeout(200);
   ok(!(await p.$('.dvo')), '4. the Close button closes it too');
   /* the 40-page "summary schedule" warns that it may be the manual */
-  await p.click('[data-vw="' + pa(i5555) + '"]'); await p.waitForSelector('.dvo .dvpage'); await p.waitForTimeout(500);
+  await p.click('[data-vw="' + pa(i5555) + '"]:not([hidden])'); await p.waitForSelector('.dvo .dvpage'); await p.waitForTimeout(500);
   const warn = await p.evaluate(() => document.querySelector('.dvs').textContent); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   ok(/40 pages.*owner.s manual/.test(warn), '5. a BrightRock schedule file of 40 pages says it may be the owner\'s manual: "' + warn + '"');
   /* a greyed button does nothing */
@@ -153,11 +153,11 @@ srv.listen(0, async () => {
   const fq = await bt('blocks.fna.quotes.0'); ok(fq && !fq.dis && fq.text === 'View quote' && /BR FNA - 100000091/.test(fq.t), '6. the FNA quote has "View quote" beside its name: ' + (fq || {}).t);
   const gd = await bt('blocks.fna.quotes.0.cmp'); ok(gd && !gd.dis && gd.text === 'View guide' && /BR CMPO - 100000091/.test(gd.t), '6. its change moment pay-out has "View guide"');
   await p.screenshot({ path: out + '/r6-quote.png' });
-  await p.click('[data-vw="blocks.fna.quotes.0.cmp"]'); await p.waitForSelector('.dvo .dvpage canvas'); const gt = await p.evaluate(() => document.querySelector('.dvt').textContent); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  await p.click('[data-vw="blocks.fna.quotes.0.cmp"]:not([hidden])'); await p.waitForSelector('.dvo .dvpage canvas'); const gt = await p.evaluate(() => document.querySelector('.dvt').textContent); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   ok(gt === 'Change moment pay-out guide: BR CMPO - 100000091.pdf', '6. the guide opens: "' + gt + '"');
   await p.evaluate(() => OV.app.go('reduced')); await p.waitForTimeout(500);
   const rq = await bt('blocks.reduced.quotes.0'); ok(rq && !rq.dis && /Reduced 100000093 \(renamed\)\.pdf/.test(rq.t), '7. a quote whose file was renamed is still found by its CP number: ' + (rq || {}).t);
-  await p.click('[data-vw="blocks.reduced.quotes.0"]'); await p.waitForSelector('.dvo .dvpage canvas'); const rt = await p.evaluate(() => document.querySelector('.dvt').textContent); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  await p.click('[data-vw="blocks.reduced.quotes.0"]:not([hidden])'); await p.waitForSelector('.dvo .dvpage canvas'); const rt = await p.evaluate(() => document.querySelector('.dvt').textContent); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   ok(/Quote: Reduced 100000093/.test(rt), '7. and opens: "' + rt + '"');
 
   /* ---- 4. statements, a picture, a broken file, a goal report, the legacy plan ---- */
@@ -166,13 +166,13 @@ srv.listen(0, async () => {
   await p.evaluate(() => OV.app.go('now:retire')); await p.waitForTimeout(500);          // Studio 3.0 (spec 7.4): an RA is on Retirement funds
   const i0 = await bt('blocks.investments.items.0'), i1 = await bt('blocks.investments.items.1'), i2 = await bt('blocks.investments.items.2');
   ok(i0 && !i0.dis && i1 === null && i2 && i2.dis && /not in the client.s folder any more/.test(i2.t), '8. an investment that was read from a statement has a button, one with no statement has none, one whose file is gone is greyed with the reason: ' + (i2 || {}).t);
-  await p.click('[data-vw="blocks.investments.items.0"]'); await p.waitForSelector('.dvo .dvimg', { timeout: 15000 }); await p.waitForTimeout(300);
+  await p.click('[data-vw="blocks.investments.items.0"]:not([hidden])'); await p.waitForSelector('.dvo .dvimg', { timeout: 15000 }); await p.waitForTimeout(300);
   const im = await p.evaluate(() => { const i = document.querySelector('.dvimg'); return { w: i.naturalWidth || i.width, shown: Math.round(i.getBoundingClientRect().width), t: document.querySelector('.dvt').textContent }; });
   ok(im.w === 600 && im.shown > 600 && /Statement: Test Provider Statement\.png/.test(im.t), '9. a picture opens in the same window, fitted to the width (natural ' + im.w + ' px, shown ' + im.shown + ' px)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   await p.evaluate(() => OV.app.go('proposed')); await p.waitForTimeout(500);
   const pp = await bt('blocks.proposed.items.0'); ok(pp && !pp.dis && pp.text === 'View quote', '10. a proposed investment has "View quote"');
-  await p.click('[data-vw="blocks.proposed.items.0"]'); await p.waitForSelector('.dvo.native .dvframe, .dvo .dvmsg.bad', { timeout: 15000 }); await p.waitForTimeout(300);
+  await p.click('[data-vw="blocks.proposed.items.0"]:not([hidden])'); await p.waitForSelector('.dvo.native .dvframe, .dvo .dvmsg.bad', { timeout: 15000 }); await p.waitForTimeout(300);
   ok(await p.evaluate(() => !!document.querySelector('.dvo.native .dvframe') && !document.querySelector('.dvo .dvpage')), '10. a file pdf.js cannot read falls back to the browser\'s own viewer in the same window (no error page)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   await p.evaluate(() => OV.app.go('goals')); await p.waitForTimeout(500);
@@ -191,7 +191,7 @@ srv.listen(0, async () => {
   ok(pv.length >= 5 && pv.every(x => !x.hidden && /dvp/.test(x.cls)) && new Set(pv.filter(x => !x.dis).map(x => x.vw)).size === 3 && !pv.some(x => x.dis && pv.some(y => !y.dis && y.vw === x.vw)) && pv.filter(x => x.dis).every(x => /nolinkdoc/.test(x.cls) && x.t === 'Document not linked'), '14. on the Presentation\'s policy list the 3 policies that can be opened have a working button and the others a disabled "Document not linked" button (Studio 3.9.2; an opened policy\'s heading card repeats its button; working policies ' + new Set(pv.filter(x => !x.dis).map(x => x.vw)).size + ', buttons ' + pv.length + '): ' + JSON.stringify(pv.map(x => [x.vw, x.dis])));
   await p.screenshot({ path: out + '/r6-pres.png' });
   const first = await p.evaluate(() => { const e = [...document.querySelectorAll('#pres .dvbtn')].filter(x => !x.hidden && !x.disabled)[0]; return e.getAttribute('data-vw'); });
-  await p.click('#pres [data-vw="' + first + '"]'); await p.waitForSelector('.dvo.dvpres .dvpage canvas', { timeout: 20000 }); await p.waitForTimeout(500);
+  await p.click('#pres [data-vw="' + first + '"]:not([hidden])'); await p.waitForSelector('.dvo.dvpres .dvpage canvas', { timeout: 20000 }); await p.waitForTimeout(500);
   const pw = await p.evaluate(() => { const o = document.querySelector('.dvo'); return { inside: !!o.closest('#pres'), fs: !!document.fullscreenElement, parent: o.parentElement.id || o.parentElement.tagName, still: OV.present.ps.pol, h: Math.round(o.querySelector('.dvwin').getBoundingClientRect().height), vh: innerHeight, title: o.querySelector('.dvt').textContent }; });
   ok(pw.still === null && /^Policy schedule: /.test(pw.title), '15. clicking View never opens the policy row behind it: "' + pw.title + '"');
   ok(pw.h >= pw.vh * 0.9, '15. in the Presentation the window uses nearly the whole screen (' + pw.h + ' of ' + pw.vh + ' px)');

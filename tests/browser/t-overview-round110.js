@@ -263,7 +263,7 @@ srv.listen(0, async () => {
   const vb = await p3.$eval('[data-vw="blocks.policies.items.0"]', e => ({ dis: e.disabled, off: e.classList.contains('off'), t: e.title, text: e.textContent.trim() })).catch(() => null);
   ok(vb && !vb.dis && vb.text === 'View Astute report' && /Astute Report - 20\.11\.26\.pdf/.test(vb.t), '10. the row filled from Astute has "View Astute report" and says which file it opens: ' + JSON.stringify(vb));
   await p3.screenshot({ path: out + '/r13-astute-view.png' });
-  await p3.click('[data-vw="blocks.policies.items.0"]'); await p3.waitForSelector('.dvo .dvpage canvas', { timeout: 20000 }); await p3.waitForTimeout(700);
+  await p3.click('[data-vw="blocks.policies.items.0"]:not([hidden])'); await p3.waitForSelector('.dvo .dvpage canvas', { timeout: 20000 }); await p3.waitForTimeout(700);
   const w = await p3.evaluate(() => { const paper = document.querySelector('.dvo .dvpaper') || document.querySelector('.dvo [tabindex]'); const pg = [...document.querySelectorAll('.dvo .dvpage')]; const pr = paper.getBoundingClientRect(); return { title: document.querySelector('.dvo .dvt').textContent, n: pg.length, sub: (document.querySelector('.dvo .dvs') || {}).textContent || '', tops: pg.map(x => Math.round(x.getBoundingClientRect().top - pr.top)), paperH: Math.round(pr.height) }; });
   ok(/^Astute report: Astute Report - 20\.11\.26\.pdf$/.test(w.title) && w.n === 6, '10. the window is titled "Astute report: ..." and holds the 6 pages: "' + w.title + '", ' + w.n + ' pages');
   ok(/Astute report: page 4/.test(w.sub) && Math.abs(w.tops[3]) <= 20, '10. it opens at page 4, where the policy is listed (page tops ' + JSON.stringify(w.tops) + ' px from the top of the window; sub-title "' + w.sub + '")');

@@ -135,7 +135,7 @@ srv.listen(0, async () => {
   await pg.evaluate(() => { OV.app.setState(OV.store.blank()); const st = OV.app.state; st.header.fname = 'Lean'; st.header.sname = 'Client'; OV.app.setState(st); });
   await pg.click('#btnPresent'); await pg.waitForTimeout(500);
   const pr = await pg.evaluate(() => {
-    const root = document.querySelector('#pres'), cs = getComputedStyle(root), logo = root.querySelector('img.plogo'), tabs = [...root.querySelectorAll('.ptab')], cards = [...root.querySelectorAll('.pcard')];
+    const root = document.querySelector('#pres'), cs = getComputedStyle(root), logo = root.querySelector('img.plogo'), tabs = [...root.querySelectorAll('#pTabs .ptab')], cards = [...root.querySelectorAll('.pcard')];
     return { bg: cs.backgroundColor, logo: !!logo && logo.complete && logo.naturalWidth > 0 && logo.getBoundingClientRect().width > 20, tabs: tabs.map(t => t.textContent).join(), off: root.querySelectorAll('.ptab.off, .ptab:disabled, .pcard.off, .pcard:disabled').length, cards: cards.length };
   });
   ok(pr.bg === 'rgb(255, 255, 255)', '8. the Presentation has a white background: ' + pr.bg);

@@ -111,12 +111,12 @@ srv.listen(0, async () => {
   await rotatePath('Studio View Astute report', studioBtn(['investments', 'now:retire'], 'blocks.investments.items.' + iS));
   /* the Presentation's View button and its statement link */
   await p.click('#btnPresent'); await p.waitForTimeout(500);
-  await rotatePath('Presentation View button', async () => { await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.click('#pres .dvbtn[data-vw="blocks.policies.items.' + iP + '"]'); });
+  await rotatePath('Presentation View button', async () => { await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.click('#pres .dvbtn[data-vw="blocks.policies.items.' + iP + '"]:not([hidden])'); });
   await rotatePath('Presentation statement link', async () => { await p.evaluate(() => OV.present.go('group')); await p.waitForTimeout(400); const l = await p.$('#pres .dvlink[data-vw^="blocks.group.items."]:not(.nolink)'); if (l) await l.click(); else { ok(false, 'item 1: the Presentation has a statement link'); await p.evaluate(() => OV.view.open('blocks.group.items.0', null, 'pres')); } });
   await p.evaluate(() => OV.present.close());
   /* Chrome's own viewer (pdf.js could not open the file): the frame turns, the box changes shape, the window says so */
   await p.evaluate(() => { const real = window.pdfjsLib; window.__realLib = real; const fake = Object.create(real); Object.defineProperty(fake, 'getDocument', { value: () => ({ promise: Promise.reject(new Error('test: pdf.js refused')) }) }); window.pdfjsLib = fake; });
-  await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(300); await p.click('#main .dvbtn[data-vw="blocks.policies.items.' + iP + '"]'); await p.waitForSelector('.dvo.native .dvframe', { timeout: 8000 }).catch(() => null); await p.waitForTimeout(300);
+  await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(300); await p.click('#main .dvbtn[data-vw="blocks.policies.items.' + iP + '"]:not([hidden])'); await p.waitForSelector('.dvo.native .dvframe', { timeout: 8000 }).catch(() => null); await p.waitForTimeout(300);
   const nat = async () => p.evaluate(() => { const f = document.querySelector('.dvo .dvframe'); return f ? { wide: f.offsetWidth > f.offsetHeight, t: f.style.transform, sub: document.querySelector('.dvo .dvs').textContent, eng: document.querySelector('.dvo').getAttribute('data-engine') } : null; });
   const n0 = await nat(); await click('rotr'); const n1 = await nat(); await click('rotr'); const n2 = await nat();
   ok(n0 && n0.eng === 'native' && n0.wide && !n0.t && /Chrome.s own viewer/.test(n0.sub), 'item 1: pdf.js cannot open it: Chrome\'s own viewer, and the window says so: ' + JSON.stringify(n0));
