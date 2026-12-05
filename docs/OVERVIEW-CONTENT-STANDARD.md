@@ -46,7 +46,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | 50% of instalment paid by spouse | if any | if any | if any |
 | Personal risk policies | Spouse pays | if any | if any | if any |
 | Personal risk policies | Standalone | yes | yes | yes |
-| Personal risk policies | Broker on record: Wealth Revolution | yes | yes | yes |
+| Personal risk policies | Broker on record: Paul Kafentzis | yes | yes | yes |
 | Personal risk policies | Loadings and exclusions | yes | if any | if any |
 | Personal risk policies | Non-smoker rates | if any | if any | if any |
 | Personal risk policies | Current policy | if any | if any | if any |
@@ -111,7 +111,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | Loadings and exclusions | if any | if any | if any |
 | Servicing quotes | Standard rates | if any | if any | if any |
 | Servicing quotes | Smoker status not on the document | if any | no | no |
-| Servicing quotes | Disability to age | yes | yes | yes |
+| Servicing quotes | Disability to age | yes | yes | no |
 | Servicing quotes | Reason for the change | yes | no | no |
 | Servicing quotes | Replace quote | yes | no | no |
 | Servicing quotes | Remove quote | yes | no | no |
