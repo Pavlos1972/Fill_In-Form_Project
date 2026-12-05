@@ -93,7 +93,7 @@ srv.listen(0, async () => {
     await p.click('#pStMsg button[data-act="stundo"]'); await p.waitForTimeout(900);
     /* (3) nothing proves it: an amber check on the Studio only */
     await p.click('#pBtnClose'); await p.waitForTimeout(300);
-    await p.evaluate(() => { const st = OV.app.state; st.blocks.policies.items[0].quoteNo = ''; OV.app.setState(st); OV.app.go('now:needs'); }); await p.waitForTimeout(400);
+    await p.evaluate(() => { const st = OV.app.state; st.blocks.policies.items[0].quoteNo = ''; st.blocks.policies.items[0].src.docDate = '01/06/2025'; OV.calc.allQuotes(st).forEach(x => { if (x.number !== '130000555' && x.status === 'accepted') { x.status = 'pending'; x.uw = null; } }); OV.app.setState(st);          /* nothing decides: no CP, the schedule dated before the quote, no later accepted quote (the 3.9.4 fix rules (a) and (b) stay silent) */ OV.app.go('now:needs'); }); await p.waitForTimeout(400);
     ok(/Acceptance not confirmed: BR Personal Covers - 700700001 - Policy Schedule\.pdf/.test(await p.evaluate(() => document.querySelector('body').textContent)), 'Studio: the amber "Acceptance not confirmed" check, with what was looked at');
     ok(!/Acceptance not confirmed/.test(await pdfText('s394-b.pdf')), 'the PDF never prints the check');
     await p.screenshot({ path: out + '/s394-check.png' });
