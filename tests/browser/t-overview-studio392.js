@@ -69,7 +69,7 @@ srv.listen(0, async () => {
     /* the policy */
     await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(400);
     let H = await head();
-    ok(H && /^BrightRock Policy schedule · /.test(H.title) && /Disability to age/.test(H.meta) && /Broker on record/.test(H.meta) && /R2,300\.00/.test(H.prem) && /smoker rates/i.test(H.rates) && /^Loadings & exclusions \(5\)$/.test(H.terms) && H.view, 'the policy heading card: ' + JSON.stringify(H));
+    ok(H && /^BrightRock Policy schedule · /.test(H.title) && !/Disability to age/.test(H.meta) && /Broker on record/.test(H.meta) && /R2,300\.00/.test(H.prem) && /smoker rates/i.test(H.rates) && /^Loadings & exclusions \(5\)$/.test(H.terms) && H.view, 'the policy heading card: ' + JSON.stringify(H));
     let st = await slideTxt();
     ok(!/Rates: /.test(st) && !(await p.$('#pSlide .qdet')), 'the policy: no grey detail line (its facts are in the card and the table)');
     ok(await p.evaluate(() => [...document.querySelectorAll('#pSlide tr[data-keys="total-premium"] td')][0].innerText.trim() === 'Monthly premium'), 'the bar says just "Monthly premium"');

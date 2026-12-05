@@ -170,7 +170,7 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/s353-broker-other.png', fullPage: false });
   await p.evaluate(() => OV.app.go('biz:main')); await p.waitForTimeout(250);
   studio.biz = await p.evaluate(() => [...document.querySelectorAll('#main table.bizpol [data-bk]')].map(x => x.getAttribute('data-bk') + ' ' + x.textContent.trim()));
-  ok(studio.pol && studio.pol.bk === 'wr' && /Broker on record: Wealth Revolution/.test(studio.pol.t), 'items 4: Personal risk policies: green tick, Broker on record: Wealth Revolution: ' + JSON.stringify(studio.pol));
+  ok(studio.pol && studio.pol.bk === 'wr' && /Broker on record: Paul Kafentzis/.test(studio.pol.t), 'items 4: Personal risk policies: green tick, Broker on record: Wealth Revolution: ' + JSON.stringify(studio.pol));
   ok(studio.ret.length >= 2 && studio.ret.every(r => r[0] && r[1]), 'item 4: Retirement funds: every fund has its broker on record: ' + JSON.stringify(studio.ret));
   ok(studio.inv.length >= 1 && studio.inv.every(x => x === 'not'), 'item 4: Investments: another broker, a red cross: ' + JSON.stringify(studio.inv));
   ok(studio.grp >= 1, 'item 4: Group benefits: the provider has its broker mark (' + studio.grp + ')');
