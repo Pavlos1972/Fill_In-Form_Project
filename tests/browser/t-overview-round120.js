@@ -155,7 +155,7 @@ srv.listen(0, async () => {
   const bq = await vbtn('blocks.fna.quotes.1'), bl = await vbtn('blocks.fna.quotes.1.letter');
   ok(bq && !bq.dis && bq.text === 'View quote' && bl && !bl.dis && bl.text === 'View letter', '3. the counter offer has View quote and View letter, both enabled: ' + JSON.stringify([bq, bl]));
   for (const [path, name] of [['blocks.fna.quotes.1', Q_NAME], ['blocks.fna.quotes.1.letter', L_NAME]]) {
-    await p.evaluate(pth => document.querySelector('[data-vw="' + pth + '"]').scrollIntoView({ block: 'center' }), path); await p.click('[data-vw="' + path + '"]');
+    await p.evaluate(pth => document.querySelector('[data-vw="' + pth + '"]:not([hidden])').scrollIntoView({ block: 'center' }), path); await p.click('[data-vw="' + path + '"]:not([hidden])');
     await p.waitForSelector('.dvo .dvpage canvas', { timeout: 20000 }); await p.waitForTimeout(500);
     const title = await p.evaluate(() => document.querySelector('.dvo .dvt').textContent); ok(title.indexOf(name) >= 0, '3. View opens "' + name + '": ' + title);
     await p.keyboard.press('Escape'); await p.waitForTimeout(250);

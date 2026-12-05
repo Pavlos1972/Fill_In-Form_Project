@@ -95,8 +95,8 @@ test('the page is 1.6, no key is added, the year rule covers every kind of quote
   assert.ok(/function uniqueFiles/.test(ui) && /dir \+ ' \\\\ '/.test(ui) && !/grp \? dir/.test(ui), 'every file is told apart by its folder');
   assert.ok(/\(g\.quotes \|\| \[\]\)\.forEach\(function \(f\) \{ flat\.push\(f\); \}\)/.test(fu), 'the review documents of a policy folder reach the flat list, in no group');
   assert.ok(/REVIEW_DIR\.test\(low\) && !\/schedule\|statement\|valuation\/\.test\(low\)/.test(fo) && /quotes: \[\]/.test(fo), 'the walk reads a Review folder by its folder');
-  ['ov-schema', 'ov-docs', 'ov-ui', 'folders', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[tuvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])').test(html), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124[tuvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])/.test(app(f)) && /folders-ui\.js\?v=(?:20261124[tuvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])/.test(app(f)), f));
+  ['ov-schema', 'ov-docs', 'ov-ui', 'folders', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[tuvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])').test(html), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124[tuvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])/.test(app(f)) && /folders-ui\.js\?v=(?:20261124[tuvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])/.test(app(f)), f));
   assert.ok(!/policyFolders|policyScan|latestOverview|g\.quotes/.test(app('js/ov-store.js') + app('js/ov-calc.js')), 'the saved file and its sums are untouched');
 });
 

@@ -241,7 +241,7 @@
       return '<tr' + (d ? ' class="diff"' : '') + '>' + td('<b>' + label + '</b>', 'l') + f(r.life, false, 'life') + f(r.sev, false, 'sev') + f(r.lsd, false, 'lsd') + f(r.ip, true, 'ip') + f(r.premium) + '</tr>';
     };
     return tbl([22, 16, 16, 16, 16, 14], th('', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector p.m.', 'ip') + th('Monthly premium'),
-      row('What you have now', c.view.now) + row('This quote', c.view.quote) + row('Difference', c.view.diff, true) + (c.after ? row(esc(c.after.label), c.view.after) : ''));
+      row(esc(calc.compareLabels(state(), q).now), c.view.now) + row(esc(calc.compareLabels(state(), q).quote), c.view.quote) + row('Difference', c.view.diff, true) + (c.after ? row(esc(c.after.label), c.view.after) : ''));
   }
   function currentQuote(b) { var qs = calc.quotes(state(), b.id); return qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; }
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
@@ -488,8 +488,9 @@
       var ts = P.TABS.filter(function (t) { return t.group === g.id && P.tabOn(st, t.id); }); if (!ts.length) return '';
       return '<span class="ptg" data-group="' + g.id + '">' + (g.title ? '<small class="ptgh">' + esc(g.title) + '</small>' : '<small class="ptgh">&nbsp;</small>') + '<span class="ptgt">' + ts.map(tabBtn).join('') + '</span></span>';
     }).join('');
+    { var ft = $('#pFFTab'); if (ft) ft.classList.toggle('on', ff.open); }          // Studio 3.9.3: the green Fact Find tab, at the right end of the top bar
     $('#pWho').innerHTML = '<b>' + esc(schema.clientFull(st) || 'New client') + '</b><small>Client Overview \u00b7 Presentation \u00b7 ' + esc(st.header.overviewDate || schema.todayDMY()) + '</small>';
-    syncButtons(); paintHL(); paintPanel(); paintState(); if (OV.view) OV.view.paint(); fit();
+    syncButtons(); paintHL(); paintPanel(); paintState(); paintFF(); if (OV.view) OV.view.paint(); fit();
   }
   /* The key-points column is there on a quote or a policy that has the pills, while the switch is on (the library, or the placeholder cards until it is found). */
   function panelOn() { var c = context(), sl = slide(); return ps.tab !== 'map' && ps.keys && !!(c && c.insurer) && !!(sl && sl.querySelector('.pbtn:not([hidden])')); }
@@ -631,23 +632,119 @@
     });
   }
 
+  /* ---------- Studio 3.9.3 (Paul 05/12, item 5, option A): the LIVE FACT FIND panel ----------
+     A green "Fact Find" tab at the end of the tabs opens the client's linked Fact Find INSIDE the Presentation (no Chrome tab, no window), sectioned as the Fact Find is, with its sections down the left. Read-only until Edit;
+     then the boxes are changed by TYPING (this panel has no microphone, no dictation and no speech: the Fact Find page keeps all its voice features). A changed box turns amber. Save to the Fact Find writes the SAME file
+     (OV.app.saveFactFindText: renamed in place "- updated dd.mm.yy", never copied) and the overview fills from it at once (a figure a document gives still wins). Close, Esc or another tab closes the panel; with unsaved
+     changes it is blocked with a message (Save to the Fact Find, or Discard changes). The logic (what is shown, what is written) is OV.ffpanel. */
+  var ff = { open: false, sec: null, edit: false, edits: {}, orig: {}, msg: '', warn: false };
+  function FFS() { return window.FF && FF.schema; }
+  function ffText() { return OV.app && OV.app.ffText; }
+  function ffDirty() { return Object.keys(ff.edits).some(function (k) { return ff.edits[k] !== ff.orig[k]; }); }
+  function ffKey(it, r, c) { return it.kind === 'list' ? 'l:' + it.key + ':' + r.idx + ':' + c.k : 'f:' + it.id; }
+  function ffInput(key, val, opts, free, area, type) {
+    var v = ff.edits.hasOwnProperty(key) ? ff.edits[key] : val, a = ' data-ffk="' + esc(key) + '" aria-label="' + esc(key) + '"';
+    if (area || type === 'area') return '<textarea class="ffin" rows="3"' + a + '>' + esc(v) + '</textarea>';
+    if (opts && opts.length && !free && type !== 'multi') {
+      var list = [''].concat(opts); if (v && list.indexOf(v) < 0) list.push(v);
+      return '<select class="ffin"' + a + '>' + list.map(function (o) { return '<option' + (o === v ? ' selected' : '') + ' value="' + esc(o) + '">' + esc(o || '(not answered)') + '</option>'; }).join('') + '</select>';
+    }
+    return '<input type="text" class="ffin" value="' + esc(v) + '"' + a + '>';
+  }
+  function ffShown(key, val) { var v = ff.edits.hasOwnProperty(key) ? ff.edits[key] : val; return v ? esc(v) : '<span class="ffempty">-</span>'; }
+  function ffChanged(key) { return ff.edits.hasOwnProperty(key) && ff.edits[key] !== ff.orig[key]; }
+  function ffBody(sec) {
+    return sec.items.map(function (it) {
+      if (it.kind === 'head') return '<h4 class="ffh">' + esc(it.title) + '</h4>';
+      if (it.kind === 'field') {
+        var k = 'f:' + it.id; ff.orig[k] = it.value;
+        return '<div class="fff' + (it.type === 'area' ? ' wide' : '') + (ffChanged(k) ? ' ffchg' : '') + '" data-ffbox="' + esc(k) + '"><label>' + esc(it.label) + (it.ro ? ' <small>(worked out by the Fact Find)</small>' : '') + '</label>' +
+          (ff.edit && !it.ro ? ffInput(k, it.value, it.opts, it.free, false, it.type) : '<div class="ffv">' + ffShown(k, it.value) + '</div>') + '</div>';
+      }
+      var head = '<tr>' + it.cols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('') + '</tr>';
+      var rows = it.rows.length ? it.rows.map(function (r) {
+        return '<tr>' + it.cols.map(function (c) { var k = ffKey(it, r, c); ff.orig[k] = OV.ffpanel.str(r.d[c.k]); return '<td class="' + (ffChanged(k) ? 'ffchg' : '') + '" data-ffbox="' + esc(k) + '">' + (ff.edit ? ffInput(k, ff.orig[k], c.opts, c.free, c.area) : ffShown(k, ff.orig[k])) + '</td>'; }).join('') + '</tr>';
+      }).join('') : '<tr><td colspan="' + it.cols.length + '" class="ffempty">None recorded.</td></tr>';
+      return '<div class="ffl"><h4 class="ffh">' + esc(it.title) + '</h4><div class="fflw"><table class="fft"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div></div>';
+    }).join('');
+  }
+  function paintFF() {
+    var el = $('#pFF'), main = $('#pMain'); if (!el) return;
+    el.hidden = !ff.open; if (main) main.hidden = ff.open;
+    if (!ff.open) { el.innerHTML = ''; return; }
+    var t = ffText(), S = FFS(), j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+    var name = (state().factFind && state().factFind.file) || '';
+    var bar = '<div class="ffbar"><b>Fact Find</b><small>' + esc(name) + '</small><span class="sp"></span>' + (ff.msg ? '<span class="ffmsg' + (ff.warn ? ' warn' : '') + '" role="status">' + esc(ff.msg) + '</span>' : '') +
+      (j && S ? (ff.edit ? '<button type="button" class="pb ffsave" data-ffact="save">Save to the Fact Find</button>' + (ffDirty() ? '<button type="button" class="pb" data-ffact="discard">Discard changes</button>' : '<button type="button" class="pb" data-ffact="view">Stop editing</button>') : '<button type="button" class="pb ffedit" data-ffact="edit">Edit</button>') : '') +
+      '<button type="button" class="pb" data-ffact="close">Close &#10005;</button></div>';
+    if (!j || !S) { el.innerHTML = bar + '<div class="ffnone">' + esc(!S ? 'The Fact Find’s form could not be loaded on this page.' : 'No Fact Find is linked to this overview yet. Close the Presentation and use Link Fact Find… at the top of the Studio.') + '</div>'; return; }
+    var secs = OV.ffpanel.model(j, S); if (!ff.sec || !secs.some(function (x) { return x.id === ff.sec; })) ff.sec = secs.length ? secs[0].id : null;
+    var cur = secs.filter(function (x) { return x.id === ff.sec; })[0];
+    var nav = '<nav class="ffnav">' + secs.map(function (x) { var chg = Object.keys(ff.edits).some(function (k) { return ffChanged(k) && x.items.some(function (it) { return (it.kind === 'field' && k === 'f:' + it.id) || (it.kind === 'list' && k.indexOf('l:' + it.key + ':') === 0); }); }); return '<button type="button" class="ffsec' + (x.id === ff.sec ? ' on' : '') + (chg ? ' ffchg' : '') + '" data-ffact="sec" data-s="' + esc(x.id) + '">' + esc(x.title) + '</button>'; }).join('') + '</nav>';
+    el.innerHTML = bar + '<div class="ffwrap">' + nav + '<div class="ffpage' + (ff.edit ? ' editing' : '') + '"><h3>' + esc(cur ? cur.title : '') + '</h3>' + (cur ? ffBody(cur) : '') + '</div></div>';
+  }
+  function openFF() { ff.open = true; ff.msg = ''; ff.warn = false; render(); }
+  /* closes the panel unless typed changes are not saved: then it stays, with the message */
+  function closeFF(force) {
+    if (!ff.open) return true;
+    if (!force && ffDirty()) { ff.msg = 'Unsaved changes in the Fact Find: Save to the Fact Find, or Discard changes, before you leave this panel.'; ff.warn = true; paintFF(); return false; }
+    ff = { open: false, sec: ff.sec, edit: false, edits: {}, orig: {}, msg: '', warn: false }; render(); return true;
+  }
+  function saveFF() {
+    var t = ffText(), S = FFS(); if (!t || !S) return Promise.resolve(false);
+    var edits = Object.keys(ff.edits).filter(function (k) { return ff.edits[k] !== ff.orig[k]; }).map(function (k) {
+      var p = k.split(':'); return p[0] === 'f' ? { kind: 'f', id: p.slice(1).join(':'), v: ff.edits[k] } : { kind: 'l', list: p[1], idx: +p[2], col: p.slice(3).join(':'), v: ff.edits[k] };
+    });
+    var res; try { res = OV.ffpanel.apply(t, edits, S); } catch (e) { ff.msg = 'Not saved: ' + (e.message || e); ff.warn = true; paintFF(); return Promise.resolve(false); }
+    if (!res.changes.length) { ff.edit = false; ff.edits = {}; ff.msg = 'Nothing was changed.'; ff.warn = false; render(); return Promise.resolve(true); }
+    ff.msg = 'Saving…'; ff.warn = false; paintFF();
+    return OV.app.saveFactFindText(res.text).then(function (r) {
+      ff.edit = false; ff.edits = {}; ff.msg = 'Saved to the Fact Find (' + r.name + '): ' + res.changes.length + (res.changes.length === 1 ? ' change' : ' changes') + '. The overview is updated from it.'; ff.warn = false; render(); return true;
+    }, function (e) { ff.msg = 'Not saved: ' + ((e && e.message) || 'the Fact Find could not be written') + '. Your changes are still here.'; ff.warn = true; paintFF(); return false; });
+  }
+  function onFFClick(el) {
+    var a = el.getAttribute('data-ffact');
+    if (a === 'sec') { ff.sec = el.getAttribute('data-s'); paintFF(); }
+    else if (a === 'edit') { ff.edit = true; ff.msg = ''; ff.warn = false; paintFF(); }
+    else if (a === 'view') { ff.edit = false; ff.edits = {}; ff.msg = ''; paintFF(); }
+    else if (a === 'discard') { ff.edits = {}; ff.edit = false; ff.msg = 'Changes discarded.'; ff.warn = false; paintFF(); }
+    else if (a === 'save') saveFF();
+    else if (a === 'close') closeFF();
+  }
+  function onFFInput(el) {
+    var k = el.getAttribute('data-ffk'); ff.edits[k] = el.value;
+    var box = el.closest('[data-ffbox]'); if (box) box.classList.toggle('ffchg', ff.edits[k] !== ff.orig[k]);
+    var nb = $('#pFF [data-ffact="view"], #pFF [data-ffact="discard"]');
+    if (nb && (nb.getAttribute('data-ffact') === 'view') === ffDirty()) paintBarOnly();
+  }
+  function paintBarOnly() {          // the bar's buttons follow (Stop editing / Discard changes) without drawing the boxes again (the box being typed in keeps its focus)
+    var b = $('#pFF .ffbar'); if (!b) return;
+    var x = b.querySelector('[data-ffact="view"], [data-ffact="discard"]'); if (!x) return;
+    if (ffDirty()) { x.setAttribute('data-ffact', 'discard'); x.textContent = 'Discard changes'; } else { x.setAttribute('data-ffact', 'view'); x.textContent = 'Stop editing'; }
+  }
+
   /* ---------- the screen's chrome and the clicks ---------- */
   function build() {
     root = document.createElement('div'); root.className = 'pres'; root.id = 'pres'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Presentation');
     root.innerHTML = '<div class="pbar"><img class="plogo" src="assets/logo.png" alt="Wealth Revolution"><div class="pwho" id="pWho"></div><span class="sp"></span><span class="pkstate" id="pKpState"></span>' +
+      '<button type="button" class="ptab fftab" id="pFFTab" data-act="ffpanel" title="The client\u2019s Fact Find, inside the Presentation">Fact Find</button>' +
       '<button type="button" class="pb" id="pBtnFull" title="Fill the whole screen with the Presentation: the client sees no Chrome tabs, address bar or bookmarks">Full screen</button>' +
       '<button type="button" class="pb" id="pBtnClose" title="Back to the overview (Esc)">Close &#10005;</button></div><div class="ptabs" id="pTabs"></div>' +
-      '<div class="pmain" id="pMain"><div class="pstage" id="pStage"><div class="pslide" id="pSlide"></div></div><aside class="ppanel" id="pPanel" hidden></aside></div>';
+      '<div class="pmain" id="pMain"><div class="pstage" id="pStage"><div class="pslide" id="pSlide"></div></div><aside class="ppanel" id="pPanel" hidden></aside></div><div class="pff" id="pFF" hidden></div>';
     document.body.appendChild(root);
     root.addEventListener('click', function (ev) {
       var vw = ev.target.closest('[data-vw]');                                                       // a View button: the document opens inside the page (a click on it never opens the row behind it)
       if (vw) { ev.preventDefault(); ev.stopPropagation(); if (OV.view) OV.view.open(vw.getAttribute('data-vw'), vw, 'pres'); return; }
       var tr = ev.target.closest('tr[data-keys]'), el = ev.target.closest('[data-act]'), hd = ev.target.closest('th[data-pil]'), act = el && el.getAttribute('data-act');
       var ptw = ev.target.closest('.ptw[data-std]'); if (ptw) ps.at = +ptw.getAttribute('data-std');          // Studio 3.5.2 (item 6): the table clicked decides whose key points show
-      if (ev.target.closest('#pBtnClose')) { close(); return; }
+      var ffa = ev.target.closest('[data-ffact]'); if (ffa) { onFFClick(ffa); return; }          // Studio 3.9.3: the Fact Find panel
+      if (ev.target.closest('#pFF')) return;
+      if (ev.target.closest('#pBtnClose')) { if (closeFF()) close(); return; }
       if (ev.target.closest('#pBtnFull')) { toggleFs(); return; }
       if (!act && hd) { setPil(hd.getAttribute('data-pil'), true); return; }
       if (!act && !tr) return;
+      if (act === 'ffpanel') { if (!ff.open) openFF(); return; }
+      if (ff.open && (act === 'tab' || act === 'blk' || act === 'svgo') && !closeFF()) return;          // another tab closes the panel (blocked while typed changes are not saved)
       if (act === 'tab') { var tb = P.firstBlock(state(), el.getAttribute('data-tab')); if (tb) go(tb); }
       else if (act === 'blk') go(el.getAttribute('data-b'));
       else if (act === 'svgo') go(el.getAttribute('data-b'), +el.getAttribute('data-i'));          // Studio 3.9.2
@@ -665,11 +762,17 @@
       else if (act === 'polall') { ps.pol = null; ps.pil = null; ps.rows = []; render(); }
       else if (tr) { var keys = tr.getAttribute('data-keys').split('|'); setRows([keys[keys.length - 1]], true); }
     });
+    root.addEventListener('input', function (ev) { var t = ev.target.closest && ev.target.closest('[data-ffk]'); if (t) onFFInput(t); });
+    root.addEventListener('change', function (ev) { var t = ev.target.closest && ev.target.closest('[data-ffk]'); if (t) onFFInput(t); });
     window.addEventListener('resize', function () { if (open) fit(); });
     document.addEventListener('ov-view-painted', function () { if (open) fit(); });          // Studio 3.9.2: the View buttons' labels can change after the slide was sized
     ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) { document.addEventListener(n, onFs); });
     document.addEventListener('keydown', function (ev) {
       if (!open) return;
+      if (ff.open) {          // Studio 3.9.3: in the Fact Find panel Esc closes the panel (blocked while changes are not saved); the arrow keys move the cursor in a box, never the slides
+        if (ev.key === 'Escape') { ev.preventDefault(); closeFF(); }
+        return;
+      }
       if (ev.key === 'Escape') {
         ev.preventDefault();
         if (fsEl()) exitFs();                                                                            // the first Esc leaves full screen (the browser usually does it before the page hears the key)
@@ -702,7 +805,7 @@
     if (!root) { kp = loadKP(); build(); }
     if (open) return;
     open = true; prevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; root.hidden = false;
-    ps = { tab: 'map', qi: 0, sub: 'quote', pil: null, rows: [], pol: null, keys: true, exShut: {} };
+    ps = { tab: 'map', qi: 0, sub: 'quote', pil: null, rows: [], pol: null, keys: true, exShut: {} }; ff = { open: false, sec: null, edit: false, edits: {}, orig: {}, msg: '', warn: false };
     render(); setTimeout(fit, 30); paintFs();
     if (OV.view && OV.view.warm) OV.view.warm();                                                          // a click opened this: the client's files are listed (no question to Chrome) so a button that cannot open its file is not shown
     if (wantFull === true) enterFs();                                                                   // "Present full screen": this click is what lets the browser do it
@@ -710,9 +813,10 @@
   }
   function close() {
     if (!open) return;
+    if (ff.open && !closeFF()) return;          // Studio 3.9.3: the Presentation does not close over unsaved Fact Find changes
     exitFs(); open = false; root.hidden = true; document.body.style.overflow = prevOverflow;
   }
   var btn = $('#btnPresent'); if (btn) btn.addEventListener('click', function () { openPres(); });
   var btnFull = $('#btnPresentFull'); if (btnFull) btnFull.addEventListener('click', function () { openPres(true); });
-  OV.present = { open: openPres, close: close, enterFullScreen: enterFs, exitFullScreen: exitFs, toggleFullScreen: toggleFs, get isFullScreen() { return !!fsEl() && fsEl() === root; }, get isOpen() { return open; }, get ps() { return ps; }, applyMoves: applyMoves, go: go, setKeys: setKeys, loadKeyPoints: loadKeyPoints, refreshKeyPoints: refreshKeyPoints, get keyPoints() { return kp; }, kpText: kpText, render: render };
+  OV.present = { open: openPres, close: close, enterFullScreen: enterFs, exitFullScreen: exitFs, toggleFullScreen: toggleFs, get isFullScreen() { return !!fsEl() && fsEl() === root; }, get isOpen() { return open; }, get ps() { return ps; }, applyMoves: applyMoves, go: go, setKeys: setKeys, loadKeyPoints: loadKeyPoints, refreshKeyPoints: refreshKeyPoints, get keyPoints() { return kp; }, kpText: kpText, render: render, get ff() { return ff; }, openFF: openFF, closeFF: closeFF, saveFF: saveFF };
 })();

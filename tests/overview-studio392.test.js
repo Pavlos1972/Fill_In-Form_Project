@@ -80,9 +80,9 @@ test('Studio screen and PDF: the rates once (beside the number), the Instalment 
 });
 
 test('the page is 3.9.2, the layout stays 0.1, the changed files carry new tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.9.2'); assert.strictEqual(schema.version, '0.1');
+  assert.match(schema.pageVersion, /^3\.9\.[23]$/); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['css/overview.css', 'css/present.css', 'css/view.css', 'js/ov-schema.js', 'js/ov-pdf.js', 'js/ov-ui.js', 'js/ov-present.js', 'js/ov-pres.js', 'js/ov-view.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261204h') >= 0 || h.indexOf(f + '?v=20261204i') >= 0 || h.indexOf(f + '?v=20261204j') >= 0, f));
+  ['css/overview.css', 'css/present.css', 'css/view.css', 'js/ov-schema.js', 'js/ov-pdf.js', 'js/ov-ui.js', 'js/ov-present.js', 'js/ov-pres.js', 'js/ov-view.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261204h') >= 0 || h.indexOf(f + '?v=20261204i') >= 0 || h.indexOf(f + '?v=20261204j') >= 0 || h.indexOf(f + '?v=20261205a') >= 0, f));
 });
 
 test('Fix Skills chat faults on 72b06bd: the servicing page is headed "Servicing quotes" with the servicing icon; the front-page card says servicing quote; the Needs note says only what is new', () => {
@@ -103,9 +103,9 @@ test('the Fix Skills chat\'s STOP: a document read by an older reader is found (
   pol.termsCheck = { status: 'none' }; q.printedTerms = { status: 'none', cells: [], exclusions: [] };
   assert.ok(!OV.docs.stalePolicy(pol) && !OV.docs.staleQuote(q), 'read by the current reader: not stale');
   OV.docs.logDoc(s, 'z.pdf', 'policies', 'read');
-  assert.strictEqual(s.documents[s.documents.length - 1].reader, '3.9.2', 'every document read keeps the reader version');
+  assert.strictEqual(s.documents[s.documents.length - 1].reader, OV.docs.READER, 'every document read keeps the reader version');
   const back = store.fromJSON((j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(s)));
-  assert.strictEqual(back.documents[back.documents.length - 1].reader, '3.9.2', 'kept through Save and Open');
+  assert.strictEqual(back.documents[back.documents.length - 1].reader, OV.docs.READER, 'kept through Save and Open');
   const ui = nocom(app('js/ov-ui.js'));
   assert.ok(/!D\.staleQuote\(have, state\)/.test(ui) && /Re-read with ' \+ D\.READER/.test(ui) && /Terms not read yet - /.test(ui) && /btnReread/.test(ui), 'never skipped, counted, the amber line, the menu item');
 });

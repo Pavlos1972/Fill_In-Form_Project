@@ -148,7 +148,7 @@ srv.listen(0, async () => {
   await p.click('#btnPresent'); await p.waitForTimeout(500);
   let f = await fs();
   ok(f.open && f.el === null && f.btn === 'Full screen', '8. Present opens the Presentation as before, not in full screen: ' + JSON.stringify(f));
-  ok(await p.evaluate(() => [...document.querySelectorAll('#pres .pbar button')].map(b => b.id).join() === 'pBtnFull,pBtnClose' && !document.querySelector('#pBtnFull').hidden), '8. the Presentation\'s top bar has Full screen next to Close');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#pres .pbar button')].map(b => b.id).join() === 'pFFTab,pBtnFull,pBtnClose' && !document.querySelector('#pBtnFull').hidden), '8. the Presentation\'s top bar has Full screen next to Close');
   await p.click('#pBtnFull'); await p.waitForTimeout(600); f = await fs();
   ok(f.el === 'pres' && f.btn === 'Exit full screen' && f.rect[0] === 0 && f.rect[1] === 0 && f.rect[2] === f.win[0] && f.rect[3] === f.win[1], '8. Full screen puts the Presentation itself in the browser\'s full-screen mode, edge to edge, and the button says Exit full screen: ' + JSON.stringify(f));
   /* everything keeps working in full screen */

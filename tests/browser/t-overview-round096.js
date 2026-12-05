@@ -154,13 +154,13 @@ srv.listen(0, async () => {
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
   const pol = await p.$eval('[data-vw^="blocks.policies.items."]', e => ({ t: e.title, dis: e.disabled }));
   ok(/BR Policy Summary Schedule - 8844\.pdf/.test(pol.t) && !pol.dis, '7. the BrightRock policy’s button names its file from that list: ' + pol.t);
-  await p.click('[data-vw^="blocks.policies.items."]'); await p.waitForSelector('.dvo .dvpage canvas', { timeout: 15000 });
+  await p.click('[data-vw^="blocks.policies.items."]:not([hidden])'); await p.waitForSelector('.dvo .dvpage canvas', { timeout: 15000 });
   ok(await p.evaluate(() => window.__count) === c0, '7. opening it did not list any folder again (' + c0 + ' listings before, ' + await p.evaluate(() => window.__count) + ' after)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   /* a file that is not in the Load's list is looked for in the whole client folder, with a time limit */
   await p.evaluate(() => { OV.app.go('now:retire'); OV.app.openAll(); }); await p.waitForTimeout(400);          // Studio 3.0: an RA is a retirement fund (its page is Retirement funds)
   await p.evaluate(() => { FF.foldersUI.timeouts.walk = 1500; window.__stall.names = ['Archive']; });
-  const w0 = Date.now(); await p.click('[data-vw^="blocks.investments.items."]');
+  const w0 = Date.now(); await p.click('[data-vw^="blocks.investments.items."]:not([hidden])');
   const settled = await p.waitForFunction(() => { const o = document.querySelector('.dvo'); return o && (o.querySelector('.dvimg') || o.querySelector('.dvmsg.bad') || o.querySelector('.dvframe')); }, null, { timeout: 12000 }).then(() => true, () => false);
   ok(settled && Date.now() - w0 < 9000, '7. a walk through a folder that never answers ends within its time limit (' + (Date.now() - w0) + ' ms): "' + (await p.evaluate(() => { const m = document.querySelector('.dvo .dvmsg'); return m ? m.textContent.slice(0, 110) : 'the document opened'; })) + '"');
   await p.keyboard.press('Escape'); await p.close();

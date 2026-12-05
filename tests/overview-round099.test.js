@@ -13,8 +13,8 @@ test('the page version is 1.0 (0.99 in the 0.99 release), the layout is still 0.
   const schema = require('../app/js/ov-schema.js');
   assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['ov-schema', 'ov-ui', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204)[a-z])').test(h), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:2026112[0-9]|20261130|20261201|20261202|20261203|20261204)[a-z]/.test(app(f)), f));
+  ['ov-schema', 'ov-ui', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z])').test(h), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:2026112[0-9]|20261130|20261201|20261202|20261203|20261204|20261205)[a-z]/.test(app(f)), f));
 });
 
 test('the browser\'s folder window never opens by itself: no auto limit, no auto timer, no auto action (folders-ui.js, ov-ui.js)', () => {

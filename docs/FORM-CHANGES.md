@@ -4,6 +4,15 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.9.3: 5 December 2026 (Studio 3.9.2 to 3.9.3; the Fact Find 6.3, the Risk Application 1.6 and the Investment Application 1.5 keep their numbers)
+
+- **No key added or removed (contract revision jj unchanged); no Fact Find id, list or box changed.** Page 3.9.3, tags `20261205a` (present.css, ov-schema, ov-calc, ov-check, ov-pdf, ov-view, ov-ui, ov-present); the Studio now also loads `js/schema.js` (the Fact Find's own definition) and the new `js/ov-ffpanel.js`.
+- New calculations: `calc.compareLabels` (the compare rows *What you have now (<insurer> <policy no>)* for a servicing quote, *This quote (CP <no>)*), `calc.ratesClash`, `calc.ffSmoker`; `calc.ratesOf` now takes the schedule of the policy a quote is on before the Fact Find (`from: 'policy'`) and its `label` never carries source wording; `calc.pendingChange` text *(Servicing quote · CP <no>)*.
+- New check `rates.ffdiff` (Studio screen only): a schedule's rates the Fact Find's smoker answer contradicts.
+- `OV.view.dedupe`, `OV.view.docKey`: one View button per document per screen.
+- The Presentation's Fact Find panel writes the linked Fact Find file: the typed boxes (`f.<id>` with `st: confirmed`, or a list cell `l.<list>[i].d.<col>` with the row confirmed), one history entry per change (`from: 'Overview Presentation (Fact Find panel)'`) and `modified`; nothing else in the file changes; the file is renamed in place *- updated dd.mm.yy*.
+- `READER` (`js/ov-docs.js`) is its own version `'3.9.3'`, no longer the page version; `READS` (terms `3.9.2`, rates `3.9.3`): a document an older reader read is read again only for the field its item lacks. The readings ask for the smoker status in any form (`docs.smokerRates`).
+
 ## Client Overview Studio 3.9.2: 4 December 2026 (Studio 3.9.1 to 3.9.2; the Fact Find 6.3, the Risk Application 1.6 and the Investment Application 1.5 keep their numbers)
 
 - **No Fact Find id, list, column, choice, sum or tax table changed. The Overview's saved file gains ONE optional key, `documents[].reader` (contract revision jj): Load from client folder reads again a document an older Studio read (terms, rates, a quote's own terms page), *Terms not read yet - Re-read* in amber, More > *Re-read all documents*.** Otherwise display only: the Presentation redesign (structure and names, empty sections hidden in the Presentation only, one heading card, no duplicates, hourglass Waiting period, key points for the waiting period and the Instalment Protector, View buttons everywhere with *Document not linked*), and on the Studio screen and in the PDF the rates once and the Instalment Protector note in red. Page version 3.9.2; tags `20261204h`.

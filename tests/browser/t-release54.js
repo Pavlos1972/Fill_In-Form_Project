@@ -85,7 +85,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/Amy Client: the quote has R4,000 a month; the Fact Find has R5,000/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '3. and name the child');
   await set(q0 + 'lines.1.life.monthly', '5000');
   const cmp = await p.evaluate(() => document.querySelector('[data-comp^="cmp"]').innerText.replace(/\s+/g, ' '));
-  ok(/What you have now/.test(cmp) && /This quote R3,900,000/.test(cmp) && /Difference \+R3,900,000/.test(cmp), '3. "compared with what you have now": three rows: ' + cmp.slice(0, 160));
+  ok(/What you have now/.test(cmp) && /This quote (?:\(CP \d+\) )?R3,900,000/.test(cmp) && /Difference \+R3,900,000/.test(cmp), '3. "compared with what you have now": three rows: ' + cmp.slice(0, 160));
   await p.evaluate(() => OV.app.go('shortfall'));
   const sfT = await p.evaluate(() => { const e = document.querySelector('[data-comp="sf|"]') || document.querySelector('#main table.sf') || document.querySelector('#main'); return e.innerText.replace(/\s+/g, ' '); });
   ok(/Life cover R3,900,000 – – R50,000 R50,000 R3,850,000 Severe illness R500,000 – – – R0 R500,000/.test(sfT), '3. the shortfall is worked out: the retirement annuity (a retirement fund since Studio 3.0) is taken off the life cover only: ' + sfT.slice(0, 200));
