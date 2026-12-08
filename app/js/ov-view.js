@@ -290,6 +290,19 @@
       return Promise.all(pages).then(function (ts) { return ts.join('\n'); });
     });
   }
+  /* Studio 3.10.2 (item 1): the text of a PDF printed from a spreadsheet, row by row: the pieces on one line (the same height) sorted left to right and joined with ' | ', so a reader can tell the cells apart. */
+  function pdfLines(file, maxPages) {
+    return loadPdfJs().then(function (lib) { return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: new Uint8Array(buf), standardFontDataUrl: FONTS }).promise; }); }).then(function (pdf) {
+      var n = Math.min(pdf.numPages, maxPages || 60), pages = [];
+      for (var i = 1; i <= n; i++) pages.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+        var rows = [];
+        tc.items.forEach(function (it) { var str = String(it.str || '').trim(); if (!str || !it.transform) return; var y = it.transform[5], x = it.transform[4], r = rows.filter(function (q) { return Math.abs(q.y - y) <= 2.5; })[0]; if (!r) { r = { y: y, items: [] }; rows.push(r); } r.items.push({ x: x, s: str }); });
+        rows.sort(function (a, b) { return b.y - a.y; });
+        return rows.map(function (r) { return r.items.sort(function (a, b) { return a.x - b.x; }).map(function (q) { return q.s; }).join(' | '); }).join('\n');
+      }));
+      return Promise.all(pages).then(function (ts) { return ts.join('\n'); });
+    });
+  }
   function host() { return document.fullscreenElement || document.webkitFullscreenElement || document.body; }
 
   var ROT = {};
@@ -530,6 +543,6 @@
 
   return {
     VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
+    NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, pdfLines: pdfLines, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

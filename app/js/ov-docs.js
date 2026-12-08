@@ -1080,6 +1080,78 @@
      Fact Find (Audio to Text), which is source (1) itself. entries: [{ name, dir, date, item }]. Returns { overview, factFind, skipped: [{ item, name, why }] }. */
   /* Studio 3.7 (Paul, 04/12/2026, item 7): `before` (a yyyymmdd number: the day THIS review started) leaves out every overview or old Fact Find dated on or after it: this review's own overview (Sitamah's PDF made today) is never an
      "old" overview. The newest one dated before the review is read, whatever its year. */
+  /* Studio 3.10.2 (Paul 08/12 12:37, item 1): the classic overview (a PDF printed from Excel, or the .xlsx itself) is read ON THIS COMPUTER from its text, no model needed. Its lines are cut into blocks by their headings
+     (CURRENT PERSONAL COVERS / FINANCIAL NEEDS ANALYSIS / PROPOSED / SERVICING, then a line with the insurer and the policy or CP number); in each block: the death-related (WOL) income portion = the first rand figure on the
+     line under DEATH RELATED NEEDS (the second figure in the life column), each debt's monthly instalment (the figure on the line under the debt's lump) and its bank, and the household waiting period. Returns the shape the
+     model's reading gives (date, blocks), so applyOldFigures takes it unchanged. Text cells are split on ' | ' (the pdf lines and the xlsx rows) or two spaces. */
+  var CL_INSURERS = /\b(bright\s*rock|liberty|discovery|old\s*mutual|momentum|sanlam|hollard|assupol|metropolitan|clientele|pps|fmi|1life|absa\s*life|standard\s*bank|bidvest|capital\s*legacy)\b/i;
+  var CL_BANKS = /\b(nedbank|absa|fnb|first\s*national\s*bank|standard\s*bank|capitec|wesbank|investec|african\s*bank|discovery\s*bank|tyme\s*bank|go\s*tyme\s*bank|old\s*mutual\s*bank|sa\s*home\s*loans|mercedes[-\s]*benz\s*financial|bmw\s*financial|toyota\s*financial|vw\s*financial)\b/i;
+  var CL_DEBT = /^(debt\b|home\s*loan|bond|mortgage|vehicle|car\s*loan|car\b|credit\s*card|personal\s*loan|overdraft|revolving|rev\s*credit|student\s*loan|store\s*card|business\s*loan|furniture)/i;
+  var CL_NEED = /^(household|child|children|debt\b|home\s*loan|bond|vehicle|car\b|credit\s*card|personal\s*loan|overdraft|revolving|death\s*related|additional\s*expense|total|monthly\s*premium|premium)/i;
+  function clCells(line) { var c = String(line || '').split(/\s*\|\s*|\s{2,}|\t/).map(function (x) { return x.trim(); }).filter(Boolean), out = [];
+    c.forEach(function (x) { if (/^R$/i.test(x)) { out.push('R'); return; } if (out.length && out[out.length - 1] === 'R' && /^-?\d/.test(x)) { out[out.length - 1] = 'R' + x; return; } out.push(x); }); return out; }
+  function clAmt(cell) { var t = String(cell || '').replace(/ /g, ' ').replace(/\s*p\.?\s*m\.?$/i, '').trim(), m = /^(?:R\s*)?(-?\d{1,3}(?:[ ,]\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)$/i.exec(t); if (!m) return null; var v = parseFloat(m[1].replace(/[ ,]/g, '')); return isFinite(v) ? v : null; }
+  function clAmts(line) { return clCells(line).map(clAmt).filter(function (v) { return v !== null; }); }
+  function clLabel(line) { var c = clCells(line); return c.filter(function (x) { return clAmt(x) === null; }).join(' ').trim(); }
+  function classicBlocks(text) {
+    var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.replace(/ /g, ' '); }).filter(function (l) { return l.trim(); });
+    var blocks = [], cur = null, section = null, date = null;
+    lines.forEach(function (l) { if (!date) { var dm = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(l); if (dm && !/\bDOC\b/i.test(l)) date = dm[1] + '/' + dm[2] + '/' + dm[3]; } });
+    var nextAmountLine = function (i) { for (var j = i + 1; j < Math.min(lines.length, i + 5); j++) { var lab = clLabel(lines[j]); if (lab && CL_NEED.test(lab) && !/^\(?wol\)?/i.test(lab)) return null; if (headerOf(lines[j])) return null; var a = clAmts(lines[j]); if (a.length) return { i: j, a: a, label: lab }; } return null; };
+    function headerOf(l) {
+      var t = String(l).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!CL_INSURERS.test(t)) return null;
+      var nums = (t.match(/\b\d{6,12}\b/g) || []); if (!nums.length) return null;
+      if (clCells(l).some(function (c) { var v = /^R/i.test(c) ? clAmt(c) : null; return v !== null && v >= 1000; }) || CL_NEED.test(clLabel(l))) return null;          // a need's row that names an insurer is not a heading
+      var on = /\bon\s+(?:policy\s+)?(?:no\.?\s*)?(\d{6,12})\b/i.exec(t), pol = on ? on[1] : null, num = nums.filter(function (x) { return x !== pol; })[0] || pol;
+      var kind = /\bFNA\b|FINANCIAL\s+NEEDS/i.test(t) ? 'fna' : /SERVIC|PROPOSED|QUOTE|SHORTFALL|REDUCED|COMPARATIVE/i.test(t) ? 'quote' : (section || 'policy');
+      return { kind: kind, insurer: (CL_INSURERS.exec(t) || [])[1] || null, number: num, policyNo: pol && pol !== num ? pol : null, heading: t, debts: [], deathIncomePortion: null, householdWaiting: null };
+    }
+    lines.forEach(function (l, i) {
+      var t = String(l).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+      if (/CURRENT\s+PERSONAL\s+COVER/i.test(t)) section = 'policy';
+      else if (/FINANCIAL\s+NEEDS\s+ANALYSIS/i.test(t)) section = 'fna';
+      else if (/PROPOSED/i.test(t)) section = 'quote';
+      var h = headerOf(l); if (h) { cur = h; blocks.push(cur); return; }
+      if (!cur) return;
+      var lab = clLabel(l), amts = clAmts(l);
+      if (/^death\s*related/i.test(lab) && cur.deathIncomePortion === null) {
+        var nx = nextAmountLine(i); if (nx && amts.length) cur.deathIncomePortion = nx.a[0];
+        return;
+      }
+      if (/^household/i.test(lab) && !cur.householdWaiting) {
+        for (var k = i; k < Math.min(lines.length, i + 3); k++) { var w = clCells(lines[k]).filter(function (x) { return /^\d+\s*(months?|weeks?|days?)$/i.test(x); })[0]; if (w) { cur.householdWaiting = w; break; } }
+      }
+      if (CL_DEBT.test(lab) && amts.length) {
+        var nd = nextAmountLine(i), bm = CL_BANKS.exec(lab) || (nd && CL_BANKS.exec(nd.label || '')), name = lab.replace(/^debt\s*[-:]?\s*/i, '').replace(/\(([^)]*)\)/g, ' ').replace(CL_BANKS, ' ').replace(/[-–,]+\s*$/, '').replace(/\s+/g, ' ').trim();
+        cur.debts.push({ name: name || lab, bank: bm ? bm[1] : null, instalment: nd ? nd.a[0] : null });
+      }
+    });
+    return { date: date, blocks: blocks, local: true };
+  }
+  /* Studio 3.10.2 (item 1c): for every BrightRock policy and quote whose death-related income portion was missing, ONE line saying what the classic overview gave, or exactly why not. */
+  function oldOwnersAll(state) {
+    var pols = calc.active(state.blocks.policies.items), fnas = [], qs = [];
+    schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { ((q.kind === 'fna' || q.kind === 'svfna') ? fnas : qs).push(q); }); });
+    return pols.map(function (o) { return { o: o, peers: pols }; }).concat(fnas.map(function (o) { return { o: o, peers: fnas }; }), qs.map(function (o) { return { o: o, peers: qs }; }));
+  }
+  function ownerName(o) { var ins = s(o.insurer) || 'Insurer'; if (!o.kind) return ins + ' policy ' + (s(o.policyNo) || '(no number)'); return ins + ' ' + calc.kindLabel(o) + ' ' + (s(o.number) ? 'CP ' + s(o.number) : '(no CP number)'); }
+  function deathMissing(state) {
+    return oldOwnersAll(state).filter(function (ow) { return /bright/i.test(s(ow.o.insurer) || ''); }).map(function (ow) {
+      var l = calc.activeLines(ow.o).filter(function (x) { return x.type === 'death'; })[0]; return l && oldMissing(l, 'life.monthly', '', '', !!ow.o.kind) ? { ow: ow, l: l } : null;
+    }).filter(Boolean);
+  }
+  function oldReport(state, before, data, file) {
+    var blocks = Array.isArray(data && data.blocks) ? data.blocks : [];
+    return (before || []).map(function (x) {
+      var o = x.ow.o, l = x.l, nm = ownerName(o), src = l.oldsrc && l.oldsrc['life.monthly'];
+      if (src && src.file === String(file)) return nm + ': death-related income portion R' + calc.fmtR2(l.life.monthly).replace(/^R/, '') + ' filled from ' + file + ' (amber until you tick it).';
+      var bf = blockFor(blocks, x.ow);
+      if (!bf) return nm + ': ' + file + ' has no block for ' + (o.kind ? 'CP ' + (s(o.number) || '?') : 'policy ' + (s(o.policyNo) || '?')) + ', so its death-related income portion stays missing.';
+      if (!calc.isNum(n(bf.b.deathIncomePortion))) return nm + ': the block for it in ' + file + ' prints no death-related income portion, so it stays missing.';
+      return nm + ': ' + file + ' gives R' + n(bf.b.deathIncomePortion) + ', but the box already holds a figure from a newer source, so it was not changed.';
+    });
+  }
   function pickOldSources(entries, before) {
     var own = [];          /* Studio 3.10 (item 4): the Studio's own saved overview (WR Overview - (Surname, Name) - updated dd.mm.yy) is never an old overview: it holds only what the Studio already had, so the classic overview behind it is read */
     entries = (entries || []).filter(function (e) { if (studioOwn(e.name)) { own.push(e); return false; } return true; });
@@ -1192,6 +1264,6 @@
     return !Object.keys(data).some(function (k) { return has(data[k]) && typeof data[k] !== 'object'; }) && !Object.keys(data).some(function (k) { var v = data[k]; return v && typeof v === 'object' && Object.keys(v).some(function (j) { return has(v[j]); }); });
   }
 
-  return { jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });
