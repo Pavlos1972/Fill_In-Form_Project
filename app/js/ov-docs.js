@@ -445,14 +445,23 @@
      its title (Mr = male, Mrs / Ms / Miss = female), its first names, its initials (single letters kept; a first name gives its own initial), and the surname is left out (the client's surname, else the last word): a shared
      surname never decides. */
   function lnorm(v) { return String(v || '').toLowerCase().replace(/[^a-z]/g, ''); }
+  /* two words the same, or one letter apart (a letter added, dropped or changed) when both are four letters or more */
+  function nearWord(a, b) {
+    a = String(a || ''); b = String(b || ''); if (a === b) return true; if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
   var TITLE_SEX = { mr: 'm', mrs: 'f', ms: 'f', miss: 'f', mev: 'f', mnr: 'm' };
   function lifeOf(v, surname) {
     var t = String(v || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(Boolean), title = null;
+    var ti = t.findIndex(function (w) { return /^(mr|mrs|ms|miss|mev|mnr)$/.test(w); }); if (ti > 0) t = t.slice(ti);          /* a label in front of the life ("Joint Life Cover - Mrs <surname>") is not part of it */
     while (t.length && /^(mr|mrs|ms|miss|dr|prof|mev|mnr|adv|rev)$/.test(t[0])) { if (TITLE_SEX[t[0]]) title = t[0]; t.shift(); }
     var sw = String(surname || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(Boolean);
-    if (sw.length && t.length > sw.length && t.slice(-sw.length).join(' ') === sw.join(' ')) t = t.slice(0, -sw.length);
+    /* the surname is taken off the end whole (a compound surname too), also when the schedule spells it one letter differently from the Fact Find; a life written as title + surname then has only its title to decide (the Fix Skills chat's
+       real-file test of 8936dd3: "Joint Life Cover - Mrs <surname>") */
+    if (sw.length && t.length >= sw.length && t.slice(-sw.length).every(function (w, i) { return nearWord(w, sw[i]); })) t = t.slice(0, -sw.length);
     else if (t.length > 1) t = t.slice(0, -1);
-    else if (t.length === 1 && t[0].length > 1 && sw.indexOf(t[0]) >= 0) t = [];
+    else if (t.length === 1 && t[0].length > 1 && sw.some(function (x) { return nearWord(t[0], x); })) t = [];
     var first = t.filter(function (w) { return w.length > 1; }), initials = t.map(function (w) { return w.charAt(0); });
     return { title: title, sex: title ? TITLE_SEX[title] : null, first: first, initials: initials };
   }
@@ -1195,6 +1204,12 @@
       else if (/PROPOSED/i.test(t)) section = 'quote';
       if (isCont && cur) contNext = true;
       var h = headerOf(l);
+      /* Studio 3.10.3 (the Fix Skills chat's real-file test of 8936dd3): the office prints the insurer and product on one line and the policy number on the NEXT line, with the block's first row of figures; the two lines are one heading
+         (the next line's figures stay the block's first row) */
+      if (!h && CL_INSURERS.test(t) && !/\b\d{6,12}\b/.test(t) && !clAmts(l).length && i + 1 < lines.length) {
+        var nx = String(lines[i + 1]).replace(/\bR\s*-?\d[\d ,]*\.\d{2}\b/g, ' '), nn = /\b(\d{6,12})\b/.exec(nx);
+        if (nn && !CL_INSURERS.test(nx)) h = headerOf(t + ' ' + nn[1]);
+      }
       if (h && (contNext || (isCont && cur))) { contNext = false; sinceHead = 99; return; }          // the continuation's own heading (stale number) is not a new block
       if (h) { cur = h; blocks.push(cur); sinceHead = 0; var hd = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(t); if (hd && !/\bDOC\b/i.test(t)) cur.date = hd[1] + '/' + hd[2] + '/' + hd[3]; return; }
       if (!cur) return;
@@ -1217,11 +1232,19 @@
         return;
       }
       /* Studio 3.10.3 (item 6): an extra benefit the office prints on a row of its own (a Retrenchment Protector) is its own figure, never part of the income protector; an income protector row gives that benefit's figure (for the check) */
-      if (/retrenchment\s*protector/i.test(lab)) {
-        for (k = i; k < Math.min(lines.length, i + 3); k++) { if (k > i && isNeedLine(k)) break; var r6 = plainAmts(k); if (r6) { cur.extras.push({ name: (/retrenchment\s*protector/i.exec(lab) || ['Retrenchment Protector'])[0], monthly: r6[r6.length - 1] }); break; } }
+      /* the label may be split over two lines ("Retrenchment" / "Protector"); its figure is on its own row, or printed ABOVE the label (the figure, "Age 65", then the label) in the real classic overview */
+      var retr = /retrenchment\s*protector/i.test(lab) || (/^retrenchment\b/i.test(lab) && i + 1 < lines.length && /^protector\b/i.test(clLabel(lines[i + 1])));
+      if (retr) {
+        var fig = plainAmts(i);
+        for (k = i - 1; !fig && k >= Math.max(0, i - 3); k--) { var lk = clLabel(lines[k]); if (headerOf(lines[k]) || /payable\s+within/i.test(lk)) break; var ak = plainAmts(k); if (ak && (!lk || /^age\s*\d+$/i.test(lk))) fig = ak; }
+        for (k = i + 1; !fig && k < Math.min(lines.length, i + 3); k++) { if (isNeedLine(k)) break; fig = plainAmts(k); }
+        if (fig && !cur.extras.some(function (x) { return x.monthly === fig[fig.length - 1]; })) cur.extras.push({ name: 'Retrenchment Protector', monthly: fig[fig.length - 1] });
         return;
       }
+      if (/^protector\b/i.test(lab) && i > 0 && /^retrenchment\b/i.test(clLabel(lines[i - 1]))) return;
       if (/income\s*protect/i.test(lab) && cur.ipFirst === null) { var r7 = plainAmts(i); if (r7) cur.ipFirst = r7[r7.length - 1]; }          /* the row's own figure only */
+      /* the income protector's figure on a row of its own, "Payable within the first 24 months" under it */
+      if (/payable\s+within/i.test(lab) && cur.ipFirst === null && i > 0) { var r8 = plainAmts(i - 1); if (r8 && !clLabel(lines[i - 1])) cur.ipFirst = r8[r8.length - 1]; }
       if (/^household/i.test(lab) && !cur.householdWaiting) {
         for (k = i; k < Math.min(lines.length, i + 3); k++) { var w = clCells(lines[k]).filter(function (x) { var m = /^(\d+)\s*(months?|weeks?|days?)$/i.exec(x); return m && !(/^month/i.test(m[2]) && +m[1] > 24); })[0]; if (w) { cur.householdWaiting = w; break; } }
       }

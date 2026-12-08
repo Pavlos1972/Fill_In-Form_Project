@@ -323,3 +323,29 @@ test('item 7: a joint policy\'s table has no totals rows; Total income protected
   const br = OV.store.addQuote(s, 'fna'); br.insurer = 'BrightRock'; assert.deepStrictEqual(OV.calc.stdTable(br, s).show, { covers: true, income: true }, 'BrightRock unchanged');
   assert.match(app('js/ov-ui.js'), /T\.show\.income \? '<tr class="tot inc">/); assert.match(app('js/ov-pdf.js'), /T\.show\.income && tot\(/); assert.match(app('js/ov-present.js'), /T\.show\.income \? '<tr class="tot" data-keys="total-ip">/);
 });
+
+/* ---------- the Fix Skills chat's real-file test of 8936dd3: faults A and B (invented figures) ---------- */
+const TWO_POL = ['CLIENT OVERVIEW', '01/12/2026', 'CURRENT PERSONAL COVERS',
+  'LIBERTY LIFESTYLE', 'PROTECTOR 66000050501      R 1 000 000.00      R 200 000.00      R 0.00', 'DOC 01/03/2019', 'Joint Life Cover - Mrs Marlow',
+  '                                   R 10 537.47', 'Payable within the first 24 months', 'R 5 000.00', 'Age 65', 'Retrenchment', 'Protector',
+  'LIBERTY LIFESTYLE', 'PROTECTOR 66000050502      R 800 000.00      R 150 000.00      R 0.00', 'DOC 01/03/2019', 'Joint Life Cover - Mr Marlow',
+  '                                   R 12 000.00', 'Payable within the first 24 months', 'R 6 000.00', 'Age 65', 'Retrenchment', 'Protector',
+  'FINANCIAL NEEDS ANALYSIS', 'BRIGHTROCK FNA 130000555 03/11/2026', 'DEATH RELATED NEEDS   R 900 000.00'].join('\n');
+test('fault A: the classic overview\'s CURRENT PERSONAL COVERS blocks are found when the insurer is on one line and the policy number on the next with the first row of figures; the income protector row above "Payable within" and the Retrenchment Protector figure printed above its label are read; the figure check fires (fails on 8936dd3)', () => {
+  const bl = OV.docs.classicBlocks(TWO_POL).blocks;
+  assert.deepStrictEqual(bl.map(b => [b.kind, b.number, b.ipFirst, b.extras.map(x => x.name + ' ' + x.monthly).join()]), [
+    ['policy', '66000050501', 10537.47, 'Retrenchment Protector 5000'], ['policy', '66000050502', 12000, 'Retrenchment Protector 6000'], ['fna', '130000555', null, '']]);
+  const s = OV.store.blank(); s.factFind = { facts: { header: {} } }; const it = { id: 'pA', lines: [] }; s.blocks.policies.items.push(it);
+  OV.docs.applyPolicy(s, it, { insurer: 'Liberty', product: 'Lifestyle Protector', policyNo: '66000050501', premium: 2400, lines: [{ type: 'other', label: 'Income protector', ip: { monthly: 10534.47 } }] }, 'Liberty schedule.pdf');
+  OV.docs.applyOldFigures(s, OV.docs.classicBlocks(TWO_POL), 'Client Overview 2026.pdf', '01/12/2026');
+  assert.ok(it.extras && it.extras[0].monthly === 5000 && it.extras[0].st === 'verify', 'the Retrenchment Protector comes from the overview, amber');
+  assert.strictEqual(it.lines[0].ip.monthly, 10534.47, 'the schedule wins');
+  assert.ok(JSON.stringify(OV.check.run(s)).includes('Income protector: the schedule gives R10,534.47, the classic overview (Client Overview 2026.pdf) gives R10,537.47'), 'the figure check fires');
+});
+test('fault B: a life written as title + surname only ("Joint Life Cover - Mrs <surname>"), a compound surname, and a surname spelled one letter differently are told apart by the title (fails on 8936dd3)', () => {
+  const run = (fname, sname, gender, lives, names) => { const s = OV.store.blank(); s.header.fname = fname; s.header.sname = sname; s.factFind = { facts: { header: { gender } } }; const it = {}; const jn = OV.docs.jointFrom(s, it, { joint: { lives } }); return names.map(n => OV.docs.isOtherLife(n, jn) ? 'other' : 'self'); };
+  assert.deepStrictEqual(run('Lise', 'Marlow', 'Female', ['MR R MARLOW', 'Mrs L Marlow'], ['Joint Life Cover - Mrs Marlow', 'Joint Life Cover - Mr Marlow']), ['self', 'other']);
+  assert.deepStrictEqual(run('Ruben', 'Marlow', 'Male', ['MR R MARLOW', 'Mrs L Marlow'], ['Joint Life Cover - Mrs Marlow', 'Joint Life Cover - Mr Marlow']), ['other', 'self']);
+  assert.deepStrictEqual(run('Femke', 'Jansen van Vuuren', 'Female', ['Mr P Jansen van Vuuren', 'Mrs F Jansen van Vuuren'], ['Mrs Jansen van Vuuren', 'Mr Jansen van Vuuren']), ['self', 'other']);
+  assert.deepStrictEqual(run('Lise', 'Marlow', 'Female', ['MR R MARLOWE', 'MRS L MARLOWE'], ['Mrs Marlowe', 'Mr Marlowe']), ['self', 'other'], 'the schedule spells the surname one letter differently');
+});
