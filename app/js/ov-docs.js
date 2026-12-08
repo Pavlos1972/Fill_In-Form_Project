@@ -1210,12 +1210,12 @@
         for (var hx = i + 1; hx < Math.min(lines.length, i + 4) && !h; hx++) {
           var nx = String(lines[hx]).replace(/\bR\s*-?\d[\d ,]*\.\d{2}\b/g, ' '), nn = /\b(\d{6,12})\b/.exec(nx);
           if (CL_INSURERS.test(nx) || /\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(nx)) break;
-          if (nn) h = headerOf(t.replace(/\s*\|.*$/, '') + ' ' + nn[1]);
+          if (nn) { h = headerOf(t.replace(/\s*\|.*$/, '') + ' ' + nn[1]); if (h) h._span = [i, hx]; }
         }
       }
       if (h && cur) { prevBlock = cur; prevHeadAt = i; }
       if (h && (contNext || (isCont && cur))) { contNext = false; sinceHead = 99; return; }          // the continuation's own heading (stale number) is not a new block
-      if (h) { cur = h; blocks.push(cur); sinceHead = 0; var hd = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(t); if (hd && !/\bDOC\b/i.test(t)) cur.date = hd[1] + '/' + hd[2] + '/' + hd[3]; return; }
+      if (h) { if (!h._span) h._span = [i, i]; cur = h; blocks.push(cur); sinceHead = 0; var hd = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(t); if (hd && !/\bDOC\b/i.test(t)) cur.date = hd[1] + '/' + hd[2] + '/' + hd[3]; return; }
       if (!cur) return;
       if (isCont) return;
       sinceHead++;
@@ -1268,7 +1268,67 @@
         cur.debts.push({ name: name || lab, bank: bank ? bank[1] : null, instalment: inst });
       }
     });
+    centreRows(lines, blocks);
+    blocks.forEach(function (b) { delete b._span; });
     return { date: date, blocks: blocks, local: true };
+  }
+  /* Studio 3.10.3 (the Fix Skills chat's correction after the retest of 9aac92f): the classic overview is printed from Excel, where a policy's name cell is MERGED and vertically CENTRED over all of its rows, so its heading
+     (the insurer line and the "PROTECTOR <number>" line) sits in the MIDDLE of its rows, not on top. A figures row (two or more rand amounts and no words) with the lines that follow it (Payable within, the life's name, a lone
+     figure and its Retrenchment Protector label) is one row; the rows of a CURRENT PERSONAL COVERS stretch are shared out among its headings so that each heading is as centred among its own rows as it can be (a row inside a
+     heading's lines is centred). Each row keeps its life ("Mrs <surname>"), its income protector (the row's last figure when "Payable within" follows) and its Retrenchment Protector. Only used where such rows exist: other
+     layouts keep the line-by-line reading. */
+  var ROW_NOISE = /^(payable\s+within|the\s+first\s+\d+|months?|age\s*\d+|age\s+rated|retrenchment|protector|wol|\(ood\)|n\/a|smoker\s+rates|non-?smoker\s+rates|doc\b)/i;
+  var ROW_PRODUCT = /\b(protector|plus|cover|option|lifestyle|renewable|top-up|extended|wol|ood|policy|benefit)\b/i;
+  function centreRows(lines, blocks) {
+    var heads = blocks.filter(function (b) { return b.kind === 'policy' && b._span; }); if (!heads.length) return;
+    var first = heads[0]._span[0], startAt = 0, endAt = lines.length;
+    for (var a = first; a >= 0; a--) { if (/CURRENT\s+PERSONAL\s+COVER/i.test(lines[a])) { startAt = a + 1; break; } }
+    var lastHead = heads[heads.length - 1]._span[1];
+    for (var z = lastHead + 1; z < lines.length; z++) { var tz = String(lines[z]); if (/^\s*total\s+covers\s+for\b/i.test(tz) || /FINANCIAL\s+NEEDS\s+ANALYSIS|PROPOSED|SERVIC/i.test(tz) || blocks.some(function (b) { return b.kind !== 'policy' && b._span && b._span[0] === z; })) { endAt = z; break; } }
+    var inHead = function (k) { return heads.some(function (h) { return k >= h._span[0] && k <= h._span[1]; }) || blocks.some(function (b) { return b._span && k >= b._span[0] && k <= b._span[1]; }); };
+    var isRow = function (k) { return clAmts(lines[k]).length >= 2 && !clLabel(lines[k]); };
+    var rows = [];
+    for (var k = startAt; k < endAt; k++) { if (isRow(k) && !(inHead(k) && heads.every(function (h) { return k !== h._span[0] && k !== h._span[1]; }) && false)) rows.push({ at: k, lines: [] }); }
+    if (!rows.length) return;
+    rows.forEach(function (r, j) { var to = j + 1 < rows.length ? rows[j + 1].at : endAt; for (var q = r.at + 1; q < to; q++) if (!inHead(q)) r.lines.push(q); });
+    /* the stretch before the first row is satellite-free: a heading only */
+    rows.forEach(function (r) {
+      var figs = clAmts(lines[r.at]), labs = r.lines.map(function (q) { return clLabel(lines[q]); }), lone = r.lines.filter(function (q) { var am = clAmts(lines[q]); return am.length === 1 && !clLabel(lines[q]); }).map(function (q) { return clAmts(lines[q])[0]; });
+      r.figures = figs; r.ip = labs.some(function (x) { return /payable\s+within/i.test(x); }) ? figs[figs.length - 1] : null;
+      r.extras = labs.some(function (x) { return /^retrenchment\b/i.test(x) || /retrenchment\s*protector/i.test(x) || /^protector$/i.test(x); }) && lone.length ? [{ name: 'Retrenchment Protector', monthly: lone[lone.length - 1] }] : [];
+      /* the life: "Joint Life Cover - Mrs" then the name's pieces in the first cell of the lines that follow */
+      var cells = r.lines.map(function (q) { return (clCells(lines[q])[0] || '').trim(); }), life = '', on = false;
+      cells.forEach(function (c) {
+        var m = /joint\s+life\s+cover\s*-?\s*(mrs|mr|ms|miss)?\b\s*(.*)$/i.exec(c);
+        if (m) { on = true; if (m[1]) life = (m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() + ' ' + (m[2] || '')).trim(); return; }
+        if (!on || !c || clAmt(c) !== null || ROW_NOISE.test(c) || ROW_PRODUCT.test(c)) return;
+        var t2 = /^(mrs|mr|ms|miss)\b\s*(.*)$/i.exec(c);
+        if (t2 && !/^(mrs|mr|ms|miss)\b/i.test(life)) life = (t2[1].charAt(0).toUpperCase() + t2[1].slice(1).toLowerCase() + ' ' + t2[2]).trim();
+        else if (life) life = (life + ' ' + c).trim();
+      });
+      r.life = life || null;
+    });
+    /* share the rows out: contiguous, in order; each heading as centred as it can be among its own rows (a row inside its lines counts as centred), then the nearest */
+    var n = rows.length, m = heads.length, INF = 1e9;
+    var cost = function (h, i0, i1) {
+      if (i1 <= i0) return 1000;          // a heading with no row at all: only when nothing else fits
+      var mid = (h._span[0] + h._span[1]) / 2, before = 0, after = 0, dist = 0;
+      for (var x = i0; x < i1; x++) { var at = rows[x].at; if (at < h._span[0]) before++; else if (at > h._span[1]) after++; dist += Math.abs(at - mid); }
+      return Math.abs(before - after) * 100 + dist;
+    };
+    var dp = [], cut = [];
+    for (var hI = 0; hI <= m; hI++) { dp.push(new Array(n + 1).fill(INF)); cut.push(new Array(n + 1).fill(0)); }
+    dp[0][0] = 0;
+    for (hI = 1; hI <= m; hI++) for (var j1 = 0; j1 <= n; j1++) for (var j0 = 0; j0 <= j1; j0++) { if (dp[hI - 1][j0] >= INF) continue; var c2 = dp[hI - 1][j0] + cost(heads[hI - 1], j0, j1); if (c2 < dp[hI][j1]) { dp[hI][j1] = c2; cut[hI][j1] = j0; } }
+    var end = n;
+    for (hI = m; hI >= 1; hI--) {
+      var st = cut[hI][end], h = heads[hI - 1], mine = rows.slice(st, end);
+      h.rows = mine.map(function (r) { return { life: r.life, figures: r.figures, ip: r.ip, extras: r.extras }; });
+      var withIp = mine.filter(function (r) { return calc.isNum(r.ip); });
+      h.ipFirst = withIp.length ? withIp[0].ip : null;
+      h.extras = []; mine.forEach(function (r) { r.extras.forEach(function (x) { h.extras.push({ name: x.name, monthly: x.monthly, life: r.life }); }); });
+      end = st;
+    }
   }
   /* Studio 3.10.2 (item 1c): for every BrightRock policy and quote whose death-related income portion was missing, ONE line saying what the classic overview gave, or exactly why not. */
   function oldOwnersAll(state) {
@@ -1309,15 +1369,21 @@
   /* Studio 3.10.3 (Paul 08/12 15:46, item 6): what the newest classic overview says about the SAME policy. (a) an extra benefit (a Retrenchment Protector) the schedule did not give is added from the overview, amber; (b) a figure the
      schedule gives and the overview gives differently for the same benefit (the income protector, an extra benefit, the death-related income portion): an amber check with both; the schedule still wins. Kept as item.oldDiff
      [{ what, schedule, overview, file }] (contract revision oo). */
-  function oldExtras(o, b, file, d, filled) {
+  function oldExtras(o, b, file, d, filled, state) {
     if (!o || o.kind) return;
     var diffs = [], differs = function (a, c) { return calc.isNum(a) && calc.isNum(c) && Math.abs(a - c) >= 0.01; };
+    /* a joint policy (the correction after 9aac92f): each row of the overview keeps its life; a row of the OTHER life gives the other life's figures, never this client's */
+    var jn = o.joint && o.joint.self ? { self: o.joint.self, other: o.joint.other, sname: (state && state.header && state.header.sname) || '' } : null;
+    var rowOther = function (life) { return !!(jn && life && isOtherLife(life, jn)); };
+    var rows = Array.isArray(b.rows) ? b.rows : null;
+    if (rows && jn) { var mineRow = rows.filter(function (r) { return calc.isNum(r.ip) && !rowOther(r.life); })[0]; b = Object.assign({}, b, { ipFirst: mineRow ? mineRow.ip : null }); }
     var ipl = calc.activeLines(o).filter(function (l) { return l.assured !== 'other' && l.ip && typeof l.ip === 'object' && calc.isNum(l.ip.monthly) && l.ip.monthly > 0; });
     (Array.isArray(b.extras) ? b.extras : []).forEach(function (x) {
       if (!s(x.name) || !calc.isNum(n(x.monthly))) return;
       o.extras = Array.isArray(o.extras) ? o.extras : [];
-      var mine = o.extras.filter(function (e) { return lnorm(e.name) === lnorm(x.name) && e.assured !== 'other'; })[0];
-      if (!mine) { o.extras.push({ name: s(x.name), monthly: n(x.monthly), lump: null, period: '', wording: '', assured: null, src: { kind: 'oldfig', file: String(file), date: d }, st: 'verify', by: 'page' }); if (filled.indexOf(o) < 0) filled.push(o); }
+      var oth = rowOther(x.life) ? 'other' : null;
+      var mine = o.extras.filter(function (e) { return lnorm(e.name) === lnorm(x.name) && (e.assured || null) === oth; })[0];
+      if (!mine) { o.extras.push({ name: s(x.name), monthly: n(x.monthly), lump: null, period: '', wording: '', assured: oth, life: s(x.life) || '', src: { kind: 'oldfig', file: String(file), date: d }, st: 'verify', by: 'page' }); if (filled.indexOf(o) < 0) filled.push(o); }
       else if (!(mine.src && mine.src.kind === 'oldfig') && differs(mine.monthly, n(x.monthly))) diffs.push({ what: s(mine.name), schedule: mine.monthly, overview: n(x.monthly), file: String(file) });
     });
     if (calc.isNum(n(b.ipFirst)) && ipl.length && ipl.every(function (L) { return differs(L.ip.monthly, n(b.ipFirst)); }))
@@ -1359,7 +1425,7 @@
         if (l.oldv) delete l.oldv;
         if (did) { if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); }
       });
-      oldExtras(ow.o, b, file, d, filled);
+      oldExtras(ow.o, b, file, d, filled, state);
     });
     var wl = data.will && typeof data.will === 'object' ? fillWill(state, data.will, file, 'oldfig') : null; if (wl) filled.push(wl);          // Studio 3.7 (item 9)
     return { filled: filled, word: word, date: d };

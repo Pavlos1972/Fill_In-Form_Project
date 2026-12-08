@@ -356,13 +356,22 @@ const REAL_LINES = ['LIBERTY LIFESTYLE', 'R 1 000 000.00 | R 200 000.00 | R 0.00
   'LIBERTY LIFESTYLE | Age 65', 'Retrenchment', 'PROTECTOR 22222222222', 'Protector', 'DOC 01/03/2018 | Age rated | 3.5% | R1 500.00', 'Smoker rates', 'R 900 000.00 | R 0.00 | R 900 000.00 | R40 000.00', '',
   'Payable within', 'Joint Life Cover - Mr | the first 24', 'Absolute Protector Plus | 1 month', 'Surname van Vuuren | months', 'WOL | (OOD)', 'R25 000.00', 'Age 65', 'Retrenchment', 'Protector',
   'TOTAL COVERS FOR MRS Surname van Vuuren | R 2 000 000.00 | R 200 000.00 | R 900 000.00 | R8 000.00 | R1 800.00'];
-test('fault A again: the real line order (insurer line, a figures row, then PROTECTOR <number>; the first policy\'s Retrenchment figure just before the second heading with its label words after it; the block ends at TOTAL COVERS FOR) gives two policy blocks with their income protector and Retrenchment Protector figures (fails on 93de777)', () => {
+test('fault A again, corrected: the overview is printed from Excel, the policy heading CENTRED over its rows: policy 1 (one row inside its heading) has life and severe illness only; BOTH joint rows (Mrs and Mr, each with its income protector and Retrenchment Protector) belong to policy 2, whose heading sits between them; each row keeps its life (fails on 9aac92f)', () => {
   const bl = OV.docs.classicBlocks(REAL_LINES.join('\n')).blocks.filter(b => b.kind === 'policy');
-  assert.deepStrictEqual(bl.map(b => [b.number, b.ipFirst, b.extras.map(x => x.name + ' ' + x.monthly).join()]), [
-    ['11111111111', 8000, 'Retrenchment Protector 7000'], ['22222222222', 40000, 'Retrenchment Protector 25000']]);
-  const st = OV.store.blank(); st.factFind = { facts: { header: {} } }; const it = { id: 'pR', lines: [] }; st.blocks.policies.items.push(it);
-  OV.docs.applyPolicy(st, it, { insurer: 'Liberty', policyNo: '11111111111', premium: 300, lines: [{ type: 'other', label: 'Income protector', ip: { monthly: 7995 } }] }, 'Liberty schedule.pdf');
+  assert.strictEqual(bl.length, 2);
+  const [p1, p2] = bl;
+  assert.strictEqual(p1.number, '11111111111'); assert.strictEqual(p1.ipFirst, null, 'policy 1 has no income protector'); assert.deepStrictEqual(p1.extras, [], 'and no extra benefit');
+  assert.deepStrictEqual(p1.rows.map(r => r.figures.slice(0, 2)), [[1000000, 200000]], 'its one row: life R1 000 000.00, severe illness R200 000.00');
+  assert.strictEqual(p2.number, '22222222222');
+  assert.deepStrictEqual(p2.rows.map(r => [r.life, r.ip, r.extras.map(x => x.name + ' ' + x.monthly).join()]), [
+    ['Mrs Surname van Vuuren', 8000, 'Retrenchment Protector 7000'], ['Mr Surname van Vuuren', 40000, 'Retrenchment Protector 25000']]);
+  assert.deepStrictEqual(p2.extras.map(x => [x.monthly, x.life]), [[7000, 'Mrs Surname van Vuuren'], [25000, 'Mr Surname van Vuuren']]);
+  /* on her joint policy: her own income protector is compared, her own Retrenchment Protector is hers, his is the other life's */
+  const st = OV.store.blank(); st.header.fname = 'Femke'; st.header.sname = 'Surname van Vuuren'; st.factFind = { facts: { header: { gender: 'Female' } } };
+  const it = { id: 'pR', lines: [] }; st.blocks.policies.items.push(it);
+  OV.docs.applyPolicy(st, it, { insurer: 'Liberty', policyNo: '22222222222', premium: 1500, joint: { lives: ['Mrs F Surname van Vuuren', 'Mr P Surname van Vuuren'] }, lines: [
+    { type: 'other', label: 'Income protector', lifeAssured: 'Mrs F Surname van Vuuren', ip: { monthly: 7995 } }, { type: 'other', label: 'Income protector', lifeAssured: 'Mr P Surname van Vuuren', ip: { monthly: 40000 } }] }, 'Liberty joint.pdf');
   OV.docs.applyOldFigures(st, OV.docs.classicBlocks(REAL_LINES.join('\n')), 'Client Overview 2026.pdf', '01/12/2026');
-  assert.ok(it.extras && it.extras[0].monthly === 7000, 'its Retrenchment Protector, amber from the overview');
-  assert.ok(JSON.stringify(OV.check.run(st)).includes('Income protector: the schedule gives R7,995.00, the classic overview (Client Overview 2026.pdf) gives R8,000.00'), 'the figure check fires');
+  assert.deepStrictEqual((it.extras || []).map(e => [e.monthly, e.assured || 'self']), [[7000, 'self'], [25000, 'other']], 'each Retrenchment Protector on its own life');
+  assert.ok(JSON.stringify(OV.check.run(st)).includes('Income protector: the schedule gives R7,995.00, the classic overview (Client Overview 2026.pdf) gives R8,000.00'), 'her own income protector is compared with her row');
 });
