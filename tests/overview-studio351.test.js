@@ -111,16 +111,16 @@ test('(16:15) the pay-out tables look like the guide: light grey column headings
 
 test('(16:18) an opened policy\'s detail opens below the Total row (policies, investments, retirement funds)', () => {
   const ui = app('js/ov-ui.js');
-  assert.ok(/'<tbody data-comp="poltot\|">' \+ policyTots\(\) \+ '<\/tbody>' \+ dtl \+ '<\/table>/.test(ui));
+  assert.ok(/'<tbody data-comp="(?:poltot\|">' \+ policyTots\(\)|' \+ \(biz \? 'biztot' : 'poltot'\) \+ '\|">' \+ policyTots\(biz\)) \+ '<\/tbody>' \+ dtl \+ '<\/table>/.test(ui));
   assert.ok(/'<tbody data-comp="invtot\|">' \+ invTots\(\) \+ '<\/tbody>' \+ dtl \+ '<\/table>/.test(ui));
   assert.ok(/<\/td><td><\/td><\/tr><\/tbody>' \+ dtl \+ '<\/table>/.test(ui), 'retirement funds');
 });
 
 test('the page is 3.5.1 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[123456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[123456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.1)?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[efgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8a))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[efgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8a))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[efgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[ab]))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[efgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[ab]))').test(html), f + '.css'));
 });
 
 test('(16:23) does it have a change moment pay-out: the document\'s own statement (has / none / not stated) is read and decides the one line; a missing guide never says "does not have"', () => {
