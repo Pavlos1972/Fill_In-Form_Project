@@ -124,6 +124,21 @@
     if (!yes && o.removed) schema.QUOTE_KINDS.reduce(function (a, k) { return a.concat(state.blocks[schema.blockOfQuote[k]].quotes); }, []).forEach(function (c) { if (c.removed && c.removedWith === o.id) { c.removed = false; delete c.removedWith; } });
     o.removed = !!yes; return true;
   }
+  /* Studio 3.10 (Paul, item 8): "Remove policy schedule" keeps the policy listed (insurer, product, number) and clears what its schedule gave: the lines, premium, ACI, ABI, descriptions, terms, pay-out and the source;
+     the policy is marked noSchedule (amber "No policy schedule on file - add one") until a schedule is read again. Returns the snapshot Undo puts back (kept by the page, never in the saved file). The OneDrive file is never touched. */
+  var SCHED_KEYS = ['lines', 'premium', 'aci', 'aciText', 'aciPoints', 'abi', 'baseIncrease', 'benefits', 'terms', 'termsCheck', 'printedTotals', 'cmp', 'cmpFile', 'cmpWhy', 'cmpStatus', 'cmpReason', 'src', 'smoker', 'joint', 'cession', 'ipAge', 'st', 'by', 'match'];
+  function removeSchedule(state, path) {
+    var it = pathGet(state, path); if (!it || typeof it !== 'object' || !Array.isArray(it.lines)) return null;
+    var snap = {}; SCHED_KEYS.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(it, k)) snap[k] = JSON.parse(JSON.stringify(it[k])); });
+    snap.__had = Object.keys(snap); snap.__noSchedule = !!it.noSchedule;
+    SCHED_KEYS.forEach(function (k) { delete it[k]; }); it.lines = []; it.premium = null; it.st = 'verify'; it.by = 'page'; it.noSchedule = true;
+    return snap;
+  }
+  function restoreSchedule(state, path, snap) {
+    var it = pathGet(state, path); if (!it || !snap) return false;
+    SCHED_KEYS.forEach(function (k) { delete it[k]; }); (snap.__had || []).forEach(function (k) { it[k] = snap[k]; });
+    if (!Array.isArray(it.lines)) it.lines = []; if (snap.__noSchedule) it.noSchedule = true; else delete it.noSchedule; return true;
+  }
   /* The type of servicing (round 2.0, the mock-up's "Type of servicing" box): the quote, and the counter offers that belong to it, move to the block of the new type. Returns the quote, or null (not a servicing quote, an unknown type, or a counter offer: it follows its quote). */
   function setServicingType(state, path, kind) {
     var q = pathGet(state, path); if (!q || typeof q !== 'object' || !schema.isServicingKind(q.kind) || !schema.isServicingKind(kind) || q.counterOf) return null;
@@ -739,15 +754,20 @@
      its need lines become ONE line of type "other" (each benefit added up from the lines it was on; the label is the product). Nothing is invented; a policy with no insurer yet is left alone. Returns true when it changed anything. */
   function flattenPolicyLines(item) {
     if (!item || !str(item.insurer) || isBright(item.insurer) || !Array.isArray(item.lines)) return false;
-    var needs = item.lines.filter(function (l) { return l && !l.removed && NEED_TYPES[l.type]; });
-    if (!needs.length) return false;
-    var one = newLine('other', { label: str(item.product) || 'Policy benefits' }), tot = calc.sumLines(needs), first = needs[0], any = function (p, k) { return needs.some(function (l) { var c = l[p]; return c && typeof c === 'object' && calc.isNum(c[k]); }); };
-    schema.PILLARS.forEach(function (p) { p.keys.forEach(function (k) { one[p.id][k] = any(p.id, k) ? tot[p.id][k] : null; }); });
-    var term = needs.map(function (l) { return str(l.term); }).filter(Boolean)[0], wait = needs.map(function (l) { return str(l.waiting); }).filter(function (w) { return w && w !== 'N/A'; })[0], abi = needs.map(function (l) { return l.abi; }).filter(calc.isNum)[0];
-    one.term = term || null; one.waiting = wait || null; one.abi = abi === undefined ? null : abi;
-    one.st = first.st || 'verify'; one.by = first.by || 'page'; one.src = first.src || null;
-    var at = item.lines.indexOf(first), rest = item.lines.filter(function (l) { return !(l && NEED_TYPES[l.type]); });
-    rest.splice(Math.min(at, rest.length), 0, one); item.lines = rest;
+    var all = item.lines.filter(function (l) { return l && !l.removed && NEED_TYPES[l.type]; });
+    if (!all.length) return false;
+    /* Studio 3.10 (Paul, item 2): a joint-life schedule keeps ONE row per life (the other life's row carries assured: 'other') */
+    var groups = [all.filter(function (l) { return l.assured !== 'other'; }), all.filter(function (l) { return l.assured === 'other'; })].filter(function (g) { return g.length; });
+    var made = groups.map(function (needs) {
+      var one = newLine('other', { label: str(item.product) || 'Policy benefits' }), tot = calc.sumLines(needs), first = needs[0], any = function (p, k) { return needs.some(function (l) { var c = l[p]; return c && typeof c === 'object' && calc.isNum(c[k]); }); };
+      schema.PILLARS.forEach(function (p) { p.keys.forEach(function (k) { one[p.id][k] = any(p.id, k) ? tot[p.id][k] : null; }); });
+      var term = needs.map(function (l) { return str(l.term); }).filter(Boolean)[0], wait = needs.map(function (l) { return str(l.waiting); }).filter(function (w) { return w && w !== 'N/A'; })[0], abi = needs.map(function (l) { return l.abi; }).filter(calc.isNum)[0];
+      one.term = term || null; one.waiting = wait || null; one.abi = abi === undefined ? null : abi;
+      one.st = first.st || 'verify'; one.by = first.by || 'page'; one.src = first.src || null; if (first.assured === 'other') one.assured = 'other';
+      return one;
+    });
+    var at = item.lines.indexOf(all[0]), rest = item.lines.filter(function (l) { return !(l && NEED_TYPES[l.type]); });
+    Array.prototype.splice.apply(rest, [Math.min(at, rest.length), 0].concat(made)); item.lines = rest;
     return true;
   }
   /* A quote that is in a block twice (the same number: a document read twice, a folder listing the same file twice) is kept ONCE: the copy with the change moment pay-out, else with more lines, else the first one.
@@ -813,6 +833,6 @@
   }
 
   return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
-    setRemoved: setRemoved, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
+    setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

@@ -63,7 +63,7 @@ const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replac
     const W = JSON.parse(fs.readFileSync(GOLD, 'utf8'));
     for (const r of ['screen', 'present', 'pdf']) for (const k of ['fna', 'comparative']) {
       const same = W[r][k] === G[r][k];
-      ok(same, '4. the ' + r + '\'s ' + k + ' quote table is exactly the golden table (written from 3.4 on the word of Paul, 2 December: the standard table; rewritten for 3.5.1 on his word of 16:14: only Total covers under Income protector filled, and an empty totals cell N/A)' + (same ? '' : ' (differs at character ' + [...W[r][k]].findIndex((c, i) => c !== G[r][k][i]) + ')'));
+      ok(same, '4. the ' + r + '\'s ' + k + ' quote table is exactly the golden table (written from 3.4 on the word of Paul, 2 December: the standard table; rewritten for 3.5.1 on his word of 16:14: only Total covers under Income protector filled, and an empty totals cell N/A; rewritten ONCE for 3.10 item 6 on his word of 08/12: two decimals on every rand amount)' + (same ? '' : ' (differs at character ' + [...W[r][k]].findIndex((c, i) => c !== G[r][k][i]) + ')'));
       if (!same) { fs.writeFileSync(out + '/golden-' + r + '-' + k + '.expected.txt', W[r][k]); fs.writeFileSync(out + '/golden-' + r + '-' + k + '.actual.txt', G[r][k]); }
     }
   }

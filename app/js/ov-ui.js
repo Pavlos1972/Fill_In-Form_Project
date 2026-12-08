@@ -7,9 +7,29 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var DRAFT_KEY = 'wr-overview-draft', CLIENT = '_client';
   /* The View buttons (0.95): a document-backed item's button, or nothing where it has no document; painted after every draw so a greyed one says why. */
+  /* Studio 4.0: the application opens OVER the page (and over the Presentation in full screen): the real Risk or Investment Application in a frame, filled from the linked Fact Find (handover.send) and the quote (handover.sendQuote).
+     Save works as on its own page (its file name, folder and PDF); Close (or Esc) takes the frame away and the page underneath is exactly as it was. */
+  var appOv = null;
+  function closeApplication() { if (appOv) { appOv.remove(); appOv = null; } }
+  function openApplication(path) {
+    var x = store.pathGet(state, path), q = calc.appQuote(state, x), HF3 = window.FF && FF.handover; if (!q) return false;
+    if (!ffText || !HF3) { toast('This client\u2019s Fact Find is not linked yet: use Link Fact Find\u2026 (at the top) first, so the application opens with this client.', 8000); return false; }
+    HF3.send(ffText, (state.factFind && state.factFind.file) || ''); HF3.sendQuote(q);
+    closeApplication();
+    var form = q.app === 'risk' ? 'Risk Application' : 'Investment Application', amt = q.app === 'risk' ? q.premium : q.amount, title = form + ' \u00b7 ' + q.name;
+    var sub = 'For: ' + q.name + (calc.isNum(amt) ? ' \u00b7 ' + calc.fmtR(amt) + (q.app === 'risk' || q.contribution === 'monthly' ? ' p.m.' : '') : '');
+    appOv = document.createElement('div'); appOv.className = 'appov'; appOv.setAttribute('role', 'dialog'); appOv.setAttribute('aria-label', title);
+    appOv.innerHTML = '<div class="appbar"><div class="appttl"><b>' + esc(form) + '</b><small>' + esc(sub) + '</small></div><span class="grow"></span><button type="button" class="btn small" data-appclose aria-label="Close and go back to the quote">Close</button></div><iframe class="appframe" title="' + esc(title) + '" src="' + (q.app === 'risk' ? 'short-risk.html' : 'capture-sheet.html') + '?from=factfind&quote=1"></iframe>';
+    appOv.querySelector('[data-appclose]').addEventListener('click', closeApplication);
+    (document.fullscreenElement || document.body).appendChild(appOv);
+    return true;
+  }
+  window.addEventListener('keydown', function (e) { if (appOv && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeApplication(); } }, true);
   function vb(path) { return OV.view ? OV.view.button(state, path, 'studio') : ''; }
   /* Studio 3.9.1 (Paul 15:16): the rates in RED beside the number, on every policy and quote (as printed, else the Fact Find's, marked) */
   function ratesSpan(x) { var r = calc.ratesOf(state, x); return r ? '<span class="rates red">' + esc(r.label) + '</span>' : ''; }
+  /* Studio 4.0 (Paul's GO 04/12 14:50, corrected 14:54): the Application button beside View quote, only on a NEW quote pending or accepted (calc.appFor) */
+  function ab(path) { var x = store.pathGet(state, path), a = calc.appFor(state, x); return a ? ' <button type="button" class="btn small appbtn" data-appq="' + path + '" title="Opens the ' + (a === 'risk' ? 'Risk' : 'Investment') + ' Application over this page, filled from the Fact Find and this quote"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6M9 18h4"/></svg>Application</button>' : ''; }
   function paintView() { if (OV.view) OV.view.paint(); }
 
   var openSet = {}, openDefault = false, recent = {}, checksOpen = false, checksInner = false, NOTICE_MS = 10000;      // See more (the items that are open) and the removed notices: only for this visit, never in the saved file
@@ -310,7 +330,7 @@
   function dispIn(v, kind, path) {
     if (v === 'Not found') return calc.NOT_ON_DOC;          // Studio 3.1: never "Not found" in a box
     if (kind === 'money' && calc.isNum(v) && path && PREM_PATH.test(path)) return calc.fmtPrem(v);
-    if (kind === 'money') return calc.isNum(v) ? (v < 0 ? '-R' + fmtIn(-v) : 'R' + fmtIn(v)) : fmtIn(v);
+    if (kind === 'money') return calc.isNum(v) ? calc.fmtPrem(v) : fmtIn(v);          // Studio 3.10 (item 6): two decimals in every rand box too
     if (kind === 'pct') return calc.isNum(v) ? fmtIn(v) + '%' : fmtIn(v);
     return kind === 'num' ? fmtIn(v) : (v == null ? '' : String(v));
   }
@@ -423,7 +443,7 @@
     var need = '<b>' + esc(r.need) + '</b>';
     if (l.type === 'child') need += '<div class="two">' + inp(p + '.name', 'text', '', 'Name') + inp(p + '.sname', 'text', '', 'Surname') + '</div>';
     else if (l.type === 'debt') need += '<div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '') + (r.payNote ? '<small class="paynote">' + esc(r.payNote) + '</small>' : '');          /* Studio 3.5.4 (item 5); Studio 3.7 (item 5): who pays it */
-    else if (l.type === 'other') need = inp(p + '.label', 'text', '', 'Description');
+    else if (l.type === 'other') need = (calc.isJoint(c) ? '<b class="jneed' + (r.other ? ' jother' : '') + '">' + esc(r.need) + '</b>' : '') + inp(p + '.label', 'text', '', 'Description');          /* Studio 3.10 (item 2): a joint policy's row names the life it covers */
     if (r.chip) need += '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // the type chip: Accelerated or Standalone
     function pillar(pid) {
       var cell = r.cells[pid]; if (cell.na) return NA_TD;
@@ -441,7 +461,7 @@
       (r.wait.na ? NA_TD : '<td>' + inpShow(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
       (k === 0 ? '<td class="c aci1c" rowspan="' + n + '"><span class="aci" data-aci="' + c.id + '">' + (T.aci ? esc(T.aci) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td>' : '') +
       (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShow(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
-      (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td>' : '') + '</tr>';
+      (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + (T.premiumLabel ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : '') + (T.premiumOther ? '<small class="jprem">' + esc(T.premiumOther) + '</small>' : '') + '</td>' : '') + '</tr>';
   }
   function stdTotRowsHTML(c, T, bal, isPolicy) {
     var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; }, cv = T.totals[0], iv = T.totals[1];
@@ -486,7 +506,7 @@
       rows.map(function (r) {
         var f = function (v) { return r[2] && v !== 'N/A' ? '<span class="a ' + (v > 0.004 ? 'up' : v < -0.004 ? 'down' : '') + '">' + calc.fmtDiff(v) + '</span>' : amt(v); };
         return '<tr class="' + (r[2] ? 'diff' : '') + '"><td>' + r[0] + '</td><td class="c">' + f(r[1].life) + '</td><td class="c">' + f(r[1].sev) + '</td><td class="c">' + f(r[1].lsd) + '</td><td class="c">' + f(r[1].ip) + '</td><td class="c">' + f(r[1].premium) + '</td></tr>';
-      }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">' + (c.servicing ? 'This quote is not tied to a policy yet, so "what you have now" is nothing: choose the policy above.' : 'There are no current policies yet, so "what you have now" is nothing.') + '</p>');
+      }).join('') + '</tbody></table></div>' + (c.nowCount ? '' : '<p class="foot">' + (c.servicing ? 'This quote is not tied to a policy yet, so "what you have now" is nothing: choose the policy above.' : 'There are no current policies yet, so "what you have now" is nothing.') + '</p>') + (c.notes && c.notes.length ? '<p class="foot jnote">What you have now ' + esc(c.notes.join('; ')) + '.</p>' : '');
   }
   /* Studio 3.5 (Paul, 2 December): the change moment pay-out LOOKS LIKE BrightRock's own table: read-only text under a header band "Your change moment pay-out value", the columns Today | Projected value at your change
      moment date | Pay-out date, the guide's rows in its order and wording, a cell the guide leaves blank a plain blank cell (never an empty box), the guide's own lines under it. The entry boxes live only inside a closed
@@ -703,19 +723,38 @@
   function policyRow(e, idx) {
     var it = e.item, su = calc.policySummary(it), has = calc.activeLines(it).length, tick = bkIcon(it), wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
     var b = it.benefits || {}, bd = function (k) { return b[k] ? '<small class="d bd">' + esc(b[k]) + '</small>' : ''; }, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at;
-    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.polName(it)) + '</b><small class="d">' + esc([it.product, calc.polStart(it)].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (calc.ratesOf(state, it) ? '<small class="d rates red">' + esc(calc.ratesOf(state, it).label) + '</small>' : '') + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
+    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.polName(it)) + '</b>' + (it.noSchedule ? '<small class="d amberline nosched">' + NO_SCHED + '</small>' : '') + (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + '<small class="d">' + esc([it.product, calc.polStart(it)].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (calc.ratesOf(state, it) ? '<small class="d rates red">' + esc(calc.ratesOf(state, it).label) + '</small>' : '') + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
       '<td class="c">' + (has ? amt(su.life) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(su.sev) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(su.lsd) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(su.ip) : amt(null)) + bd('ip') + '</td>' +
       '<td class="c">' + esc(has ? su.wait : '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
+  }
+  /* Studio 3.10 (Paul, item 8): two Remove buttons on every policy, each with Undo and a hover text; the OneDrive files are never touched */
+  var NO_SCHED = 'No policy schedule on file - add one';
+  var RM_SCHED_TIP = 'Removes this schedule and its figures, but keeps the policy listed so you can add the correct schedule. The file in your folder is not touched.';
+  var RM_POL_TIP = 'Removes this whole policy from the Overview (for example a policy picked up by mistake, or one that has lapsed or been cancelled). The file in your folder is not touched.';
+  var schedUndo = {};
+  function polRemoveBtns(p, it) {
+    return '<span class="polrm">' + (it.noSchedule ? '' : '<button type="button" class="lnk rmsched" data-delsched="' + p + '" title="' + esc(RM_SCHED_TIP) + '">Remove policy schedule</button>') +
+      '<button type="button" class="lnk rmpol" data-delpol="' + p + '" title="' + esc(RM_POL_TIP) + '">Remove policy</button></span>';
+  }
+  function polNotices() {
+    var list = state.blocks.policies.items || [], out = '';
+    list.forEach(function (it, i) {
+      var p = 'blocks.policies.items.' + i;
+      if (it.removed && fresh(p)) out += '<p class="gone" data-notice="' + p + '">' + esc(calc.polName(it)) + ' removed from the Overview. <button type="button" class="lnk" data-undo="' + p + '">Undo</button></p>';
+      if (!it.removed && schedUndo[p] && fresh(p + '.schedule')) out += '<p class="gone" data-notice="' + p + '.schedule">The policy schedule of ' + esc(calc.polName(it)) + ' was removed; the policy stays listed. <button type="button" class="lnk" data-undosched="' + p + '">Undo</button></p>';
+    });
+    return out;
   }
   /* The ABI column of a policy row (spec 7.1): the policy's own, else each line's (5% / 0% / 3% / 3%). */
   function abiSummary(it) { var v = calc.abiList(it); return v ? '<span class="a abil">' + esc(v).replace(/ \/ /g, ' /&#8203; ') + '</span>' : pctShow(null); }
   function policyTots() {
     var pt = calc.policyTotals(state), st = calc.policySummaryTotals(state);          /* Studio 3.5.2 (item 3) */
-    return '<tr class="tot grand"><td colspan="2">Total</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>';
+    var jn = calc.jointNotes(state);          /* Studio 3.10 (item 2) */
+    return '<tr class="tot grand"><td colspan="2">Total</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '');
   }
   function policyTable() {
     var ps = calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state);
-    if (!ps.length) return emptyLine('No personal risk policies in place.');
+    if (!ps.length) return polNotices() + emptyLine('No personal risk policies in place.');
     var dtl = '';          /* Studio 3.5.1 (Paul 16:18): the Total row stays directly under the policy rows; an opened policy's detail opens below it */
     var rows = ps.map(function (e, i) {
       var at = state.blocks.policies.items.indexOf(e.item);
@@ -723,7 +762,7 @@
         (policyUnder(e.item, 'blocks.policies.items.' + at) ? '<tr><td colspan="10">' + policyUnder(e.item, 'blocks.policies.items.' + at) + '</td></tr>' : '') + '</tbody>' : '');          /* Studio 3.3 (item 2) */
       return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri);
     }).join('');
-    return '<div class="ovw"><table class="ovt pols std">' + STD_COLGROUP + '<thead><tr><th colspan="2">Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +          /* Studio 3.4: the standard table's columns */
+    return polNotices() + '<div class="ovw"><table class="ovt pols std">' + STD_COLGROUP + '<thead><tr><th colspan="2">Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +          /* Studio 3.4: the standard table's columns */
       '<tbody data-comp="poltot|">' + policyTots() + '</tbody>' + dtl + '</table></div>';
   }
   function policiesBlock() {
@@ -883,7 +922,7 @@
   /* ---------- 11 Investments & goals: this review's investment quotes and the goal analysis reports ---------- */
   function proposedRow(it, i) {
     var p = 'blocks.proposed.items.' + i;
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(it.type) + '</b><span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td>' + esc(calc.tradeName(it.provider) || '') + '</td><td>' + esc(it.quote || '') + '</td><td class="c">' + amt(it.lump) + '</td><td class="c">' + (calc.isNum(it.monthly) ? '<span class="a">' + RP(it.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) +
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(it.type) + '</b><span class="dvrow">' + vb(p) + ab(p) + seeBtn(it.id) + '</span></td><td>' + esc(calc.tradeName(it.provider) || '') + '</td><td>' + esc(it.quote || '') + '</td><td class="c">' + amt(it.lump) + '</td><td class="c">' + (calc.isNum(it.monthly) ? '<span class="a">' + RP(it.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) +
       '</td><td class="c">' + amt(it.netInvested) + '</td><td class="c">' + pctShow(it.aci) + '</td></tr>';
   }
   function proposedBlock() {
@@ -931,7 +970,7 @@
     /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
        (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
     var p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(q.id), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
-    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + '<span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) +
+    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + '<span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) + ab(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
     var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
@@ -1060,7 +1099,7 @@
   /* ---------- blocks 9, 10, 11 ---------- */
   function proposedCard(it, i) {
     var p = 'blocks.proposed.items.' + i;
-    return '<article class="qcard" data-row="' + p + '"><header><h3>' + esc(it.type) + ' · ' + esc(calc.tradeName(it.provider) || '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-del="' + p + '" title="Remove">Remove</button></header><div class="grid qh">' +
+    return '<article class="qcard" data-row="' + p + '"><header><h3>' + esc(it.type) + ' · ' + esc(calc.tradeName(it.provider) || '') + '</h3>' + stb(p) + vb(p) + ab(p) + '<span class="grow"></span><button type="button" class="x" data-del="' + p + '" title="Remove">Remove</button></header><div class="grid qh">' +
       lab('Investment type', sel(p + '.type', schema.PROPOSED_TYPES, 'text', false)) + lab('Provider', inp(p + '.provider', 'text')) + lab('Quote number', inp(p + '.quote', 'text')) + lab('Contribution', sel(p + '.contribution', schema.CONTRIBUTIONS, 'text', false)) +
       lab('Lump sum (R)', inp(p + '.lump', 'money')) + lab('Monthly premium (R)', inp(p + '.monthly', 'money')) + lab('Boost (%)', inp(p + '.boostPct', 'pct')) + lab('Net amount invested (R)', inp(p + '.netInvested', 'money')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + '</div></article>';
   }
@@ -1657,6 +1696,7 @@
   function intakeOne(file, o) {
     o = o || {}; if (file.wrTarget && !o.target) o = Object.assign({}, o, { target: file.wrTarget });                 // the legacy plan's own item is the target of a statement found in its policy folder
     var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
+    if (block === 'group' && o.block !== 'group' && D.personalOwner(state, {}, file.name)) block = 'policies';          /* Studio 3.10 (Paul, item 1): its name carries a personal policy's number, or names a personal policy's insurer with no scheme word */
     if (!block) return Promise.resolve({ unknown: true, file: file });
     cls = cls || { number: '', date: '' };
     if (block === 'bremail') return intakeEmail(file, o, cls);
@@ -1680,7 +1720,8 @@
         if (block === 'followup') { notice = 'Read: nothing new for these covers'; data = { items: {} }; }          // the notes were read; they say nothing about medical aid, gap cover, will, legacy plan or short-term: not an error
         else { failure = 'Claude read the document but found no figures in it (a scan it could not read, or not the kind of document it was said to be).'; data = null; }
       }
-      if (block === 'policies' && data && !o.block && /group|fund|benefit statement|membership/i.test(String(data.docKind || ''))) { progEnd(nb, 'done', 'A group or fund statement: read again as one'); return intakeOne(file, Object.assign({}, o, { block: 'group' })); }          /* Studio 3.8 (Paul, item 1): a document read as a policy schedule that says it is a group benefit or fund statement goes to Group risk benefits */
+      if (block === 'group' && data && o.block !== 'group' && D.personalOwner(state, data, file.name)) { progEnd(nb, 'done', 'A personal policy schedule: read again as one'); return intakeOne(file, Object.assign({}, o, { block: 'policies' })); }          /* Studio 3.10 (Paul, item 1): a personal policy is ALWAYS personal, wherever it sits */
+      if (block === 'policies' && data && !o.block && /group|fund|benefit statement|membership/i.test(String(data.docKind || '')) && !D.personalOwner(state, data, file.name)) { progEnd(nb, 'done', 'A group or fund statement: read again as one'); return intakeOne(file, Object.assign({}, o, { block: 'group' })); }          /* Studio 3.8 (Paul, item 1): a document read as a policy schedule that says it is a group benefit or fund statement goes to Group risk benefits */
       progStep(nb, 80, 'Filling it in…');
       if (block === 'cmp' && !data) o = Object.assign({}, o, { cmpWhy: lwhy === 'scan' && read ? 'scankey' : lwhy || (read ? 'table' : 'scan') });          /* Studio 3.5.4 (item 3) */
       var r = put(file, block, cls, data, o);
@@ -2463,9 +2504,10 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
+    if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
@@ -2482,6 +2524,9 @@
     if (t.hasAttribute('data-delguide')) { if (!window.confirm('Remove this change moment pay-out guide and its whole block?')) return; var dg = store.pathGet(state, t.getAttribute('data-delguide')); if (dg) { dg.cmp = null; delete dg.cmpFile; delete dg.cmpWhy; } touch(); drawMain(); return; }
     if (t.hasAttribute('data-addq')) { var nq = store.addQuote(state, t.getAttribute('data-addq')); openSet[nq.id] = true; touch(); drawMain(); var cards = document.querySelectorAll('.qcard'); if (cards.length) cards[cards.length - 1].scrollIntoView({ block: 'start' }); return; }
     if (t.hasAttribute('data-addp')) { var np = store.newProposed(); state.blocks.proposed.items.push(np); openSet[np.id] = true; touch(); drawMain(); return; }
+    if (t.hasAttribute('data-delpol')) { var dp = t.getAttribute('data-delpol'); store.setRemoved(state, dp, true); markRemoved(dp); touch(); drawMain(); return; }          // Studio 3.10 (item 8)
+    if (t.hasAttribute('data-delsched')) { var ds = t.getAttribute('data-delsched'), sn = store.removeSchedule(state, ds); if (sn) { schedUndo[ds] = sn; markRemoved(ds + '.schedule'); touch(); drawMain(); } return; }
+    if (t.hasAttribute('data-undosched')) { var us = t.getAttribute('data-undosched'); if (store.restoreSchedule(state, us, schedUndo[us])) { delete schedUndo[us]; delete recent[us + '.schedule']; touch(); drawMain(); } return; }
     if (t.hasAttribute('data-del')) {
       var path = t.getAttribute('data-del'), o = store.pathGet(state, path);
       if (o && /\.quotes\.\d+$/.test(path) && !window.confirm('Remove this quote? You can bring it back with Undo for about 10 seconds.')) return;
@@ -2560,6 +2605,7 @@
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
   window.OV.app = { setQuoteStatus: setQuoteStatus, saveOverviewOnly: saveOverviewOnly, openText: openText, get fileName() { return fileHandle ? fileHandle.name : ""; }, get dirty() { return dirty; }, linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+    openApplication: openApplication, closeApplication: closeApplication, setFFText: function (t, name) { ffText = t; if (name && state.factFind) state.factFind.file = name; },
     openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;

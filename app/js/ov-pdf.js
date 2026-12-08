@@ -26,6 +26,22 @@
   var center = function (s, extra) { return { content: t(s), styles: Object.assign({ halign: 'center' }, extra || {}) }; };
 
   function setText(doc, c, size, bold) { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(c[0], c[1], c[2]); }
+  /* Studio 3.10 (Paul, item 5): the PDF speaks to the client: "you" and "your", never "the client" or the third person. Every string the PDF draws (text and table cells) passes through you(). */
+  function you(s) {
+    if (typeof s !== 'string' || !/client/i.test(s)) return s;
+    return s.replace(/\bthe client(?:'|\u2019)s\b/g, 'your').replace(/\bThe client(?:'|\u2019)s\b/g, 'Your')
+      .replace(/\b([Tt])he client (has|is|was|does)\b/g, function (m, T, v) { return (T === 'T' ? 'You' : 'you') + ' ' + ({ has: 'have', is: 'are', was: 'were', does: 'do' })[v]; })
+      .replace(/\bThe client\b/g, 'You').replace(/\bthe client\b/g, 'you');
+  }
+  function speak(doc) {
+    var text = doc.text, at = doc.autoTable, split = doc.splitTextToSize;
+    var cell = function (c) { return c && typeof c === 'object' && !Array.isArray(c) ? (typeof c.content === 'string' ? Object.assign({}, c, { content: you(c.content) }) : c) : you(c); };
+    var rows = function (rs) { return Array.isArray(rs) ? rs.map(function (r) { return Array.isArray(r) ? r.map(cell) : r; }) : rs; };
+    doc.text = function (s) { var a = [].slice.call(arguments); a[0] = Array.isArray(s) ? s.map(you) : you(s); return text.apply(doc, a); };
+    if (typeof split === 'function') doc.splitTextToSize = function (s) { var a = [].slice.call(arguments); a[0] = you(s); return split.apply(doc, a); };
+    if (typeof at === 'function') doc.autoTable = function (o) { if (o && typeof o === 'object') o = Object.assign({}, o, { head: rows(o.head), body: rows(o.body) }); return at.call(doc, o); };
+    return doc;
+  }
   function table(doc, y, o) {
     var cs = {}; o.colw.forEach(function (w, i) { cs[i] = { cellWidth: w, halign: o.align && o.align[i] || 'right' }; });
     doc.autoTable({ startY: y, margin: { left: M, right: M, top: 4, bottom: 4 }, theme: 'grid', head: o.head, body: o.body, tableWidth: CW, columnStyles: cs,
@@ -90,7 +106,10 @@
     var name = schema.clientFull(state) || 'New client', h = state.header, lg = FF.logo, top = H / 2 - 22, bottom = H / 2 + 33;
     doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]); doc.rect(0, top, W, bottom - top, 'F');
     if (lg && lg.data) { try { doc.addImage(lg.data, 'PNG', M, H - 34, 40, 40 * lg.h / lg.w); } catch (e) { /* the logo is optional */ } }
-    setText(doc, [255, 255, 255], FS.name, true); doc.text(t(name), W / 2, H / 2 - 4, { align: 'center' });
+    var nsz = FS.name; setText(doc, [255, 255, 255], nsz, true);          /* Studio 3.10 (item 9): a long name shrinks (to 18) and wraps by whole words inside the page */
+    var nl = doc.splitTextToSize ? doc.splitTextToSize(t(name), CW) : [t(name)];
+    while (nl.length > 1 && nsz > 18) { nsz -= 2; doc.setFontSize(nsz); nl = doc.splitTextToSize(t(name), CW); }
+    doc.text(nl, W / 2, H / 2 - 4 - (nl.length - 1) * nsz * 0.2, { align: 'center' });
     setText(doc, [255, 255, 255], 20, false); doc.text('Your financial overview', W / 2, H / 2 + 12, { align: 'center' });
     setText(doc, [255, 255, 255], 12, false);
     var bits = ['Prepared ' + (h.overviewDate || schema.todayDMY()), h.broker ? 'by Broker ' + h.broker : '', h.astuteDate ? 'Astute report: ' + h.astuteDate : ''].filter(Boolean).join('     ');
@@ -112,7 +131,7 @@
         r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
       if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontSize: FS.small, textColor: T.aci ? INK : AMBERTXT } });          /* Studio 3.4: the small font keeps whole words in the narrow ACI column */
       row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT, fontSize: FS.small } : undefined));
-      if (k === 0) row.push({ content: t(AP(T.premium)), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontStyle: 'bold' } });
+      if (k === 0) row.push({ content: t(AP(T.premium) + (T.premiumLabel ? '\nJoint premium' : '') + (T.premiumOther ? '\n(per life)' : '')), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontStyle: 'bold' } });          /* Studio 3.10 (item 9): the long joint label is a full-width row under the table, never squeezed into the narrow premium cell */
       return row;
     });
   }
@@ -172,6 +191,8 @@
   function linesTable(doc, y, c, isPolicy, age) {
     var body = stdBody(c);
     if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c), isPolicy));          // spec 4.4: every table has its totals rows
+    var JT = body.length && calc.isJoint(c) ? calc.stdTable(c, curState) : null;          /* Studio 3.10 (item 2): the joint premium label in full, under the lines */
+    if (JT && (JT.premiumLabel || JT.premiumOther)) body.push([{ content: t([JT.premiumLabel, JT.premiumOther].filter(Boolean).join('   ')), colSpan: STD_W.length, styles: { halign: 'left', fontStyle: 'italic', textColor: DEEP } }]);
     if (!body.length) return y;
     var head = stdHeadRow(c, age);
     var tOwner = isPolicy ? c : calc.isServicing(c) ? calc.quoteTermsItem(c) : null;          /* Studio 3.9.1: a servicing quote's own terms too */
@@ -199,10 +220,22 @@
     setText(doc, b[1], 9.5, true); doc.text(t(label), M + bw / 2, y + 5.4, { align: 'center' });
     var n = '', kind = '';
     setText(doc, INK, FS.sub, true);
-    doc.text(t(calc.quoteHeading(q, state)), M + bw + 5, y + 5.6);
-    var rq = calc.ratesOf(state, q); if (rq) { var hw = doc.getTextWidth ? doc.getTextWidth(t(calc.quoteHeading(q, state))) : 0; setText(doc, RED, FS.sub, true); doc.text(t(rq.label), M + bw + 8 + hw, y + 5.6); setText(doc, INK, FS.sub, true); }          /* Studio 3.9.1 (Paul 15:16): the rates in red beside the number */          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
-    if (got && !refused) { setText(doc, DEEP, FS.sub, true); doc.text(t(got.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received'), M + 1, y + 13); return y + 17; }          // said on a line of its own: beside the long badge it ran off the page
-    return y + 12;
+    var ex = headWithRates(doc, t(calc.quoteHeading(q, state)), calc.ratesOf(state, q), M + bw + 5, y + 5.6);          /* Studio 3.10 (item 9): the heading wraps whole words inside the page; the red rates go beside it or onto the next line, never off the page */          /* Studio 3.9.1 (Paul 15:16): the rates in red beside the number */          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
+    if (got && !refused) { setText(doc, DEEP, FS.sub, true); doc.text(t(got.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received'), M + 1, y + 13 + ex); return y + 17 + ex; }          // said on a line of its own: beside the long badge it ran off the page
+    return y + 12 + ex;
+  }
+  /* Studio 3.10 (Paul, item 9): a heading and its red rates label inside the page: the heading wraps by whole words at the right margin; the rates sit beside its last line when they fit, else on a line of
+     their own under it. Draws in INK (heading) and RED (rates) at size FS.sub, bold; returns the extra height used (0 when it all fits on one line). */
+  function headWithRates(doc, head, rates, x, y, color) {
+    var room = W - M - x, lh = FS.sub * 0.45, lines = doc.splitTextToSize ? doc.splitTextToSize(head, room) : [head], ex = (lines.length - 1) * lh;
+    setText(doc, color || INK, FS.sub, true); doc.text(lines, x, y);
+    if (rates) {
+      var lab = t(rates.label), lw = doc.getTextWidth ? doc.getTextWidth(String(lines[lines.length - 1])) : 0, rw = doc.getTextWidth ? doc.getTextWidth(lab) : 0;
+      setText(doc, RED, FS.sub, true);
+      if (x + lw + 3 + rw <= W - M) doc.text(lab, x + lw + 3, y + ex); else { ex += lh; doc.text(lab, x, y + ex); }
+      setText(doc, color || INK, FS.sub, true);
+    }
+    return ex;
   }
   function cmpTable(doc, y, q, st) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, a grey band over Today / Projected / Pay-out date, the rows as printed, the guide's own lines; a guide not on file says so */
     var m = q.cmp;
@@ -234,7 +267,7 @@
     var c = calc.compare(state, q); setText(doc, DEEP, FS.sub, true); doc.text('Compared with what you have now', M, y + 5); y += 8;
     var row = function (label, r, d) { var f = function (v) { return right(v === 'N/A' ? 'N/A' : d ? calc.fmtDiff(v) : A(v), d ? { fontStyle: 'bold', fillColor: PALE } : {}); };          /* Studio 3.5.3 (item 6) */ return [{ content: label, styles: { halign: 'left', fontStyle: d ? 'bold' : 'normal', fillColor: d ? PALE : [255, 255, 255] } }, f(r.life), f(r.sev), f(r.lsd), f(r.ip), f(r.premium)]; };
     return table(doc, y, { head: [['', 'Life cover', 'Severe illness', 'Lump sum disability', 'Income protector p.m.', 'Monthly premium']], colw: [63, 42, 42, 42, 42, 42], align: ['left', 'right', 'right', 'right', 'right', 'right'],
-      body: [row(calc.compareLabels(state, q).now, c.view.now), row(calc.compareLabels(state, q).quote, c.view.quote), row('Difference', c.view.diff, true)].concat(c.after ? [row(c.after.label, c.view.after)] : []) });
+      body: [row(calc.compareLabels(state, q).now, c.view.now), row(calc.compareLabels(state, q).quote, c.view.quote), row('Difference', c.view.diff, true)].concat(c.after ? [row(c.after.label, c.view.after)] : []).concat(c.notes && c.notes.length ? [[{ content: 'What you have now ' + c.notes.join('; ') + '.', colSpan: 6, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]] : []) });
   }
   /* The underwriting decision of a counter offer (round 1.3, Paul 25 November): the decision and ONE plain summary, "Underwriting terms of the counter offer letter": the loadings of the pillars that carry one, the ONE reason for them, and every exclusion
      once with the pillars it covers and the insurer's own wording. The same words as the screen and the Presentation (calc.termsSummary). A reason read from the e-mail and not yet checked prints too, as an amber term does. */
@@ -322,14 +355,14 @@
       return [[tickCell(e), amtCell('life', has ? A(su.life) : '-'), amtCell('sev', has ? A(su.sev) : '-'), amtCell('lsd', has ? A(su.lsd) : '-'), amtCell('ip', has ? PM(su.ip) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
     var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(st.life)), f(A(st.sev)), f(A(st.lsd)), f(PM(st.ip)), f(''), f(''), f(''), f(AP(prem))]; }, st = calc.policySummaryTotals(state);
-    rows.push(tot('Total', pt.all, pt.premium.all, ORANGE));          // Studio 3.0 (spec 3): one Total row
+    rows.push(tot('Total', pt.all, pt.premium.all, ORANGE));
+    var jn = calc.jointNotes(state); if (jn.length) rows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
       var phd = t(calc.polName(e.item) + (e.item.product ? ' \u00b7 ' + e.item.product : '') + ' \u00b7 ' + calc.polStart(e.item)), rpp = calc.ratesOf(state, e.item);
-      setText(doc, DEEP, FS.sub, true); doc.text(phd, M, y + 10);
-      if (rpp) { var pw = doc.getTextWidth ? doc.getTextWidth(phd) : 0; setText(doc, RED, FS.sub, true); doc.text(t(rpp.label), M + pw + 3, y + 10); }          /* Studio 3.9.1: the rates in red beside the number */
+      y += headWithRates(doc, phd, rpp, M, y + 10, DEEP);          /* Studio 3.10 (item 9): wraps inside the page */          /* Studio 3.9.1: the rates in red beside the number */
       y = linesTable(doc, y + 12, e.item, true, e.item.ipAge || state.header.disabilityAge);
       y = policyTermsPDF(doc, y + 2, e.item);
       y = cmpTable(doc, y + 4, e.item, state);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines
@@ -510,14 +543,14 @@
     var jsPDF = window.jspdf.jsPDF, pages = pagesOf(state), ids = pages.ids, orient = function (h) { return h > W ? 'portrait' : 'landscape'; };
     var heights = ids.map(function (id) {
       if (id === 'cover') return MIN_H;
-      var scratch = new jsPDF({ unit: 'mm', format: [W, 4000], orientation: 'portrait' });
+      var scratch = speak(new jsPDF({ unit: 'mm', format: [W, 4000], orientation: 'portrait' }));
       return Math.max(MIN_H, Math.ceil(drawPage(scratch, state, id, 4000, true, pages) + M));
     });
-    var doc = new jsPDF({ unit: 'mm', format: [W, heights[0]], orientation: orient(heights[0]) });
+    var doc = speak(new jsPDF({ unit: 'mm', format: [W, heights[0]], orientation: orient(heights[0]) }));
     ids.forEach(function (id, i) { if (i) doc.addPage([W, heights[i]], orient(heights[i])); drawPage(doc, state, id, heights[i], false, pages); });
     if (doc.setDisplayMode) doc.setDisplayMode('fullpage', 'single');
     if (doc.setProperties) doc.setProperties({ title: schema.fileName(state), subject: 'Client Overview', author: 'Wealth Revolution' });
     return doc;
   }
-  OV.pdf = { build: build, pagesOf: pagesOf, TABS: TABS, W: W, MIN_H: MIN_H };
+  OV.pdf = { build: build, pagesOf: pagesOf, TABS: TABS, W: W, MIN_H: MIN_H, you: you };
 })();
