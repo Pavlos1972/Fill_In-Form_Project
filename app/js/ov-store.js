@@ -177,9 +177,9 @@
   }
   function autoDecline(state, q, was) {
     var root = calc.parentOf(state, q) || q, out = { quote: q, flipped: [], second: null };
-    if (q.status !== 'accepted' || was === 'accepted') return out;
+    if (q.status !== 'accepted' || was === 'accepted' || calc.declined(q)) return out;          // item 4c: a quote the insurer declined is not an acceptance
     var others = competing(state, root);
-    var already = others.filter(function (x) { var lv = calc.effectiveQuote(state, x); return x.status === 'accepted' && !(lv !== x && calc.dead(lv)); });
+    var already = others.filter(function (x) { var lv = calc.effectiveQuote(state, x); return x.status === 'accepted' && !calc.declined(x) && !(lv !== x && calc.dead(lv)); });
     if (already.length) { if (!calc.isServicing(root)) { out.second = { q: root, was: !!root.second }; root.second = true; } return out; }
     others.forEach(function (x) {
       if (x.statusBy === 'person' || (x.status && x.status !== 'pending')) return;
@@ -202,6 +202,7 @@
   function setStatusChoice(state, path, id) {
     var q = quoteAt(state, path), c = (calc.STATUS_CHOICES || []).filter(function (x) { return x.id === id; })[0]; if (!q || !c) return null;
     if (q.counterOf && c.uw && c.uw !== 'pending') return null;
+    if (!q.counterOf && c.status === 'accepted' && schema.UW_DECLINED.indexOf(c.uw) >= 0) q.uw = c.uw;          // item 4c: set before the decision, so a decline never sets the others to Not accepted
     setStatus(state, path, c.status); if (!q.counterOf && c.status === 'accepted') q.uw = c.uw || 'pending';
     return q;
   }
@@ -221,6 +222,14 @@
     var old = q.terms.reason && typeof q.terms.reason === 'object' ? q.terms.reason : {};
     q.terms.reason = { text: t, kind: old.kind || null, st: 'confirmed', by: 'person' }; return q;
   }
+  /* Studio 3.10.3 (item 4c): the reason for the decline typed by the adviser (his word: no later reading replaces it); an empty text takes it away. confirmDecline: the reason read from an e-mail is checked. */
+  function setDeclineReason(state, path, text) {
+    var q = quoteAt(state, path); if (!q) return null;
+    var t = String(text == null ? '' : text).trim();
+    if (!t) { delete q.uwReason; return q; }
+    q.uwReason = { text: t, src: null, st: 'confirmed', by: 'person' }; return q;
+  }
+  function confirmDecline(state, path) { var q = quoteAt(state, path), r = q && q.uwReason; if (!r || r.st !== 'verify') return false; r.st = 'confirmed'; r.by = 'person'; return true; }
   /* A counter offer to the quote at `path` (round 1.2): a new quote of the same kind in the same block, linked by counterOf to the quote the client accepted, with NO lines (they come from the counter offer quote) and the replacements of the
      original (a counter offer is the same replacement). o: what is known (number, date, premium, offer). Returns the new quote, or null when the quote at `path` is not one a counter offer can be added to. */
   function addCounterOffer(state, path, o) {
@@ -890,7 +899,7 @@
     return out;
   }
 
-  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

@@ -113,17 +113,29 @@
   }
   /* Risk Application 1.8 / Studio 3.10.3 (Paul 08/12/2026, item 3): when the full path would pass the Windows limit, the file is saved under a shorter name, in this order until it fits (each step keeps the one before):
      1. drop " p.m.", 2. the client in the brackets as initials + surname, 3. drop the cents of the rand amount. Returns the names after each step (the original first), the extension kept. */
-  function shorterNames(fileName) {
+  /* Studio 3.10.3 (Fix Skills chat's test of a5947ea): step 2 writes the client as the initials of the FIRST NAMES plus the WHOLE surname, from the Fact Find's names
+     (names = { fname, sname }): "(Femke Jansen van Vuuren)" -> "(F Jansen van Vuuren)"; only when the names are not known (or the bracket does not end with that surname) the last word is taken as the surname. */
+  function shortClient(nm, names) {
+    var w = nm.trim().split(/\s+/), sn = names && String(names.sname || '').trim(), fn = names && String(names.fname || '').trim();
+    var ini = function (list) { return list.map(function (v) { return v.charAt(0).toUpperCase(); }).join(''); };
+    if (sn) {
+      var snW = sn.split(/\s+/), tail = w.slice(-snW.length).join(' ');
+      if (w.length > snW.length && norm(tail) === norm(sn)) return ini(fn ? fn.split(/\s+/) : w.slice(0, -snW.length)) + ' ' + tail;
+    }
+    if (w.length < 2) return null;
+    return ini(w.slice(0, -1)) + ' ' + w[w.length - 1];
+  }
+  function shorterNames(fileName, names) {
     var m = /^(.*?)(\.[A-Za-z0-9]+)?$/.exec(String(fileName || '')), base = m[1], ext = m[2] || '', out = [base];
     var a = base.replace(/\s*p\.\s?m\.?/gi, '');
-    var b = a.replace(/\(([^()]+)\)\s*$/, function (x, nm) { var w = nm.trim().split(/\s+/); if (w.length < 2) return x; return '(' + w.slice(0, -1).map(function (v) { return v.charAt(0).toUpperCase(); }).join('') + ' ' + w[w.length - 1] + ')'; });
+    var b = a.replace(/\(([^()]+)\)\s*$/, function (x, nm) { var s2 = shortClient(nm, names); return s2 ? '(' + s2 + ')' : x; });
     var c = b.replace(/(R\s?\d[\d ,]*)[.,]\d{2}(?!\d)/g, '$1');
     out.push(a, b, c);
     return out.map(function (x) { return x + ext; });
   }
   /* The name that fits: the first of shorterNames whose path, with the longest extension the page writes (.json), fits; from = the step to start at (the PDF follows the saved file's step). null when none fits. */
-  function fittingName(rootPath, rel, fileName, from) {
-    var list = shorterNames(fileName), ext = (/\.[A-Za-z0-9]+$/.exec(fileName) || [''])[0];
+  function fittingName(rootPath, rel, fileName, from, names) {
+    var list = shorterNames(fileName, names), ext = (/\.[A-Za-z0-9]+$/.exec(fileName) || [''])[0];
     for (var i = from || 0; i < list.length; i++) { var probe = list[i].slice(0, list[i].length - ext.length) + '.json'; if (pathCheck(rootPath, rel, probe).ok) return { name: list[i], step: i }; }
     return null;
   }

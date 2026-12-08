@@ -82,10 +82,10 @@ srv.listen(0, async () => {
   ok(await badge('fna') === 'Accepted at standard rates', '2. the badge follows: "' + await badge('fna') + '"');
   for (const [uw, label, cls] of [['declinedHealth', 'Declined (health)', 'medical'], ['declinedOther', 'Declined (other)', 'declined'], ['pending', 'Accepted · Pending underwriting', 'underwriting']]) {
     await p.selectOption(Q('fna', 0, 'uw'), uw); await p.waitForTimeout(200);
-    if (uw !== 'pending') {          // Studio 2.5 (the Overview framework rulebook): a declined quote goes to History: its card leaves the page, a message says where it went and offers it back
-      const gone = await p.evaluate(() => ({ card: !!document.querySelector('#main [data-statusfor="blocks.fna.quotes.0"]'), toast: document.querySelector('#toast').textContent, st: OV.app.state.blocks.fna.quotes[0].uw }));
-      ok(!gone.card && /went to History \(not shown\): Declined by the insurer/.test(gone.toast) && /Back to this review/.test(gone.toast) && gone.st === uw, '2. ' + label + ': the quote goes to History (no card) and the message offers it back: "' + gone.toast.slice(0, 90) + '"');
-      await p.click('#toast [data-toastlink="0"]'); await p.waitForTimeout(200);
+    if (uw !== 'pending') {          // Studio 3.10.3 (Paul 08/12 15:22, item 4c): a declined quote STAYS on its page with the red Declined by <insurer> badge and the Reason for the decline box
+      const st = await p.evaluate(() => ({ card: !!document.querySelector('#main [data-statusfor="blocks.fna.quotes.0"]'), box: !!document.querySelector('#main [data-uwdeclined]'), none: (document.querySelector('#main .nodeclinereason') || {}).textContent || '', st: OV.app.state.blocks.fna.quotes[0].uw }));
+      const bt = await badge('fna');
+      ok(st.card && st.box && /^Declined by .+ \u00b7 (Medical|Other)$/.test(bt) && /not on file/.test(st.none) && st.st === uw, '2. ' + label + ': the quote stays, badged "' + bt + '", with the Reason for the decline box');
       await p.selectOption(Q('fna', 0, 'status'), 'accepted'); await p.waitForTimeout(200);
       continue;
     }
@@ -222,7 +222,7 @@ srv.listen(0, async () => {
     const back = OV.store.fromJSON(OV.store.toJSON(OV.app.state)); out.keep = [back.blocks.fna.quotes[0].repl.answer, back.blocks.fna.quotes[0].terms.loadings.length, back.blocks.reduced.quotes[0].second, back.blocks.policies.items[2].brokerRecord, back.blocks.policies.items[2].brokerChangedDate].join('|');
     return out;
   });
-  ok(conv.underwriting === 'Accepted · Pending underwriting' && conv.declined === 'Declined (other)' && conv.medical === 'Declined (health)' && conv.keep === 'yes|3|true|moves|30/11/2026', '8. old statuses open converted and the new keys survive a save: ' + JSON.stringify(conv));
+  ok(conv.underwriting === 'Accepted · Pending underwriting' && /^Declined by .+ \u00b7 Other$/.test(conv.declined) && /^Declined by .+ \u00b7 Medical$/.test(conv.medical) && conv.keep === 'yes|3|true|moves|30/11/2026', '8. old statuses open converted and the new keys survive a save: ' + JSON.stringify(conv));
 
   /* ---- 9. Astute: the fallback, the row says so, View opens the report at its page ---- */
   const AS = { reportDate: '20/11/2026', policies: [{ insurer: 'Budget Insurance', product: 'Budget Life Plus', policyNo: '100200300', doc: '01/03/2019', premium: 900, life: 750000, sev: 250000, lsd: 0, ip: 12000, waiting: '1 month', aci: 7, abi: 5, ipAge: 65, page: 4 }], investments: [], group: [] };

@@ -56,6 +56,29 @@ srv.listen(0, async () => {
     ok(/130000901/.test(main) && !/No FNA on file/.test(main), 'item 4: the Not accepted FNA stays on Needs & shortfall');
     ok(await p.evaluate(() => OV.calc.shortfall(OV.app.state).has), 'item 4: the shortfall is still worked from it');
 
+    /* item 4c (Paul 08/12 15:22): a quote the insurer DECLINED stays on its page, badged, with the Reason for the decline; the reason prints only once checked */
+    const cp = require('child_process');
+    const pdfText = async (name) => { const b64 = await p.evaluate(() => { const d = OV.app.makePdf(); const ab = d.output('arraybuffer'); let s = ''; const u = new Uint8Array(ab); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }); fs.writeFileSync(path.join(out, name), Buffer.from(b64, 'base64')); return cp.execFileSync('pdftotext', ['-layout', path.join(out, name), '-']).toString(); };
+    await p.evaluate(() => { const q = OV.app.state.blocks.reduced.quotes[0]; q.status = 'accepted'; q.statusBy = 'person'; q.uw = 'declinedHealth'; OV.app.redraw ? OV.app.redraw() : null; });
+    await p.click('[data-block="review:new"]').catch(() => {}); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
+    const dc = await p.evaluate(() => { const b = document.querySelector('#main [data-uwdeclined]'); const card = b && b.closest('.qcard, .card, [data-statusfor]'); return { box: !!b, text: b ? b.innerText : '', none: !!document.querySelector('#main .nodeclinereason'), main: document.querySelector('#main').innerText }; });
+    ok(dc.box && /Declined by BrightRock · Medical/.test(dc.text) && dc.none && /130000902/.test(dc.main), 'item 4c: the declined quote stays on the screen with its badge and the amber "Reason for the decline not on file" (' + dc.text.slice(0, 120) + ')');
+    await p.screenshot({ path: path.join(out, 's3103-declined.png') });
+    let pdf = await pdfText('s3103-declined-a.pdf');
+    ok(/130000902/.test(pdf) && /Declined by BrightRock · Medical/.test(pdf) && !/Reason for the decline:/.test(pdf), 'item 4c: the PDF prints the declined quote with its badge, no reason yet');
+    await p.evaluate(() => { const q = OV.app.state.blocks.reduced.quotes[0]; OV.docs.applyUwEmail(OV.app.state, { reason: 'Raised blood pressure readings.', numbers: ['130000902'] }, 'decline.eml', { quote: q }); });
+    pdf = await pdfText('s3103-declined-b.pdf');
+    ok(!/Raised blood pressure/.test(pdf), 'item 4c: a reason read amber is not printed until checked');
+    await p.evaluate(() => { OV.store.confirmDecline(OV.app.state, 'blocks.reduced.quotes.0'); });
+    pdf = await pdfText('s3103-declined-c.pdf');
+    ok(/Reason for the decline: Raised blood pressure readings\./.test(pdf), 'item 4c: once checked the PDF prints the reason');
+    await p.evaluate(() => { OV.present.open(); OV.present.go('map'); OV.present.go('reduced'); }); await p.waitForTimeout(400);
+    const pvAll = await p.evaluate(() => (document.querySelector('#pres') || document.body).innerText);
+    await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#pres button')).find(x => /Underwriting and replacements/.test(x.textContent)); b && b.click(); }); await p.waitForTimeout(400);
+    const pvUw = await p.evaluate(() => (document.querySelector('#pres') || document.body).innerText);
+    ok(/Declined by BrightRock · Medical/i.test(pvAll) && /Declined by BrightRock · Medical/.test(pvUw) && /Reason for the decline\s*Raised blood pressure/.test(pvUw), 'item 4c: the Presentation shows the declined quote with its badge and the checked reason');
+    await p.screenshot({ path: path.join(out, 's3103-declined-pres.png') });
+    await p.evaluate(() => OV.present.close());
     /* item 2: the Risk Application */
     await p.goto(addr + 'short-risk.html'); await p.waitForTimeout(700); if (await p.$('#restoreDraft')) await p.click('#restoreNew').catch(() => {});
     await p.evaluate(t => SR.app.loadFactFindText(t, 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json'), factFindText()); await p.waitForTimeout(300);

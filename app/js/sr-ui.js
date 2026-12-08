@@ -54,7 +54,7 @@
     var picker = function (start) { return window.showSaveFilePicker(pickerOptions(name, type, accept, id, start || startIn)); };
     var open;
     if (handle) {
-      open = Promise.resolve(handle.requestPermission ? handle.requestPermission({ mode: 'readwrite' }) : 'granted').then(function (p) { if (p !== 'granted') throw new Error('Chrome did not allow changes to that file.'); return { handle: handle }; });
+      open = Promise.resolve(handle.requestPermission ? handle.requestPermission({ mode: 'readwrite' }) : 'granted').then(function (p) { if (p !== 'granted') throw new Error('Chrome did not allow changes to that file.'); return FU && FU.fitOpened ? FU.fitOpened(handle, folderInfo()) : { handle: handle }; });
     } else if (o.auto && FU && !forceNormal) {
       open = FU.open({ info: folderInfo(), name: name, hints: [ffHandle].filter(Boolean), sibling: o.sibling || null, openedHandle: fileHandle, picker: picker, toast: toast, startedAt: Date.now(),
         retry: function () { forceNormal = true; $(ext === '.pdf' ? '#btnPdf' : '#btnSave').click(); } });          // the Save window needs a fresh click after a slow search: the toast's button comes back here
@@ -63,7 +63,7 @@
       open = picker().then(function (h) { return { handle: h }; });
     }
     return open.then(function (x) {
-      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label + (x.folder.shortened ? ', under the shorter name \u201c' + x.folder.shortened.to + '\u201d (the full name was too long for Windows)' : '') : (handle ? lastFolder : null); return x.handle; },          // written, read back and, unless Chrome says NotFoundError (a path too long for Windows: it never works), tried again (util.writeVerified)
+      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label + (x.folder.shortened ? ', under the shorter name \u201c' + x.folder.shortened.to + '\u201d (the full name was too long for Windows)' : '') : (handle ? lastFolder : null); return x.folder && x.folder.old && FU ? FU.dropOld(x.folder).then(function (gone) { if (!gone) lastFolder += '; the old file \u201c' + x.folder.old + '\u201d could not be removed: delete it yourself, so there is only one'; return x.handle; }) : x.handle; },          // written, read back and, unless Chrome says NotFoundError (a path too long for Windows: it never works), tried again (util.writeVerified)
         function (e) { if (x.folder) FU.failed(x.folder); throw e; });                                                  // an empty file this save created in the client's folder is removed
     });
   }

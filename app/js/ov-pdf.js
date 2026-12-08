@@ -286,6 +286,12 @@
   /* The insurer's terms once the client has accepted and the insurer has answered (round 1.1): standard rates say just that; loadings and exclusions are listed with their reasons. Nothing for a quote still pending or declined. */
   function uwBlock(doc, y, q) {
     if (q.counterOf) return uwSummaryPDF(doc, y, q);
+    if (calc.declined(q)) {          // Studio 3.10.3 (item 4c): the decline and its reason (printed only once the adviser has checked it)
+      setText(doc, DEEP, FS.sub, true); doc.text('Underwriting decision', M, y + 5); y += 8;
+      y = note(doc, y, calc.declinedBy(q) + '.', RED);
+      var dr = calc.declineReason(q, { client: true }); if (dr) y = note(doc, y + 1, 'Reason for the decline: ' + dr.text, INK);
+      return y;
+    }
     var counter = !!q.counterOf, tm0 = q.terms || {}, u = counter ? ((tm0.loadings || []).length || (tm0.exclusions || []).length ? 'both' : null) : calc.uwOf(q); if (!u || u === 'pending' || schema.UW_DECLINED.indexOf(u) >= 0) return y;
     setText(doc, DEEP, FS.sub, true); doc.text(counter ? 'Underwriting terms of the counter offer' : 'Underwriting outcome', M, y + 5); y += 8;
     if (u === 'standard') return note(doc, y, 'Accepted at standard rates.', GREEN);

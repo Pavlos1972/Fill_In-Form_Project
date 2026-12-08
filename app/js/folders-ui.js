@@ -159,7 +159,7 @@
       var rootPath = (all[rootKey] || {}).path, chk = F.pathCheck(rootPath, rel, ctx.name), longName = null;
       /* Risk Application 1.8 / Studio 3.10.3 (Paul 08/12/2026, item 3): a path that would pass the Windows limit is saved under a shorter name (no p.m., the client's initials + surname, no cents) when one fits; the PDF follows the saved file's step */
       if (chk.known && (!chk.ok || cache[key + '|step'])) {
-        var fit = F.fittingName(rootPath, rel, ctx.name, cache[key + '|step'] || 0);
+        var fit = F.fittingName(rootPath, rel, ctx.name, cache[key + '|step'] || 0, ctx.info);
         if (fit && fit.step) { longName = ctx.name; ctx.name = fit.name; cache[key + '|step'] = fit.step; chk = F.pathCheck(rootPath, rel, ctx.name); }
       }
       if (chk.known && !chk.ok) return fallback(F.tooLongText(chk, ctx.name), apps || (cand && cand.client && cand.client.handle));
@@ -407,16 +407,40 @@
     for (var k of Object.keys(all)) { var q = await race(queryRoot(all[k].handle), TIMEOUTS.saveQuery || 3000); if (q === 'granted') live[k] = all[k]; }
     return Object.keys(live).length ? F.dirOf(live, handle).catch(function () { return null; }) : null;
   }
+  /* Studio 3.10.3 (Fix Skills chat's test of a5947ea, fault 2): EVERY Save into the client's folder is path-checked, a re-save of a file that was opened too. The folder of the file (dir, from parentDir)
+     and the typed Windows path of its connected folder give the full length; over the limit the shorter name that fits (names = the Fact Find's { fname, sname }). null when nothing is known or it fits. */
+  function fitIn(dir, name, names) {
+    if (!dir || !dir.parts) return null;
+    var path = (F.getPaths() || {})[dir.rootKey] || '', chk = F.pathCheck(path, dir.parts, name);
+    if (!chk.known || chk.ok) return null;
+    var fit = F.fittingName(path, dir.parts, name, 0, names);
+    return fit && fit.step ? { name: fit.name, from: name } : { tooLong: chk };
+  }
+  /* The opened file's re-save: { handle } to write as before, or a new file under the shorter name in the same folder ({ handle, folder: { shortened, old } }); the old file is removed once the new one is written (one file only). */
+  async function fitOpened(handle, names) {
+    var dir = await parentDir(handle).catch(function () { return null; }), f = fitIn(dir, handle.name, names);
+    if (!f || !f.name) return { handle: handle };
+    var nh = await dir.handle.getFileHandle(f.name, { create: true });
+    return { handle: nh, folder: { label: dir.parts.join(' \\ '), apps: dir.handle, name: f.name, created: true, key: '', shortened: { from: f.from, to: f.name }, old: handle.name } };
+  }
+  /* After the shorter-named file is written: remove the old long-named one (the page says so if it cannot). */
+  async function dropOld(folder) {
+    if (!folder || !folder.old || folder.old === folder.name) return true;
+    try { await folder.apps.removeEntry(folder.old); return true; } catch (e) { return false; }
+  }
   async function saveRenamed(handle, newName, blob, opts) {
+    opts = opts || {};
     var dir = await parentDir(handle).catch(function () { return null; }), label = dir ? dir.parts.join(' \\ ') : '';
-    if (handle.name === newName) { await FF.util.writeVerified(handle, blob, opts || {}); return { handle: handle, renamed: false, removed: false, label: label }; }
+    var f = fitIn(dir, newName, opts.names), shortened = null; if (f && f.name) { shortened = { from: newName, to: f.name }; newName = f.name; }
+    var wopts = { pdf: !!opts.pdf };
+    if (handle.name === newName) { await FF.util.writeVerified(handle, blob, wopts); return { handle: handle, renamed: false, removed: false, label: label, shortened: shortened }; }
     if (dir) {
       var nh = await dir.handle.getFileHandle(newName, { create: true });
-      await FF.util.writeVerified(nh, blob, opts || {});
+      await FF.util.writeVerified(nh, blob, wopts);
       var removed = false; try { await dir.handle.removeEntry(handle.name); removed = true; } catch (e) { removed = false; }
-      return { handle: nh, renamed: true, removed: removed, old: handle.name, label: label };
+      return { handle: nh, renamed: true, removed: removed, old: handle.name, label: label, shortened: shortened };
     }
-    await FF.util.writeVerified(handle, blob, opts || {});
+    await FF.util.writeVerified(handle, blob, wopts);
     if (handle.move) { try { await handle.move(newName); return { handle: handle, renamed: true, removed: true, old: '', label: '' }; } catch (e) { /* the browser would not move it */ } }
     return { handle: handle, renamed: false, removed: false, kept: handle.name, label: '' };
   }
@@ -438,7 +462,7 @@
     if (!r) return '';
     if (r.renamed && !r.removed && r.old) return what + ' saved as ' + r.handle.name + '. The browser could not remove the old file ' + r.old + (r.label ? ' in ' + r.label : '') + ': delete it yourself, so there is only one.';
     if (r.kept) return what + ' saved under its old name ' + r.kept + ': the browser could not rename it here.';
-    return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + '.';
+    return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + (r.shortened ? ' (a shorter name: the full name was too long for Windows)' : '') + '.';
   }
-  FF.foldersUI = { factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

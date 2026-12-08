@@ -325,6 +325,7 @@
   }
   function uwView(q) {
     if (q.counterOf) return uwSummaryView(q);
+    if (calc.declined(q)) { var dr = calc.declineReason(q, { client: true }); return '<div class="uwv declined"><h4>Underwriting decision</h4><p class="rednote declinedby"><b>' + esc(calc.declinedBy(q)) + '</b></p>' + (dr ? '<p class="uwreason"><b>Reason for the decline</b> ' + esc(dr.text) + '</p>' : '') + '</div>'; }          // item 4c
     var counter = !!q.counterOf, tm0 = q.terms || {}, u = counter ? ((tm0.loadings || []).length || (tm0.exclusions || []).length ? 'both' : null) : calc.uwOf(q); if (!u || u === 'pending' || schema.UW_DECLINED.indexOf(u) >= 0) return '';
     var h = '<div class="uwv"><h4>' + (counter ? 'Underwriting terms of the counter offer' : 'Underwriting outcome') + '</h4>' + (counter ? '' : '<p class="uwok">' + esc(u === 'standard' ? 'Accepted at standard rates.' : schema.uwLabel[u] + '.') + '</p>'), tm = q.terms || {}, ls = Array.isArray(tm.loadings) ? tm.loadings : [], es = Array.isArray(tm.exclusions) ? tm.exclusions : [];
     if ((u === 'loadings' || u === 'both') && ls.length) h += tbl([24, 14, 14, 48], th('Loading on', '', 'l') + th('Percentage added') + th('Reason') + th('The reason in words', '', 'l'),

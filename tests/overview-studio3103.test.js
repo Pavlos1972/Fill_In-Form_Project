@@ -172,3 +172,82 @@ test('item 3: a path that would pass the Windows limit is saved under a shorter 
 test('3.10.3: the page is 3.10.3', () => {
   assert.ok(/^3\.10\.[3-9]$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
 });
+
+/* ---------- the Fix Skills chat's test of a5947ea: two faults, and item 4c (Paul 08/12 15:22) ---------- */
+test('fault 1: the shorter name keeps a compound surname whole, from the Fact Find\'s names (initials of the first names + the whole surname); the last word only when the names are not known (fails on a5947ea)', () => {
+  const a = FO.shorterNames('BR - Personal Covers Application - 17.11.26 - R 1,355.91 p.m. - (Femke Anna Jansen van Vuuren).json', { fname: 'Femke Anna', sname: 'Jansen van Vuuren' });
+  assert.strictEqual(a[2], 'BR - Personal Covers Application - 17.11.26 - R 1,355.91 - (FA Jansen van Vuuren).json');
+  assert.strictEqual(a[3], 'BR - Personal Covers Application - 17.11.26 - R 1,355 - (FA Jansen van Vuuren).json');
+  const b = FO.shorterNames('OM - Tax-Free Application - 20.11.26 - R 50,000.00 - Lump Sum - (Pieter van der Merwe).pdf', { fname: 'Pieter', sname: 'van der Merwe' });
+  assert.strictEqual(b[2], 'OM - Tax-Free Application - 20.11.26 - R 50,000.00 - Lump Sum - (P van der Merwe).pdf');
+  assert.strictEqual(FO.shorterNames('X - (Pieter van der Merwe).pdf')[2], 'X - (PVD Merwe).pdf', 'names not known: the last word is the surname');
+  assert.strictEqual(FO.shorterNames('X - (Lena Maria Voss).json', { fname: 'Lena Maria', sname: 'Voss' })[2], 'X - (LM Voss).json');
+  const root = 'C:\\Users\\Adviser\\OneDrive - Company\\New Business', rel = ['Jansen van Vuuren, Femke Anna', 'Jansen van Vuuren, Femke Anna - (BR - Personal Covers - R 1,350.17 p.m.)', 'Applications'];
+  const fit = FO.fittingName(root, rel, 'BR - Personal Covers Application - 17.11.26 - R 1,355.91 p.m. - (Femke Anna Jansen van Vuuren).json', 0, { fname: 'Femke Anna', sname: 'Jansen van Vuuren' });
+  assert.ok(fit && /\(FA Jansen van Vuuren\)\.json$/.test(fit.name), JSON.stringify(fit));
+  assert.match(app('js/folders-ui.js'), /F\.fittingName\(rootPath, rel, ctx\.name, cache\[key \+ '\|step'\] \|\| 0, ctx\.info\)/, 'the first Save passes the Fact Find\'s names');
+});
+
+/* A pretend OneDrive tree with the File System Access calls the page uses. */
+function tree() {
+  class Fh { constructor(n, p) { this.kind = 'file'; this.name = n; this.parent = p; this.data = 'old'; } }
+  class Dh {
+    constructor(n, p) { this.kind = 'directory'; this.name = n; this.parent = p; this.kids = new Map(); }
+    async getDirectoryHandle(n, o) { let k = this.kids.get(n); if (!k && o && o.create) { k = new Dh(n, this); this.kids.set(n, k); } if (!k || k.kind !== 'directory') { const e = new Error('nf'); e.name = 'NotFoundError'; throw e; } return k; }
+    async getFileHandle(n, o) { let k = this.kids.get(n); if (!k && o && o.create) { k = new Fh(n, this); k.data = ''; this.kids.set(n, k); } if (!k || k.kind !== 'file') { const e = new Error('nf'); e.name = 'NotFoundError'; throw e; } return k; }
+    async removeEntry(n) { if (!this.kids.delete(n)) { const e = new Error('nf'); e.name = 'NotFoundError'; throw e; } }
+    async resolve(h) { const out = []; for (let x = h; x && x !== this; x = x.parent) out.unshift(x.name); return h && out.length ? (function up(x, me) { while (x) { if (x === me) return true; x = x.parent; } return false; })(h, this) ? out : null : null; }
+    async queryPermission() { return 'granted'; }
+  }
+  return { Dh, Fh };
+}
+function loadFU(rootHandle, rootPath) {
+  const vm = require('vm'), fs = require('fs');
+  const F = Object.assign({}, FO, { loadHandle: async k => (k === 'A' ? rootHandle : null), getPaths: () => ({ A: rootPath }) });
+  const ctx = { FF: { folders: F, util: { writeVerified: async (h, blob) => { h.data = blob.text; return { size: 1 }; } } }, window: {}, document: { querySelector: () => null }, setTimeout, clearTimeout, Promise, console };
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(APP + '/js/folders-ui.js', 'utf8'), ctx);
+  return ctx.FF.foldersUI;
+}
+test('fault 2: a re-save of a file that was OPENED from the client\'s folder is path-checked: over the Windows limit it is written under the shorter name in the same folder and the long-named file is removed; one that fits is written as before; saveRenamed shortens too (fails on a5947ea)', async () => {
+  const { Dh } = tree(), root = new Dh('New Business', null);
+  const rootPath = 'C:\\Users\\Adviser\\OneDrive - Company\\New Business';
+  const apps = await (await (await root.getDirectoryHandle('Jansen van Vuuren, Femke Anna', { create: true })).getDirectoryHandle('Jansen van Vuuren, Femke Anna - (BR - Personal Covers - R 1,350.17 p.m.)', { create: true })).getDirectoryHandle('Applications', { create: true });
+  const longName = 'BR - Personal Covers Application - 17.11.26 - R 1,355.91 p.m. - (Femke Anna Jansen van Vuuren).json';
+  const opened = await apps.getFileHandle(longName, { create: true });
+  const FU = loadFU(root, rootPath);
+  assert.ok(FU.fitOpened && FU.dropOld, 'the helper exists');
+  assert.ok(!FO.pathCheck(rootPath, ['Jansen van Vuuren, Femke Anna', 'Jansen van Vuuren, Femke Anna - (BR - Personal Covers - R 1,350.17 p.m.)', 'Applications'], longName).ok, 'the opened file\'s path is too long');
+  const x = await FU.fitOpened(opened, { fname: 'Femke Anna', sname: 'Jansen van Vuuren' });
+  assert.notStrictEqual(x.handle, opened, 'a new file is written');
+  assert.ok(/\(FA Jansen van Vuuren\)\.json$/.test(x.handle.name) && x.folder.shortened.from === longName && x.folder.old === longName, JSON.stringify(x.folder && x.folder.shortened));
+  assert.ok(await FU.dropOld(x.folder) && !apps.kids.has(longName) && apps.kids.has(x.handle.name), 'the old long-named file is removed: one file only');
+  const short = await apps.getFileHandle('Short.json', { create: true }), y = await FU.fitOpened(short, { fname: 'Femke Anna', sname: 'Jansen van Vuuren' });
+  assert.strictEqual(y.handle, short, 'a path that fits is written straight back'); assert.ok(!y.folder);
+  const r = await FU.saveRenamed(short, longName, { text: '{}' }, { names: { fname: 'Femke Anna', sname: 'Jansen van Vuuren' } });
+  assert.ok(/\(FA Jansen van Vuuren\)\.json$/.test(r.handle.name) && r.shortened && !apps.kids.has('Short.json'), 'a renamed save is shortened too: ' + r.handle.name);
+  ['cs-ui', 'sr-ui', 'ov-ui', 'ui'].forEach(f => assert.match(app('js/' + f + '.js'), /FU\.fitOpened\(handle, folderInfo\(\)\)/, f + ': the re-save route asks for the path check'));
+  ['cs-ui', 'sr-ui', 'ov-ui', 'ui'].forEach(f => assert.match(app('js/' + f + '.js'), /FU\.dropOld\(x\.folder\)/, f + ': the old long-named file is removed after the write'));
+});
+
+test('item 4c: a quote the insurer DECLINED stays on its page with the red Declined by <insurer> badge (Medical / Other) and the Reason for the decline; empty: the amber note; the PDF and the Presentation print the reason only once checked; it triggers no automatic Not accepted (fails on a5947ea)', () => {
+  for (const [uw, word] of [['declinedHealth', 'Medical'], ['declinedOther', 'Other']]) {
+    const s = OV.store.blank(); s.header.sname = 'Voss'; s.header.fname = 'Lena';
+    const q = OV.store.addQuote(s, 'reduced'); q.number = '130000901'; q.insurer = 'BrightRock'; q.date = '01/12/2026'; q.premium = 900; q.status = 'accepted'; q.uw = uw;
+    assert.ok(!OV.calc.historyWhy(s, q), uw + ': never History'); assert.ok(OV.calc.shownQuotes(s, 'reduced').includes(q), uw + ': shown');
+    assert.strictEqual(OV.calc.statusText(q, s), 'Declined by BrightRock \u00b7 ' + word);
+    assert.strictEqual(OV.calc.declineReason(q), null); assert.strictEqual(OV.calc.NO_DECLINE_REASON, 'Reason for the decline not on file');
+    const r = OV.docs.applyUwEmail(s, { reason: 'Raised blood pressure readings.', numbers: ['130000901'], date: '02/12/2026', subject: 'Re: decline' }, 'decline.eml', { quote: q });
+    assert.ok(r.set && q.uwReason.st === 'verify' && q.uwReason.src.kind === 'uwemail', uw + ': read amber from the e-mail');
+    assert.strictEqual(OV.calc.declineReason(q, { client: true }), null, 'not printed until checked');
+    assert.ok(OV.store.confirmDecline(s, 'blocks.reduced.quotes.0') && OV.calc.declineReason(q, { client: true }).text === 'Raised blood pressure readings.');
+    OV.store.setDeclineReason(s, 'blocks.reduced.quotes.0', 'Typed by the adviser.'); assert.ok(q.uwReason.by === 'person' && q.uwReason.st === 'confirmed');
+    const k = OV.docs.applyUwEmail(s, { reason: 'Other words.' }, 'x.eml', { quote: q }); assert.ok(k.kept && q.uwReason.text === 'Typed by the adviser.', 'a typed reason is never replaced');
+  }
+  /* no automatic Not accepted from a decline (item 4b), set through the Presentation's one choice list */
+  const s = OV.store.blank(), a = OV.store.addQuote(s, 'reduced'), b = OV.store.addQuote(s, 'shortfall');
+  a.number = '130000911'; b.number = '130000912'; a.date = b.date = '01/12/2026';
+  OV.store.setStatusChoice(s, 'blocks.reduced.quotes.0', 'uw:declinedHealth'); OV.store.takeAuto();
+  assert.strictEqual(a.uw, 'declinedHealth'); assert.notStrictEqual(b.status, 'notaccepted', 'a decline sets nothing else to Not accepted');
+  assert.match(app('js/ov-ui.js'), /data-declinereason="/); assert.match(app('js/ov-ui.js'), /nodeclinereason/);
+  assert.match(app('js/ov-pdf.js'), /Reason for the decline: /); assert.match(app('js/ov-present.js'), /Reason for the decline/);
+});

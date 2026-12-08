@@ -1000,6 +1000,15 @@
   function applyUwEmail(state, data, file, o) {
     o = o || {}; data = data || {};
     var res = { set: false, kept: false, mismatch: null, noReason: false, noQuote: false }, c = o.quote && o.quote.counterOf ? o.quote : null;
+    var dq = !c && o.quote && calc.declined(o.quote) ? o.quote : null;          // Studio 3.10.3 (item 4c): a quote the insurer declined takes the reason for the decline (uwReason), with the same reader and source
+    if (dq) {
+      var dr = s(data.reason); if (!dr) { res.noReason = true; return res; }
+      var dn = (Array.isArray(data.numbers) ? data.numbers : []).map(qkey).filter(Boolean);
+      if (dn.length && dn.indexOf(qkey(dq.number)) < 0) { res.mismatch = dn; return res; }
+      var dc = dq.uwReason; if (dc && typeof dc === 'object' && s(dc.text) && (dc.by === 'person' || dc.st === 'confirmed')) { res.kept = true; return res; }
+      var dsrc = srcOf('uwemail', file); dsrc.date = dmy(data.date) || null; dsrc.subject = s(data.subject); dsrc.sender = s(data.from);
+      dq.uwReason = { text: dr, src: dsrc, st: 'verify', by: o.by || 'page' }; res.set = true; return res;
+    }
     if (!c) { res.noQuote = true; return res; }
     var reason = s(data.reason); if (!reason) { res.noReason = true; return res; }
     var nums = (Array.isArray(data.numbers) ? data.numbers : []).map(qkey).filter(Boolean);

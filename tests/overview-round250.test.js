@@ -18,12 +18,11 @@ const add = (s, kind, num, date, extra) => { const q = store.addQuote(s, kind); 
 const nums = list => list.map(q => q.number).join(',');
 const role = (s, q) => calc.quoteRole(s, q).role;
 
-test('a quote the client did not take up, or the insurer declined, is History: not shown, listed with its reason, and can come back', () => {
+test('a quote the client did not take up, or the insurer declined, stays on its page (Studio 3.10.3 items 4 and 4c); one from an earlier review is History', () => {
   const s = marsh(), a = add(s, 'reduced', '120000010', '21/11/2026'), b = add(s, 'reduced', '120000011', '21/11/2026'), c = add(s, 'reduced', '120000012', '21/11/2026');
   a.status = 'notaccepted'; b.status = 'accepted'; b.uw = 'declinedHealth';
-  assert.strictEqual(nums(calc.shownQuotes(s, 'reduced')), '120000010,120000012', 'Studio 3.10.3 (Paul 08/12, item 4): a quote of THIS review the client did not accept stays, badged; the declined one is History');
-  const h = calc.historyList(s);
-  assert.deepStrictEqual(h.map(x => x.q.number + ': ' + x.why).sort(), ['120000011: Declined by the insurer']);
+  assert.strictEqual(nums(calc.shownQuotes(s, 'reduced')), '120000010,120000011,120000012', 'Studio 3.10.3 (Paul 08/12, items 4 and 4c): a quote the client did not accept and one the insurer declined both stay, badged');
+  assert.deepStrictEqual(calc.historyList(s).map(x => x.q.number), [], 'neither decision is a reason for History');
   assert.strictEqual(role(s, c), 'proposal');
   const old = add(s, 'reduced', '120000013', '21/11/2025', { status: 'notaccepted' });
   assert.strictEqual(calc.quoteRole(s, old).why, 'From 2025, an earlier review', 'one from an earlier review is History by its year, never by its decision (Paul 08/12 14:44)');
