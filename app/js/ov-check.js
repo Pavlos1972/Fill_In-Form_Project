@@ -215,6 +215,9 @@
     /* Studio 3.10.5 (Paul 08/12 18:34, 1a): a debt's Monthly instalment shows the Fact Find's figure; when the newest classic overview prints a different one for the same debt, an amber check names both figures and both sources for Paul */
     oldOwners.forEach(function (ow) {
       calc.activeLines(ow.o).forEach(function (l) {
+        if (l.type === 'debt' && l.paidBy !== 'spouse' && /bright/i.test(String(ow.o.insurer || '')) && !l.oldsrc && l.life && typeof l.life === 'object' && !isNum(l.life.monthly) && l.life.monthly !== 'N/A') {          // neither the Fact Find nor the classic overview has it
+          add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': the Monthly instalment is not in the Fact Find or the classic overview.', l.id, 'Monthly instalment not in the Fact Find or the classic overview'); return;
+        }
         if (l.type !== 'debt' || !l.ovInst || !isNum(l.ovInst.v) || l.paidBy === 'spouse') return;
         var src = l.oldsrc && (l.oldsrc['life.monthly'] || l.oldsrc['lsd.monthly']), cell = l.life && typeof l.life === 'object' ? l.life : l.lsd, m = cell && cell.monthly;
         if (!src || src.kind !== 'factfind-json' || !isNum(m) || Math.abs(m - l.ovInst.v) < 0.005) return;
@@ -234,6 +237,7 @@
         if (!l.oldsrc) return;
         Object.keys(l.oldsrc).forEach(function (key) {
           if (key === 'lsd.monthly' && l.oldsrc['life.monthly']) return;          // the debt's one instalment is one figure
+          if (l.type === 'debt' && /\.monthly$/.test(key) && l.oldsrc[key] && l.oldsrc[key].kind === 'factfind-json') return;          /* Studio 3.10.5 (the Fix Skills chat's test): the Fact Find IS the source of a debt's instalment: not listed */
           var src = l.oldsrc[key] || {}, done = l.st === 'confirmed' || src.kind === 'factfind-json', k = (src.file || '') + '|' + (src.date || '') + '|' + (src.kind || '') + '|' + (done ? 'n' : 'c');
           if (!bySrc[k]) { bySrc[k] = { src: src, done: done, ow: ow, line: l, items: [] }; order.push(k); }
           var lab = ((schema.lineTypesById[l.type] || {}).l || l.type) + (l.type === 'debt' && l.debt ? ' ' + l.debt : '');

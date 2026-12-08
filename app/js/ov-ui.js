@@ -2110,10 +2110,10 @@
     return (list || []).reduce(function (pr, c) {
       return pr.then(function () {
         var k = String(c.name || '').toLowerCase(); if (!c.handle || seen[k]) return null; seen[k] = 1;
-        return Promise.resolve().then(function () { return c.handle.getFile(); }).then(function (file) { return OV.view && OV.view.pdfText ? OV.view.pdfText(file) : ''; }).then(function (t) {
-          var tx = String(t || '');
+        return Promise.resolve().then(function () { return c.handle.getFile(); }).then(function (file) { return OV.view && OV.view.pdfLines ? OV.view.pdfLines(file) : OV.view && OV.view.pdfText ? OV.view.pdfText(file) : ''; }).then(function (t) {
+          var tx = Array.isArray(t) ? t.join('\n') : String(t || '');          /* the letter as the page's own lines of cells (the Fix Skills chat's test on the real letter) */
           if (tx.replace(/\s/g, '').length < 40) { log.push({ msg: c.name + ': a cession letter with no text in it (a scan): not read; its page images need your Anthropic key.', warn: true }); return; }
-          var d = D.cessionFromText(tx); if (!d) { log.push({ msg: c.name + ': not read as a cession letter (the words of one were not found in it).', warn: true }); return; }
+          var d = D.cessionFromText(Array.isArray(t) ? t : tx); if (!d) { log.push({ msg: c.name + ': not read as a cession letter (the words of one were not found in it).', warn: true }); return; }
           var r = D.applyCession(state, d, c.name); log.push({ msg: r.msg, warn: !!r.loose || !r.line });
         }).catch(function (e) { log.push({ msg: c.name + ': the cession letter could not be opened (' + ((e && e.message) || 'an error') + ').', warn: true }); });
       });

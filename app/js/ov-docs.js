@@ -1518,20 +1518,31 @@
      or loan account number, full or partial, the bank, each benefit ceded with its amount, the policy number. Returns null when the text is not such a letter. */
   function isCessionName(name) { return /cession/i.test(String(name || '')) && /\.pdf$/i.test(String(name || '')); }
   function cessionFromText(text) {
-    var t = String(text || '').replace(/\s+/g, ' ').trim(); if (!/cession|ceded/i.test(t)) return null;
+    /* Studio 3.10.5 (the Fix Skills chat's test on the real letter): the page reads a PDF as lines of cells (OV.view.pdfLines: "label: | value"); a value sits in the next cell, the policy number in the line AFTER
+       "This policy covers: | Policy number", an amount may have spaces inside its digits ("R 7 7 000.00 ( 1. 23 %)"), a benefit's name runs onto the next line. A plain text is read as one line. */
+    var lines = Array.isArray(text) ? text.map(function (x) { return String(x == null ? '' : x); }) : String(text || '').split(/\r?\n/);
+    var t = lines.join(' \n ').replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (!/cession|ceded/i.test(t)) return null;
+    t = t.replace(/R\s?((?:\d\s?){1,9}(?:[ ,]\s?\d\s?\d\s?\d)*(?:\s?\.\s?\d\s?\d)?)(?=\s|\(|$)/g, function (m, d) { return 'R' + d.replace(/\s+/g, ''); }).replace(/\(\s*([\d.\s]+?)\s*%\s*\)/g, function (m, d) { return '(' + d.replace(/\s+/g, '') + '%)'; });
     var mo = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }, pad = function (x) { return (x < 10 ? '0' : '') + x; };
     var date = '', m1 = /\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i.exec(t), m2 = /\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\b/.exec(t);
     if (m1 && (!m2 || m1.index < m2.index)) date = pad(+m1[1]) + '/' + pad(mo[m1[2].slice(0, 3).toLowerCase()]) + '/' + m1[3]; else if (m2) date = pad(+m2[1]) + '/' + pad(+m2[2]) + '/' + m2[3];
     var get = function (re) { var m = re.exec(t); return m ? m[1].replace(/\s+/g, '').trim() : ''; };
-    var srn = get(/service request (?:number|no\.?)\s*:?\s*([A-Z0-9-]{4,})/i), account = get(/(?:bond|loan)\s*(?:\/\s*loan)?\s*account (?:number|no\.?)\s*:?\s*([0-9][0-9 -]{3,}[0-9])/i), policyNo = get(/policy (?:number|no\.?)\s*:?\s*([0-9]{5,})/i);
-    var bank = '', mb = /ceded\b[^.]{0,80}?\b(?:to|in favour of)\s+(?:the\s+)?([A-Z][^.,;:]{1,60})/.exec(t);
-    if (mb) bank = mb[1].replace(/\s+(?:Limited|Ltd\.?|LTD)$/, '').replace(/[.,;]+$/, '').trim();
-    var kind = /partial\s+cession/i.test(t) ? 'partial' : /(?:full|outright)\s+cession/i.test(t) ? 'full' : 'full';
-    var benefits = [], re = /R\s?(\d{1,3}(?:[ ,]\d{3})*(?:\.\d{2})?)\s*(?:\((\d+(?:\.\d+)?)\s*%\))?\s*of\s+(?:the\s+|your\s+)?([A-Za-z][A-Za-z ]{2,40}?)\s+benefit/gi, mm;
-    while ((mm = re.exec(t))) benefits.push({ name: mm[3].trim().replace(/^./, function (c) { return c.toUpperCase(); }), amount: parseFloat(mm[1].replace(/[ ,]/g, '')), pct: mm[2] ? parseFloat(mm[2]) : null });
+    var srn = get(/service request (?:number|no\.?)\s*:?\s*([A-Z0-9][A-Z0-9-]{3,})/i), account = get(/(?:bond|loan)\s*(?:\/\s*loan)?\s*account (?:number|no\.?)\s*:?\s*([A-Z]{0,4}[0-9][0-9 -]{2,}[0-9]|[A-Z0-9][A-Z0-9-]{3,})/i);
+    var policyNo = get(/policy (?:number|no\.?)\s*:?\s*([0-9]{5,})/i);
+    if (!policyNo) lines.forEach(function (ln, k) {          // "This policy covers: | Policy number" and, on the next line, "<name> | 700111222"
+      if (policyNo || !/policy (?:number|no)/i.test(ln) || /\d{5,}/.test(ln)) return;
+      var nx = String(lines[k + 1] || '').split('|').map(function (c) { return c.trim(); }), hit = nx.filter(function (c) { return /^\d{5,}$/.test(c.replace(/\s+/g, '')); }).pop();
+      if (hit) policyNo = hit.replace(/\s+/g, '');
+    });
+    var bank = '', mb = /ceded\b[^.]{0,40}?\bto\s+([A-Z][^.;:]{1,80}?)\s*\./.exec(t) || /\band\s+((?:The\s+)?[A-Z][A-Za-z&' ]{1,60}?(?:Bank|Limited|Ltd)[A-Za-z ]{0,40}?)(?=\s*(?:We confirm|\.|$))/.exec(t);
+    if (mb) bank = mb[1].replace(/\s+/g, ' ').replace(/[ ,]+$/, '').trim();
+    var kind = /partial\s+cession/i.test(t) ? 'partial' : 'full';
+    var benefits = [], re = /R(\d[\d,]*(?:\.\d{2})?)\s*(?:\((\d+(?:\.\d+)?)%\))?\s*of\s+(?:the\s+|your\s+)?([A-Za-z][A-Za-z ]{2,40}?)\s+benefit/gi, mm;
+    while ((mm = re.exec(t))) benefits.push({ name: mm[3].trim().replace(/^./, function (c) { return c.toUpperCase(); }), amount: parseFloat(mm[1].replace(/,/g, '')), pct: mm[2] ? parseFloat(mm[2]) : null });
     if (!policyNo && !bank && !benefits.length) return null;
     return { date: date, srn: srn, account: account, policyNo: policyNo, bank: bank, kind: kind, benefits: benefits };
   }
+
   /* attaches a read letter to the overview's policy whose number it prints (never by name); a letter whose policy is not on this overview is kept in settings.cessionsLoose for its check. Returns { item, line, loose, msg }. */
   function applyCession(state, data, file) {
     data = data || {}; var key = function (x) { return String(x == null ? '' : x).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }, k = key(data.policyNo);

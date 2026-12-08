@@ -153,10 +153,29 @@ const LETTER = 'BrightRock\n8 December 2026\nDear Ms L Voss\nOur service request
 const LFILE = 'Cession confirmation letter - Lena Voss - ' + LV.POLICY + ' - 55501234.pdf';
 test('(4a) a cession letter is read on this computer from its text: date, bank, account, service request, policy number, partial, each benefit with its amount', () => {
   const d = docs.cessionFromText(LETTER);
-  assert.deepStrictEqual({ date: d.date, bank: d.bank, account: d.account, srn: d.srn, policyNo: d.policyNo, kind: d.kind }, { date: '08/12/2026', bank: 'Absa Bank', account: '3000123456', srn: '55501234', policyNo: LV.POLICY, kind: 'partial' });
+  assert.deepStrictEqual({ date: d.date, bank: d.bank, account: d.account, srn: d.srn, policyNo: d.policyNo, kind: d.kind }, { date: '08/12/2026', bank: 'Absa Bank Limited', account: '3000123456', srn: '55501234', policyNo: LV.POLICY, kind: 'partial' });
   assert.deepStrictEqual(d.benefits.map(b => [b.name, b.amount, b.pct]), [['Permanent disability', 88000, 2.46], ['Temporary', 3000, null]]);
   assert.strictEqual(docs.cessionFromText('A policy schedule with no such words.'), null);
   assert.ok(docs.isCessionName(LFILE) && !docs.isCessionName('BR Personal Covers - Policy Schedule.pdf'));
+});
+/* the Fix Skills chat's test on the real letter (8aa9f72 read it wrong): the exact shape OV.view.pdfLines gives (invented values) */
+const REAL_LINES = ['26 November 2026', 'Our service request number: | 123456789', 'Bond/Loan account number: | DC987654321', 'Dear Lena',
+  'We hereby note that we have received a copy of the | Cession of Assurance/Insurance policy', 'contract/form | between | Lena Voss | and The Standard Bank of South Africa Limited', 'We confirm the following:',
+  '• | That according to the | contract/form , | this is a partial cession and | R 7 7 000.00 ( 1. 23 %) of', 'Permanent disability | benefit | and R2 000 of Temporary benefit of the policy referenced in',
+  'this letter , has been ceded to | The Standard Bank of South Africa Limited .', 'Kind regards', 'BrightRock', 'Policy Services', 'Tel 0860 000 000', 'Page 1',
+  'This policy covers: | Policy number', 'Lena Voss | 700111222', 'Policy owner | Lena Voss', 'Purpose for this cover | Personal | Cover', 'Your policy starts on | 1 November 2026'];
+test('(4a) the real letter read as the page\'s lines of cells: values in the next cell, the policy number on the line after its label, spaced digits, a benefit name over two lines, the bank as printed', () => {
+  const d = docs.cessionFromText(REAL_LINES);
+  assert.deepStrictEqual({ date: d.date, srn: d.srn, account: d.account, policyNo: d.policyNo, bank: d.bank, kind: d.kind }, { date: '26/11/2026', srn: '123456789', account: 'DC987654321', policyNo: '700111222', bank: 'The Standard Bank of South Africa Limited', kind: 'partial' });
+  assert.deepStrictEqual(d.benefits.map(b => [b.name, b.amount, b.pct]), [['Permanent disability', 77000, 1.23], ['Temporary', 2000, null]]);
+  assert.ok(calc.sameBank(d.bank, 'Standard Bank'), 'matched to a debt line whose bank is written Standard Bank');
+});
+test('(1, the Fix Skills chat\'s test) a debt instalment from the Fact Find is not listed in Checks; one in neither the Fact Find nor the classic overview is', () => {
+  const s = LV.build(OV); check.settleAll(s);
+  const P = check.run(s, { ran: true }).problems;
+  assert.ok(!P.some(p => p.id === 'src.note' && /monthly instalment/.test(p.message)), 'no "figures taken from the current Fact Find" line for a debt instalment');
+  s.factFind.facts.debts[0].inst = null; const l = debtOf(pol(s)); delete l.oldsrc; l.life.monthly = null; l.lsd.monthly = null; check.settleAll(s);
+  assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'debt.inst' && p.line === l.id && /not in the Fact Find or the classic overview/.test(p.message)), 'neither has it: one amber check');
 });
 test('(4a, b) attached by the policy NUMBER to the debt line whose bank matches; the red note becomes a green "Ceded to <bank> · date" that opens the letter; no letter: "To be ceded to <bank>"', () => {
   const s = LV.build(OV); check.settleAll(s); const p = pol(s), l = debtOf(p);
@@ -167,8 +186,8 @@ test('(4a, b) attached by the policy NUMBER to the debt line whose bank matches;
   const r = docs.applyCession(s, docs.cessionFromText(LETTER), LFILE);
   assert.ok(r.item === p && r.line === l, 'attached to the policy and the debt line');
   cell = calc.stdTable(p, s).rows.filter(x => x.line === l)[0].cells.ip;
-  assert.deepStrictEqual([cell.cede.done, cell.cede.text, cell.cede.at], [true, 'Ceded to Absa Bank · 08/12/2026', 0]);
-  assert.strictEqual(calc.cessionPDF(cell.cede), 'Ceded to Absa Bank (08/12/2026)', 'the PDF words');
+  assert.deepStrictEqual([cell.cede.done, cell.cede.text, cell.cede.at], [true, 'Ceded to Absa Bank Limited · 08/12/2026', 0]);
+  assert.strictEqual(calc.cessionPDF(cell.cede), 'Ceded to Absa Bank Limited (08/12/2026)', 'the PDF words');
   assert.ok(!check.run(s, { ran: true }).problems.some(x => /^cession\./.test(x.id)), 'nothing left to check');
   const q = red(s); const qc = calc.stdTable(q, s).rows.filter(x => x.line && x.line.type === 'debt')[0].cells.ip;
   assert.strictEqual(qc.cede.done, false, 'a quote is never ceded by a policy\'s letter');
@@ -178,7 +197,7 @@ test('(4a, b) attached by the policy NUMBER to the debt line whose bank matches;
 test('(4c) "Cession letters (n)" beside View policy schedule only when the policy has one, each row its letter (bank, account, benefits and amounts, date)', () => {
   const s = LV.build(OV); check.settleAll(s); const p = pol(s); debtOf(p).bank = 'Absa';
   docs.applyCession(s, docs.cessionFromText(LETTER), LFILE);
-  assert.strictEqual(calc.cessionLine(p.cessions[0]), 'Absa Bank · account 3000123456 · partial cession · R88,000.00 (2.46%) of Permanent disability and R3,000.00 of Temporary · 08/12/2026');
+  assert.strictEqual(calc.cessionLine(p.cessions[0]), 'Absa Bank Limited · account 3000123456 · partial cession · R88,000.00 (2.46%) of Permanent disability and R3,000.00 of Temporary · 08/12/2026');
   const ui = app('js/ov-ui.js'), pres = app('js/ov-present.js'), view = app('js/ov-view.js');
   assert.ok(/Cession letters \(' \+ L\.length \+ '\)/.test(view) && /if \(!L\.length\) return ''/.test(view), 'only with one or more letters');
   assert.ok(/vb\(p\) \+ \(OV\.view && OV\.view\.cessionList \? OV\.view\.cessionList\(state, p, it, 'studio'\)/.test(ui) && /cessionList\(s, idxOf\('policies', 'items', it\), it, 'pres'\)/.test(pres), 'beside View policy schedule, on the screen and in the Presentation');
@@ -186,7 +205,7 @@ test('(4c) "Cession letters (n)" beside View policy schedule only when the polic
 test('(4d) amber checks: the bank or the ceded amount does not match the debt line; the letter\'s policy is not on this overview', () => {
   let s = LV.build(OV); check.settleAll(s); debtOf(pol(s)).bank = 'Nedbank';
   docs.applyCession(s, docs.cessionFromText(LETTER), LFILE);
-  assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'cession.match' && /its bank \(Absa Bank\) does not match/.test(x.message)), 'the bank does not match');
+  assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'cession.match' && /its bank \(Absa Bank Limited\) does not match/.test(x.message)), 'the bank does not match');
   s = LV.build(OV); check.settleAll(s); const l = debtOf(pol(s)); l.bank = 'Absa'; l.lsd.lump = 50000;
   docs.applyCession(s, docs.cessionFromText(LETTER), LFILE);
   assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'cession.match' && /does not fit the cover/.test(x.message) && x.line === l.id), 'the amount ceded is more than the line\'s cover');
@@ -198,7 +217,7 @@ test('(4d) amber checks: the bank or the ceded amount does not match the debt li
 test('(4a) Load picks up every cession letter in a policy folder and its sub-folders (folders.js), and reads them after the policies (ov-ui.js)', () => {
   const f = app('js/folders.js'), ui = app('js/ov-ui.js');
   assert.ok(/CESSION_NAME = \/cession\/i/.test(f) && /async function lookC\(/.test(f) && /g\.cessions\.push/.test(f));
-  assert.ok(/function readCessions\(/.test(ui) && /D\.cessionFromText\(tx\)/.test(ui) && /D\.applyCession\(state, d, c\.name\)/.test(ui) && /OV\.view\.pdfText\(file\)/.test(ui), 'read from its own text on this computer');
+  assert.ok(/function readCessions\(/.test(ui) && /D\.cessionFromText\(Array\.isArray\(t\) \? t : tx\)/.test(ui) && /D\.applyCession\(state, d, c\.name\)/.test(ui) && /OV\.view\.pdfLines\(file\)/.test(ui), 'read from its own text on this computer');
   assert.ok(/readCessions\(o\.cessions \|\| \[\], log\)/.test(ui));
 });
 test('version 3.10.5, the layout stays 0.1, the changed scripts carry new tags; the contract names the new optional keys', () => {

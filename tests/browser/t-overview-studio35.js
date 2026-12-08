@@ -147,7 +147,7 @@ srv.listen(0, async () => {
   ok(!refHits.length, 'A. no reference text on any page (no Use buttons, no "old documents differ", no "from the ..." note): ' + refHits.join(' | '));
   ok(!openHits.length, 'C. every policy schedule and quote starts closed on every page (See more): ' + openHits.join(' | '));
   const chk = await p.evaluate(() => OV.check.run(OV.app.state, { ran: true }).problems.filter(x => x.id === 'oldfig' || x.id === 'src.note').map(x => x.message));
-  ok(chk.filter(m => /newest overview WR Overview - 01\.06\.25/.test(m)).length === 1 && chk.filter(m => /newest old Fact Find WR Fact Find - 05\.03\.24/.test(m)).length === 1 && chk.filter(m => /current Fact Find/.test(m)).length === 1, 'A. the Checks panel: ONE line per document (the current Fact Find, the newest overview, the newest old Fact Find): ' + chk.join(' || '));
+  ok(chk.filter(m => /newest overview WR Overview - 01\.06\.25/.test(m)).length === 1 && chk.filter(m => /newest old Fact Find WR Fact Find - 05\.03\.24/.test(m)).length === 1 && !chk.some(m => /current Fact Find/.test(m) && /monthly instalment/.test(m)), 'A. the Checks panel: ONE line per document (the newest overview, the newest old Fact Find; Studio 3.10.5: a debt instalment from the current Fact Find is not listed): ' + chk.join(' || '));
 
   /* ---- B. the pay-out block under the policy, the FNA and the servicing quote ---- */
   const block = async (pg, openSel, shot) => {

@@ -38,7 +38,7 @@ srv.listen(0, async () => {
     let m = await main();
     ok(/Total covers/.test(m) && !(await p.$('#main [data-legacy="1"]')), '(3) Total covers under the summary; (2) no Capital Legacy card here');
     ok(/Cession letters \(1\)/.test(m), '(4c) "Cession letters (1)" on the policy\'s heading card');
-    ok(/✓ Ceded to Absa Bank · 08\/12\/2026/.test(m) && !/To be ceded to/.test(m), '(4b) the green "Ceded to Absa Bank · 08/12/2026" replaces the red note');
+    ok(/✓ Ceded to Absa Bank Limited · 08\/12\/2026/.test(m) && !/To be ceded to/.test(m), '(4b) the green "Ceded to Absa Bank Limited · 08/12/2026" replaces the red note');
     const badge = await p.evaluate(() => { const s = Array.from(document.querySelectorAll('#main small.ced.ok')).filter(x => /Ceded to/.test(x.textContent))[0]; const btn = s && s.closest('[data-vw]'); return btn ? btn.getAttribute('data-vw') : ''; });
     ok(/\.cessions\.0$/.test(badge), '(4b) the badge opens the letter in the viewer: ' + badge);
     const col = await p.evaluate(() => { const s = document.querySelector('#main small.ced.ok'); return s ? getComputedStyle(s).color : ''; });
@@ -65,7 +65,7 @@ srv.listen(0, async () => {
     ok(!/Capital Legacy/.test(tabs), '(2) no Capital Legacy sub-tab under Your risk policy: ' + tabs);
     await p.evaluate(() => { const b = document.querySelector('#pSlide .poltab:not(.on)'); if (b) b.click(); }); await p.waitForTimeout(400);
     const ps = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-    ok(/✓ Ceded to Absa Bank · 08\/12\/2026/.test(ps) && /Cession letters \(1\)/.test(ps), '(4e) the Presentation: the green badge and Cession letters (1)');
+    ok(/✓ Ceded to Absa Bank Limited · 08\/12\/2026/.test(ps) && /Cession letters \(1\)/.test(ps), '(4e) the Presentation: the green badge and Cession letters (1)');
     await p.screenshot({ path: out + '/s3105-pres.png' });
     await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(400);
     ok(!!(await p.$('#pSlide [data-legacy="1"]')), '(2) the Presentation: the card on Medical aid, will & short-term');
@@ -74,7 +74,7 @@ srv.listen(0, async () => {
     const b64 = await p.evaluate(() => { const d = OV.app.makePdf(); const ab = d.output('arraybuffer'); let s = ''; const u = new Uint8Array(ab); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); });
     fs.writeFileSync(out + '/s3105.pdf', Buffer.from(b64, 'base64'));
     let pdf = ''; try { pdf = cp.execFileSync('pdftotext', [out + '/s3105.pdf', '-']).toString().replace(/\s+/g, ' '); } catch (e) { pdf = ''; }
-    ok(/Ceded to Absa Bank \(08\/12\/2026\)/.test(pdf), '(4e) PDF: "Ceded to Absa Bank (08/12/2026)"');
+    ok(/Ceded to Absa Bank Limited \(08\/12\/2026\)/.test(pdf), '(4e) PDF: "Ceded to Absa Bank (08/12/2026)"');
     ok(/Total covers/.test(pdf) && /Fee Indemnification/.test(pdf), '(3) PDF: Total covers; (2) the legacy plan is still printed');
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'threw: ' + e.message); }
