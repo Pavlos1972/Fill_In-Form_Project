@@ -40,6 +40,7 @@
   var PRIORITY = 'Priority: client agrees', NOT_PRIORITY = 'Not a priority', NOT_PRIORITY_OLD = 'Not a priority: client not interested';     // the answers of a priority's decision box (empty = not discussed yet). Version 3.4: the one no is plain "Not a priority" and the reason is in the Comments (the form writes it when it sets the decision itself); a file saved earlier opens with the old words changed to the new
   var UNSURE = 'Client not sure, needs to think about it', BUDGET = 'Client needs to check their budget', CAN_THINK = { life: 1, biz: 1, ra: 1, inv: 1 };        // two more answers (both yellow) for the areas where a client often wants time
   var SPOUSE = { f: 'marital', nin: ['Single', 'Divorced', 'Widowed'] }, HAS_PARTNERS = { all: [BIZ, { f: 'biz_partners', eq: 'Yes' }] };      // a spouse or partner to ask about; business partners to ask about
+  var HAS_LEGACY = { f: 'has_legacy', eq: 'Yes' };          // 6.4 (Paul 08/12 11:29): the estate protection plan's details only when Yes
   var HAS_RISK = { f: 'has_risk', nin: ['No'] }, HAS_GROUP = { f: 'has_group', nin: ['No', 'Not sure'] };
   var HAS_DEBTS = { f: 'has_debts', nin: ['No'] }, HAS_KIDS = { f: 'has_kids', nin: ['No'] }, HAS_INV = { f: 'has_inv', nin: ['No'] }, HAS_RA = { f: 'has_ra', nin: ['No'] }, HAS_PP = { f: 'has_pp', nin: ['No'] };      // the Yes/No answer that opens a list
   var MA_ON = { f: 'ma', nin: ['None'] }, GAP_ON = { f: 'gap', nin: ['No'] }, WILL_ON = { f: 'will', nin: ['No'] }, STI_ON = { f: 'sti', nin: ['No', 'Handled by spouse'] };      // the answers that open the boxes under them
@@ -212,6 +213,18 @@
       ] },
       { title: 'Existing personal risk policies', list: 'risk', cond: HAS_RISK, grey: 1, condMsg: 'No personal risk cover is in place, so there are no policies to record.' },
       PS('risk', false, HAS_RISK),
+      /* 6.4 (Paul's GO 08/12 11:29, option A): a Capital Legacy (estate protection) plan is its OWN block, never a row of the personal risk list; its figures enter no risk total, no income or expense sum, no Priority, no quote request and no BrightRock calculation */
+      { title: 'Estate protection (Capital Legacy)', layout: 'g12', legacy: 1, fields: [
+        { id: 'has_legacy', l: 'Has a legacy protection plan', t: 'sel', o: YNS, s: 4 },
+        { id: 'leg_prov', l: 'Provider', t: 'txt', preset: 'Capital Legacy', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_no', l: 'Plan number', t: 'txt', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_prod', l: 'Product', t: 'txt', hint: 'e.g. Platinum Legacy Protection Plan', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_start', l: 'Start date', t: 'txt', date: 1, cal: 1, cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_prem', money: 1, l: 'Monthly premium (R p.m.)', t: 'txt', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_val', money: 1, l: 'Plan value (R)', t: 'txt', opt: 1, cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_broker', l: 'Broker on record', vl: 'Legacy plan broker on record', t: 'sel', o: BROKER, preset: DEFAULT_BROKER, voice: 1, cond: HAS_LEGACY, s: 4 },
+        N('n_legacy', 'Notes', 2)
+      ] },
       { title: 'Group risk cover', fields: [
         { id: 'has_group', l: 'Group risk through employer', t: 'sel', o: ['Yes', 'No', 'Not sure'] }
       ] },
@@ -579,5 +592,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '6.3', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '6.4', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
 });

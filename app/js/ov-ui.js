@@ -778,7 +778,20 @@
   function policyTots(biz) {
     var L = biz ? calc.bizEntries(state) : null, pt = calc.policyTotals(state, L), st = calc.policySummaryTotals(state, L);          /* Studio 3.5.2 (item 3); 3.10.1: business cover has its own totals */
     var jn = calc.jointNotes(state, L);          /* Studio 3.10 (item 2) */
-    return '<tr class="tot grand"><td colspan="2">' + (biz ? 'Total business cover' : 'Total') + '</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '');
+    return '<tr class="tot grand"><td colspan="2">' + (biz ? 'Total business cover' : 'Total') + '</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '') +
+      (!biz && calc.legacyCard(state) ? '<tr class="jnote legnote"><td colspan="10"><small>' + esc(calc.LEGACY_TOTAL_NOTE) + '.</small></td></tr>' : '');          /* Studio 3.10.1: the only word the personal Total row says about the Capital Legacy plan */
+  }
+  /* Studio 3.10.1 (Paul 08/12 11:21): the Capital Legacy estate protection card, after the personal policies; NOT the four pillars and never in a total */
+  function legacyCardHTML() {
+    var L = calc.legacyCard(state); if (!L) return '';
+    var it = L.item, p = 'blocks.other.items.' + state.blocks.other.items.indexOf(it);
+    var meta = [L.product, L.underwriter ? 'Underwritten by ' + L.underwriter : '', L.start ? 'Start ' + L.start : '', L.scheduleDate ? 'Schedule ' + L.scheduleDate : ''].filter(Boolean).join(' \u00b7 ');
+    var rows = L.benefits.map(function (b) { var w = calc.legacyWhat(b.name) + (calc.isNum(b.pct) ? ' (fee indemnity ' + calc.fmtPct(b.pct) + ')' : ''); return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(w || '') + '</td><td class="c">' + amt(b.amount) + '</td></tr>'; }).join('') +
+      (L.planValue != null ? '<tr class="tot"><td><b>Plan value</b></td><td></td><td class="c">' + amt(L.planValue) + '</td></tr>' : '');
+    return '<article class="qcard legcard" data-row="' + p + '" data-legacy="1"><header>' + bkIcon(it, 'legacy') + '<h3>' + esc(L.heading) + '</h3><span class="chip legchip">' + esc(calc.LEGACY_LABEL) + '</span><span class="chip nocount">' + esc(calc.LEGACY_NOT_COUNTED) + '</span>' + vb(p) + '<span class="grow"></span>' + (L.premium != null ? '<span class="a">' + RP(L.premium) + ' p.m.</span>' : '') + '</header>' +
+      '<p class="foot">' + esc(meta) + '</p>' + bkText(it, 'legacy') + (L.linkedWill ? '<p class="foot legwill">' + esc(calc.LEGACY_WILL) + '</p>' : '') +
+      (rows ? '<div class="ovw"><table class="ovt legben"><thead><tr><th>Benefit</th><th>What it does</th><th>Benefit amount</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+      (L.facts.length ? '<ul class="legfacts">' + L.facts.map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') + '</article>';
   }
   function policyTable(biz) {          /* Studio 3.10.1 (Paul 08/12 10:57): the business policies use this same table, row, card, lines, terms, pay-out and buttons, with their own totals */
     var ps = biz ? calc.bizEntries(state) : calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state), rc = biz ? 'bizrow' : 'polrow';
@@ -794,7 +807,7 @@
       '<tbody data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody>' + dtl + '</table></div>';
   }
   function policiesBlock() {
-    return pnote('Each policy from its newest schedule (Astute where there is none); a policy the Fact Find lists waits for its schedule.') + policyTable() +
+    return pnote('Each policy from its newest schedule (Astute where there is none); a policy the Fact Find lists waits for its schedule.') + policyTable() + legacyCardHTML() +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="policies" title="Opens the client\'s Policy Schedules folder: pick the schedule and the page reads the whole policy. If the folder is not found, the normal file window opens.">+ Add policy schedule&hellip;</button></div>';
   }
 
@@ -2080,7 +2093,7 @@
     var tick = res.files.map(function (f) {
       var gc = D.classify(f.name, (f.rel || []).join(' \\ '));
       if (gc && gc.block === 'group' && !(F && F.isManual && F.isManual(f.name))) return true;          // Studio 3.7 (Paul, 04/12/2026, item 1): EVERY group-related document is read (benefit statements, fund booklets and statements, Group Risk Benefits analyses); the page decides which holds the risk figures
-      if (f.group != null) { var g = groups[f.group], pr = plan && plan.live ? plan.live[f.group] : null; return !!(g && g.block && f.role !== 'manual' && g.pick && g.pick.file === f && !(pr && pr.ff === 'none')); }          // a policy the Fact Find does not list would be read and then refused (this page follows the Fact Find), so it is not ticked: the chip says why
+      if (f.group != null) { var g = groups[f.group], pr = plan && plan.live ? plan.live[f.group] : null; return !!(g && g.block && f.role !== 'manual' && g.pick && g.pick.file === f && (g.special === 'legacy' || !(pr && pr.ff === 'none')));          /* Studio 3.10.1: a Capital Legacy folder's newest plan schedule is always read (its card is not part of any total) */ }          // a policy the Fact Find does not list would be read and then refused (this page follows the Fact Find), so it is not ticked: the chip says why
       var c = D.classify(f.name, (f.rel || []).join(' \\ '));
       var base = !!(c && !c.viaReview && (c.block !== 'followup' || f === tickFu) && (c.block !== 'astute' || !tickAs.best || f === tickAs.best));          // a document that is a quote only because it sits in a Review folder (1.6) is listed as one and left for the adviser to tick: nothing says it IS a quote
       if (base && F && F.isManual && F.isManual(f.name)) return false;                                         // the owner's manual is never ticked, wherever it is found

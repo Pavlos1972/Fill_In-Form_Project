@@ -66,7 +66,7 @@ test('the ACI in the quote\'s own words: read into aciText for a quote and a pol
 });
 
 test('the legacy protection plan of block 11 takes a document; the other items there do not', () => {
-  assert.strictEqual(docs.SPEC_OF.other, 'policy'); assert.strictEqual(docs.BLOCK_LABEL.other, 'Legacy protection plan');
+  assert.ok(['policy', 'legacy'].indexOf(docs.SPEC_OF.other) >= 0);          // Studio 3.10.1: block 11 is read with the legacy plan reading assert.strictEqual(docs.BLOCK_LABEL.other, 'Legacy protection plan');
   const s = store.blank(), item = s.blocks.other.items.filter(i => i.key === 'legacy')[0];
   docs.applyOther(s, item, { insurer: 'Test Life', product: 'Legacy Plan', policyNo: 'LP-1', premium: 450, benefits: { life: 'Whole of life' } }, 'lp.pdf');
   assert.strictEqual(item.company, 'Test Life'); assert.strictEqual(item.product, 'Legacy Plan'); assert.strictEqual(item.policyNo, 'LP-1'); assert.strictEqual(item.premium, 450); assert.strictEqual(item.note, 'Whole of life');

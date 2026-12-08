@@ -449,6 +449,27 @@
       var wkept = wold.split('\n').filter(function (l) { return l.trim() && !/^From Overview \d\d\/\d\d: /.test(l.trim()); }), wprev = wold.split('\n').filter(function (l) { return /^From Overview \d\d\/\d\d: /.test(l.trim()); })[0] || '';
       if (wprev.replace(/^From Overview \d\d\/\d\d: /, '') !== wline.replace(/^From Overview \d\d\/\d\d: /, '')) { j.f.n_will = { v: wkept.concat([wline]).join('\n'), st: wc.st && wc.st !== 'empty' ? wc.st : 'verify' }; hist('Will notes', wprev, wline); }
     }
+    /* Fact Find 6.4 (Paul 08/12 11:29, rule 4): a Capital Legacy plan schedule read in the Overview writes its figures into the Fact Find's Estate protection block (a document still wins; a premium or plan value only from a schedule dated on or after the Fact Find, else both in a check, as for other policies) */
+    var lgi = calc.active(B.other.items).filter(function (x) { return x.key === 'legacy' && x.plan && x.src && x.src.kind && x.src.kind !== 'factfind'; })[0];
+    if (lgi) {
+      var lsrc = 'Schedule' + (lgi.plan.scheduleDate ? ' ' + lgi.plan.scheduleDate : ''), ldk = function (d) { return d ? d.y * 10000 + d.m * 100 + d.d : 0; }, lsd = schema.parseDMY(lgi.plan.scheduleDate || ''), lff = schema.parseDMY((j.f.date && j.f.date.v) || '');
+      var lproven = !!lsd && ldk(lsd) >= ldk(lff);
+      var lput = function (id, to, what, isMoney) {
+        if (to == null || to === '' || (isMoney && !realFig(to))) return;
+        var c = j.f[id] || { v: '', st: 'empty' }, from = isMoney ? money(c.v) : str(c.v), nv = isMoney ? FF_MONEY(to) : String(to);
+        if (isMoney ? (calc.isNum(from) && Math.abs(from - to) < 0.5) : from === nv) return;
+        if (isMoney && !lproven && c.st === 'confirmed' && calc.isNum(from) && from > 0) { clashes.push({ key: 'f:' + id, label: 'Capital Legacy plan', what: what, ff: from, ov: calc.r2(to), src: lsrc }); return; }
+        j.f[id] = { v: nv, st: 'verify' }; hist('Capital Legacy plan ' + what.toLowerCase(), isMoney ? (calc.isNum(from) ? FF_MONEY(from) : '') : from, nv + ' (from ' + lsrc + ')');
+      };
+      lput('has_legacy', 'Yes', 'Has a legacy protection plan'); lput('leg_prov', str(lgi.company) || 'Capital Legacy', 'Provider'); lput('leg_no', str(lgi.policyNo), 'Plan number'); lput('leg_prod', str(lgi.product) || str(lgi.plan.product), 'Product'); lput('leg_start', str(lgi.startDate), 'Start date');
+      lput('leg_prem', lgi.premium, 'Premium', true); lput('leg_val', lgi.plan.planValue, 'Plan value', true);
+      var lparts = [str(lgi.policyNo) ? 'plan number ' + lgi.policyNo : '', lgi.startDate ? 'start ' + lgi.startDate : '', calc.isNum(lgi.premium) ? 'premium ' + calc.fmtR2(lgi.premium) : '', calc.isNum(lgi.plan.planValue) ? 'plan value ' + calc.fmtR2(lgi.plan.planValue) : ''].filter(Boolean);
+      if (lparts.length) {
+        var lline = 'From Overview ' + dm + ': ' + lparts.join('; ') + ' (' + lsrc + ').', lc = j.f.n_legacy || { v: '', st: 'empty' }, lold = str(lc.v);
+        var lkept = lold.split('\n').filter(function (l) { return l.trim() && !/^From Overview \d\d\/\d\d: /.test(l.trim()); }), lprev = lold.split('\n').filter(function (l) { return /^From Overview \d\d\/\d\d: /.test(l.trim()); })[0] || '';
+        if (lprev.replace(/^From Overview \d\d\/\d\d: /, '') !== lline.replace(/^From Overview \d\d\/\d\d: /, '')) { j.f.n_legacy = { v: lkept.concat([lline]).join('\n'), st: lc.st && lc.st !== 'empty' ? lc.st : 'verify' }; hist('Estate protection notes', lprev, lline); }
+      }
+    }
     /* the decisions (Studio 3.3, kept): beside the quote asked for, and one point for Sitamah under "2. Personal risk" */
     var dec = quoteDecisions(state);
     if (dec.length) {
@@ -522,6 +543,7 @@
           quotes: [q('Buy & sell', 'bs_req', { insurer: f('bs_ins'), amount: money(f('bs_value')), basis: f('bs_basis') }), q('Contingent liability', 'cl_req', { lender: f('cl_lender'), amount: money(f('cl_bal')), life: f('cl_life') }), q('Keyman', 'km_req', { keyman: f('km_name'), role: f('km_role'), amount: money(f('km_amt')), basis: f('km_basis') })].filter(function (x) { return !!x.req; }),
           priority: f('pr_biz') };
       })(),
+      legacy: { value: f('has_legacy'), provider: f('leg_prov'), number: f('leg_no'), product: f('leg_prod'), start: f('leg_start'), premium: money(f('leg_prem')), planValue: money(f('leg_val')), broker: fb('leg_broker'), note: f('n_legacy') },          // Fact Find 6.4: the Estate protection (Capital Legacy) block
       otherDetail: { ma: { note: f('n_ma') }, gap: { note: f('n_gap') }, will: { note: f('n_will'), ref: f('ref_will') }, shortterm: { note: f('n_sti'), car: f('sti_car'), house: f('sti_house'), struct: f('sti_struct'), biz: f('sti_biz'), bizSpend: money(f('sti_biz_spend')), ref: f('ref_sti') } }          // round 2: what the Fact Find's notes and answers say about each cover of block 11
     };
   }
@@ -537,7 +559,7 @@
   }
   /* How many items of the Fact Find differ between two readings of it. */
   function diffFacts(a, b) {
-    ['asked', 'answers', 'otherDetail', 'business'].forEach(function (k) {                                                   // a key an older reading did not have is not a change in the Fact Find
+    ['asked', 'answers', 'otherDetail', 'business', 'legacy'].forEach(function (k) {                                                   // a key an older reading did not have is not a change in the Fact Find
       var oldHad = a && a[k] !== undefined, newHad = b && b[k] !== undefined;
       if (oldHad !== newHad) { a = Object.assign({}, a); b = Object.assign({}, b); delete a[k]; delete b[k]; }
     });
@@ -632,9 +654,14 @@
         text = join([has, wl.date ? 'last updated ' + wl.date : '', wl.where ? 'held with ' + wl.where : '', wd.note]);
         pick = { company: wl.where, wr: isWR(wl.broker), note: text };
       } else if (key === 'legacy') {
-        var cap = /capital legacy/i.test(wl.where || '') || /capital legacy/i.test(wd.ref || '');
-        text = join([wd.ref]);
-        pick = cap || text ? { company: cap ? 'Capital Legacy' : '', note: text } : {};
+        var cap = /capital legacy/i.test(wl.where || '') || /capital legacy/i.test(wd.ref || ''), lg = facts.legacy || {};
+        if (lg.value === 'Yes') {          /* Fact Find 6.4: the Estate protection block fills the Capital Legacy card (a plan schedule read later still wins: only empty boxes are filled then) */
+          text = join(['Has a legacy protection plan', lg.note, wd.ref]);
+          pick = { company: lg.provider || 'Capital Legacy', product: lg.product, policyNo: lg.number, startDate: lg.start, premium: lg.premium, ffPlan: calc.isNum(lg.planValue) ? { planValue: lg.planValue } : null, note: text };
+        } else {
+          text = join([lg.value === 'No' ? 'No legacy protection plan' : '', wd.ref]);
+          pick = cap || text ? { company: cap ? 'Capital Legacy' : '', note: text } : {};
+        }
       } else if (key === 'shortterm') {
         var covers = [yes(sd.car) ? 'car' : '', yes(sd.house) ? 'household contents' : '', yes(sd.struct) ? 'structural' : '', yes(sd.biz) ? 'business' : ''].filter(Boolean);
         text = join([st.value === 'Yes' ? 'Has short-term insurance' : st.value === 'No' ? 'No short-term insurance' : st.value, covers.length ? 'covers ' + covers.join(', ') : '',
@@ -651,7 +678,7 @@
         /* Round 4 (23 November): whatever the item's status (to check, confirmed, carried over from last year's overview by New review year), a box that is still EMPTY gets the Fact Find's answer; what is written there is never touched.
            Last year's note (carried over, with no Fact Find tag) gets this year's Fact Find part in front. */
         var filled = false;
-        ['company', 'product', 'premium', 'note'].forEach(function (k) { var cur = it[k]; if ((cur == null || String(cur).trim() === '') && pick[k] != null && pick[k] !== '') { it[k] = pick[k]; filled = true; } });
+        ['company', 'product', 'premium', 'note', 'policyNo', 'startDate', 'ffPlan'].forEach(function (k) { var cur = it[k]; if ((cur == null || String(cur).trim() === '') && pick[k] != null && pick[k] !== '') { it[k] = pick[k]; filled = true; } });
         if (it.src && it.src.kind === 'previous' && pick.note && it.note && !/\(Fact Find/.test(it.note)) { it.note = pick.note + ' · ' + it.note; filled = true; }
         if (filled) { rep.updated++; if (it.st === 'confirmed') { it.st = 'ff'; it.by = 'page'; it.src = src; } }
         return;
@@ -667,7 +694,7 @@
     var o2 = facts.other || {}, wl2 = o2.will || {}, cap2 = /capital legacy/i.test(wl2.where || '');
     B.other.items.forEach(function (it) {
       var b = it.key === 'medical' ? (o2.ma && o2.ma.value && o2.ma.value !== 'None' ? o2.ma.broker : '') : it.key === 'gap' ? (o2.gap && o2.gap.value && o2.gap.value !== 'No' ? o2.gap.broker : '') : it.key === 'will' ? (wl2.value === 'Yes' ? wl2.broker : '') :
-        it.key === 'legacy' ? (cap2 && wl2.value === 'Yes' ? wl2.broker : '') : it.key === 'shortterm' ? (o2.shortterm && o2.shortterm.value === 'Yes' ? o2.shortterm.broker : '') : '';
+        it.key === 'legacy' ? ((o2.legacy || facts.legacy || {}).value === 'Yes' && (facts.legacy || {}).broker ? facts.legacy.broker : cap2 && wl2.value === 'Yes' ? wl2.broker : '') : it.key === 'shortterm' ? (o2.shortterm && o2.shortterm.value === 'Yes' ? o2.shortterm.broker : '') : '';
       if (b) it.ffBroker = b; else delete it.ffBroker;
     });
     return rep;

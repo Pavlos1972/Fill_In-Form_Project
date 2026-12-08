@@ -52,6 +52,7 @@
     ['ma', ['None'], { ids: ['ma_prov', 'ma_plan', 'ma_broker'] }, 'medical aid details'],
     ['gap', ['No'], { ids: ['gap_prov', 'gap_broker'] }, 'gap cover details'],
     ['will', ['No'], { ids: ['will_up', 'will_where', 'will_where_other', 'will_broker', 'will_date'] }, 'will details'],
+    ['has_legacy', ['No'], { ids: ['leg_no', 'leg_prod', 'leg_start', 'leg_prem', 'leg_val'] }, 'legacy protection plan details'],          // 6.4
     ['sti', ['No'], { ids: ['sti_broker', 'sti_car', 'sti_house', 'sti_struct', 'sti_personal', 'sti_biz', 'sti_biz_spend'] }, 'short-term insurance details']
   ];
   var SCHEDULE_BOXES = ['ps_risk', 'ps_grp', 'ps_ra', 'ps_pp', 'ps_inv'];
@@ -69,6 +70,7 @@
       if (!/^\d{13}$/.test(idno)) warn('idno', 'A South African ID number has 13 digits.');
       else if (!util.saIdValid(idno)) warn('idno', 'This is not a valid South African ID number. Check each digit.');
     }
+    if (v('will') === 'Yes' && v('will_where') === 'Capital Legacy' && !v('has_legacy')) warn('has_legacy', 'The will is held at Capital Legacy: ask whether the client also has a Capital Legacy legacy protection plan.');          // 6.4 (Paul 08/12 11:29, rule 5)
     var tax = v('tax').replace(/[\s\-]/g, '');
     if (tax && !/^\d{10}$/.test(tax)) warn('tax', /^\d+$/.test(tax) ? 'A tax number has 10 digits.' : 'A tax number has digits only (10 of them).');
     if (v('date') && !util.parseDate(v('date'))) warn('date', 'Date not recognised. Use day/month/year, such as ' + util.todayDMY() + '. Until it is put right, today\'s date is used for the age and the tax year.');

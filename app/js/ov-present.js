@@ -353,6 +353,7 @@
   function policiesView(b, biz, pre, post) {
     var s = state(), ps0 = biz ? calc.bizEntries(s) : calc.policies(s), L = biz ? ps0 : null, pt = calc.policyTotals(s, L), age = s.header.disabilityAge;
     pre = pre || ''; post = post || '';
+    if (!biz) post = legacyView(s) + post;          /* Studio 3.10.1 (Paul 08/12 11:21): the Capital Legacy plan after the personal policies */
     if (!ps0.length) return head(b) + pre + (biz ? '' : empty('No personal risk policies in place.')) + post;
     var one = ps.pol != null ? ps0[ps.pol] : null;
     if (one) {
@@ -371,6 +372,7 @@
     }).join('');
     var st = calc.policySummaryTotals(s, L), tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l" colspan="2">' + label + '</td>' + td(A(st.life), '', 'life') + td(A(st.sev), '', 'sev') + td(A(st.lsd), '', 'lsd') + td(PM(st.ip), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(AP(prem), '', 'prem') + '</tr>'; };
     rows += tot(biz ? 'Total business cover' : 'Total', pt.all, pt.premium.all, 'tot');
+    if (!biz && calc.legacyCard(s)) rows += '<tr class="jnote legnote"><td class="l" colspan="10"><small>' + esc(calc.LEGACY_TOTAL_NOTE) + '.</small></td></tr>';
     var jn = calc.jointNotes(s, L); if (jn.length) rows += '<tr class="jnote"><td class="l" colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>';          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return (/bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; })) || calc.isJoint(e.item); })          /* Studio 3.10 (item 2): a joint policy shows both lives' rows */.map(function (e) {
@@ -378,6 +380,20 @@
     }).join('');
     return head(b, hb(!!lineTabs)) + pre + tools('<span class="phint">Click a policy to see it on its own</span>') +          /* Studio 3.5.2 (item 6): the page shows every BrightRock policy's lines, so it has the Key points switch too */
       tbl(POL_W, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + th('Waiting period', 'wait') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols' + (biz ? ' bizpols' : '')) + lineTabs + post;
+  }
+  /* Studio 3.10.1: the Capital Legacy card and its own benefit table (never the four pillars, never in a total) */
+  function legacyView(s) {
+    var c = calc.legacyCard(s); if (!c) return '';
+    var meta = [c.product, c.underwriter ? 'Underwritten by ' + c.underwriter : '', c.start ? 'Start date ' + c.start : '', c.scheduleDate ? 'Schedule ' + c.scheduleDate : ''].filter(Boolean).join('  |  ');
+    var rows = c.benefits.map(function (bn) { return '<tr><td class="l">' + esc(bn.name + (calc.isNum(bn.pct) ? ' (' + bn.pct + '%)' : '')) + '</td><td class="l">' + esc(calc.legacyWhat(bn.name)) + '</td><td>' + esc(calc.isNum(bn.amount) ? calc.fmtR2(bn.amount) : '-') + '</td></tr>'; }).join('') +
+      (c.planValue != null ? '<tr class="tot"><td class="l" colspan="2">Plan value</td><td>' + esc(calc.fmtR2(c.planValue)) + '</td></tr>' : '');
+    var bk = calc.brokerOf(c.item, 'legacy');
+    return '<div class="legcard" data-legacy="1"><div class="legchips"><span class="legchip">' + esc(calc.LEGACY_LABEL) + '</span><span class="legchip nc">' + esc(calc.LEGACY_NOT_COUNTED) + '</span></div>' +
+      '<div class="leghead"><b>' + esc('Capital Legacy ' + (c.item.policyNo || '')) + '</b>' + (c.premium != null ? '<span class="legprem">' + esc(calc.fmtPrem(c.premium)) + ' <small>p.m.</small></span>' : '') + '</div>' +
+      (meta ? '<small class="legmeta">' + esc(meta) + '</small>' : '') + '<small class="legmeta">' + esc(bk.st === 'unknown' ? bk.text : 'Broker on record: ' + bk.text) + '</small>' +
+      (c.linkedWill ? '<small class="legwill">Linked to your Capital Legacy will</small>' : '') + vp(idxOf('other', 'items', c.item)) +
+      (rows ? '<table class="ptbl legben"><thead><tr><th class="l">Benefit</th><th class="l">What it does</th><th>Benefit amount</th></tr></thead><tbody>' + rows + '</tbody></table>' : '') +
+      (c.facts.length ? '<ul class="legfacts">' + c.facts.map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
   }
   /* ---------- Studio 3.0 (spec 15): the slides of Where you are now, the same tables as the Studio ---------- */
   function srcTxt(vs, date) { var k = vs && vs.kind, d = (vs && vs.date) || date || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k ? 'Statement' : '', y = calc.olderYear(state(), d); return w ? esc(w + (d ? ' ' + d : '')) + (y ? ' <span class="ychip">' + y + '</span>' : '') : '<span class="none">&ndash;</span>'; }

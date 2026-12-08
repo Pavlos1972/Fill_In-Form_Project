@@ -413,6 +413,13 @@
     will_up: ['up to date', 'is it current', 'updated'],
     will_where: ['held with', 'where is your will', 'who holds', 'where is the will kept'],
     will_broker: ['will broker', 'who drew up', 'who did your will'],
+    has_legacy: ['legacy plan', 'legacy protection', 'legacy protection plan', 'capital legacy plan', 'estate protection plan', 'executor\'s fees cover', 'executors fees cover', 'executor fees cover'],          // 6.4: the Estate protection (Capital Legacy) block, never the personal risk list
+    leg_no: ['legacy plan number', 'capital legacy plan number', 'plan number of the legacy plan'],
+    leg_prod: ['legacy plan product', 'which legacy plan'],
+    leg_start: ['legacy plan start date', 'when did the legacy plan start'],
+    leg_prem: ['legacy plan premium', 'capital legacy premium', 'premium for the legacy plan'],
+    leg_val: ['legacy plan value', 'plan value'],
+    leg_broker: ['legacy plan broker', 'who sold the legacy plan'],
     pr_life: ['life cover a priority', 'life cover is a priority', 'life cover priority', 'life priority', 'risk cover a priority', 'recommend life cover', 'priority life cover'],
     pr_biz: ['business assurance a priority', 'business assurance priority', 'buy and sell a priority', 'keyman a priority', 'key person a priority', 'recommend business assurance', 'recommend buy and sell', 'recommend keyman cover'],       // 5.9: area 2
     pr_ra: ['ra a priority', 'ra priority', 'retirement annuity a priority', 'retirement annuity priority', 'recommend an ra', 'recommend a retirement annuity'],

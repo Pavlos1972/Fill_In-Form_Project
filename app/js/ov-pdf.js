@@ -330,8 +330,24 @@
   /* ---------- the other blocks ---------- */
   function policiesPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), ps = calc.policies(state);
-    if (!ps.length) return empty(doc, y, 'No personal risk policies in place.');
-    return polTablePDF(doc, y, state, ps, null);
+    if (!ps.length) return legacyPDF(doc, empty(doc, y, 'No personal risk policies in place.'), state);
+    return legacyPDF(doc, polTablePDF(doc, y, state, ps, null), state);
+  }
+  /* Studio 3.10.1 (Paul 08/12 11:21): the Capital Legacy plan, after the personal policies: its own card and benefit table (not the four pillars), never in a total */
+  function legacyPDF(doc, y, state) {
+    var c = calc.legacyCard(state); if (!c) return y;
+    y += 8; setText(doc, DEEP, FS.sub + 2, true); doc.text(t(calc.LEGACY_LABEL), M, y + 4);
+    setText(doc, AMBERTXT, FS.small + 1, true); doc.text(t(calc.LEGACY_PDF_NOTE), M + CW, y + 4, { align: 'right' }); y += 8;
+    setText(doc, INK, FS.body + 1, true); doc.text(t('Capital Legacy ' + (c.item.policyNo || '')), M, y + 4); y += 6;
+    var meta = [c.product, c.underwriter ? 'Underwritten by ' + c.underwriter : '', c.start ? 'Start date ' + c.start : '', c.scheduleDate ? 'Schedule ' + c.scheduleDate : '', c.premium != null ? 'Monthly premium ' + calc.fmtPrem(c.premium) : ''].filter(Boolean).join('   |   ');
+    if (meta) y = note(doc, y, meta, INK);
+    y = note(doc, y, bkLine(c.item, 'legacy'), MUTED);
+    if (c.linkedWill) y = note(doc, y, 'Linked to your Capital Legacy will', DEEP);
+    var rows = c.benefits.map(function (bn) { return [t(bn.name + (calc.isNum(bn.pct) ? ' (' + bn.pct + '%)' : '')), t(calc.legacyWhat(bn.name) || ''), right(calc.isNum(bn.amount) ? calc.fmtR2(bn.amount) : '-')]; });
+    if (c.planValue != null) rows.push([{ content: 'Plan value', colSpan: 2, styles: { fontStyle: 'bold', halign: 'left' } }, right(calc.fmtR2(c.planValue), { fontStyle: 'bold' })]);
+    if (rows.length) y = table(doc, y + 1, { head: [['Benefit', 'What it does', { content: 'Benefit amount', styles: { halign: 'right' } }]], colw: [CW * 0.32, CW * 0.43, CW * 0.25], align: ['left', 'left', 'right'], body: rows }) + 2;
+    c.facts.forEach(function (f) { y = note(doc, y, f[0] + ': ' + f[1], INK); });
+    return y;
   }
   /* Studio 3.10.1 (Paul 08/12 10:57): the personal risk policies and the business policies are printed by this same code (the summary table, its own Total row, each policy's lines, terms and pay-out); list = the business entries for Business cover */
   function polTablePDF(doc, y, state, ps, list) {
@@ -361,6 +377,7 @@
     }).reduce(function (a, b) { return a.concat(b); }, []);
     var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(st.life)), f(A(st.sev)), f(A(st.lsd)), f(PM(st.ip)), f(''), f(''), f(''), f(AP(prem))]; }, st = calc.policySummaryTotals(state, list);
     rows.push(tot(list ? 'Total business cover' : 'Total', pt.all, pt.premium.all, ORANGE));
+    if (!list && calc.legacyCard(state)) rows.push([{ content: t(calc.LEGACY_TOTAL_NOTE + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10.1 */
     var jn = calc.jointNotes(state, list); if (jn.length) rows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
