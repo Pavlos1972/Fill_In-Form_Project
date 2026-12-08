@@ -9,6 +9,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
   ok(/Version 3\.[123456789]/ /* Studio 3.8 (Paul, item 3) */.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.1 or later (3.5)');
   await p.evaluate(([src, ff]) => {

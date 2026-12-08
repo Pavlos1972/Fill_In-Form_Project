@@ -15,6 +15,7 @@ const POLICY = { insurer: 'Other Insurer', product: 'Test Protector', policyNo: 
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   await ctx.addInitScript(() => {
     window.__api = []; window.__reply = null;
     const real = window.fetch.bind(window);

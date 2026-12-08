@@ -14,6 +14,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const errs = []; const watch = p => { p.on('pageerror', e => errs.push(e.message)); return p; };
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
 
   /* ---- 1. it opens whole ---- */
   const ov = watch(await ctx.newPage());
@@ -74,21 +75,21 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await set(q0 + 'lines.0.life.lump', '800000'); await set(q0 + 'lines.0.life.monthly', '5000'); await set(q0 + 'lines.0.lsd.lump', '900000'); await set(q0 + 'lines.0.lsd.monthly', '12500'); await set(q0 + 'lines.0.ip.monthly', '22500');
   await set(q0 + 'lines.6.life.lump', '600000'); await set(q0 + 'lines.6.life.monthly', '7500'); await set(q0 + 'lines.7.sev.lump', '500000');
   const tot = await p.evaluate(() => document.querySelector('[data-comp^="qtot"]').innerText.replace(/\s+/g, ' '));
-  ok(/Total covers R3,900,000 R500,000 R3,280,000/.test(tot), '3. the total covers (Studio 3.4: was Total lump sum) are worked out by the page: ' + tot.slice(0, 80));
-  ok(/Total income protected R40,000\s?p\.m\. N\/A R40,000\s?p\.m\. R40,000\s?p\.m\./.test(tot), '3. total income protected: R40,000 p.m. in each income-linked pillar, N/A for severe illness: ' + tot.slice(60, 160));
+  ok(/Total covers R3,900,000\.00 R500,000\.00 R3,280,000\.00/.test(tot), '3. the total covers (Studio 3.4: was Total lump sum) are worked out by the page: ' + tot.slice(0, 80));
+  ok(/Total income protected R40,000\.00\s?p\.m\. N\/A R40,000\.00\s?p\.m\. R40,000\.00\s?p\.m\./.test(tot), '3. total income protected: R40,000\.00 p.m. in each income-linked pillar, N/A for severe illness: ' + tot.slice(60, 160));
   ok(/Monthly premium.*R2,900/.test(tot), '3. the monthly premium is the bottom row');
   ok(await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent) === 'BrightRock FNA CP 100000001 · date not on file · R2,900.00 p.m.', '3. the title follows the CP number (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.; no date typed here): ' + await p.evaluate(() => document.querySelector('h3[data-titlefor]').textContent));
   ok(await p.evaluate(() => /debt/i.test(document.body.textContent) && [...document.querySelectorAll('[data-aci]')].every(e => e.textContent === '10% fixed')), '3. the ACI shows on every line (a figure alone reads "10% fixed")');
   ok(!(await p.evaluate(() => document.querySelector('#checks').textContent.includes('net income'))), '3. a right FNA: no net-income check');
   await set(q0 + 'lines.1.life.monthly', '4000');
-  ok(/Life cover protects R39,000 a month/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '3. a child\'s monthly figure that is not the Fact Find\'s: the checks say so');
-  ok(/Amy Client: the quote has R4,000 a month; the Fact Find has R5,000/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '3. and name the child');
+  ok(/Life cover protects R39,000\.00 a month/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '3. a child\'s monthly figure that is not the Fact Find\'s: the checks say so');
+  ok(/Amy Client: the quote has R4,000\.00 a month; the Fact Find has R5,000\.00/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '3. and name the child');
   await set(q0 + 'lines.1.life.monthly', '5000');
   const cmp = await p.evaluate(() => document.querySelector('[data-comp^="cmp"]').innerText.replace(/\s+/g, ' '));
-  ok(/What you have now/.test(cmp) && /This quote (?:\(CP \d+\) )?R3,900,000/.test(cmp) && /Difference \+R3,900,000/.test(cmp), '3. "compared with what you have now": three rows: ' + cmp.slice(0, 160));
+  ok(/What you have now/.test(cmp) && /This quote (?:\(CP \d+\) )?R3,900,000\.00/.test(cmp) && /Difference \+R3,900,000\.00/.test(cmp), '3. "compared with what you have now": three rows: ' + cmp.slice(0, 160));
   await p.evaluate(() => OV.app.go('shortfall'));
   const sfT = await p.evaluate(() => { const e = document.querySelector('[data-comp="sf|"]') || document.querySelector('#main table.sf') || document.querySelector('#main'); return e.innerText.replace(/\s+/g, ' '); });
-  ok(/Life cover R3,900,000 – – R50,000 R50,000 R3,850,000 Severe illness R500,000 – – – R0 R500,000/.test(sfT), '3. the shortfall is worked out: the retirement annuity (a retirement fund since Studio 3.0) is taken off the life cover only: ' + sfT.slice(0, 200));
+  ok(/Life cover R3,900,000\.00 – – R50,000\.00 R50,000\.00 R3,850,000\.00 Severe illness R500,000\.00 – – – R0\.00 R500,000\.00/.test(sfT), '3. the shortfall is worked out: the retirement annuity (a retirement fund since Studio 3.0) is taken off the life cover only: ' + sfT.slice(0, 200));
   const dots = await p.evaluate(() => ['policies', 'group', 'investments', 'other', 'shortfall', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'fna'].map(id => document.querySelector('.dot[data-dot="' + id + '"]').className.replace('dot ', '')));
   ok(dots[10] === 'amber' && dots[4] === 'green' && dots[0] === 'grey' && dots.slice(5, 10).every(d => d === 'na'), '3. the dots (round 2.0 order: policies, group, investments, other, shortfall, the five servicing blocks, FNA ...): policies grey, FNA amber, shortfall green, the five servicing blocks dashed (nobody asked for them: round 2.2): ' + dots.join(','));
   await p.screenshot({ path: out + '/release54-shortfall.png', fullPage: true });
@@ -117,6 +118,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const j = JSON.parse(text);
   ok(j.app === 'wr-overview' && j.schema === '0.1' && j.computed.shortfall && j.blocks.fna.quotes[0].lines.length === 8, '5. the saved file has the contract\'s layout, with the figures written for readers');
   const ctx2 = await b.newContext({ viewport: { width: 1440, height: 900 } });                          // a new browser profile: the work above is not offered back here
+  await require('./answer-type.js')(ctx2);          // Studio 3.10: the personal-or-business question answered Personal
   const reopen = watch(await ctx2.newPage()); await reopen.goto('file://' + dir + '/overview.html'); await reopen.waitForTimeout(400);
   await reopen.setInputFiles('#fileIn', { name: 'WR Overview - 21.11.26 - (Client, Test).json', mimeType: 'application/json', buffer: Buffer.from(text) }); await reopen.waitForTimeout(400);
   ok(await reopen.evaluate(() => OV.app.state.blocks.fna.quotes[0].number) === '100000001' && await reopen.evaluate(() => OV.app.state.header.fname) === 'Test', '5. opened again, the file brings everything back');
@@ -124,6 +126,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await reopen.setInputFiles('#fileIn', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"wr-fact-find"}') }); await reopen.waitForTimeout(300);
   ok(/not a Wealth Revolution Client Overview/.test(await reopen.evaluate(() => document.querySelector('#toast').textContent)), '5. a file that is not an overview is refused, in plain words');
   const ctx3 = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await require('./answer-type.js')(ctx3);          // Studio 3.10: the personal-or-business question answered Personal
   const draft = watch(await ctx3.newPage()); await draft.goto('file://' + dir + '/overview.html'); await draft.waitForTimeout(300);
   await draft.fill('[data-p="header.fname"]', 'Test'); await draft.fill('[data-p="header.sname"]', 'Client'); await draft.waitForTimeout(100);
   await draft.reload(); await draft.waitForTimeout(500);

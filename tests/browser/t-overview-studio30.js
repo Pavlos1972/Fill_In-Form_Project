@@ -9,6 +9,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
   ok(/Version 3\.[0123456789](?:\.[123456])?/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.0');
   /* Daniel: the Fact Find is linked (read), then his documents are applied as the reading applies them */
@@ -42,7 +43,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(older.length === 1, '6. the older 2024 statement figure is named in one check, not used: ' + older.join(' / '));
   /* Paul 19:52 (no chat box): the two sources are shown with a button each, and Paul's pick settles it */
   const pk = await p.evaluate(() => [...document.querySelectorAll('#main small.pick button')].map(b => b.textContent));
-  ok(pk.length === 2 && pk.some(t => /Use Statement 18\/04\/2024 R300,000/.test(t)) && pk.some(t => /Use Fact Find 20\/11\/2026 R410,000 \(used now\)/.test(t)), '6. the RA shows both values with their sources and a button for each: ' + pk.join(' / '));
+  ok(pk.length === 2 && pk.some(t => /Use Statement 18\/04\/2024 R300,000\.00/.test(t)) && pk.some(t => /Use Fact Find 20\/11\/2026 R410,000\.00 \(used now\)/.test(t)), '6. the RA shows both values with their sources and a button for each: ' + pk.join(' / '));
   await p.screenshot({ path: out + '/s30-pick.png', clip: { x: 0, y: 0, width: 1440, height: 700 } });
   await p.screenshot({ path: out + '/s30-retire.png', clip: { x: 0, y: 0, width: 1440, height: 900 } });
   await p.click('#main small.pick button:has-text("Use Statement")'); await p.waitForTimeout(250);

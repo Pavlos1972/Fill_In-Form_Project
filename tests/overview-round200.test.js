@@ -69,7 +69,7 @@ test('what a servicing quote changes: line by line against the policy\'s own lin
   store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', p.id);
   const d = calc.servicingDiff(s, q);
   assert.strictEqual(d.policy, p);
-  assert.deepStrictEqual(d.rows.map(r => r.type + ':' + r.status + ':' + r.text), ['household:changed:Life cover +R200,000', 'debt:same:No change', 'debt:added:New']);
+  assert.deepStrictEqual(d.rows.map(r => r.type + ':' + r.status + ':' + r.text), ['household:changed:Life cover +R200,000.00', 'debt:same:No change', 'debt:added:New']);
   assert.deepStrictEqual(d.premium, { now: 1000, next: 1450, diff: 450, pct: 45 }); assert.strictEqual(d.changed, 2);
   assert.strictEqual(d.totals.now.life.lump, 1400000); assert.strictEqual(d.totals.next.life.lump, 1900000); assert.strictEqual(d.totals.delta.life.lump, 500000);
   p.lines.push(L('child', 100000, { name: 'Ayo', sname: 'Test' }));                                                  // a line of the policy the quote no longer has
@@ -77,7 +77,7 @@ test('what a servicing quote changes: line by line against the policy\'s own lin
   q.lines[1].removed = true; assert.ok(calc.servicingDiff(s, q).rows.some(r => r.type === 'debt' && r.debt === 'Home loan' && r.status === 'removed'), 'a quote line that is taken away shows the policy line as removed');
   p.premium = null; assert.deepStrictEqual(calc.servicingDiff(s, q).premium, { now: null, next: 1450, diff: null, pct: null }, 'a premium the schedule does not give makes no difference up');
   const t = store.addQuote(s, 'svreduction'); t.premium = 800; t.lines = [store.newLine('household', { life: { lump: 300000, monthly: 0 } })]; store.setOnPolicy(s, 'blocks.svReduction.quotes.0', p.id); p.premium = 1000;
-  assert.strictEqual(calc.servicingDiff(s, t).premium.diff, -200); assert.strictEqual(calc.servicingDiff(s, t).rows[0].text, 'Life cover −R200,000');
+  assert.strictEqual(calc.servicingDiff(s, t).premium.diff, -200); assert.strictEqual(calc.servicingDiff(s, t).rows[0].text, 'Life cover −R200,000.00');
 });
 
 test('a servicing quote never becomes a second policy, a second acceptance, a replacement or the shortfall\'s need', () => {
@@ -213,11 +213,11 @@ test('the PDF and the Presentation put the pages and tabs under the same four he
 });
 
 test('the page is 2.0 or later (the layout stays 0.1), the contract says revision p with the new keys, the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[0123456789]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
+  assert.ok(/^(2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10)$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z]').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z]').test(html), f + '.css'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205)[a-z]/.test(app(f)), f));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z]').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z]').test(html), f + '.css'));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z]/.test(app(f)), f));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/revision p/i.test(contract) && /onPolicy/.test(contract) && /svincrease/.test(contract) && /svIncrease/.test(contract), 'revision p lists the new keys');
 });

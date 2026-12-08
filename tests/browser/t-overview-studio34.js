@@ -11,8 +11,9 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[456789]/ /* Studio 3.8 (Paul, item 3) */.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.4');
+  ok(/Version 3\.(?:[456789]|10)/ /* Studio 3.8 (Paul, item 3) */.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.4');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     /* a child and three debts on every table, and a second BrightRock policy */

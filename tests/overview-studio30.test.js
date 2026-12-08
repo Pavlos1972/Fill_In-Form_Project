@@ -68,14 +68,14 @@ test('acceptance 6: every figure has a source and a date; the newest dated sourc
   const s = marsh(), ra = calc.retirementFunds(s).filter(f => f.type === 'RA')[0];
   assert.deepStrictEqual([ra.provider, ra.value, ra.date, ra.source.kind], ['Allan Gray', 410000, '20/11/2026', 'factfind']);
   const lines = check.run(s, { ran: true }).problems.filter(p => p.id === 'source.older').map(p => p.message);
-  assert.deepStrictEqual(lines, ['Value: Statement 18/04/2024 R300,000 is older than Fact Find 20/11/2026 R410,000 - Fact Find used.']);
+  assert.deepStrictEqual(lines, ['Value: Statement 18/04/2024 R300,000.00 is older than Fact Find 20/11/2026 R410,000.00 - Fact Find used.']);
   const tf = calc.discretionary(s).filter(i => i.provider === 'Coronation')[0];
   assert.deepStrictEqual([tf.gross, tf.valueDate, tf.valueSource.kind], [96000, '22/10/2026', 'schedule'], 'the two agree: the statement is shown as the source');
   const pf = calc.retirementFunds(s).filter(f => f.type === 'Provident')[0]; assert.deepStrictEqual([pf.value, pf.date], [210000, '31/08/2025']);
   /* a newer statement beats an older Fact Find figure, and the check says so; a same-day tie goes to the document */
   const n = marsh(), it = n.blocks.investments.items.filter(i => i.provider === 'Satrix')[0];
   OV.docs.applyInvestment(n, it, { valueDate: '24/11/2026', gross: 41000 }, 'Satrix - 24.11.26.pdf');
-  assert.strictEqual(it.gross, 41000); assert.ok(check.run(n, { ran: true }).problems.some(p => p.id === 'source.older' && /Fact Find 20\/11\/2026 R38,000 is older than Statement 24\/11\/2026 R41,000 - Statement used/.test(p.message)));
+  assert.strictEqual(it.gross, 41000); assert.ok(check.run(n, { ran: true }).problems.some(p => p.id === 'source.older' && /Fact Find 20\/11\/2026 R38,000\.00 is older than Statement 24\/11\/2026 R41,000\.00 - Statement used/.test(p.message)));
   OV.docs.applyInvestment(n, it, { valueDate: '20/11/2026', gross: 39000 }, 'Satrix - 20.11.26.pdf'); assert.strictEqual(it.gross, 39000, 'same date: the document wins');
   /* the Fact Find read again later (newer) beats the statement */
   const back = store.fromJSON(store.toJSON(s)); assert.strictEqual(calc.retirementFunds(back).filter(f => f.type === 'RA')[0].value, 410000, 'kept through Save and Open');
@@ -122,7 +122,7 @@ test('the provident fund\'s contributions come from the payslip: the statement\'
   assert.deepStrictEqual([pf.employee, pf.employer, pf.words], [null, null, 'Statement: EE 0.00% ER 3.450%'], 'no payslip: both wait for the POI');
   assert.strictEqual(calc.fundTotals(s).poiNeeded, true);
   pf.item.employee = 800; pf.item.employer = 1200;
-  assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'fund.contrib' && /EE 0\.00%; the payslip shows R800 p\.m\. employee/.test(p.message)));
+  assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'fund.contrib' && /EE 0\.00%; the payslip shows R800\.00 p\.m\. employee/.test(p.message)));
 });
 
 /* ---------- Step 2: the menu, the top bar, one page layout (spec sections 2, 3, 7 and 11) ---------- */
@@ -174,7 +174,7 @@ test('acceptance 11 (Investments & goals): an earlier year\'s investment quote i
   const s = marsh();
   assert.strictEqual(s.blocks.proposed.items.filter(i => i.quote === 'TF-2025-01').length, 1, 'the 2025 tax-free quote is kept in the file');
   assert.deepStrictEqual(calc.shownProposed(s).map(i => i.quote), [], 'and never shown');
-  assert.ok(/Client did not request one at this time\./.test(app('js/ov-ui.js')));
+  assert.strictEqual(calc.goalLine ? calc.goalLine(s, { requested: false }) : (/Client did not request one at this time\./.test(app('js/ov-ui.js')) ? 'Client did not request one at this time.' : ''), 'Client did not request one at this time.');          // Studio 3.10 (item 12): one line, calc.goalLine
   assert.strictEqual(check.run(s, { ran: true }).dots.proposed !== 'amber', true, 'a History item holds no dot');
 });
 
@@ -183,7 +183,7 @@ const settled = () => { const s = marsh(); check.settleAll(s); return s; };
 test('acceptance 10: the Servicing change is detected from its lines (the file name said Serv Increase); What changes lists the added and the removed debt; the totals equal the printed totals', () => {
   const s = settled(), q = s.blocks.svChange.quotes[0];
   assert.ok(q && q.number === '120000002', 'the quote moved to the Servicing change block'); assert.strictEqual(q.kind, 'svchange'); assert.strictEqual(q.nameKind, 'svincrease', 'the file name\'s guess is kept for the check');
-  assert.deepStrictEqual(calc.servicingChanges(s, q).sentences.map(x => x.text), ['Adds debt House - Riverside R3,900,000 (240 months).', 'Removes debt House - Oakview R1,100,000.']);
+  assert.deepStrictEqual(calc.servicingChanges(s, q).sentences.map(x => x.text), ['Adds debt House - Riverside R3,900,000.00 (240 months).', 'Removes debt House - Oakview R1,100,000.00.']);
   const t = calc.shownTotals(q); assert.deepStrictEqual([t.life.lump, t.sev.lump, t.lsd.lump, t.lsd.monthly, t.ip.monthly], [6900000, 500000, 12900000, 82000, 50000]);
   const msgs = check.run(s, { ran: true }).problems.filter(p => p.block === 'svChange').map(p => p.message);
   assert.ok(msgs.includes('The file name says straight increase; its lines add AND remove lines, so it is shown as Servicing change.'));

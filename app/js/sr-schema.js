@@ -25,6 +25,8 @@
     { id: 'cover', title: 'Cover info', fields: [
       { id: 'insurer', l: 'Insurer', t: 'sel', o: INSURERS },
       { id: 'quote', l: 'Quote number' },
+      { id: 'quote_name', l: 'Quote (from the Client Overview)', hint: 'e.g. BrightRock FNA quote CP 130000502, 20/11/2026', wide: 1, opt: 1 },          // Risk Application 1.7 (Studio 4.0): filled when the application is opened from a quote's Application button
+      { id: 'start_date', l: 'Requested start date', t: 'date', cal: 1, opt: 1 },
       { id: 'product', l: 'Product type', t: 'sel', o: PRODUCTS },
       { id: 'other', l: 'Other', hint: 'What is the cover?', cond: { f: 'product', eq: 'Other' } },
       { id: 'premium', l: 'Monthly premium (R p.m.)', t: 'money' },
@@ -120,6 +122,6 @@
   var fieldsById = {}, fieldIds = [], sectionOf = {};
   sections.forEach(function (s) { (s.fields || []).forEach(function (f) { fieldsById[f.id] = f; fieldIds.push(f.id); sectionOf[f.id] = s.id; }); });
 
-  return { version: '1.6', released: 'November 2026', title: 'Risk Application', sections: sections, sectionsById: sectionsById, pages: pages, pageOf: pageOf, lists: lists, fieldsById: fieldsById, fieldIds: fieldIds, sectionOf: sectionOf,
+  return { version: '1.7', released: 'December 2026', title: 'Risk Application', sections: sections, sectionsById: sectionsById, pages: pages, pageOf: pageOf, lists: lists, fieldsById: fieldsById, fieldIds: fieldIds, sectionOf: sectionOf,
     insurers: INSURERS, products: PRODUCTS, owners: OWNERS, abbr: ABBR, banks: BANKS, lifeInsurers: LIFE_INSURERS, provinces: PROVINCES };
 });

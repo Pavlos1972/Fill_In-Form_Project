@@ -7,6 +7,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
   ok(/Version (2\.[89]|3\.[0123456789](?:\.[123456])?)/.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 2.8');
   ok(!(await p.evaluate(() => !!document.querySelector('#nav [data-group="biz"]'))), '1. no Business heading for a client with no business');
@@ -27,13 +28,13 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.screenshot({ path: out + '/r28-business.png', clip: { x: 0, y: 0, width: 1440, height: 1000 } });
   await p.evaluate(() => OV.app.go('group')); await p.waitForTimeout(200);
   const fun = await p.evaluate(() => { const r = [...document.querySelectorAll('#main table.grp tr')].filter(x => /^\s*Funeral cover/.test(x.innerText))[0]; return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
-  ok(/Funeral cover (?:[\u2713\u2715\u2717?] )?Northwind Ltd scheme(?: \([^)]*\))? R20,000 To age 65 N\/A Statement 30\/06\/2024/.test(fun) && /2024/.test(fun), '4. the group page has the funeral row (Studio 3.0: one of its five benefit rows) with its source and year chip: ' + fun);
+  ok(/Funeral cover (?:[\u2713\u2715\u2717?] )?Northwind Ltd scheme(?: \([^)]*\))? R20,000\.00 To age 65 N\/A Statement 30\/06\/2024/.test(fun) && /2024/.test(fun), '4. the group page has the funeral row (Studio 3.0: one of its five benefit rows) with its source and year chip: ' + fun);
   await p.screenshot({ path: out + '/r28-funeral.png', clip: { x: 0, y: 0, width: 1440, height: 700 } });
   const pdf = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))), file = out + '/r28.pdf'; fs.writeFileSync(file, Buffer.from(pdf));
   const all = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString().replace(/\s+/g, ' ');
-  ok(/Funeral cover (?:[\u2713\u2715\u2717?] )?Northwind Ltd scheme[^R]* R20,000 To age 65 N\/A Statement 30\/06\/2024 \[2024\]/.test(all), '5. the PDF prints the funeral row');
+  ok(/Funeral cover (?:[\u2713\u2715\u2717?] )?Northwind Ltd scheme[^R]* R20,000\.00 To age 65 N\/A Statement 30\/06\/2024 \[2024\]/.test(all), '5. the PDF prints the funeral row');
   await p.click('#btnPresent'); await p.waitForTimeout(300); await p.evaluate(() => OV.present.go('group')); await p.waitForTimeout(200);
-  ok(/Funeral cover\s+(?:[\u2713\u2715\u2717?]\s+)?Northwind Ltd scheme(?: \([^)]*\))?\s+R20,000\s+To age 65/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '6. the Presentation\'s group page prints the funeral row');
+  ok(/Funeral cover\s+(?:[\u2713\u2715\u2717?]\s+)?Northwind Ltd scheme(?: \([^)]*\))?\s+R20,000\.00\s+To age 65/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '6. the Presentation\'s group page prints the funeral row');
   await p.evaluate(() => OV.present.close());
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

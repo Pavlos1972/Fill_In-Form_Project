@@ -58,6 +58,7 @@ srv.listen(0, async () => {
 
   /* ---- 1. no folders connected: the page says so and does not open anything ---- */
   const c0 = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c0.addInitScript(init);
+  await require('./answer-type.js')(c0);          // Studio 3.10: the personal-or-business question answered Personal
   const p0 = await c0.newPage(); p0.on('dialog', d => d.accept());
   await p0.goto(base + 'overview.html'); await p0.waitForTimeout(500);
   ok(await p0.evaluate(() => document.title === 'Client Overview Studio' && document.querySelector('h1').textContent === 'Client Overview Studio'), '1. the page is called Client Overview Studio in its heading and its tab');
@@ -69,6 +70,7 @@ srv.listen(0, async () => {
 
   /* ---- 2. connect the folders (on the Risk Application, as before), then the Studio ---- */
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } }); await ctx.addInitScript(init);
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const rp = await ctx.newPage(); rp.on('dialog', d => d.accept()); await rp.goto(base + 'short-risk.html'); await rp.waitForTimeout(500);
   await rp.evaluate(async spec => {
     const root = await navigator.storage.getDirectory();
@@ -115,7 +117,7 @@ srv.listen(0, async () => {
   ok(/Compared with the Fact Find \(1 children, 1 debts\)/.test(msg) && /differences are flagged amber/.test(msg) && /change moment pay-out is filled in/.test(msg), '4. the Documents card says it compared with the Fact Find and what it flagged: ' + msg.slice(0, 260));
   await p.evaluate(() => { OV.app.go('now:needs'); OV.app.openAll(); }); await p.waitForTimeout(200);          // Studio 3.8 (Paul, item 1): the FNA's card (with its amber lines) is on Needs & shortfall
   const flags = await p.evaluate(() => [...document.querySelectorAll('#main [data-row^="blocks.fna.quotes"] tr.ffdiff')].map(r => ({ need: (r.querySelector('.need').innerText + ' ' + [...r.querySelectorAll('.need input')].map(i => i.value).join(' ')).replace(/\s+/g, ' ').trim(), title: r.title })));
-  ok(flags.length === 3 && flags.some(f => /Amy/.test(f.need) && /surname "Docs"/.test(f.title)) && flags.some(f => /Cleo/.test(f.need) && /not in the Fact Find/.test(f.title)) && flags.some(f => /Home loan/.test(f.need) && /bank "Other Bank"/.test(f.title) && /instalment of R11,000; the Fact Find has R12,000/.test(f.title)), '4. the lines that differ are marked amber with what differs: ' + JSON.stringify(flags.map(f => f.need)));
+  ok(flags.length === 3 && flags.some(f => /Amy/.test(f.need) && /surname "Docs"/.test(f.title)) && flags.some(f => /Cleo/.test(f.need) && /not in the Fact Find/.test(f.title)) && flags.some(f => /Home loan/.test(f.need) && /bank "Other Bank"/.test(f.title) && /instalment of R11,000\.00; the Fact Find has R12,000\.00/.test(f.title)), '4. the lines that differ are marked amber with what differs: ' + JSON.stringify(flags.map(f => f.need)));
   ok(JSON.stringify((await st()).factFind.facts) === factsBefore && q.lines.filter(l => l.type === 'child')[0].sname === 'Docz', '4. nothing was overwritten: the Fact Find is as it was and the document\'s own surname is kept');
   const chk = await p.evaluate(() => document.querySelector('#checks').textContent);
   ok(/Amy/.test(chk) && /Cleo/.test(chk), '4. the Checks list the differences too');
@@ -137,7 +139,7 @@ srv.listen(0, async () => {
   await p.click('[data-upc=proposed]'); await p.waitForTimeout(1200);
   s = await st(); const pr = s.blocks.proposed.items.filter(i => !i.removed && i.quote === '12345678')[0];
   ok((await picks())[2].startIn === '8. Proposals' && s.blocks.proposed.items.length === n0 && pr && pr.type === 'Retirement annuity (RA)' && pr.monthly === 5200 && pr.boostPct === 4 && pr.netInvested === 4800 && pr.aci === 10 && pr.st === 'verify' && pr.ffKey, '5. the proposal was read from the proposals folder into the row the Fact Find asked for (no second row)');
-  ok(/the quote has a premium of R5,200 a month; the Fact Find asked for R5,000/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '5. and the difference from the Fact Find\'s request is flagged');
+  ok(/the quote has a premium of R5,200\.00 a month; the Fact Find asked for R5,000\.00/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '5. and the difference from the Fact Find\'s request is flagged');
 
   /* ---- 6. a reading that found nothing; a window that is closed ---- */
   await p.evaluate(() => OV.app.go('reduced'));

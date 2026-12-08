@@ -284,7 +284,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10)$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {
@@ -300,6 +300,8 @@ test('the Presentation reads the overview and never writes to it', () => {
   assert.ok(!/contenteditable/i.test(ui), 'no contenteditable anywhere');
   const calls = (ui.match(/OV\.app\.[A-Za-z]+/g) || []).filter(x => !/^OV\.app\.(state|ffText)$/.test(x));
   /* Studio 3.9.4 (Paul 05/12, item 1a): the quote's status is the ONE other thing the Presentation changes, only through OV.app.setQuoteStatus (the Studio's own choice; the overview saved in place) */
-  assert.deepStrictEqual([...new Set(calls)].sort(), ['OV.app.saveFactFindText', 'OV.app.setQuoteStatus'], 'the only save paths are OV.app.saveFactFindText and OV.app.setQuoteStatus (it reads only state and ffText)');
+  /* Studio 3.10 (item 7, the Application button restored): OV.app.openApplication opens the real Risk / Investment Application over the page; it hands the client and the quote to that form and writes nothing into the overview (the form saves its own file) */
+  assert.deepStrictEqual([...new Set(calls)].filter(x => x !== 'OV.app.openApplication').sort(), ['OV.app.saveFactFindText', 'OV.app.setQuoteStatus'], 'the only save paths are OV.app.saveFactFindText and OV.app.setQuoteStatus (it reads only state and ffText)');
+  if (calls.indexOf('OV.app.openApplication') >= 0) { const sui = app('js/ov-ui.js'), oa = sui.slice(sui.indexOf('function openApplication('), sui.indexOf('return true;', sui.indexOf('function openApplication('))); assert.ok(oa.length > 0 && !/store\.(setPath|addQuote|addLine|setRemoved|fillFromFactFind)|state\.[A-Za-z.\[\]'"]+\s*=[^=]|markDirty|save\(/.test(oa), 'opening an application writes nothing into the overview'); }
   assert.ok(!/createWritable|showSaveFilePicker|FF\.foldersUI\.(?!rootFile\b)/.test(ui), 'the Presentation never writes a file itself');
 });

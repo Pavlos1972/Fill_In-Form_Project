@@ -21,6 +21,7 @@ srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 });
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   const load = async j => { await p.evaluate(x => { const st = OV.store.fromJSON(x); OV.check.settleAll(st); OV.app.setState(st); }, j); await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(250); };
   const heads = () => p.evaluate(() => { const o = {}; [...document.querySelectorAll('#main th')].forEach(t => { const r = [...t.querySelectorAll('small.polref')].map(x => x.textContent); if (r.length) o[t.childNodes[0].textContent.trim()] = r.join(' | '); }); return o; });

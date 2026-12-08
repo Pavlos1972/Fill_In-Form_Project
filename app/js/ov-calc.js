@@ -13,7 +13,7 @@
   /* R1,034,800 and R637.85: cents only when there are some; a thousands comma; no space after the R (it is never split over two lines: the screen keeps it together). */
   function fmtR(n) {
     if (!isNum(n)) return '';
-    var a = Math.abs(n), whole = Math.abs(a - Math.round(a)) < 0.005, s = whole ? String(Math.round(a)) : a.toFixed(2), p = s.split('.');
+    var a = Math.abs(n), s = a.toFixed(2), p = s.split('.');          /* Studio 3.10 (Paul, item 6): two decimals on EVERY rand amount, cover amounts too (was: whole rands without cents) */
     p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return (n < 0 ? '-' : '') + 'R' + p.join('.');
   }
@@ -237,7 +237,23 @@
     return t;
   }
   /* Total lump sum and total income protected of a quote or a policy, from the lines that are not removed (never from the totals a document printed). */
-  function totals(x) { return sumLines(activeLines(x)); }
+  /* Studio 3.10 (Paul, item 2): JOINT LIFE. One schedule covering two lives is ONE policy; each life's benefits are lines of their own and the other life's lines carry assured: 'other'. In THIS person's Overview only their own benefits
+     count (totals, Total covers, the shortfall, Compared with what you have now); the other life's rows are shown, never added. */
+  function ownLines(x) { return activeLines(x).filter(function (l) { return !l || l.assured !== 'other'; }); }
+  function isJoint(x) { return !!(x && x.joint && typeof x.joint === 'object'); }
+  function jointNames(x, state) { var j = (x && x.joint) || {}, h = state && state.header, me = String(j.self || [h && h.fname, h && h.sname].filter(Boolean).join(' ') || 'the client').trim(); return { self: me, other: String(j.other || 'the other life').trim() }; }
+  /* The premium is NEVER split (Paul's choice): a premium printed per life (BrightRock) is each life's own (premium = this person's, joint.otherPremium the other's, shown, not counted); one premium for both (Liberty) is shown in full,
+     labelled, and counted in the total with a note. Returns { label, note, otherLine } (empty strings when the policy is not joint). */
+  function jointPremium(x, state) {
+    if (!isJoint(x)) return { label: '', note: '', otherLine: '' };
+    var nm = jointNames(x, state), j = x.joint, per = j.premium === 'perLife';
+    if (per) return { label: '', note: '', otherLine: isNum(j.otherPremium) ? nm.other + "'s own premium " + fmtR2(j.otherPremium) + ' p.m. (not counted here)' : '' };
+    return { label: 'Joint premium - covers ' + nm.self + ' and ' + nm.other + ' (the schedule gives no split)', note: isNum(x.premium) ? 'includes the joint ' + (tradeName(x.insurer) || x.insurer || '') + ' ' + (x.policyNo || '') + ' premium of ' + fmtR2(x.premium) + ', shared with ' + nm.other : '', otherLine: '' };
+  }
+  function fmtR2(v) { return isNum(v) ? 'R' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; }
+  /* the notes the policies' total premium carries (one per joint policy whose one premium covers both lives) */
+  function jointNotes(state) { return policies(state).map(function (e) { return jointPremium(e.item, state).note; }).filter(Boolean); }
+  function totals(x) { return sumLines(ownLines(x)); }
   /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE ----------
      Every policy schedule, FNA, servicing quote and new quote, on the screen, in the PDF and in the Presentation, is drawn from this ONE model: the same ten columns, the same row order, the same words, the same N/A cells; only
      the content changes with the client (children, debts). Columns: Need | Term | Life cover | Severe illness | Lump sum disability | Income protector | Waiting period | ACI | ABI | Premium. ACI is ONE text for the whole table in
@@ -269,6 +285,12 @@
     return n;
   }
   function stdRows(x) {
+    if (isJoint(x)) {          /* Studio 3.10 (item 2): the other life's row directly under the same row of this life */
+      var srt = function (arr) { return arr.map(function (l, i) { return { l: l, i: i }; }).sort(function (a, b) { return ((STD_ORDER[a.l.type] == null ? 9 : STD_ORDER[a.l.type]) - (STD_ORDER[b.l.type] == null ? 9 : STD_ORDER[b.l.type])) || (a.i - b.i); }).map(function (o) { return o.l; }); };
+      var mine = srt(ownLines(x)), theirs = srt(activeLines(x).filter(function (l) { return l && l.assured === 'other'; })), out = [];
+      mine.forEach(function (l) { out.push(l); var k = theirs.filter(function (t) { return t.type === l.type; })[0]; if (k) { out.push(k); theirs.splice(theirs.indexOf(k), 1); } });
+      return out.concat(theirs);
+    }
     return activeLines(x).map(function (l, i) { return { l: l, i: i }; }).sort(function (a, b) { return ((STD_ORDER[a.l.type] == null ? 9 : STD_ORDER[a.l.type]) - (STD_ORDER[b.l.type] == null ? 9 : STD_ORDER[b.l.type])) || (a.i - b.i); }).map(function (o) { return o.l; });
   }
   var PAY_NOTE = { spouse: 'Monthly instalment paid by spouse', joint: '50% of instalment paid by spouse' };
@@ -287,6 +309,7 @@
     if (l.paidBy === 'joint' && isNum(l.spouseInst)) { var mine = isNum(l.life && l.life.monthly) ? l.life.monthly : null; if (mine != null && Math.abs(mine - l.spouseInst) > 0.004) return 'Spouse pays ' + fmtR(l.spouseInst) + ' of the instalment'; }
     return PAY_NOTE[l.paidBy] || '';
   }          // Studio 3.7 (item 5): red, under the debt's name, on the screen, in the PDF and in the Presentation
+  function jointNeed(x, l, base, state) { if (!isJoint(x)) return base; var nm = jointNames(x, state), b = String(base || 'Cover'); if (b.split(' ').length <= 4) b = b.replace(/\b([a-z])/g, function (m, c) { return c.toUpperCase(); }); return (/^joint\b/i.test(b) ? b : 'Joint ' + b.charAt(0).toLowerCase() + b.slice(1)).replace(/^Joint ([a-z])/, function (m, c) { return 'Joint ' + c.toUpperCase(); }) + ' - ' + (l && l.assured === 'other' ? nm.other : nm.self); }
   function stdTable(x, state) {
     retypeLines(x); (x && x.lines || []).forEach(function (l) { if (l && l.type === 'dread') settleDread(l); });          // Studio 3.5.6: the dread amount is severe illness, however it was read
     var head = stdHead(x, state), lt = { household: 'Household needs', child: 'Child care', debt: 'Debt', death: 'Death-related needs', dread: 'Additional expense needs (dread)' };
@@ -304,15 +327,16 @@
       var w = l.type === 'dread' || cells.ip.na ? 'N/A' : waitVal(l), ab = abiVal(l, x), tt = termText(l, x, state), tna = l.type === 'household' && cells.life.na;          /* Studio 3.5.1 (fault 1b): a household line with no life cover has no term */
       /* Studio 3.5.2 (item 5): a line whose income protector is N/A has no waiting period either. (item 4): a death-related line with a lump sum and no income portion (blank, R0, not on the document) is named in red: "Income portion p.m. needed". */
       var lc = cells.life, mneed = l.type === 'death' && lc && !lc.na && isNum(lc.lump) && lc.lump > 0 && !(isNum(lc.monthly) && lc.monthly > 0);
-      return { payNote: l.type === 'debt' ? payNoteOf(l) : '', bankNA: l.type === 'debt' && !String(l.bank || '').trim(), mneed: mneed, termNA: tna, line: l, type: l.type, need: l.type === 'other' ? (l.label || '') : lt[l.type] || l.label || '', sub: l.type === 'child' ? [l.name, l.sname].filter(Boolean).join(' ') : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' \u00b7 ') : '',
+      return { payNote: l.type === 'debt' ? payNoteOf(l) : '', bankNA: l.type === 'debt' && !String(l.bank || '').trim(), mneed: mneed, termNA: tna, line: l, type: l.type, need: jointNeed(x, l, l.type === 'other' ? (l.label || '') : lt[l.type] || l.label || '', state), other: !!(l && l.assured === 'other'), sub: l.type === 'child' ? [l.name, l.sname].filter(Boolean).join(' ') : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' \u00b7 ') : '',
         chip: l.type === 'other' ? '' : accText(l), term: tna ? 'N/A' : tt, cells: cells, mlabel: mneed ? 'Income portion p.m. needed' : mlab[l.type] || 'Monthly', wait: w === 'N/A' ? { na: true } : { v: w }, abi: ab === 'N/A' ? { na: true } : { v: ab } };
     });
     var t = shownTotals(x);
     /* Studio 3.5.1 (faults 2 and 3): a totals cell is the lines of its column added up; a column whose lines hold nothing there (every cell N/A, or none at all) is N/A, never an empty cell. Total covers under Income protector = the
        income protector lines added up (a monthly figure: "R12,345 p.m."). */
-    var has = function (pid, k) { return rows.some(function (r) { var c = r.cells[pid]; return c && !c.na && k in c && isNum(c[k]); }); };
+    var has = function (pid, k) { return rows.some(function (r) { var c = r.cells[pid]; if (r.other) return false; return c && !c.na && k in c && isNum(c[k]); }); };
     var tv = function (pid, k) { return has(pid, k) ? t[pid][k] : 'N/A'; };
-    return { cols: STD_COLS, head: head, rows: rows, aci: fmtAci(x), premium: x ? x.premium : null, rates: x ? x.rates : null,
+    var jp = jointPremium(x, state);
+    return { cols: STD_COLS, head: head, rows: rows, aci: fmtAci(x), premium: x ? x.premium : null, premiumLabel: jp.label, premiumOther: jp.otherLine, rates: x ? x.rates : null,
       totals: [{ key: 'covers', label: 'Total covers', life: tv('life', 'lump'), sev: tv('sev', 'lump'), lsd: tv('lsd', 'lump'), ip: tv('ip', 'monthly') },
                { key: 'income', label: 'Total income protected', life: tv('life', 'monthly'), sev: 'N/A', lsd: tv('lsd', 'monthly'), ip: tv('ip', 'monthly') }] };
   }
@@ -691,8 +715,59 @@
 
   /* Block 1: the policies that are not removed, and every accepted quote that has been issued (policy number and start date): it is shown here as a WR policy and no longer as a quote.
      A schedule with the same policy number wins over the quote. Each entry is { item, derived }. */
+  /* Studio 3.10 (Paul, item 10): every current risk policy is PERSONAL or BUSINESS. Definite: Paul's own choice (use / bizType); the schedule, the Astute report, the Fact Find's notes or the file name says keyman,
+     key person, buy and sell, contingent liability or business assurance; the owner or payer is a company, close corporation or trust; the Fact Find's business policies list holds its insurer (and its
+     personal list does not); a schedule read in the client's own name. NOT definite: a policy known only from an Astute report (Paul is asked once; his answer is saved). */
+  var BIZ_TYPES = { keyman: 'Keyman', buysell: 'Buy and sell', contingent: 'Contingent liability', business: 'Business assurance', other: 'Business - other' };
+  /* Studio 3.10 (item 11): the Type of policy box and the label on each policy's row and heading card. ONE saved key, policyType (Paul's choice): personal | keyman | buysell | contingent | other */
+  var POLICY_TYPES = [{ id: 'personal', l: 'Personal cover' }, { id: 'keyman', l: 'Business - Keyman' }, { id: 'buysell', l: 'Business - Buy and sell' }, { id: 'contingent', l: 'Business - Contingent liability' }, { id: 'other', l: 'Business - other' }];
+  var TYPE_LABEL = { personal: 'Personal cover', keyman: 'Keyman policy', buysell: 'Buy and sell policy', contingent: 'Contingent liability policy', other: 'Business policy', business: 'Business policy' };
+  function policyTypeOf(state, it) { var u = policyUse(state, it); return u.definite ? (u.use === 'personal' ? 'personal' : (u.type === 'business' ? 'other' : u.type)) : ''; }
+  function policyTypeLabel(state, it, client) { var k = policyTypeOf(state, it); return k ? TYPE_LABEL[k] : client ? '' : 'Personal or business? - ask Paul'; }          // client: the PDF and the Presentation never say "ask Paul"
+  var CO_RE = /\(pty\)|\bpty\b|\bltd\b|\blimited\b|\bcc\b|close corporation|\btrust\b|\binc\b|holdings/i;
+  function bizWord(txt) {
+    var x = String(txt || '');
+    if (/key[\s-]*(?:wo)?(?:man|men|person|people)\b|keyman/i.test(x)) return 'keyman';
+    if (/buy[\s-]*(?:and|&|n)[\s-]*sell/i.test(x)) return 'buysell';
+    if (/contingent[\s-]*liabilit/i.test(x)) return 'contingent';
+    if (/business\s+(?:assurance|cover|insurance|policy)/i.test(x)) return 'business';
+    return null;
+  }
+  function bizTypeOf(ffType) { var w = bizWord(ffType); if (w) return w; return /buy/i.test(ffType || '') ? 'buysell' : /contingent/i.test(ffType || '') ? 'contingent' : /key/i.test(ffType || '') ? 'keyman' : 'business'; }
+  function policyUse(state, it) {
+    if (!it) return { use: 'personal', definite: true };
+    if (it.policyType && TYPE_LABEL[it.policyType]) return { use: it.policyType === 'personal' ? 'personal' : 'business', type: it.policyType === 'personal' ? null : it.policyType, definite: true, by: 'person', why: 'chosen by Paul' };
+    var facts = (state && state.factFind && state.factFind.facts) || {}, ffRow = it.ffKey ? (facts.risk || []).filter(function (r) { return r && r.ffKey === it.ffKey; })[0] : null;
+    var w = bizWord([it.product, it.purpose, it.label, it.src && it.src.file, ffRow && ffRow.notes].concat(activeLines(it).map(function (l) { return l && l.label; })).join(' '));
+    if (w) return { use: 'business', type: w, definite: true, why: 'it says ' + BIZ_TYPES[w] };
+    var own = String(it.owner || it.payer || '');
+    if (own && CO_RE.test(own)) return { use: 'business', type: bizWord(own) || 'business', definite: true, why: 'it is owned or paid by ' + own };
+    var same = active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).filter(function (x) { return x && it.insurer && x.insurer && norm(tradeName(x.insurer)) === norm(tradeName(it.insurer)); }).length;
+    var bm = ((facts.business && facts.business.policies) || []).filter(function (p) { return p && p.insurer && it.insurer && norm(tradeName(p.insurer)) === norm(tradeName(it.insurer)); })[0];
+    if (bm && same <= 1) return { use: 'business', type: bizTypeOf(bm.type), definite: true, why: 'the Fact Find lists it under business policies' };
+    /* the Fix Skills chat's correction (08/12): the Fact Find's personal risk list alone settles nothing (every policy is listed there and its rows hold no owner); personal without asking ONLY when the schedule names the client as owner */
+    var h = (state && state.header) || {}, me = [h.fname, h.sname].map(function (x) { return norm(String(x || '').split(/\s+/)[0]); }).filter(Boolean), ow = norm(own);
+    if (it.src && it.src.kind === 'schedule' && own && h.sname && ow.indexOf(norm(h.sname)) >= 0 && (!me[0] || ow.indexOf(me[0]) >= 0)) return { use: 'personal', definite: true, why: 'its schedule names you as the owner' };
+    return { use: 'personal', definite: false, why: it.src && it.src.kind === 'astute' ? 'known only from the Astute report: no owner shown' : it.src && it.src.kind === 'schedule' ? 'its schedule does not show the owner' : 'only the Fact Find lists it (no owner shown)' };
+  }
+  /* Studio 3.10 (Paul, item 12): every document carries the date it was DONE. A goal analysis report (RGAR / EGAR): its own date (read from the report, else the date in its file name), never the load date;
+     the heading says "- done dd/mm/yyyy"; an older report says the year it was done (never "this review"); a report with no date says "date not on document" on the Studio only. */
+  function goalDone(state, g) { var d = g && g.date, p = d && schema.parseDMY(d); if (!p) return null; var sy = startYear(state); return { date: d, year: p.y, older: !!sy && p.y < sy }; }
+  function goalName(state, g) { var n = g && g.kind === 'egar' ? 'Education Goal Analysis Report (EGAR)' : 'Retirement Goal Analysis Report (RGAR)', dn = goalDone(state, g); return n + (dn ? ' - done ' + dn.date : ''); }
+  function goalLine(state, g, client) {
+    if (!g || !g.requested) return 'Client did not request one at this time.';
+    var figs = [isNum(g.currentValuePm) ? 'current value ' + fmtR(g.currentValuePm) + ' p.m.' : '', isNum(g.futureValuePm) ? 'future value ' + fmtR(g.futureValuePm) + ' p.m.' : '', isNum(g.premium) ? 'premium ' + fmtR(g.premium) + ' p.m.' : ''].filter(Boolean).join(' · ');
+    var dn = goalDone(state, g), read = !!(g.src && g.src.file);
+    var end = function (x) { return x.replace(/\.*$/, '') + '.'; };
+    if (dn) return end((dn.older ? 'Done in ' + dn.year + ', an earlier review' : 'Done this review') + (figs ? ': ' + figs : ''));
+    if (read) return client ? (figs ? end(figs.charAt(0).toUpperCase() + figs.slice(1)) : '') : end('Date not on document' + (figs ? ': ' + figs : ''));
+    return figs ? end('Requested this review: ' + figs) : 'Requested this review: waiting for the report.';
+  }
+  function isBusiness(state, it) { return policyUse(state, it).use === 'business'; }
+  function businessPolicies(state) { return active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).filter(function (it) { return isBusiness(state, it); }); }
+  function useAsks(state) { return active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).filter(function (it) { return !policyUse(state, it).definite; }); }
   function policies(state) {
-    var items = active(state && state.blocks && state.blocks.policies && state.blocks.policies.items), out = items.map(function (i) { return { item: i, derived: false }; });
+    var items = active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).filter(function (it) { return !isBusiness(state, it); }), out = items.map(function (i) { return { item: i, derived: false }; });
     var have = {}; items.forEach(function (i) { if (i.policyNo) have[norm(i.policyNo)] = 1; });
     mainQuotes(state).forEach(function (root) {
       if (isServicing(root)) return;                                                                          // round 2.0: an accepted servicing quote changes the policy it is about: it never becomes a second policy
@@ -764,7 +839,7 @@
     /* 3.9.4 fix (b): a current schedule dated on or after the quote whose monthly premium AND cover do not match the quote's: the quote was not taken up */
     var qt = activeLines(q).length ? totals(q) : null, qp = Number(q.premium);
     var cov = function (t) { return [t.life.lump, t.sev.lump, t.lsd.lump, t.ip.monthly].map(function (v) { return Number(v) || 0; }); };
-    var R = function (v) { return 'R' + Math.round(v).toLocaleString('en-US'); };
+    var R = fmtR;          // Studio 3.10 (item 6): two decimals
     if (qt && isFinite(qp) && qp > 0) {
       var miss = pols.filter(function (p) { var sd = schema.parseDMY(p.src && p.src.docDate), sk = sd ? sd.y * 10000 + sd.m * 100 + sd.d : 0, pp = Number(p.premium); if (!sk || !qk || sk < qk || !isFinite(pp) || pp <= 0 || !activeLines(p).length) return false; var a = cov(totals(p)), c = cov(qt); return Math.abs(pp - qp) > 1 && a.some(function (v, i) { return Math.abs(v - c[i]) > 1; }); })[0];
       if (miss) { var mt = totals(miss); return { verdict: 'notaccepted', policy: miss, why: schedOf(miss) + ' does not match this quote' + (cp ? ' (CP ' + cp + ')' : '') + ': premium ' + R(Number(miss.premium)) + ' p.m. against the quote\'s ' + R(qp) + ', life cover ' + R(Number(mt.life.lump) || 0) + ' against ' + R(Number(qt.life.lump) || 0) + '. The quote was not taken up.' }; }
@@ -933,6 +1008,28 @@
   function ratesClash(state) {
     var ff = ffSmoker(state); if (!ff) return [];
     return policies(state).map(function (e) { return { item: e.item, doc: normRates(e.item.rates), ff: ff }; }).filter(function (c) { return c.doc && /smoker rates$/i.test(c.doc) && c.doc !== ff; });
+  }
+  /* Studio 4.0 (Paul's GO 04/12 14:50, corrected 14:54): the Application button. ONLY a NEW quote has one: a new business FNA, shortfall, reduced or comparative quote (another insurer's too) opens the Risk Application, a proposed
+     investment (RA, tax-free, living annuity, endowment, unit trusts, transfer) opens the Investment Application; pending a decision or accepted; never a SERVICING quote (the existing policy is serviced, no application), never one not
+     accepted, declined, superseded or in History. Returns 'risk', 'invest' or null. */
+  function appFor(state, x) {
+    if (!x || x.removed) return null;
+    if (x.type !== undefined && x.kind === undefined) return x.provider || x.monthly != null || x.lump != null || x.quote ? 'invest' : null;          // a proposed investment
+    if (isServicing(x) || schema.NB_KINDS.indexOf(x.kind) < 0) return null;
+    var root = x.counterOf ? parentOf(state, x) : x;
+    if (dead(x) || (x.status !== 'pending' && x.status !== 'accepted')) return null;
+    var rl = root && quoteRole(state, root).role; if (rl === 'history' || rl === 'background') return null;          // History, or an FNA of an earlier review shown for reference: nothing to apply for
+    if (shownQuotes(state, schema.blockOfQuote[x.kind]).indexOf(root || x) < 0) return null;          // superseded (an older FNA of the same kind) or hidden
+    return 'risk';
+  }
+  /* what the Application button hands to the form that opens: the quote's own details (the client comes from the Fact Find as always) */
+  function appQuote(state, x) {
+    var app = appFor(state, x); if (!app) return null;
+    if (app === 'invest') {
+      var amt = x.contribution === 'lump' ? x.lump : x.monthly, kind = /transfer/i.test(x.type || '') ? 'transfer' : x.contribution;
+      return { app: app, insurer: x.provider || '', number: x.quote || '', name: [tradeName(x.provider) || x.provider, x.type, 'quote', x.quote].filter(Boolean).join(' ') + (x.date ? ', ' + x.date : ''), product: x.type || '', contribution: kind || '', amount: isNum(amt) ? amt : null, startDate: x.startDate || '' };
+    }
+    return { app: app, insurer: x.insurer || '', number: x.number || '', name: [tradeName(x.insurer) || x.insurer, kindLabel(x), cpRef(x)].filter(Boolean).join(' ') + (x.date ? ', ' + x.date : ''), premium: isNum(x.premium) ? x.premium : null, startDate: x.startDate || '' };
   }
   /* Studio 3.9 (Paul's choice A, 04/12 14:25): the menu line of Needs & shortfall (now at the top of This review) says which FNA is used: "2026 FNA", "No 2026 FNA - using the 2025 FNA (dd/mm/yyyy)" (the FNA's own date), or "No FNA on file" */
   function needsLabel(state) {
@@ -1113,7 +1210,8 @@
     var nowNA = !hasIp(sv ? (pol ? [pol] : []) : policies(state).map(function (e) { return e.item; })), meNA = !hasIp([q || {}]);
     var na = function (r, on) { return on ? Object.assign({}, r, { ip: 'N/A' }) : r; };
     var view = { now: na(now, nowNA), quote: na(me, meNA), diff: na(diff, nowNA && meNA), after: after ? na(after, !isNum(after.ip) || (after.ip === 0 && meNA)) : null };
-    return { now: now, quote: me, diff: diff, nowCount: sv ? (pol ? 1 : 0) : pt.count.all, servicing: sv, policy: pol, after: after, view: view };
+    var notes = sv ? [jointPremium(pol, state).note].filter(Boolean) : jointNotes(state);          /* Studio 3.10 (item 2): a joint premium counted in full, said */
+    return { notes: notes, now: now, quote: me, diff: diff, nowCount: sv ? (pol ? 1 : 0) : pt.count.all, servicing: sv, policy: pol, after: after, view: view };
   }
 
   /* ---------- servicing quotes (round 2.0, Paul 25 November) ---------- */
@@ -1246,8 +1344,14 @@
      Every requested quote says what is still needed (an empty box of its own in the Fact Find); existing business policies ask for their schedules. Nothing is stored: it is worked out from factFind.facts.business. */
   function business(state) {
     var b = state && state.factFind && state.factFind.facts && state.factFind.facts.business;
-    if (!b || typeof b !== 'object') return { shown: false };
-    var asked = (b.quotes || []).filter(function (q) { return q.req === 'Request a quote'; }), pols = b.policies || [];
+    if (!b || typeof b !== 'object') b = {};
+    if (!Object.keys(b).length && !businessPolicies(state).length) return { shown: false };
+    var asked = (b.quotes || []).filter(function (q) { return q.req === 'Request a quote'; }), pols = (b.policies || []).slice();
+    businessPolicies(state).forEach(function (it) {          /* Studio 3.10 (item 10): a current policy that is business shows here, with its type, never under personal risk */
+      var u = policyUse(state, it), tt = totals(it), row = { type: TYPE_LABEL[policyTypeOf(state, it)] || 'Business policy', insurer: tradeName(it.insurer) || it.insurer || '', policyNo: it.policyNo || '', cover: isNum(tt.life.lump) && tt.life.lump > 0 ? tt.life.lump : null, premium: isNum(it.premium) ? it.premium : null, broker: it.broker || it.ffBroker || '', fromDoc: it.id };
+      var i = -1; pols.forEach(function (p, k) { if (i < 0 && !p.fromDoc && p.insurer && norm(tradeName(p.insurer)) === norm(tradeName(row.insurer))) i = k; });
+      if (i >= 0) pols[i] = Object.assign({}, pols[i], row, { type: pols[i].type && pols[i].type !== 'Other' && !it.policyType ? pols[i].type : row.type }); else pols.push(row);
+    });
     var shown = b.owner === 'Yes' || b.assurance === 'Yes' || asked.length > 0 || pols.length > 0;
     var NEED = { 'Buy & sell': [['amount', 'the agreed cover value'], ['insurer', 'the insurer'], ['basis', 'the basis of the value']], 'Contingent liability': [['lender', 'the lender'], ['amount', 'the loan account balance'], ['life', 'the life to be insured']], 'Keyman': [['keyman', 'the keyman\'s name'], ['amount', 'the cover amount'], ['basis', 'the basis of the cover amount']] };
     var quotes = asked.map(function (q) {
@@ -1278,7 +1382,7 @@
     return { text: text, quote: hit.q, startDate: live.startDate || null, premium: isNum(live.premium) ? live.premium : null };
   }
   /* A "+R1,234" or "−R1,234" for a difference; "R0" when there is none. */
-  function fmtDiff(n) { if (!isNum(n)) return ''; if (Math.abs(n) < 0.005) return 'R0'; return (n > 0 ? '+' : '−') + fmtR(Math.abs(n)); }
+  function fmtDiff(n) { if (!isNum(n)) return ''; if (Math.abs(n) < 0.005) return 'R0.00'; return (n > 0 ? '+' : '−') + fmtR(Math.abs(n)); }
   function pillarOfBlock() { return P; }
 
   /* The Fact Find's children and debts against the lines of a quote (the checks, the automatic match and the reading all use this one matching).
@@ -1437,7 +1541,7 @@
     String(note == null ? '' : note).split(/;\s*/).forEach(function (x) { var m = /^broker\s.*?(\s*\((?:Fact Find|Summary Notes)[^)]*\).*)?$/i.exec(x.trim()); if (m) { if (m[1]) tag = m[1]; } else out.push(x); });
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
-  return { STANDARD: STANDARD, readFromDoc: readFromDoc, normRates: normRates, ratesOf: ratesOf, ratesClash: ratesClash, ffSmoker: ffSmoker, compareLabels: compareLabels, payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, termsMatch: termsMatch, quoteTermsItem: quoteTermsItem, quoteTerms: quoteTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptanceOf: acceptanceOf, STATUS_CHOICES: STATUS_CHOICES, statusChoice: statusChoice, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
+  return { ownLines: ownLines, isJoint: isJoint, policyUse: policyUse, goalDone: goalDone, goalName: goalName, goalLine: goalLine, POLICY_TYPES: POLICY_TYPES, TYPE_LABEL: TYPE_LABEL, policyTypeOf: policyTypeOf, policyTypeLabel: policyTypeLabel, isBusiness: isBusiness, businessPolicies: businessPolicies, useAsks: useAsks, BIZ_TYPES: BIZ_TYPES, bizWord: bizWord, jointNames: jointNames, jointPremium: jointPremium, jointNotes: jointNotes, fmtR2: fmtR2, appFor: appFor, appQuote: appQuote, STANDARD: STANDARD, readFromDoc: readFromDoc, normRates: normRates, ratesOf: ratesOf, ratesClash: ratesClash, ffSmoker: ffSmoker, compareLabels: compareLabels, payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, termsMatch: termsMatch, quoteTermsItem: quoteTermsItem, quoteTerms: quoteTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, declined: declined, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptanceOf: acceptanceOf, STATUS_CHOICES: STATUS_CHOICES, statusChoice: statusChoice, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
     policySummary: policySummary, policySummaryTotals: policySummaryTotals, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

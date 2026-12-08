@@ -15,7 +15,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
 const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replace(/\s+/g, ' ').trim();
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const ctxA = await b.newContext({ viewport: { width: 1440, height: 900 } }); await require('./answer-type.js')(ctxA); const p = await ctxA.newPage();          // Studio 3.10: the personal-or-business question answered Personal
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
   await p.evaluate(t => {
     const A = OV.app, s = A.state; A.fillFactFindText(t, 'ff.json'); s.header.overviewDate = '05/01/2027'; s.header.meetingDate = '19/11/2026';
@@ -63,7 +64,7 @@ const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replac
     const W = JSON.parse(fs.readFileSync(GOLD, 'utf8'));
     for (const r of ['screen', 'present', 'pdf']) for (const k of ['fna', 'comparative']) {
       const same = W[r][k] === G[r][k];
-      ok(same, '4. the ' + r + '\'s ' + k + ' quote table is exactly the golden table (written from 3.4 on the word of Paul, 2 December: the standard table; rewritten for 3.5.1 on his word of 16:14: only Total covers under Income protector filled, and an empty totals cell N/A)' + (same ? '' : ' (differs at character ' + [...W[r][k]].findIndex((c, i) => c !== G[r][k][i]) + ')'));
+      ok(same, '4. the ' + r + '\'s ' + k + ' quote table is exactly the golden table (written from 3.4 on the word of Paul, 2 December: the standard table; rewritten for 3.5.1 on his word of 16:14: only Total covers under Income protector filled, and an empty totals cell N/A; rewritten ONCE for 3.10 item 6 on his word of 08/12: two decimals on every rand amount)' + (same ? '' : ' (differs at character ' + [...W[r][k]].findIndex((c, i) => c !== G[r][k][i]) + ')'));
       if (!same) { fs.writeFileSync(out + '/golden-' + r + '-' + k + '.expected.txt', W[r][k]); fs.writeFileSync(out + '/golden-' + r + '-' + k + '.actual.txt', G[r][k]); }
     }
   }

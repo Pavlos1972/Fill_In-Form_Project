@@ -40,7 +40,7 @@ test('a figure the reading did not find says "Not found" in its box (never an em
   const by = t => q.lines.filter(l => l.type === t)[0];
   assert.strictEqual(by('household').lsd.monthly, 'Not found', 'Studio 3.0 (spec 4.1): the household figures are lump sum disability'); assert.strictEqual(by('debt').life.monthly, 'Not found'); assert.strictEqual(by('death').life.monthly, 'Not found'); assert.strictEqual(by('dread').sev.lump, 'Not found', 'the additional expense amount is required');
   const r = check.run(s), fig = id => r.problems.filter(p => p.id === 'figures' && p.line === id)[0];
-  assert.match(fig(by('debt').id).message, /^Debt Home loan: the monthly instalment is not found on the quote \(the Fact Find has R14,000\)\.$/); assert.match(fig(by('debt').id).short, /^Not found on the quote: monthly instalment \(Fact Find: R14,000\)\.$/);
+  assert.match(fig(by('debt').id).message, /^Debt Home loan: the monthly instalment is not found on the quote \(the Fact Find has R14,000\.00\)\.$/); assert.match(fig(by('debt').id).short, /^Not found on the quote: monthly instalment \(Fact Find: R14,000\.00\)\.$/);
   assert.match(fig(by('death').id).short, /^Not on the quote: see the BrightRock email\.$/); assert.match(fig(by('household').id).short, /^Not found on the quote: income portion p\.m\.\.$/);
   assert.match(fig(by('dread').id).short, /^Not found on the quote: severe illness amount\.$/);
   check.autoMatch(s, q); q.lines.forEach(l => assert.strictEqual(l.st, 'verify', l.type + ' stays to check: a line with a missing figure is never ticked'));
@@ -50,7 +50,7 @@ test('a figure the reading did not find says "Not found" in its box (never an em
 
 test('an older line with an EMPTY box (read by 0.91 or before) is flagged "Empty" until the page fills it (0.93: from another quote of the same debt, else from the Fact Find, and says so)', () => {
   const s = withFF(), q = readFna(s, FULL); q.lines.filter(l => l.type === 'debt')[0].life.monthly = null; q.lines.forEach(l => { l.st = 'verify'; delete l.match; });
-  const p = check.run(s).problems.filter(x => x.id === 'figures'); assert.strictEqual(p.length, 1); assert.match(p[0].short, /^Empty: monthly instalment \(Fact Find: R14,000\)\.$/);
+  const p = check.run(s).problems.filter(x => x.id === 'figures'); assert.strictEqual(p.length, 1); assert.match(p[0].short, /^Empty: monthly instalment \(Fact Find: R14,000\.00\)\.$/);
   check.settleAll(s); const debts = q.lines.filter(l => l.type === 'debt'); assert.strictEqual(debts[0].life.monthly, 14000, '0.93: the page fills it from the Fact Find (no other quote has it)'); assert.strictEqual(debts[0].oldsrc['life.monthly'].kind, 'factfind-json', 'Studio 3.5: the source is kept for the Checks panel, never as text on the table');
   assert.ok(debts.every(l => l.st === 'confirmed'), 'with every figure there, every debt line is ticked');
 });
@@ -154,6 +154,6 @@ test('the Presentation\'s current policies table is roomy: its own class, taller
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

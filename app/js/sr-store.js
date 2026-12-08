@@ -266,7 +266,20 @@
     return rep;
   }
 
-  return { blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
+  /* Studio 4.0 (Paul's GO 04/12 14:50): a NEW quote's Application button (the Studio, the Presentation) opened this page: the quote's own details fill the cover boxes, in the same way as Load from Fact Find (amber "verify", a typed box kept).
+     q: { insurer, number, name, premium, startDate }. Returns the same report. */
+  function loadFromQuote(state, q) {
+    q = q || {}; var rep = { loaded: [], kept: [], children: 0 };
+    var put = function (id, v) { var f = schema.fieldsById[id], b = state.f[id], val = tidy(id, v); if (!f || val === '' || b.v === val) return; if (b.v !== '') { rep.kept.push(f.l); return; } state.f[id] = { v: val, st: 'verify' }; links(state, id); rep.loaded.push(f.l); };
+    var ins = String(q.insurer || '').replace(/\s+/g, '').toLowerCase(), hit = (schema.fieldsById.insurer.o || []).filter(function (o) { return o.replace(/\s+/g, '').toLowerCase() === ins; })[0];
+    if (hit) put('insurer', hit);
+    put('quote', q.number); put('quote_name', q.name);
+    if (q.premium != null && q.premium !== '') put('premium', String(q.premium));
+    put('start_date', q.startDate);
+    if (!state.f.product.v) put('product', 'Personal Covers');          // a new personal risk quote of the Client Overview is personal cover
+    return rep;
+  }
+  return { loadFromQuote: loadFromQuote, blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
     clientName: clientName, pdfFileName: pdfFileName, baseFileName: baseFileName, premiumLabel: premiumLabel, insurerShort: insurerShort, toJSON: toJSON, fromJSON: fromJSON, loadFromFactFind: loadFromFactFind,
     pctNum: pctNum, tidy: tidy, productName: productName, ownerCandidates: ownerCandidates, fillOwnerFrom: fillOwnerFrom, autoOwner: autoOwner, syncPayer: syncPayer, APP_ID: APP_ID };
 });

@@ -20,6 +20,14 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Cover and client details | here’s what we’ll cover today | no | no | yes |
 | Personal risk policies | Personal risk policies | yes | yes | yes |
 | Personal risk policies | Insurer | yes | yes | if any |
+| Personal risk policies | Joint Life Cover | if any | if any | if any |
+| Personal risk policies | Joint premium | if any | if any | if any |
+| Personal risk policies | Remove policy schedule | yes | no | no |
+| Personal risk policies | No policy schedule on file - add one | if any | no | no |
+| Personal risk policies | Personal cover | if any | if any | if any |
+| Personal risk policies | Type of policy | yes | no | no |
+| New policy quotes | Application button | if any | no | if any |
+| Investments & goals | Date not on document | if any | no | no |
 | Personal risk policies | Policy number | yes | yes | yes |
 | Personal risk policies | Date of commencement | yes | no | no |
 | Personal risk policies | Schedule date not printed | yes | yes | yes |

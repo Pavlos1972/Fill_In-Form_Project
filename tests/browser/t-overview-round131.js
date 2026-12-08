@@ -43,6 +43,7 @@ srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }); await ctx.addInitScript(init);
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = [];
   const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
@@ -125,10 +126,10 @@ srv.listen(0, async () => {
   await load(true); await p.waitForTimeout(400);
   await p.evaluate(sel => { const b = document.querySelector(sel + ' [data-see]'); if (b && !document.querySelector(sel + ' .uwdecision')) b.click(); }, CARD); await p.waitForTimeout(300);
   const PB = CARD + ' input[data-p="blocks.reduced.quotes.1.premium"]';
-  ok(await p.evaluate(sel => !!document.querySelector(sel + ' p.premwarn') && /after R5,420 p\.m\./.test(document.querySelector(sel + ' .premline').textContent), CARD), '2b. before typing: the warning and the line "after R5,420" are there');
+  ok(await p.evaluate(sel => !!document.querySelector(sel + ' p.premwarn') && /after R5,420(?:\.00)? p\.m\./.test(document.querySelector(sel + ' .premline').textContent), CARD), '2b. before typing: the warning and the line "after R5,420" are there');
   await p.evaluate(() => { OV.store.setPath(OV.app.state, 'blocks.reduced.quotes.1.premium', '5500', 'money'); OV.app.redraw(); }); await p.waitForTimeout(500);          // Studio 3.5.3: no fold to correct a quote by hand (the store's own path, as a corrected reading)
   const pt = await p.evaluate(sel => ({ warn: !!document.querySelector(sel + ' p.premwarn'), line: document.querySelector(sel + ' .premline').textContent, box: (document.querySelector(sel + ' input[data-p="blocks.reduced.quotes.1.premium"]') || { value: '' }).value, q: OV.app.state.blocks.reduced.quotes[1].offer, prem: OV.app.state.blocks.reduced.quotes[1].premium }), CARD);
-  ok(!pt.warn && /after R5,500 p\.m\./.test(pt.line) && pt.q.revPremium === 5500 && pt.q.quotePremium === 5500 && pt.prem === 5500, '2b. a premium typed on the counter offer quote is the adviser\u2019s check of the figure: the warning goes, the line under it and the letter\u2019s stored figure follow at once: ' + JSON.stringify({ warn: pt.warn, line: pt.line.slice(0, 60), rev: pt.q.revPremium }));
+  ok(!pt.warn && /after R5,500(?:\.00)? p\.m\./.test(pt.line) && pt.q.revPremium === 5500 && pt.q.quotePremium === 5500 && pt.prem === 5500, '2b. a premium typed on the counter offer quote is the adviser\u2019s check of the figure: the warning goes, the line under it and the letter\u2019s stored figure follow at once: ' + JSON.stringify({ warn: pt.warn, line: pt.line.slice(0, 60), rev: pt.q.revPremium }));
 
   /* ---- 3b. round 1.4: the exact wording of a real reply is read on this computer: no key, nothing sent ---- */
   await load(true); await p.waitForTimeout(400);

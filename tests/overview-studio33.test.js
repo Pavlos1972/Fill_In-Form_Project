@@ -26,7 +26,7 @@ test('item 1: every Total row is the lines of its column added up; a printed tot
   assert.ok(!msg.length, 'the household figure is not a printed total: ' + msg.join(' | '));
   p.printedTotals = { lsd: { monthly: 70000 } };
   const msg2 = check.run(s, { ran: true }).problems.filter(x => x.id === 'totals.printed' && x.row === p.id).map(x => x.message);
-  assert.ok(msg2.some(m => /^The schedule prints R70,000 for lump sum disability \(monthly\); the lines add up to R68,650\.$/.test(m)), msg2.join(' | '));
+  assert.ok(msg2.some(m => /^The schedule prints R70,000\.00 for lump sum disability \(monthly\); the lines add up to R68,650\.00\.$/.test(m)), msg2.join(' | '));
   const q = calc.allQuotes(s).filter(x => x.kind === 'svchange')[0];
   q.printedTotals.life.lump = 7000000;
   assert.strictEqual(calc.shownTotals(q).life.lump, calc.totals(q).life.lump, 'a quote too');
@@ -96,7 +96,7 @@ test('item 3 (cause 2): everything a membership certificate holds is kept and sh
   const s = marsh(), g = calc.groupItems(s).filter(x => x.kind === 'risk')[0];
   docs.applyGroup(s, g, { provider: 'Northwind Ltd', statementDate: '06/02/2024', salary: 600000, life: { amount: 2400000, endAge: '65', multiple: 4 }, ip: { amount: 37500, endAge: '65', period: '24 months' }, funeral: { amount: 30000, spouse: 30000, children: 15000, endAge: '65' } }, 'Momentum Group Life Statement - 06.02.24 (Marsh, Daniel).pdf');
   const d = calc.groupDetail(g).map(x => x.text);
-  assert.deepStrictEqual(d, ['Annual benefit salary: R600,000', 'Death benefit: 4 x salary = R2,400,000 to age 65', 'Funeral cover: member R30,000, spouse R30,000, children R15,000 to age 65', 'Income disability: R37,500 p.m. initial period 24 months to age 65']);
+  assert.deepStrictEqual(d, ['Annual benefit salary: R600,000.00', 'Death benefit: 4 x salary = R2,400,000.00 to age 65', 'Funeral cover: member R30,000.00, spouse R30,000.00, children R15,000.00 to age 65', 'Income disability: R37,500.00 p.m. initial period 24 months to age 65']);
   assert.ok(calc.groupHasFigures(g));
   assert.ok(/membership certificate/.test(app('js/ov-docs.js')) && /read the page images/.test(app('js/ov-docs.js')), 'a picture-only print is read from its page images');
 });
@@ -105,7 +105,7 @@ test('item 3: a provident fund statement that states only a multiple (4x GLA wit
   const s = marsh(), f = calc.groupItems(s).filter(x => x.kind === 'provident')[0];
   docs.applyGroup(s, f, { provider: 'Northwind Provident Fund', date: '28/02/2026', value: 450000, salary: 480000, life: { multiple: 4 } }, 'Northwind Provident Statement 2026.pdf');
   const d = calc.groupDetail(f);
-  assert.ok(d.some(x => x.check && x.text === 'Group life: 4 x pensionable salary (salary R480,000)'), JSON.stringify(d));
+  assert.ok(d.some(x => x.check && x.text === 'Group life: 4 x pensionable salary (salary R480,000.00)'), JSON.stringify(d));
   const p = check.run(s, { ran: true }).problems.filter(x => x.id === 'group.multiple');
   assert.strictEqual(p.length, 1); assert.ok(!/1,920,000/.test(p[0].message), 'never multiplied out');
 });

@@ -83,9 +83,9 @@ test('matching with the Fact Find: a differing surname, bank or instalment is fl
   const probs = check.run(s).problems.filter(p => p.id === 'quote.children' || p.id === 'quote.debts'), by = id => probs.filter(p => p.line === id).map(p => p.message).join(' ');
   const L = n => q.lines.filter(l => l.type === n);
   assert.match(by(L('child')[0].id), /Amy Client: the quote has the child as "Amy Clients"; the Fact Find has the surname "Client"/);
-  assert.match(by(L('child')[1].id), /Ben Client: the quote has R4,500 a month; the Fact Find has R5,000/);
+  assert.match(by(L('child')[1].id), /Ben Client: the quote has R4,500\.00 a month; the Fact Find has R5,000\.00/);
   assert.match(by(L('debt')[0].id), /Home loan: the quote has the bank "Other Bank"; the Fact Find has "Test Bank"/);
-  assert.match(by(L('debt')[1].id), /Car loan: the quote has an instalment of R3,500; the Fact Find has R4,000/);
+  assert.match(by(L('debt')[1].id), /Car loan: the quote has an instalment of R3,500\.00; the Fact Find has R4,000\.00/);
   assert.strictEqual(probs.length, 4, 'one flag for each difference, none for what matches: ' + probs.map(p => p.message).join(' | '));
   assert.strictEqual(L('child')[0].sname, 'Clients', 'the document\'s own value is kept'); assert.strictEqual(calc.lineVal(L('child')[1], 'life', 'monthly'), 4500);
   const good = filled(); docs.applyQuote(good, 'fna', { insurer: 'BrightRock', number: '2', premium: 1, lines: [{ type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }, { type: 'child', name: 'Ben', sname: 'Client', life: { lump: 1, monthly: 5000 } },
@@ -96,7 +96,7 @@ test('matching with the Fact Find: a differing surname, bank or instalment is fl
 
 test('a proposed investment read from a quote is compared with what the Fact Find asked for', () => {
   const s = filled(); docs.applyProposed(s, { provider: 'Old Mutual', type: 'Retirement annuity (RA)', monthly: 5200 }, 'om.pdf');
-  const p = check.run(s).problems.filter(x => x.id === 'doc.vs.factfind' && x.block === 'proposed'); assert.strictEqual(p.length, 1); assert.match(p[0].message, /the quote has a premium of R5,200 a month; the Fact Find asked for R5,000/);
+  const p = check.run(s).problems.filter(x => x.id === 'doc.vs.factfind' && x.block === 'proposed'); assert.strictEqual(p.length, 1); assert.match(p[0].message, /the quote has a premium of R5,200\.00 a month; the Fact Find asked for R5,000\.00/);
   const ok = filled(); docs.applyProposed(ok, { provider: 'Old Mutual', type: 'Retirement annuity (RA)', monthly: 5000 }, 'om.pdf'); assert.strictEqual(check.run(ok).problems.filter(x => x.block === 'proposed').length, 0);
 });
 
