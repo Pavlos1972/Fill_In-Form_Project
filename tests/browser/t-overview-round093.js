@@ -140,7 +140,7 @@ srv.listen(0, async () => {
   /* ---- 6. the shortfall quote: pasting the e-mail ---- */
   await p.evaluate(() => OV.app.go('shortfallQuote')); await p.waitForTimeout(300); await quiet();
   const viaTxt = await p.evaluate(() => [...document.querySelectorAll('#main small.via')].map(e => e.textContent));
-  ok(!viaTxt.length && /taken from the current Fact Find/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '7. Studio 3.5 (Paul): the screen writes nothing about where the instalment came from; the Checks panel names the current Fact Find: ' + viaTxt.join(' | '));
+  ok(!viaTxt.length && !/monthly instalment[^.]*taken from the current Fact Find|taken from the current Fact Find[^.]*monthly instalment/.test(await p.evaluate(() => document.querySelector('#checks').textContent)), '7. Studio 3.5 (Paul): the screen writes nothing about where the instalment came from; Studio 3.10.5: the Fact Find IS the source of a debt\'s instalment, so the Checks panel does not list it: ' + viaTxt.join(' | '));
   await p.evaluate(() => { const d = document.querySelector('details.bre'); d.open = true; });
   await p.fill('textarea[data-bre-text]', 'Hi, for CP 100000092 the death related income portion is R2 250 a month. Regards, BrightRock');
   await p.click('[data-bre-read]'); await p.waitForFunction(() => { const q = OV.app.state.blocks.shortfallQuote.quotes[0]; const l = q.lines.filter(x => x.type === 'death')[0]; return l.life.monthly === 2250; }, null, { timeout: 15000 }).catch(() => {});
