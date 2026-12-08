@@ -170,3 +170,15 @@ test('a debt named differently in the overview (Bond - Townname) still takes its
   docs.applyOldFigures(s, docs.classicBlocks(EXCEL_ROWS), 'WR Overview - 08.12.26 - (Voss, Lena).pdf', '08/12/2026');
   assert.strictEqual(d.life.monthly, 8000, 'the one debt takes the one instalment');
 });
+
+test('a Fact Find premium equal to the printed premium BEFORE the R20.00 fee is the same figure: no "document says" check; a different figure still is', () => {
+  const s = lena(), p = s.blocks.policies.items[0]; p.src = Object.assign({}, p.src, { kind: 'schedule' }); p.st = 'confirmed'; p.premium = 2300; delete p.feeIn;
+  OV.check.settleAll(s);
+  assert.strictEqual(p.premium, 2320, 'the fee is added');
+  const row = (s.factFind.facts.risk || []).find(r => r && /bright/i.test(r.prov || ''));
+  assert.ok(row, 'the Fact Find lists the BrightRock policy');
+  row.spend = 2300; let probs = OV.check.run(s).problems.filter(x => x.id === 'doc.vs.factfind' || x.kind === 'doc.vs.factfind');
+  assert.strictEqual(probs.length, 0, 'R2,300 in the Fact Find is the printed premium: ' + JSON.stringify(probs));
+  row.spend = 2500; probs = OV.check.run(s).problems.filter(x => x.id === 'doc.vs.factfind' || x.kind === 'doc.vs.factfind');
+  assert.ok(probs.length >= 1, 'a really different figure is still checked');
+});

@@ -69,7 +69,8 @@ srv.listen(0, async () => {
       if (nm === 'policy') await p.screenshot({ path: out + '/uni-policy-payout.png' });
     }
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
-    ok(!(await p.$('#pSlide .cmph')) && !!(await p.$('#pSlide [data-act="pcmp"]')), 'the all-policies page: no pay-out under the lines, a button that opens it');
+    /* Studio 3.10.2 (item 3): All policies is the summary only; the way to a policy's lines and its pay-out sub-tab is the policy's own sub-tab button */
+    ok(!(await p.$('#pSlide .cmph')) && !!(await p.$('#pSlide .poltab[data-act="poltab"][data-k="0"]')), 'the all-policies page: no pay-out under the lines, a button that opens it');
     /* Paul 16:17-16:18: no terms on the document: a GREEN "Standard rates" label that cannot be clicked, on the policy and every quote, screen, PDF and Presentation */
     await p.keyboard.press('Escape'); await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     await p.evaluate(x => { const st = OV.store.fromJSON(x); OV.check.settleAll(st); OV.app.setState(st); OV.app.openAll(); }, STATE1); await p.waitForTimeout(300);

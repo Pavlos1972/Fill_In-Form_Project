@@ -103,11 +103,14 @@ srv.listen(0, async () => {
   /* ---- item 6 (and 3, 4, 5 in the Presentation): key points on every page with a BrightRock table ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
-  const pres = await p.evaluate(() => { const r = document.querySelector('#pSlide table.pols tbody tr'); const need = document.querySelector('#pSlide small.need');
-    return { ip: r ? r.cells[4].textContent.trim() : null, need: need ? need.textContent : null, red: need ? getComputedStyle(need).color : null }; });
+  /* Studio 3.10.2 (item 3): All policies holds the summary row; the policy's own lines (with the red "Income portion p.m. needed") are on its sub-tab */
+  const pres = await p.evaluate(async () => { const r = document.querySelector('#pSlide table.pols tbody tr'), ip = r ? r.cells[4].textContent.trim() : null;
+    OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001')); await new Promise(x => setTimeout(x, 300)); const need = document.querySelector('#pSlide small.need');
+    return { ip: ip, need: need ? need.textContent : null, red: need ? getComputedStyle(need).color : null }; });
   ok(pres.ip && /^N\/A/.test(pres.ip) && pres.need === 'Income portion p.m. needed', 'items 3 and 4 in the Presentation: ' + JSON.stringify(pres));
   for (const tab of ['policies', 'needs', 'servicing']) {
-    await p.evaluate(t => OV.present.go(t), tab); await p.waitForTimeout(300);
+    /* Studio 3.10.2 (item 3): on Your risk policy the BrightRock table (and its Key points switch) is on the policy's own sub-tab */
+    await p.evaluate(t => t === 'policies' ? OV.present.go(t, undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001')) : OV.present.go(t), tab); await p.waitForTimeout(300);
     if (!(await p.evaluate(() => OV.present.ps.keys))) await p.click('#pres .pswitch:visible');
     const btns = await p.evaluate(() => [...document.querySelectorAll('.pbtn')].filter(b => !b.hidden).map(b => b.getAttribute('data-p')));
     const res = [];

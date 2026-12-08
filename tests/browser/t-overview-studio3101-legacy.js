@@ -7,7 +7,9 @@ const LV = require('../fixtures/lena-voss.js');
 global.FF = { util: require(path.resolve(dir) + '/js/util.js') }; global.window = global.window || global;
 const OVn = { schema: require(path.resolve(dir) + '/js/ov-schema.js'), calc: require(path.resolve(dir) + '/js/ov-calc.js'), store: require(path.resolve(dir) + '/js/ov-store.js'), docs: require(path.resolve(dir) + '/js/ov-docs.js'), check: require(path.resolve(dir) + '/js/ov-check.js') };
 const s0 = LV.build(OVn), it0 = s0.blocks.other.items.filter(i => i.key === 'legacy')[0];
-const tot0 = JSON.stringify(OVn.calc.policyTotals(s0));
+/* Studio 3.10.2: the totals are compared with the same client SETTLED without the plan (settleAll adds the R20.00 BrightRock policy fee to the schedule premium) */
+const s1 = LV.build(OVn); OVn.check.settleAll(s1);
+const tot0 = JSON.stringify(OVn.calc.policyTotals(s1));
 OVn.docs.applyOther(s0, it0, { insurer: 'Capital Legacy', product: 'Platinum Legacy Protection Plan', underwriter: 'Guardrisk Life', policyNo: 'PN90001234', doc: '01/03/2023', scheduleDate: '05/02/2026', premium: 612.4,
   plan: [{ name: 'Fee Indemnification', amount: 180000, pct: 3.5 }, { name: 'Immediate Liquidity', amount: 250000 }, { name: 'Estate Overheads Protector', amount: 40000 }, { name: 'Estate Gap Cover (Integrated)', amount: 120000 }],
   planValue: 590000, term: 'Whole of life', increases: 'Not guaranteed', beneficiary: { name: 'Mr Tomas Voss', pct: 100 } }, 'CL PS - PN90001234 - 05.02.26 - (L Voss).pdf');
@@ -39,7 +41,8 @@ srv.listen(0, async () => {
     const pdf = await pdfText('s3101l.pdf');
     ok(/Capital Legacy - estate protection/.test(pdf) && /Not part of your cover totals/.test(pdf) && /Immediate Liquidity/.test(pdf) && /Plan value/.test(pdf), 'PDF: the card, "Not part of your cover totals" and the benefit table');
     await p.click('#btnPresent'); await p.waitForTimeout(600);
-    await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(400);
+    /* Studio 3.10.2: the Capital Legacy card has its own sub-tab on Your risk policy */
+    await p.evaluate(() => OV.present.go('policies', undefined, 'legacy')); await p.waitForTimeout(400);
     const pc = await p.evaluate(() => { const c = document.querySelector('#pSlide [data-legacy="1"]'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Capital Legacy - estate protection/.test(pc) && /Not counted in totals/.test(pc) && /Estate Gap Cover/.test(pc) && /R590,000\.00/.test(pc), 'Presentation: the same card and benefit table (' + pc.slice(0, 160) + ')');
     await p.screenshot({ path: out + '/s3101l-pres.png' });

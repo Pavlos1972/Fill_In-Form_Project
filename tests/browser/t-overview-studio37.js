@@ -138,7 +138,8 @@ srv.listen(0, async () => {
   ok(/Monthly instalment paid/.test(ptxt) && /50% of instalment paid/.test(ptxt) && /by spouse/.test(ptxt), '5. in the PDF: the spouse and joint notes (wrapped inside their cell)');
   ok(/Hartwell Engineering/.test(ptxt) && !/Northwind/.test(ptxt), '1. in the PDF: the group provider from the document, not the old employer');
   await p.click('#btnPresent'); await p.waitForTimeout(400);
-  await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(400);
+  /* Studio 3.10.2 (item 3): the policy's lines (and its debt notes) are on its own sub-tab of Your risk policy */
+  await p.evaluate(() => OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700900001'))); await p.waitForTimeout(400);
   const P = await p.evaluate(async () => { const txt = document.querySelector('#pSlide').innerText; OV.present.go('group'); await new Promise(r => setTimeout(r, 300)); return { txt, views: document.querySelectorAll('#pSlide .grpviews .dvbtn').length }; });
   ok(/paid by spouse/.test(P.txt), '5. in the Presentation: the spouse note');
   await p.screenshot({ path: out + '/s37-pres-group.png' });

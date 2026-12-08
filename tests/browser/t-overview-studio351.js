@@ -142,7 +142,8 @@ srv.listen(0, async () => {
 
   /* ---- the Presentation and the PDF draw the same ---- */
   await p.click('#btnPresent'); await p.waitForTimeout(400);
-  await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(250);
+  /* Studio 3.10.2 (item 3): the policy's own table (with Total covers) is on its sub-tab of Your risk policy */
+  await p.evaluate(() => OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001'))); await p.waitForTimeout(250);
   const pr = await p.evaluate(() => { const t = [...document.querySelectorAll('#pSlide .ptbl')].filter(x => /Total covers/.test(x.textContent)); return t.map(x => [...x.querySelectorAll('tr[data-keys="total-lump"] td')].slice(1, 5).map(c => c.textContent.trim())); });
   ok(pr.length && pr.every(r => r[3] !== ''), 'fault 3 in the Presentation: Total covers under Income protector filled: ' + JSON.stringify(pr));
   await p.evaluate(() => OV.present.close());
