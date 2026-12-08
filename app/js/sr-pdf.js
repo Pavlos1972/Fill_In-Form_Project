@@ -32,7 +32,7 @@
     return rows;
   }
   var GRID = {
-    theme: 'grid', styles: { font: 'helvetica', fontSize: 8, cellPadding: { top: 0.9, bottom: 0.9, left: 2, right: 2 }, lineColor: LINE, lineWidth: 0.2, textColor: INK, overflow: 'linebreak', valign: 'middle', minCellHeight: 4.5 },
+    theme: 'grid', styles: { font: 'helvetica', fontSize: 8, cellPadding: { top: 0.7, bottom: 0.7, left: 2, right: 2 }, lineColor: LINE, lineWidth: 0.2, textColor: INK, overflow: 'linebreak', valign: 'middle', minCellHeight: 4.5 },
     headStyles: { fillColor: ACCENT_SOFT, textColor: DEEP, fontStyle: 'bold', fontSize: 8, lineColor: LINE }
   };
   var LABEL = { textColor: MUTED, fillColor: PALE, fontSize: 7.5 };
@@ -44,7 +44,7 @@
     var name = store.clientName(state) || 'New client', y = 0;
 
     function ensure(h) { if (y + h > PAGE_H - BOTTOM) { doc.addPage(); y = 20; } }
-    function after() { y = doc.lastAutoTable.finalY + 2.4; }
+    function after() { y = doc.lastAutoTable.finalY + 2; }          // Risk Application 1.7: a little tighter, so the two boxes the Application button added keep a full application on one page
     function table(opts) {
       doc.autoTable(Object.assign({ startY: y, margin: { left: M, right: M, top: 20, bottom: BOTTOM }, rowPageBreak: 'avoid' }, GRID, opts));
       after();
@@ -67,7 +67,7 @@
       y += 5.8;
     }
     function fieldsSection(s) {
-      var items = s.fields.filter(function (f) { return store.shown(state, f.id); }).map(function (f) { return { label: t(f.l), value: t(state.f[f.id].v), wide: !!f.wide, newrow: !!f.newrow }; });
+      var items = s.fields.filter(function (f) { return store.shown(state, f.id); }).map(function (f) { return { label: t(f.l), value: t(state.f[f.id].v), wide: !!f.wide && f.id !== 'quote_name', newrow: !!f.newrow }; });          // Studio 3.10 (item 7): the quote's name shares a row in the PDF, so a full application still fits one page
       var n = s.cols === 3 ? 3 : 2;
       table({ body: fieldRows(items, n), columnStyles: n === 3 ? TRIPLE_COLS : PAIR_COLS });
     }

@@ -60,7 +60,7 @@
   function AP(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPrem(v) + '</span>' : A(v); }
   function PMP(v) { return calc.isNum(v) ? '<span class="a pmv">' + calc.fmtPrem(v) + '</span> <small class="pm">p.m.</small>' : A(v); }          // Studio 3.1: premiums and monthly contributions with two decimals
   function poiP(v, poi) { return poi && !(calc.isNum(v) && v > 0) ? '<span class="na notdoc">POI needed</span>' : PMP(v) + (poi ? '<small>POI needed</small>' : ''); }          // Studio 3.1: the same as the Studio and the PDF
-  function PM(v) { return calc.isNum(v) ? '<span class="a pmv">' + calc.fmtR(v) + '</span> <small class="pm">p.m.</small>' : A(v); }
+  function PM(v) { return calc.isNum(v) ? '<span class="pmw"><span class="a pmv">' + calc.fmtR(v) + '</span> <small class="pm">p.m.</small></span>' : A(v); }          /* Studio 3.10 (item 6): the longer two-decimal figure and its p.m. stay on one line (fitAmounts makes the figure smaller instead of wrapping) */
   function AC(x) { var t = calc.fmtAci(x); return t ? '<span class="a aci" title="' + esc(t) + '">' + esc(t) + '</span>' : '<span class="none">&ndash;</span>'; }          // Studio 3.4 (fault 2): the document's own words only
   function PC(v) { return calc.isNum(v) ? '<span class="a">' + calc.fmtPct(v) + '</span>' : NA(v) ? naText(v) : '<span class="none">&ndash;</span>'; }
   function td(inner, cls, pil, extra) { return '<td' + (cls ? ' class="' + cls + '"' : '') + (pil ? ' data-pil="' + pil + '"' : '') + (extra || '') + '>' + inner + '</td>'; }

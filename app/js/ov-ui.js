@@ -1261,6 +1261,14 @@
       var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm')) w += pm.getBoundingClientRect().width + 3; return w > room + 0.5; };
       while (fs > 9 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
     });
+    fitInputs();
+  }
+  /* Studio 3.10 (item 6): a rand box whose two-decimal figure is wider than the box gets a smaller font (down to 9px), the figure whole */
+  function fitInputs() {
+    [].forEach.call(document.querySelectorAll('#main input[data-k="money"]'), function (e) {
+      if (e.type === 'checkbox' || !e.value) return; e.style.fontSize = '';
+      var fs = parseFloat(getComputedStyle(e).fontSize) || 13; while (fs > 9 && e.scrollWidth > e.clientWidth + 1) { fs -= 0.5; e.style.fontSize = fs + 'px'; }
+    });
   }
   window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(fitTables, 150); });
   var fitT = null;
