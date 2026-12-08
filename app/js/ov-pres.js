@@ -208,7 +208,7 @@
     }
     if (id === 'goals') {
       var gs = calc.active(B.goals && B.goals.items), figures = gs.some(function (g) { return ['currentValuePm', 'futureValuePm', 'aci', 'premium'].some(function (k) { return calc.isNum(g[k]); }); });
-      if (figures) return W.goals.done;
+      if (figures) { var gdn = gs.map(function (g) { return calc.goalDone(state, g); }).filter(Boolean); if (gdn.length && gdn.every(function (x) { return x.older; })) return 'A goal analysis was done for you in ' + Math.max.apply(null, gdn.map(function (x) { return x.year; })) + '.'; return W.goals.done; }          // Studio 3.10 (item 12): an older report says its year
       if (gs.some(function (g) { return g.requested === true; }) || (f && (f.rgar || f.egar))) return W.goals.asked;
       return f ? W.goals.none : none;
     }
@@ -268,7 +268,8 @@
     if (main('reduced').length) rv.push(card('reduced', 'New policy: reduced quote', 'reduced', W.reduced[decisionState(state, 'reduced')] || W.reduced.some, 'newq'));
     var cqs = main('comparative'); if (cqs.length) rv.push(card('comparative', 'New policy: comparative quote', 'fna', 'A quote from ' + (listOf(unique(cqs.map(function (q) { return calc.tradeName(q.insurer); }))) || 'another insurer') + ' to set beside what you have now.', 'newq'));
     var np = calc.shownProposed(state).length; if (np) rv.push(card('proposed', 'Investments & goals', 'investments', (np === 1 ? 'One investment quote' : capital(words(np)) + ' investment quotes') + ' this review.', 'invgoals'));
-    var gt = sentenceFor(state, 'goals'); if (gt === W.goals.done || gt === W.goals.asked) rv.push(card('goals', 'Goal analysis', 'goals', gt, 'invgoals'));
+    var gt = sentenceFor(state, 'goals'), gd = calc.active(state.blocks.goals && state.blocks.goals.items).map(function (g) { return g.date; }).filter(Boolean).sort(function (a, b) { var x = schema.parseDMY(a), y = schema.parseDMY(b); return (y ? y.y * 1e4 + y.m * 100 + y.d : 0) - (x ? x.y * 1e4 + x.m * 100 + x.d : 0); })[0];
+    if (gt === W.goals.done || gt === W.goals.asked || /^A goal analysis was done for you in /.test(gt)) rv.push(card('goals', 'Goal analysis', 'goals', gt, 'invgoals', gd ? yearChip(state, gd) : null));          // Studio 3.10 (item 12): the year the report was done
     if (rv.length) sections.push({ id: 'review', title: 'This review', cards: rv });
     if (rv.length === (fs ? 1 : 0)) left.push('quotes');
     /* C. the business */

@@ -508,7 +508,7 @@
       setText(doc, DEEP, FS.sub + 1, true); doc.text('Goal analysis reports', M, y + 5); y += 8;
       gl.forEach(function (g) {
         var name = g.kind === 'rgar' ? 'Retirement Goal Analysis Report (RGAR)' : 'Education Goal Analysis Report (EGAR)', figs = [calc.isNum(g.currentValuePm) ? 'current value ' + calc.fmtR(g.currentValuePm) + ' p.m.' : '', calc.isNum(g.futureValuePm) ? 'future value ' + calc.fmtR(g.futureValuePm) + ' p.m.' : '', calc.isNum(g.premium) ? 'premium ' + calc.fmtR(g.premium) + ' p.m.' : ''].filter(Boolean).join(', ');
-        y = note(doc, y, name + ': ' + (g.requested ? (figs ? 'requested this review: ' + figs + '.' : 'requested this review.') : 'Client did not request one at this time.'), INK);
+        y = note(doc, y, calc.goalName(state, g) + ': ' + calc.goalLine(state, g, true), INK);          // Studio 3.10 (item 12): the date it was done, never "this review" for an older report
       });
     }
     return y;

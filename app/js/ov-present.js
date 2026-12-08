@@ -445,7 +445,7 @@
     var items = calc.active(state().blocks.goals.items);
     return head(b) + '<div class="ocards">' + items.map(function (g, n) {
       var name = g.kind === 'rgar' ? 'Retirement Goal Analysis Report (RGAR)' : 'Education Goal Analysis Report (EGAR)', figs = [calc.isNum(g.currentValuePm) ? 'Current value ' + calc.fmtR(g.currentValuePm) + ' p.m.' : '', calc.isNum(g.futureValuePm) ? 'Future value ' + calc.fmtR(g.futureValuePm) + ' p.m.' : '', calc.isNum(g.premium) ? 'Premium ' + calc.fmtR(g.premium) + ' p.m.' : ''].filter(Boolean);
-      return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico('goals') + '</span><b>' + esc(name) + '</b></div>' + vp(idxOf('goals', 'items', g)) + '<p class="osay">' + esc(g.requested ? (figs.length ? figs.join(' · ') : 'Requested this review.') : 'Client did not request one at this time.') + '</p></div>';
+      return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico('goals') + '</span><b>' + esc(calc.goalName(state(), g)) + '</b></div>' + vp(idxOf('goals', 'items', g)) + '<p class="osay">' + esc(calc.goalLine(state(), g, true)) + '</p></div>';          // Studio 3.10 (item 12): the date it was done
     }).join('') + '</div>';
   }
   var OTHER_ICON = { medical: 'medical', gap: 'medical', will: 'will', legacy: 'policies', shortterm: 'home' }, OTHER_SAY = { medical: 'medical', will: 'will', shortterm: 'shortterm' };

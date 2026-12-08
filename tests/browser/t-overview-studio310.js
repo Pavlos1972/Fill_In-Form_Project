@@ -97,6 +97,17 @@ srv.listen(0, async () => {
     ok(/660011/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '(11) the box set to Personal cover moves it back at once');
     ok(await p.evaluate(() => [...document.querySelectorAll('#main select[data-ptype]')].some(s => s.value === 'personal' && s.closest('[data-row]'))), '(11) the Type of policy box in the policy\'s detail');
     await p.screenshot({ path: out + '/s310-type.png' });
+    /* item 12: an RGAR done in 2023 says so on the Studio and the Presentation, never "this review" */
+    await p.evaluate(() => { const st = OV.app.state; st.blocks.goals.items = [{ id: 'goal-rgar', kind: 'rgar', requested: true, note: '', currentValuePm: 5000, futureValuePm: null, aci: null, premium: null, date: '20/02/2023', st: 'verify', src: { kind: 'goal', file: 'RGAR (L Voss).pdf' }, by: 'page', removed: false }]; OV.app.go('review:goals'); OV.app.openAll(); });
+    await p.waitForTimeout(300);
+    const gs = await p.evaluate(() => document.querySelector('#main').innerText.replace(/\s+/g, ' '));
+    ok(/Retirement Goal Analysis Report \(RGAR\) - done 20\/02\/2023/.test(gs) && /Done in 2023, an earlier review/.test(gs) && !/Requested this review/.test(gs), '(12) Studio: the RGAR says done 20/02/2023 and done in 2023, never this review');
+    await p.click('#btnPresent'); await p.waitForTimeout(600);
+    const gp = await p.evaluate(() => { OV.present.go('goals'); return document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '); });
+    ok(/done 20\/02\/2023/.test(gp) && !/this review/.test(gp.replace('an earlier review', '')) && !/2026/.test(gp), '(12) Presentation: the RGAR card says done 20/02/2023: ' + gp.slice(0, 160));
+    const front = await p.evaluate(() => { OV.present.go('map'); return document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '); });
+    ok(/A goal analysis was done for you in 2023/.test(front), '(12) Presentation front page: done for you in 2023');
+    await p.click('#pBtnClose').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'stopped: ' + e.message); }
   console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);

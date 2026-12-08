@@ -964,11 +964,11 @@
   function goalsBlock() {
     var items = state.blocks.goals.items;
     return '<section data-sec="goals"><h3 class="secth">Goal analysis reports</h3>' + (items.map(function (it, i) {
-      var p = 'blocks.goals.items.' + i, name = it.kind === 'rgar' ? 'Retirement Goal Analysis Report (RGAR)' : 'Education Goal Analysis Report (EGAR)', open = isOpen(it.id);
+      var p = 'blocks.goals.items.' + i, name = calc.goalName(state, it), open = isOpen(it.id);          // Studio 3.10 (item 12): "- done dd/mm/yyyy" 
       if (it.removed) return fresh(p) ? '<p class="gone" data-notice="' + p + '">' + esc(name) + ' removed. <button type="button" class="lnk" data-undo="' + p + '">Undo</button></p>' : '';
       var figs = it.requested ? [calc.isNum(it.currentValuePm) ? 'current value ' + R(it.currentValuePm) + ' p.m.' : '', calc.isNum(it.futureValuePm) ? 'future value ' + R(it.futureValuePm) + ' p.m.' : '', calc.isNum(it.premium) ? 'premium ' + RP(it.premium) + ' p.m.' : ''].filter(Boolean).join(' · ') : '';
-      var line = it.requested ? (figs ? 'Requested this review: ' + figs + '.' : 'Requested this review: waiting for the report.') : 'Client did not request one at this time.';
-      var head = '<header><h3>' + esc(name) + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-del="' + p + '">Remove</button>' : '') + seeBtn(it.id) + '</header><p class="goalline">' + esc(line) + '</p>';
+      var line = calc.goalLine(state, it), gd = calc.goalDone(state, it);          // Studio 3.10 (item 12): the date it was done decides the wording
+      var head = '<header><h3>' + esc(name) + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-del="' + p + '">Remove</button>' : '') + seeBtn(it.id) + '</header><p class="goalline' + (!gd && it.requested && it.src && it.src.file ? ' amberline' : '') + '">' + esc(line) + (gd && gd.older ? ' <span class="ychip">' + gd.year + '</span>' : '') + '</p>';
       if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + '</article>';
       return '<article class="qcard" data-row="' + p + '">' + head + '<div class="grid qh">' +
         lab('Requested', boolSel(p + '.requested', 'Requested', 'Not requested')) + lab('Note', area(p + '.note', 2), 'wide') + lab('Current value (R p.m. gross)', inp(p + '.currentValuePm', 'money')) +

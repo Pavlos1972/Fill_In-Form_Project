@@ -210,4 +210,29 @@ test('item 11: the Type of policy box, the label on the row in the PDF and on th
   assert.ok(/Keyman policy/.test(txt) && /Personal cover/.test(txt), 'the PDF prints both labels');
 });
 
+/* ---------- item 12: every document carries the date it was done ---------- */
+test('item 12: an RGAR done on 20/02/2023 says "done 20/02/2023" and "done in 2023" on all three outputs, never "this review" or 2026', () => {
+  const s = LV.build(OV); s.blocks.policies.items[0].owner = 'Mrs Lena Voss';
+  const g = docs.applyGoal(s, { kind: 'rgar', date: '20 February 2023', currentValuePm: 5000 }, 'RGAR (L Voss).pdf').item;
+  assert.strictEqual(g.date, '20/02/2023', 'the report\'s own date is kept (never the load date)');
+  assert.strictEqual(calc.goalName(s, g), 'Retirement Goal Analysis Report (RGAR) - done 20/02/2023');
+  const line = calc.goalLine(s, g); assert.ok(/Done in 2023, an earlier review/.test(line) && !/this review|2026/i.test(line.replace('an earlier review', '')), line);
+  const txt = pdfText(s); const pdfLine = txt.split('\n').filter(l => /Goal Analysis Report/.test(l)).join(' ');
+  assert.ok(/done 20\/02\/2023/.test(pdfLine) && !/this review/.test(pdfLine.replace('an earlier review', '')) && !/2026/.test(pdfLine), 'the PDF: ' + pdfLine);
+  const pres = require(APP + '/js/ov-pres.js'), story = pres.story(s), gc = [].concat.apply([], story.sections.map(x => x.cards)).filter(c => c.id === 'goals')[0];
+  assert.ok(gc && gc.text === 'A goal analysis was done for you in 2023.' && gc.chip && gc.chip.text === '2023', 'the Presentation\'s front page: the year it was done, with a 2023 chip (never NEW 2026): ' + JSON.stringify(gc));
+  assert.ok(/calc\.goalName\(state\(\), g\)/.test(app('js/ov-present.js')) && /calc\.goalLine\(state\(\), g, true\)/.test(app('js/ov-present.js')), 'the Presentation\'s goal card uses the same name and line');
+  const g2 = docs.applyGoal(LV.build(OV), { kind: 'egar' }, 'EGAR - 15.03.24 - (L Voss).pdf').item;
+  assert.strictEqual(g2.date, '15/03/2024', 'no date printed: the date in its file name');
+  const t3 = LV.build(OV), g3 = docs.applyGoal(t3, { kind: 'rgar', currentValuePm: 100 }, 'RGAR (L Voss).pdf').item;
+  assert.ok(/^Date not on document/.test(calc.goalLine(t3, g3)) && !/Date not on document/.test(calc.goalLine(t3, g3, true)), 'no date anywhere: "Date not on document" on the Studio only');
+  assert.ok(/"date": "dd\/mm\/yyyy: the date the report was DONE/.test(app('js/ov-docs.js')), 'the goal reading asks for the report\'s own date');
+});
+test('item 12: a quote, a schedule and a statement each show their own dates', () => {
+  const s = LV.build(OV), q = calc.allQuotes(s)[0], p = s.blocks.policies.items[0];
+  assert.ok(/· 20\/11\/2026 ·/.test(calc.quoteHeading(q, s)), 'the quote: its date compiled');
+  p.src = Object.assign({}, p.src, { docDate: '15/03/2026' }); assert.ok(/15\/03\/2026/.test(calc.schedWord(p)), 'the schedule: its own date (' + calc.schedWord(p) + ')');
+  const txt = pdfText(s); assert.ok(/Statement 30\/06\/20\d\d|\d\d\/\d\d\/20\d\d/.test(txt), 'the statement dates are printed');
+});
+
 test('version 3.10', () => { assert.strictEqual(schema.pageVersion, '3.10'); });

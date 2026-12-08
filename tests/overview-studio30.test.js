@@ -174,7 +174,7 @@ test('acceptance 11 (Investments & goals): an earlier year\'s investment quote i
   const s = marsh();
   assert.strictEqual(s.blocks.proposed.items.filter(i => i.quote === 'TF-2025-01').length, 1, 'the 2025 tax-free quote is kept in the file');
   assert.deepStrictEqual(calc.shownProposed(s).map(i => i.quote), [], 'and never shown');
-  assert.ok(/Client did not request one at this time\./.test(app('js/ov-ui.js')));
+  assert.strictEqual(calc.goalLine ? calc.goalLine(s, { requested: false }) : (/Client did not request one at this time\./.test(app('js/ov-ui.js')) ? 'Client did not request one at this time.' : ''), 'Client did not request one at this time.');          // Studio 3.10 (item 12): one line, calc.goalLine
   assert.strictEqual(check.run(s, { ran: true }).dots.proposed !== 'amber', true, 'a History item holds no dot');
 });
 
