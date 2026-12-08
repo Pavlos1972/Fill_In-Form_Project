@@ -200,7 +200,7 @@
   /* "Broker on record" in Medical aid, Gap cover, Will and Short-term insurance starts as Other broker, shown as a default (status "preset"): on a new form, and again whenever the answer above it does not close the boxes
      (Medical aid not None, Gap cover not No, and so on; an answer not given yet does not close them). When the answer closes them (None, No), a default that was not touched goes, so nothing is left under a No.
      A broker the adviser or the client chose is never changed. */
-  var BROKER_OF = { ma: ['ma_broker', ['None']], gap: ['gap_broker', ['No'], 'ma', ['None']], will: ['will_broker', ['No']], sti: ['sti_broker', ['No', 'Handled by spouse']] };      // 4.6: the optional 3rd and 4th items are a second answer that also closes the boxes (no gap cover without a medical aid)
+  var BROKER_OF = { ma: ['ma_broker', ['None']], gap: ['gap_broker', ['No'], 'ma', ['None']], will: ['will_broker', ['No']], sti: ['sti_broker', ['No', 'Handled by spouse']], has_legacy: ['leg_broker', ['No', 'Not sure', '']] };          // 6.4: the legacy plan's broker only once the client has a plan (Yes)      // 4.6: the optional 3rd and 4th items are a second answer that also closes the boxes (no gap cover without a medical aid)
   function brokerDefault(state, id) {
     var b = BROKER_OF[id], gate = state.f[id].v, box = state.f[b[0]];
     if (!box) return;

@@ -91,8 +91,8 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.present.go('business')); await p.waitForTimeout(300);
     ok(/Keyman policy/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '(11) the Presentation\'s Business page shows the Keyman policy');
     await p.click('#pBtnClose').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    await p.evaluate(() => { OV.app.go('biz:main'); }); await p.waitForTimeout(300);
-    await p.selectOption('#main tr[data-bizpol="pastute"] select[data-ptype]', 'personal'); await p.waitForTimeout(300);
+    await p.evaluate(() => { OV.app.go('biz:main'); OV.app.openAll(); }); await p.waitForTimeout(300);
+    await p.selectOption('#main .bizpols select[data-ptype]', 'personal');          // 3.10.1: the business policy is drawn like a personal one; its box is in its detail await p.waitForTimeout(300);
     await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(300);
     ok(/660011/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '(11) the box set to Personal cover moves it back at once');
     ok(await p.evaluate(() => [...document.querySelectorAll('#main select[data-ptype]')].some(s => s.value === 'personal' && s.closest('[data-row]'))), '(11) the Type of policy box in the policy\'s detail');

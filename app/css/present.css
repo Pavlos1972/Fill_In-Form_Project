@@ -490,3 +490,14 @@
 /* Studio 3.10 (item 6): a two-decimal figure and its p.m. stay on one line (fitAmounts makes the figure smaller instead); the labels under it still wrap */
 .pres .ptbl td:has(> .pmv) { white-space: nowrap; }
 .pres .ptbl td:has(> .pmv) small:not(.pm), .pres .ptbl td:has(> .pmv) div { white-space: normal; }
+/* Studio 3.10.1: the Capital Legacy card (not counted in totals) */
+.pres .legcard{margin:14px 0 6px;padding:12px 16px;border:1px solid #cfe3f1;border-radius:16px;background:#fff;box-shadow:0 2px 6px rgba(15,110,153,.08)}
+.pres .legchips{display:flex;gap:8px;margin-bottom:6px}
+.pres .legchip{font-size:12px;font-weight:700;padding:2px 10px;border-radius:12px;background:#e8f3fb;color:#0f6e99}
+.pres .legchip.nc{background:#f3f4f6;color:#555}
+.pres .leghead{display:flex;justify-content:space-between;align-items:baseline;font-size:18px}
+.pres .legprem{font-weight:700;color:#0f6e99}
+.pres small.legmeta,.pres small.legwill{display:block;font-size:12px;color:#5b6b78;margin-top:2px}
+.pres small.legwill{color:#0f6e99;font-weight:600}
+.pres .legben{margin-top:8px}
+.pres .legfacts{margin:8px 0 0 18px;font-size:13px;color:#33424f}

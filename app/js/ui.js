@@ -1971,6 +1971,7 @@
   function vmNotRisk(list, values) {
     if (list !== 'risk' || !values) return null;
     var t = [values.notes, values.prov].filter(Boolean).join(' '), m, ty = null, to = null;
+    if ((m = LEGACY_RE.exec(t))) return { list: 'legacy', values: values, what: 'legacy protection plan' };          // 6.4 (Paul 08/12 11:29): a Capital Legacy plan goes to its own block, never the personal risk list
     if (/\b(?:life cover|life plan|disability|dread|critical illness|income protect(?:ion|or)|severe illness|funeral|accident)\b/i.test(t)) return null;          // a row that also names a risk benefit ("life cover plus an endowment") stays: the adviser splits it
     if ((m = /\b(endowment|unit trusts?|tax[- ]?free|living annuity|offshore|share portfolio)\b/i.exec(t))) {
       to = 'inv'; ty = /endowment/i.test(m[1]) ? 'Endowment' : /unit trust/i.test(m[1]) ? 'Unit trust' : /tax/i.test(m[1]) ? 'Tax-free savings' : /living/i.test(m[1]) ? 'Living annuity' : /offshore/i.test(m[1]) ? 'Offshore' : 'Share portfolio';
@@ -1987,9 +1988,21 @@
     for (i = 0; i < rows.length; i++) if (word(rows[i].d.prov) === p && (!values.type || !rows[i].d.type || rows[i].d.type === values.type)) return i;
     return -1;
   }
+  var LEGACY_RE = /\b(?:capital\s*legacy|legacy (?:protection )?plan|legacy protection|executor'?s?'? fees? cover)\b/i;
+  /* 6.4: a Capital Legacy plan said as a personal risk row fills the Estate protection block instead (heard, amber); a box already answered is left as it is */
+  function vmToLegacy(values) {
+    var put = function (id, v) { if (v == null || String(v).trim() === '') return; var f = state.f[id]; if (f && f.v !== '' && f.st !== 'preset') return; store.setField(state, id, v, 'heard'); };
+    put('has_legacy', 'Yes');
+    if (values.prov && /capital\s*legacy/i.test(values.prov)) put('leg_prov', 'Capital Legacy');
+    put('leg_prem', values.spend); put('leg_broker', values.broker);
+    vmLog('not personal risk cover: the legacy protection plan goes under Estate protection (Capital Legacy) instead');
+    if (cur !== 'cover') vmTell({ sec: 'cover', what: 'Estate protection (Capital Legacy): a legacy protection plan' + (values.spend ? ', ' + values.spend + ' p.m.' : '') });
+    touch(); redraw();
+  }
   function vmRerouteRisk(values) {
     var nr = vmNotRisk('risk', values);
     if (!nr) return false;
+    if (nr.list === 'legacy') { vmToLegacy(values); return true; }
     var at = vmRowLike(nr.list, nr.values);
     if (at >= 0) vmLog('not added to personal risk: the ' + nr.what + ' is already under ' + vidx.lists[nr.list].title);
     else { vmLog('not personal risk cover: the ' + nr.what + ' goes under ' + vidx.lists[nr.list].title + ' instead'); vmAddRow(nr.list, nr.values); }

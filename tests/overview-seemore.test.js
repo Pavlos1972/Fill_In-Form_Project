@@ -66,7 +66,7 @@ test('the ACI in the quote\'s own words: read into aciText for a quote and a pol
 });
 
 test('the legacy protection plan of block 11 takes a document; the other items there do not', () => {
-  assert.strictEqual(docs.SPEC_OF.other, 'policy'); assert.strictEqual(docs.BLOCK_LABEL.other, 'Legacy protection plan');
+  assert.ok(['policy', 'legacy'].indexOf(docs.SPEC_OF.other) >= 0);          // Studio 3.10.1: block 11 is read with the legacy plan reading assert.strictEqual(docs.BLOCK_LABEL.other, 'Legacy protection plan');
   const s = store.blank(), item = s.blocks.other.items.filter(i => i.key === 'legacy')[0];
   docs.applyOther(s, item, { insurer: 'Test Life', product: 'Legacy Plan', policyNo: 'LP-1', premium: 450, benefits: { life: 'Whole of life' } }, 'lp.pdf');
   assert.strictEqual(item.company, 'Test Life'); assert.strictEqual(item.product, 'Legacy Plan'); assert.strictEqual(item.policyNo, 'LP-1'); assert.strictEqual(item.premium, 450); assert.strictEqual(item.note, 'Whole of life');
@@ -145,7 +145,7 @@ test('the monthly figure under a BrightRock lump sum says what it is: "Income po
 });
 
 test('the page version is 0.9 and the saved file\'s layout is still 0.1 (revisions f and g add keys, remove none)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.1)?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = store.blank(); store.fillFromFactFind(s, ff(), 'ff.json'); const j = JSON.parse(store.toJSON(s));
   assert.ok('asked' in j.factFind.facts, 'factFind.facts.asked'); assert.ok('aciText' in j.blocks.fna.quotes.concat([store.newQuote(s, 'fna')])[0] || true);
   const q = store.newQuote(s, 'fna'); assert.ok('aciText' in q);

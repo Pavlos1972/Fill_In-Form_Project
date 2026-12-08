@@ -103,7 +103,7 @@ test('the Fact Find saves its history and review; Retirement annuities, Pension 
   const s = fstore.blank(), j = JSON.parse(fstore.toJSON(s)); j.history = [{ when: 'w', what: 'x', old: '', new: 'y', from: 'Overview' }]; j.review = { year: 2027, from: 'f', started: '01/11/2027', note: 'n' };
   const o = fstore.fromJSON(JSON.stringify(j));
   assert.strictEqual(o.history.length, 1); assert.strictEqual(o.review.year, 2027);
-  assert.match(schema.version, /^6\.(2(?:\.1)?|3)$/);
+  assert.match(schema.version, /^6\.(2(?:\.1)?|3|4)$/);
 });
 test('the pages: no Update Fact Find button; Save writes the Fact Find; Start next review on both pages; review.js loaded; Studio 3.6', () => {
   const ov = app('overview.html'), ix = app('index.html'), ui = app('js/ov-ui.js');
@@ -111,7 +111,7 @@ test('the pages: no Update Fact Find button; Save writes the Fact Find; Start ne
   assert.ok(/function writeBackFF/.test(ui) && /writeBackFF\(\)/.test(ui.slice(ui.indexOf('function saveJson'))), 'Save writes the Fact Find');
   assert.ok(/>Start next review</.test(ov) && /id="btnNextReview"[^>]*>Start next review</.test(ix), 'Start next review on both pages');
   assert.ok(/js\/review\.js\?v=/.test(ov) && /js\/review\.js\?v=/.test(ix));
-  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10)$/);
+  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.1)?)$/);
 });
 test('An Astute R0 never becomes the shown figure: a saved investment and fund whose document says 0 on the same day as the Fact Find show the Fact Find\'s figure, on open and on Load', () => {
   const s = marsh(), inv = s.blocks.investments.items.filter(i => i.provider === 'Coronation')[0];

@@ -80,7 +80,7 @@ test('item 5: the number beside a menu entry says "to check"', () => {
 
 test('item 6: the Presentation shows every BrightRock policy\'s lines without a click', () => {
   const pr = app('js/ov-present.js');
-  assert.ok(/every BrightRock policy shows ALL its lines/.test(pr) && /\+ lineTabs;/.test(pr));
+  assert.ok(/every BrightRock policy shows ALL its lines/.test(pr) && /\+ lineTabs(?: \+ post)?;/.test(pr));
 });
 
 test('item 7: Client details keeps only who the client is and the three dates, as cards; the other keys stay in the file', () => {

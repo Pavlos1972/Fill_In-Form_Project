@@ -329,8 +329,29 @@
 
   /* ---------- the other blocks ---------- */
   function policiesPage(doc, state, b) {
-    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), ps = calc.policies(state), pt = calc.policyTotals(state), age = state.header.disabilityAge ? '\nAge ' + state.header.disabilityAge : '';
-    if (!ps.length) return empty(doc, y, 'No personal risk policies in place.');
+    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), ps = calc.policies(state);
+    if (!ps.length) return legacyPDF(doc, empty(doc, y, 'No personal risk policies in place.'), state);
+    return legacyPDF(doc, polTablePDF(doc, y, state, ps, null), state);
+  }
+  /* Studio 3.10.1 (Paul 08/12 11:21): the Capital Legacy plan, after the personal policies: its own card and benefit table (not the four pillars), never in a total */
+  function legacyPDF(doc, y, state) {
+    var c = calc.legacyCard(state); if (!c) return y;
+    y += 8; setText(doc, DEEP, FS.sub + 2, true); doc.text(t(calc.LEGACY_LABEL), M, y + 4);
+    setText(doc, AMBERTXT, FS.small + 1, true); doc.text(t(calc.LEGACY_PDF_NOTE), M + CW, y + 4, { align: 'right' }); y += 8;
+    setText(doc, INK, FS.body + 1, true); doc.text(t('Capital Legacy ' + (c.item.policyNo || '')), M, y + 4); y += 6;
+    var meta = [c.product, c.underwriter ? 'Underwritten by ' + c.underwriter : '', c.start ? 'Start date ' + c.start : '', c.scheduleDate ? 'Schedule ' + c.scheduleDate : '', c.premium != null ? 'Monthly premium ' + calc.fmtPrem(c.premium) : ''].filter(Boolean).join('   |   ');
+    if (meta) y = note(doc, y, meta, INK);
+    y = note(doc, y, bkLine(c.item, 'legacy'), MUTED);
+    if (c.linkedWill) y = note(doc, y, 'Linked to your Capital Legacy will', DEEP);
+    var rows = c.benefits.map(function (bn) { return [t(bn.name + (calc.isNum(bn.pct) ? ' (' + bn.pct + '%)' : '')), t(calc.legacyWhat(bn.name) || ''), right(calc.isNum(bn.amount) ? calc.fmtR2(bn.amount) : '-')]; });
+    if (c.planValue != null) rows.push([{ content: 'Plan value', colSpan: 2, styles: { fontStyle: 'bold', halign: 'left' } }, right(calc.fmtR2(c.planValue), { fontStyle: 'bold' })]);
+    if (rows.length) y = table(doc, y + 1, { head: [['Benefit', 'What it does', { content: 'Benefit amount', styles: { halign: 'right' } }]], colw: [CW * 0.32, CW * 0.43, CW * 0.25], align: ['left', 'left', 'right'], body: rows }) + 2;
+    c.facts.forEach(function (f) { y = note(doc, y, f[0] + ': ' + f[1], INK); });
+    return y;
+  }
+  /* Studio 3.10.1 (Paul 08/12 10:57): the personal risk policies and the business policies are printed by this same code (the summary table, its own Total row, each policy's lines, terms and pay-out); list = the business entries for Business cover */
+  function polTablePDF(doc, y, state, ps, list) {
+    var pt = calc.policyTotals(state, list), age = state.header.disabilityAge ? '\nAge ' + state.header.disabilityAge : '';
     var ri = calc.replacementInfo(state);
     var tickCell = function (e) {
       var it = e.item;
@@ -354,9 +375,10 @@
       var amtCell = function (k, txt) { return most ? { content: '', ov: { pol: txt, desc: dl[k] }, styles: { minCellHeight: 7.6 + 3.4 * most } } : right(txt); };
       return [[tickCell(e), amtCell('life', has ? A(su.life) : '-'), amtCell('sev', has ? A(su.sev) : '-'), amtCell('lsd', has ? A(su.lsd) : '-'), amtCell('ip', has ? PM(su.ip) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
-    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(st.life)), f(A(st.sev)), f(A(st.lsd)), f(PM(st.ip)), f(''), f(''), f(''), f(AP(prem))]; }, st = calc.policySummaryTotals(state);
-    rows.push(tot('Total', pt.all, pt.premium.all, ORANGE));
-    var jn = calc.jointNotes(state); if (jn.length) rows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
+    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(st.life)), f(A(st.sev)), f(A(st.lsd)), f(PM(st.ip)), f(''), f(''), f(''), f(AP(prem))]; }, st = calc.policySummaryTotals(state, list);
+    rows.push(tot(list ? 'Total business cover' : 'Total', pt.all, pt.premium.all, ORANGE));
+    if (!list && calc.legacyCard(state)) rows.push([{ content: t(calc.LEGACY_TOTAL_NOTE + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10.1 */
+    var jn = calc.jointNotes(state, list); if (jn.length) rows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
@@ -518,7 +540,9 @@
     var facts = [['Type of ownership', bz.structure], ['What it does', bz.does], ['Your shareholding', bz.share ? (/%/.test(bz.share) ? bz.share : bz.share + '%') : ''], ['Business loans / surety signed', bz.loans]].filter(function (x) { return x[1]; });
     if (facts.length) y = table(doc, y, { head: [['The business', '']], colw: [80, 193], align: ['left', 'left'], body: facts.map(function (x) { return [{ content: t(x[0]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(x[1]), styles: { halign: 'left' } }]; }) }) + 4;
     if (bz.partners.length) y = table(doc, y, { head: [['Partners and shareholders', 'Shareholding']], colw: [193, 80], align: ['left'], body: bz.partners.map(function (p) { return [{ content: t(p.name), styles: { halign: 'left' } }, right(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '-')]; }) }) + 4;
-    y = bz.policies.length ? table(doc, y, { draw: drawOv, head: [['Existing business policies', 'Insurer', 'Cover', 'Premium']], colw: [80, 73, 60, 60], align: ['left', 'left'], body: bz.policies.map(function (p) { var pb = { ffBroker: p.broker }; return [{ content: t((p.type || '-') + '\n' + bkLine(pb, 'business')), ov: { tick: bkOf(pb, 'business').st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, { content: t(p.insurer || '-'), styles: { halign: 'left' } }, right(A(p.cover)), right(AP(p.premium))]; }) }) + 4 : empty(doc, y, 'There are no business policies in place.');
+    var be = calc.bizEntries(state), ffo = bz.policies.filter(function (p) { return !p.fromDoc; });          /* Studio 3.10.1: each business policy printed like a personal one, its own totals; a Fact Find row with no document keeps its short row */
+    if (be.length) { y = note(doc, y, 'Existing business policies', DEEP); y = polTablePDF(doc, y, state, be, be) + 4; }
+    y = ffo.length ? table(doc, y, { draw: drawOv, head: [[be.length ? 'In the Fact Find, no schedule yet' : 'Existing business policies', 'Insurer', 'Cover', 'Premium']], colw: [80, 73, 60, 60], align: ['left', 'left'], body: ffo.map(function (p) { var pb = { ffBroker: p.broker }; return [{ content: t((p.type || '-') + '\n' + bkLine(pb, 'business')), ov: { tick: bkOf(pb, 'business').st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, { content: t(p.insurer || '-'), styles: { halign: 'left' } }, right(A(p.cover)), right(AP(p.premium))]; }) }) + 4 : (be.length ? y : empty(doc, y, 'There are no business policies in place.'));
     if (bz.quotes.length) y = table(doc, y, { head: [['This review\'s business quotes', 'Amount']], colw: [213, 60], align: ['left'], body: bz.quotes.map(function (q) { return [{ content: t(q.type + (q.keyman ? ' (' + q.keyman + ')' : '') + (q.lender ? ' (' + q.lender + ')' : '')), styles: { halign: 'left', fontStyle: 'bold' } }, right(A(q.amount))]; }) });
     return y;
   }

@@ -587,3 +587,12 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 .bizpol .ptypebox { margin-top: 4px; }
 /* Studio 3.10 (item 6): two-decimal figures in a quote's rand boxes: a smaller font from the stylesheet (the quote table's markup stays as the golden holds it) */
 .ovt.qlines input.amt { font-size: 10px; letter-spacing: -0.3px; padding-left: 2px; padding-right: 2px; }
+
+/* Studio 3.10.1: the Capital Legacy estate protection card */
+.legcard .chip { font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 6px; }
+.legcard .legchip { background: #e8f3fb; color: #0f6e99; }
+.legcard .nocount { background: #f3f4f6; color: #555; }
+.legcard .legwill { color: #0f6e99; }
+.legcard .legfacts { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.ovt.legben td { text-align: left; }
+.ovt.legben td.c { text-align: right; }

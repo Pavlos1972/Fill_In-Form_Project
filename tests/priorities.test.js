@@ -32,14 +32,14 @@ test('the pages: risk cover, retirement funding, then one Client priorities page
 
 test('personal risk first with joint life, then group risk with its own list and no joint life', () => {
   const b = sec('cover').blocks;
-  assert.deepStrictEqual(b.map(x => x.title || '-'), ['Personal risk cover', 'Existing personal risk policies', 'Request Current Policy Schedule(s)', 'Group risk cover', 'Existing group risk policies', 'Request Current Policy Schedule(s)', '-']);
+  assert.deepStrictEqual(b.map(x => x.title || '-'), ['Personal risk cover', 'Existing personal risk policies', 'Request Current Policy Schedule(s)', 'Estate protection (Capital Legacy)', 'Group risk cover', 'Existing group risk policies', 'Request Current Policy Schedule(s)', '-']);
   assert.ok(!b.some(x => (x.fields || []).some(f => f.id === 'loa')));                                                    // the LOA question is on the Admin page now
   assert.deepStrictEqual(b[0].fields.map(f => f.id), ['has_risk', 'joint']);
   assert.strictEqual(schema.fieldsById.joint.l, 'Joint life with spouse');
-  assert.deepStrictEqual(b[3].fields.map(f => f.id), ['has_group']);
+  assert.deepStrictEqual(b[4].fields.map(f => f.id), ['has_group']);          // 6.4: the Estate protection block sits after the personal risk request
   assert.deepStrictEqual(schema.lists.grp.cols.map(c => c.l), schema.lists.risk.cols.map((c, i) => i === 0 ? 'Provider / administrator' : c.l));
   assert.ok(schema.lists.grp.sum.spend);
-  assert.ok(b[1].list === 'risk' && b[4].list === 'grp' && !b.some(x => (x.fields || []).some(f => /joint/.test(f.id)) && x.list === 'grp'));
+  assert.ok(b[1].list === 'risk' && b[5].list === 'grp' && !b.some(x => (x.fields || []).some(f => /joint/.test(f.id)) && x.list === 'grp'));
   assert.deepStrictEqual(sec('retire').blocks.map(x => x.list || '-'), ['-', 'ret_ra', '-', '-', 'ret_pp', '-', '-']);                      // retirement annuities, and pension and provident funds, are two lists, each opened by its own Yes/No and followed by its own policy schedule box
   assert.deepStrictEqual(sec('retire').blocks.map(x => x.title || '-'), ['Retirement annuities', 'Existing retirement annuities', 'Request Current Policy Schedule(s)', 'Pension and provident funds', 'Existing pension and provident funds', 'Request Current Policy Schedule(s)', '-']);
   assert.ok(!schema.lists.ret && !sec('cover').blocks.some(x => /^ret/.test(x.list || '')));
@@ -48,7 +48,7 @@ test('personal risk first with joint life, then group risk with its own list and
 });
 
 test('no personal risk cover greys out Joint life and the policies, with a message; no group greys the group policies', () => {
-  const s = fresh(), [, polBlock, , , grpBlock] = sec('cover').blocks, joint = schema.fieldsById.joint;
+  const s = fresh(), [, polBlock, , , , grpBlock] = sec('cover').blocks, joint = schema.fieldsById.joint;
   assert.ok(polBlock.grey && grpBlock.grey && joint.grey && polBlock.condMsg && grpBlock.condMsg);
   assert.match(polBlock.condMsg, /No personal risk cover is in place/);
   assert.match(grpBlock.condMsg, /No group risk cover is in place/);

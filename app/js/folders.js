@@ -466,6 +466,13 @@
       out.product = segs.join(' ');
     }
     out.product = out.product.replace(/(^|[^A-Za-z])((?:not[\s-]+|never[\s-]+|no longer[\s-]+|un-?)?(?:transfer+ed|cancel+ed|lapsed|ntu|not[\s-]+taken[\s-]+up|declined|withdrawn|linked to pk))(?![A-Za-z])/gi, ' ').replace(/\s+/g, ' ').trim();
+    /* Studio 3.10.1 (Paul 08/12 11:21): a Capital Legacy folder ("CL - PN<number>", or one that names Capital Legacy) is a legacy plan: its number keeps its PN, its newest plan schedule is read for the estate protection card */
+    if (/^(cl|capital legacy)$/.test(norm(first)) || /capital\s*legacy/i.test(body)) {
+      out.insurer = 'capital legacy'; out.insurerName = 'Capital Legacy';
+      var pm = /\bPN\s*(\d{5,})/i.exec(body); if (pm) out.number = 'PN' + pm[1];
+      out.product = out.product.replace(/^(cl|capital legacy)\b\s*/i, '').replace(/\bPN\b\s*/i, '').trim() || 'Legacy plan';
+      if (!/legacy/i.test(out.product)) out.product = (out.product + ' legacy plan').trim();
+    }
     var pn = norm(out.product);
     out.kind = INV_RE.test(pn) ? 'investments' : POL_RE.test(pn) ? 'policies' : (INS_KIND[out.insurer] || '');
     out.special = /legacy/.test(pn) ? 'legacy' : /provident|pension|preservation/.test(pn) ? 'group' : '';          // these two live in another block of the overview (block 11; Group benefits), where the page has no row for a statement to fill: they are listed, not ticked, not compared
