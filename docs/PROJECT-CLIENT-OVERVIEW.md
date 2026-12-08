@@ -839,6 +839,8 @@ Paul's requirements of 13:04 to 13:22, relayed by the Fix Skills chat (the full 
 
 ## 64h. Client Overview Studio 3.10.1: Capital Legacy plans, and Fact Find 6.4's Estate protection block (8 December)
 
+**Fix after the Fix Skills chat's test of `fef570a`:** A Capital Legacy e-mail (a `.msg`, `.eml` or e-mail `.txt` whose name names Capital Legacy, or that sits in a `CL - PN<number>` folder) is paperwork: never read as a BrightRock e-mail (its Ref number is not a quote number), listed unticked as *Capital Legacy e-mail (paperwork, not read)*; the welcome letter's date (4-digit year) is read and it is never the plan schedule (found by the Fix Skills chat's test of `fef570a`).
+
 Paul's GO 11:21 (the card) and 11:29 (the Fact Find block, option A), relayed by the Fix Skills chat; the mock-up held a real client's figures and was not copied. My decisions, for Paul to correct:
 - **The card lives in block 11** (the legacy plan item gains `plan`), so no total, shortfall, comparison or need can ever read it; block 11's legacy line works as before (a CL schedule still fills it and the will line).
 - **What each benefit does** is my plain wording from the mock-up's column (*Pays the executor's and legal fees*, *Cash paid to the beneficiary*, *The estate's running costs*, *Other estate costs and taxes*); a benefit name I do not know gets an empty cell.

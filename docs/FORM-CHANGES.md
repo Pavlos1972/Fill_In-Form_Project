@@ -14,6 +14,8 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.1: 8 December 2026 (Studio 3.10 to 3.10.1; the Fact Find 6.3, the Risk Application 1.7 and the Investment Application 1.6 keep their numbers)
 
+- Capital Legacy e-mail is paperwork (`docs.clPaperwork`; no key, display and folder reading only). A Capital Legacy e-mail (a `.msg`, `.eml` or e-mail `.txt` whose name names Capital Legacy, or that sits in a `CL - PN<number>` folder) is paperwork: never read as a BrightRock e-mail (its Ref number is not a quote number), listed unticked as *Capital Legacy e-mail (paperwork, not read)*; the welcome letter's date (4-digit year) is read and it is never the plan schedule (found by the Fix Skills chat's test of `fef570a`).
+
 - **No id, list, box or saved-file key changed (contract revision ll unchanged).** Display only: every business policy on Business cover is drawn exactly like a personal risk policy (Studio, PDF, Presentation) with its own *Total business cover* row, never added to the personal totals. Page 3.10.1, tags `20261208b`.
 
 ## Client Overview Studio 3.10, Risk Application 1.7, Investment Application 1.6: 8 December 2026 (Studio 3.9.4 to 3.10; the Fact Find keeps 6.3)

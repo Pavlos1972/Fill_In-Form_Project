@@ -51,6 +51,20 @@ test('3.10.1 legacy: a Capital Legacy folder is a live legacy plan folder, and i
   assert.strictEqual(docs.classify('CL PS - PN90001234 - 05.02.26 - (L Voss).pdf').block, 'other', 'a CL plan schedule is read into the legacy plan of block 11');
 });
 
+test('3.10.1 legacy (Fix Skills chat, test of fef570a): a Capital Legacy welcome e-mail is paperwork, never a BrightRock e-mail; the welcome letter\'s 4-digit date is read and it is never the schedule', () => {
+  const mail = 'Welcome to Capital Legacy - Your New Legacy Protection Plan has been Issued (Ref - 7654321).msg';
+  const c = docs.classify(mail, 'CL - PN90001234 \\ 2023');
+  assert.ok(!c || c.block !== 'bremail', 'the Capital Legacy e-mail is not a BrightRock e-mail');
+  assert.strictEqual(c, null, 'it is paperwork: no block, never read');
+  assert.strictEqual(docs.classify('Plan issued (Ref - 7654321).eml', 'CL - PN90001234 \\ 2023'), null, 'an e-mail in a CL - PN folder is paperwork too');
+  assert.ok(docs.clPaperwork(mail, ''), 'the pick list can label it');
+  assert.strictEqual(docs.classify('BrightRock CP 123456789 income portion.msg', 'BR Personal Covers - 70010020 \\ Comparative Quotes').block, 'bremail', 'a BrightRock e-mail is still a BrightRock e-mail');
+  const letter = 'CL Welcome Letter - PN90001234 - 16.02.2023 - (L Voss).pdf';
+  assert.strictEqual(folders.dateKey(letter, ['2023']).exact, 20230216, 'the welcome letter\'s date with a 4-digit year is read');
+  const pick = folders.newestOf([{ name: letter, rel: ['2023'] }, { name: 'CL PS - PN90001234 - 05.02.26 - (L Voss).pdf', rel: ['2026'] }]);
+  assert.ok(pick.file && /^CL PS/.test(pick.file.name), 'the plan schedule, never the welcome letter');
+  assert.notStrictEqual((docs.classify(letter) || {}).block, 'other', 'the welcome letter is never read as the plan schedule');
+});
 test('3.10.1 legacy: the plan schedule fills the card (benefits, plan value, facts); the item keeps a plan, kept when the file opens again', () => {
   const s = withPlan(), c = calc.legacyCard(s);
   assert.ok(c, 'the card exists once a plan schedule has been read');
