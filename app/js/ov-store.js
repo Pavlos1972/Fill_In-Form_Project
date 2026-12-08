@@ -412,7 +412,7 @@
     function link(it, list, d) { var counts = {}, key = null; (j.l[list] || []).forEach(function (r) { key = ffKeyFor(list, r.d || {}, counts); }); it.ffKey = key; }
     /* personal risk policies */
     var rows = ffRows(j, 'risk');
-    calc.active(B.policies.items).forEach(function (it) {
+    calc.active(B.policies.items).filter(function (it) { return !calc.isBusiness(state, it); }).forEach(function (it) {          // Studio 3.10 (item 10): a business policy is not written into the personal risk list
       if (!docRead(it)) return;
       var label = calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', src = wbSrc(it), t = calc.totals(it), r = rows.filter(function (x) { return x.key === it.ffKey; })[0], idx;
       if (r) idx = r.idx; else if (it.notInFF || !it.ffKey) { idx = newRow('risk', { prov: calc.tradeName(it.insurer) || str(it.insurer), spend: realFig(it.premium) ? FF_MONEY(it.premium) : '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, 'risk'); it.notInFF = false; }

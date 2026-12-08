@@ -154,4 +154,49 @@ test('item 9: every string the PDF draws fits its page, and every table cell kee
   cases.forEach(([n, s]) => { check.settleAll(s); const r = fit(APP, s, window.OV); assert.ok(r.strings > 200 && r.cells > 100, n + ': the check measured the PDF (' + r.strings + ' strings, ' + r.cells + ' cells)'); assert.deepStrictEqual(r.problems, [], n + ': nothing runs off its page or cell'); });
 });
 
+/* ---------- items 10 and 11: personal or business, and the Type of policy box ---------- */
+function withPolicy(data, kind) {
+  const s = LV.build(OV), p = clone(s.blocks.policies.items[0]); p.id = 'pb'; p.lines = []; p.insurer = 'Liberty'; p.product = ''; p.policyNo = '660011'; delete p.ffKey; delete p.policyType; s.blocks.policies.items.push(p);
+  if (kind === 'astute') { p.src = { kind: 'astute', date: '01/11/2026', file: 'Astute 01.11.26.pdf', page: 3 }; p.premium = 900; p.lines = [store.newLine('other', { label: 'Whole life', life: { lump: 1500000 } })]; }
+  else docs.applyPolicy(s, p, Object.assign({ insurer: 'Liberty', policyNo: '660011', premium: 900, lines: [{ type: 'other', label: 'Life cover', life: { lump: 1500000 } }] }, data), 'Liberty Schedule 660011.pdf');
+  check.settleAll(s); return { s, p };
+}
+test('item 10: a definite keyman schedule is business, with no question, under Business cover and out of the personal totals', () => {
+  const { s, p } = withPolicy({ purpose: 'keyman' });
+  assert.deepStrictEqual([calc.policyUse(s, p).use, calc.policyUse(s, p).type, calc.policyUse(s, p).definite], ['business', 'keyman', true]);
+  assert.strictEqual(calc.useAsks(s).length, 0, 'no question');
+  assert.ok(!calc.policies(s).some(e => e.item === p), 'not under Personal risk policies');
+  assert.strictEqual(calc.policyTotals(s).all.life.lump, calc.totals(s.blocks.policies.items[0]).life.lump, 'the personal totals leave it out');
+  const bz = calc.business(s); assert.ok(bz.shown && bz.policies.some(x => x.fromDoc === 'pb' && x.type === 'Keyman policy' && x.cover === 1500000), 'Business cover lists it as a Keyman policy');
+});
+test('item 10: a company-owned policy is business with no question; a personal schedule is personal with no question', () => {
+  const a = withPolicy({ owner: 'Voss Engineering (Pty) Ltd' });
+  assert.strictEqual(calc.policyUse(a.s, a.p).use, 'business'); assert.strictEqual(calc.useAsks(a.s).length, 0);
+  const b = withPolicy({ owner: 'Lena Voss' });
+  assert.strictEqual(calc.policyUse(b.s, b.p).use, 'personal'); assert.strictEqual(calc.useAsks(b.s).length, 0);
+  assert.ok(calc.policies(b.s).some(e => e.item === b.p), 'stays under Personal risk policies');
+});
+test('item 10: a policy known only from an Astute report is asked; Business moves it, Personal keeps it; the answer is saved and not asked again', () => {
+  const { s, p } = withPolicy({}, 'astute');
+  assert.deepStrictEqual(calc.useAsks(s).map(x => x.id), ['pb'], 'the question is asked for it');
+  assert.strictEqual(calc.policyTypeOf(s, p), '', 'the box is empty');
+  assert.strictEqual(calc.policyTypeLabel(s, p), 'Personal or business? - ask Paul');
+  p.policyType = 'keyman';
+  assert.ok(!calc.policies(s).some(e => e.item === p) && calc.business(s).policies.some(x => x.fromDoc === 'pb'), 'Business: it moves under Business cover');
+  const back = store.fromJSON(store.toJSON(s)), b2 = back.blocks.policies.items.filter(x => x.id === 'pb')[0];
+  assert.strictEqual(b2.policyType, 'keyman', 'the answer is saved'); assert.strictEqual(calc.useAsks(back).length, 0, 'never asked again');
+  p.policyType = 'personal'; assert.ok(calc.policies(s).some(e => e.item === p), 'Personal: it stays under Personal risk policies');
+  assert.strictEqual(calc.policyTypeLabel(s, p), 'Personal cover');
+});
+test('item 11: the Type of policy box, the label on the row in the PDF and on the Presentation\'s card; a business policy is never written into the Fact Find\'s personal risk list', () => {
+  const ui = app('js/ov-ui.js'), pres = app('js/ov-present.js'), pdf = app('js/ov-pdf.js'), st = app('js/ov-store.js');
+  assert.deepStrictEqual(calc.POLICY_TYPES.map(o => o.l), ['Personal cover', 'Business - Keyman', 'Business - Buy and sell', 'Business - Contingent liability', 'Business - other']);
+  assert.ok(/lab\('Type of policy', ptypeSel\(p, it\)\)/.test(ui) && /data-ptype/.test(ui) && /askPolicyTypes/.test(ui), 'the Studio has the box, its change and the question');
+  assert.ok(/Is ' \+ esc\(name\) \+ ' a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(ui), 'the question in Paul\'s words');
+  assert.ok(/policyTypeLabel\(curState, it\)/.test(pdf) && /policyTypeLabel\(s, it\)/.test(pres), 'the label in the PDF and the Presentation');
+  assert.ok(/filter\(function \(it\) \{ return !calc\.isBusiness\(state, it\); \}\)/.test(st), 'the write-back leaves a business policy out of personal risk');
+  const { s } = withPolicy({ purpose: 'keyman' }); const txt = pdfText(s);
+  assert.ok(/Keyman policy/.test(txt) && /Personal cover/.test(txt), 'the PDF prints both labels');
+});
+
 test('version 3.10', () => { assert.strictEqual(schema.pageVersion, '3.10'); });

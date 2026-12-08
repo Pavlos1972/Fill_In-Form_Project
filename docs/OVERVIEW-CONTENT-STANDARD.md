@@ -24,6 +24,8 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Joint premium | if any | if any | if any |
 | Personal risk policies | Remove policy schedule | yes | no | no |
 | Personal risk policies | No policy schedule on file - add one | if any | no | no |
+| Personal risk policies | Personal cover | if any | if any | if any |
+| Personal risk policies | Type of policy | yes | no | no |
 | New policy quotes | Application button | if any | no | if any |
 | Personal risk policies | Policy number | yes | yes | yes |
 | Personal risk policies | Date of commencement | yes | no | no |

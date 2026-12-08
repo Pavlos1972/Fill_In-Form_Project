@@ -723,9 +723,34 @@
   function policyRow(e, idx) {
     var it = e.item, su = calc.policySummary(it), has = calc.activeLines(it).length, tick = bkIcon(it), wl = calc.activeLines(it).map(calc.waitVal).filter(function (w) { return w && w !== 'N/A'; })[0];
     var b = it.benefits || {}, bd = function (k) { return b[k] ? '<small class="d bd">' + esc(b[k]) + '</small>' : ''; }, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at;
-    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.polName(it)) + '</b>' + (it.noSchedule ? '<small class="d amberline nosched">' + NO_SCHED + '</small>' : '') + (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + '<small class="d">' + esc([it.product, calc.polStart(it)].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (calc.ratesOf(state, it) ? '<small class="d rates red">' + esc(calc.ratesOf(state, it).label) + '</small>' : '') + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
+    return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.polName(it)) + '</b>' + '<small class="d ptype' + (calc.policyTypeOf(state, it) ? '' : ' amberline') + '">' + esc(calc.policyTypeLabel(state, it)) + '</small>' + (it.noSchedule ? '<small class="d amberline nosched">' + NO_SCHED + '</small>' : '') + (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + '<small class="d">' + esc([it.product, calc.polStart(it)].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (calc.ratesOf(state, it) ? '<small class="d rates red">' + esc(calc.ratesOf(state, it).label) + '</small>' : '') + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
       '<td class="c">' + (has ? amt(su.life) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(su.sev) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(su.lsd) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(su.ip) : amt(null)) + bd('ip') + '</td>' +
       '<td class="c">' + esc(has ? su.wait : '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
+  }
+  /* Studio 3.10 (Paul, items 10 and 11): the Type of policy box; filled by the page when the rules are definite (amber until Paul chooses or ticks), empty when not (the question after a load asks) */
+  function ptypeSel(p, it) {
+    var cur = it.policyType || calc.policyTypeOf(state, it), amber = !it.policyType && !!cur, ro = state.newer ? ' disabled' : '';
+    return '<select class="ptypesel' + (amber ? ' ptamber' : '') + '" data-ptype="' + p + '" title="' + esc(it.policyType ? 'Chosen by you' : calc.policyUse(state, it).why || '') + '"' + ro + '><option value=""' + (cur ? '' : ' selected') + '>Personal or business?</option>' +
+      calc.POLICY_TYPES.map(function (o) { return '<option value="' + o.id + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.l) + '</option>'; }).join('') + '</select>';
+  }
+  function setPolicyType(path, v) { var it = store.pathGet(state, path); if (!it) return; if (v) it.policyType = v; else delete it.policyType; touch(); redraw(); }
+  /* the question (item 10 b): asked before a load finishes, once for each policy the rules cannot decide; the answer is saved, never asked again */
+  function askPolicyTypes() {
+    var list = calc.useAsks(state); if (!list.length) return Promise.resolve();
+    return list.reduce(function (pr, it) { return pr.then(function () { return askOneType(it); }); }, Promise.resolve());
+  }
+  function askOneType(it) {
+    return new Promise(function (resolve) {
+      var dlg = document.createElement('dialog'), done = false; dlg.className = 'fdlg ptypedlg';
+      var name = [calc.tradeName(it.insurer) || it.insurer || 'A policy', it.policyNo].filter(Boolean).join(' ') + (it.product ? ' (' + it.product + ')' : '');
+      dlg.innerHTML = '<h3>Personal or business policy?</h3><p>Is ' + esc(name) + ' a personal policy or a business policy (keyman / buy and sell / contingent liability)?</p><p class="foot">' + esc(calc.policyUse(state, it).why || '') + '</p>' +
+        '<div class="fbtns ptbtns"><button type="button" class="btn small" data-pt="personal">Personal</button><button type="button" class="btn small" data-pt="keyman">Business - keyman</button><button type="button" class="btn small" data-pt="buysell">Business - buy and sell</button><button type="button" class="btn small" data-pt="contingent">Business - contingent liability</button></div>';
+      document.body.appendChild(dlg);
+      function end() { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(); }
+      dlg.addEventListener('click', function (e) { var b = e.target.closest('[data-pt]'); if (b) { it.policyType = b.getAttribute('data-pt'); touch(); end(); } });
+      dlg.addEventListener('cancel', function (e) { e.preventDefault(); end(); });          // left for later: the box stays empty and amber
+      dlg.showModal();
+    });
   }
   /* Studio 3.10 (Paul, item 8): two Remove buttons on every policy, each with Undo and a hover text; the OneDrive files are never touched */
   var NO_SCHED = 'No policy schedule on file - add one';
@@ -1011,7 +1036,7 @@
     var p = 'blocks.policies.items.' + i;
     return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + vb(p) +
       '<span class="grow"></span><span class="src">' + (it.notInFF ? '<b class="rednote">Not in the Fact Find - add it there too</b> \u00b7 ' : '') + (it.wr ? 'We are the broker' : 'Another broker: ' + esc(it.broker || '')) + (it.src && it.src.kind === 'astute' ? ' · figures from the Astute report' + (it.src.date ? ' ' + esc(it.src.date) : '') : '') + '</span><button type="button" class="x" data-upi="' + p + '|policies">Upload policy schedule&hellip;</button></header><div class="grid qh">' +
-      lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
+      lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Type of policy', ptypeSel(p, it)) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
       lab('Life cover description', inp(p + '.benefits.life', 'text', '', 'e.g. Whole of life')) + lab('Severe illness description', inp(p + '.benefits.sev', 'text', '', 'e.g. Living Lifestyle Plus, standalone')) + lab('Lump sum disability description', inp(p + '.benefits.lsd', 'text', '', 'e.g. Absolute Protector Plus, OOD, to age 65')) + lab('Income protector description', inp(p + '.benefits.ip', 'text', '', 'e.g. after 24 months, to age 65')) +
       lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
@@ -1071,7 +1096,8 @@
       '<div class="ovw"><table class="ovt bizf"><tbody>' + facts.map(function (f) { return '<tr><th>' + esc(f[0]) + '</th><td>' + v(f[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (b.partners.length) h += '<h3 class="secth">Partners and shareholders</h3><div class="ovw"><table class="ovt bizp"><thead><tr><th>Name</th><th>Shareholding</th></tr></thead><tbody>' + b.partners.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="c">' + v(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     h += '<h3 class="secth">Existing business policies</h3>' + (b.policies.length ? '<div class="ovw"><table class="ovt bizpol"><thead><tr><th>Type</th><th>Insurer</th><th>Cover</th><th>Premium</th><th>Paid by</th><th>Broker on record</th></tr></thead><tbody>' + b.policies.map(function (p) {
-      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + bkCell({ ffBroker: p.broker }, 'business') + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
+      var di = p.fromDoc ? state.blocks.policies.items.map(function (x) { return x.id; }).indexOf(p.fromDoc) : -1, dit = di >= 0 ? state.blocks.policies.items[di] : null;          /* Studio 3.10 (items 10, 11): a business policy of the Overview, with its Type of policy box */
+      return '<tr' + (dit ? ' data-bizpol="' + esc(p.fromDoc) + '"' : '') + '><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + (dit ? '<div class="ptypebox">' + ptypeSel('blocks.policies.items.' + di, dit) + '</div>' : '') + '</td><td>' + v(p.insurer) + (p.policyNo ? ' ' + esc(p.policyNo) : '') + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + bkCell({ ffBroker: p.broker }, 'business') + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
     }).join('') + '</tbody></table></div>' : '<p class="empty-list">' + (b.assurance === 'Yes' ? 'The Fact Find says business assurance is in place but lists no policy.' : 'None.') + '</p>');
     if (b.schedules.length) h += '<p class="amber zeronote">Still needed: the schedule of ' + esc(b.schedules.join('; ')) + '.</p>';
     h += '<h3 class="secth">This review\'s business quotes</h3>' + (b.quotes.length ? '<div class="ovw"><table class="ovt bizq"><thead><tr><th>Quote</th><th>Details</th><th>Amount</th><th>Still needed</th></tr></thead><tbody>' + b.quotes.map(function (q) {
@@ -1266,7 +1292,7 @@
   /* Studio 3.10 (item 6): a rand box whose two-decimal figure is wider than the box gets a smaller font (down to 9px), the figure whole */
   function fitInputs() {
     [].forEach.call(document.querySelectorAll('#main input[data-k="money"]'), function (e) {
-      if (e.type === 'checkbox' || !e.value) return; e.style.fontSize = '';
+      if (e.type === 'checkbox' || !e.value || e.closest('.qlines')) return; e.style.fontSize = '';          // never in a quote's table: its markup is held by the golden test
       var fs = parseFloat(getComputedStyle(e).fontSize) || 13; while (fs > 9 && e.scrollWidth > e.clientWidth + 1) { fs -= 0.5; e.style.fontSize = fs + 'px'; }
     });
   }
@@ -1980,7 +2006,7 @@
           return chain(first.map(function (x) { return x.file; }), function (f) { return Object.assign({}, o, { block: first.filter(function (x) { return x.file === f; })[0].block }); })
             .then(function () { return chain(last2.map(function (x) { return x.file; }), function () { return Object.assign({}, o, { block: 'cmp' }); }); });
         });
-      }).then(function () {
+      }).then(function () { check.settleAll(state); return askPolicyTypes(); }).then(function () {          // Studio 3.10 (item 10): personal or business, asked before the load finishes
         check.settleAll(state); touch(); redraw(); finish(); readFactNotes();
         if (count && aiOn() && !aiKey().apiKey) toastLink(count + (count === 1 ? ' document was' : ' documents were') + ' recorded, not read: reading needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000);
         else toast((count ? count + (count === 1 ? ' document' : ' documents') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.') + (same ? ' ' + same + (same === 1 ? ' was' : ' were') + ' already there (each quote is kept once).' : ''), 7000);
@@ -2478,6 +2504,7 @@
   });
   var softT = null;
   function refreshChromeSoft() { clearTimeout(softT); softT = setTimeout(refreshChrome, 250); }
+  $('#main').addEventListener('change', function (e) { var pt = e.target.closest && e.target.closest('[data-ptype]'); if (pt) { e.stopImmediatePropagation(); setPolicyType(pt.getAttribute('data-ptype'), pt.value); } }, true);          // Studio 3.10 (item 11): the Type of policy box moves the policy at once
   $('#main').addEventListener('change', function (e) {
     var el = e.target;
     var svt = el.getAttribute && el.getAttribute('data-svtype');
@@ -2524,6 +2551,7 @@
     if (t.hasAttribute('data-confirmterms')) { if (store.confirmTerms(state, t.getAttribute('data-confirmterms'))) { check.settleAll(state); touch(); redraw(); } return; }
     if (t.hasAttribute('data-addterm')) { var at2 = pathOf(t.getAttribute('data-addterm')); store.addTerm(state, at2[0], at2[1]); touch(); redraw(); return; }
     if (t.hasAttribute('data-delterm')) { var dt = pathOf(t.getAttribute('data-delterm')); store.removeTerm(state, dt[0], dt[1], +dt[2]); touch(); redraw(); return; }
+    if (t.hasAttribute('data-accept') && /^blocks\.policies\.items\.\d+$/.test(t.getAttribute('data-accept'))) { var apo = store.pathGet(state, t.getAttribute('data-accept')); if (apo && !apo.policyType && calc.policyTypeOf(state, apo)) apo.policyType = calc.policyTypeOf(state, apo); }          // Studio 3.10 (item 11): Paul's tick fixes the type the page filled
     if (t.hasAttribute('data-accept')) { var ap = t.getAttribute('data-accept'), ao = store.pathGet(state, ap), aps = ao && typeof ao === 'object' ? rowProblems(ao) : []; store.accept(state, ap); if (aps.length) { aps.forEach(function (x) { store.acceptCheck(state, check.checkKey(x)); }); touch(); redraw(); return; } touch(); paintStatuses(); return; }          /* Studio 3.5.3: a tick on a row a check names accepts that check too */
     if (t.hasAttribute('data-upc')) { fromClientFolder(t.getAttribute('data-upc')); return; }
     if (t.hasAttribute('data-replace')) { var rp = pathOf(t.getAttribute('data-replace')); pending = { block: rp[0], replaces: rp[1] }; $('#docOne').click(); return; }
@@ -2614,7 +2642,7 @@
   if (restored) draftHold = true; else rememberHandle(null);
   window.OV.app = { setQuoteStatus: setQuoteStatus, saveOverviewOnly: saveOverviewOnly, openText: openText, get fileName() { return fileHandle ? fileHandle.name : ""; }, get dirty() { return dirty; }, linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openApplication: openApplication, closeApplication: closeApplication, setFFText: function (t, name) { ffText = t; if (name && state.factFind) state.factFind.file = name; },
-    openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
+    askPolicyTypes: askPolicyTypes, setPolicyType: setPolicyType, openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
   if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? (HF.peek() || (HF.peekWho && HF.peekWho(HF.KEY) ? { who: HF.peekWho(HF.KEY).who, text: null, name: '' } : null)) : null; HF.stripFlag(window); }          // 3.6.1: when the full hand-over did not fit in the browser, who it was for still came through

@@ -579,3 +579,11 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 .pols .polrm .lnk { font-size: 11px; color: #9a3412; }
 .pols .nosched { display: block; color: #b45309; font-weight: 600; }
 .lines .jneed { display: block; font-weight: 700; margin-bottom: 3px; } .lines .jneed.jother { color: #4b5563; }
+/* Studio 3.10 (items 10, 11): the Type of policy box (amber while the page filled it and Paul has not chosen), the label on a policy's row, the personal-or-business question */
+.ptypesel.ptamber, .ptypesel:invalid { border-color: #d97706; background: #fffbeb; }
+.pols .ptype { display: block; font-weight: 600; color: #0f6e99; }
+.pols .ptype.amberline { color: #b45309; }
+.ptypedlg .ptbtns { flex-wrap: wrap; gap: 8px; }
+.bizpol .ptypebox { margin-top: 4px; }
+/* Studio 3.10 (item 6): two-decimal figures in a quote's rand boxes: a smaller font from the stylesheet (the quote table's markup stays as the golden holds it) */
+.ovt.qlines input.amt { font-size: 10px; letter-spacing: -0.3px; padding-left: 2px; padding-right: 2px; }

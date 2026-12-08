@@ -67,6 +67,36 @@ srv.listen(0, async () => {
     const pres = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
     ok(/Joint premium - covers Mrs Lena Voss and Mr Piet Voss/.test(pres) || /shared with Mr Piet Voss/.test(pres), 'Presentation: the joint premium is said');
     await p.screenshot({ path: out + '/s310-pres.png' });
+    /* items 10 and 11: an Astute-only policy is asked about; the answer moves it; the Type of policy box moves it back; the label on the PDF and the Presentation */
+    await p.click('#pBtnClose').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.evaluate(() => { const st = OV.app.state, it = JSON.parse(JSON.stringify(st.blocks.policies.items[0])); it.id = 'pastute'; it.insurer = 'Liberty'; it.product = 'Whole Life'; it.policyNo = '660011'; delete it.ffKey; delete it.policyType; it.quoteNo = '';
+      it.src = { kind: 'astute', date: '01/11/2026', file: 'Astute 01.11.26.pdf', page: 3 }; it.premium = 900; it.lines = [OV.store.newLine('other', { label: 'Whole life', life: { lump: 1500000 } })]; st.blocks.policies.items.push(it); });
+    const asked = p.evaluate(() => OV.app.askPolicyTypes());
+    await p.waitForSelector('dialog.ptypedlg[open]', { timeout: 5000 });
+    const q = await p.evaluate(() => document.querySelector('dialog.ptypedlg').innerText.replace(/\s+/g, ' '));
+    ok(/Is Liberty 660011 \(Whole Life\) a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(q), '(10) the question for the Astute-only policy, in Paul\'s words');
+    ok(await p.evaluate(() => ['Personal', 'Business - keyman', 'Business - buy and sell', 'Business - contingent liability'].every(l => [...document.querySelectorAll('dialog.ptypedlg button')].some(b => b.innerText.trim() === l))), '(10) the four buttons');
+    await p.click('dialog.ptypedlg [data-pt="keyman"]'); await asked; await p.waitForTimeout(200);
+    ok(await p.evaluate(() => OV.app.state.blocks.policies.items.filter(x => x.id === 'pastute')[0].policyType === 'keyman' && OV.calc.useAsks(OV.app.state).length === 0), '(10) the answer is saved; nothing more is asked');
+    await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(300);
+    ok(!/660011/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '(10) Business: it leaves Personal risk policies');
+    await p.evaluate(() => { OV.app.go('biz:main'); }); await p.waitForTimeout(300);
+    let bz = await p.evaluate(() => document.querySelector('#main').innerText.replace(/\s+/g, ' '));
+    ok(/Keyman policy/.test(bz) && /Liberty 660011/.test(bz), '(10, 11) Business cover lists it as a Keyman policy');
+    const pdf2 = await pdfText('s310-biz.pdf');
+    ok(/Keyman policy/.test(pdf2) && /Personal cover/.test(pdf2), '(11) the PDF labels the policies (Keyman policy, Personal cover)');
+    await p.click('#btnPresent'); await p.waitForTimeout(600);
+    await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
+    ok(/Personal cover/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '(11) the Presentation labels a personal policy');
+    await p.evaluate(() => OV.present.go('business')); await p.waitForTimeout(300);
+    ok(/Keyman policy/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '(11) the Presentation\'s Business page shows the Keyman policy');
+    await p.click('#pBtnClose').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.evaluate(() => { OV.app.go('biz:main'); }); await p.waitForTimeout(300);
+    await p.selectOption('#main tr[data-bizpol="pastute"] select[data-ptype]', 'personal'); await p.waitForTimeout(300);
+    await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(300);
+    ok(/660011/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '(11) the box set to Personal cover moves it back at once');
+    ok(await p.evaluate(() => [...document.querySelectorAll('#main select[data-ptype]')].some(s => s.value === 'personal' && s.closest('[data-row]'))), '(11) the Type of policy box in the policy\'s detail');
+    await p.screenshot({ path: out + '/s310-type.png' });
     ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'stopped: ' + e.message); }
   console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
