@@ -349,3 +349,20 @@ test('fault B: a life written as title + surname only ("Joint Life Cover - Mrs <
   assert.deepStrictEqual(run('Femke', 'Jansen van Vuuren', 'Female', ['Mr P Jansen van Vuuren', 'Mrs F Jansen van Vuuren'], ['Mrs Jansen van Vuuren', 'Mr Jansen van Vuuren']), ['self', 'other']);
   assert.deepStrictEqual(run('Lise', 'Marlow', 'Female', ['MR R MARLOWE', 'MRS L MARLOWE'], ['Mrs Marlowe', 'Mr Marlowe']), ['self', 'other'], 'the schedule spells the surname one letter differently');
 });
+
+/* ---------- the Fix Skills chat's retest of 93de777: the EXACT line order OV.view.pdfLines gives for the real classic overview (figures, numbers and names invented) ---------- */
+const REAL_LINES = ['LIBERTY LIFESTYLE', 'R 1 000 000.00 | R 200 000.00 | R 0.00', 'PROTECTOR 11111111111', 'DOC 01/11/2013 | N/A | 5% | 3.5% | R300.00', 'Smoker rates', 'Living Lifestyle Plus (WOL)', 'Renewable Life Cover',
+  ' | Top-Up and Extended Option', 'R 900 000.00 | R 0.00 | R 900 000.00 | R8 000.00', 'Payable within', 'Joint Life Cover -', 'the first 24', 'Mrs Surname van | Absolute Protector Plus | 1 month', 'months', 'Vuuren | WOL | (OOD)', 'R7 000.00',
+  'LIBERTY LIFESTYLE | Age 65', 'Retrenchment', 'PROTECTOR 22222222222', 'Protector', 'DOC 01/03/2018 | Age rated | 3.5% | R1 500.00', 'Smoker rates', 'R 900 000.00 | R 0.00 | R 900 000.00 | R40 000.00', '',
+  'Payable within', 'Joint Life Cover - Mr | the first 24', 'Absolute Protector Plus | 1 month', 'Surname van Vuuren | months', 'WOL | (OOD)', 'R25 000.00', 'Age 65', 'Retrenchment', 'Protector',
+  'TOTAL COVERS FOR MRS Surname van Vuuren | R 2 000 000.00 | R 200 000.00 | R 900 000.00 | R8 000.00 | R1 800.00'];
+test('fault A again: the real line order (insurer line, a figures row, then PROTECTOR <number>; the first policy\'s Retrenchment figure just before the second heading with its label words after it; the block ends at TOTAL COVERS FOR) gives two policy blocks with their income protector and Retrenchment Protector figures (fails on 93de777)', () => {
+  const bl = OV.docs.classicBlocks(REAL_LINES.join('\n')).blocks.filter(b => b.kind === 'policy');
+  assert.deepStrictEqual(bl.map(b => [b.number, b.ipFirst, b.extras.map(x => x.name + ' ' + x.monthly).join()]), [
+    ['11111111111', 8000, 'Retrenchment Protector 7000'], ['22222222222', 40000, 'Retrenchment Protector 25000']]);
+  const st = OV.store.blank(); st.factFind = { facts: { header: {} } }; const it = { id: 'pR', lines: [] }; st.blocks.policies.items.push(it);
+  OV.docs.applyPolicy(st, it, { insurer: 'Liberty', policyNo: '11111111111', premium: 300, lines: [{ type: 'other', label: 'Income protector', ip: { monthly: 7995 } }] }, 'Liberty schedule.pdf');
+  OV.docs.applyOldFigures(st, OV.docs.classicBlocks(REAL_LINES.join('\n')), 'Client Overview 2026.pdf', '01/12/2026');
+  assert.ok(it.extras && it.extras[0].monthly === 7000, 'its Retrenchment Protector, amber from the overview');
+  assert.ok(JSON.stringify(OV.check.run(st)).includes('Income protector: the schedule gives R7,995.00, the classic overview (Client Overview 2026.pdf) gives R8,000.00'), 'the figure check fires');
+});

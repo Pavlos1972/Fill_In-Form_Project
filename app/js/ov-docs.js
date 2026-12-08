@@ -1195,7 +1195,7 @@
     var termish = function (j) { return clCells(lines[j]).some(function (c) { return /%$/.test(c) || /^\d+\s*(months?|weeks?|days?|years?)$/i.test(c) || /^whole\s*of\s*life$/i.test(c); }); };
     var plainAmts = function (j) { if (termish(j)) return null; var a = clAmts(lines[j]); return a.length ? a : null; };
     /* Studio 3.10.3 (Paul 08/12, item 1a): a part headed "... cont" (FINANCIAL NEEDS ANALYSIS cont) is the CONTINUATION of the block before it: its own number and date are ignored and its rows join that block */
-    var contNext = false, sinceHead = 99;
+    var contNext = false, sinceHead = 99, prevBlock = null, prevHeadAt = -9;
     lines.forEach(function (l, i) {
       var t = String(l).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
       var isCont = /\b(cont|cont'?d|continued)\b\.?/i.test(t) && /CURRENT\s+PERSONAL\s+COVER|FINANCIAL\s+NEEDS\s+ANALYSIS|PROPOSED|SERVIC/i.test(t);
@@ -1206,10 +1206,14 @@
       var h = headerOf(l);
       /* Studio 3.10.3 (the Fix Skills chat's real-file test of 8936dd3): the office prints the insurer and product on one line and the policy number on the NEXT line, with the block's first row of figures; the two lines are one heading
          (the next line's figures stay the block's first row) */
-      if (!h && CL_INSURERS.test(t) && !/\b\d{6,12}\b/.test(t) && !clAmts(l).length && i + 1 < lines.length) {
-        var nx = String(lines[i + 1]).replace(/\bR\s*-?\d[\d ,]*\.\d{2}\b/g, ' '), nn = /\b(\d{6,12})\b/.exec(nx);
-        if (nn && !CL_INSURERS.test(nx)) h = headerOf(t + ' ' + nn[1]);
+      if (!h && CL_INSURERS.test(t) && !/\b\d{6,12}\b/.test(t) && !clAmts(l).length) {          /* the retest of 93de777: the number may come two or three lines later ("PROTECTOR <number>"), after a figures row */
+        for (var hx = i + 1; hx < Math.min(lines.length, i + 4) && !h; hx++) {
+          var nx = String(lines[hx]).replace(/\bR\s*-?\d[\d ,]*\.\d{2}\b/g, ' '), nn = /\b(\d{6,12})\b/.exec(nx);
+          if (CL_INSURERS.test(nx) || /\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(nx)) break;
+          if (nn) h = headerOf(t.replace(/\s*\|.*$/, '') + ' ' + nn[1]);
+        }
       }
+      if (h && cur) { prevBlock = cur; prevHeadAt = i; }
       if (h && (contNext || (isCont && cur))) { contNext = false; sinceHead = 99; return; }          // the continuation's own heading (stale number) is not a new block
       if (h) { cur = h; blocks.push(cur); sinceHead = 0; var hd = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(t); if (hd && !/\bDOC\b/i.test(t)) cur.date = hd[1] + '/' + hd[2] + '/' + hd[3]; return; }
       if (!cur) return;
@@ -1217,6 +1221,8 @@
       sinceHead++;
       if (!cur.date && sinceHead <= 2 && !clAmts(l).length) { var bd = /^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*$/.exec(t); if (bd) { cur.date = bd[1] + '/' + bd[2] + '/' + bd[3]; return; } }          // the block's own date on the line under its heading
       if (contNext && /^\s*\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\s*$/.test(t)) return;          // the continuation's own date
+      if (/^total\s+covers\s+for\b/i.test(t)) { cur = null; return; }          /* the retest of 93de777: the block ends at TOTAL COVERS FOR */
+      { var la = clAmts(l); if (la.length === 1 && !clLabel(l)) cur.lastLone = { v: la[0], i: i }; }          /* a figure on a row of its own (a Retrenchment Protector's) */
       clAmts(l).forEach(function (v) { cur.amounts.push(v); });          // Studio 3.10.3 (item 1b): every figure of the block, to prove it is the same quote when its number is stale
       var lab = clLabel(l), j, k;
       if (/^death\s*related/i.test(lab) && cur.deathIncomePortion === null) {
@@ -1233,7 +1239,12 @@
       }
       /* Studio 3.10.3 (item 6): an extra benefit the office prints on a row of its own (a Retrenchment Protector) is its own figure, never part of the income protector; an income protector row gives that benefit's figure (for the check) */
       /* the label may be split over two lines ("Retrenchment" / "Protector"); its figure is on its own row, or printed ABOVE the label (the figure, "Age 65", then the label) in the real classic overview */
-      var retr = /retrenchment\s*protector/i.test(lab) || (/^retrenchment\b/i.test(lab) && i + 1 < lines.length && /^protector\b/i.test(clLabel(lines[i + 1])));
+      var retr = /^retrenchment\b/i.test(lab) || /retrenchment\s*protector/i.test(lab);
+      /* a Retrenchment label printed right after a heading belongs to the figure printed just BEFORE that heading (the previous policy's), the real overview's order */
+      if (retr && !plainAmts(i) && prevBlock && sinceHead <= 4 && prevBlock.lastLone && prevBlock.lastLone.i >= prevHeadAt - 2) {
+        if (!prevBlock.extras.some(function (x) { return x.monthly === prevBlock.lastLone.v; })) prevBlock.extras.push({ name: 'Retrenchment Protector', monthly: prevBlock.lastLone.v });
+        prevBlock.lastLone = null; return;
+      }
       if (retr) {
         var fig = plainAmts(i);
         for (k = i - 1; !fig && k >= Math.max(0, i - 3); k--) { var lk = clLabel(lines[k]); if (headerOf(lines[k]) || /payable\s+within/i.test(lk)) break; var ak = plainAmts(k); if (ak && (!lk || /^age\s*\d+$/i.test(lk))) fig = ak; }
@@ -1241,7 +1252,7 @@
         if (fig && !cur.extras.some(function (x) { return x.monthly === fig[fig.length - 1]; })) cur.extras.push({ name: 'Retrenchment Protector', monthly: fig[fig.length - 1] });
         return;
       }
-      if (/^protector\b/i.test(lab) && i > 0 && /^retrenchment\b/i.test(clLabel(lines[i - 1]))) return;
+      if (/^protector$/i.test(lab)) return;          /* the second word of a split "Retrenchment / Protector" label */
       if (/income\s*protect/i.test(lab) && cur.ipFirst === null) { var r7 = plainAmts(i); if (r7) cur.ipFirst = r7[r7.length - 1]; }          /* the row's own figure only */
       /* the income protector's figure on a row of its own, "Payable within the first 24 months" under it */
       if (/payable\s+within/i.test(lab) && cur.ipFirst === null && i > 0) { var r8 = plainAmts(i - 1); if (r8 && !clLabel(lines[i - 1])) cur.ipFirst = r8[r8.length - 1]; }
