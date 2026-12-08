@@ -79,7 +79,14 @@
     return h.getFile().then(function (f) { return f.text(); }).then(function (t) { return t === text ? 'ok' : 'different'; }, function () { return 'unchecked'; });
   }
   /* The draft in the browser is removed only once the file is on disk, read back and the same as what was written. */
-  function saveJson(forceAs) {
+  /* Studio 3.10.4 (Fix Skills chat, 08/12): Save never writes one client's file into another client's folder. A remembered file (the one opened or saved before) is used only when it is THIS client's (its folder, else the client in
+     its name); otherwise it is let go and the Save finds this client's folder as a first Save does (or the Save window, with the reason). */
+  function ownGuard() {
+    var FU = window.FF && FF.foldersUI; if (!fileHandle || !FU || !FU.ownedBy) return Promise.resolve();
+    return FU.ownedBy(fileHandle, folderInfo()).then(function (o) { if (o === 'no') { var h = fileHandle; fileHandle = null; fileBase = ''; lastFolder = null; rememberHandle(null); toast(FU.otherText(h), 9000); } }, function () { /* nothing known: as before */ });
+  }
+  function saveJson(forceAs) { return ownGuard().then(function () { return saveJsonNow(forceAs); }); }
+  function saveJsonNow(forceAs) {
     var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
     writeFile(blob, currentBase() + '.json', 'Risk Application', '.json', forceAs ? null : fileHandle, 'short-risk-data', fileHandle, { auto: !forceAs }).then(function (h) {
       if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); }
@@ -91,7 +98,8 @@
     }).catch(function (e) { if (saveFailed(e, blob, currentBase() + '.json')) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
   function makePdf() { return SR.pdf.build(state); }
-  function savePdf() {
+  function savePdf() { return ownGuard().then(savePdfNow); }
+  function savePdfNow() {
     var blob = makePdf().output('blob');
     writeFile(blob, store.pdfFileName(state) + '.pdf', 'PDF document', '.pdf', null, 'short-risk-pdf', fileHandle, { auto: true, sibling: fileHandle })
       .then(function () { toast((lastWritten && lastWritten.checked ? 'PDF saved and checked (' + util.formatSize(lastWritten.size) + ').' : 'PDF saved.') + (lastFolder ? ' Saved in ' + lastFolder + '.' : ''), lastFolder ? 9000 : 0); drawMeta(); })

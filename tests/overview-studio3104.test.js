@@ -80,3 +80,26 @@ test('versions: Studio 3.10.4, Risk Application 1.9, Investment Application 1.7'
   assert.strictEqual(require(APP + '/js/sr-schema.js').version, '1.9');
   assert.strictEqual(require(APP + '/js/cs-schema.js').version, '1.7');
 });
+
+/* ---------- the Fix Skills chat's test of 95ddf8d: one client's overview in ANOTHER client's folder (invented names) ---------- */
+const F = require(APP + '/js/folders.js');
+test('own folder: the folders on a file\'s path say whose it is; another client\'s folder is "no", no client folder on the path is "unknown"', () => {
+  assert.strictEqual(F.pathClient(['Brink, Otto', '1. Overview', '2026'], 'Voss', 'Lena'), false);
+  assert.strictEqual(F.pathClient(['1. ON HOLD', 'Voss, Lena Maria', '1. Overview', '2026'], 'Voss', 'Lena'), true);
+  assert.strictEqual(F.pathClient(['Somewhere', 'Else'], 'Voss', 'Lena'), null);
+});
+test('own folder: the client in round brackets at the end of a file\'s name (overview, Fact Find, application shapes)', () => {
+  assert.strictEqual(F.nameClient('WR Overview - (Brink, Otto) - updated 07.12.26.json', 'Voss', 'Lena'), false);
+  assert.strictEqual(F.nameClient('WR Overview - (Voss, Lena) - updated 07.12.26.json', 'Voss', 'Lena'), true);
+  assert.strictEqual(F.nameClient('Fact Find (Audio to Text) - 01.12.26 - (Otto Brink).json', 'Voss', 'Lena'), false);
+  assert.strictEqual(F.nameClient('Fact Find (Audio to Text) - 01.12.26 - (Lena Voss) - updated 08.12.26.json', 'Voss', 'Lena'), true);
+  assert.strictEqual(F.nameClient('BR - Personal Application - 08.12.26 - R 2,000.00 p.m. - (L Voss).json', 'Voss', 'Lena'), true);
+  assert.strictEqual(F.nameClient('notes.json', 'Voss', 'Lena'), null);
+});
+test('own folder: all four pages check a remembered file before Save and Save PDF write to it', () => {
+  ['ov-ui.js', 'ui.js', 'sr-ui.js', 'cs-ui.js'].forEach(f => {
+    const t = app('js/' + f);
+    assert.ok(/function saveJson\(forceAs\) \{ return ownGuard\(\)/.test(t) && /function savePdf\(\) \{ return ownGuard\(\)/.test(t) && /FU\.ownedBy\(fileHandle, folderInfo\(\)\)/.test(t), f);
+  });
+  assert.ok(/FU\.ownedBy\(ffHandle, folderInfo\(\)\)/.test(app('js/ov-ui.js')), 'the overview never writes back into another client\'s Fact Find');
+});

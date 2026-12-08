@@ -111,6 +111,10 @@
   function writeBackFF() {
     var FU = window.FF && FF.foldersUI, R = window.FF && FF.review;
     if (!ffText || !ffHandle || !FU || !FU.saveRenamed || state.newer) return Promise.resolve(null);
+    if (FU.ownedBy) return FU.ownedBy(ffHandle, folderInfo()).then(function (o) { if (o === 'no') return { error: 'the linked Fact Find (' + ffHandle.name + ') is another client\u2019s; link this client\u2019s Fact Find' }; return writeBackNow(FU); });          // Studio 3.10.4
+    return writeBackNow(FU);
+  }
+  function writeBackNow(FU) { var R = window.FF && FF.review;
     var snap = []; [].concat(state.blocks.policies.items, state.blocks.investments.items, state.blocks.group.items).forEach(function (it) { snap.push([it, it.ffKey, it.notInFF]); });
     /* the Fact Find is read again from its file first: what was typed in the Fact Find since it was linked is never written over */
     return Promise.resolve(ffHandle.getFile ? ffHandle.getFile().then(function (f) { return f.text(); }, function () { return ffText; }) : ffText).then(function (fresh) {
@@ -149,6 +153,10 @@
     var FU = window.FF && FF.foldersUI;
     if (state.newer) return Promise.reject(new Error('this file was made by a newer version, so it is read-only here'));
     if (!fileHandle || !FU || !FU.saveRenamed) return Promise.reject(new Error('the overview was not opened from the client’s folder: press Save in the Studio once'));
+    if (FU.ownedBy) return FU.ownedBy(fileHandle, folderInfo()).then(function (o) { if (o === 'no') throw new Error('the overview file open is another client\u2019s: press Save in the Studio once'); return saveOverviewNow(FU); });          // Studio 3.10.4
+    return saveOverviewNow(FU);
+  }
+  function saveOverviewNow(FU) {
     var name = ovJsonName() + '.json', text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
     return FU.saveRenamed(fileHandle, name, blob, { names: folderInfo() }).then(function (r) {
       fileHandle = r.handle; fileBase = r.handle.name.replace(/\.json$/i, ''); lastFolder = r.label ? r.label + (r.shortened ? ', under the shorter name \u201c' + r.shortened.to + '\u201d (the full name was too long for Windows)' : '') : lastFolder; rememberHandle(r.handle);
@@ -186,7 +194,14 @@
     var wb = res.wb, n = wb.changes.length, c = wb.clashes.length, FU = FF.foldersUI;
     return (n ? ' ' + FU.renamedText(res.r, 'The Fact Find (' + n + (n === 1 ? ' change' : ' changes') + (wb.added ? ', ' + wb.added + ' new ' + (wb.added === 1 ? 'row' : 'rows') : '') + ')') : ' The Fact Find already says what the documents prove.') + (c ? ' ' + c + (c === 1 ? ' figure differs' : ' figures differ') + ' from what was typed in the Fact Find: see Checks.' : '');
   }
-  function saveJson(forceAs) {
+  /* Studio 3.10.4 (Fix Skills chat, 08/12): Save never writes one client's file into another client's folder. A remembered file (the one opened or saved before) is used only when it is THIS client's (its folder, else the client in
+     its name); otherwise it is let go and the Save finds this client's folder as a first Save does (or the Save window, with the reason). */
+  function ownGuard() {
+    var FU = window.FF && FF.foldersUI; if (!fileHandle || !FU || !FU.ownedBy) return Promise.resolve();
+    return FU.ownedBy(fileHandle, folderInfo()).then(function (o) { if (o === 'no') { var h = fileHandle; fileHandle = null; fileBase = ''; lastFolder = null; rememberHandle(null); toast(FU.otherText(h), 9000); } }, function () { /* nothing known: as before */ });
+  }
+  function saveJson(forceAs) { return ownGuard().then(function () { return saveJsonNow(forceAs); }); }
+  function saveJsonNow(forceAs) {
     if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return Promise.resolve(); }
     var FU = window.FF && FF.foldersUI;
     return (forceAs ? Promise.resolve(null) : writeBackFF()).then(function (ffRes) {
@@ -206,7 +221,8 @@
   function pdfName() { return ovJsonName() + '.pdf'; }          // Studio 3.7 (item 6): the PDF has the overview's own name, never Sitamah's "WR Overview - dd.mm.yy - (...)"
   function makePdf() { return OV.pdf.build(state); }
   /* The PDF goes beside the saved file (the same year folder); a first PDF finds the client's folder like a first Save. */
-  function savePdf() {
+  function savePdf() { return ownGuard().then(savePdfNow); }
+  function savePdfNow() {
     var blob = makePdf().output('blob');
     writeFile(blob, pdfName(), 'PDF document', '.pdf', null, 'overview-pdf', fileHandle, { auto: true, sibling: fileHandle })
       .then(function () { toast((lastWritten && lastWritten.checked ? 'PDF saved and checked (' + util.formatSize(lastWritten.size) + ').' : 'PDF saved.') + (lastFolder ? ' Saved in ' + lastFolder + '.' : ''), lastFolder ? 9000 : 0); drawMeta(); })
