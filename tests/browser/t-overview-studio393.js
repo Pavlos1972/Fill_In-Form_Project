@@ -70,6 +70,8 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.evaluate(() => OV.view.paintNow()); await p.waitForTimeout(100);
     const polTxt = await txt('#pSlide');
     ok(polTxt.indexOf('Servicing quote · CP ' + '130000001') >= 0 && !/\(Servicing (change|shortfall) /.test(polTxt), 'the policy row: "Servicing quote · CP 130000001"');
+    /* Studio 3.10.2 (item 3): the policy's heading card is on its own sub-tab of Your risk policy: still ONE View button for the policy there */
+    await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(300); await p.evaluate(() => OV.view.paintNow()); await p.waitForTimeout(100);
     ok(await p.evaluate(() => { const card = document.querySelector('#pSlide .hcard'); const all = [...document.querySelectorAll('#pSlide .dvbtn[data-vw]')].filter(b => !b.hidden); return !!card && all.length >= 1 && all.filter(b => b.getAttribute('data-vw') === 'blocks.policies.items.0').length === 1 && !!card.querySelector('.dvbtn[data-vw="blocks.policies.items.0"]:not([hidden])'); }), 'Your risk policy: ONE View policy schedule button for the policy, the heading card\'s');
     ok(/Non-smoker rates/.test(polTxt) && !/from the Fact Find/i.test(polTxt), 'Presentation: "Non-smoker rates" with no source wording');
     await p.screenshot({ path: out + '/s393-policy.png' });

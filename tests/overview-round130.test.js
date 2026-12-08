@@ -29,7 +29,7 @@ const mkLetter = o => Object.assign({ originalNumber: '400500600', revisedNumber
 const problems = s => check.run(s, { ran: true, done: { fna: true } }).problems;
 
 test('the page is 1.3 (the layout stays 0.1), the changed scripts carry new tags', () => {
-  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.1)?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
+  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12])?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-check'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[n-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z])').test(app('overview.html')), f));
 });
 
@@ -101,17 +101,21 @@ test('(d) a file the skill built or one saved by 1.2 opens with ONE premium too 
   q.premium = 4999.99; c.premium = 5420.01;                                                                  // what a 1.2 file or the skill\u2019s file can hold: each quote\u2019s own figure, a cent off the letter
   const o = store.fromJSON(store.toJSON(s)); assert.ok(check.settleAll(o) >= 2, 'settleAll puts both right');
   const oq = o.blocks.fna.quotes[0], oc = o.blocks.fna.quotes[1];
-  assert.deepStrictEqual([oq.premium, oc.premium], [5000, 5420], 'the original\u2019s bar and the counter offer\u2019s bar show the letter\u2019s figures');
+  // Studio 3.10.2: + BrightRock policy fee
+  assert.deepStrictEqual([oq.premium, oc.premium], [5020, 5440], 'the original\u2019s bar and the counter offer\u2019s bar show the letter\u2019s figures');
   const p = calc.counterPremium(o, oc); assert.deepStrictEqual([p.before, p.after, p.diff], [5000, 5420, 420]);
   const wo = problems(o).filter(x => x.id === 'counter.premium'); assert.strictEqual(wo.length, 1, 'only the revised proposal is warned about (a cent on the before side is rounding)'); assert.ok(/5[ , ]?420\.01/.test(wo[0].message), wo[0].message); assert.strictEqual(oc.offer.quotePremium, 5420.01);
   assert.strictEqual(check.settleAll(o) >= 0 && calc.alignPremiums(o), 0, 'and it is done once'); assert.strictEqual(oc.offer.quotePremium, 5420.01, 'settling again keeps the figure the proposal printed');
   // a real difference on the BEFORE side: left alone, said, the letter\u2019s figure is the one shown as the premium before
   const s2 = fresh(), q2 = accepted(s2, quote(s2, '400500600')), c2 = docs.applyCounterLetter(s2, q2, mkLetter(), 'letter.pdf').quote; q2.premium = 5100; check.settleAll(s2);
-  assert.strictEqual(q2.premium, 5100); assert.strictEqual(calc.counterPremium(s2, c2).before, 5000);
+  // Studio 3.10.2: + BrightRock policy fee (the document printed 5100)
+  assert.strictEqual(q2.premium, 5120); assert.strictEqual(calc.counterPremium(s2, c2).before, 5000);
   const pr = problems(s2).filter(x => x.id === 'counter.premium'); assert.strictEqual(pr.length, 1); assert.ok(/original premium/.test(pr[0].message) && /5[ ,\u00a0]?000/.test(pr[0].message) && /5[ ,\u00a0]?100/.test(pr[0].message), pr[0].message);
   // the premium before of a SECOND counter offer is the first counter offer\u2019s: aligned the same way
   const s3 = fresh(), q3 = accepted(s3, quote(s3, '400500600')), c3 = docs.applyCounterLetter(s3, q3, mkLetter(), 'l1.pdf').quote, d3 = docs.applyCounterLetter(s3, q3, mkLetter({ revisedNumber: '400500888', origPremium: 5420, revPremium: 5600 }), 'l2.pdf').quote;
-  c3.premium = 5420.01; d3.premium = 5600.02; check.settleAll(s3); assert.deepStrictEqual([c3.premium, d3.premium], [5420, 5600]); assert.deepStrictEqual([calc.counterPremium(s3, d3).before, calc.counterPremium(s3, d3).after], [5420, 5600]);
+  c3.premium = 5420.01; d3.premium = 5600.02; check.settleAll(s3);
+  // Studio 3.10.2: + BrightRock policy fee on the bars; the letter's before and after stay ex-fee
+  assert.deepStrictEqual([c3.premium, d3.premium], [5440, 5620]); assert.deepStrictEqual([calc.counterPremium(s3, d3).before, calc.counterPremium(s3, d3).after], [5420, 5600]);
 });
 
 test('(c) the letter is the ONLY source of loadings and exclusion numbers: reading the revised proposal, before or after the letter, never adds, changes or removes a term row, whatever the proposal’s own grid says', () => {

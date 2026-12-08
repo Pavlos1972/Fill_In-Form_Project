@@ -63,7 +63,8 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
           const hx = {}; [...head.cells].forEach(c => { const n = name(c), k = /^Life cover/.test(n) ? 'life' : /^Severe/.test(n) ? 'sev' : /^Lump sum/.test(n) ? 'lsd' : /^Income protector/.test(n) ? 'ip' : /^Premium/.test(n) ? 'prem' : null; if (k) { const q = c.getBoundingClientRect(); hx[k] = [q.left, q.right]; } });
           if (!Object.keys(hx).length) return;
           if (/Monthly premium/.test(tr.textContent) && !hx.prem) return;          // a quote's premium bar spans two columns: the quote table's layout is not changed (Paul's hard rule)
-          [...tr.cells].forEach(c => { const t = name(c); if (!/R[\d,]|N\/A/.test(t)) return; const q = c.getBoundingClientRect(), cx = (q.left + q.right) / 2, k = Object.keys(hx).filter(k => cx >= hx[k][0] - 2 && cx <= hx[k][1] + 2)[0]; res.seen++;
+          /* Studio 3.10.2: the Monthly premium label cell now says "includes BrightRock policy fee R20.00": a label spanning the row, not a figure under a pillar */
+          [...tr.cells].forEach(c => { const t = name(c); if (!/R[\d,]|N\/A/.test(t) || /includes BrightRock policy fee/.test(t)) return; const q = c.getBoundingClientRect(), cx = (q.left + q.right) / 2, k = Object.keys(hx).filter(k => cx >= hx[k][0] - 2 && cx <= hx[k][1] + 2)[0]; res.seen++;
             if (!k) res.bad.push(g + ' "' + t.slice(0, 18) + '" under no pillar'); else if (Math.abs((hx[k][0] + hx[k][1]) / 2 - cx) > 2) res.bad.push(g + ' ' + k + ' centre ' + Math.round(cx) + ' vs ' + Math.round((hx[k][0] + hx[k][1]) / 2)); });
         });
       }
@@ -86,6 +87,8 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
   ok(qbar, '6. the Premium button lights a quote\'s Monthly premium bar');
   const lit = await p.evaluate(() => { const els = [...document.querySelectorAll('#pres [data-pil="prem"]')]; return els.filter(e => { const st = getComputedStyle(e); return st.backgroundColor !== 'rgba(0, 0, 0, 0)' && st.backgroundColor !== 'rgb(255, 255, 255)'; }).length; });
   ok(lit >= 1, '6. the Premium column and the Monthly premium rows are lit (' + lit + ' cells)');
+  /* Studio 3.10.2 (item 3): All policies shows only the summary; the policy's own table (with its Total rows) is on its sub-tab */
+  await p.evaluate(() => OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001'))); await p.waitForTimeout(300);
   const prs = await p.evaluate(([COLS]) => {
     const s = OV.app.state, items = OV.calc.active(s.blocks.policies.items).concat(OV.calc.allQuotes(s)), want = items.map(x => COLS.map(([pi, k]) => x.lines.filter(l => !l.removed).reduce((a, l) => a + (l[pi] && typeof l[pi][k] === 'number' ? l[pi][k] : 0), 0)).slice(0, 3).join(','));
     const num = c => Math.round(parseFloat((c.textContent || '').replace(/p\.m\./, '').replace(/[^\d.]/g, '')) || 0);

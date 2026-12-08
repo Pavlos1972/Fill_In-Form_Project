@@ -203,10 +203,11 @@ srv.listen(0, async () => {
   const PR = await p.evaluate(() => document.querySelector('#pSlide').innerText);
   ok(/Value of your change moment pay-out - Daniel Marsh/.test(PR) && /R77,992/.test(PR) && /30 April 2043/.test(PR) && !/Monthly payments after the pay-out date/.test(PR) && !/Year-by-year projections/.test(PR) && !/R154,418/.test(PR) && !REF.test(PR), 'B. the Presentation: the FNA\'s pay-out block, the same format, the value table only (Studio 3.8, Paul, item 6: no monthly payments, no year-by-year fold); no reference text');
   await p.screenshot({ path: out + '/s35-pres-payout.png' });
-  await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300); await p.screenshot({ path: out + '/s35-pres-policies.png' });
+  /* Studio 3.10.2 (item 3): the policy's lines are on its own sub-tab of Your risk policy; there its pay-out is behind the "Your change moment pay-out" sub-tab button */
+  await p.evaluate(() => OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001'))); await p.waitForTimeout(300); await p.screenshot({ path: out + '/s35-pres-policies.png' });
   const PA = await p.evaluate(() => document.querySelector('#pSlide').innerText);
-  ok(!/Value of your change moment pay-out - Daniel Marsh/.test(PA) && !!(await p.$('#pSlide [data-act="pcmp"]')), 'B. the Presentation (Studio 3.9.1, Paul\'s ruling 15:48): the policies page has no pay-out under the lines, one button opens it');
-  await p.click('#pSlide [data-act="pcmp"]'); await p.waitForTimeout(300);
+  ok(!/Value of your change moment pay-out - Daniel Marsh/.test(PA) && !!(await p.$('#pSlide [data-act="psub"][data-s="cmp"]')), 'B. the Presentation (Studio 3.9.1, Paul\'s ruling 15:48): the policies page has no pay-out under the lines, one button opens it');
+  await p.click('#pSlide [data-act="psub"][data-s="cmp"]'); await p.waitForTimeout(300);
   const PP = await p.evaluate(() => document.querySelector('#pSlide').innerText);
   ok(/Value of your change moment pay-out - Daniel Marsh/.test(PP) && !REF.test(PP) && !!(await p.$('#pSlide .psub.on[data-s="cmp"]')), 'B. the Presentation: the policy\'s pay-out block behind its own sub-tab');
   await p.click('#pBtnClose'); await p.waitForTimeout(200);

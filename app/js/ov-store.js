@@ -126,7 +126,7 @@
   }
   /* Studio 3.10 (Paul, item 8): "Remove policy schedule" keeps the policy listed (insurer, product, number) and clears what its schedule gave: the lines, premium, ACI, ABI, descriptions, terms, pay-out and the source;
      the policy is marked noSchedule (amber "No policy schedule on file - add one") until a schedule is read again. Returns the snapshot Undo puts back (kept by the page, never in the saved file). The OneDrive file is never touched. */
-  var SCHED_KEYS = ['lines', 'premium', 'aci', 'aciText', 'aciPoints', 'abi', 'baseIncrease', 'benefits', 'terms', 'termsCheck', 'printedTotals', 'cmp', 'cmpFile', 'cmpWhy', 'cmpStatus', 'cmpReason', 'src', 'smoker', 'joint', 'cession', 'ipAge', 'st', 'by', 'match'];
+  var SCHED_KEYS = ['policyFee', 'feeIn', 'feeAssumed', 'lines', 'premium', 'aci', 'aciText', 'aciPoints', 'abi', 'baseIncrease', 'benefits', 'terms', 'termsCheck', 'printedTotals', 'cmp', 'cmpFile', 'cmpWhy', 'cmpStatus', 'cmpReason', 'src', 'smoker', 'joint', 'cession', 'ipAge', 'st', 'by', 'match'];
   function removeSchedule(state, path) {
     var it = pathGet(state, path); if (!it || typeof it !== 'object' || !Array.isArray(it.lines)) return null;
     var snap = {}; SCHED_KEYS.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(it, k)) snap[k] = JSON.parse(JSON.stringify(it[k])); });
@@ -389,10 +389,12 @@
     j.f = j.f || {}; j.l = j.l || {};
     function hist(what, old, nw) { changes.push({ what: what, old: old, new: nw, from: 'Overview ' + day }); }
     function rowAt(list, idx) { return j.l[list] && j.l[list][idx]; }
-    function setFig(list, idx, col, label, what, to, src, proven) {
+    function setFig(list, idx, col, label, what, to, src, proven, same) {
       var row = rowAt(list, idx); if (!row || !realFig(to)) return;
       row.d = row.d || {}; var from = money(row.d[col]);
       if (calc.isNum(from) && Math.abs(from - to) < 0.5) return;
+      /* Studio 3.10.2: a Fact Find premium equal to the printed premium BEFORE the BrightRock policy fee is the same figure: no clash (a proved newer schedule still writes the premium with the fee) */
+      if (!proven && calc.isNum(from) && calc.isNum(same) && Math.abs(from - same) < 0.5) return;
       /* Studio 3.8.2 (Paul's standing rule: the Overview always updates the Fact Find): setFig is called only with the figure the Overview SHOWS from a document that won over the Fact Find (the newest dated source: a newer Astute
          report, schedule or statement); the document proves it, so it is written even over a row Paul ticked, marked to verify, with a history entry naming the document and its date. A Fact Find figure newer than the document wins in the
          Overview and is never written over. */
@@ -418,7 +420,7 @@
       if (r) idx = r.idx; else if (it.notInFF || !it.ffKey) { idx = newRow('risk', { prov: calc.tradeName(it.insurer) || str(it.insurer), spend: realFig(it.premium) ? FF_MONEY(it.premium) : '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, 'risk'); it.notInFF = false; }
       else return;
       var ffDay = schema.parseDMY((j.f.date && j.f.date.v) || ''), dk = function (d) { return d ? d.y * 10000 + d.m * 100 + d.d : 0; }, sd = schema.parseDMY(it.scheduleDate || (it.src && (it.src.docDate || it.src.date)) || '');
-      setFig('risk', idx, 'spend', label, 'Premium', it.premium, src, !!sd && dk(sd) >= dk(ffDay));          /* Studio 3.8.2: a schedule dated on or after the Fact Find proves the premium */
+      setFig('risk', idx, 'spend', label, 'Premium', it.premium, src, !!sd && dk(sd) >= dk(ffDay), calc.exFee(it));          /* Studio 3.8.2: a schedule dated on or after the Fact Find proves the premium */
       setNote('risk', idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.product ? 'product ' + it.product : '', it.doc ? 'start ' + it.doc : '', realFig(t.life.lump) ? 'life cover ' + calc.fmtR(t.life.lump) : '', realFig(t.sev.lump) ? 'severe illness ' + calc.fmtR(t.sev.lump) : '', realFig(t.lsd.lump) ? 'lump sum disability ' + calc.fmtR(t.lsd.lump) : '', realFig(t.ip.monthly) ? 'income protector ' + calc.fmtR(t.ip.monthly) + ' p.m.' : '', '(' + src + ')']);
     });
     /* retirement annuities and investments */

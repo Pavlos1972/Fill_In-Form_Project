@@ -116,9 +116,13 @@ test('the premium (Paul 25 November): the letter’s figure is the counter offer
   const eq = rd(true, 5420); assert.strictEqual(calc.premiumWarning(eq.s, eq.c), ''); docs.applyCounterLetter(eq.s, eq.q, mkLetter({ revPremium: 5430 }), 'letter.pdf'); assert.strictEqual(eq.c.premium, 5430); assert.strictEqual(eq.c.offer.quotePremium, 5420, 'the proposal still printed 5,420');
   assert.ok(calc.premiumWarning(eq.s, eq.c).length > 0);
   // a skill-built file: only premium and revPremium, no quotePremium: opening it records the figure and aligns
-  const s = fresh(), { c } = counter(s); c.premium = 5499.5; delete c.offer.quotePremium; const o = store.fromJSON(store.toJSON(s)); check.settleAll(o); const oc = o.blocks.fna.quotes[1]; assert.deepStrictEqual([oc.premium, oc.offer.quotePremium], [5420, 5499.5]);
+  const s = fresh(), { c } = counter(s); c.premium = 5499.5; delete c.offer.quotePremium; const o = store.fromJSON(store.toJSON(s)); check.settleAll(o); const oc = o.blocks.fna.quotes[1];
+  // Studio 3.10.2: + BrightRock policy fee on the premium; offer.quotePremium stays what the proposal printed
+  assert.deepStrictEqual([oc.premium, oc.offer.quotePremium], [5440, 5499.5]);
   // typing a premium on the counter offer quote is the adviser's check of the figure: the letter's figure follows, the old one is not put back
-  store.setPath(o, qpath(o, oc) + '.premium', '5500', 'money'); check.settleAll(o); assert.deepStrictEqual([oc.premium, oc.offer.revPremium, oc.offer.quotePremium], [5500, 5500, 5500]); assert.strictEqual(calc.premiumWarning(o, oc), '');
+  store.setPath(o, qpath(o, oc) + '.premium', '5500', 'money'); check.settleAll(o);
+  // Studio 3.10.2: + BrightRock policy fee on the premium; the letter's and the proposal's figures stay ex-fee
+  assert.deepStrictEqual([oc.premium, oc.offer.revPremium, oc.offer.quotePremium], [5520, 5500, 5500]); assert.strictEqual(calc.premiumWarning(o, oc), '');
   // an ordinary quote has none
   assert.strictEqual(calc.premiumWarning(o, o.blocks.fna.quotes[0]), ''); assert.strictEqual(calc.premiumWarning(o, null), '');
 });

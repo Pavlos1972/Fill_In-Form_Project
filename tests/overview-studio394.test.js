@@ -154,6 +154,6 @@ test('(2) Wealth Revolution, Paul or WR in any spelling is "Paul Kafentzis"; ano
 });
 
 test('version 3.9.4, contract revision kk (one optional key, statusBy)', () => {
-  assert.match(OV.schema.pageVersion, /^(3\.9\.4|3\.10(?:\.1)?)$/);
+  assert.match(OV.schema.pageVersion, /^(3\.9\.4|3\.10(?:\.[12])?)$/);
   assert.ok(/Revision kk/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')));
 });

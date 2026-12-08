@@ -194,7 +194,8 @@ test('acceptance 10: the Servicing change is detected from its lines (the file n
 
 test('spec 8: every quote is one block with the nine parts in order; the heading reads "<Insurer> <kind> <number> · <date> · R<premium> p.m."', () => {
   const s = settled(), q = s.blocks.svChange.quotes[0];
-  assert.ok(/^BrightRock Servicing change (CP )?120000002 · 05\/11\/2026 · (on BrightRock policy \d+ · )?R6,120\.00 p\.m\.$/.test(calc.quoteHeading(q, s)), calc.quoteHeading(q, s));          // Studio 3.5.5: CP and the policy it is on
+  // Studio 3.10.2: + BrightRock policy fee (R6,100.00 printed + R20.00)
+  assert.ok(/^BrightRock Servicing change (CP )?120000002 · 05\/11\/2026 · (on BrightRock policy \d+ · )?R6,140\.00 p\.m\.$/.test(calc.quoteHeading(q, s)), calc.quoteHeading(q, s));          // Studio 3.5.5: CP and the policy it is on
   assert.deepStrictEqual(['svfna', 'svshortfall', 'svreduced', 'svincrease', 'svreduction', 'svchange', 'fna', 'shortfall', 'reduced', 'comparative'].map(k => calc.KIND_LABEL[k]), ['Servicing FNA', 'Servicing shortfall', 'Servicing reduced', 'Straight increase', 'Straight reduction', 'Servicing change', 'FNA', 'Shortfall', 'Reduced', 'Comparative']);
   const ui = app('js/ov-ui.js'), card = ui.slice(ui.indexOf('function quoteCard('), ui.indexOf('\n  }\n', ui.indexOf('function quoteCard(')));
   const order = ['class="kchip"', 'calc.quoteHeading(q', 'class="onpol"', 'class="qdet"', 'linesTable(p, q, false)', 'payout', 'Compared with what you have now', 'svChangesHTML(q)', '<h4>Decision</h4>'].map(x => card.lastIndexOf(x));
@@ -205,9 +206,10 @@ test('spec 8: every quote is one block with the nine parts in order; the heading
 test('spec 6 and Paul\'s answer g: the pending banner says "signed <date>" once the adviser typed it; one new optional key, signedDate', () => {
   const s = settled(), q = s.blocks.svChange.quotes[0], pol = policy(s);
   Object.assign(q, { status: 'accepted', uw: 'standard', startDate: '01/02/2027' });
-  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing quote · CP 120000002). The new schedule replaces these lines when it arrives.');
+  // Studio 3.10.2: + BrightRock policy fee
+  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,140.00 p.m. (Servicing quote · CP 120000002). The new schedule replaces these lines when it arrives.');
   q.signedDate = '10/11/2026';
-  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,120.00 p.m. (Servicing quote · CP 120000002, signed 10/11/2026). The new schedule replaces these lines when it arrives.');
+  assert.strictEqual(calc.pendingChange(s, pol).text, 'Accepted change: from 01/02/2027 this policy becomes R6,140.00 p.m. (Servicing quote · CP 120000002, signed 10/11/2026). The new schedule replaces these lines when it arrives.');
   assert.strictEqual(store.fromJSON(store.toJSON(s)).blocks.svChange.quotes[0].signedDate, '10/11/2026', 'kept through Save and Open');
   assert.ok(/lab\('Signed on', inp\(p \+ '\.signedDate', 'date'\)\)/.test(app('js/ov-ui.js')), 'the Signed on box under the decision');
 });

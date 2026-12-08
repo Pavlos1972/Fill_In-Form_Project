@@ -22,7 +22,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* fault 2: one count */
   const n = await p.evaluate(() => ({ prog: +document.querySelector('#sVerify').textContent.trim(), checks: parseInt(document.querySelector('#checks summary').textContent, 10), menu: [...document.querySelectorAll('#nav [data-ecnt]')].reduce((a, e) => a + (e.hidden ? 0 : (parseInt(e.textContent, 10) || 0)), 0) }));
   ok(n.prog > 0 && n.prog === n.checks && n.checks === n.menu, '2. Progress, Checks and the menu count the same (' + JSON.stringify(n) + ')');
-  ok(await p.evaluate(() => [...document.querySelectorAll('#main .badge.verify')].every(e => /^To check: .+ - .+/.test(e.textContent.trim()))), '2. every amber chip reads "To check: <what> - <where>"');
+  /* Studio 3.10.2: the policy's premium now includes the R20.00 BrightRock fee (R4,870 against the Fact Find's R4,850), so the policy row is amber; its compact status badge in the summary row (class short) reads "to check" by design: the format rule is for the full chips */
+  ok(await p.evaluate(() => [...document.querySelectorAll('#main .badge.verify:not(.short)')].every(e => /^To check: .+ - .+/.test(e.textContent.trim()))), '2. every amber chip reads "To check: <what> - <where>"');
   ok(await p.evaluate(() => document.querySelectorAll('#main [data-tickfor] , #main .tick, #main .tickok, #main .bk-wr').length > 0), '2. a schedule line that agrees is a green tick (Studio 3.5.3: the broker mark is .bk)');
   /* faults 3 and 4 */
   ok(await p.evaluate(() => ![...document.querySelectorAll('#nav .prog')].some(e => !e.hidden && e.checkVisibility() && /done|checked/.test(e.className + ' ' + (e.dataset.prog || '')))), '3. no green bar under a menu entry');

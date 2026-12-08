@@ -23,7 +23,10 @@ const FILES = {
 };
 
 /* the state, built in Node from the invented fixture */
-const s = DM.build(OVn); OVn.check.settleAll(s);
+const s = DM.build(OVn);
+/* Studio 3.10.2: settling adds the R20.00 BrightRock policy fee to the schedule's premium (R4,870); the Fact Find says the same here, so the policy row is checked by the page and the printed total stays the ONE check on it */
+(s.factFind.facts.risk || []).forEach(r => { if (r.ffKey === s.blocks.policies.items[0].ffKey) r.spend = s.blocks.policies.items[0].premium + 20; });
+OVn.check.settleAll(s);
 const B = s.blocks, pol = B.policies.items[0], fna = B.fna.quotes[0];
 fna.cmpFile = 'BR CMPO - 110000001.pdf';
 pol.printedTotals = { life: { lump: 9999999 } };          // a real printed total the lines do not add up to: a check on the policy's own row (item 2)

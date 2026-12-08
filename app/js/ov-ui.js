@@ -470,7 +470,7 @@
       '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td><td colspan="4"></td></tr>' +
       '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' +
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
-      '<tr class="tot prem"><td colspan="9">Monthly premium</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
+      '<tr class="tot prem"><td colspan="9">Monthly premium' + (T.feeNote ? ' <small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
   }
   function linesTable(cpath, c, isPolicy, grid) {
     var T = calc.stdTable(c, state), kind = isPolicy ? 'ptot' : 'qtot';
@@ -1888,16 +1888,27 @@
   function inflateRaw(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
   function intakeOld(file, o, cls) {
     if (!oldMissingAny()) return Promise.resolve({ skip: true });
-    var key = aiKey(), read = aiOn() && !!key.apiKey, xl = /\.xlsx$/i.test(file.name);
+    var key = aiKey(), read = aiOn() && !!key.apiKey, xl = /\.xlsx$/i.test(file.name), pdf = /\.pdf$/i.test(file.name), what = /fact ?find/i.test(file.name) ? 'the newest old Fact Find' : 'the newest overview';
     if (/\.xls$/i.test(file.name)) return Promise.resolve({ msg: file.name + ': an old overview saved as .xls cannot be read here (save it as .xlsx or PDF); it was not read.', warn: true });
-    if (!read) return Promise.resolve({ msg: file.name + ': an old overview or Fact Find, not read (reading needs your Anthropic key).', warn: true });
-    var call = xl ? file.arrayBuffer().then(function (b) { return D.xlsxText(new Uint8Array(b), inflateRaw); }).then(function (t) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'oldfig', text: t, textLabel: 'THE OLD OVERVIEW (a spreadsheet, row by row)' }); })
-      : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'oldfig' }); });
-    return Promise.resolve(call).then(function (r) { return r.data; }).catch(function () { return null; }).then(function (data) {
-      var what = /fact ?find/i.test(file.name) ? 'the newest old Fact Find' : 'the newest overview';
-      if (!data || D.isEmptyRead('oldfig', data)) return { msg: file.name + ': ' + what + ', read; it gives no missing figure.', warn: false };
+    var before = D.deathMissing(state);
+    /* Studio 3.10.2 (Paul 08/12 12:37, item 1): the classic overview is read ON THIS COMPUTER from its text first (the PDF's text layer, the .xlsx's cells); the model reads it only when it has no text this page can use */
+    var textP = xl ? file.arrayBuffer().then(function (b) { return D.xlsxText(new Uint8Array(b), inflateRaw); }) : (pdf && OV.view && OV.view.pdfLines ? Promise.resolve().then(function () { return OV.view.pdfLines(file, 60); }) : Promise.resolve(''));
+    var done = function (data, how) {
       var r = D.applyOldFigures(state, data, file.name, (cls && cls.date) || ''); check.settleAll(state); D.logDoc(state, file.name, 'oldfig', 'read');
-      return { msg: file.name + ': ' + what + ': ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from it (named in Checks); amber until you tick it.' : 'it gives no missing figure.'), warn: !!r.filled.length };
+      var more = D.oldReport(state, before, data, file.name).map(function (m) { return { msg: m, warn: !/ filled from /.test(m) }; });
+      return { msg: file.name + ': ' + what + ' (' + how + '): ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from it (named in Checks); amber until you tick it.' : 'it gives no missing figure.'), warn: !!r.filled.length, more: more };
+    };
+    return textP.catch(function () { return ''; }).then(function (t) {
+      var local = String(t || '').trim() ? D.classicBlocks(t) : null;
+      if (local && !D.isEmptyRead('oldfig', local)) return done(local, 'read on this computer from its text');
+      var why = !String(t || '').trim() ? 'it has no text this page can read (a scan or picture)' : 'its text has no block with a figure this page could match';
+      if (!read) return { msg: file.name + ': ' + what + ': ' + why + '; reading it whole needs your Anthropic key, so it was not read.', warn: true, more: before.map(function (x) { return { msg: D.ownerName(x.ow.o) + ': its death-related income portion stays missing: ' + file.name + ' ' + why + '.', warn: true }; }) };
+      var call = xl ? D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'oldfig', text: t, textLabel: 'THE OLD OVERVIEW (a spreadsheet, row by row)' })
+        : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'oldfig' }); });
+      return Promise.resolve(call).then(function (r) { return r.data; }).catch(function () { return null; }).then(function (data) {
+        if (!data || D.isEmptyRead('oldfig', data)) return { msg: file.name + ': ' + what + ', read by the model; it gives no missing figure.', warn: false, more: before.map(function (x) { return { msg: D.ownerName(x.ow.o) + ': ' + file.name + ' gave no death-related income portion for it.', warn: true }; }) };
+        return done(data, 'read by the model: ' + why);
+      });
     });
   }
   function intakeEmail(file, o, cls) {
@@ -1993,7 +2004,7 @@
       var num = (D.classify(f.name) || {}).number;
       if (oo.block === 'cmp' || (!oo.block && isGuide(f))) { if (num && o.guides[num]) { count++; return Promise.resolve(); } }          // its quote has read it already
       var c0 = D.classify(f.name, dirOf(f, oo)), q0 = c0 && D.QUOTE_OF[c0.block] && c0.number ? D.quoteIn(state, c0.block, c0.number) : null, was = !!rer[f.name] || !!(q0 && D.staleQuote(q0, state));          /* Studio 3.9.2: read by an older reader */
-      return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; if (was && !/not read again/.test(r.msg || '')) rerN++; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
+      return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; (r.more || []).forEach(function (m) { log.push(m); }); if (was && !/not read again/.test(r.msg || '')) rerN++; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
     }
     function chain(list, mk) { return list.reduce(function (p, f) { return p.then(function () { return one(f, mk(f)); }); }, Promise.resolve()); }
     return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f) && !isOld(f); }), function () { return o; })
@@ -2009,7 +2020,10 @@
         /* Studio 3.5 (Paul 14:47): ONLY the client's NEWEST overview is read for a missing figure ("the latest overview, and that is it"); older overviews and old Fact Finds are never read for figures */
         var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }), reviewStartKey());
         pk.skipped.forEach(function (x) { log.push({ msg: x.name + ': not read for figures: ' + x.why + '.', warn: false }); });
-        return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); });
+        var noOv = !pk.overview && !o.block && !o.oneFile;
+        return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); }).then(function () {
+          if (noOv) D.deathMissing(state).forEach(function (x) { log.push({ msg: D.ownerName(x.ow.o) + ': its death-related income portion stays missing: no classic overview was found or ticked in the client\u2019s 1. Overview folder.', warn: true }); });          /* Studio 3.10.2 (item 1c): never silent */
+        });
       })
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
         if (!o.pool && !files.length) return null;

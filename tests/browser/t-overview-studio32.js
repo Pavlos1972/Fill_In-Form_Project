@@ -73,7 +73,8 @@ function xlsx() {
   ok(await p.evaluate(() => OV.check.realOnes(OV.app.last.problems).some(x => x.id === 'oldfig' && /newest overview WR Overview - 01\.06\.25/.test(x.message))), '2. the figure stays to check until the line is ticked; the Checks panel names the overview');
 
   /* item 6: the Presentation shows the BrightRock policy's lines */
-  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
+  /* Studio 3.10.2 (item 3): All policies shows only the summary; the policy's lines and totals are on its own sub-tab */
+  await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001'))); await p.waitForTimeout(300);
   const pres = await p.evaluate(() => ({ h: [...document.querySelectorAll('#pres h3.plines, #pres .hcard h3.htitle')].map(e => e.textContent), lines: document.querySelectorAll('#pres table.lines tbody tr').length, txt: document.querySelector('#pres').innerText }));
   ok(pres.h.some(t => /^BrightRock Policy schedule · 700000001$/.test(t))          /* Studio 3.9.2: the policy's heading card */ && pres.lines >= 4 && /Household needs/.test(pres.txt) && /Total covers/.test(pres.txt), '6. the policies slide shows the BrightRock policy\'s lines and totals (Studio 3.4: Total covers) without a click, under its heading card (Studio 3.9.2): ' + JSON.stringify(pres.h));
   await p.screenshot({ path: out + '/s32-pres.png' });
@@ -86,7 +87,8 @@ function xlsx() {
   const gtxt = cp.execFileSync('pdftotext', ['-f', String(gp), '-l', String(gp), file, '-']).toString().replace(/\s+/g, ' ');
   ok(/These are 2025 benefits/.test(gtxt), '4. the PDF\'s group page says which year the benefits are');
   const ptxt = cp.execFileSync('pdftotext', ['-f', String(pp), '-l', String(pp), '-layout', file, '-']).toString(), prem = ptxt.split('\n').filter(l => /Monthly premium/.test(l)).pop() || '';
-  ok(/Monthly premium(?:\s+(?:Non-)?[Ss]moker rates)?\s{20,}R4,850\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
+  /* Studio 3.10.2: the bar says the premium includes the R20.00 BrightRock policy fee (R4,850 + R20) */
+  ok(/Monthly premium(?:\s+(?:Non-)?[Ss]moker rates)?(?:\s+\u00b7\s+includes BrightRock policy fee R20\.00)?\s{20,}R4,870\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
 
   /* item 10 (Paul, 09:42): the BrightRock income balance rule. A fresh Daniel Marsh: balanced first; then the FNA loses its debt instalment and the policy its death-related income portion; the servicing change keeps its own totals */
   const fresh = async (mod) => p.evaluate(([src, ff, mod]) => {

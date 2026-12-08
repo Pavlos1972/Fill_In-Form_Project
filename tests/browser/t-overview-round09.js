@@ -89,7 +89,8 @@ srv.listen(0, async () => {
   ok(await p.evaluate(() => OV.app.lastLog().some(l => /already loaded as BrightRock FNA CP 100000031/.test(l.msg))), '4. and it says so: ' + await p.evaluate(() => OV.app.lastLog().map(l => l.msg).join(' | ').slice(0, 160)));
   await ing([['FNA2', 'FNA from the adviser.pdf']], { block: 'fna' }); await p.waitForTimeout(300);
   const again = await p.evaluate(() => ({ n: OV.app.state.blocks.fna.quotes.length, prem: OV.app.state.blocks.fna.quotes[0].premium, calls: window.__api.length, msg: OV.app.lastLog().map(l => l.msg).join(' | ') }));
-  ok(again.n === 1 && again.prem === 2950 && again.calls === 2 && /read again into the same quote, so there is still only one/.test(again.msg), '4. the same CP in a file whose name has no number is read, and goes INTO the same quote (still one): ' + JSON.stringify(again).slice(0, 200));
+  /* Studio 3.10.2: a BrightRock quote's premium includes the R20.00 policy fee once settled (2,950 + 20) */
+  ok(again.n === 1 && again.prem === 2970 && again.calls === 2 && /read again into the same quote, so there is still only one/.test(again.msg), '4. the same CP in a file whose name has no number is read, and goes INTO the same quote (still one): ' + JSON.stringify(again).slice(0, 200));
   await p.evaluate(() => OV.app.go('fna')); await p.evaluate(() => OV.app.openAll(false)); await p.waitForTimeout(150);
   ok(await p.evaluate(() => document.querySelectorAll('#main article.qcard').length) === 1 && await p.evaluate(() => document.querySelectorAll('#main article.qcard header .see').length) === 1, '4. the FNA tab shows ONE header with ONE See more / See less');
   await clean(); await p.evaluate(() => document.querySelector('#main article.qcard').scrollIntoView({ block: 'center' }));
