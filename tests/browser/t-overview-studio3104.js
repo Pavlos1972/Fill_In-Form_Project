@@ -38,7 +38,7 @@ srv.listen(0, async () => {
     await p.evaluate(() => { OV.app.openAll && OV.app.openAll(); OV.app.go('review:servicing'); }); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
     const main = await p.evaluate(() => document.querySelector('#main').innerText.replace(/\s+/g, ' '));
     ok(/ pays R6,200\.00, spouse pays R4,100\.00 of the instalment/.test(main) && !/Spouse pays R4,100/.test(main), '(1) Studio: a joint debt with unequal halves names who pays what');
-    ok(/No instalment cover on this debt in this quote \(the Fact Find instalment is R6,200\.00\)/i.test(main), '(2) Studio: the quote\'s R0 says "No instalment cover on this debt in this quote"');
+    ok(!/No instalment cover on this debt in this quote/i.test(main), '(2, Studio 3.10.5) the quote\'s R0 is replaced by the Fact Find\'s instalment: no note');
     ok(!/correct the Fact Find/i.test(main), '(2) Studio: never "correct the Fact Find" from a quote\'s debt');
     await p.screenshot({ path: out + '/s3104-debt.png' });
     /* (3) the Application button: the Risk Application for Lena and the FNA quote, no question */

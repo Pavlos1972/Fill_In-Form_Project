@@ -90,9 +90,9 @@ test('item 6: the order is the quote\'s e-mail, then the newest overview (same C
   const s2 = LV.build(OV), dl = ofType(sv(s2, LV.CP.increase), 'debt'); dl.life.monthly = null; dl.lsd.monthly = null; check.settleAll(s2);
   assert.strictEqual(dl.oldsrc['life.monthly'].kind, 'factfind-json', 'the current Fact Find fills an empty instalment');
   docs.applyOldFigures(s2, { date: '04/12/2026', blocks: [{ kind: 'quote', number: LV.CP.increase, debts: [{ name: 'House - Ridgeway', instalment: 12650 }] }] }, LV.FILES[11].name, '04/12/2026');
-  assert.strictEqual(dl.life.monthly, 12650, 'the overview\'s block with the same number comes before the current Fact Find');
+  const ffv = s2.factFind.facts.debts.filter(x => x.inst)[0] ? dl.life.monthly : null; assert.strictEqual(dl.oldsrc['life.monthly'].kind, 'factfind-json', 'Studio 3.10.5 (Paul 18:34): the Fact Find comes before the overview for a debt\'s instalment'); assert.strictEqual(dl.ovInst.v, 12650, 'the overview\'s figure is kept for the check');
   docs.applyOldFigures(s2, { date: '01/02/2019', blocks: [{ kind: 'factfind', debts: [{ name: 'House - Ridgeway', instalment: 1 }] }] }, 'WR Fact Find - 01.02.19 - (Lena Voss).pdf', '01/02/2019');
-  assert.strictEqual(dl.life.monthly, 12650, 'an older Fact Find never replaces it');
+  assert.strictEqual(dl.life.monthly, ffv, 'an older Fact Find never replaces it');
 });
 
 test('item 7: a debt line matched to a Fact Find debt by its balance and term (named differently) takes that debt\'s bank', () => {
@@ -135,6 +135,6 @@ test('item 10 and 3.7.1: the PDF and the Presentation show only the Value of you
 });
 
 test('the page is 3.8, the layout stays 0.1; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.[1234])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcde])').test(app('overview.html')), f));
+  assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.[12345])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef])').test(app('overview.html')), f));
 });

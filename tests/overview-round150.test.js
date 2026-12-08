@@ -105,7 +105,7 @@ test('the policy folders are found, the live ones walked for schedules and state
   assert.deepStrictEqual(fnames(g('Old Mutual TFSA - 5544332')), [], 'only an Applications folder: nothing found');
   assert.strictEqual(g('BR Legacy Plan - 3322110').files[0].role, 'manual');
   const dirs = Object.keys(calls.listed);
-  assert.ok(!dirs.some(d => /San Invest|OM Optimal/.test(d)), 'a policy that is not live is never looked into'); assert.ok(!dirs.some(d => /Applications|Claims|Medical Reports|Notes & Emails|Comparative Quotes|7\. All in one/.test(d)), 'the ignored folders are never entered');
+  assert.ok(!dirs.some(d => /San Invest|OM Optimal/.test(d)), 'a policy that is not live is never looked into'); assert.ok(!dirs.some(d => /7\. All in one/.test(d)), 'a standard client folder is never entered'); assert.ok(scan.groups.every(x => !x.files.concat(x.quotes || []).some(f => /Applications|Claims|Medical Reports|Notes & Emails/.test((f.rel || []).join('/')))), 'Studio 3.10.5 (item 4): the other folders are looked into for cession letters only: none of their files is listed');
   assert.strictEqual(calls.write, 0, 'nothing is created, written or removed');
   assert.strictEqual(scan.partial, false); assert.deepStrictEqual(scan.unfinished, []); assert.ok(scan.groups.every(x => x.done));
 });
@@ -290,7 +290,7 @@ test('two policy folders may both hold "Policy Schedule.pdf": the View button of
 
 /* ---------- 10. wiring and the record ---------- */
 test('the page is 1.5 or later, the layout stays 0.1, no key is added, the pick list is grouped per policy folder, a file carries its folder and block, and the changed scripts have new tags', () => {
-  assert.ok(/^(1\.[56789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[1234])?)$/.test(schema.pageVersion), 'page 1.5, or 1.6 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.4'), 'compared as decimals');
+  assert.ok(/^(1\.[56789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345])?)$/.test(schema.pageVersion), 'page 1.5, or 1.6 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.4'), 'compared as decimals');
   const ui = app('js/ov-ui.js'), fu = app('js/folders-ui.js'), html = app('overview.html');
   assert.ok(/function pickList\(res, plan\)/.test(ui) && /class="pkh"/.test(ui) && /function tickPlan\(res, plan\)/.test(ui) && /F\.keyedNewest|FF\.folders/.test(ui), 'the grouped list and what is ticked');
   assert.ok(/file\.wrDir = /.test(ui) && /file\.wrBlock = g\.block/.test(ui) && /wrGroup/.test(ui) && /o\.block \|\| \(cls && cls\.block === 'group' \? 'group' : file\.wrBlock\) \|\| \(cls && cls\.block\)/.test(ui), 'a file carries where it was found and the block its policy folder says');

@@ -220,7 +220,7 @@ test('the checks: net income, children, debts, the shortfall quote, the standard
   assert.ok(a.some(p => p.id === 'fna.income' && /Life cover/.test(p.message) && /R39,000/.test(p.message) && /R40,000/.test(p.message)));
   assert.ok(a.some(p => p.id === 'quote.children' && /Amy Client/.test(p.message) && /R4,000/.test(p.message) && /R5,000/.test(p.message)));
   kid.life.monthly = 5000; debt.life.monthly = 11000;
-  assert.ok(check.run(s).problems.some(p => p.id === 'quote.debts' && /Home loan/.test(p.message) && /R11,000/.test(p.message) && /R12,000/.test(p.message)));
+  check.settleAll(s); assert.strictEqual(debt.life.monthly, 12000, 'Studio 3.10.5: the Fact Find\'s instalment always fills the box');
   debt.life.monthly = 12000;
   q.lines.push(store.newLine('child', { name: 'Cleo', sname: 'Client', life: { lump: 1, monthly: 100 } })); q.lines.push(store.newLine('debt', { debt: 'Boat loan', life: { lump: 1, monthly: 100 } }));
   const b = check.run(s).problems; assert.ok(b.some(p => p.id === 'quote.children' && /Cleo Client/.test(p.message))); assert.ok(b.some(p => p.id === 'quote.debts' && /Boat loan/.test(p.message)));

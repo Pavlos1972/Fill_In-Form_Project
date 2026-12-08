@@ -145,7 +145,7 @@ test('acceptance 2 (the layout): every page has its title, one grey line, its ta
   const ui = app('js/ov-ui.js');
   ['policiesBlock', 'groupBlock', 'investmentsBlock', 'retireHTML', 'otherBlock', 'needsHTML', 'servicingPage', 'newPage', 'goalsPage'].forEach(f => { const i = ui.indexOf('function ' + f + '('); assert.ok(i > 0 && /pnote\(/.test(ui.slice(i, ui.indexOf('\n  }\n', i))), f + ' starts with the one grey line'); });
   ['No personal risk policies in place.', 'No group benefits in place.', 'No personal investments in place.', 'No retirement funds in place.', 'No FNA on file.', 'No servicing quotes this review.', 'No new policy quotes this review.'].forEach(t => assert.ok(ui.indexOf(t) > 0, t));
-  ['policyTots', 'invTots'].forEach(f => assert.ok(/'<tr class="tot grand"><td(?: colspan="2")?>(?:Total<\/td>|' \+ \(biz \? 'Total business cover' : 'Total'\) \+ '<\/td>)/.test(ui.slice(ui.indexOf('function ' + f + '('), ui.indexOf('function ' + f + '(') + 600)), f + ': one Total row'));
+  ['policyTots', 'invTots'].forEach(f => assert.ok(/'<tr class="tot grand"><td(?: colspan="2")?>(?:Total<\/td>|' \+ \(biz \? 'Total business cover' : 'Total(?: covers)?'\) \+ '<\/td>)/.test(ui.slice(ui.indexOf('function ' + f + '('), ui.indexOf('function ' + f + '(') + 600)), f + ': one Total row'));
   assert.ok(!/class="blue"/.test(ui.slice(ui.indexOf('function policiesBlock('), ui.indexOf('function goalsPage('))), 'no blue help boxes on the pages');
 });
 

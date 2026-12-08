@@ -30,19 +30,22 @@ srv.listen(0, async () => {
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 01.12.26.json'), STATE); await p.waitForTimeout(400);
     ok(await p.evaluate(t => JSON.stringify(OV.calc.policyTotals(OV.app.state)) === t, tot0), 'the personal totals are exactly as without the plan');
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(300);
+    ok(!(await p.$('#main [data-legacy="1"]')) && !/Capital Legacy plan below/.test(await main()), 'Studio 3.10.5: nothing of the plan under Personal risk policies');
+    await p.evaluate(() => OV.app.go('other')); await p.waitForTimeout(300);
     const card = await p.evaluate(() => { const c = document.querySelector('#main [data-legacy="1"]'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Capital Legacy - estate protection/.test(card) && /Not counted in totals/.test(card), 'Studio: the card with its label and the Not counted chip');
     ok(/Capital Legacy PN90001234/.test(card) && /Guardrisk Life/.test(card) && /R612\.40/.test(card), 'Studio: heading, underwriter, premium with two decimals (' + card.slice(0, 200) + ')');
     ok(/Fee Indemnification/.test(card) && /Immediate Liquidity/.test(card) && /Plan value/.test(card) && /R590,000\.00/.test(card), 'Studio: the benefit table and the plan value');
     ok(/Whole of life/.test(card) && /Tomas Voss/.test(card), 'Studio: the facts (term, beneficiary)');
-    ok(await p.evaluate(() => { const c = document.querySelector('#main [data-legacy="1"]'), t = document.querySelector('#main table.pols'); return !!(c && t && (t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'Studio: the card sits after the personal policies');
-    ok(/The Capital Legacy plan below is not in these totals/.test(await main()), 'Studio: the personal Total says the plan is not in it');
+    ok(await p.evaluate(() => { const c = document.querySelector('#main [data-legacy="1"]'), t = document.querySelector('#main table.oth'); return !!(c && t && (t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }), 'Studio (3.10.5): the card sits after the Medical aid, will & short-term table');
     await p.screenshot({ path: out + '/s3101l-studio.png', fullPage: true });
     const pdf = await pdfText('s3101l.pdf');
     ok(/Capital Legacy - estate protection/.test(pdf) && /Not part of your cover totals/.test(pdf) && /Immediate Liquidity/.test(pdf) && /Plan value/.test(pdf), 'PDF: the card, "Not part of your cover totals" and the benefit table');
     await p.click('#btnPresent'); await p.waitForTimeout(600);
     /* Studio 3.10.2: the Capital Legacy card has its own sub-tab on Your risk policy */
-    await p.evaluate(() => OV.present.go('policies', undefined, 'legacy')); await p.waitForTimeout(400);
+    await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(400);
+    ok(!(await p.$('#pSlide [data-legacy="1"]')) && !(await p.evaluate(() => /Capital Legacy/.test(Array.from(document.querySelectorAll('#pSlide .poltab')).map(b => b.textContent).join(' ')))), 'Presentation (Studio 3.10.5): no card and no Capital Legacy sub-tab under Your risk policy');
+    await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(400);
     const pc = await p.evaluate(() => { const c = document.querySelector('#pSlide [data-legacy="1"]'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Capital Legacy - estate protection/.test(pc) && /Not counted in totals/.test(pc) && /Estate Gap Cover/.test(pc) && /R590,000\.00/.test(pc), 'Presentation: the same card and benefit table (' + pc.slice(0, 160) + ')');
     await p.screenshot({ path: out + '/s3101l-pres.png' });

@@ -37,18 +37,13 @@ test('fault 1: the client\'s own half comes from the Fact Find, also when the qu
   const r = debtClient('Joint', 6200, 4100, l => { l.life.monthly = 0; });
   assert.match(r.row.payNote, / pays R6,200\.00, spouse pays R4,100\.00 of the instalment$/);
 });
-test('fault 2: a quote\'s R0 instalment on a debt is NO instalment cover in this quote: shown as printed, an amber line note, never "correct the Fact Find"', () => {
-  const r = debtClient('', 6200, null, l => { l.life.monthly = 0; if (l.lsd && typeof l.lsd === 'object') l.lsd.monthly = 0; });
-  assert.strictEqual(calc.lineVal(r.l, 'life', 'monthly'), 0, 'the quote\'s R0 stays as it prints (the Fact Find never fills it)');
-  const msg = r.probs.map(p => p.message + ' | ' + p.short).join(' ');
-  assert.match(msg, /No instalment cover on this debt in this quote \(the Fact Find instalment is R6,200\.00\)/i);
-  assert.ok(!/correct the Fact Find|the quote wins/i.test(msg), 'never tells Paul to correct the Fact Find from a quote: ' + msg);
-});
-test('fault 2: a different instalment is the quote\'s cover, never a fault of the Fact Find', () => {
-  const r = debtClient('', 6200, null, l => { l.life.monthly = 3000; });
-  const msg = r.probs.map(p => p.message).join(' ');
-  assert.match(msg, /the quote covers an instalment of R3,000\.00 on this debt \(the Fact Find instalment is R6,200\.00\)/);
-  assert.ok(!/correct the Fact Find|the quote wins/i.test(msg), msg);
+test('fault 2 (Studio 3.10.5): a quote\'s R0 or other figure in a debt\'s instalment box is its cover: the box shows the Fact Find\'s instalment and no note is left', () => {
+  [0, 3000].forEach(v => {
+    const r = debtClient('', 6200, null, l => { l.life.monthly = v; if (l.lsd && typeof l.lsd === 'object') l.lsd.monthly = v; });
+    assert.strictEqual(calc.lineVal(r.l, 'life', 'monthly'), 6200); assert.strictEqual(calc.lineVal(r.l, 'lsd', 'monthly'), 6200);
+    const msg = r.probs.map(p => p.message + ' | ' + p.short).join(' ');
+    assert.ok(!/instalment cover|covers an instalment|correct the Fact Find|the quote wins/i.test(msg), msg);
+  });
 });
 test('fault 2: a different lump on a debt is the quote\'s cover: no "correct the Fact Find" anywhere in the checks', () => {
   const r = debtClient('', 6200, null, l => { l.life.lump = (l.life.lump || 100000) + 250000; });

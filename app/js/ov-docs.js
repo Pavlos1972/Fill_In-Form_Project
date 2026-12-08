@@ -1416,6 +1416,24 @@
         else if (calc.isNum(n(b.deathIncomePortion))) v = n(b.deathIncomePortion);
         if (!calc.isNum(v)) return;
         var did = false;
+        /* Studio 3.10.5 (Paul 08/12 18:34, 1a): a debt's Monthly instalment has two references: the Fact Find (first) and the newest classic overview. The overview's figure is kept on the line (ovInst) so a difference from the
+           Fact Find is checked; it fills the box only when the Fact Find has none for this debt, and then it replaces the quote's own figure (the quote's recover-from cover is never the instalment). An older Fact Find PDF keeps the old rule. */
+        if (l.type === 'debt' && !isFF(file)) {
+          l.ovInst = { v: v, file: String(file), date: d };
+          var ffHas = l.oldsrc && ['life.monthly', 'lsd.monthly'].some(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind === 'factfind-json'; });
+          if (ffHas || l.paidBy === 'spouse') return;
+          keys.forEach(function (key) {
+            var p = key.split('.'), c = l[p[0]]; if (!c || typeof c !== 'object' || c.monthly === 'N/A') return;
+            var was = l.oldsrc && l.oldsrc[key]; if (was && was.file && !isFF(was.file) && oldDkey(d) < oldDkey(was.date)) return;          // a newer overview's figure stays
+            if (calc.isNum(c[p[1]]) && Math.abs(c[p[1]] - v) < 0.005 && was) return;
+            c[p[1]] = v; l.oldsrc = l.oldsrc || {}; l.oldsrc[key] = { file: String(file), date: d }; if (bf.proof) l.oldsrc[key].proof = PROOF(bf.proof);
+            if (l.via) { delete l.via[key]; if (!Object.keys(l.via).length) delete l.via; }
+            did = true;
+          });
+          if (l.oldv) delete l.oldv;
+          if (did) { if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); }
+          return;
+        }
         keys.forEach(function (key) {
           if (!oldMissing(l, key, d, file, !!ow.o.kind)) return;          /* Studio 3.10 (item 4): only a MISSING figure is looked up; a policy's printed R0 stays N/A (Paul's 3.8.1 ruling) */
           var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};
@@ -1496,6 +1514,50 @@
     return !Object.keys(data).some(function (k) { return has(data[k]) && typeof data[k] !== 'object'; }) && !Object.keys(data).some(function (k) { var v = data[k]; return v && typeof v === 'object' && Object.keys(v).some(function (j) { return has(v[j]); }); });
   }
 
-  return { jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  /* Studio 3.10.5 (Paul 08/12 18:39, item 4): BrightRock's "Cession confirmation letter - <client> - <policy no> - <service request no>.pdf", read on this computer from its text (no key): the date, the service request number, the bond
+     or loan account number, full or partial, the bank, each benefit ceded with its amount, the policy number. Returns null when the text is not such a letter. */
+  function isCessionName(name) { return /cession/i.test(String(name || '')) && /\.pdf$/i.test(String(name || '')); }
+  function cessionFromText(text) {
+    /* Studio 3.10.5 (the Fix Skills chat's test on the real letter): the page reads a PDF as lines of cells (OV.view.pdfLines: "label: | value"); a value sits in the next cell, the policy number in the line AFTER
+       "This policy covers: | Policy number", an amount may have spaces inside its digits ("R 7 7 000.00 ( 1. 23 %)"), a benefit's name runs onto the next line. A plain text is read as one line. */
+    var lines = Array.isArray(text) ? text.map(function (x) { return String(x == null ? '' : x); }) : String(text || '').split(/\r?\n/);
+    var t = lines.join(' \n ').replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (!/cession|ceded/i.test(t)) return null;
+    t = t.replace(/R\s?((?:\d\s?){1,9}(?:[ ,]\s?\d\s?\d\s?\d)*(?:\s?\.\s?\d\s?\d)?)(?=\s|\(|$)/g, function (m, d) { return 'R' + d.replace(/\s+/g, ''); }).replace(/\(\s*([\d.\s]+?)\s*%\s*\)/g, function (m, d) { return '(' + d.replace(/\s+/g, '') + '%)'; });
+    var mo = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }, pad = function (x) { return (x < 10 ? '0' : '') + x; };
+    var date = '', m1 = /\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/i.exec(t), m2 = /\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\b/.exec(t);
+    if (m1 && (!m2 || m1.index < m2.index)) date = pad(+m1[1]) + '/' + pad(mo[m1[2].slice(0, 3).toLowerCase()]) + '/' + m1[3]; else if (m2) date = pad(+m2[1]) + '/' + pad(+m2[2]) + '/' + m2[3];
+    var get = function (re) { var m = re.exec(t); return m ? m[1].replace(/\s+/g, '').trim() : ''; };
+    var srn = get(/service request (?:number|no\.?)\s*:?\s*([A-Z0-9][A-Z0-9-]{3,})/i), account = get(/(?:bond|loan)\s*(?:\/\s*loan)?\s*account (?:number|no\.?)\s*:?\s*([A-Z]{0,4}[0-9][0-9 -]{2,}[0-9]|[A-Z0-9][A-Z0-9-]{3,})/i);
+    var policyNo = get(/policy (?:number|no\.?)\s*:?\s*([0-9]{5,})/i);
+    if (!policyNo) lines.forEach(function (ln, k) {          // "This policy covers: | Policy number" and, on the next line, "<name> | 700111222"
+      if (policyNo || !/policy (?:number|no)/i.test(ln) || /\d{5,}/.test(ln)) return;
+      var nx = String(lines[k + 1] || '').split('|').map(function (c) { return c.trim(); }), hit = nx.filter(function (c) { return /^\d{5,}$/.test(c.replace(/\s+/g, '')); }).pop();
+      if (hit) policyNo = hit.replace(/\s+/g, '');
+    });
+    var bank = '', mb = /ceded\b[^.]{0,40}?\bto\s+([A-Z][^.;:]{1,80}?)\s*\./.exec(t) || /\band\s+((?:The\s+)?[A-Z][A-Za-z&' ]{1,60}?(?:Bank|Limited|Ltd)[A-Za-z ]{0,40}?)(?=\s*(?:We confirm|\.|$))/.exec(t);
+    if (mb) bank = mb[1].replace(/\s+/g, ' ').replace(/[ ,]+$/, '').trim();
+    var kind = /partial\s+cession/i.test(t) ? 'partial' : 'full';
+    var benefits = [], re = /R(\d[\d,]*(?:\.\d{2})?)\s*(?:\((\d+(?:\.\d+)?)%\))?\s*of\s+(?:the\s+|your\s+)?([A-Za-z][A-Za-z ]{2,40}?)\s+benefit/gi, mm;
+    while ((mm = re.exec(t))) benefits.push({ name: mm[3].trim().replace(/^./, function (c) { return c.toUpperCase(); }), amount: parseFloat(mm[1].replace(/,/g, '')), pct: mm[2] ? parseFloat(mm[2]) : null });
+    if (!policyNo && !bank && !benefits.length) return null;
+    return { date: date, srn: srn, account: account, policyNo: policyNo, bank: bank, kind: kind, benefits: benefits };
+  }
+
+  /* attaches a read letter to the overview's policy whose number it prints (never by name); a letter whose policy is not on this overview is kept in settings.cessionsLoose for its check. Returns { item, line, loose, msg }. */
+  function applyCession(state, data, file) {
+    data = data || {}; var key = function (x) { return String(x == null ? '' : x).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }, k = key(data.policyNo);
+    var rec = { file: String(file || ''), date: data.date || '', srn: data.srn || '', account: data.account || '', policyNo: data.policyNo || '', bank: data.bank || '', kind: data.kind || '', benefits: data.benefits || [], st: 'verify', by: 'page' };
+    var it = k.length >= 5 ? calc.active(state.blocks.policies.items).filter(function (x) { return key(x.policyNo) === k; })[0] : null;
+    state.settings = state.settings || {};
+    if (!it) {
+      var lo = state.settings.cessionsLoose = (state.settings.cessionsLoose || []).filter(function (x) { return x.file !== rec.file; }); lo.push(rec);
+      return { loose: true, msg: (file || 'A cession letter') + ': its policy number (' + (data.policyNo || 'not printed') + ') is not on this overview; it was not attached.' };
+    }
+    if (state.settings.cessionsLoose) state.settings.cessionsLoose = state.settings.cessionsLoose.filter(function (x) { return x.file !== rec.file; });
+    it.cessions = (Array.isArray(it.cessions) ? it.cessions : []).filter(function (x) { return x.file !== rec.file; }); it.cessions.push(rec);
+    var hit = calc.activeLines(it).filter(function (l) { return !!calc.cessionFor({ cessions: [rec] }, l); })[0];
+    return { item: it, line: hit || null, msg: (file || 'A cession letter') + ': attached to ' + calc.nameNo(it.insurer, it.policyNo) + (hit ? ' (' + (hit.debt || 'a debt') + ', ' + rec.bank + ')' : '; no debt line on it matches ' + (rec.bank || 'its bank') + ' and the amount ceded') + '.' };
+  }
+  return { isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

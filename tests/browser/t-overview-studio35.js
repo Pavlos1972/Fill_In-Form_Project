@@ -124,7 +124,7 @@ srv.listen(0, async () => {
   });
   ok(F.found, 'A. the policy, the FNA and the servicing quote were loaded');
   /* Studio 3.8 (Paul, item 5): the newest overview's block with the SAME policy number comes before the current Fact Find */
-  ok(F.pd[0] === 92025 && F.pd[1] === 92025 && /01\.06\.25/.test(F.pd[3]), 'A. the policy\'s debt instalment: from the newest overview\'s block with the same policy number (R92,025), in both cells, before the current Fact Find\'s R11,500: ' + JSON.stringify(F.pd));
+  ok(F.pd[0] === 11500 && F.pd[1] === 11500 && F.pd[2] === 'factfind-json', 'A (Studio 3.10.5, Paul 18:34): a debt\'s instalment is the current Fact Find\'s R11,500 first; the newest overview\'s different R92,025 is an amber check: ' + JSON.stringify(F.pd));
   ok(F.pde[0] === 38500 && /01\.06\.25/.test(F.pde[1]), 'A. the policy\'s death-related income portion: from source (2), the newest overview\'s POLICY block (R38,500): ' + JSON.stringify(F.pde));
   ok(F.ph[0] === '1 month' && /01\.06\.25/.test(F.ph[1]), 'A. the policy\'s household waiting period the schedule left out: 1 month, from the newest overview: ' + JSON.stringify(F.ph));
   ok(F.fd[0] === 11500 && F.fd[1] === 'factfind-json' && F.fde[0] === 48500 && /01\.06\.25/.test(F.fde[1]), 'A. the FNA: the debt from the current Fact Find, the death-related income portion from the overview\'s FNA block (R48,500, never the policy block\'s): ' + JSON.stringify([F.fd, F.fde]));
@@ -147,7 +147,7 @@ srv.listen(0, async () => {
   ok(!refHits.length, 'A. no reference text on any page (no Use buttons, no "old documents differ", no "from the ..." note): ' + refHits.join(' | '));
   ok(!openHits.length, 'C. every policy schedule and quote starts closed on every page (See more): ' + openHits.join(' | '));
   const chk = await p.evaluate(() => OV.check.run(OV.app.state, { ran: true }).problems.filter(x => x.id === 'oldfig' || x.id === 'src.note').map(x => x.message));
-  ok(chk.filter(m => /newest overview WR Overview - 01\.06\.25/.test(m)).length === 1 && chk.filter(m => /newest old Fact Find WR Fact Find - 05\.03\.24/.test(m)).length === 1 && chk.filter(m => /current Fact Find/.test(m)).length === 1, 'A. the Checks panel: ONE line per document (the current Fact Find, the newest overview, the newest old Fact Find): ' + chk.join(' || '));
+  ok(chk.filter(m => /newest overview WR Overview - 01\.06\.25/.test(m)).length === 1 && chk.filter(m => /newest old Fact Find WR Fact Find - 05\.03\.24/.test(m)).length === 1 && !chk.some(m => /current Fact Find/.test(m) && /monthly instalment/.test(m)), 'A. the Checks panel: ONE line per document (the newest overview, the newest old Fact Find; Studio 3.10.5: a debt instalment from the current Fact Find is not listed): ' + chk.join(' || '));
 
   /* ---- B. the pay-out block under the policy, the FNA and the servicing quote ---- */
   const block = async (pg, openSel, shot) => {

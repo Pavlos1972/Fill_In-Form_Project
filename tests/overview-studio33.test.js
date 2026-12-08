@@ -16,7 +16,7 @@ const ofType = (x, t) => x.lines.filter(l => l.type === t && !l.removed)[0];
 
 test('item 1: every Total row is the lines of its column added up; a printed total is only the amber check ("the schedule prints X; the lines add up to Y")', () => {
   const s = marsh(), p = policy(s), hh = ofType(p, 'household'), d = ofType(p, 'debt');
-  hh.lsd.monthly = 53550; d.life.monthly = null; d.lsd.monthly = null;
+  hh.lsd.monthly = 53550; d.life.monthly = null; d.lsd.monthly = null; delete d.oldsrc; s.factFind.facts.debts.forEach(x => { x.inst = null; });          // Studio 3.10.5: the overview fills a debt's instalment only when the Fact Find has none
   p.printedTotals = { lsd: { monthly: 53550 } };
   docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 15100 }] }] }, 'Client Overview 2025.xlsx', '01/06/2025');
   assert.strictEqual(d.lsd.monthly, 15100, 'the instalment was filled from the newest overview (its policy block)');

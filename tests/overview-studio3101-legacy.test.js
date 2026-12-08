@@ -86,9 +86,9 @@ test('3.10.1 legacy: its figures enter NO total, no shortfall and no comparison'
   assert.deepStrictEqual(calc.policies(b).map(e => e.item.id), calc.policies(a).map(e => e.item.id), 'the plan is never a policy row');
 });
 
-test('3.10.1 legacy: the PDF prints the card after the personal policies with "Not part of your cover totals" and the total note; the will is linked', () => {
+test('3.10.1 legacy (moved in 3.10.5): the PDF prints the card with "Not part of your cover totals" on the Medical aid, will & short-term page; the will is linked', () => {
   const s = withPlan(), pg = pdfPages(s).join('\n');
-  [calc.LEGACY_LABEL, 'Not part of your cover totals', 'The Capital Legacy plan below is not in these totals', 'Capital Legacy PN90001234', 'Fee Indemnification (3.5%)', 'Immediate Liquidity', 'Estate Gap Cover (Integrated)', 'Plan value', 'R590,000.00', 'Benefit amount', 'Linked to your Capital Legacy will']
+  [calc.LEGACY_LABEL, 'Not part of your cover totals', 'Capital Legacy PN90001234', 'Fee Indemnification (3.5%)', 'Immediate Liquidity', 'Estate Gap Cover (Integrated)', 'Plan value', 'R590,000.00', 'Benefit amount', 'Linked to your Capital Legacy will']
     .forEach(w => assert.ok(pg.indexOf(w) >= 0, 'the PDF prints ' + w));
   const a = LV.build(OV); check.settleAll(a); assert.ok(pdfPages(a).join('\n').indexOf(calc.LEGACY_LABEL) < 0, 'no plan: no card');
 });
@@ -96,7 +96,7 @@ test('3.10.1 legacy: the PDF prints the card after the personal policies with "N
 test('3.10.1 legacy: the Studio and the Presentation draw the same card; block 11 keeps its legacy line', () => {
   const ui = app('js/ov-ui.js'), pres = app('js/ov-present.js');
   assert.ok(/function legacyCardHTML\(\)/.test(ui) && /data-legacy="1"/.test(ui), 'the Studio card');
-  assert.ok(/function legacyView\(s\)/.test(pres) && /post = legacyView\(s\) \+ post/.test(pres), 'the Presentation card after the personal policies');
+  assert.ok(/function legacyView\(s\)/.test(pres) && /'<\/div>' \+ legacyView\(state\(\)\)/.test(pres), 'the Presentation card on the Medical aid, will & short-term page (Studio 3.10.5)');
   assert.ok(/it\.key === 'legacy' \? vb\(p\)/.test(ui), 'nothing removed: block 11\'s legacy line still takes its document');
 });
 

@@ -125,7 +125,7 @@
       var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 27 : 17) : 9, r.chip ? 17 : 9);          // Studio 3.5.6: room for the Instalment Protector labels wrapped in their cell
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
-        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
+        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, cede: cell.cede || null, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
       };
       var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip'),
         r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
@@ -161,7 +161,7 @@
       parts.forEach(function (p) { d.text(p, x, y, { align: 'right' }); y += size > 8 ? 4.5 : 3.4; });
     }
     if (o.pol !== undefined) { one(o.pol, FS.body, INK, false); (o.desc || []).forEach(function (l) { one(l, FS.small, MUTED, false); }); return; }                  // a policy's amount with the description of the benefit under it
-    if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, RED, false); one('To be ceded to the bank', FS.small, RED, true);          /* Studio 3.9.2: the note in red */ } return; }
+    if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, RED, false); one(t(calc.cessionPDF(o.cede)), FS.small, o.cede && o.cede.done ? GREEN : RED, true);          /* Studio 3.9.2: the note in red */ } return; }
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
     if (o.monthly === calc.NO_INFO) { one(calc.NO_INFO, FS.small, AMBERTXT, true); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); return; }          // Studio 3.2 (item 10)
@@ -338,8 +338,8 @@
   /* ---------- the other blocks ---------- */
   function policiesPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), ps = calc.policies(state);
-    if (!ps.length) return legacyPDF(doc, empty(doc, y, 'No personal risk policies in place.'), state);
-    return legacyPDF(doc, polTablePDF(doc, y, state, ps, null), state);
+    if (!ps.length) return empty(doc, y, 'No personal risk policies in place.');
+    return polTablePDF(doc, y, state, ps, null);          /* Studio 3.10.5: the Capital Legacy plan is printed on the Medical aid, will & short-term page */
   }
   /* Studio 3.10.1 (Paul 08/12 11:21): the Capital Legacy plan, after the personal policies: its own card and benefit table (not the four pillars), never in a total */
   function legacyPDF(doc, y, state) {
@@ -384,8 +384,7 @@
       return [[tickCell(e), amtCell('life', has ? A(su.life) : '-'), amtCell('sev', has ? A(su.sev) : '-'), amtCell('lsd', has ? A(su.lsd) : '-'), amtCell('ip', has ? PM(su.ip) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
     var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(st.life)), f(A(st.sev)), f(A(st.lsd)), f(PM(st.ip)), f(''), f(''), f(''), f(AP(prem))]; }, st = calc.policySummaryTotals(state, list);
-    rows.push(tot(list ? 'Total business cover' : 'Total', pt.all, pt.premium.all, ORANGE));
-    if (!list && calc.legacyCard(state)) rows.push([{ content: t(calc.LEGACY_TOTAL_NOTE + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10.1 */
+    rows.push(tot(list ? 'Total business cover' : 'Total covers', pt.all, pt.premium.all, ORANGE));
     var jn = calc.jointNotes(state, list); if (jn.length) rows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
@@ -502,7 +501,7 @@
       var bob = bkOf(it, it.key), broker = has || it.ffBroker ? bob.text : '-';          /* Studio 3.5.3 (items 4, 5): Wealth Revolution (Valerie / Cameron), another broker, or not known */
       return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (has || it.ffBroker ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(calc.noteNoBroker(it.note) + (r[0] === 'shortterm' ? (it.note ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')), styles: { halign: 'left', fontSize: FS.small + 1 } }];
     });
-    return table(doc, y, { draw: drawOv,  head: [['Item', 'Provider', 'Plan / detail', 'Broker', 'Note']], colw: [48, 52, 52, 36, 85], align: ['left', 'left', 'left', 'left', 'left'], body: rows });
+    return legacyPDF(doc, table(doc, y, { draw: drawOv,  head: [['Item', 'Provider', 'Plan / detail', 'Broker', 'Note']], colw: [48, 52, 52, 36, 85], align: ['left', 'left', 'left', 'left', 'left'], body: rows }), state);          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }
   /* ---------- 7.6 Needs & shortfall ---------- */
   function needsPage(doc, state, b) {

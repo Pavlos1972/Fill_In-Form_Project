@@ -4,6 +4,13 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.5: 8 December 2026 (Studio 3.10.4 to 3.10.5; the Fact Find 6.4, the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)
+
+- No Fact Find id changed. Overview contract revision qq (optional keys): `ovInst` on a debt line; `cessions` on a policy item; `settings.cessionsLoose`.
+- A debt line's Monthly instalment is always the Fact Find's (then the newest classic overview's); the quote's own figure is never kept there. The 3.10.4 instalment notes are removed.
+- The Capital Legacy card moved from Personal risk policies to Medical aid, will & short-term (screen, PDF, Presentation); the policies Total row is *Total covers*.
+- The golden quote table: the debt's red *To be ceded to the bank* names the debt's bank (*To be ceded to <bank>*), on Paul's word (18:39); nothing else in it changed.
+
 ## Client Overview Studio 3.10.4, Risk Application 1.9 and Investment Application 1.7: 8 December 2026 (Studio 3.10.3 to 3.10.4; the Fact Find 6.4 keeps its number)
 - No id changed in any form. Overview contract revision pp: ONE optional key, `clientInst` on a joint debt line (the client's own instalment from the Fact Find). The joint debt note says *50% of instalment paid by spouse* for equal halves and *<first name> pays R a, spouse pays R b of the instalment* for unequal halves. A quote's debt figure is its cover: a quote's R0 instalment is *No instalment cover on this debt in this quote*, never a reason to correct the Fact Find; an R0 on a quote's debt line is no longer filled from an overview. The Risk and Investment Applications opened from a quote's Application button no longer ask about another client's unsaved draft: it is kept in the browser under that client (`<draft key>-parked`, browser storage only, not a saved file) and offered when that client's application is opened again.
 - **After the Fix Skills chat's test of `95ddf8d` (still 3.10.4):** no id or key changed. Save and Save PDF on all four pages write to a remembered file only when it is the client's named on the page (its folder, else its file name); one client's file is never written into another client's folder.

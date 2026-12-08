@@ -111,7 +111,7 @@
       var l = r.line;
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return td('<span class="na">N/A</span>', '', pid);
-        if (pid === 'ip') return td(PM(cell.monthly) + (cell.instalment ? '<small class="red ipced">Instalment Protector, ceded to the bank</small>' : ''), '', 'ip');
+        if (pid === 'ip') return td(PM(cell.monthly) + (cell.instalment ? (cell.cede && cell.cede.done ? '<small class="red ipced">Instalment Protector</small>' + (OV.view && OV.view.link ? OV.view.link(state(), idxOf('policies', 'items', c) + '.cessions.' + cell.cede.at, '<small class="ipced ok">\u2713 ' + esc(cell.cede.text) + '</small>', 'pres') : '<small class="ipced ok">\u2713 ' + esc(cell.cede.text) + '</small>') : '<small class="red ipced">Instalment Protector, ' + esc(cell.cede ? cell.cede.text.replace(/^To/, 'to') : 'to be ceded to the bank') + '</small>') : ''), '', 'ip');          /* Studio 3.10.5 (item 4) */
         var hasM = 'monthly' in cell;
         if (!calc.isNum(cell.lump) && !calc.isNum(cell.monthly) && cell.lump !== calc.NOT_ON_DOC && cell.monthly !== calc.NO_INFO) return td('<span class="none">&ndash;</span>', '', pid);
         return td(A(cell.lump) + (hasM ? (cell.monthly === 'N/A' ? '<span class="na">N/A</span>' : A(cell.monthly, 'red')) + (r.mneed && pid === 'life' ? '<small class="need">' + esc(r.mlabel) + '</small>' : '<small>' + esc(r.mneed ? 'Income portion p.m.' : r.mlabel) + '</small>') : ''), '', pid);
@@ -226,8 +226,8 @@
   function policyCard(it, view, back) {
     var s = state(), age0 = it.ipAge || it.disabilityAge || s.header.disabilityAge, bk = calc.brokerOf(it, 'policy');
     var meta = [calc.policyTypeLabel(s, it, true), it.product, calc.polStart(it), calc.schedWord(it),          /* Studio 3.10 (item 11): the type first */ bk && bk.text ? (bk.st === 'unknown' ? bk.text : 'Broker on record: ' + bk.text) : ''].filter(Boolean);          // Studio 3.9.4 (item 1b): no disability age; item 2: Broker on record: Paul Kafentzis
-    return hcard({ back: back, cls: 'accepted', badge: 'Current policy', title: (calc.tradeName(it.insurer) || 'Policy') + ' Policy schedule \u00b7 ' + (String(it.policyNo || '').trim() || 'policy number not on file'), meta: meta, view: view,
-      premium: it.premium, rates: ratesTag(it), terms: termsBtn(calc.policyTerms(it), it.id) });
+    return hcard({ back: back, cls: 'accepted', badge: 'Current policy', title: (calc.tradeName(it.insurer) || 'Policy') + ' Policy schedule \u00b7 ' + (String(it.policyNo || '').trim() || 'policy number not on file'), meta: meta, view: view, extra: OV.view && OV.view.cessionList ? OV.view.cessionList(s, idxOf('policies', 'items', it), it, 'pres') : '',
+      premium: it.premium, rates: ratesTag(it), terms: termsBtn(calc.policyTerms(it), it.id) });          /* Studio 3.10.5 (item 4) */
   }
   /* The terms line under the table only where neither the button nor the green label can say it: terms not checked (the amber line stays). */
   function termsLeft(it, T0) { var T = T0 || calc.policyTerms(it); return (T.has || (T.standard && !T.warn)) ? '' : termsView(it, T); }
@@ -358,7 +358,7 @@
   function polSubs(s) {
     if (ps.tab !== 'policies' && ps.tab !== 'business') return null;
     var biz = ps.tab === 'business', L = polList(s); if (biz && L.length < 2) return null; if (!L.length) return null;
-    var out = [null].concat(L.map(function (e, i) { return i; })); if (!biz && calc.legacyCard(s)) out.push('legacy'); return out;
+    var out = [null].concat(L.map(function (e, i) { return i; })); return out;          /* Studio 3.10.5: no Capital Legacy sub-tab under Your risk policy */
   }
   function polSubBar(s) {
     var subs = polSubs(s); if (!subs) return '';
@@ -368,10 +368,9 @@
   function policiesView(b, biz, pre, post) {
     var s = state(), ps0 = biz ? calc.bizEntries(s) : calc.policies(s), L = biz ? ps0 : null, pt = calc.policyTotals(s, L), age = s.header.disabilityAge;
     pre = pre || ''; post = post || '';
-    if (!ps0.length) return head(b) + pre + (biz ? '' : empty('No personal risk policies in place.')) + (biz ? '' : legacyView(s)) + post;          /* Studio 3.10.1: the Capital Legacy plan after the personal policies */
+    if (!ps0.length) return head(b) + pre + (biz ? '' : empty('No personal risk policies in place.')) + post;          /* Studio 3.10.5: the Capital Legacy plan is on the Medical aid, will & short-term page */          /* Studio 3.10.1: the Capital Legacy plan after the personal policies */
     var bar = polSubBar(s);
-    if (!biz && ps.pol === 'legacy') return head(b, '') + bar + legacyView(s);          /* Studio 3.10.2 (item 3): the Capital Legacy plan on its own sub-tab, still not counted in totals */
-    if (!biz && !bar) post = legacyView(s) + post;
+    if (!biz && ps.pol === 'legacy') ps.pol = null;          /* Studio 3.10.2 (item 3): the Capital Legacy plan on its own sub-tab, still not counted in totals */
     var one = typeof ps.pol === 'number' ? ps0[ps.pol] : null;
     if (one) {
       var it = one.item, ppath = idxOf('policies', 'items', it), cmpH = cmpView(it), psub = cmpH && ps.sub === 'cmp' ? 'cmp' : 'quote';          /* Studio 3.9.1 (Paul's ruling 15:48, option B): the pay-out sits behind a sub-tab, as on a quote */
@@ -388,8 +387,7 @@
         td((has ? A(su.life) : A(null)) + bd('life'), '', 'life') + td((has ? A(su.sev) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(su.lsd) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(su.ip) : A(null)) + bd('ip'), '', 'ip') + td(esc((has && su.wait) || '-'), '', 'wait') + td(AC(it), '', 'aci')          /* Studio 3.4: the document's words, clamped, the whole wording on hover */ + td(calc.abiList(it) ? '<span class="a abil">' + esc(calc.abiList(it)).replace(/ \/ /g, ' /&#8203; ') + '</span>' : PC(it.abi), '', 'abi') + td(AP(it.premium), '', 'prem')          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>';
     }).join('');
     var st = calc.policySummaryTotals(s, L), tot = function (label, tt, prem, cls) { return '<tr class="' + cls + '"><td class="l" colspan="2">' + label + '</td>' + td(A(st.life), '', 'life') + td(A(st.sev), '', 'sev') + td(A(st.lsd), '', 'lsd') + td(PM(st.ip), '', 'ip') + '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(AP(prem), '', 'prem') + '</tr>'; };
-    rows += tot(biz ? 'Total business cover' : 'Total', pt.all, pt.premium.all, 'tot');
-    if (!biz && calc.legacyCard(s)) rows += '<tr class="jnote legnote"><td class="l" colspan="10"><small>' + esc(calc.LEGACY_TOTAL_NOTE) + '.</small></td></tr>';
+    rows += tot(biz ? 'Total business cover' : 'Total covers', pt.all, pt.premium.all, 'tot');
     var jn = calc.jointNotes(s, L); if (jn.length) rows += '<tr class="jnote"><td class="l" colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>';          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return (/bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; })) || calc.isJoint(e.item); })          /* Studio 3.10 (item 2): a joint policy shows both lives' rows */.map(function (e) {
@@ -498,7 +496,7 @@
         merged && i === wl ? '<p><span>Legacy plan</span>' + esc([lg.company && !i.company ? calc.tradeName(lg.company) : '', lg.product, lg.policyNo].filter(Boolean).join('   ')) + '</p>' : ''].join('');
       return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : merged && i === wl ? vp(idxOf('other', 'items', lg)) : i.key === 'will' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
     }).join('');
-    return head(b) + '<div class="ocards">' + cards + '</div>';
+    return head(b) + '<div class="ocards">' + cards + '</div>' + legacyView(state());          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }
   /* The Instalment Protector slide: what it is, when it applies, how it pays, when it does not (BrightRock's own brief, in plain words: one wording table, WORDING.instalment), then the client's own debts that carry it. */
   function instalmentView() {

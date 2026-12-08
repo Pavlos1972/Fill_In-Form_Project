@@ -32,7 +32,7 @@ srv.listen(0, async () => {
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 01.12.26.json'), STATE); await p.waitForTimeout(400);
-    ok(await p.evaluate(() => /^3\.10\.[234]$/.test(OV.schema.pageVersion)), 'page 3.10.2 or 3.10.3');
+    ok(await p.evaluate(() => /^3\.10\.[2345]$/.test(OV.schema.pageVersion)), 'page 3.10.2 or 3.10.3');
 
     /* item 1: the page's own PDF reader on a classic overview drawn as rows of cells */
     const r1 = await p.evaluate(async rows => {
@@ -80,19 +80,19 @@ srv.listen(0, async () => {
     await p.click('#btnPresent'); await p.waitForTimeout(700);
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(500);
     const subs = await p.evaluate(() => [...document.querySelectorAll('#pSlide .polsubs .poltab')].map(e => e.textContent.trim()));
-    ok(subs.length === 4 && subs[0] === 'All policies' && /BrightRock 700700001/.test(subs[1]) && /Liberty 880011223/.test(subs[2]) && subs[3] === 'Capital Legacy', 'item 3: four sub-tabs: ' + subs.join(' | '));
+    ok(subs.length === 3 && subs[0] === 'All policies' && /BrightRock 700700001/.test(subs[1]) && /Liberty 880011223/.test(subs[2]), 'item 3 (Studio 3.10.5: the Capital Legacy plan is on Medical aid, will & short-term, not a sub-tab here): three sub-tabs: ' + subs.join(' | '));
     const scale = () => p.evaluate(() => ({ k: (m => m ? +m[1] : 1)(/scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform || '')), fits: (e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1)(document.querySelector('#pSlide')), txt: document.querySelector('#pSlide').innerText.replace(/\s+/g, ' ') }));
     const seen = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const sc = await scale(); seen.push(sc);
       ok(sc.k >= 0.55 && sc.fits, 'item 3: sub-tab ' + (i + 1) + ' (' + subs[i] + ') is drawn at ' + sc.k + ' of its design size and fits (the floor is 0.55)');
       await p.screenshot({ path: out + '/s3102-pres-' + (i + 1) + '.png' });
-      if (i < 3) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400); }
+      if (i < 2) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400); }
     }
     ok(/Total/.test(seen[0].txt) && !/Death-related needs/.test(seen[0].txt), 'item 3: All policies is the summary and its Total row');
     ok(/Death-related needs/.test(seen[1].txt) && /includes BrightRock policy fee R20\.00/.test(seen[1].txt) && !/880011223/.test(seen[1].txt.replace(/Liberty 880011223/, '')), 'item 3: the BrightRock sub-tab shows only that policy with its full table and the fee line');
     ok(/Lifestyle Protector|880011223/.test(seen[2].txt), 'item 3: the Liberty sub-tab');
-    ok(/Capital Legacy/.test(seen[3].txt) && /Not counted in totals/.test(seen[3].txt), 'item 3: the Capital Legacy sub-tab, still not counted in totals');
+    ok(!seen[3] || !/Capital Legacy - estate protection/.test(seen[3].txt), 'item 3 (Studio 3.10.5): no Capital Legacy sub-tab');
     await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
     ok(await p.evaluate(() => !document.querySelector('#pSlide .polsubs') || !/All policies/.test(document.querySelector('#pSlide').innerText.slice(0, 400))), 'item 3: the arrow key goes on to the next page after the last sub-tab');
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);

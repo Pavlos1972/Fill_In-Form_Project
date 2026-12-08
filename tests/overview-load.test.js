@@ -73,10 +73,10 @@ test('a line where the Fact Find and the quote agree is checked by the page (gre
   const s = filled(), q = read(s, [HOUSE, { type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }, { type: 'debt', debt: 'Home loan', life: { lump: 1200000, monthly: 12000 } },
     { type: 'debt', debt: 'Car loan', life: { lump: 200000, monthly: 3000 } }, { type: 'debt', debt: 'Mahindra XUV 700', life: { lump: 1, monthly: 1 } }]);
   const n = check.autoMatch(s, q), by = (t, d) => q.lines.filter(l => l.type === t && (!d || l.debt === d))[0];
-  assert.strictEqual(n, 3, 'the child and the home loan agree with the Fact Find, and the household line is in the quote');
+  assert.strictEqual(n, 4, 'Studio 3.10.5: the child, the home loan and the car loan (its instalment is the Fact Find\'s, never compared with the quote\'s cover) agree, and the household line is in the quote');
   const kid = by('child'), home = by('debt', 'Home loan');
   assert.ok(kid.st === 'confirmed' && kid.match === 'factfind' && kid.by === 'page' && home.st === 'confirmed' && home.match === 'factfind', 'checked by the page, with the reason: they match');
-  assert.strictEqual(by('debt', 'Car loan').st, 'verify', 'the instalment differs: to check'); assert.strictEqual(by('debt', 'Mahindra XUV 700').st, 'verify', 'only in the quote: to check');
+  assert.strictEqual(by('debt', 'Car loan').st, 'confirmed', 'Studio 3.10.5: a quote\'s figure in the instalment box is its cover, never a difference'); assert.strictEqual(by('debt', 'Mahindra XUV 700').st, 'verify', 'only in the quote: to check');
   assert.ok(by('household').st === 'confirmed' && by('household').match === 'quote', 'a line the quote gives, with no Fact Find counterpart, is confirmed by the quote (round 2)');
   assert.strictEqual(check.autoMatch(s, q), 0, 'nothing more to tick the second time');
   store.setPath(s, 'blocks.fna.quotes.0.lines.' + q.lines.indexOf(kid) + '.name', 'Amy', 'text');
@@ -135,12 +135,12 @@ test('quotes are read before their pay-out guides in a bulk load; a guide is loo
   assert.ok(/chain\(files\.filter\(function \(f\) \{ return !isGuide\(f\) && !isEmail\(f\) && !isAstute\(f\)( && !isOld\(f\))?; \}\)/.test(ui) && /chain\(files\.filter\(isGuide\)/.test(ui) && /chain\(files\.filter\(isEmail\)/.test(ui) && /files\.filter\(isAstute\)\.map/.test(ui), 'the guides come after the quotes, the BrightRock e-mails after the guides, the Astute reports (the fallback) last');
   assert.ok(/function autoGuide\(q, o\)/.test(ui) && /if \(!(calc\.cmpApplies\(q\)|\(calc\.cmpApplies\(q\) \|\| \(q\.cmpFile && !q\.cmp\)\)) \|\| \(q\.cmp && !calc\.cmpStale\(q\.cmp\)\)\) return/.test(ui) && /var none = calc\.cmpNone\(q\) \? null : \{ msg: calc\.cmpMissing\(q\)/.test(ui), 'Studio 3.5: every BrightRock quote with a household need (and a BrightRock policy) looks for its guide: "Change moment pay-out guide not on file (CP <n>)" when there is none');
   assert.ok(/unmatchedGuides\[num\]/.test(ui) && /matches no quote that is loaded/.test(ui) && /res\.skip = true/.test(ui), 'a guide that matches no quote is listed once');
-  assert.ok(/guideIn\(pool, num\)|inAny\(pool\)/.test(ui) && /ingest\(fs, \{ pool: res\.files, accepted: res\.accepted \|\| \[\], counted: true, dirs: dirs, notes: notes \}\)/.test(ui), 'the guide is looked for in the files of the client\'s folder that were listed, beside the quote, or in the quotes folder');
+  assert.ok(/guideIn\(pool, num\)|inAny\(pool\)/.test(ui) && /ingest\(fs, \{ pool: res\.files, accepted: res\.accepted \|\| \[\], counted: true, dirs: dirs, notes: notes(?:, cessions: cess)? \}\)/.test(ui), 'the guide is looked for in the files of the client\'s folder that were listed, beside the quote, or in the quotes folder');
   const F = app('js/folders.js'); assert.ok(/quote\|goal\|rgar\|egar\|proposal\|analysis/.test(F), 'the listing of the client\'s folder now includes the quotes, goal and proposals folders (where the guides are)');
 });
 
 test('the contract: revision g, the page version 0.92, the layout still 0.1; new keys are only the line\'s match', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[1234])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = filled(), q = read(s, [{ type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }]); check.autoMatch(s, q);
   const j = JSON.parse(store.toJSON(s)); assert.strictEqual(j.blocks.fna.quotes[0].lines[0].match, 'factfind');
   assert.ok(/Revision g/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
