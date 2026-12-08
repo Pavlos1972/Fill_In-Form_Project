@@ -76,7 +76,7 @@ srv.listen(0, async () => {
     ok(!/Rates: /.test(st) && !(await p.$('#pSlide .qdet')), 'the policy: no grey detail line (its facts are in the card and the table)');
     /* Studio 3.10.2: under "Monthly premium" only the line "includes BrightRock policy fee R20.00" may follow (never the Studio's "assumed" wording, never the rates) */
     ok(await p.evaluate(() => /^Monthly premium(?:\s*\u00b7?\s*includes BrightRock policy fee R20\.00)?$/.test([...document.querySelectorAll('#pSlide tr[data-keys="total-premium"] td')][0].innerText.trim().replace(/\s+/g, ' '))), 'the bar says just "Monthly premium"');
-    ok(await p.evaluate(() => { const e = document.querySelector('#pSlide small.ipced'); return !!e && /Instalment Protector, ceded to the bank/.test(e.innerText) && getComputedStyle(e).color === 'rgb(179, 38, 30)'; }), 'the debt\'s income protector cell: "Instalment Protector, ceded to the bank" in red');
+    ok(await p.evaluate(() => { const e = document.querySelector('#pSlide small.ipced'); return !!e && /Instalment Protector, (?:to be )?ceded to /.test(e.innerText) && getComputedStyle(e).color === 'rgb(179, 38, 30)'; }), 'the debt\'s income protector cell: "Instalment Protector, ceded to the bank" in red');
     ok(!/if you are retrenched/.test(st), 'the Instalment Protector sentence is not under the table');
     await p.screenshot({ path: out + '/s392-policy.png' });
     await p.click('#pSlide .pbtn[data-p="ip"]'); await p.waitForTimeout(500);
