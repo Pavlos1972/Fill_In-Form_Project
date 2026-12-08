@@ -58,6 +58,7 @@ srv.listen(0, async () => {
 
   /* ---- 1. no folders connected: the page says so and does not open anything ---- */
   const c0 = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c0.addInitScript(init);
+  await require('./answer-type.js')(c0);          // Studio 3.10: the personal-or-business question answered Personal
   const p0 = await c0.newPage(); p0.on('dialog', d => d.accept());
   await p0.goto(base + 'overview.html'); await p0.waitForTimeout(500);
   ok(await p0.evaluate(() => document.title === 'Client Overview Studio' && document.querySelector('h1').textContent === 'Client Overview Studio'), '1. the page is called Client Overview Studio in its heading and its tab');
@@ -69,6 +70,7 @@ srv.listen(0, async () => {
 
   /* ---- 2. connect the folders (on the Risk Application, as before), then the Studio ---- */
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } }); await ctx.addInitScript(init);
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const rp = await ctx.newPage(); rp.on('dialog', d => d.accept()); await rp.goto(base + 'short-risk.html'); await rp.waitForTimeout(500);
   await rp.evaluate(async spec => {
     const root = await navigator.storage.getDirectory();

@@ -335,7 +335,7 @@
     var tickCell = function (e) {
       var it = e.item;
       var src = it.src && it.src.kind === 'astute' ? 'Astute' + (it.src.date ? ' ' + it.src.date : '') : '';
-      return { content: t(calc.polName(it) + '\n' + calc.policyTypeLabel(curState, it) + '\n' + [it.product, calc.polStart(it), calc.schedWord(it)].filter(Boolean).join('  |  ') + '\n' + bkLine(it)), colSpan: 2,          /* Studio 3.10 (item 11): the policy's type on its row */ ov: { tick: bkOf(it).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
+      return { content: t(calc.polName(it) + (calc.policyTypeLabel(curState, it, true) ? '\n' + calc.policyTypeLabel(curState, it, true) : '') + '\n' + [it.product, calc.polStart(it), calc.schedWord(it)].filter(Boolean).join('  |  ') + '\n' + bkLine(it)), colSpan: 2,          /* Studio 3.10 (item 11): the policy's type on its row */ ov: { tick: bkOf(it).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } };
     };
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {

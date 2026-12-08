@@ -15,7 +15,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
 const norm = s => String(s).replace(/\b[a-z]{1,2}-[a-z0-9]{6,}\b/g, 'ID').replace(/\s+/g, ' ').trim();
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const ctxA = await b.newContext({ viewport: { width: 1440, height: 900 } }); await require('./answer-type.js')(ctxA); const p = await ctxA.newPage();          // Studio 3.10: the personal-or-business question answered Personal
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
   await p.evaluate(t => {
     const A = OV.app, s = A.state; A.fillFactFindText(t, 'ff.json'); s.header.overviewDate = '05/01/2027'; s.header.meetingDate = '19/11/2026';

@@ -22,6 +22,7 @@ srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   const txt = sel => p.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }, sel);
   const files = () => p.evaluate(async () => { const root = await navigator.storage.getDirectory(); const d = await (await (await root.getDirectoryHandle('Voss, Lena')).getDirectoryHandle('1. Overview')).getDirectoryHandle('2026'); const o = []; for await (const [n, h] of d.entries()) o.push({ n, t: h.kind === 'file' ? await (await h.getFile()).text() : '' }); return o; });

@@ -36,6 +36,7 @@ srv.listen(0, async () => {
     };
   };
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }); await ctx.addInitScript(init, READ);
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto(base + 'overview.html'); await p.waitForTimeout(600);
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-test-key', model: 'claude-test' }));

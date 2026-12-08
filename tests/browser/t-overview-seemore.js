@@ -18,6 +18,7 @@ srv.listen(0, async () => {
   const base = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const pg = await ctx.newPage();
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('dialog', d => d.accept());
   await pg.goto(base + 'overview.html'); await pg.waitForTimeout(500);
   await pg.evaluate(ff => {

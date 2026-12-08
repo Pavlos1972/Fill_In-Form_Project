@@ -40,7 +40,8 @@ const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJ
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const p = await (await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 })).newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
+  const ctxA = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 }); await require('./answer-type.js')(ctxA); const p = await ctxA.newPage();          // Studio 3.10: the personal-or-business question answered Personal
+  const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(800); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
   await p.evaluate(j => { const st = OV.store.fromJSON(j); OV.check.settleAll(st); OV.app.setState(st); }, STATE);
 

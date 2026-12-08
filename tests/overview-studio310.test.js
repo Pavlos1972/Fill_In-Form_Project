@@ -156,7 +156,8 @@ test('item 9: every string the PDF draws fits its page, and every table cell kee
 
 /* ---------- items 10 and 11: personal or business, and the Type of policy box ---------- */
 function withPolicy(data, kind) {
-  const s = LV.build(OV), p = clone(s.blocks.policies.items[0]); p.id = 'pb'; p.lines = []; p.insurer = 'Liberty'; p.product = ''; p.policyNo = '660011'; delete p.ffKey; delete p.policyType; s.blocks.policies.items.push(p);
+  const s = LV.build(OV); s.blocks.policies.items[0].owner = 'Mrs Lena Voss';          // her own schedule names her as owner: personal, never asked
+  const p = clone(s.blocks.policies.items[0]); p.id = 'pb'; p.lines = []; p.insurer = 'Liberty'; p.product = ''; p.policyNo = '660011'; delete p.ffKey; delete p.policyType; delete p.owner; s.blocks.policies.items.push(p);
   if (kind === 'astute') { p.src = { kind: 'astute', date: '01/11/2026', file: 'Astute 01.11.26.pdf', page: 3 }; p.premium = 900; p.lines = [store.newLine('other', { label: 'Whole life', life: { lump: 1500000 } })]; }
   else docs.applyPolicy(s, p, Object.assign({ insurer: 'Liberty', policyNo: '660011', premium: 900, lines: [{ type: 'other', label: 'Life cover', life: { lump: 1500000 } }] }, data), 'Liberty Schedule 660011.pdf');
   check.settleAll(s); return { s, p };
@@ -176,6 +177,16 @@ test('item 10: a company-owned policy is business with no question; a personal s
   assert.strictEqual(calc.policyUse(b.s, b.p).use, 'personal'); assert.strictEqual(calc.useAsks(b.s).length, 0);
   assert.ok(calc.policies(b.s).some(e => e.item === b.p), 'stays under Personal risk policies');
 });
+test('item 10 (correction 08/12): a Fact Find personal-risk row + an Astute report, no owner shown, is ASKED (Paul\'s real case); a schedule with no owner shown is asked too', () => {
+  const { s, p } = withPolicy({}, 'astute'); p.ffKey = 'risk:liberty-2';
+  s.factFind.facts.risk = (s.factFind.facts.risk || []).concat([{ ffKey: 'risk:liberty-2', prov: 'Liberty', spend: 900, broker: 'Other broker', notes: '' }]);
+  assert.deepStrictEqual(calc.useAsks(s).map(x => x.id), ['pb'], 'the pop-up is shown for it');
+  assert.strictEqual(calc.policyUse(s, p).use, 'personal', 'until answered it stays under Personal risk policies');
+  const b = withPolicy({});
+  assert.deepStrictEqual(calc.useAsks(b.s).map(x => x.id), ['pb'], 'a schedule that shows no owner: asked');
+  const c = withPolicy({ owner: 'Engineering Partners CC' });
+  assert.strictEqual(calc.policyUse(c.s, c.p).use, 'business', 'a CC as owner: business without asking');
+});
 test('item 10: a policy known only from an Astute report is asked; Business moves it, Personal keeps it; the answer is saved and not asked again', () => {
   const { s, p } = withPolicy({}, 'astute');
   assert.deepStrictEqual(calc.useAsks(s).map(x => x.id), ['pb'], 'the question is asked for it');
@@ -193,7 +204,7 @@ test('item 11: the Type of policy box, the label on the row in the PDF and on th
   assert.deepStrictEqual(calc.POLICY_TYPES.map(o => o.l), ['Personal cover', 'Business - Keyman', 'Business - Buy and sell', 'Business - Contingent liability', 'Business - other']);
   assert.ok(/lab\('Type of policy', ptypeSel\(p, it\)\)/.test(ui) && /data-ptype/.test(ui) && /askPolicyTypes/.test(ui), 'the Studio has the box, its change and the question');
   assert.ok(/Is ' \+ esc\(name\) \+ ' a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(ui), 'the question in Paul\'s words');
-  assert.ok(/policyTypeLabel\(curState, it\)/.test(pdf) && /policyTypeLabel\(s, it\)/.test(pres), 'the label in the PDF and the Presentation');
+  assert.ok(/policyTypeLabel\(curState, it, true\)/.test(pdf) && /policyTypeLabel\(s, it, true\)/.test(pres), 'the label in the PDF and the Presentation (never "ask Paul" there)');
   assert.ok(/filter\(function \(it\) \{ return !calc\.isBusiness\(state, it\); \}\)/.test(st), 'the write-back leaves a business policy out of personal risk');
   const { s } = withPolicy({ purpose: 'keyman' }); const txt = pdfText(s);
   assert.ok(/Keyman policy/.test(txt) && /Personal cover/.test(txt), 'the PDF prints both labels');

@@ -40,6 +40,7 @@ srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 });
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   const seq = () => p.evaluate(() => { const out = []; document.querySelectorAll('#pSlide [data-uni]').forEach(e => { const u = e.getAttribute('data-uni'); if (out[out.length - 1] !== u) out.push(u); }); return out; });
   try {

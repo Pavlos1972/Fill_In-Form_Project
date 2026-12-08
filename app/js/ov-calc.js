@@ -723,7 +723,7 @@
   var POLICY_TYPES = [{ id: 'personal', l: 'Personal cover' }, { id: 'keyman', l: 'Business - Keyman' }, { id: 'buysell', l: 'Business - Buy and sell' }, { id: 'contingent', l: 'Business - Contingent liability' }, { id: 'other', l: 'Business - other' }];
   var TYPE_LABEL = { personal: 'Personal cover', keyman: 'Keyman policy', buysell: 'Buy and sell policy', contingent: 'Contingent liability policy', other: 'Business policy', business: 'Business policy' };
   function policyTypeOf(state, it) { var u = policyUse(state, it); return u.definite ? (u.use === 'personal' ? 'personal' : (u.type === 'business' ? 'other' : u.type)) : ''; }
-  function policyTypeLabel(state, it) { var k = policyTypeOf(state, it); return k ? TYPE_LABEL[k] : 'Personal or business? - ask Paul'; }
+  function policyTypeLabel(state, it, client) { var k = policyTypeOf(state, it); return k ? TYPE_LABEL[k] : client ? '' : 'Personal or business? - ask Paul'; }          // client: the PDF and the Presentation never say "ask Paul"
   var CO_RE = /\(pty\)|\bpty\b|\bltd\b|\blimited\b|\bcc\b|close corporation|\btrust\b|\binc\b|holdings/i;
   function bizWord(txt) {
     var x = String(txt || '');
@@ -742,10 +742,13 @@
     if (w) return { use: 'business', type: w, definite: true, why: 'it says ' + BIZ_TYPES[w] };
     var own = String(it.owner || it.payer || '');
     if (own && CO_RE.test(own)) return { use: 'business', type: bizWord(own) || 'business', definite: true, why: 'it is owned or paid by ' + own };
+    var same = active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).filter(function (x) { return x && it.insurer && x.insurer && norm(tradeName(x.insurer)) === norm(tradeName(it.insurer)); }).length;
     var bm = ((facts.business && facts.business.policies) || []).filter(function (p) { return p && p.insurer && it.insurer && norm(tradeName(p.insurer)) === norm(tradeName(it.insurer)); })[0];
-    if (bm && !ffRow) return { use: 'business', type: bizTypeOf(bm.type), definite: true, why: 'the Fact Find lists it under business policies' };
-    if (it.src && it.src.kind === 'astute') return { use: 'personal', definite: false, why: 'known only from the Astute report: no owner shown' };
-    return { use: 'personal', definite: true, why: it.src && it.src.kind === 'schedule' ? 'its schedule' : 'the Fact Find lists it under personal risk' };
+    if (bm && same <= 1) return { use: 'business', type: bizTypeOf(bm.type), definite: true, why: 'the Fact Find lists it under business policies' };
+    /* the Fix Skills chat's correction (08/12): the Fact Find's personal risk list alone settles nothing (every policy is listed there and its rows hold no owner); personal without asking ONLY when the schedule names the client as owner */
+    var h = (state && state.header) || {}, me = [h.fname, h.sname].map(function (x) { return norm(String(x || '').split(/\s+/)[0]); }).filter(Boolean), ow = norm(own);
+    if (it.src && it.src.kind === 'schedule' && own && h.sname && ow.indexOf(norm(h.sname)) >= 0 && (!me[0] || ow.indexOf(me[0]) >= 0)) return { use: 'personal', definite: true, why: 'its schedule names you as the owner' };
+    return { use: 'personal', definite: false, why: it.src && it.src.kind === 'astute' ? 'known only from the Astute report: no owner shown' : it.src && it.src.kind === 'schedule' ? 'its schedule does not show the owner' : 'only the Fact Find lists it (no owner shown)' };
   }
   function isBusiness(state, it) { return policyUse(state, it).use === 'business'; }
   function businessPolicies(state) { return active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).filter(function (it) { return isBusiness(state, it); }); }

@@ -14,6 +14,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const errs = []; const watch = p => { p.on('pageerror', e => errs.push(e.message)); return p; };
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
 
   /* ---- 1. it opens whole ---- */
   const ov = watch(await ctx.newPage());
@@ -117,6 +118,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const j = JSON.parse(text);
   ok(j.app === 'wr-overview' && j.schema === '0.1' && j.computed.shortfall && j.blocks.fna.quotes[0].lines.length === 8, '5. the saved file has the contract\'s layout, with the figures written for readers');
   const ctx2 = await b.newContext({ viewport: { width: 1440, height: 900 } });                          // a new browser profile: the work above is not offered back here
+  await require('./answer-type.js')(ctx2);          // Studio 3.10: the personal-or-business question answered Personal
   const reopen = watch(await ctx2.newPage()); await reopen.goto('file://' + dir + '/overview.html'); await reopen.waitForTimeout(400);
   await reopen.setInputFiles('#fileIn', { name: 'WR Overview - 21.11.26 - (Client, Test).json', mimeType: 'application/json', buffer: Buffer.from(text) }); await reopen.waitForTimeout(400);
   ok(await reopen.evaluate(() => OV.app.state.blocks.fna.quotes[0].number) === '100000001' && await reopen.evaluate(() => OV.app.state.header.fname) === 'Test', '5. opened again, the file brings everything back');
@@ -124,6 +126,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await reopen.setInputFiles('#fileIn', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"wr-fact-find"}') }); await reopen.waitForTimeout(300);
   ok(/not a Wealth Revolution Client Overview/.test(await reopen.evaluate(() => document.querySelector('#toast').textContent)), '5. a file that is not an overview is refused, in plain words');
   const ctx3 = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await require('./answer-type.js')(ctx3);          // Studio 3.10: the personal-or-business question answered Personal
   const draft = watch(await ctx3.newPage()); await draft.goto('file://' + dir + '/overview.html'); await draft.waitForTimeout(300);
   await draft.fill('[data-p="header.fname"]', 'Test'); await draft.fill('[data-p="header.sname"]', 'Client'); await draft.waitForTimeout(100);
   await draft.reload(); await draft.waitForTimeout(500);

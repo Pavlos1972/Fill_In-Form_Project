@@ -70,7 +70,7 @@ srv.listen(0, async () => {
     /* items 10 and 11: an Astute-only policy is asked about; the answer moves it; the Type of policy box moves it back; the label on the PDF and the Presentation */
     await p.click('#pBtnClose').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     await p.evaluate(() => { const st = OV.app.state, it = JSON.parse(JSON.stringify(st.blocks.policies.items[0])); it.id = 'pastute'; it.insurer = 'Liberty'; it.product = 'Whole Life'; it.policyNo = '660011'; delete it.ffKey; delete it.policyType; it.quoteNo = '';
-      it.src = { kind: 'astute', date: '01/11/2026', file: 'Astute 01.11.26.pdf', page: 3 }; it.premium = 900; it.lines = [OV.store.newLine('other', { label: 'Whole life', life: { lump: 1500000 } })]; st.blocks.policies.items.push(it); });
+      it.src = { kind: 'astute', date: '01/11/2026', file: 'Astute 01.11.26.pdf', page: 3 }; it.premium = 900; it.lines = [OV.store.newLine('other', { label: 'Whole life', life: { lump: 1500000 } })]; st.blocks.policies.items.forEach(x => { x.owner = 'Mrs Lena Voss'; }); st.blocks.policies.items.push(it); });          // her own schedules name her as owner: only the Astute-only policy is asked
     const asked = p.evaluate(() => OV.app.askPolicyTypes());
     await p.waitForSelector('dialog.ptypedlg[open]', { timeout: 5000 });
     const q = await p.evaluate(() => document.querySelector('dialog.ptypedlg').innerText.replace(/\s+/g, ' '));

@@ -61,6 +61,7 @@ srv.listen(0, async () => {
 
   /* ---- 1. no folders connected, no key: the bars, the More menu, Settings, the normal file window, Back / Next ---- */
   const c0 = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c0.addInitScript(init, READ);
+  await require('./answer-type.js')(c0);          // Studio 3.10: the personal-or-business question answered Personal
   const p0 = await c0.newPage(); const errs = []; p0.on('pageerror', e => errs.push(e.message)); dismiss(p0);
   await p0.goto(base + 'overview.html'); await p0.waitForTimeout(700);
   const top = await p0.evaluate(() => ({ label: document.querySelector('#btnReadFolder').textContent, docs: !!document.querySelector('#docs, #aiSwitch, #aiNote'), nums: [...document.querySelectorAll('#nav button[data-block]')].map(x => ((x.querySelector('.lbl') || x).textContent).trim()), h2: document.querySelector('#main h2').textContent }));
@@ -108,6 +109,7 @@ srv.listen(0, async () => {
 
   /* ---- 2. folders connected: Load from client folder ---- */
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } }); await ctx.addInitScript(init, READ);
+  await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const rp = await ctx.newPage(); rp.on('dialog', d => d.accept()); await rp.goto(base + 'short-risk.html'); await rp.waitForTimeout(500);
   await rp.evaluate(async spec => {
     const root = await navigator.storage.getDirectory();
