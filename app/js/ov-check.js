@@ -73,9 +73,7 @@
             var d = p.ff, l = p.line, label = d.desc || d.type || 'a debt', m = calc.lineVal(l, 'life', 'monthly'), bk = norm(l.bank), fb = norm(d.prov), bad = 0;
             if (bk && fb && bk.indexOf(fb) < 0 && fb.indexOf(bk) < 0) { add('quote.debts', block, where, label + ': the quote has the bank "' + l.bank + '"; the Fact Find has "' + d.prov + '".', l.id); bad++; }
             if (!bk && !fb) { add('quote.debts', block, where, label + ': bank missing in the Fact Find and the quote.', l.id, 'Bank missing in the Fact Find and the quote.'); bad++; }
-            /* Studio 3.10.4 (Paul 08/12 17:18): the Fact Find owns the debt; a quote's figure is the quote's COVER. R0 = no instalment cover on this debt in this quote; any other figure = the quote's cover. Never "correct the Fact Find" from a quote. */
-            if (l.paidBy !== 'spouse' && isNum(m) && m === 0 && isNum(d.inst) && d.inst > 0) { add('quote.debts', block, where, label + ': no instalment cover on this debt in this quote (the Fact Find instalment is ' + fmtR(d.inst) + ').', l.id, 'No instalment cover on this debt in this quote (the Fact Find instalment is ' + fmtR(d.inst) + ')'); bad++; }
-            else if (l.paidBy !== 'spouse' && differs(m, d.inst)) { add('quote.debts', block, where, label + ': the quote covers an instalment of ' + fmtR(m) + ' on this debt (the Fact Find instalment is ' + fmtR(d.inst) + ').', l.id, 'This quote covers an instalment of ' + fmtR(m) + ' (the Fact Find instalment is ' + fmtR(d.inst) + ')'); bad++; }
+            /* Studio 3.10.5: the Monthly instalment is always the Fact Find's (check.fillInstalments), so a quote's own figure is never compared or noted here (the 3.10.4 note is gone) */
             if (!bad) matched[l.id] = 1;
             if (isNum(d.inst)) ffInst[l.id] = d.inst;
           });
@@ -198,6 +196,32 @@
     /* Studio 3.5 (Paul 14:57): a figure taken from the newest overview or the newest old Fact Find stays to check until the adviser ticks its line; one from the current Fact Find is said as a note */
     var oldOwners = calc.active(state.blocks.policies.items).map(function (it) { return { o: it, block: 'policies', where: calc.nameNo(it.insurer, it.policyNo) || 'A policy' }; });
     schema.QUOTE_KINDS.forEach(function (k) { var b = schema.blockOfQuote[k]; calc.quotes(state, b).forEach(function (q) { oldOwners.push({ o: q, block: b, where: qLabel(q) }); }); });
+    /* Studio 3.10.5 (Paul 08/12 18:39, item 4): cession letters (amber): a letter whose bank or ceded amount does not match a debt line of its policy; a letter whose policy is not on this overview; a debt line to be ceded with no letter */
+    calc.active(state.blocks.policies.items).forEach(function (it) {
+      var where = calc.nameNo(it.insurer, it.policyNo) || 'A policy', debts = calc.activeLines(it).filter(function (l) { return l.type === 'debt'; });
+      calc.cessionsOf(it).forEach(function (c) {
+        if (debts.some(function (l) { return calc.cessionFor({ cessions: [c] }, l); })) return;
+        var same = debts.filter(function (l) { return calc.sameBank(c.bank, l.bank); })[0];
+        if (same) add('cession.match', 'policies', where, 'Cession letter ' + c.file + ': the amount ceded to ' + c.bank + ' does not fit the cover on ' + (same.debt || 'the debt line') + '.', same.id, 'The amount ceded in the letter does not fit this line\'s cover');
+        else add('cession.match', 'policies', where, 'Cession letter ' + c.file + ': its bank (' + (c.bank || 'not printed') + ') does not match the bank of any debt line on this policy.');
+      });
+      if (!/bright/i.test(String(it.insurer || ''))) return;
+      debts.forEach(function (l) {
+        if (l.paidBy === 'spouse' || !(l.ip && typeof l.ip === 'object' && isNum(l.ip.monthly) && l.ip.monthly > 0) || calc.cessionFor(it, l)) return;
+        add('cession.missing', 'policies', where, (l.debt || 'A debt') + ': ' + calc.toCedeText(l) + ', but no cession letter was found in the policy folder.', l.id, 'No cession letter found');
+      });
+    });
+    ((state.settings && state.settings.cessionsLoose) || []).forEach(function (c) { add('cession.loose', 'policies', 'Cession letter', c.file + ': its policy number (' + (c.policyNo || 'not printed') + ') is not on this overview.'); });
+    /* Studio 3.10.5 (Paul 08/12 18:34, 1a): a debt's Monthly instalment shows the Fact Find's figure; when the newest classic overview prints a different one for the same debt, an amber check names both figures and both sources for Paul */
+    oldOwners.forEach(function (ow) {
+      calc.activeLines(ow.o).forEach(function (l) {
+        if (l.type !== 'debt' || !l.ovInst || !isNum(l.ovInst.v) || l.paidBy === 'spouse') return;
+        var src = l.oldsrc && (l.oldsrc['life.monthly'] || l.oldsrc['lsd.monthly']), cell = l.life && typeof l.life === 'object' ? l.life : l.lsd, m = cell && cell.monthly;
+        if (!src || src.kind !== 'factfind-json' || !isNum(m) || Math.abs(m - l.ovInst.v) < 0.005) return;
+        var ov = String(l.ovInst.file || 'the classic overview') + (l.ovInst.date ? ' ' + l.ovInst.date : ''), txt = 'Monthly instalment: the Fact Find has ' + fmtR(m) + ', the classic overview has ' + fmtR(l.ovInst.v);
+        add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': ' + txt + ' (' + String(src.file || 'the Fact Find') + '; ' + ov + ').', l.id, txt);
+      });
+    });
     /* Studio 3.5 (Paul 14:47): the source of a figure taken from the newest overview is ONE line per document here, and nowhere on the tables */
     var bySrc = {}, order = [];
     oldOwners.forEach(function (ow) {
@@ -423,9 +447,10 @@
         var did = false;
         ['life', 'lsd'].forEach(function (pid) {
           if (!l[pid] || typeof l[pid] !== 'object') return;          // a cell that is N/A on this line is never made into a figure
-          var m = l[pid].monthly, was = l.oldsrc && l.oldsrc[pid + '.monthly'];
-          if (!(m === null || m === undefined || m === '' || m === 'Not found' || m === calc.NO_INFO) && !(was && was.kind !== 'factfind-json' && /fact ?find/i.test(String(was.file || '')))) return;          /* Studio 3.8 (Paul, item 6): the order is the quote's e-mail, the newest overview (same CP number), the current Fact Find, the older Fact Find: the current Fact Find fills an empty cell or replaces only an OLDER Fact Find's figure */          // the current Fact Find comes before the overview and the old Fact Find
-          l[pid].monthly = ffOf[l.id].inst; l.oldsrc = l.oldsrc || {}; l.oldsrc[pid + '.monthly'] = { file: String(file), date: '', kind: 'factfind-json' };
+          var m = l[pid].monthly, ffv = ffOf[l.id].inst, was = l.oldsrc && l.oldsrc[pid + '.monthly'];
+          /* Studio 3.10.5 (Paul 08/12 18:30): the Monthly instalment of a debt line is the monthly repayment to the bank and comes ONLY from the Fact Find's matched debt (the client's own share); the quote's figure there is its instalment COVER (that you can recover from) and is always replaced, on every BrightRock quote, servicing quote, counter offer and policy */
+          if (calc.isNum(m) && Math.abs(m - ffv) < 0.005 && was && was.kind === 'factfind-json') return;
+          l[pid].monthly = ffv; l.oldsrc = l.oldsrc || {}; l.oldsrc[pid + '.monthly'] = { file: String(file), date: '', kind: 'factfind-json' };
           if (l.via) { delete l.via[pid + '.monthly']; if (!Object.keys(l.via).length) delete l.via; }
           did = true;
         });

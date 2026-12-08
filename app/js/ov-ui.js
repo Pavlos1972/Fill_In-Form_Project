@@ -25,6 +25,13 @@
     return true;
   }
   window.addEventListener('keydown', function (e) { if (appOv && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeApplication(); } }, true);
+  /* Studio 3.10.5 (Paul 08/12 18:39, item 4): the debt's cession note: a green "Ceded to <bank> · date" that opens the letter, else the red "To be ceded to <bank>" */
+  function cedeBadge(cd, linePath, mode) {
+    if (!cd) return '<small class="ced">To be ceded to the bank</small>';
+    if (!cd.done) return '<small class="ced">' + esc(cd.text) + '</small>';
+    var ip = String(linePath || '').replace(/\.lines\.\d+$/, ''), h = '<small class="ced ok">\u2713 ' + esc(cd.text) + '</small>';
+    return OV.view && OV.view.link ? OV.view.link(state, ip + '.cessions.' + cd.at, h, mode) : h;
+  }
   function vb(path) { return OV.view ? OV.view.button(state, path, 'studio') : ''; }
   /* Studio 3.9.1 (Paul 15:16): the rates in RED beside the number, on every policy and quote (as printed, else the Fact Find's, marked) */
   function ratesSpan(x) { var r = calc.ratesOf(state, x); return r ? '<span class="rates red">' + esc(r.label) + '</span>' : ''; }
@@ -479,7 +486,7 @@
       if ('monthly' in cell && cell.monthly === 'N/A') x += '<span class="na">N/A</span><small class="sm">' + esc(r.mlabel) + '</small>';          // Studio 3.7 (item 5): paid by the spouse
       else if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +
         (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm' + (r.mneed && pid === 'life' ? ' need' : '') + '">' + esc(pid === 'life' || !r.mneed ? r.mlabel : 'Income portion p.m.') + '</small>') + viaNote(l, pid, p);
-      if (cell.instalment) x += '<small class="ip red">Instalment Protector</small><small class="ced">To be ceded to the bank</small>';          /* Studio 3.9.2: the note in red */
+      if (cell.instalment) x += '<small class="ip red">Instalment Protector</small>' + cedeBadge(cell.cede, p, 'studio');          /* Studio 3.10.5 (item 4): green once the cession letter is on file */          /* Studio 3.9.2: the note in red */
       return '<td class="c">' + x + '</td>';
     }
     var flag = lineFlag(l.id);
@@ -822,8 +829,7 @@
   function policyTots(biz) {
     var L = biz ? calc.bizEntries(state) : null, pt = calc.policyTotals(state, L), st = calc.policySummaryTotals(state, L);          /* Studio 3.5.2 (item 3); 3.10.1: business cover has its own totals */
     var jn = calc.jointNotes(state, L);          /* Studio 3.10 (item 2) */
-    return '<tr class="tot grand"><td colspan="2">' + (biz ? 'Total business cover' : 'Total') + '</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '') +
-      (!biz && calc.legacyCard(state) ? '<tr class="jnote legnote"><td colspan="10"><small>' + esc(calc.LEGACY_TOTAL_NOTE) + '.</small></td></tr>' : '');          /* Studio 3.10.1: the only word the personal Total row says about the Capital Legacy plan */
+    return '<tr class="tot grand"><td colspan="2">' + (biz ? 'Total business cover' : 'Total covers') + '</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '');          /* Studio 3.10.5 (Paul 08/12 18:30): one Total covers row of the client's own lines; the Capital Legacy plan is not on this page at all */
   }
   /* Studio 3.10.1 (Paul 08/12 11:21): the Capital Legacy estate protection card, after the personal policies; NOT the four pillars and never in a total */
   function legacyCardHTML() {
@@ -832,7 +838,8 @@
     var meta = [L.product, L.underwriter ? 'Underwritten by ' + L.underwriter : '', L.start ? 'Start ' + L.start : '', L.scheduleDate ? 'Schedule ' + L.scheduleDate : ''].filter(Boolean).join(' \u00b7 ');
     var rows = L.benefits.map(function (b) { var w = calc.legacyWhat(b.name) + (calc.isNum(b.pct) ? ' (fee indemnity ' + calc.fmtPct(b.pct) + ')' : ''); return '<tr><td><b>' + esc(b.name) + '</b></td><td>' + esc(w || '') + '</td><td class="c">' + amt(b.amount) + '</td></tr>'; }).join('') +
       (L.planValue != null ? '<tr class="tot"><td><b>Plan value</b></td><td></td><td class="c">' + amt(L.planValue) + '</td></tr>' : '');
-    return '<article class="qcard legcard" data-row="' + p + '" data-legacy="1"><header>' + bkIcon(it, 'legacy') + '<h3>' + esc(L.heading) + '</h3><span class="chip legchip">' + esc(calc.LEGACY_LABEL) + '</span><span class="chip nocount">' + esc(calc.LEGACY_NOT_COUNTED) + '</span>' + vb(p) + '<span class="grow"></span>' + (L.premium != null ? '<span class="a">' + RP(L.premium) + ' p.m.</span>' : '') + '</header>' +
+    return '<article class="qcard legcard" data-row="' + p + '" data-legacy="1"><header>' + bkIcon(it, 'legacy') + '<h3>' + esc(L.heading) + '</h3><span class="chip legchip">' + esc(calc.LEGACY_LABEL) + '</span><span class="chip nocount">' + esc(calc.LEGACY_NOT_COUNTED) + '</span>' + vb(p) + '<span class="grow"></span>' + (L.premium != null ? '<span class="a">' + RP(L.premium) + ' p.m.</span>' : '') +
+      '<button type="button" class="x" data-upi="' + p + '|other">Upload policy schedule&hellip;</button>' + (it.plan ? '<button type="button" class="lnk rmsched" data-delsched="' + p + '" title="' + esc(RM_SCHED_TIP) + '">Remove policy schedule</button>' : '') + '</header>' +          /* Studio 3.10.5 (Paul 08/12 18:43 and 18:44): the row keeps its place to attach, view and remove its schedule */
       '<p class="foot">' + esc(meta) + '</p>' + bkText(it, 'legacy') + (L.linkedWill ? '<p class="foot legwill">' + esc(calc.LEGACY_WILL) + '</p>' : '') +
       (rows ? '<div class="ovw"><table class="ovt legben"><thead><tr><th>Benefit</th><th>What it does</th><th>Benefit amount</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
       (L.facts.length ? '<ul class="legfacts">' + L.facts.map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') + '</article>';
@@ -851,7 +858,7 @@
       '<tbody data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody>' + dtl + '</table></div>';
   }
   function policiesBlock() {
-    return pnote('Each policy from its newest schedule (Astute where there is none); a policy the Fact Find lists waits for its schedule.') + policyTable() + legacyCardHTML() +
+    return pnote('Each policy from its newest schedule (Astute where there is none); a policy the Fact Find lists waits for its schedule.') + policyTable() +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="policies" title="Opens the client\'s Policy Schedules folder: pick the schedule and the page reads the whole policy. If the folder is not found, the normal file window opens.">+ Add policy schedule&hellip;</button></div>';
   }
 
@@ -957,7 +964,8 @@
       return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + (it.key === 'legacy' || w ? vb(w ? 'blocks.other.items.' + state.blocks.other.items.indexOf(w) : p) : '') + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');
     }).join('');
-    return pnote('From what the Fact Find asked and answered, and the newest Follow-Up Summary Notes; a legacy protection plan is the only document read here.') + '<div class="ovw"><table class="ovt oth"><thead><tr><th>Item</th><th>Provider</th><th>Plan / detail</th><th>Broker</th><th>Note</th></tr></thead>' + body + '</table></div>';
+    var legGone = calc.active(state.blocks.other.items).filter(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return x.key === 'legacy' && schedUndo[pp] && fresh(pp + '.schedule'); }).map(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return '<p class="gone" data-notice="' + pp + '.schedule">The legacy protection plan\'s policy schedule was removed; the row stays. <button type="button" class="lnk" data-undosched="' + pp + '">Undo</button></p>'; }).join('');
+    return legGone + pnote('From what the Fact Find asked and answered, and the newest Follow-Up Summary Notes; a legacy protection plan is the only document read here.') + '<div class="ovw"><table class="ovt oth"><thead><tr><th>Item</th><th>Provider</th><th>Plan / detail</th><th>Broker</th><th>Note</th></tr></thead>' + body + '</table></div>' + legacyCardHTML();          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan's card, benefits and View schedule here, beside the Will, never under Personal risk policies */
   }
   function otherCard(it, i) {
     var p = 'blocks.other.items.' + i, nm = (schema.OTHER_KEYS.filter(function (k) { return k.key === it.key; })[0] || { l: it.key }).l;
@@ -1101,7 +1109,7 @@
   }
   function policyCard(it, i, split) {
     var p = 'blocks.policies.items.' + i;
-    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + vb(p) +
+    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + vb(p) + (OV.view && OV.view.cessionList ? OV.view.cessionList(state, p, it, 'studio') : '') +
       '<span class="grow"></span><span class="src">' + (it.notInFF ? '<b class="rednote">Not in the Fact Find - add it there too</b> \u00b7 ' : '') + (it.wr ? 'We are the broker' : 'Another broker: ' + esc(it.broker || '')) + (it.src && it.src.kind === 'astute' ? ' · figures from the Astute report' + (it.src.date ? ' ' + esc(it.src.date) : '') : '') + '</span><button type="button" class="x" data-upi="' + p + '|policies">Upload policy schedule&hellip;</button></header><div class="grid qh">' +
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Type of policy', ptypeSel(p, it)) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
@@ -2076,6 +2084,7 @@
           if (noOv) D.deathMissing(state).forEach(function (x) { log.push({ msg: D.ownerName(x.ow.o) + ': its death-related income portion stays missing: no classic overview was found or ticked in the client\u2019s 1. Overview folder.', warn: true }); });          /* Studio 3.10.2 (item 1c): never silent */
         });
       })
+      .then(function () { return readCessions(o.cessions || [], log); })          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
         if (!o.pool && !files.length) return null;
         var pool = (o.pool || []).concat(files), stale = calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).filter(function (x) { return ((x.cmp && calc.cmpStale(x.cmp)) || (!x.cmp && x.cmpFile)) && (calc.cmpApplies(x) || x.cmpFile) && ownGuideNo(x).some(function (n) { return !o.guides[n]; }); });
@@ -2094,6 +2103,21 @@
         else toast((count ? count + (count === 1 ? ' document' : ' documents') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.') + (same ? ' ' + same + (same === 1 ? ' was' : ' were') + ' already there (each quote is kept once).' : ''), 7000);
         refreshChrome();                                                                                 // the Checks panel lists what needs a look; there is no pop-up
       }).then(null, function (e) { finish(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
+  }
+  /* Studio 3.10.5 (Paul 08/12 18:39, item 4): BrightRock's cession confirmation letters, read from their own text on this computer (no key, nothing sent); a letter with no text layer is named and left (its page images need the key). */
+  function readCessions(list, log) {
+    var seen = {};
+    return (list || []).reduce(function (pr, c) {
+      return pr.then(function () {
+        var k = String(c.name || '').toLowerCase(); if (!c.handle || seen[k]) return null; seen[k] = 1;
+        return Promise.resolve().then(function () { return c.handle.getFile(); }).then(function (file) { return OV.view && OV.view.pdfText ? OV.view.pdfText(file) : ''; }).then(function (t) {
+          var tx = String(t || '');
+          if (tx.replace(/\s/g, '').length < 40) { log.push({ msg: c.name + ': a cession letter with no text in it (a scan): not read; its page images need your Anthropic key.', warn: true }); return; }
+          var d = D.cessionFromText(tx); if (!d) { log.push({ msg: c.name + ': not read as a cession letter (the words of one were not found in it).', warn: true }); return; }
+          var r = D.applyCession(state, d, c.name); log.push({ msg: r.msg, warn: !!r.loose || !r.line });
+        }).catch(function (e) { log.push({ msg: c.name + ': the cession letter could not be opened (' + ((e && e.message) || 'an error') + ').', warn: true }); });
+      });
+    }, Promise.resolve());
   }
   /* The same file seen twice (a client folder found in two places, a copy in two folders) is listed and read ONCE: the first one stays. */
   function uniqueFiles(list) {
@@ -2398,7 +2422,8 @@
           (res.groups || []).forEach(function (g) { if (g.done && !g.files.some(function (f) { return f.role !== 'manual'; })) notes.push({ msg: g.name + ': ' + (g.files.length ? 'only the owner’s manual was found, no schedule.' : 'no schedule or statement was found in the folder.'), warn: true }); });
           if (res.docsPartial) notes.push({ msg: 'The search of the client’s other folders stopped at its time limit, so some documents may be missing.', warn: true });
           if (res.partial) notes.push({ msg: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ' (not fully read: ' + res.unfinished.join('; ') + ')' : '') + '.', warn: true });
-          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes });
+          var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
+          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });
       }).catch(function (e) { abandonSearch(); toast('Something went wrong while listing the documents (' + ((e && e.message) || e) + ').', 8000); });
     }

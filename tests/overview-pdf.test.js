@@ -102,7 +102,7 @@ test('a BrightRock line is drawn as the lump sum, the monthly figure under it, a
   PDF.build(filled());
   const t = page(FNA);
   assert.ok(t.includes('Income portion p.m.') && t.includes('Monthly instalment'), 'the labels (the income portion says p.m.: per month)');
-  assert.ok(t.includes('Instalment Protector') && t.includes('To be ceded to the bank'));
+  assert.ok(t.includes('Instalment Protector') && /To be ceded to /.test(t));
   assert.ok(t.includes('R12,000.00 p.m.') && t.includes('R22,500.00 p.m.'));
   assert.ok(t.includes('R800,000') && t.includes('R5,000') && t.includes('R1,200,000'));
 });

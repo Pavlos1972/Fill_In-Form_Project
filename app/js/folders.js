@@ -657,6 +657,7 @@
   function isManual(name) { var n = norm(withoutClient(String(name == null ? '' : name).replace(/\.[A-Za-z0-9]{2,5}$/, '').toLowerCase())); return /manual|owner/.test(n) || (/terms|conditions|policy ?document|policy ?wording|contract|brochure/.test(n) && !/schedule|summary|statement/.test(n)); }
   /* One live policy folder, read for its schedules and statements: loose files whose names say so, `Policy Schedules` and every year folder (also inside it), `Servicing` (only files whose names say schedule, summary or statement), no deeper than three folders down.
      Acceptance Letter, Applications, Cancellations, Claims, Medical Reports, ROA, RAR, Questionnaires, Notes & Emails, Comparative Quotes and Quotes are not entered. st: { stop, cap, seen, partial } is shared by the whole scan. Fills g.files and sets g.done. */
+  var CESSION_NAME = /cession/i;          // Studio 3.10.5 (item 4): BrightRock's "Cession confirmation letter - <client> - <policy no> - <service request no>.pdf"
   async function walkPolicy(g, st) {
     g.quotes = g.quotes || []; g.unreadable = g.unreadable || [];
     async function safely(rel, fn) { try { await fn(); } catch (e) { g.unreadable.push({ path: rel.join(' \\ '), why: failWhy(e) }); } }          // round 2.3: a subfolder that cannot be read is named and skipped, the rest of this policy folder is still read
@@ -668,6 +669,7 @@
         if (++st.seen > st.cap || Date.now() > st.stop) { st.partial = true; return; }
         if (e[1].kind === 'file') {
           if (!DOC_FILE.test(e[0])) continue;
+          if (CESSION_NAME.test(e[0])) { g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); continue; }          // Studio 3.10.5 (item 4)
           /* Round 1.8 (Paul, 25 November: "1 yes"): a new SCHEDULE or STATEMENT left in a Review folder is the policy's schedule candidate, like one in Servicing (the newest by its date, or its year folder, is ticked); only a name that says schedule or statement (or PS) counts: a "Review Summary" stays a review document. A letter, a form, a quote, a signed or accepted copy,
              the owner's manual, or a file naming another insurer is never one. */
           var low = norm(e[0]), other = g.p.insurer ? insurerIn(String(e[0]).replace(/\([^)]*\)/g, ' '), false) : null;
@@ -675,6 +677,15 @@
           else if (!isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) });
         }
         else if (e[1].kind === 'directory' && depth < 3 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); });
+      }
+    }
+    g.cessions = g.cessions || [];
+    async function lookC(dir, rel, depth) {          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): only cession confirmation letters, in a sub-folder the walk does not otherwise read */
+      for await (var e of dir.entries()) {
+        if (st.partial) return;
+        if (++st.seen > st.cap || Date.now() > st.stop) { st.partial = true; return; }
+        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0]) && CESSION_NAME.test(e[0])) g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); }
+        else if (e[1].kind === 'directory' && depth < 4 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookC(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
     g.accepted = g.accepted || [];
@@ -693,6 +704,7 @@
         var low = norm(e[0]);
         if (e[1].kind === 'file') {
           if (!DOC_FILE.test(e[0])) continue;
+          if (CESSION_NAME.test(e[0])) { g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); continue; }          // Studio 3.10.5 (item 4): a cession confirmation letter, read on its own
           /* A Servicing folder (like a Review folder) holds new review quotes AND paperwork about the change (letters, the signed or accepted quote, an SROA, a new schedule, the owner's manual): Paul, 25 November 14:55, "a mix". What is not a schedule candidate is
              listed among the other documents (g.quotes), where it is ticked only when its NAME says it is a quote (docs.classify). */
           var toQ = function () { if (strict && !isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) }); };
@@ -708,7 +720,8 @@
           if (deadMarked(e[0])) continue;                                                           // round 2.4 (Paul, 14:06 and 14:50): a sub-folder marked Transferred, Cancelled, Lapsed, NTU, Not Taken Up, Declined or Withdrawn is ignored with all its files
           if (REVIEW_DIR.test(low) && !/schedule|statement|valuation/.test(low)) { await safely(rel.concat([e[0]]), function () { return lookQ(e[1], rel.concat([e[0]]), depth + 1); }); continue; }              // a Review folder is read by its folder: its files are review documents (g.quotes), except a schedule or statement by name (lookQ: the policy's own candidate, 1.8)
           if (/accept/.test(low) && !/letter|schedule/.test(low)) { await safely(rel.concat([e[0]]), function () { return lookA(e[1], rel.concat([e[0]]), depth + 1); }); continue; }          /* Studio 3.5.1 (Paul 16:32): a Quotes (Accepted) folder is only noted, for the cover proposal the policy was issued from */
-          if (SKIP_DIR.test(low) && !/schedule/.test(low)) continue;                              // "Acceptance Letter & Policy Schedules" holds schedules: it is entered
+          if (SKIP_DIR.test(low) && !/schedule/.test(low)) { await safely(rel.concat([e[0]]), function () { return lookC(e[1], rel.concat([e[0]]), depth + 1); }); continue; }          // Studio 3.10.5 (item 4): a cession letter is looked for in every sub-folder                              // "Acceptance Letter & Policy Schedules" holds schedules: it is entered
+          if (!/servic/.test(low) && !YEAR_DIR.test(low) && !ENTER_DIR.test(low)) { await safely(rel.concat([e[0]]), function () { return lookC(e[1], rel.concat([e[0]]), depth + 1); }); continue; }
           if (/servic/.test(low)) await safely(rel.concat([e[0]]), function () { return look(e[1], rel.concat([e[0]]), depth + 1, true); });
           else if (YEAR_DIR.test(low) || ENTER_DIR.test(low)) await safely(rel.concat([e[0]]), function () { return look(e[1], rel.concat([e[0]]), depth + 1, strict); });
         }

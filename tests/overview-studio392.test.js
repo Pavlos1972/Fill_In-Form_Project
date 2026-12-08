@@ -63,7 +63,7 @@ test('one heading card for a policy and every quote; no duplicated rates or prem
   assert.ok(!/detLine\(q\)|detLine\(it\)/.test(js), 'the grey detail line is not drawn in the Presentation (the Studio and the PDF keep it)');
   // Studio 3.10.2: the bar may also carry the small policy-fee line, never the rates
   assert.ok(/Monthly premium(' \+ \(T\.feeNote [^\n]*?)?'?<\/td>/.test(js) && !/Monthly premium' \+ \(T\.rates/.test(js), 'the bar says just Monthly premium');
-  assert.ok(/Instalment Protector, ceded to the bank/.test(js), 'the cell says it in red');
+  assert.ok(/Instalment Protector, ceded to the bank|Instalment Protector, ' \+ esc\(cell\.cede/.test(js), 'the cell says it in red (Studio 3.10.5: to be ceded to the debt\'s bank, or green once ceded)');
   assert.ok(!/ipNoteP\(q\)|ipNoteP\(it\)/.test(js), 'the sentence is not under the table');
   assert.ok(/wait: 'M6 3h12M6 21h12/.test(js) && /\['wait', 'Waiting period'\]/.test(js) && /th\(h\.wait, 'wait'\)/.test(js), 'the hourglass chip and column heading');
   assert.ok(/data-act="svgo"/.test(js) && / of ' \+ L\.length/.test(js), 'the compact "1 of n" servicing selector');
@@ -81,9 +81,9 @@ test('Studio screen and PDF: the rates once (beside the number), the Instalment 
 });
 
 test('the page is 3.9.2, the layout stays 0.1, the changed files carry new tags', () => {
-  assert.match(schema.pageVersion, /^3\.9\.[234]$|^3\.10(?:\.[1234])?$/); assert.strictEqual(schema.version, '0.1');
+  assert.match(schema.pageVersion, /^3\.9\.[234]$|^3\.10(?:\.[12345])?$/); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['css/overview.css', 'css/present.css', 'css/view.css', 'js/ov-schema.js', 'js/ov-pdf.js', 'js/ov-ui.js', 'js/ov-present.js', 'js/ov-pres.js', 'js/ov-view.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261204h') >= 0 || h.indexOf(f + '?v=20261204i') >= 0 || h.indexOf(f + '?v=20261204j') >= 0 || h.indexOf(f + "?v=20261205a") >= 0 || h.indexOf(f + "?v=20261205b") >= 0 || h.indexOf(f + "?v=20261208a") >= 0 || h.indexOf(f + "?v=20261208b") >= 0 || h.indexOf(f + "?v=20261208c") >= 0 || h.indexOf(f + "?v=20261208d") >= 0 || h.indexOf(f + "?v=20261208e") >= 0, f));
+  ['css/overview.css', 'css/present.css', 'css/view.css', 'js/ov-schema.js', 'js/ov-pdf.js', 'js/ov-ui.js', 'js/ov-present.js', 'js/ov-pres.js', 'js/ov-view.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261204h') >= 0 || h.indexOf(f + '?v=20261204i') >= 0 || h.indexOf(f + '?v=20261204j') >= 0 || h.indexOf(f + "?v=20261205a") >= 0 || h.indexOf(f + "?v=20261205b") >= 0 || h.indexOf(f + "?v=20261208a") >= 0 || h.indexOf(f + "?v=20261208b") >= 0 || h.indexOf(f + "?v=20261208c") >= 0 || h.indexOf(f + "?v=20261208d") >= 0 || h.indexOf(f + "?v=20261208e") >= 0 || h.indexOf(f + "?v=20261208f") >= 0, f));
 });
 
 test('Fix Skills chat faults on 72b06bd: the servicing page is headed "Servicing quotes" with the servicing icon; the front-page card says servicing quote; the Needs note says only what is new', () => {

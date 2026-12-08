@@ -58,8 +58,12 @@
   /* ---------- 1. which file belongs to an item ---------- */
   /* The thing to open for the item at `path` ("blocks.fna.quotes.0", "blocks.policies.items.1", "...quotes.0.cmp" for a pay-out guide): its role, the file name the overview holds, and what a search can use. null when the item has no such document. */
   function refFor(state, path) {
-    var m = /^blocks\.([A-Za-z]+)\.(items|quotes)\.(\d+)(\.cmp|\.letter|\.statements\.(\d+))?$/.exec(String(path || '')); if (!m || !state || !state.blocks) return null;
+    var m = /^blocks\.([A-Za-z]+)\.(items|quotes)\.(\d+)(\.cmp|\.letter|\.statements\.(\d+)|\.cessions\.(\d+))?$/.exec(String(path || '')); if (!m || !state || !state.blocks) return null;
     var block = m[1], list = state.blocks[block] && state.blocks[block][m[2]], o = list && list[+m[3]]; if (!o || o.removed || (m[4] === '.cmp' && !o.cmp && !o.cmpFile) || (m[4] === '.letter' && !(o.offer && o.offer.letter))) return null;
+    if (m[6] != null) {          /* Studio 3.10.5 (item 4): a cession confirmation letter on a policy */
+      var ce = Array.isArray(o.cessions) ? o.cessions[+m[6]] : null; if (!ce || !ce.file) return null;
+      return { path: String(path), block: block, role: 'letter', name: String(ce.file), number: String(ce.srn || ''), policyNo: String(o.policyNo || ''), insurer: String(o.insurer || ''), product: '', kind: '', bright: false, required: true, label: 'the cession letter to ' + (ce.bank || 'the bank'), show: true };
+    }
     if (m[5] != null) {          /* Studio 3.7 (item 2): one of the statements attached to a group item */
       var st = Array.isArray(o.statements) ? o.statements[+m[5]] : null; if (!st || !st.file || /\.json$/i.test(st.file)) return null;
       return { path: String(path), block: block, role: 'statement', name: String(st.file), number: '', policyNo: String(o.policyNo || ''), insurer: String(o.provider || ''), product: '', kind: '', bright: false, required: false, label: String(st.file), show: true };
@@ -197,6 +201,12 @@
   function link(state, path, html, mode) {
     var ref = refFor(state, path); if (!ref || !ref.show) return html;
     return '<button type="button" class="dvbtn dvlink' + (mode === 'pres' ? ' dvp' : '') + '" data-vw="' + esc(path) + '" data-vm="' + (mode === 'pres' ? 'pres' : 'studio') + '" title="' + esc(statusOf(ref).text) + '">' + html + '</button>';
+  }
+  /* Studio 3.10.5 (Paul 08/12 18:39, item 4): "Cession letters (n)" beside View policy schedule, only when the policy has one or more; a short list (bank, account number, benefits and amounts ceded, date), each row opens its letter */
+  function cessionList(state, itemPath, it, mode) {
+    var L = window.OV && OV.calc ? OV.calc.cessionsOf(it) : []; if (!L.length) return '';
+    var rows = L.map(function (c) { var k = (it.cessions || []).indexOf(c); return '<li>' + link(state, itemPath + '.cessions.' + k, esc(OV.calc.cessionLine(c)), mode) + '</li>'; }).join('');
+    return '<details class="cesslist' + (mode === 'pres' ? ' dvp' : '') + '"><summary class="dvbtn' + (mode === 'pres' ? ' dvp' : '') + '">Cession letters (' + L.length + ')</summary><ul>' + rows + '</ul></details>';
   }
   function button(state, path, mode) {
     var ref = refFor(state, path); if (!ref || !ref.show) return '';
@@ -543,7 +553,7 @@
   }
 
   return {
-    VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
+    VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, cessionList: cessionList, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
     NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, pdfLines: pdfLines, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

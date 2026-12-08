@@ -46,7 +46,7 @@ test('a debt\'s missing instalment is taken from the client\'s current Fact Find
   assert.strictEqual(home.life.monthly, 9000, 'the Fact Find\'s R9,000, never the FNA quote\'s R9,500'); assert.strictEqual(home.oldsrc['life.monthly'].kind, 'factfind-json'); assert.strictEqual(home.lsd.monthly, 9000, 'and the Lump sum disability box carries it');
   assert.ok(!home.via || !home.via['life.monthly'], 'no reference text');
   assert.strictEqual(rev.life.monthly, 1873, '"FNB Rev Credit" is the Fact Find\'s "Revolving credit": same debt');
-  assert.strictEqual(fna.lines[0].life.monthly, 9500, 'a quote\'s own figure is kept');
+  assert.strictEqual(fna.lines[0].life.monthly, 9000, 'Studio 3.10.5 (Paul): the instalment is ALWAYS the Fact Find\'s; the quote\'s own figure (its cover) is replaced');
   const notes = check.run(s, { ran: true }).problems.filter(p => p.id === 'src.note'); assert.ok(notes.some(p => /current Fact Find ff\.json/.test(p.message)), 'one line in the Checks panel for the document');          // Studio 3.5.4: a bank taken from the Fact Find has its own line too
   assert.strictEqual(check.realOnes(notes).length, 0, 'said, never counted');
   const typed = quote(withFF(), 'reduced', '100000084', [Object.assign(HOME(null), { life: { lump: 900000, monthly: null } })]); typed.lines[0].life.monthly = 7777; typed.lines[0].by = 'person';
@@ -185,7 +185,7 @@ test('every need line (household, child, debt, death-related, additional expense
 
 /* ---------- the contract ---------- */
 test('the contract: revision l, the page version 0.95, the layout still 0.1; new keys are only aciPoints (policy, quote) and via (line)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[1234])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision l/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
   const s = withFF(), q = quote(s, 'fna', '100000081', [HOME(null)]); check.settleAll(s); const back = store.fromJSON(store.toJSON(s));
   assert.strictEqual(back.blocks.fna.quotes[0].lines[0].oldsrc['life.monthly'].kind, 'factfind-json', 'Studio 3.5: the source (oldsrc) survives a save and an open');
