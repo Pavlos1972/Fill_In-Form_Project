@@ -108,7 +108,8 @@ srv.listen(0, async () => {
   const calls = await api();
   ok(calls.map(c => c.kind).join() === 'quote,cmp' && calls[0].text === '%PDF-1.4 the fna' && calls[1].text === '%PDF-1.4 the guide' && calls.every(c => c.key === 'sk-test-key'), '4. the quote was read, then the pay-out guide of the SAME CP number (not the other client\'s): ' + calls.map(c => c.kind + ':' + c.text).join(' | '));
   let s = await st(), q = s.blocks.fna.quotes[s.blocks.fna.quotes.length - 1];
-  ok(q.number === '100000011' && q.date === '19/11/2026' && q.rates === 'Non-smoker rates' && q.aci === 10 && q.premium === 2900 && q.servicing === true && q.disabilityAge === 65, '4. every box of the header was filled: number, date, rates, ACI, premium, kind (servicing), disability age');
+  /* Studio 3.10.2: the BrightRock quote's premium includes the R20.00 policy fee (2,900 + 20) */
+  ok(q.number === '100000011' && q.date === '19/11/2026' && q.rates === 'Non-smoker rates' && q.aci === 10 && q.premium === 2920 && q.servicing === true && q.disabilityAge === 65, '4. every box of the header was filled: number, date, rates, ACI, premium, kind (servicing), disability age');
   const hh = q.lines.filter(l => l.type === 'household')[0];
   ok(q.lines.length === 6 && hh.term === 'Standalone' && hh.waiting === '3 months' && hh.life.lump === 800000 && hh.life.monthly === 5000 && hh.lsd.monthly === 12500 && hh.ip.monthly === 22500 && hh.abi === 5, '4. every line was filled: lump sum, monthly figure, term, waiting period, ABI');
   ok(q.cmp && q.cmp.rows.length === 3 && q.cmp.number === '100000011' && q.cmp.st === 'verify' && q.cmp.src.file === 'BR CMPO - 100000011.pdf' && q.cmp.rows[1].projected === 60000, '4. the change moment pay-out was filled from the guide, amber, with its file');
