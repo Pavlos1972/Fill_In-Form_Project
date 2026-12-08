@@ -251,3 +251,30 @@ test('item 4c: a quote the insurer DECLINED stays on its page with the red Decli
   assert.match(app('js/ov-ui.js'), /data-declinereason="/); assert.match(app('js/ov-ui.js'), /nodeclinereason/);
   assert.match(app('js/ov-pdf.js'), /Reason for the decline: /); assert.match(app('js/ov-present.js'), /Reason for the decline/);
 });
+
+/* ---------- item 5 (joint life, one surname) and item 6 (two-stage income protector) ---------- */
+function jointState(fname, gender) { const s = OV.store.blank(); s.header.fname = fname; s.header.sname = 'Marlow'; s.factFind = { facts: { header: { fname, sname: 'Marlow', gender } } }; return s; }
+const JOINT = { insurer: 'Liberty', policyNo: '660000101', premium: 2400, joint: { lives: ['MR R MARLOW', 'MRS L MARLOW'] }, lines: [
+  { type: 'other', label: 'Life cover', lifeAssured: 'MR R MARLOW', life: { lump: 2000000 } }, { type: 'other', label: 'Income protector', lifeAssured: 'MR R MARLOW', ip: { monthly: 30000 } },
+  { type: 'other', label: 'Life cover', lifeAssured: 'MRS L MARLOW', life: { lump: 1500000 } }, { type: 'other', label: 'Income protector', lifeAssured: 'MRS L MARLOW', ip: { monthly: 20000 } }] };
+function readJoint(s, data) { const it = OV.store.addItem ? null : null; const item = { id: 'p1', lines: [] }; s.blocks.policies.items.push(item); OV.docs.applyPolicy(s, item, JSON.parse(JSON.stringify(data)), 'Liberty schedule.pdf'); return item; }
+test('item 5: a joint schedule whose two lives share one surname and differ only by title and initial labels each line with the right life, from EACH spouse\'s overview; own totals use only own lines (fails on a5947ea)', () => {
+  const his = readJoint(jointState('Ruben', 'Male'), JOINT), hers = readJoint(jointState('Lise', 'Female'), JOINT);
+  assert.strictEqual(his.joint.self, 'MR R MARLOW'); assert.strictEqual(hers.joint.self, 'MRS L MARLOW', 'on her overview SHE is the client');
+  assert.deepStrictEqual(his.lines.map(l => l.assured || 'self'), ['self', 'self', 'other', 'other']);
+  assert.deepStrictEqual(hers.lines.map(l => l.assured || 'self'), ['other', 'other', 'self', 'self'], 'her lines are hers, his are the other life');
+  assert.strictEqual(OV.calc.totals(hers).life.lump, 1500000); assert.strictEqual(OV.calc.totals(hers).ip.monthly, 20000);
+  assert.strictEqual(OV.calc.totals(his).life.lump, 2000000);
+  assert.ok(!his.joint.undecided && !hers.joint.undecided);
+  const noGender = readJoint(jointState('Lise', ''), JOINT); assert.strictEqual(noGender.joint.self, 'MRS L MARLOW', 'the initial alone tells them apart');
+});
+test('item 5: full first names; and an undecidable pair (same initial, no gender) shows the amber check, never a silent guess; the adviser\'s choice settles it', () => {
+  const full = readJoint(jointState('Lise', ''), Object.assign({}, JOINT, { joint: { lives: ['Ruben Marlow', 'Lise Marlow'] }, lines: JOINT.lines.map(l => Object.assign({}, l, { lifeAssured: /MR R/.test(l.lifeAssured) ? 'Ruben Marlow' : 'Lise Marlow' })) }));
+  assert.strictEqual(full.joint.self, 'Lise Marlow'); assert.deepStrictEqual(full.lines.map(l => l.assured || 'self'), ['other', 'other', 'self', 'self']);
+  const s = jointState('Lara', ''), same = readJoint(s, Object.assign({}, JOINT, { joint: { lives: ['MS L MARLOW', 'MRS L MARLOW'] }, lines: [] }));
+  assert.ok(same.joint.undecided, 'nothing tells them apart');
+  const probs = OV.check.run(s).problems || OV.check.run(s);
+  assert.ok(JSON.stringify(probs).includes('joint.who') || JSON.stringify(probs).includes('which life is the client'), 'the amber check asks which life is the client');
+  OV.store.setJointSelf(s, 'blocks.policies.items.0', 'other'); assert.ok(!same.joint.undecided && same.joint.self === 'MRS L MARLOW');
+  assert.match(app('js/ov-docs.js'), /EXACTLY as printed, with title and initials/, 'the reading asks for each life as printed');
+});

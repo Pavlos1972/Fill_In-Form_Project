@@ -206,6 +206,12 @@
     setStatus(state, path, c.status); if (!q.counterOf && c.status === 'accepted') q.uw = c.uw || 'pending';
     return q;
   }
+  /* Studio 3.10.3 (item 5): the adviser says which life of a joint schedule is the client: "self" keeps the page's pick, "other" swaps the two lives (and whose lines are whose); the question is then answered. */
+  function setJointSelf(state, path, which) {
+    var it = pathGet(state, path), j = it && it.joint; if (!j) return null;
+    if (which === 'other') { var t = j.self; j.self = j.other; j.other = t; (it.lines || []).forEach(function (l) { if (l.assured === 'other') delete l.assured; else l.assured = 'other'; }); if (j.premium === 'perLife' && typeof j.otherPremium === 'number') { var pp = it.premium; it.premium = j.otherPremium; j.otherPremium = pp; } }
+    delete j.undecided; return it;
+  }
   function setSecond(state, path, yes) { var q = quoteAt(state, path); if (!q) return null; q.second = !!yes; return q; }
   function termList(q, kind) { if (!q.terms || typeof q.terms !== 'object') q.terms = { loadings: [], exclusions: [] }; if (!Array.isArray(q.terms[kind])) q.terms[kind] = []; return q.terms[kind]; }
   function addTerm(state, path, kind) {
@@ -563,7 +569,7 @@
     };
     var ipAge = parseInt(f('ip_age'), 10);
     return {
-      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
+      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), gender: f('gender'), spouse: f('sp_name'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
       children: rows('kids').filter(function (d) { return str(d.name) || str(d.sname); }).map(function (d) { return { name: str(d.name), sname: str(d.sname), dob: str(d.dob), cost: money(d.cost) }; }),
       debts: rows('debts').filter(any).map(function (d) { return { type: str(d.type), prov: str(d.prov), desc: str(d.desc), bal: money(d.bal), inst: money(d.inst), sinst: money(d.sinst), term: str(d.term), payer: str(d.payer) }; }),
       risk: keyed('risk', ['prov', 'spend', 'broker', 'notes']), grp: keyed('grp', ['prov', 'spend', 'broker', 'notes']),
@@ -899,7 +905,7 @@
     return out;
   }
 
-  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });
