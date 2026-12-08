@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.2: 8 December 2026 (Studio 3.10.1 to 3.10.2; the Fact Find 6.4, the Risk Application 1.7 and the Investment Application 1.6 keep their numbers)
+
+- **No Fact Find id, list or box changed.** Overview contract revision nn: optional `policyFee` (the fee the document prints), `feeIn` (the premium once the fee was added, so it is added once) and `feeAssumed` (R20.00 assumed: the document printed none) on a BrightRock policy and quote. The premium written back into the Fact Find now includes the fee.
+- The classic overview is read locally (PDF text layer or `.xlsx`) block by block; the Presentation's Your risk policy has sub-tabs. Page 3.10.2, tags `20261208c`.
+
 ## Fact Find 6.4 with Client Overview Studio 3.10.1 (Capital Legacy): 8 December 2026 (Fact Find 6.3 to 6.4, BUILD 6.4; the Risk Application 1.7 and the Investment Application 1.6 keep their numbers)
 
 - **Ids ADDED (no existing id changed or removed), page Personal & group risk cover, block *Estate protection (Capital Legacy)* after the personal risk schedule request:** `has_legacy` (Has a legacy protection plan: Yes / No / Not sure), `leg_prov` (Provider, preset Capital Legacy), `leg_no` (Plan number), `leg_prod` (Product), `leg_start` (Start date, calendar), `leg_prem` (Monthly premium, money), `leg_val` (Plan value, money, optional), `leg_broker` (Broker on record, the BROKER choices, preset Other broker once Yes), `n_legacy` (Notes). The details show only when `has_legacy` is Yes. Field count 248 -> 257.

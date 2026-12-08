@@ -124,7 +124,7 @@
         if (q.counterOf) { var nt = calc.termsToCheck(q); if (nt) add('counter.terms', block, where, nt + (nt === 1 ? ' term' : ' terms') + ' read from the counter offer letter or the underwriters\' e-mail ' + (nt === 1 ? 'is' : 'are') + ' to check (the Terms checked button confirms them).'); }          // round 1.2
         if (q.counterOf && q.offer) { var cpm = calc.counterPremium(state, q), po = q.offer, pw = calc.premiumWarning(state, q);
           if (pw) add('counter.premium', block, where, pw);                                                    // round 1.3 (Paul): the revised Cover Proposal must match the letter exactly: any difference, even a cent, names both figures
-          if (cpm && cpm.prev && isNum(po.origPremium) && isNum(cpm.prev.premium) && Math.abs(cpm.prev.premium - po.origPremium) > 0.05) add('counter.premium', block, where, 'The letter\'s original premium (' + fmtR(po.origPremium) + ') is not the premium of the quote before it (' + fmtR(cpm.prev.premium) + '): the letter\'s figure is the one shown as the premium before.'); }          // a cent on the before side is rounding
+          if (cpm && cpm.prev && isNum(po.origPremium) && isNum(cpm.prev.premium) && Math.abs(calc.exFee(cpm.prev) - po.origPremium) > 0.05) add('counter.premium', block, where, 'The letter\'s original premium (' + fmtR(po.origPremium) + ') is not the premium of the quote before it (' + fmtR(calc.exFee(cpm.prev)) + ' before the policy fee): the letter\'s figure is the one shown as the premium before.'); }          // a cent on the before side is rounding
         if (q.cmp && q.cmp.number && q.number && norm(q.cmp.number) !== norm(q.number)) add('cmp.match', block, where, 'The change moment pay-out is for CP ' + q.cmp.number + ', not for this quote (CP ' + q.number + ').');
       });
     });
@@ -443,6 +443,7 @@
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
     n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
     n += calc.settlePolicyTerms(state);          // Studio 3.9: a current policy's loadings and exclusions from its own documents
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check

@@ -501,3 +501,8 @@
 .pres small.legwill{color:#0f6e99;font-weight:600}
 .pres .legben{margin-top:8px}
 .pres .legfacts{margin:8px 0 0 18px;font-size:13px;color:#33424f}
+
+/* Studio 3.10.2 (item 3): the policy sub-tabs of Your risk policy and Business cover */
+.pres .polsubs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.pres .polsubs .poltab { font-size: 15px; padding: 7px 14px; }
+.pres .feeln { display: block; font-weight: 400; font-size: 12px; color: #4a5a66; }

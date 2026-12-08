@@ -470,7 +470,7 @@
       '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td><td colspan="4"></td></tr>' +
       '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' +
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
-      '<tr class="tot prem"><td colspan="9">Monthly premium</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
+      '<tr class="tot prem"><td colspan="9">Monthly premium' + (T.feeNote ? ' <small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
   }
   function linesTable(cpath, c, isPolicy, grid) {
     var T = calc.stdTable(c, state), kind = isPolicy ? 'ptot' : 'qtot';

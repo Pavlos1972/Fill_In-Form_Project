@@ -130,7 +130,7 @@
         '<tr class="tot" data-keys="total-lump"><td class="l" colspan="2">' + esc(cv.label) + '</td>' + td(A(cv.life), '', 'life') + td(A(cv.sev), '', 'sev') + td(A(cv.lsd), '', 'lsd') + td(PM(cv.ip), '', 'ip') + tail + '</tr>' +
         '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">' + esc(iv.label) + '</td>' + td(PM(iv.life), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(iv.lsd), rc('lsd'), 'lsd') + td(PM(iv.ip), rc('ip'), 'ip') + tail + '</tr>' +
         (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +          /* Studio 3.2 (item 10) */
-        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="9">Monthly premium</td>' + td(AP(T.premium), '', 'prem') + '</tr>';
+        '<tr class="prem" data-keys="total-premium"><td class="l" colspan="9">Monthly premium' + (T.feeNote ? ' <small class="feeln">' + esc(T.feeNote.replace(/ \(not printed.*$/, '')) + '</small>' : '') + '</td>' + td(AP(T.premium), '', 'prem') + '</tr>';
     }
     drawn.push({ item: c, quote: !isPolicy });          /* Studio 3.5.2 (item 6): every standard table on a slide says whose it is, so the key points know the insurer, the product and the quote on every page */
     return tbl(STD_W, stdHeadP(c, age, isPolicy), body, 'lines std' + (isPolicy ? ' pgrid' : '')).replace('<div class="ptw">', '<div class="ptw" data-uni="table" data-std="' + (drawn.length - 1) + '">');
@@ -350,18 +350,33 @@
   function tickCell(inner, it, span, key) { var b = typeof it === 'boolean' ? { st: it ? 'wr' : 'not', text: '' } : calc.brokerOf(it, key); return '<td class="l tick"' + (span ? ' colspan="' + span + '"' : '') + '><i class="' + BKC[b.st] + '" data-bk="' + b.st + '" title="' + esc(b.text ? 'Broker on record: ' + b.text : '') + '">' + BKI[b.st] + '</i>' + inner + (typeof it === 'boolean' ? '' : bkLine(it, key)) + '</td>'; }
   /* Studio 3.10.1 (Paul 08/12 10:57): the policies a tab draws: the personal ones, or (Business tab) the business ones, drawn by the same code with their own totals */
   function polList(s) { return ps.tab === 'business' ? calc.bizEntries(s) : calc.policies(s); }
+  /* Studio 3.10.2 (Paul 08/12 12:42, item 3: "far too small on the presentation screen ... different tabs for different current policy schedules"): Your risk policy has SUB-TABS: All policies (the summary and its Total row),
+     ONE per current personal risk policy (insurer + policy number: only that policy, its card, table, key points and pay-out sub-tab), and Capital Legacy when there is a plan; Business cover the same when it has more than
+     one business policy. ps.pol: null = All policies, a number = that policy, 'legacy' = the Capital Legacy card. The arrow keys step through them. */
+  function polSubs(s) {
+    if (ps.tab !== 'policies' && ps.tab !== 'business') return null;
+    var biz = ps.tab === 'business', L = polList(s); if (biz && L.length < 2) return null; if (!L.length) return null;
+    var out = [null].concat(L.map(function (e, i) { return i; })); if (!biz && calc.legacyCard(s)) out.push('legacy'); return out;
+  }
+  function polSubBar(s) {
+    var subs = polSubs(s); if (!subs) return '';
+    var L = polList(s), lab = function (k) { if (k === null) return 'All policies'; if (k === 'legacy') return 'Capital Legacy'; var it = L[k].item; return [calc.tradeName(it.insurer) || it.insurer || 'Policy', it.policyNo || ''].filter(Boolean).join(' '); };
+    return '<div class="polsubs" data-polsubs="1">' + subs.map(function (k) { var key = k === null ? 'all' : String(k), on = (ps.pol == null ? 'all' : String(ps.pol)) === key; return '<button type="button" class="psub poltab' + (on ? ' on' : '') + '" data-act="poltab" data-k="' + esc(key) + '">' + esc(lab(k)) + '</button>'; }).join('') + '</div>';
+  }
   function policiesView(b, biz, pre, post) {
     var s = state(), ps0 = biz ? calc.bizEntries(s) : calc.policies(s), L = biz ? ps0 : null, pt = calc.policyTotals(s, L), age = s.header.disabilityAge;
     pre = pre || ''; post = post || '';
-    if (!biz) post = legacyView(s) + post;          /* Studio 3.10.1 (Paul 08/12 11:21): the Capital Legacy plan after the personal policies */
-    if (!ps0.length) return head(b) + pre + (biz ? '' : empty('No personal risk policies in place.')) + post;
-    var one = ps.pol != null ? ps0[ps.pol] : null;
+    if (!ps0.length) return head(b) + pre + (biz ? '' : empty('No personal risk policies in place.')) + (biz ? '' : legacyView(s)) + post;          /* Studio 3.10.1: the Capital Legacy plan after the personal policies */
+    var bar = polSubBar(s);
+    if (!biz && ps.pol === 'legacy') return head(b, '') + bar + legacyView(s);          /* Studio 3.10.2 (item 3): the Capital Legacy plan on its own sub-tab, still not counted in totals */
+    if (!biz && !bar) post = legacyView(s) + post;
+    var one = typeof ps.pol === 'number' ? ps0[ps.pol] : null;
     if (one) {
       var it = one.item, ppath = idxOf('policies', 'items', it), cmpH = cmpView(it), psub = cmpH && ps.sub === 'cmp' ? 'cmp' : 'quote';          /* Studio 3.9.1 (Paul's ruling 15:48, option B): the pay-out sits behind a sub-tab, as on a quote */
       var ptabs = cmpH ? tools('<span class="psubs">' + [['quote', 'The policy'], ['cmp', 'Your change moment pay-out']].map(function (x) { return '<button type="button" class="psub' + (x[0] === psub ? ' on' : '') + '" data-act="psub" data-s="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</span>') : '';
       var backB = '<button type="button" class="pchip back" data-act="polall">&larr; All policies</button>';
-      if (psub === 'cmp') return head(b, '') + policyCard(it, vp(ppath && ppath + '.cmp'), backB) + ptabs + cmpH;
-      return head(b, hb(true)) + policyCard(it, vp(ppath), backB) + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + ptabs + linesTable(it, true, it.ipAge || age) + termsLeft(it);
+      if (psub === 'cmp') return head(b, '') + bar + policyCard(it, vp(ppath && ppath + '.cmp'), backB) + ptabs + cmpH;
+      return head(b, hb(true)) + bar + policyCard(it, vp(ppath), backB) + (function () { var pc1 = calc.pendingChange(s, one.item), pn1 = calc.policyNote(s, one, calc.replacementInfo(s)); return (pc1 ? '<p class="pendnote">Pending: ' + esc(pc1.text) + '</p>' : '') + (pn1 ? '<p class="rednote">' + esc(pn1.text) + '</p>' + (pn1.brokerText ? '<p class="' + (pn1.record === 'moves' && !pn1.date ? 'rednote' : 'bnote') + '">' + esc(pn1.brokerText) + '</p>' : '') : ''); })() + ptabs + linesTable(it, true, it.ipAge || age) + termsLeft(it);
     }
     var ageH = ageText(age), ri = calc.replacementInfo(s), rows = ps0.map(function (e, i) {
       var pc = calc.pendingChange(s, e.item), pn = calc.policyNote(s, e, ri), pnote = (pc ? '<small class="pendnote">Pending: ' + esc(pc.text) + '</small>' : '') + (pn ? '<small class="rednote">' + esc(pn.text) + '</small>' + (pn.brokerText ? '<small class="' + (pn.record === 'moves' && !pn.date ? 'rednote' : 'bnote') + '">' + esc(pn.brokerText) + '</small>' : '') : '');
@@ -378,7 +393,8 @@
     var lineTabs = ps0.filter(function (e) { return (/bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; })) || calc.isJoint(e.item); })          /* Studio 3.10 (item 2): a joint policy shows both lives' rows */.map(function (e) {
       var it = e.item, pi = ps0.indexOf(e); return policyCard(it, vp(idxOf('policies', 'items', it))) + gridLinesTable(it, it.ipAge || age) + termsLeft(it) + (cmpView(it) ? '<p class="pnote"><button type="button" class="psub" data-act="pcmp" data-i="' + pi + '">Your change moment pay-out</button></p>' : '');          /* Studio 3.9.1 (Paul's ruling 15:48): the pay-out is one click away, behind the policy's own sub-tab, not under its lines */
     }).join('');
-    return head(b, hb(!!lineTabs)) + pre + tools('<span class="phint">Click a policy to see it on its own</span>') +          /* Studio 3.5.2 (item 6): the page shows every BrightRock policy's lines, so it has the Key points switch too */
+    if (bar) lineTabs = '';          /* Studio 3.10.2 (item 3): each policy's full table is on its own sub-tab now (nothing removed) */
+    return head(b, hb(!!lineTabs)) + bar + pre + tools('<span class="phint">Click a policy to see it on its own</span>') +          /* Studio 3.5.2 (item 6): the page shows every BrightRock policy's lines, so it has the Key points switch too */
       tbl(POL_W, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + th('Waiting period', 'wait') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols' + (biz ? ' bizpols' : '')) + lineTabs + post;
   }
   /* Studio 3.10.1: the Capital Legacy card and its own benefit table (never the four pillars, never in a total) */
@@ -498,7 +514,7 @@
     if (bz.partners.length) pre += tbl([70, 30], th('Partners and shareholders', '', 'l') + th('Shareholding'), bz.partners.map(function (p) { return '<tr>' + td(esc(p.name), 'l') + td(esc(pct(p.pct))) + '</tr>'; }).join(''));
     /* Studio 3.10.1: each business policy of the Overview is drawn exactly like a personal one (policiesView, its own totals); a Fact Find row with no document keeps its short row */
     var be = calc.bizEntries(state()), ffo = bz.policies.filter(function (p) { return !p.fromDoc; }), post = '';
-    if (be.length && ps.pol != null) return policiesView(b, true);
+    if (be.length && typeof ps.pol === 'number') return policiesView(b, true);
     post += ffo.length ? tbl([30, 30, 20, 20], th(be.length ? 'In the Fact Find, no schedule yet' : 'Business policies in place', '', 'l') + th('Insurer', '', 'l') + th('Cover') + th('Premium'), ffo.map(function (p) { return '<tr>' + tickCell('<b>' + esc(p.type || '-') + '</b>', { ffBroker: p.broker }, 0, 'business') + td(esc(p.insurer || '-'), 'l') + td(A(p.cover)) + td(AP(p.premium)) + '</tr>'; }).join('')) : (be.length ? '' : empty('There are no business policies in place.'));
     if (bz.quotes.length) post += tbl([75, 25], th('This review\'s business quotes', '', 'l') + th('Amount'), bz.quotes.map(function (q) { return '<tr>' + td('<b>' + esc(q.type) + '</b>' + (q.keyman ? '<small>' + esc(q.keyman) + '</small>' : '') + (q.lender ? '<small>' + esc(q.lender) + '</small>' : ''), 'l') + td(A(q.amount)) + '</tr>'; }).join(''));
     return be.length ? policiesView(b, true, pre, post) : head(b) + pre + post;
@@ -584,7 +600,7 @@
   function context() {
     var b = tabBlock(); if (!b) return null;
     if (b.kind === 'quotes') { var q = currentQuote(b); if (q) return { insurer: q.insurer, product: q.productName || '', quote: q }; }
-    if ((b.id === 'policies' || b.id === 'business') && ps.pol != null) { var e = polList(state())[ps.pol]; if (e) return { insurer: e.item.insurer, product: e.item.product, src: e.item }; }
+    if ((b.id === 'policies' || b.id === 'business') && typeof ps.pol === 'number') { var e = polList(state())[ps.pol]; if (e) return { insurer: e.item.insurer, product: e.item.product, src: e.item }; }
     if (ps.at != null && ofDrawn(drawn[ps.at])) return ofDrawn(drawn[ps.at]);
     var br = drawn.filter(function (d) { return ofDrawn(d) && /bright/i.test(d.item.insurer); })[0] || drawn.filter(ofDrawn)[0];
     return ofDrawn(br);
@@ -655,7 +671,7 @@
   }
   function setSub(sub) {
     var b = tabBlock();
-    if (b && (b.id === 'policies' || b.id === 'business') && ps.pol != null && (sub === 'cmp' || sub === 'quote')) { var pe = polList(state())[ps.pol]; if (!pe || (sub === 'cmp' && !cmpView(pe.item))) return false; ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true; }          // Studio 3.9.1: a policy's pay-out sub-tab
+    if (b && (b.id === 'policies' || b.id === 'business') && typeof ps.pol === 'number' && (sub === 'cmp' || sub === 'quote')) { var pe = polList(state())[ps.pol]; if (!pe || (sub === 'cmp' && !cmpView(pe.item))) return false; ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true; }          // Studio 3.9.1: a policy's pay-out sub-tab
     if (!b || b.kind !== 'quotes') return false;
     var q = currentQuote(b); if (!q || (sub === 'cmp' && !(q.cmp || q.cmpFile || calc.cmpApplies(q)))) return false;          // Studio 3.5: the tab opens to say the guide is not on file too
     ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true;
@@ -672,7 +688,11 @@
   function applyMoves(moves) {
     moves.forEach(function (m) {
       if (m.clear) { ps.pil = null; ps.rows = []; paintHL(); paintPanel(); }
-      else if (m.step) { var ord = P.shownOrder(state()), i = ord.indexOf(ps.tab) + m.step; if (i >= 0 && i < ord.length) go(ord[i]); }
+      else if (m.step) {
+        var subs = polSubs(state()), k = subs ? subs.indexOf(ps.pol == null ? null : ps.pol) : -1, j = k + m.step;          /* Studio 3.10.2 (item 3): the arrow keys step through the policy sub-tabs, then on to the next page */
+        if (subs && k >= 0 && j >= 0 && j < subs.length) { ps.pol = subs[j]; ps.sub = 'quote'; ps.pil = null; ps.rows = []; render(); return; }
+        var ord = P.shownOrder(state()), i = ord.indexOf(ps.tab) + m.step; if (i >= 0 && i < ord.length) go(ord[i]);
+      }
       else if (m.tab) go(m.tab, m.qi, m.pol);
       else if (m.sub) setSub(m.sub);
       else if (m.pil) setPil(m.pil, false);
@@ -813,6 +833,7 @@
       else if (act === 'psub') { ps.sub = el.getAttribute('data-s'); ps.pil = null; ps.rows = []; render(); }          // Studio 3.9.1: a policy's sub-tabs
       else if (act === 'pcmp') { go(ps.tab === 'business' ? 'business' : 'policies', undefined, +el.getAttribute('data-i')); ps.sub = 'cmp'; render(); }
       else if (act === 'polall') { ps.pol = null; ps.pil = null; ps.rows = []; render(); }
+      else if (act === 'poltab') { var pk = el.getAttribute('data-k'); ps.pol = pk === 'all' ? null : pk === 'legacy' ? 'legacy' : +pk; ps.sub = 'quote'; ps.pil = null; ps.rows = []; render(); }          // Studio 3.10.2 (item 3)
       else if (tr) { var keys = tr.getAttribute('data-keys').split('|'); setRows([keys[keys.length - 1]], true); }
     });
     root.addEventListener('input', function (ev) { var t = ev.target.closest && ev.target.closest('[data-ffk]'); if (t) onFFInput(t); });

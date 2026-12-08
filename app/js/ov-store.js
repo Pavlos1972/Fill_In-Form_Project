@@ -126,7 +126,7 @@
   }
   /* Studio 3.10 (Paul, item 8): "Remove policy schedule" keeps the policy listed (insurer, product, number) and clears what its schedule gave: the lines, premium, ACI, ABI, descriptions, terms, pay-out and the source;
      the policy is marked noSchedule (amber "No policy schedule on file - add one") until a schedule is read again. Returns the snapshot Undo puts back (kept by the page, never in the saved file). The OneDrive file is never touched. */
-  var SCHED_KEYS = ['lines', 'premium', 'aci', 'aciText', 'aciPoints', 'abi', 'baseIncrease', 'benefits', 'terms', 'termsCheck', 'printedTotals', 'cmp', 'cmpFile', 'cmpWhy', 'cmpStatus', 'cmpReason', 'src', 'smoker', 'joint', 'cession', 'ipAge', 'st', 'by', 'match'];
+  var SCHED_KEYS = ['policyFee', 'feeIn', 'feeAssumed', 'lines', 'premium', 'aci', 'aciText', 'aciPoints', 'abi', 'baseIncrease', 'benefits', 'terms', 'termsCheck', 'printedTotals', 'cmp', 'cmpFile', 'cmpWhy', 'cmpStatus', 'cmpReason', 'src', 'smoker', 'joint', 'cession', 'ipAge', 'st', 'by', 'match'];
   function removeSchedule(state, path) {
     var it = pathGet(state, path); if (!it || typeof it !== 'object' || !Array.isArray(it.lines)) return null;
     var snap = {}; SCHED_KEYS.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(it, k)) snap[k] = JSON.parse(JSON.stringify(it[k])); });

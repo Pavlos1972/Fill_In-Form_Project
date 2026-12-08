@@ -596,3 +596,7 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 .legcard .legfacts { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
 .ovt.legben td { text-align: left; }
 .ovt.legben td.c { text-align: right; }
+
+/* Studio 3.10.2 (item 2): the BrightRock policy fee line under Monthly premium */
+.feeln { display: block; font-weight: 400; font-size: 11px; color: #4a5a68; }
+.feeln.amb { color: #b26a00; }
