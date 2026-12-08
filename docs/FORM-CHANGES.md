@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.1: 8 December 2026 (Studio 3.10 to 3.10.1; the Fact Find 6.3, the Risk Application 1.7 and the Investment Application 1.6 keep their numbers)
+
+- **No id, list, box or saved-file key changed (contract revision ll unchanged).** Display only: every business policy on Business cover is drawn exactly like a personal risk policy (Studio, PDF, Presentation) with its own *Total business cover* row, never added to the personal totals. Page 3.10.1, tags `20261208b`.
+
 ## Client Overview Studio 3.10, Risk Application 1.7, Investment Application 1.6: 8 December 2026 (Studio 3.9.4 to 3.10; the Fact Find keeps 6.3)
 
 - **Risk Application 1.7: ids ADDED** `quote_name` (Quote (from the Client Overview), optional) and `start_date` (Requested start date, optional, a date). **Investment Application 1.6: ids ADDED** `quote` (Quote number, optional) and `quote_name` (Quote (from the Client Overview), optional). No id removed or relabelled. (The Application button: first built on 4 December as Studio 4.0, reverted, restored in 3.10.) The Risk Application's PDF prints *Quote (from the Client Overview)* beside *Requested start date* (not a full-width row) and its table rows are slightly tighter, so a full application (three children, two beneficiaries) still fits one page.

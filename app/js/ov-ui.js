@@ -493,6 +493,8 @@
     if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
     if (name === 'poltot') return policyTots();
+    if (name === 'bizrow') { var be = calc.bizEntries(state)[+id]; return be ? policyRow(be, +id) : ''; }          // Studio 3.10.1
+    if (name === 'biztot') return policyTots(true);
     if (name === 'invrow') { var ie = calc.investments(state).filter(function (x) { return x.id === id; })[0]; return ie ? invRow(ie) : ''; }
     if (name === 'invtot') return invTots();
     if (name === 'proprow') { var pr = state.blocks.proposed.items[+id]; return pr && !pr.removed ? proposedRow(pr, +id) : ''; }
@@ -761,10 +763,11 @@
     return '<span class="polrm">' + (it.noSchedule ? '' : '<button type="button" class="lnk rmsched" data-delsched="' + p + '" title="' + esc(RM_SCHED_TIP) + '">Remove policy schedule</button>') +
       '<button type="button" class="lnk rmpol" data-delpol="' + p + '" title="' + esc(RM_POL_TIP) + '">Remove policy</button></span>';
   }
-  function polNotices() {
+  function polNotices(biz) {
     var list = state.blocks.policies.items || [], out = '';
     list.forEach(function (it, i) {
       var p = 'blocks.policies.items.' + i;
+      if (!!biz !== calc.isBusiness(state, it)) return;          // Studio 3.10.1: a business policy's notices show on Business cover
       if (it.removed && fresh(p)) out += '<p class="gone" data-notice="' + p + '">' + esc(calc.polName(it)) + ' removed from the Overview. <button type="button" class="lnk" data-undo="' + p + '">Undo</button></p>';
       if (!it.removed && schedUndo[p] && fresh(p + '.schedule')) out += '<p class="gone" data-notice="' + p + '.schedule">The policy schedule of ' + esc(calc.polName(it)) + ' was removed; the policy stays listed. <button type="button" class="lnk" data-undosched="' + p + '">Undo</button></p>';
     });
@@ -772,23 +775,23 @@
   }
   /* The ABI column of a policy row (spec 7.1): the policy's own, else each line's (5% / 0% / 3% / 3%). */
   function abiSummary(it) { var v = calc.abiList(it); return v ? '<span class="a abil">' + esc(v).replace(/ \/ /g, ' /&#8203; ') + '</span>' : pctShow(null); }
-  function policyTots() {
-    var pt = calc.policyTotals(state), st = calc.policySummaryTotals(state);          /* Studio 3.5.2 (item 3) */
-    var jn = calc.jointNotes(state);          /* Studio 3.10 (item 2) */
-    return '<tr class="tot grand"><td colspan="2">Total</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '');
+  function policyTots(biz) {
+    var L = biz ? calc.bizEntries(state) : null, pt = calc.policyTotals(state, L), st = calc.policySummaryTotals(state, L);          /* Studio 3.5.2 (item 3); 3.10.1: business cover has its own totals */
+    var jn = calc.jointNotes(state, L);          /* Studio 3.10 (item 2) */
+    return '<tr class="tot grand"><td colspan="2">' + (biz ? 'Total business cover' : 'Total') + '</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td></td><td></td><td></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="10"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '');
   }
-  function policyTable() {
-    var ps = calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state);
-    if (!ps.length) return polNotices() + emptyLine('No personal risk policies in place.');
+  function policyTable(biz) {          /* Studio 3.10.1 (Paul 08/12 10:57): the business policies use this same table, row, card, lines, terms, pay-out and buttons, with their own totals */
+    var ps = biz ? calc.bizEntries(state) : calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state), rc = biz ? 'bizrow' : 'polrow';
+    if (!ps.length) return biz ? '' : polNotices() + emptyLine('No personal risk policies in place.');
     var dtl = '';          /* Studio 3.5.1 (Paul 16:18): the Total row stays directly under the policy rows; an opened policy's detail opens below it */
     var rows = ps.map(function (e, i) {
       var at = state.blocks.policies.items.indexOf(e.item);
       dtl += (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl" data-dtl="' + esc(e.item.id) + '"><tr><td colspan="10">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="10" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr><tr><td colspan="10">' + termsBlockHTML(e.item) + '</td></tr>' +
         (policyUnder(e.item, 'blocks.policies.items.' + at) ? '<tr><td colspan="10">' + policyUnder(e.item, 'blocks.policies.items.' + at) + '</td></tr>' : '') + '</tbody>' : '');          /* Studio 3.3 (item 2) */
-      return '<tbody data-comp="polrow|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri);
+      return '<tbody data-comp="' + rc + '|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri);
     }).join('');
-    return polNotices() + '<div class="ovw"><table class="ovt pols std">' + STD_COLGROUP + '<thead><tr><th colspan="2">Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +          /* Studio 3.4: the standard table's columns */
-      '<tbody data-comp="poltot|">' + policyTots() + '</tbody>' + dtl + '</table></div>';
+    return (biz ? '' : polNotices()) + '<div class="ovw"><table class="ovt pols std' + (biz ? ' bizpols' : '') + '">' + STD_COLGROUP + '<thead><tr><th colspan="2">Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +          /* Studio 3.4: the standard table's columns */
+      '<tbody data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody>' + dtl + '</table></div>';
   }
   function policiesBlock() {
     return pnote('Each policy from its newest schedule (Astute where there is none); a policy the Fact Find lists waits for its schedule.') + policyTable() +
@@ -1095,11 +1098,11 @@
     var h = '<p class="blue">The business comes from the Fact Find (Occupation, and the Business Assurance priority); change it there. It is part of this client\'s overview and comes into the Presentation under its own heading.</p>' +
       '<div class="ovw"><table class="ovt bizf"><tbody>' + facts.map(function (f) { return '<tr><th>' + esc(f[0]) + '</th><td>' + v(f[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     if (b.partners.length) h += '<h3 class="secth">Partners and shareholders</h3><div class="ovw"><table class="ovt bizp"><thead><tr><th>Name</th><th>Shareholding</th></tr></thead><tbody>' + b.partners.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="c">' + v(p.pct ? (/%/.test(p.pct) ? p.pct : p.pct + '%') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    h += '<h3 class="secth">Existing business policies</h3>' + (b.policies.length ? '<div class="ovw"><table class="ovt bizpol"><thead><tr><th>Type</th><th>Insurer</th><th>Cover</th><th>Premium</th><th>Paid by</th><th>Broker on record</th></tr></thead><tbody>' + b.policies.map(function (p) {
-      var di = p.fromDoc ? state.blocks.policies.items.map(function (x) { return x.id; }).indexOf(p.fromDoc) : -1, dit = di >= 0 ? state.blocks.policies.items[di] : null;          /* Studio 3.10 (items 10, 11): a business policy of the Overview, with its Type of policy box */
-      return '<tr' + (dit ? ' data-bizpol="' + esc(p.fromDoc) + '"' : '') + '><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + (dit ? '<div class="ptypebox">' + ptypeSel('blocks.policies.items.' + di, dit) + '</div>' : '') + '</td><td>' + v(p.insurer) + (p.policyNo ? ' ' + esc(p.policyNo) : '') + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + bkCell({ ffBroker: p.broker }, 'business') + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
-    }).join('') + '</tbody></table></div>' : '<p class="empty-list">' + (b.assurance === 'Yes' ? 'The Fact Find says business assurance is in place but lists no policy.' : 'None.') + '</p>');
-    if (b.schedules.length) h += '<p class="amber zeronote">Still needed: the schedule of ' + esc(b.schedules.join('; ')) + '.</p>';
+    /* Studio 3.10.1 (Paul 08/12 10:57): each business policy of the Overview is drawn exactly like a personal risk policy (the same table, card, lines, terms, pay-out, View and Remove buttons), with its own totals; a business policy the Fact Find lists with no schedule or Astute report on file keeps its short row */
+    var bizTab = policyTable(true), ffOnly = b.policies.filter(function (p) { return !p.fromDoc; });
+    h += '<h3 class="secth">Existing business policies</h3>' + polNotices(true) + bizTab + (ffOnly.length ? (bizTab ? '<h4 class="secth sub">In the Fact Find, no schedule or Astute report on file yet</h4>' : '') + '<div class="ovw"><table class="ovt bizpol"><thead><tr><th>Type</th><th>Insurer</th><th>Cover</th><th>Premium</th><th>Paid by</th><th>Broker on record</th></tr></thead><tbody>' + ffOnly.map(function (p) {
+      return '<tr><td><b>' + v(p.type) + '</b>' + (p.notes ? '<small class="d">' + esc(p.notes) + '</small>' : '') + '</td><td>' + v(p.insurer) + (p.policyNo ? ' ' + esc(p.policyNo) : '') + '</td><td class="c">' + amt(p.cover) + '</td><td class="c">' + (calc.isNum(p.premium) ? '<span class="a">' + RP(p.premium) + '</span>' : amt(null)) + '</td><td>' + v(p.paid) + '</td><td>' + bkCell({ ffBroker: p.broker }, 'business') + '</td></tr>';          /* Studio 3.2 (item 9): Another broker, never Other broker */
+    }).join('') + '</tbody></table></div>' : '') + (bizTab || ffOnly.length ? '' : '<p class="empty-list">' + (b.assurance === 'Yes' ? 'The Fact Find says business assurance is in place but lists no policy.' : 'None.') + '</p>');
     h += '<h3 class="secth">This review\'s business quotes</h3>' + (b.quotes.length ? '<div class="ovw"><table class="ovt bizq"><thead><tr><th>Quote</th><th>Details</th><th>Amount</th><th>Still needed</th></tr></thead><tbody>' + b.quotes.map(function (q) {
       var det = [q.insurer, q.lender ? 'Lender ' + q.lender : '', q.keyman ? 'Keyman ' + q.keyman + (q.role ? ' (' + q.role + ')' : '') : '', q.life ? 'Life insured ' + q.life : '', q.basis].filter(Boolean).join(' · ');
       return '<tr><td><b>' + esc(q.type) + '</b></td><td>' + v(det) + '</td><td class="c">' + amt(q.amount) + '</td><td>' + (q.still.length ? '<span class="amber">' + esc(q.still.join(', ')) + '</span>' : '<span class="ok">Nothing</span>') + '</td></tr>';
