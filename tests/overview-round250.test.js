@@ -21,11 +21,13 @@ const role = (s, q) => calc.quoteRole(s, q).role;
 test('a quote the client did not take up, or the insurer declined, is History: not shown, listed with its reason, and can come back', () => {
   const s = marsh(), a = add(s, 'reduced', '120000010', '21/11/2026'), b = add(s, 'reduced', '120000011', '21/11/2026'), c = add(s, 'reduced', '120000012', '21/11/2026');
   a.status = 'notaccepted'; b.status = 'accepted'; b.uw = 'declinedHealth';
-  assert.strictEqual(nums(calc.shownQuotes(s, 'reduced')), '120000012', 'only the open quote is shown');
+  assert.strictEqual(nums(calc.shownQuotes(s, 'reduced')), '120000010,120000012', 'Studio 3.10.3 (Paul 08/12, item 4): a quote of THIS review the client did not accept stays, badged; the declined one is History');
   const h = calc.historyList(s);
-  assert.deepStrictEqual(h.map(x => x.q.number + ': ' + x.why).sort(), ['120000010: The client did not take it up', '120000011: Declined by the insurer']);
+  assert.deepStrictEqual(h.map(x => x.q.number + ': ' + x.why).sort(), ['120000011: Declined by the insurer']);
   assert.strictEqual(role(s, c), 'proposal');
-  a.status = 'pending'; assert.ok(calc.shownQuotes(s, 'reduced').includes(a), 'back to this review: shown again');
+  const old = add(s, 'reduced', '120000013', '21/11/2025', { status: 'notaccepted' });
+  assert.strictEqual(calc.quoteRole(s, old).why, 'From 2025, an earlier review', 'one from an earlier review is History by its year, never by its decision (Paul 08/12 14:44)');
+  b.uw = 'standard'; assert.ok(calc.shownQuotes(s, 'reduced').includes(b), 'back to this review: shown again');
   assert.ok(/data-revive=/.test(app('js/ov-ui.js')) && !/navhist/.test(app('js/ov-ui.js')) && /Not used \(earlier years\)/.test(app('js/ov-ui.js')), 'Studio 3.0 (spec 6): History is listed only in the folded Not used list of the Load window, with Back to this review; no History entry in the menu');
 });
 
@@ -77,7 +79,7 @@ test('a newer quote of the same kind on the same policy replaces the older one (
 
 test('History is never counted: the progress counts, the dots and the checks are the same with or without it', () => {
   const s = marsh(); add(s, 'reduced', '120000060', '21/11/2026');
-  const t = marsh(); add(t, 'reduced', '120000060', '21/11/2026'); add(t, 'reduced', '120000061', '21/11/2026', { status: 'notaccepted' }); add(t, 'comparative', '120000062', '14/06/2025', { insurer: 'Other Co' });
+  const t = marsh(); add(t, 'reduced', '120000060', '21/11/2026'); add(t, 'reduced', '120000061', '21/11/2025', { status: 'notaccepted' }); add(t, 'comparative', '120000062', '14/06/2025', { insurer: 'Other Co' });
   assert.deepStrictEqual(store.counts(t), store.counts(s));
   const o = { ran: true, done: { reduced: true, comparative: true } };
   const rt = check.run(t, o), rs = check.run(s, o);
@@ -97,8 +99,8 @@ test('a group statement from before this review carries a small year chip on the
 });
 
 test('the page is 2.5 (the decimal after 2.4), the layout stays 0.1, no key is added: the role is worked out, the effective date is the start date', () => {
-  assert.ok(/^(2\.[56789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abc])))').test(html), f));
+  assert.ok(/^(2\.[56789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcd])))').test(html), f));
   const s = marsh(); add(s, 'reduced', '120000080', '21/11/2026', { status: 'notaccepted' });
   const j = JSON.parse(store.toJSON(s)); assert.ok(!('role' in j.blocks.reduced.quotes[0]), 'the role is not stored');
 });

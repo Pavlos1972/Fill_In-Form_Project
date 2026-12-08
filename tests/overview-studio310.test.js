@@ -235,4 +235,4 @@ test('item 12: a quote, a schedule and a statement each show their own dates', (
   const txt = pdfText(s); assert.ok(/Statement 30\/06\/20\d\d|\d\d\/\d\d\/20\d\d/.test(txt), 'the statement dates are printed');
 });
 
-test('version 3.10', () => { assert.match(schema.pageVersion, /^3\.10(?:\.[12])?$/); });
+test('version 3.10', () => { assert.match(schema.pageVersion, /^3\.10(?:\.[123])?$/); });

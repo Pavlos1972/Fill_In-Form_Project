@@ -388,11 +388,12 @@
   /* Why a main quote is history, or null when it is not (counter offers follow the quote they belong to). */
   function historyWhy(state, q) {
     if (!q || q.removed) return null;
-    if (q.status === 'notaccepted') return 'The client did not take it up';
+    var d = schema.parseDMY(q.date), yr = startYear(state);
+    /* Studio 3.10.3 (Paul 08/12 14:37, item 4): a quote of THIS review the client did not accept (the quote itself, or its counter offer) is never sent to History: it stays on its page with its red Not accepted badge (the FNA keeps
+       working the shortfall). Only a quote from an earlier review, or one a newer quote of the same kind replaces, goes to History. */
+    /* Paul 08/12 14:44 (standing rule, widened): Not accepted NEVER hides a quote of any kind (FNA, every servicing kind, shortfall, reduced, comparative, counter offer, investment proposal): the decision is never a reason for History. */
     if (declined(q)) return 'Declined by the insurer';
     var live = rawLive(state, q);
-    if (live !== q && dead(live)) return 'The client turned down the counter offer';
-    var d = schema.parseDMY(q.date), yr = startYear(state);
     if (q.fromReview && typeof q.fromReview === 'object') {          // Studio 3.6 (Paul 03/12): a quote carried from last review's overview is History, whatever its date (or none)
       if (accepted(q) && issued(live) && !isServicing(q)) return null;
       if (accepted(q)) { var s0 = schema.parseDMY(live.startDate), sk0 = s0 ? s0.y * 10000 + s0.m * 100 + s0.d : 0, ok0 = overviewKey(state); if (sk0 && (!ok0 || sk0 >= ok0)) return null; }

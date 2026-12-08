@@ -162,10 +162,39 @@
   /* ---------- a quote's status, terms and replacements (round 1.1): the adviser's choices ---------- */
   function quoteAt(state, path) { var q = pathGet(state, path); return q && typeof q === 'object' && Array.isArray(q.lines) ? q : null; }
   /* The client's decision. Accepted goes to underwriting (pending) unless an outcome is already there. Returns the quote. */
+  /* Studio 3.10.3 (Paul 08/12 14:47 and 14:48, item 4b): when the adviser sets a quote to Accepted, every OTHER quote of this review still Pending in the same competing group becomes Not accepted by itself (nothing is hidden: item 4).
+     Groups: (1) new personal risk quotes (FNA, shortfall, reduced, comparative; a quote and its own counter offers are one chain); (2) servicing quotes on the SAME policy. Investment proposals are never touched (Paul 14:48).
+     A quote the adviser set himself (statusBy "person") is never flipped. When another quote of the group is ALREADY accepted, nothing is flipped: this one is a second policy alongside the first (its tick is set by itself, so no warning).
+     Returns { quote, flipped: [{ q, status, statusBy }], second: { q, was } | null } for the message and its Undo. */
+  var LAST_AUTO = null;
+  function competing(state, root) {
+    var sv = calc.isServicing(root), pol = sv && root.onPolicy ? String(root.onPolicy.id || root.onPolicy.number || '') : '';
+    return calc.mainQuotes(state).filter(function (x) {
+      if (x === root || x.removed || calc.isServicing(x) !== sv || calc.quoteRole(state, x).role === 'history') return false;
+      if (sv) { var xp = x.onPolicy ? String(x.onPolicy.id || x.onPolicy.number || '') : ''; return !!pol && xp === pol || (!!x.onPolicy && !!root.onPolicy && !!x.onPolicy.number && x.onPolicy.number === root.onPolicy.number); }
+      return true;
+    });
+  }
+  function autoDecline(state, q, was) {
+    var root = calc.parentOf(state, q) || q, out = { quote: q, flipped: [], second: null };
+    if (q.status !== 'accepted' || was === 'accepted') return out;
+    var others = competing(state, root);
+    var already = others.filter(function (x) { var lv = calc.effectiveQuote(state, x); return x.status === 'accepted' && !(lv !== x && calc.dead(lv)); });
+    if (already.length) { if (!calc.isServicing(root)) { out.second = { q: root, was: !!root.second }; root.second = true; } return out; }
+    others.forEach(function (x) {
+      if (x.statusBy === 'person' || (x.status && x.status !== 'pending')) return;
+      out.flipped.push({ q: x, status: x.status, statusBy: x.statusBy }); x.status = 'notaccepted'; x.statusBy = 'auto';
+    });
+    return out;
+  }
+  function takeAuto() { var a = LAST_AUTO; LAST_AUTO = null; return a; }
+  function undoAuto(a) { if (!a) return; a.flipped.forEach(function (f) { f.q.status = f.status || 'pending'; if (f.statusBy) f.q.statusBy = f.statusBy; else delete f.q.statusBy; }); if (a.second) a.second.q.second = a.second.was; }
   function setStatus(state, path, value) {
     var q = quoteAt(state, path); if (!q || !schema.statusLabel[value]) return null;
+    var was = q.status;
     q.status = value; if (value === 'accepted' && !q.counterOf && !schema.uwLabel[q.uw]) q.uw = 'pending';          // a counter offer has no underwriting of its own
     q.statusBy = 'person';          // Studio 3.9.4 (item 3): the adviser's own choice; the page's acceptance rule never overrides it
+    LAST_AUTO = autoDecline(state, q, was);
     return q;
   }
   function setUw(state, path, value) { var q = quoteAt(state, path); if (!q || q.counterOf || (value !== null && !schema.uwLabel[value])) return null; q.uw = value; return q; }
@@ -861,7 +890,7 @@
     return out;
   }
 
-  return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

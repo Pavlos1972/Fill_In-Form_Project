@@ -1057,6 +1057,21 @@
   }
   var oldWord = calc.oldWord;
   var digits = function (x) { return String(x || '').replace(/\D/g, ''); };
+  /* Studio 3.10.3 (Paul 08/12, item 1b): when no block carries the quote's CP number (the office typed a stale number), an FNA or quote block of the SAME kind still matches when its figures prove it is the same quote: the premium
+     within R1 (with or without the policy fee) AND the same date or the same lump sums on the lines both have. Never on kind alone; when two blocks prove it, none is taken. */
+  var PROOF = function (p) { return 'The overview\u2019s ' + p.kind + ' block is numbered ' + p.block + ', the ' + (p.kind === 'FNA' ? 'quote' : 'quote') + ' is CP ' + p.quote + ': figures taken because the cover amounts match'; };
+  function provenBlock(mine, q) {
+    var near = function (a, v) { return calc.isNum(v) && a.some(function (x) { return Math.abs(x - v) <= 0.5; }); };
+    var lumps = []; calc.activeLines(q).forEach(function (l) { if (!/^(household|child|debt|death)$/.test(l.type)) return; ['life', 'sev', 'lsd'].forEach(function (pid) { var v = l[pid] && typeof l[pid] === 'object' ? n(l[pid].lump) : null; if (calc.isNum(v) && v > 0 && lumps.indexOf(v) < 0) lumps.push(v); }); });
+    var pr = n(q.premium), ex = n(calc.exFee(q)), qd = dmy(q.date);
+    var ok = mine.filter(function (b) {
+      var a = Array.isArray(b.amounts) ? b.amounts : []; if (!a.length || !s(b.number)) return false;
+      var prem = a.some(function (x) { return (calc.isNum(pr) && Math.abs(x - pr) <= 1) || (calc.isNum(ex) && Math.abs(x - ex) <= 1); });
+      var hit = lumps.filter(function (v) { return near(a, v); }).length, lumpOk = hit >= 2 && hit * 2 >= lumps.length, dateOk = !!(qd && s(b.date) && dmy(b.date) === qd);
+      return prem && (dateOk || lumpOk);
+    });
+    return ok.length === 1 ? { b: ok[0], num: false, proof: { block: s(ok[0].number), quote: s(q.number) || '?', kind: q.kind === 'fna' || q.kind === 'svfna' ? 'FNA' : 'quote' } } : null;
+  }
   function blockFor(blocks, ow) {          // the block of the overview that matches the item; by its number, or the one block of that kind when neither side has a number; an old Fact Find's debts are the client's, for every item
     var ff = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() === 'factfind'; })[0]; if (ff) return { b: { kind: 'factfind', debts: ff.debts }, num: false };          /* Studio 3.8: an old Fact Find gives the client's debts only, never a quote's death-related income portion */
     var kind = !ow.o.kind ? 'policy' : (ow.o.kind === 'fna' || ow.o.kind === 'svfna') ? 'fna' : 'quote';
@@ -1068,7 +1083,7 @@
       var qn = digits(ow.o.quoteNo); if (qn) { hit = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === qn || digits(b.quoteNo) === qn) && !digits(b.policyNo); })[0]; if (hit) return { b: hit, num: true }; }
     }
     /* Studio 3.8 (Paul, item 6): a quote or an FNA takes a figure ONLY from the block with the SAME CP number, under any kind; never a block on the same policy, never the one block of its kind */
-    if (kind !== 'policy') { var qh = own ? blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0] : null; return qh ? { b: qh, num: true } : null; }
+    if (kind !== 'policy') { var qh = own ? blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0] : null; return qh ? { b: qh, num: true } : provenBlock(mine, ow.o); }
     if (kind === 'quote' && own) {          /* Studio 3.5.4 (item 4): a quote block filed under another kind but printing this quote's number; a servicing quote by the policy it is on when its block is the only one on that policy */
       hit = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0]; if (hit) return hit;
       var on = digits(ow.o.onPolicy && ow.o.onPolicy.number);
@@ -1105,7 +1120,7 @@
       if (clCells(l).some(function (c) { var v = /^R/i.test(c) ? clAmt(c) : null; return v !== null && v >= 1000; }) || CL_NEED.test(clLabel(l))) return null;          // a need's row that names an insurer is not a heading
       var on = /\bon\s+(?:policy\s+)?(?:no\.?\s*)?(\d{6,12})\b/i.exec(t), pol = on ? on[1] : null, num = nums.filter(function (x) { return x !== pol; })[0] || pol;
       var kind = /\bFNA\b|FINANCIAL\s+NEEDS/i.test(t) ? 'fna' : /SERVIC|PROPOSED|QUOTE|SHORTFALL|REDUCED|COMPARATIVE/i.test(t) ? 'quote' : (section || 'policy');
-      return { kind: kind, insurer: (CL_INSURERS.exec(t) || [])[1] || null, number: num, policyNo: pol && pol !== num ? pol : null, heading: t, debts: [], deathIncomePortion: null, householdWaiting: null };
+      return { kind: kind, insurer: (CL_INSURERS.exec(t) || [])[1] || null, number: num, policyNo: pol && pol !== num ? pol : null, heading: t, debts: [], deathIncomePortion: null, householdWaiting: null, date: null, amounts: [] };
     }
     /* Studio 3.10.2 (the Fix Skills chat's real-file test of 8bd05a2): an overview printed from Excel puts the figures on rows of their OWN, above and below the label (the death lump on the row BEFORE
        DEATH RELATED NEEDS, the income portion alone on the row after (WOL); a debt's lumps on the row before or beside DEBT - <name>, its term, waiting period, ACI and PREMIUM on the next row, its monthly
@@ -1113,13 +1128,24 @@
     var isNeedLine = function (j) { var lb = clLabel(lines[j]); return !!(lb && CL_NEED.test(lb)) || !!headerOf(lines[j]); };
     var termish = function (j) { return clCells(lines[j]).some(function (c) { return /%$/.test(c) || /^\d+\s*(months?|weeks?|days?|years?)$/i.test(c) || /^whole\s*of\s*life$/i.test(c); }); };
     var plainAmts = function (j) { if (termish(j)) return null; var a = clAmts(lines[j]); return a.length ? a : null; };
+    /* Studio 3.10.3 (Paul 08/12, item 1a): a part headed "... cont" (FINANCIAL NEEDS ANALYSIS cont) is the CONTINUATION of the block before it: its own number and date are ignored and its rows join that block */
+    var contNext = false, sinceHead = 99;
     lines.forEach(function (l, i) {
       var t = String(l).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+      var isCont = /\b(cont|cont'?d|continued)\b\.?/i.test(t) && /CURRENT\s+PERSONAL\s+COVER|FINANCIAL\s+NEEDS\s+ANALYSIS|PROPOSED|SERVIC/i.test(t);
       if (/CURRENT\s+PERSONAL\s+COVER/i.test(t)) section = 'policy';
       else if (/FINANCIAL\s+NEEDS\s+ANALYSIS/i.test(t)) section = 'fna';
       else if (/PROPOSED/i.test(t)) section = 'quote';
-      var h = headerOf(l); if (h) { cur = h; blocks.push(cur); return; }
+      if (isCont && cur) contNext = true;
+      var h = headerOf(l);
+      if (h && (contNext || (isCont && cur))) { contNext = false; sinceHead = 99; return; }          // the continuation's own heading (stale number) is not a new block
+      if (h) { cur = h; blocks.push(cur); sinceHead = 0; var hd = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(t); if (hd && !/\bDOC\b/i.test(t)) cur.date = hd[1] + '/' + hd[2] + '/' + hd[3]; return; }
       if (!cur) return;
+      if (isCont) return;
+      sinceHead++;
+      if (!cur.date && sinceHead <= 2 && !clAmts(l).length) { var bd = /^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*$/.exec(t); if (bd) { cur.date = bd[1] + '/' + bd[2] + '/' + bd[3]; return; } }          // the block's own date on the line under its heading
+      if (contNext && /^\s*\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\s*$/.test(t)) return;          // the continuation's own date
+      clAmts(l).forEach(function (v) { cur.amounts.push(v); });          // Studio 3.10.3 (item 1b): every figure of the block, to prove it is the same quote when its number is stale
       var lab = clLabel(l), j, k;
       if (/^death\s*related/i.test(lab) && cur.deathIncomePortion === null) {
         var wol = -1;
@@ -1163,7 +1189,7 @@
     var blocks = Array.isArray(data && data.blocks) ? data.blocks : [];
     return (before || []).map(function (x) {
       var o = x.ow.o, l = x.l, nm = ownerName(o), src = l.oldsrc && l.oldsrc['life.monthly'];
-      if (src && src.file === String(file)) return nm + ': death-related income portion R' + calc.fmtR2(l.life.monthly).replace(/^R/, '') + ' filled from ' + file + ' (amber until you tick it).';
+      if (src && src.file === String(file)) return nm + ': death-related income portion R' + calc.fmtR2(l.life.monthly).replace(/^R/, '') + ' filled from ' + file + (src.proof ? ' (' + src.proof + ')' : '') + ' (amber until you tick it).';
       var bf = blockFor(blocks, x.ow);
       if (!bf) return nm + ': ' + file + ' has no block for ' + (o.kind ? 'CP ' + (s(o.number) || '?') : 'policy ' + (s(o.policyNo) || '?')) + ', so its death-related income portion stays missing.';
       if (!calc.isNum(n(bf.b.deathIncomePortion))) return nm + ': the block for it in ' + file + ' prints no death-related income portion, so it stays missing.';
@@ -1209,7 +1235,7 @@
         keys.forEach(function (key) {
           if (!oldMissing(l, key, d, file, !!ow.o.kind)) return;          /* Studio 3.10 (item 4): only a MISSING figure is looked up; a policy's printed R0 stays N/A (Paul's 3.8.1 ruling) */
           var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};
-          l[p[0]][p[1]] = v; l.oldsrc = l.oldsrc || {}; l.oldsrc[key] = { file: String(file), date: d };
+          l[p[0]][p[1]] = v; l.oldsrc = l.oldsrc || {}; l.oldsrc[key] = { file: String(file), date: d }; if (bf.proof) l.oldsrc[key].proof = PROOF(bf.proof);
           if (l.via) { delete l.via[key]; if (!Object.keys(l.via).length) delete l.via; }          // no reference text on the table
           did = true;
         });

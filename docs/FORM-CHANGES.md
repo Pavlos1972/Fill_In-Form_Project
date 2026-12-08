@@ -4,6 +4,9 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.3 and Risk Application 1.8: 8 December 2026 (Studio 3.10.2 to 3.10.3, Risk Application 1.7 to 1.8; the Fact Find 6.4 and the Investment Application 1.6 keep their numbers)
+- No Fact Find id changed. Risk Application: no id changed; a new button *Add spouse* beside *Add beneficiary* adds a `benef` row (name, ID when known, relation Spouse) from the Fact Find's `sp_name`, amber. Overview: contract revision oo (optional `oldsrc.<key>.proof`, `statusBy` `"auto"`); a Not accepted quote is never History; accepting a quote sets the other Pending quotes of its group to Not accepted; the classic overview's "cont" part joins the block before it; a Save whose path would pass the Windows limit uses a shorter file name.
+
 ## Client Overview Studio 3.10.2: 8 December 2026 (Studio 3.10.1 to 3.10.2; the Fact Find 6.4, the Risk Application 1.7 and the Investment Application 1.6 keep their numbers)
 
 - **No Fact Find id, list or box changed.** Overview contract revision nn: optional `policyFee` (the fee the document prints), `feeIn` (the premium once the fee was added, so it is added once) and `feeAssumed` (R20.00 assumed: the document printed none) on a BrightRock policy and quote. The premium written back into the Fact Find now includes the fee.

@@ -211,6 +211,14 @@
         });
       });
     });
+    /* Studio 3.10.3 (Paul 08/12, item 1b): a figure taken from an overview block whose number differs from the quote's, matched by its figures: ONE amber check per quote, until the line is ticked */
+    var proofSeen = {};
+    oldOwners.forEach(function (ow) {
+      calc.activeLines(ow.o).forEach(function (l) {
+        if (!l.oldsrc || l.st === 'confirmed') return;
+        Object.keys(l.oldsrc).forEach(function (key) { var src = l.oldsrc[key] || {}; if (!src.proof || proofSeen[ow.o.id]) return; proofSeen[ow.o.id] = 1; ROW = ow.o.id; add('oldmatch', ow.block, ow.where, src.proof + ' (' + (src.file || 'the overview') + '). Tick the line once it is right.', l.id, 'Matched by its figures'); });
+      });
+    });
     order.forEach(function (k) {
       var g = bySrc[k], n = g.items.length; ROW = g.ow.o.id;
       if (g.src.kind === 'factfind-json') { add('src.note', g.ow.block, g.ow.where, n + (n === 1 ? ' figure' : ' figures') + ' not on the document taken from the current Fact Find ' + (g.src.file || '') + ': ' + g.items.join('; ') + '.', g.line.id, 'From the Fact Find'); return; }

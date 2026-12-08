@@ -156,7 +156,12 @@
         cache[key] = cand; cache[key + '|ok'] = true;
         apps = cand.apps; rootKey = cand.client.rootKey; rel = F.relOf(cand); label = F.labelOf(cand);
       }
-      var chk = F.pathCheck((all[rootKey] || {}).path, rel, ctx.name);
+      var rootPath = (all[rootKey] || {}).path, chk = F.pathCheck(rootPath, rel, ctx.name), longName = null;
+      /* Risk Application 1.8 / Studio 3.10.3 (Paul 08/12/2026, item 3): a path that would pass the Windows limit is saved under a shorter name (no p.m., the client's initials + surname, no cents) when one fits; the PDF follows the saved file's step */
+      if (chk.known && (!chk.ok || cache[key + '|step'])) {
+        var fit = F.fittingName(rootPath, rel, ctx.name, cache[key + '|step'] || 0);
+        if (fit && fit.step) { longName = ctx.name; ctx.name = fit.name; cache[key + '|step'] = fit.step; chk = F.pathCheck(rootPath, rel, ctx.name); }
+      }
       if (chk.known && !chk.ok) return fallback(F.tooLongText(chk, ctx.name), apps || (cand && cand.client && cand.client.handle));
       if (ov && !apps) { apps = await F.ensureOverview(cand); made = true; cand.apps = apps; }                  // the one folder this page makes: 1. Overview and the year, inside the client's folder, after the path length is known to fit
       var probe = await F.probeFile(apps, ctx.name, ctx.openedHandle), handle, created = false;
@@ -165,7 +170,7 @@
         if (!rep) return fallback('The existing file was kept. Choose another folder or name.', apps);
       }
       if (probe.exists) handle = probe.handle; else { handle = await F.makeFile(apps, ctx.name); created = true; }
-      return { handle: handle, folder: { label: label + (made ? ' (the folder was made)' : ''), apps: apps, name: ctx.name, created: created, key: key, unchecked: !chk.known, madeFolder: made } };
+      return { handle: handle, folder: { label: label + (made ? ' (the folder was made)' : ''), apps: apps, name: ctx.name, created: created, key: key, unchecked: !chk.known, madeFolder: made, shortened: longName ? { from: longName, to: ctx.name } : null } };
     } catch (e) {
       if (e && e.name === 'AbortError') throw e;
       delete cache[key]; delete cache[key + '|ok'];

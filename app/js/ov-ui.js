@@ -86,7 +86,7 @@
       retry: function () { forceNormal = true; $(ext === '.pdf' ? '#btnPdf' : '#btnSave').click(); } });
     else { forceNormal = false; open = picker().then(function (h) { return { handle: h }; }); }
     return open.then(function (x) {
-      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label : (handle ? lastFolder : null); return x.handle; }, function (e) { if (x.folder) FU.failed(x.folder); throw e; });
+      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label + (x.folder.shortened ? ', under the shorter name \u201c' + x.folder.shortened.to + '\u201d (the full name was too long for Windows)' : '') : (handle ? lastFolder : null); return x.handle; }, function (e) { if (x.folder) FU.failed(x.folder); throw e; });
     });
   }
   function saveFailed(e, blob, name) {
@@ -160,11 +160,22 @@
       });
     });
   }
+  /* Studio 3.10.3 (item 4b): the quotes of the same group the acceptance set to Not accepted, said in one line with an Undo; true when something was flipped or the quote became a second policy by itself */
+  var autoById = {};
+  function autoNote(a) {
+    if (!a) return false;
+    if (a.second) { toast(check.qLabel(a.quote) + ' is accepted as a second policy alongside the one already accepted: nothing else was changed.', 9000); return true; }
+    if (!a.flipped.length) return false;
+    autoById[a.quote.id] = a;
+    toastLinks('Set to Not accepted because ' + check.qLabel(a.quote) + ' was accepted: ' + a.flipped.map(function (f) { return check.qLabel(f.q); }).join(', ') + '.', [{ text: 'Undo', fn: function () { store.undoAuto(a); delete autoById[a.quote.id]; dirty = true; onDisk = false; touch(); redraw(); } }], 12000);
+    return true;
+  }
   function setQuoteStatus(id, choice, prev) {
     var path = quotePath(id), q = path && store.findQuote(state, id); if (!q) return Promise.reject(new Error('that quote is no longer in the overview'));
     var before = { status: q.status, uw: q.uw === undefined ? undefined : q.uw, statusBy: q.statusBy };
-    if (prev) { q.status = prev.status; if (prev.uw === undefined) delete q.uw; else q.uw = prev.uw; if (prev.statusBy === undefined) delete q.statusBy; else q.statusBy = prev.statusBy; }
+    if (prev) { q.status = prev.status; if (prev.uw === undefined) delete q.uw; else q.uw = prev.uw; if (prev.statusBy === undefined) delete q.statusBy; else q.statusBy = prev.statusBy; if (autoById[id]) { store.undoAuto(autoById[id]); delete autoById[id]; } }
     else if (!store.setStatusChoice(state, path, choice)) return Promise.reject(new Error('that status cannot be set on this quote'));
+    else autoNote(store.takeAuto());          // Studio 3.10.3 (item 4b): the Presentation's choice flips the same quotes, and its own Undo puts them back
     touch(); redraw();
     var hist = calc.quoteRole(state, q).role === 'history';
     return saveOverviewOnly().then(function (r) { return { name: r.name, history: hist, prev: before }; }, function (e) { e.prev = before; e.history = hist; throw e; });
@@ -425,7 +436,7 @@
   /* ---------- the lines of a quote or a policy ---------- */
   /* A line the checks flag (it differs from the Fact Find): the problems about it, as one text for the hover and the amber mark. */
   /* The reasons a line is to be checked, in the words for the line (the missing bank, the debt that is only in the quote ...). */
-  var SRC_IDS = { oldfig: 1, 'src.note': 1 };          /* Studio 3.5 (Paul): where a figure came from is never written on a quote or policy, only in the Checks panel */
+  var SRC_IDS = { oldfig: 1, oldmatch: 1, 'src.note': 1 };          /* Studio 3.5 (Paul): where a figure came from is never written on a quote or policy, only in the Checks panel */
   function lineWhy(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.short || p.message; }).join(' '); }
   function lineFlag(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.message; }).join(' '); }
   /* The red references a quote's terms put on a PILLAR (derived from the terms: +10% loading, Exclusion 3*): in the Loadings and exclusions row under the totals, never on a line (Paul, 25 November). */
@@ -2529,6 +2540,13 @@
     store.setPath(state, p, el.tagName === 'SELECT' && k === 'bool' ? el.value === '1' : el.value, k);
     dirty = true; onDisk = false; return true;
   }
+  /* Studio 3.10.3 (Paul 08/12, item 1c): a death-related line's red "Income portion p.m. needed" goes as soon as its box holds a figure, typed or read (the label is redrawn in place; the box keeps the focus) */
+  function needLabel(el, p) {
+    var l = store.pathGet(state, p.replace(/\.(life|lsd)\.monthly$/, '')), tr = el.closest && el.closest('tr'); if (!l || !tr || l.type !== 'death') return;
+    var lf = l.life || {}, has = calc.isNum(lf.monthly) && lf.monthly > 0, need = calc.isNum(lf.lump) && lf.lump > 0 && !has;
+    Array.prototype.forEach.call(tr.querySelectorAll('small.sm'), function (sm) { sm.classList.toggle('need', need && sm.parentNode.querySelector('[data-p$=".life.monthly"]') !== null); sm.textContent = need && sm.classList.contains('need') ? 'Income portion p.m. needed' : 'Income portion p.m.'; });
+    if (has) Array.prototype.forEach.call(tr.querySelectorAll('input.noinfo'), function (x) { if (x.getAttribute('data-p') === p) { x.classList.remove('noinfo'); x.removeAttribute('title'); } });
+  }
   $('#main').addEventListener('input', function (e) {
     var el = e.target; if (el.tagName === 'SELECT' || !typed(el)) return;
     paintComputed(); paintStatuses(); saveDraft(); refreshChromeSoft();
@@ -2552,7 +2570,7 @@
     }
     var p = el.getAttribute('data-p'); if (!p) return;
     var sm = el.tagName === 'SELECT' && /^(blocks\.\w+\.quotes\.\d+)\.status$/.exec(p);
-    if (sm) { store.setStatus(state, sm[1], el.value); dirty = true; onDisk = false; touch(); redraw(); warnAcceptance(sm[1]); toHistory(sm[1]); return; }          // Accepted goes to underwriting by itself
+    if (sm) { store.setStatus(state, sm[1], el.value); dirty = true; onDisk = false; touch(); redraw(); var au = autoNote(store.takeAuto()); if (!au) warnAcceptance(sm[1]); toHistory(sm[1]); return; }          // Accepted goes to underwriting by itself
     var um = el.tagName === 'SELECT' && /^(blocks\.\w+\.quotes\.\d+)\.uw$/.exec(p);
     if (um) { store.setUw(state, um[1], el.value || null); dirty = true; onDisk = false; touch(); redraw(); toHistory(um[1]); return; }
     var bm = el.tagName === 'SELECT' && /^(blocks\.policies\.items\.\d+)\.brokerRecord$/.exec(p);
@@ -2563,6 +2581,7 @@
     if (el.tagName === 'INPUT' && /\.quotes\.\d+\.premium$/.test(p) && (store.pathGet(state, p.replace(/\.premium$/, '')) || {}).counterOf) { check.settleAll(state); touch(); redraw(); return; }          // a premium typed on a counter offer quote is the adviser's check of the figure (the letter's figure follows it): the warning and the premium line are drawn again
     var k = el.getAttribute('data-k'), v = store.pathGet(state, p);
     if (el.tagName === 'INPUT') { el.value = dispIn(v, k, p); el.classList.toggle('isna', v === 'N/A' || v === 'Not found'); }
+    if (el.tagName === 'INPUT' && /\.lines\.\d+\.(life|lsd)\.monthly$/.test(p)) needLabel(el, p);          // Studio 3.10.3 (item 1c): the red label goes as soon as the box holds a figure
     touch(); paintComputed(); paintStatuses();
   });
   $('#main').addEventListener('click', function (e) {                                                      // a View button opens the document inside the page (also in a read-only file)

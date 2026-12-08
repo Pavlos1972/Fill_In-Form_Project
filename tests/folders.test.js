@@ -172,7 +172,8 @@ test('the file: an existing file is found (and told apart from the one that was 
   const h = await F.makeFile(apps, 'b.pdf'); assert.ok(apps.kids.has('b.pdf') && h.bytes === 0);
   assert.strictEqual(await F.discardEmpty(apps, 'b.pdf'), true); assert.ok(!apps.kids.has('b.pdf'), 'the empty file this save created is removed');
   assert.strictEqual(await F.discardEmpty(apps, 'a.json'), false); assert.ok(apps.kids.has('a.json'), 'a file with content is never removed');
-  assert.strictEqual(await F.discardEmpty(apps, 'missing.json'), false, 'nor does a missing one matter');
+  await F.discardEmpty(apps, 'missing.json');          // Risk Application 1.8 (item 3): a file that cannot be opened is removed by its name (best effort); a missing one changes nothing
+  assert.ok(apps.kids.has('a.json'));
   const sub = apps.add('Sub'); assert.strictEqual(await F.discardEmpty(apps, 'Sub'), false); assert.ok(apps.kids.has('Sub'), 'a folder is never removed');
 });
 

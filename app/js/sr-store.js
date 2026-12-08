@@ -100,6 +100,16 @@
     state.l[key].push(row);
     return row;
   }
+  /* Risk Application 1.8 (Paul 08/12/2026, item 2): the client's spouse from the Fact Find as a beneficiary row (name and surname, the ID number the Fact Find has, relation Spouse), amber until agreed with the client.
+     The Fact Find keeps the spouse's name in one box; a name of one word takes the client's surname (amber, to check). The Fact Find has no spouse ID number box, so the ID stays empty unless it is known. Not added twice. */
+  function spouseOf(state) { var sp = state && state.ff && state.ff.spouse; return sp && String(sp.name || '').trim() ? sp : null; }
+  function addSpouse(state) {
+    var sp = spouseOf(state); if (!sp) return null;
+    var nm = String(sp.name).trim(), sn = String((state.f.sname && state.f.sname.v) || '').trim();
+    if (!/\s/.test(nm) && sn) nm += ' ' + sn;
+    if (state.l.benef.some(function (r) { return String(r.d.name || '').toLowerCase() === nm.toLowerCase(); })) return null;
+    return addRow(state, 'benef', { name: nm, id: sp.id || '', relation: 'Spouse', pct: '' }, 'verify');
+  }
   function delRow(state, key, i) { state.l[key].splice(i, 1); }
   function setCell(state, key, i, col, v) {
     var row = state.l[key][i]; if (!row) return;
@@ -279,7 +289,7 @@
     if (!state.f.product.v) put('product', 'Personal Covers');          // a new personal risk quote of the Client Overview is personal cover
     return rep;
   }
-  return { loadFromQuote: loadFromQuote, blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
+  return { spouseOf: spouseOf, addSpouse: addSpouse, loadFromQuote: loadFromQuote, blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
     clientName: clientName, pdfFileName: pdfFileName, baseFileName: baseFileName, premiumLabel: premiumLabel, insurerShort: insurerShort, toJSON: toJSON, fromJSON: fromJSON, loadFromFactFind: loadFromFactFind,
     pctNum: pctNum, tidy: tidy, productName: productName, ownerCandidates: ownerCandidates, fillOwnerFrom: fillOwnerFrom, autoOwner: autoOwner, syncPayer: syncPayer, APP_ID: APP_ID };
 });

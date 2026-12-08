@@ -44,7 +44,7 @@ test('what the button hands to the form: insurer, quote number, the quote\'s nam
 test('the Risk Application (1.7) fills its cover boxes from the quote, amber, never over a typed box', () => {
   global.FF.util = util; const sch = require(APP + '/js/sr-schema.js'); global.window = global.window || global; global.window.SR = global.window.SR || {}; global.window.SR.schema = sch;
   const st = require(APP + '/js/sr-store.js');
-  assert.strictEqual(sch.version, '1.7'); assert.ok(sch.fieldsById.quote_name && sch.fieldsById.start_date, 'two new boxes: quote_name, start_date');
+  assert.strictEqual(sch.version, '1.8'); assert.ok(sch.fieldsById.quote_name && sch.fieldsById.start_date, 'two new boxes: quote_name, start_date');
   const s = st.blank(); s.f.premium = { v: 'R 9 999.00', st: 'confirmed' };
   const rep = st.loadFromQuote(s, { insurer: 'BrightRock', number: '130000502', name: 'BrightRock FNA CP 130000502, 20/11/2026', premium: 3150.5, startDate: '01/01/2027' });
   assert.strictEqual(s.f.insurer.v, 'Brightrock'); assert.strictEqual(s.f.insurer.st, 'verify');
@@ -66,5 +66,5 @@ test('the hand-over of a quote: kept for the page that opens (?quote=1), read on
   assert.match(app('js/ov-ui.js'), /data-appq/); assert.match(app('js/ov-present.js'), /data-act="appq"/); assert.ok(!/appFor|appbtn/.test(app('js/ov-pdf.js')), 'no button in the PDF');
   assert.match(app('js/ov-ui.js'), /short-risk\.html' : 'capture-sheet\.html'\) \+ '\?from=factfind&quote=1/, 'the real forms open, filled from the Fact Find and the quote');
   ['js/sr-ui.js', 'js/cs-ui.js'].forEach(f => assert.match(app(f), /loadFromQuote/, f));
-  assert.match(schema.pageVersion, /^3\.10(?:\.[12])?$/);
+  assert.match(schema.pageVersion, /^3\.10(?:\.[123])?$/);
 });

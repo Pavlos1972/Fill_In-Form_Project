@@ -26,7 +26,7 @@ const pol = (s, ins) => s.blocks.policies.items.filter(i => i.insurer === ins)[0
 const entry = (s, it) => calc.policies(s).filter(e => e.item === it)[0];
 
 test('the page is 1.1 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12])?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123])?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.0'), 'compared as decimals');
   const h = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-view', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z])').test(h), f + ' has a new tag'));
@@ -81,12 +81,12 @@ test('the one-acceptance rule: two accepted quotes conflict across the FNA, shor
   const s = fresh(), a = quote(s, 'fna', '400500611'), b = quote(s, 'reduced', '400500612'), c = quote(s, 'comparative', '400500613', { insurer: 'Liberty' });
   assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'nothing accepted yet');
   store.setStatus(s, qpath(s, a), 'accepted'); assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'one accepted is fine (pending underwriting counts as accepted)');
-  store.setStatus(s, qpath(s, b), 'accepted'); let cf = calc.acceptanceConflicts(s);
+  b.status = 'accepted'; b.uw = 'pending'; let cf = calc.acceptanceConflicts(s);          // set directly: Studio 3.10.3 (item 4b) flips the other Pending quotes and ticks a second acceptance by itself (tested in overview-studio3103)
   assert.deepStrictEqual(cf.map(x => x.quote.number).sort(), ['400500611', '400500612'], 'both are in conflict'); assert.deepStrictEqual(cf.filter(x => x.quote === a)[0].others, [b]);
   store.setSecond(s, qpath(s, b), true); assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'ticked: a deliberate second policy');
-  store.setStatus(s, qpath(s, c), 'accepted'); cf = calc.acceptanceConflicts(s); assert.deepStrictEqual(cf.map(x => x.quote.number).sort(), ['400500611', '400500613'], 'the ticked one is left out, the other two still conflict');
+  c.status = 'accepted'; c.uw = 'pending'; cf = calc.acceptanceConflicts(s); assert.deepStrictEqual(cf.map(x => x.quote.number).sort(), ['400500611', '400500613'], 'the ticked one is left out, the other two still conflict');
   store.setUw(s, qpath(s, c), 'declinedHealth'); assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'a quote the insurer declined is not accepted');
-  store.setUw(s, qpath(s, c), 'standard'); store.setStatus(s, qpath(s, c), 'notaccepted'); assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'not accepted'); store.setStatus(s, qpath(s, c), 'accepted'); store.setRemoved(s, qpath(s, c), true); assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'removed');
+  store.setUw(s, qpath(s, c), 'standard'); c.status = 'notaccepted'; assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'not accepted'); c.status = 'accepted'; store.setRemoved(s, qpath(s, c), true); assert.deepStrictEqual(calc.acceptanceConflicts(s), [], 'removed');
   // the checks say so as a real reason, and name the other quote
   store.setRemoved(s, qpath(s, c), false); store.setSecond(s, qpath(s, b), false);
   const r = check.run(s), pr = r.problems.filter(p => p.id === 'accept.second');
