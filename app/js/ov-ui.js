@@ -81,12 +81,12 @@
     if (!window.showSaveFilePicker) { download(blob, name); return Promise.resolve(null); }
     var accept = {}, open, FU = window.FF && FF.foldersUI; accept[blob.type] = [ext];
     var picker = function (start) { var po = { suggestedName: name, types: [{ description: type, accept: accept }] }; if (start || startIn) po.startIn = start || startIn; else po.id = id; return window.showSaveFilePicker(po); };
-    if (handle) open = Promise.resolve(handle.requestPermission ? handle.requestPermission({ mode: 'readwrite' }) : 'granted').then(function (p) { if (p !== 'granted') throw new Error('Chrome did not allow changes to that file.'); return { handle: handle }; });
+    if (handle) open = Promise.resolve(handle.requestPermission ? handle.requestPermission({ mode: 'readwrite' }) : 'granted').then(function (p) { if (p !== 'granted') throw new Error('Chrome did not allow changes to that file.'); return FU && FU.fitOpened ? FU.fitOpened(handle, folderInfo()) : { handle: handle }; });
     else if (o.auto && FU && !forceNormal) open = FU.open({ kind: 'overview', info: folderInfo(), name: name, hints: [ffHandle].filter(Boolean), sibling: o.sibling || null, openedHandle: fileHandle, picker: picker, toast: toast, startedAt: Date.now(),
       retry: function () { forceNormal = true; $(ext === '.pdf' ? '#btnPdf' : '#btnSave').click(); } });
     else { forceNormal = false; open = picker().then(function (h) { return { handle: h }; }); }
     return open.then(function (x) {
-      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label : (handle ? lastFolder : null); return x.handle; }, function (e) { if (x.folder) FU.failed(x.folder); throw e; });
+      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label + (x.folder.shortened ? ', under the shorter name \u201c' + x.folder.shortened.to + '\u201d (the full name was too long for Windows)' : '') : (handle ? lastFolder : null); return x.folder && x.folder.old && FU ? FU.dropOld(x.folder).then(function (gone) { if (!gone) lastFolder += '; the old file \u201c' + x.folder.old + '\u201d could not be removed: delete it yourself, so there is only one'; return x.handle; }) : x.handle; }, function (e) { if (x.folder) FU.failed(x.folder); throw e; });
     });
   }
   function saveFailed(e, blob, name) {
@@ -118,7 +118,7 @@
     var wb; try { wb = store.ffWriteBack(state, ffText, schema.todayDMY()); } catch (e) { return { error: e.message || String(e) }; }
     if (!wb.text) return { wb: wb };
     var j = JSON.parse(wb.text), name = (R ? R.ffName(j, schema.todayDMY()) : (state.factFind && state.factFind.file || 'Fact Find').replace(/\.json$/i, '')) + '.json';
-    return FU.saveRenamed(ffHandle, name, new Blob([wb.text], { type: 'application/json' }), {}).then(function (r) {
+    return FU.saveRenamed(ffHandle, name, new Blob([wb.text], { type: 'application/json' }), { names: folderInfo() }).then(function (r) {
       ffHandle = r.handle; ffText = wb.text; if (state.factFind) { state.factFind.file = r.handle.name; try { state.factFind.facts = store.factsFrom(j); } catch (e) { /* the facts stay as they were */ } }
       state.history = (state.history || []).concat([{ when: new Date().toISOString(), what: 'Wrote ' + wb.changes.length + (wb.changes.length === 1 ? ' change' : ' changes') + ' into the Fact Find' + (wb.added ? ' (' + wb.added + ' new ' + (wb.added === 1 ? 'row' : 'rows') + ')' : ''), old: '', new: r.handle.name, from: 'Save', batch: '' }]).slice(-300);
       return { wb: wb, r: r };
@@ -134,7 +134,7 @@
     try { j = JSON.parse(text); } catch (e) { return Promise.reject(new Error('the changed Fact Find is not valid')); }
     if (!ffHandle || !FU || !FU.saveRenamed) return Promise.reject(new Error('the Fact Find file is not linked from the client\u2019s folder (Link Fact Find… at the top of the Studio)'));
     var name = (R ? R.ffName(j, schema.todayDMY()) : (state.factFind && state.factFind.file || 'Fact Find').replace(/\.json$/i, '')) + '.json';
-    return FU.saveRenamed(ffHandle, name, new Blob([text], { type: 'application/json' }), {}).then(function (r) {
+    return FU.saveRenamed(ffHandle, name, new Blob([text], { type: 'application/json' }), { names: folderInfo() }).then(function (r) {
       ffHandle = r.handle; ffSeen = Math.max(ffSeen, Date.now());
       fillFactFind(text, r.handle.name, true);
       if (FS && r.handle) { var frec = FS.record('factfind', ovWho(), r.handle.name, 'overview', r.handle); if (frec) ffSeen = frec.at; }
@@ -150,8 +150,8 @@
     if (state.newer) return Promise.reject(new Error('this file was made by a newer version, so it is read-only here'));
     if (!fileHandle || !FU || !FU.saveRenamed) return Promise.reject(new Error('the overview was not opened from the client’s folder: press Save in the Studio once'));
     var name = ovJsonName() + '.json', text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
-    return FU.saveRenamed(fileHandle, name, blob, {}).then(function (r) {
-      fileHandle = r.handle; fileBase = r.handle.name.replace(/\.json$/i, ''); lastFolder = r.label || lastFolder; rememberHandle(r.handle);
+    return FU.saveRenamed(fileHandle, name, blob, { names: folderInfo() }).then(function (r) {
+      fileHandle = r.handle; fileBase = r.handle.name.replace(/\.json$/i, ''); lastFolder = r.label ? r.label + (r.shortened ? ', under the shorter name \u201c' + r.shortened.to + '\u201d (the full name was too long for Windows)' : '') : lastFolder; rememberHandle(r.handle);
       return readBack(r.handle, text).then(function (v) {
         if (v === 'different') throw new Error('the saved file does not match the overview');
         dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); redraw();
@@ -160,11 +160,22 @@
       });
     });
   }
+  /* Studio 3.10.3 (item 4b): the quotes of the same group the acceptance set to Not accepted, said in one line with an Undo; true when something was flipped or the quote became a second policy by itself */
+  var autoById = {};
+  function autoNote(a) {
+    if (!a) return false;
+    if (a.second) { toast(check.qLabel(a.quote) + ' is accepted as a second policy alongside the one already accepted: nothing else was changed.', 9000); return true; }
+    if (!a.flipped.length) return false;
+    autoById[a.quote.id] = a;
+    toastLinks('Set to Not accepted because ' + check.qLabel(a.quote) + ' was accepted: ' + a.flipped.map(function (f) { return check.qLabel(f.q); }).join(', ') + '.', [{ text: 'Undo', fn: function () { store.undoAuto(a); delete autoById[a.quote.id]; dirty = true; onDisk = false; touch(); redraw(); } }], 12000);
+    return true;
+  }
   function setQuoteStatus(id, choice, prev) {
     var path = quotePath(id), q = path && store.findQuote(state, id); if (!q) return Promise.reject(new Error('that quote is no longer in the overview'));
     var before = { status: q.status, uw: q.uw === undefined ? undefined : q.uw, statusBy: q.statusBy };
-    if (prev) { q.status = prev.status; if (prev.uw === undefined) delete q.uw; else q.uw = prev.uw; if (prev.statusBy === undefined) delete q.statusBy; else q.statusBy = prev.statusBy; }
+    if (prev) { q.status = prev.status; if (prev.uw === undefined) delete q.uw; else q.uw = prev.uw; if (prev.statusBy === undefined) delete q.statusBy; else q.statusBy = prev.statusBy; if (autoById[id]) { store.undoAuto(autoById[id]); delete autoById[id]; } }
     else if (!store.setStatusChoice(state, path, choice)) return Promise.reject(new Error('that status cannot be set on this quote'));
+    else autoNote(store.takeAuto());          // Studio 3.10.3 (item 4b): the Presentation's choice flips the same quotes, and its own Undo puts them back
     touch(); redraw();
     var hist = calc.quoteRole(state, q).role === 'history';
     return saveOverviewOnly().then(function (r) { return { name: r.name, history: hist, prev: before }; }, function (e) { e.prev = before; e.history = hist; throw e; });
@@ -180,7 +191,7 @@
     var FU = window.FF && FF.foldersUI;
     return (forceAs ? Promise.resolve(null) : writeBackFF()).then(function (ffRes) {
       var name = (forceAs ? currentBase() : ovJsonName()) + '.json', text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' }), renamed = null;
-      var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, {}).then(function (r) { renamed = r; lastFolder = r.label || lastFolder; return r.handle; }) : writeFile(blob, name, 'Client Overview', '.json', forceAs ? null : fileHandle, 'overview-data', fileHandle, { auto: !forceAs });
+      var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, { names: folderInfo() }).then(function (r) { renamed = r; lastFolder = r.label ? r.label + (r.shortened ? ', under the shorter name \u201c' + r.shortened.to + '\u201d (the full name was too long for Windows)' : '') : lastFolder; return r.handle; }) : writeFile(blob, name, 'Client Overview', '.json', forceAs ? null : fileHandle, 'overview-data', fileHandle, { auto: !forceAs });
       return go.then(function (h) {
         if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); } else if (!fileBase) fileBase = name.replace(/\.json$/i, '');
         return readBack(h, text).then(function (v) {
@@ -425,7 +436,7 @@
   /* ---------- the lines of a quote or a policy ---------- */
   /* A line the checks flag (it differs from the Fact Find): the problems about it, as one text for the hover and the amber mark. */
   /* The reasons a line is to be checked, in the words for the line (the missing bank, the debt that is only in the quote ...). */
-  var SRC_IDS = { oldfig: 1, 'src.note': 1 };          /* Studio 3.5 (Paul): where a figure came from is never written on a quote or policy, only in the Checks panel */
+  var SRC_IDS = { oldfig: 1, oldmatch: 1, 'src.note': 1 };          /* Studio 3.5 (Paul): where a figure came from is never written on a quote or policy, only in the Checks panel */
   function lineWhy(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.short || p.message; }).join(' '); }
   function lineFlag(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.message; }).join(' '); }
   /* The red references a quote's terms put on a PILLAR (derived from the terms: +10% loading, Exclusion 3*): in the Loadings and exclusions row under the totals, never on a line (Paul, 25 November). */
@@ -467,9 +478,10 @@
     var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; }, cv = T.totals[0], iv = T.totals[1];
     var refs = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
     return (refs.some(Boolean) ? '<tr class="tot refs"><td colspan="2">Loadings and exclusions</td><td class="c">' + refs[0] + '</td><td class="c">' + refs[1] + '</td><td class="c">' + refs[2] + '</td><td class="c">' + refs[3] + '</td><td colspan="4"></td></tr>' : '') +
-      '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td><td colspan="4"></td></tr>' +
-      '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' +
+      (T.show.covers ? '<tr class="tot lump covers"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td><td colspan="4"></td></tr>' : '') +
+      (T.show.income ? '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td><td colspan="4"></td></tr>' : '') +
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="10"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
+      (T.extras ? '<tr class="tot extras"><td colspan="10"><small class="xben">' + esc(T.extras) + '</small></td></tr>' : '') +          /* Studio 3.10.3 (item 6): extra benefits, never in a total */
       '<tr class="tot prem"><td colspan="9">Monthly premium' + (T.feeNote ? ' <small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
   }
   function linesTable(cpath, c, isPolicy, grid) {
@@ -478,9 +490,10 @@
     var gone = (c.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, t = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="10"><span class="gone">' + esc((l.label || t.l) + (l.name ? ' · ' + l.name + ' ' + (l.sname || '') : '') + (l.debt ? ' · ' + l.debt : '')) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
     var tot = isPolicy && !calc.activeLines(c).length ? '' : '<tbody data-comp="' + kind + '|' + c.id + '">' + compHTML(kind, c.id) + '</tbody>';
     var table = '<table class="ovt lines std' + (isPolicy ? '' : ' qlines') + (grid ? ' pgrid' : '') + '">' + STD_COLGROUP + stdHeadHTML(T, isPolicy ? c : calc.isServicing(c) ? calc.quoteTermsItem(c) : null) + '<tbody>' + body + gone + '</tbody>' + tot + '</table>';
-    if (grid) return table;          // Studio 3.3 (item 2): an open policy card sits in the policies table's own grid
+    var gl = calc.guideLine(c), guide = '<p class="pguide' + (gl.has ? '' : ' none') + '" data-pguide="' + esc(c.id || '') + '">' + esc(gl.text) + (gl.url ? ' <a href="' + esc(gl.url) + '" target="_blank" rel="noopener">View guide</a>' : '') + '</p>';          /* Studio 3.10.3 (item 6): the product guide the skill looked up online */
+    if (grid) return table + guide;          // Studio 3.3 (item 2): an open policy card sits in the policies table's own grid
     var ced = T.rows.some(function (r) { return r.cells.ip && r.cells.ip.instalment; });
-    return '<div class="ovw">' + table + '</div>' + (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') +
+    return '<div class="ovw">' + table + '</div>' + guide + (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') +
       (!isPolicy && !(c.lines || []).length ? '<small class="foot">Nothing was read into this quote yet: use Replace quote to load its document.</small>' : '<p class="foot lnnote">Lines come from the document only: to change a line, replace the document.</p>');
   }
 
@@ -568,10 +581,25 @@
     }
     return h;
   }
+  /* Studio 3.10.3 (Paul 08/12 15:22, item 4c): a quote the insurer declined stays on its page: Underwriting decision with the red badge words and the Reason for the decline, read amber from the underwriter's e-mail or decline
+     letter (the same reader as the counter offer's reason) until the adviser ticks it, or typed by him; with none, the amber line says so. */
+  function declineBlock(q, p) {
+    var dis = state.newer ? ' disabled' : '', r = calc.declineReason(q), mk = 'mail|' + q.id;
+    var h = '<div class="uwblock uwdecision declined" data-uwdeclined="' + esc(q.id) + '"><h4>Underwriting decision</h4><p class="rednote declinedby"><b>' + esc(calc.declinedBy(q)) + '</b></p>';
+    h += r ? '<p class="uwreason' + (r.st === 'verify' ? ' tocheck' : '') + '" data-declinereason-line' + (reasonTitle(r) ? ' title="' + esc(reasonTitle(r)) + '"' : '') + '><b>Reason for the decline</b> ' + esc(r.text) + (reasonSrcText(r) ? ' <small class="foot">(' + esc(reasonSrcText(r)) + ')</small>' : '') + (r.st === 'verify' ? ' <button type="button" class="x" data-confirmdecline="' + p + '"' + dis + '>Reason checked</button>' : '') + '</p>'
+      : '<p class="amberline nodeclinereason">' + esc(calc.NO_DECLINE_REASON) + '</p>';
+    h += '<label class="f"><span class="l">Reason for the decline</span><div class="box"><textarea rows="2" data-declinereason="' + p + '"' + dis + '>' + esc(r && r.by === 'person' ? r.text : '') + '</textarea></div></label>';
+    h += '<details class="bre uwmail" data-keep="' + mk + '"' + (foldOpen(mk, false) ? ' open' : '') + '><summary>Add the underwriter’s e-mail or decline letter&hellip;</summary><p class="sub">The reason is read from the underwriters’ e-mail or the decline letter about this quote (a text e-mail is read on this computer; a PDF or a picture needs your Anthropic key).</p>' +
+      '<div class="fbtns"><button type="button" class="btn small" data-uwfile="' + esc(q.id) + '"' + dis + '>Choose the e-mail or letter&hellip;</button></div>' +
+      '<textarea rows="6" placeholder="&hellip;or paste the e-mail here" data-uw-text="' + esc(q.id) + '"' + dis + '>' + esc(uwText[q.id] || '') + '</textarea><div class="fbtns"><button type="button" class="btn small" data-uw-read="' + esc(q.id) + '"' + dis + '>Read it</button></div>' +
+      '<p><span class="' + ((uwMsg[q.id] || {}).bad ? 'amberline' : 'foot') + '" data-uw-msg="' + esc(q.id) + '">' + esc((uwMsg[q.id] || {}).t || '') + '</span></p></details>';
+    return h + '</div>';
+  }
   /* The insurer's terms of an ordinary quote, once the client has accepted and the insurer has answered: standard rates say just that; loadings and exclusions are typed here. A counter offer has its own, plainer block. */
   function termsBlock(q, p) {
     if (q.counterOf) return counterTermsBlock(q, p);
-    var u = calc.uwOf(q); if (!u || u === 'pending' || schema.UW_DECLINED.indexOf(u) >= 0) return '';
+    if (calc.declined(q)) return declineBlock(q, p);
+    var u = calc.uwOf(q); if (!u || u === 'pending') return '';
     if (u !== 'standard' && calc.counterOffers(state, q).length && !((q.terms && q.terms.loadings || []).length + (q.terms && q.terms.exclusions || []).length)) return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4><p class="foot">The insurer’s terms are on the counter offer below.</p></div>';
     if (u === 'standard') return '<div class="uwblock"><h4>Underwriting outcome</h4><p class="uwline">Accepted at standard rates.</p></div>';
     return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4>' + termTables(q, p, u, false) + '</div>';
@@ -1048,6 +1076,13 @@
   /* ---------- block 1: current policies ---------- */
   function ageOf(it) { return it.ipAge || state.header.disabilityAge || ''; }
   /* The summary stays at the top; a row's See more opens that policy's whole detail directly under it. Each row and the totals are redrawn as you type; the detail you are typing in is not. */
+  /* Studio 3.10.3 (item 5): a joint schedule whose two lives the page cannot tell apart (one surname, nothing else that differs) asks which life is the client: never a silent guess. */
+  function jointWho(it, p) {
+    var j = it.joint; if (!j || !j.undecided) return '';
+    var dis = state.newer ? ' disabled' : '';
+    return '<p class="amberline jointwho" data-jointwho="' + p + '">This joint schedule names ' + esc(j.self) + ' and ' + esc(j.other) + ': which life is ' + esc([state.header.fname, state.header.sname].filter(Boolean).join(' ') || 'the client') + '? ' +
+      '<button type="button" class="x" data-jointself="' + p + '|self"' + dis + '>' + esc(j.self) + '</button> <button type="button" class="x" data-jointself="' + p + '|other"' + dis + '>' + esc(j.other) + '</button></p>';
+  }
   function policyCard(it, i, split) {
     var p = 'blocks.policies.items.' + i;
     return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + vb(p) +
@@ -1055,7 +1090,7 @@
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Type of policy', ptypeSel(p, it)) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
       lab('Life cover description', inp(p + '.benefits.life', 'text', '', 'e.g. Whole of life')) + lab('Severe illness description', inp(p + '.benefits.sev', 'text', '', 'e.g. Living Lifestyle Plus, standalone')) + lab('Lump sum disability description', inp(p + '.benefits.lsd', 'text', '', 'e.g. Absolute Protector Plus, OOD, to age 65')) + lab('Income protector description', inp(p + '.benefits.ip', 'text', '', 'e.g. after 24 months, to age 65')) +
-      lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
+      lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + jointWho(it, p) + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
   }
   /* Studio 3.9 (Paul): the "Loadings and exclusions" block of a current policy, below its premium and above its change moment pay-out, opening with See more: each loading (pillar, %) and each exclusion (number, type, the insurer's own wording) */
   /* Studio 3.9.2 (the Fix Skills chat's STOP): a document whose terms were never read (an older reader read it) says so in amber, with a button that reads the client's documents again (the Studio only: never in the PDF or the Presentation) */
@@ -1964,7 +1999,7 @@
   function uwSay(qid, t, bad) { uwMsg[qid] = { t: t, bad: !!bad }; var m = document.querySelector('[data-uw-msg="' + qid + '"]'); if (m) { m.textContent = t; m.className = 'breMsg' + (bad ? ' bad' : ''); } }
   function readUwEmail(qid, file) {
     var q = store.findQuote(state, qid), txt = String(uwText[qid] || '').trim();
-    if (!q || !q.counterOf) return Promise.resolve();
+    if (!q || !(q.counterOf || calc.declined(q))) return Promise.resolve();
     if (!file && !txt) { uwSay(qid, 'Paste the e-mail first, or choose its file.', true); return Promise.resolve(); }
     var key = aiKey(); keepOpen['mail|' + qid] = true;
     var nb = schema.blockOfQuote[q.kind], label = file ? file.name : 'pasted e-mail', isText = !file || /\.(eml|msg|txt|html?)$/i.test(file.name);
@@ -1979,10 +2014,10 @@
       if (!aiOn() || !key.apiKey) { toastLink('Reading a PDF or a picture of the e-mail needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000); var e0 = new Error('Reading a PDF or a picture of the e-mail needs your Anthropic key (More → Settings).'); e0.soft = true; throw e0; }
       return toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'uwemail' }); }).then(function (r) { return { data: r.data, local: false }; });
     }).then(function (r) {
-      if (D.isEmptyRead('uwemail', r.data)) { progEnd(nb, 'done', 'E-mail read: no reason in it'); uwSay(qid, 'The e-mail gives no reason for the loadings.', true); return; }
+      if (D.isEmptyRead('uwemail', r.data)) { progEnd(nb, 'done', 'E-mail read: no reason in it'); uwSay(qid, q.counterOf ? 'The e-mail gives no reason for the loadings.' : 'The e-mail gives no reason for the decline.', true); return; }
       var a = D.applyUwEmail(state, r.data, label, { quote: q }); if (a.set || a.kept) D.logDoc(state, label, 'uwemail', 'read');          // an e-mail that is not about this quote is not recorded against this client
       var nums = a.mismatch ? a.mismatch.map(function (x) { return 'CP ' + x; }).join(', ') : '';
-      var msg = a.set ? 'The reason was filled in from the e-mail' + (r.local ? ' (read on this computer: nothing was sent anywhere)' : '') + ': amber until you tick Terms checked.' : a.kept ? 'The reason was typed or checked already: kept.' : a.mismatch ? 'The e-mail names ' + nums + ', not this quote (CP ' + (q.number || 'no number yet') + '): nothing was filled in.' : 'Nothing was filled in.';
+      var msg = a.set ? 'The reason was filled in from the e-mail' + (r.local ? ' (read on this computer: nothing was sent anywhere)' : '') + ': amber until you tick ' + (q.counterOf ? 'Terms checked' : 'Reason checked') + '.' : a.kept ? 'The reason was typed or checked already: kept.' : a.mismatch ? 'The e-mail names ' + nums + ', not this quote (CP ' + (q.number || 'no number yet') + '): nothing was filled in.' : 'Nothing was filled in.';
       lastLog.push({ msg: label + ': ' + msg, warn: !a.set }); uwSay(qid, msg, !a.set);
       if (a.set) { check.settleAll(state); touch(); }
       redraw(); progEnd(nb, 'done', a.set ? 'E-mail read: reason filled' : 'E-mail read: nothing filled');
@@ -2529,6 +2564,13 @@
     store.setPath(state, p, el.tagName === 'SELECT' && k === 'bool' ? el.value === '1' : el.value, k);
     dirty = true; onDisk = false; return true;
   }
+  /* Studio 3.10.3 (Paul 08/12, item 1c): a death-related line's red "Income portion p.m. needed" goes as soon as its box holds a figure, typed or read (the label is redrawn in place; the box keeps the focus) */
+  function needLabel(el, p) {
+    var l = store.pathGet(state, p.replace(/\.(life|lsd)\.monthly$/, '')), tr = el.closest && el.closest('tr'); if (!l || !tr || l.type !== 'death') return;
+    var lf = l.life || {}, has = calc.isNum(lf.monthly) && lf.monthly > 0, need = calc.isNum(lf.lump) && lf.lump > 0 && !has;
+    Array.prototype.forEach.call(tr.querySelectorAll('small.sm'), function (sm) { sm.classList.toggle('need', need && sm.parentNode.querySelector('[data-p$=".life.monthly"]') !== null); sm.textContent = need && sm.classList.contains('need') ? 'Income portion p.m. needed' : 'Income portion p.m.'; });
+    if (has) Array.prototype.forEach.call(tr.querySelectorAll('input.noinfo'), function (x) { if (x.getAttribute('data-p') === p) { x.classList.remove('noinfo'); x.removeAttribute('title'); } });
+  }
   $('#main').addEventListener('input', function (e) {
     var el = e.target; if (el.tagName === 'SELECT' || !typed(el)) return;
     paintComputed(); paintStatuses(); saveDraft(); refreshChromeSoft();
@@ -2542,6 +2584,8 @@
     if (svt) { if (state.newer) return; var mq = store.setServicingType(state, svt, el.value); if (mq) { cur = schema.blockOfQuote[mq.kind]; check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); toast('Moved to ' + schema.blocksById[cur].title + '.', 3000); } return; }          // round 2.0: the type of servicing decides the block (a bare Serv quote's direction is the adviser's to correct)
     var svp = el.getAttribute && el.getAttribute('data-svpol');
     if (svp) { if (state.newer) return; store.setOnPolicy(state, svp, el.value); check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); return; }          // round 2.0: the ONE current policy a servicing quote is about
+    var dcr = el.getAttribute && el.getAttribute('data-declinereason');
+    if (dcr) { if (state.newer) return; store.setDeclineReason(state, dcr, el.value); dirty = true; onDisk = false; touch(); redraw(); return; }          // item 4c: the adviser's own reason for the decline
     var uwr = el.getAttribute && el.getAttribute('data-uwreason');
     if (uwr) { if (state.newer) return; store.setUwReason(state, uwr, el.value); check.settleAll(state); dirty = true; onDisk = false; touch(); redraw(); return; }          // the adviser's own reason for the loadings: it is his word, a later e-mail never replaces it
     var pick = el.getAttribute && el.getAttribute('data-replpick'), sec = el.getAttribute && el.getAttribute('data-second'), ans = el.getAttribute && el.getAttribute('data-replans');
@@ -2552,7 +2596,7 @@
     }
     var p = el.getAttribute('data-p'); if (!p) return;
     var sm = el.tagName === 'SELECT' && /^(blocks\.\w+\.quotes\.\d+)\.status$/.exec(p);
-    if (sm) { store.setStatus(state, sm[1], el.value); dirty = true; onDisk = false; touch(); redraw(); warnAcceptance(sm[1]); toHistory(sm[1]); return; }          // Accepted goes to underwriting by itself
+    if (sm) { store.setStatus(state, sm[1], el.value); dirty = true; onDisk = false; touch(); redraw(); var au = autoNote(store.takeAuto()); if (!au) warnAcceptance(sm[1]); toHistory(sm[1]); return; }          // Accepted goes to underwriting by itself
     var um = el.tagName === 'SELECT' && /^(blocks\.\w+\.quotes\.\d+)\.uw$/.exec(p);
     if (um) { store.setUw(state, um[1], el.value || null); dirty = true; onDisk = false; touch(); redraw(); toHistory(um[1]); return; }
     var bm = el.tagName === 'SELECT' && /^(blocks\.policies\.items\.\d+)\.brokerRecord$/.exec(p);
@@ -2563,6 +2607,7 @@
     if (el.tagName === 'INPUT' && /\.quotes\.\d+\.premium$/.test(p) && (store.pathGet(state, p.replace(/\.premium$/, '')) || {}).counterOf) { check.settleAll(state); touch(); redraw(); return; }          // a premium typed on a counter offer quote is the adviser's check of the figure (the letter's figure follows it): the warning and the premium line are drawn again
     var k = el.getAttribute('data-k'), v = store.pathGet(state, p);
     if (el.tagName === 'INPUT') { el.value = dispIn(v, k, p); el.classList.toggle('isna', v === 'N/A' || v === 'Not found'); }
+    if (el.tagName === 'INPUT' && /\.lines\.\d+\.(life|lsd)\.monthly$/.test(p)) needLabel(el, p);          // Studio 3.10.3 (item 1c): the red label goes as soon as the box holds a figure
     touch(); paintComputed(); paintStatuses();
   });
   $('#main').addEventListener('click', function (e) {                                                      // a View button opens the document inside the page (also in a read-only file)
@@ -2570,7 +2615,7 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
@@ -2579,6 +2624,8 @@
     if (state.newer) return;
     if (t.hasAttribute('data-revive')) { var rq = store.pathGet(state, t.getAttribute('data-revive')); if (rq) { rq.status = 'pending'; rq.uw = null; } touch(); redraw(); return; }          // Studio 2.5: a quote sent to History by mistake comes back as a proposal
     if (t.hasAttribute('data-addcounter')) { addCounter(t.getAttribute('data-addcounter')); return; }
+    if (t.hasAttribute('data-jointself')) { var js = t.getAttribute('data-jointself').split('|'); if (store.setJointSelf(state, js[0], js[1])) { check.settleAll(state); touch(); redraw(); } return; }
+    if (t.hasAttribute('data-confirmdecline')) { if (store.confirmDecline(state, t.getAttribute('data-confirmdecline'))) { touch(); redraw(); } return; }
     if (t.hasAttribute('data-confirmterms')) { if (store.confirmTerms(state, t.getAttribute('data-confirmterms'))) { check.settleAll(state); touch(); redraw(); } return; }
     if (t.hasAttribute('data-addterm')) { var at2 = pathOf(t.getAttribute('data-addterm')); store.addTerm(state, at2[0], at2[1]); touch(); redraw(); return; }
     if (t.hasAttribute('data-delterm')) { var dt = pathOf(t.getAttribute('data-delterm')); store.removeTerm(state, dt[0], dt[1], +dt[2]); touch(); redraw(); return; }

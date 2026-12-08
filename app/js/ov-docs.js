@@ -139,7 +139,7 @@
       'For a quote that does not list needs separately (other insurers), give one line of type "other" for each benefit with its label. printedTotals is only a figure the document itself LABELS as a total (Total, Total cover); never one need\'s own figure (the household\'s monthly figure is not a total); leave it null if it prints none. ' +
       'Also give the quote\'s own Underwriting terms page (Studio 3.9): it is kept APART from the quote\'s terms (a counter offer\'s loadings and exclusion numbers still come from its letter only) and tells the client\'s CURRENT POLICY its loadings and exclusions. ' + UW_TERMS + ' ' +
       CMP_Q + ' ' + BR_GRID,
-    policy: 'POLICY FEE (Studio 3.10.2): give "premium" exactly as the schedule prints the total premium, and "policyFee": n, the policy fee it prints (BrightRock prints a premium excluding a policy fee of R20.00: give 20), or null when it prints none. This is a policy schedule from ANY insurer. OWNER AND PURPOSE (Studio 3.10, item 10): give "owner": the policy owner (or payer) exactly as printed, or null, and "purpose": "keyman" | "buy and sell" | "contingent liability" | "business assurance" when the schedule says the policy is one of these, else null; never guess. JOINT LIFE (Studio 3.10): when ONE schedule covers TWO lives assured (one policy number), give "joint": { "lives": ["full name of each life assured as printed"], "premiumPerLife": [{ "life": "name", "premium": n }] ONLY when the schedule prints a premium per life, else null }, give each life\'s benefits as lines of their own with "lifeAssured": "that life\'s name", and give "premium" as the ONE premium printed for the policy; when the text layer is garbled or empty, read the PAGE IMAGES. Return { "docKind": "personal policy" when it is a policy the CLIENT owns (a schedule, cover summary or contract), or "group benefit statement" / "retirement fund statement" when it is an employer\'s group risk benefit statement, a membership certificate or a pension / provident / umbrella fund statement (then the other fields may be null), "insurer": "text", "product": "text", "policyNo": "text", "quoteNo": "the cover proposal (CP) number the policy was issued from, when the schedule prints one, else null", "doc": "dd/mm/yyyy (date of commencement)", "scheduleDate": "dd/mm/yyyy (the date printed on the schedule itself, or null)", "rates": "the rates the schedule prints, e.g. Non-smoker rates or Smoker rates; (Studio 3.9.3) the smoker status in ANY form it is printed, scanned pages included: a rates line, "Smoker status: Non-smoker", or the life assured\'s own line such as "Name: <name> (male, non-smoker)" (often on page 1): return it as "Non-smoker rates" or "Smoker rates"; null only when nothing on the document says it", "premium": n (monthly), "aci": n, "aciText": "the yearly premium increase as the schedule words it: a fixed increase as e.g. 10% fixed, an age-rated one as e.g. 7.5% + age rated, or null (never the yearly base increase)", "abi": n, "baseIncrease": n (the yearly BASE benefit increase printed for the policy, e.g. 3), "ipAge": n (the age disability and income cover run to: 65 unless the schedule says 70), "ceded": true only when the schedule says the policy or a benefit is ceded, else false, "broker": "the broker or financial adviser the schedule names as broker on record, as printed, or null", "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } or null (only a figure the schedule itself LABELS as a total; never one need\'s own figure, such as the household\'s monthly) }. ' +
+    policy: 'EXTRA BENEFITS (Studio 3.10.3): list every OTHER benefit the schedule prints, per life, that is not life cover, severe illness, lump sum disability or the income protector itself (e.g. a Retrenchment Protector, with its own monthly amount) in "extras": [{ "name": "the benefit\'s name exactly as printed", "monthly": n or null, "lump": n or null, "period": "its term or payment period as printed", "wording": "the schedule\'s own short description", "lifeAssured": "the life it covers, as printed" }]; NEVER add such a benefit into the income protector figure or any line; read the page images when the text layer is garbled' + 'POLICY FEE (Studio 3.10.2): give "premium" exactly as the schedule prints the total premium, and "policyFee": n, the policy fee it prints (BrightRock prints a premium excluding a policy fee of R20.00: give 20), or null when it prints none. This is a policy schedule from ANY insurer. OWNER AND PURPOSE (Studio 3.10, item 10): give "owner": the policy owner (or payer) exactly as printed, or null, and "purpose": "keyman" | "buy and sell" | "contingent liability" | "business assurance" when the schedule says the policy is one of these, else null; never guess. JOINT LIFE (Studio 3.10): when ONE schedule covers TWO lives assured (one policy number), give "joint": { "lives": ["each life assured EXACTLY as printed, with title and initials"], "premiumPerLife": [{ "life": "name", "premium": n }] ONLY when the schedule prints a premium per life, else null }, give each life\'s benefits as lines of their own with "lifeAssured": "that life\'s name EXACTLY as printed, with its title and initials (e.g. MR R SURNAME)", and give "premium" as the ONE premium printed for the policy; when the text layer is garbled or empty, read the PAGE IMAGES. Return { "docKind": "personal policy" when it is a policy the CLIENT owns (a schedule, cover summary or contract), or "group benefit statement" / "retirement fund statement" when it is an employer\'s group risk benefit statement, a membership certificate or a pension / provident / umbrella fund statement (then the other fields may be null), "insurer": "text", "product": "text", "policyNo": "text", "quoteNo": "the cover proposal (CP) number the policy was issued from, when the schedule prints one, else null", "doc": "dd/mm/yyyy (date of commencement)", "scheduleDate": "dd/mm/yyyy (the date printed on the schedule itself, or null)", "rates": "the rates the schedule prints, e.g. Non-smoker rates or Smoker rates; (Studio 3.9.3) the smoker status in ANY form it is printed, scanned pages included: a rates line, "Smoker status: Non-smoker", or the life assured\'s own line such as "Name: <name> (male, non-smoker)" (often on page 1): return it as "Non-smoker rates" or "Smoker rates"; null only when nothing on the document says it", "premium": n (monthly), "aci": n, "aciText": "the yearly premium increase as the schedule words it: a fixed increase as e.g. 10% fixed, an age-rated one as e.g. 7.5% + age rated, or null (never the yearly base increase)", "abi": n, "baseIncrease": n (the yearly BASE benefit increase printed for the policy, e.g. 3), "ipAge": n (the age disability and income cover run to: 65 unless the schedule says 70), "ceded": true only when the schedule says the policy or a benefit is ceded, else false, "broker": "the broker or financial adviser the schedule names as broker on record, as printed, or null", "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } or null (only a figure the schedule itself LABELS as a total; never one need\'s own figure, such as the household\'s monthly) }. ' +
       '"aciPoints" is the yearly premium increase in ONE to THREE very short points, at most 40 characters each, the gist only (for example "Reviewed yearly after year 1", "Extra cover priced pro rata"); NEVER a paragraph; null when the schedule only gives a percentage. ' +
       'The four "benefits" are a very short description of each benefit, read from the schedule, for ANY insurer: ONE or TWO short lines each (about 60 characters), no amounts, null for a benefit the policy does not have. ' +
       'Life cover: whole of life or term, and to what age. Severe illness: the product name and type (for example Living Lifestyle Plus), standalone or accelerated, a top-up and an extended option if there are any, whole of life. ' +
@@ -441,17 +441,70 @@
   /* Studio 3.10 (Paul, item 2): JOINT LIFE. A schedule that covers two lives (one policy number) is ONE policy: the life whose name is this client's is "self", the other is "other"; each line says whose benefit it is (lifeAssured).
      The premium is never split: a premium printed per life (BrightRock) gives this client's own premium (and the other's, shown, not counted); one premium for both (Liberty) is the joint premium, in full. */
   function nameWords(v) { return String(v || '').toLowerCase().replace(/\b(mr|mrs|ms|miss|dr|prof)\b\.?/g, ' ').replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1; }); }
-  function isOtherLife(nm, jn) { if (!s(nm)) return false; var w = nameWords(nm), me = nameWords(jn.self), ot = nameWords(jn.other); var mine = me.length && me[0] && w.indexOf(me[0]) >= 0, theirs = ot.length && ot[0] && w.indexOf(ot[0]) >= 0; return !!theirs && !mine; }
+  /* Studio 3.10.3 (Paul's real client, item 5): two lives printed with title + initial + the SAME surname ("MR R SURNAME" / "MRS L SURNAME") reduced to the surname alone and could not be told apart. A life is read whole:
+     its title (Mr = male, Mrs / Ms / Miss = female), its first names, its initials (single letters kept; a first name gives its own initial), and the surname is left out (the client's surname, else the last word): a shared
+     surname never decides. */
+  function lnorm(v) { return String(v || '').toLowerCase().replace(/[^a-z]/g, ''); }
+  /* two words the same, or one letter apart (a letter added, dropped or changed) when both are four letters or more */
+  function nearWord(a, b) {
+    a = String(a || ''); b = String(b || ''); if (a === b) return true; if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
+  var TITLE_SEX = { mr: 'm', mrs: 'f', ms: 'f', miss: 'f', mev: 'f', mnr: 'm' };
+  function lifeOf(v, surname) {
+    var t = String(v || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(Boolean), title = null;
+    var ti = t.findIndex(function (w) { return /^(mr|mrs|ms|miss|mev|mnr)$/.test(w); }); if (ti > 0) t = t.slice(ti);          /* a label in front of the life ("Joint Life Cover - Mrs <surname>") is not part of it */
+    while (t.length && /^(mr|mrs|ms|miss|dr|prof|mev|mnr|adv|rev)$/.test(t[0])) { if (TITLE_SEX[t[0]]) title = t[0]; t.shift(); }
+    var sw = String(surname || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(Boolean);
+    /* the surname is taken off the end whole (a compound surname too), also when the schedule spells it one letter differently from the Fact Find; a life written as title + surname then has only its title to decide (the Fix Skills chat's
+       real-file test of 8936dd3: "Joint Life Cover - Mrs <surname>") */
+    if (sw.length && t.length >= sw.length && t.slice(-sw.length).every(function (w, i) { return nearWord(w, sw[i]); })) t = t.slice(0, -sw.length);
+    else if (t.length > 1) t = t.slice(0, -1);
+    else if (t.length === 1 && t[0].length > 1 && sw.some(function (x) { return nearWord(t[0], x); })) t = [];
+    var first = t.filter(function (w) { return w.length > 1; }), initials = t.map(function (w) { return w.charAt(0); });
+    return { title: title, sex: title ? TITLE_SEX[title] : null, first: first, initials: initials };
+  }
+  /* -1: clearly another person; 0: nothing tells; 1, 2, 3: the more it agrees (an initial, a first name, and the title's sex agreeing). me = { first, initial, sex } of this client. */
+  function lifeScore(life, me) {
+    var sc = 0;
+    if (me.first && life.first.length) { if (life.first.indexOf(me.first) >= 0) sc += 2; else return -1; }
+    else if (me.initial && life.initials.length) { if (life.initials[0] === me.initial) sc += 1; else return -1; }
+    if (me.sex && life.sex) { if (life.sex === me.sex) sc += 1; else return -1; }
+    return sc;
+  }
+  function meOf(state) {
+    var h = (state && state.header) || {}, fh = (state && state.factFind && state.factFind.facts && state.factFind.facts.header) || {};
+    var fn = nameWords(h.fname || fh.fname)[0] || null, g = String(fh.gender || '').toLowerCase();
+    return { first: fn, initial: fn ? fn.charAt(0) : (String(h.fname || '').trim().charAt(0).toLowerCase() || null), sex: /^f/.test(g) ? 'f' : /^m/.test(g) ? 'm' : null, sname: h.sname || fh.sname || '' };
+  }
+  /* Is this line's life the OTHER life? It must agree with the other life and not with this client's (by what differs between the two: first name, initial, title). */
+  function sameLife(a, b) {
+    if (a.first.length && b.first.length) return a.first[0] === b.first[0] && (!a.sex || !b.sex || a.sex === b.sex);
+    if (a.initials.length && b.initials.length && a.initials[0] !== b.initials[0]) return false;
+    if (a.sex && b.sex && a.sex !== b.sex) return false;
+    return !!(a.initials.length && b.initials.length) || !!(a.sex && b.sex);
+  }
+  function isOtherLife(nm, jn) {
+    if (!s(nm)) return false;
+    var sn = jn.sname || '', w = lifeOf(nm, sn), me = lifeOf(jn.self, sn), ot = lifeOf(jn.other, sn);
+    if (lnorm(nm) === lnorm(jn.other) && lnorm(jn.other) !== lnorm(jn.self)) return true;
+    if (lnorm(nm) === lnorm(jn.self)) return false;
+    return sameLife(w, ot) && !sameLife(w, me);
+  }
   function jointFrom(state, item, data) {
     var j = data && data.joint; if (!j || !Array.isArray(j.lives) || j.lives.filter(function (x) { return s(x); }).length < 2) return null;
-    var h = (state && state.header) || {}, me = nameWords([h.fname, h.sname].join(' ')), lives = j.lives.map(s).filter(Boolean);
-    var score = function (nm) { var w = nameWords(nm); return me.length && me[0] && w.indexOf(me[0]) >= 0 ? 2 : 0; };
-    var self = lives.slice().sort(function (a, b) { return score(b) - score(a); })[0], other = lives.filter(function (x) { return x !== self; })[0] || '';
+    var me = meOf(state), lives = j.lives.map(s).filter(Boolean);
+    var sc = lives.map(function (nm) { return lifeScore(lifeOf(nm, me.sname), me); });
+    var best = sc.indexOf(Math.max.apply(null, sc)), sure = sc.filter(function (x) { return x === sc[best]; }).length === 1 && sc[best] >= 0 && (sc[best] > 0 || sc.some(function (x) { return x < 0; }));
+    var self = lives[best], other = lives.filter(function (x, i) { return i !== best; })[0] || '';
+    var jn = { self: self, other: other, sname: me.sname };
     var per = Array.isArray(j.premiumPerLife) ? j.premiumPerLife.filter(function (x) { return x && calc.isNum(n(x.premium)); }) : [], mineP = null, otherP = null;
-    per.forEach(function (x) { if (score(x.life) || (!isOtherLife(x.life, { self: self, other: other }) && s(x.life) === self)) mineP = n(x.premium); else otherP = n(x.premium); });
+    per.forEach(function (x) { if (!isOtherLife(x.life, jn) && (lnorm(x.life) === lnorm(self) || lifeScore(lifeOf(x.life, me.sname), me) > 0)) mineP = n(x.premium); else otherP = n(x.premium); });
     item.joint = { self: self, other: other, premium: calc.isNum(mineP) ? 'perLife' : 'joint', otherPremium: calc.isNum(otherP) ? otherP : null };
+    if (!sure) item.joint.undecided = true;          /* never a silent guess: an amber check asks which life is the client */
     if (calc.isNum(mineP)) item.premium = mineP;
-    return { self: self, other: other };
+    return jn;
   }
   function applyPolicy(state, item, data, file) {
     if (state && state.blocks && state.blocks.group) unplaceGroup(state, file);          /* Studio 3.10 (item 1): one document is never in both */
@@ -473,6 +526,10 @@
     if (data.benefits && typeof data.benefits === 'object') { item.benefits = item.benefits || {}; ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { if (s(data.benefits[k])) item.benefits[k] = s(data.benefits[k]); }); }
     var jn = jointFrom(state, item, data);          /* Studio 3.10 (Paul, item 2): a joint-life schedule */
     if (data.lines && data.lines.length) item.lines = data.lines.map(function (l) { var x = line(l, src); if (jn && l && isOtherLife(l.lifeAssured, jn)) x.assured = 'other'; return x; });
+    if (Array.isArray(data.extras)) {          /* Studio 3.10.3 (item 6): every extra benefit (a Retrenchment Protector) is its own item, never a line and never in a total */
+      var ex = data.extras.filter(function (x) { return x && s(x.name); }).map(function (x) { return { name: s(x.name), monthly: calc.isNum(n(x.monthly)) ? n(x.monthly) : null, lump: calc.isNum(n(x.lump)) ? n(x.lump) : null, period: s(x.period) || '', wording: s(x.wording) || '', assured: jn && isOtherLife(x.lifeAssured, jn) ? 'other' : null, life: s(x.lifeAssured) || '', src: { kind: 'schedule', file: String(file || '') }, st: 'verify', by: 'page' }; });
+      if (ex.length) item.extras = ex; else delete item.extras;
+    }
     if (data.printedTotals && typeof data.printedTotals === 'object') item.printedTotals = pillarsOf(data.printedTotals);          // Studio 3.1 (spec 4.4): the schedule's own totals, shown under its lines
     store.flattenPolicyLines(item);                                                                         // the need-by-need lines are for a BrightRock policy only: any other insurer's policy is one row with its benefits
     if (calc.retypeLines(item)) (item.lines || []).forEach(calc.settleLine);                                  // Studio 3.5.6: a BrightRock line labelled Additional expense needs is the dread need, its amount severe illness
@@ -1000,6 +1057,15 @@
   function applyUwEmail(state, data, file, o) {
     o = o || {}; data = data || {};
     var res = { set: false, kept: false, mismatch: null, noReason: false, noQuote: false }, c = o.quote && o.quote.counterOf ? o.quote : null;
+    var dq = !c && o.quote && calc.declined(o.quote) ? o.quote : null;          // Studio 3.10.3 (item 4c): a quote the insurer declined takes the reason for the decline (uwReason), with the same reader and source
+    if (dq) {
+      var dr = s(data.reason); if (!dr) { res.noReason = true; return res; }
+      var dn = (Array.isArray(data.numbers) ? data.numbers : []).map(qkey).filter(Boolean);
+      if (dn.length && dn.indexOf(qkey(dq.number)) < 0) { res.mismatch = dn; return res; }
+      var dc = dq.uwReason; if (dc && typeof dc === 'object' && s(dc.text) && (dc.by === 'person' || dc.st === 'confirmed')) { res.kept = true; return res; }
+      var dsrc = srcOf('uwemail', file); dsrc.date = dmy(data.date) || null; dsrc.subject = s(data.subject); dsrc.sender = s(data.from);
+      dq.uwReason = { text: dr, src: dsrc, st: 'verify', by: o.by || 'page' }; res.set = true; return res;
+    }
     if (!c) { res.noQuote = true; return res; }
     var reason = s(data.reason); if (!reason) { res.noReason = true; return res; }
     var nums = (Array.isArray(data.numbers) ? data.numbers : []).map(qkey).filter(Boolean);
@@ -1057,6 +1123,21 @@
   }
   var oldWord = calc.oldWord;
   var digits = function (x) { return String(x || '').replace(/\D/g, ''); };
+  /* Studio 3.10.3 (Paul 08/12, item 1b): when no block carries the quote's CP number (the office typed a stale number), an FNA or quote block of the SAME kind still matches when its figures prove it is the same quote: the premium
+     within R1 (with or without the policy fee) AND the same date or the same lump sums on the lines both have. Never on kind alone; when two blocks prove it, none is taken. */
+  var PROOF = function (p) { return 'The overview\u2019s ' + p.kind + ' block is numbered ' + p.block + ', the ' + (p.kind === 'FNA' ? 'quote' : 'quote') + ' is CP ' + p.quote + ': figures taken because the cover amounts match'; };
+  function provenBlock(mine, q) {
+    var near = function (a, v) { return calc.isNum(v) && a.some(function (x) { return Math.abs(x - v) <= 0.5; }); };
+    var lumps = []; calc.activeLines(q).forEach(function (l) { if (!/^(household|child|debt|death)$/.test(l.type)) return; ['life', 'sev', 'lsd'].forEach(function (pid) { var v = l[pid] && typeof l[pid] === 'object' ? n(l[pid].lump) : null; if (calc.isNum(v) && v > 0 && lumps.indexOf(v) < 0) lumps.push(v); }); });
+    var pr = n(q.premium), ex = n(calc.exFee(q)), qd = dmy(q.date);
+    var ok = mine.filter(function (b) {
+      var a = Array.isArray(b.amounts) ? b.amounts : []; if (!a.length || !s(b.number)) return false;
+      var prem = a.some(function (x) { return (calc.isNum(pr) && Math.abs(x - pr) <= 1) || (calc.isNum(ex) && Math.abs(x - ex) <= 1); });
+      var hit = lumps.filter(function (v) { return near(a, v); }).length, lumpOk = hit >= 2 && hit * 2 >= lumps.length, dateOk = !!(qd && s(b.date) && dmy(b.date) === qd);
+      return prem && (dateOk || lumpOk);
+    });
+    return ok.length === 1 ? { b: ok[0], num: false, proof: { block: s(ok[0].number), quote: s(q.number) || '?', kind: q.kind === 'fna' || q.kind === 'svfna' ? 'FNA' : 'quote' } } : null;
+  }
   function blockFor(blocks, ow) {          // the block of the overview that matches the item; by its number, or the one block of that kind when neither side has a number; an old Fact Find's debts are the client's, for every item
     var ff = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() === 'factfind'; })[0]; if (ff) return { b: { kind: 'factfind', debts: ff.debts }, num: false };          /* Studio 3.8: an old Fact Find gives the client's debts only, never a quote's death-related income portion */
     var kind = !ow.o.kind ? 'policy' : (ow.o.kind === 'fna' || ow.o.kind === 'svfna') ? 'fna' : 'quote';
@@ -1068,7 +1149,7 @@
       var qn = digits(ow.o.quoteNo); if (qn) { hit = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === qn || digits(b.quoteNo) === qn) && !digits(b.policyNo); })[0]; if (hit) return { b: hit, num: true }; }
     }
     /* Studio 3.8 (Paul, item 6): a quote or an FNA takes a figure ONLY from the block with the SAME CP number, under any kind; never a block on the same policy, never the one block of its kind */
-    if (kind !== 'policy') { var qh = own ? blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0] : null; return qh ? { b: qh, num: true } : null; }
+    if (kind !== 'policy') { var qh = own ? blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0] : null; return qh ? { b: qh, num: true } : provenBlock(mine, ow.o); }
     if (kind === 'quote' && own) {          /* Studio 3.5.4 (item 4): a quote block filed under another kind but printing this quote's number; a servicing quote by the policy it is on when its block is the only one on that policy */
       hit = blocks.filter(function (b) { return b && s(b.kind).toLowerCase() !== 'factfind' && (digits(b.number) === own || digits(b.quoteNo) === own); })[0]; if (hit) return hit;
       var on = digits(ow.o.onPolicy && ow.o.onPolicy.number);
@@ -1105,7 +1186,7 @@
       if (clCells(l).some(function (c) { var v = /^R/i.test(c) ? clAmt(c) : null; return v !== null && v >= 1000; }) || CL_NEED.test(clLabel(l))) return null;          // a need's row that names an insurer is not a heading
       var on = /\bon\s+(?:policy\s+)?(?:no\.?\s*)?(\d{6,12})\b/i.exec(t), pol = on ? on[1] : null, num = nums.filter(function (x) { return x !== pol; })[0] || pol;
       var kind = /\bFNA\b|FINANCIAL\s+NEEDS/i.test(t) ? 'fna' : /SERVIC|PROPOSED|QUOTE|SHORTFALL|REDUCED|COMPARATIVE/i.test(t) ? 'quote' : (section || 'policy');
-      return { kind: kind, insurer: (CL_INSURERS.exec(t) || [])[1] || null, number: num, policyNo: pol && pol !== num ? pol : null, heading: t, debts: [], deathIncomePortion: null, householdWaiting: null };
+      return { kind: kind, insurer: (CL_INSURERS.exec(t) || [])[1] || null, number: num, policyNo: pol && pol !== num ? pol : null, heading: t, debts: [], deathIncomePortion: null, householdWaiting: null, date: null, amounts: [], ipFirst: null, extras: [] };
     }
     /* Studio 3.10.2 (the Fix Skills chat's real-file test of 8bd05a2): an overview printed from Excel puts the figures on rows of their OWN, above and below the label (the death lump on the row BEFORE
        DEATH RELATED NEEDS, the income portion alone on the row after (WOL); a debt's lumps on the row before or beside DEBT - <name>, its term, waiting period, ACI and PREMIUM on the next row, its monthly
@@ -1113,13 +1194,36 @@
     var isNeedLine = function (j) { var lb = clLabel(lines[j]); return !!(lb && CL_NEED.test(lb)) || !!headerOf(lines[j]); };
     var termish = function (j) { return clCells(lines[j]).some(function (c) { return /%$/.test(c) || /^\d+\s*(months?|weeks?|days?|years?)$/i.test(c) || /^whole\s*of\s*life$/i.test(c); }); };
     var plainAmts = function (j) { if (termish(j)) return null; var a = clAmts(lines[j]); return a.length ? a : null; };
+    /* Studio 3.10.3 (Paul 08/12, item 1a): a part headed "... cont" (FINANCIAL NEEDS ANALYSIS cont) is the CONTINUATION of the block before it: its own number and date are ignored and its rows join that block */
+    var contNext = false, sinceHead = 99, prevBlock = null, prevHeadAt = -9;
     lines.forEach(function (l, i) {
       var t = String(l).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+      var isCont = /\b(cont|cont'?d|continued)\b\.?/i.test(t) && /CURRENT\s+PERSONAL\s+COVER|FINANCIAL\s+NEEDS\s+ANALYSIS|PROPOSED|SERVIC/i.test(t);
       if (/CURRENT\s+PERSONAL\s+COVER/i.test(t)) section = 'policy';
       else if (/FINANCIAL\s+NEEDS\s+ANALYSIS/i.test(t)) section = 'fna';
       else if (/PROPOSED/i.test(t)) section = 'quote';
-      var h = headerOf(l); if (h) { cur = h; blocks.push(cur); return; }
+      if (isCont && cur) contNext = true;
+      var h = headerOf(l);
+      /* Studio 3.10.3 (the Fix Skills chat's real-file test of 8936dd3): the office prints the insurer and product on one line and the policy number on the NEXT line, with the block's first row of figures; the two lines are one heading
+         (the next line's figures stay the block's first row) */
+      if (!h && CL_INSURERS.test(t) && !/\b\d{6,12}\b/.test(t) && !clAmts(l).length) {          /* the retest of 93de777: the number may come two or three lines later ("PROTECTOR <number>"), after a figures row */
+        for (var hx = i + 1; hx < Math.min(lines.length, i + 4) && !h; hx++) {
+          var nx = String(lines[hx]).replace(/\bR\s*-?\d[\d ,]*\.\d{2}\b/g, ' '), nn = /\b(\d{6,12})\b/.exec(nx);
+          if (CL_INSURERS.test(nx) || /\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(nx)) break;
+          if (nn) { h = headerOf(t.replace(/\s*\|.*$/, '') + ' ' + nn[1]); if (h) h._span = [i, hx]; }
+        }
+      }
+      if (h && cur) { prevBlock = cur; prevHeadAt = i; }
+      if (h && (contNext || (isCont && cur))) { contNext = false; sinceHead = 99; return; }          // the continuation's own heading (stale number) is not a new block
+      if (h) { if (!h._span) h._span = [i, i]; cur = h; blocks.push(cur); sinceHead = 0; var hd = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(t); if (hd && !/\bDOC\b/i.test(t)) cur.date = hd[1] + '/' + hd[2] + '/' + hd[3]; return; }
       if (!cur) return;
+      if (isCont) return;
+      sinceHead++;
+      if (!cur.date && sinceHead <= 2 && !clAmts(l).length) { var bd = /^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*$/.exec(t); if (bd) { cur.date = bd[1] + '/' + bd[2] + '/' + bd[3]; return; } }          // the block's own date on the line under its heading
+      if (contNext && /^\s*\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\s*$/.test(t)) return;          // the continuation's own date
+      if (/^total\s+covers\s+for\b/i.test(t)) { cur = null; return; }          /* the retest of 93de777: the block ends at TOTAL COVERS FOR */
+      { var la = clAmts(l); if (la.length === 1 && !clLabel(l)) cur.lastLone = { v: la[0], i: i }; }          /* a figure on a row of its own (a Retrenchment Protector's) */
+      clAmts(l).forEach(function (v) { cur.amounts.push(v); });          // Studio 3.10.3 (item 1b): every figure of the block, to prove it is the same quote when its number is stale
       var lab = clLabel(l), j, k;
       if (/^death\s*related/i.test(lab) && cur.deathIncomePortion === null) {
         var wol = -1;
@@ -1133,6 +1237,25 @@
         }
         return;
       }
+      /* Studio 3.10.3 (item 6): an extra benefit the office prints on a row of its own (a Retrenchment Protector) is its own figure, never part of the income protector; an income protector row gives that benefit's figure (for the check) */
+      /* the label may be split over two lines ("Retrenchment" / "Protector"); its figure is on its own row, or printed ABOVE the label (the figure, "Age 65", then the label) in the real classic overview */
+      var retr = /^retrenchment\b/i.test(lab) || /retrenchment\s*protector/i.test(lab);
+      /* a Retrenchment label printed right after a heading belongs to the figure printed just BEFORE that heading (the previous policy's), the real overview's order */
+      if (retr && !plainAmts(i) && prevBlock && sinceHead <= 4 && prevBlock.lastLone && prevBlock.lastLone.i >= prevHeadAt - 2) {
+        if (!prevBlock.extras.some(function (x) { return x.monthly === prevBlock.lastLone.v; })) prevBlock.extras.push({ name: 'Retrenchment Protector', monthly: prevBlock.lastLone.v });
+        prevBlock.lastLone = null; return;
+      }
+      if (retr) {
+        var fig = plainAmts(i);
+        for (k = i - 1; !fig && k >= Math.max(0, i - 3); k--) { var lk = clLabel(lines[k]); if (headerOf(lines[k]) || /payable\s+within/i.test(lk)) break; var ak = plainAmts(k); if (ak && (!lk || /^age\s*\d+$/i.test(lk))) fig = ak; }
+        for (k = i + 1; !fig && k < Math.min(lines.length, i + 3); k++) { if (isNeedLine(k)) break; fig = plainAmts(k); }
+        if (fig && !cur.extras.some(function (x) { return x.monthly === fig[fig.length - 1]; })) cur.extras.push({ name: 'Retrenchment Protector', monthly: fig[fig.length - 1] });
+        return;
+      }
+      if (/^protector$/i.test(lab)) return;          /* the second word of a split "Retrenchment / Protector" label */
+      if (/income\s*protect/i.test(lab) && cur.ipFirst === null) { var r7 = plainAmts(i); if (r7) cur.ipFirst = r7[r7.length - 1]; }          /* the row's own figure only */
+      /* the income protector's figure on a row of its own, "Payable within the first 24 months" under it */
+      if (/payable\s+within/i.test(lab) && cur.ipFirst === null && i > 0) { var r8 = plainAmts(i - 1); if (r8 && !clLabel(lines[i - 1])) cur.ipFirst = r8[r8.length - 1]; }
       if (/^household/i.test(lab) && !cur.householdWaiting) {
         for (k = i; k < Math.min(lines.length, i + 3); k++) { var w = clCells(lines[k]).filter(function (x) { var m = /^(\d+)\s*(months?|weeks?|days?)$/i.exec(x); return m && !(/^month/i.test(m[2]) && +m[1] > 24); })[0]; if (w) { cur.householdWaiting = w; break; } }
       }
@@ -1145,7 +1268,67 @@
         cur.debts.push({ name: name || lab, bank: bank ? bank[1] : null, instalment: inst });
       }
     });
+    centreRows(lines, blocks);
+    blocks.forEach(function (b) { delete b._span; });
     return { date: date, blocks: blocks, local: true };
+  }
+  /* Studio 3.10.3 (the Fix Skills chat's correction after the retest of 9aac92f): the classic overview is printed from Excel, where a policy's name cell is MERGED and vertically CENTRED over all of its rows, so its heading
+     (the insurer line and the "PROTECTOR <number>" line) sits in the MIDDLE of its rows, not on top. A figures row (two or more rand amounts and no words) with the lines that follow it (Payable within, the life's name, a lone
+     figure and its Retrenchment Protector label) is one row; the rows of a CURRENT PERSONAL COVERS stretch are shared out among its headings so that each heading is as centred among its own rows as it can be (a row inside a
+     heading's lines is centred). Each row keeps its life ("Mrs <surname>"), its income protector (the row's last figure when "Payable within" follows) and its Retrenchment Protector. Only used where such rows exist: other
+     layouts keep the line-by-line reading. */
+  var ROW_NOISE = /^(payable\s+within|the\s+first\s+\d+|months?|age\s*\d+|age\s+rated|retrenchment|protector|wol|\(ood\)|n\/a|smoker\s+rates|non-?smoker\s+rates|doc\b)/i;
+  var ROW_PRODUCT = /\b(protector|plus|cover|option|lifestyle|renewable|top-up|extended|wol|ood|policy|benefit)\b/i;
+  function centreRows(lines, blocks) {
+    var heads = blocks.filter(function (b) { return b.kind === 'policy' && b._span; }); if (!heads.length) return;
+    var first = heads[0]._span[0], startAt = 0, endAt = lines.length;
+    for (var a = first; a >= 0; a--) { if (/CURRENT\s+PERSONAL\s+COVER/i.test(lines[a])) { startAt = a + 1; break; } }
+    var lastHead = heads[heads.length - 1]._span[1];
+    for (var z = lastHead + 1; z < lines.length; z++) { var tz = String(lines[z]); if (/^\s*total\s+covers\s+for\b/i.test(tz) || /FINANCIAL\s+NEEDS\s+ANALYSIS|PROPOSED|SERVIC/i.test(tz) || blocks.some(function (b) { return b.kind !== 'policy' && b._span && b._span[0] === z; })) { endAt = z; break; } }
+    var inHead = function (k) { return heads.some(function (h) { return k >= h._span[0] && k <= h._span[1]; }) || blocks.some(function (b) { return b._span && k >= b._span[0] && k <= b._span[1]; }); };
+    var isRow = function (k) { return clAmts(lines[k]).length >= 2 && !clLabel(lines[k]); };
+    var rows = [];
+    for (var k = startAt; k < endAt; k++) { if (isRow(k) && !(inHead(k) && heads.every(function (h) { return k !== h._span[0] && k !== h._span[1]; }) && false)) rows.push({ at: k, lines: [] }); }
+    if (!rows.length) return;
+    rows.forEach(function (r, j) { var to = j + 1 < rows.length ? rows[j + 1].at : endAt; for (var q = r.at + 1; q < to; q++) if (!inHead(q)) r.lines.push(q); });
+    /* the stretch before the first row is satellite-free: a heading only */
+    rows.forEach(function (r) {
+      var figs = clAmts(lines[r.at]), labs = r.lines.map(function (q) { return clLabel(lines[q]); }), lone = r.lines.filter(function (q) { var am = clAmts(lines[q]); return am.length === 1 && !clLabel(lines[q]); }).map(function (q) { return clAmts(lines[q])[0]; });
+      r.figures = figs; r.ip = labs.some(function (x) { return /payable\s+within/i.test(x); }) ? figs[figs.length - 1] : null;
+      r.extras = labs.some(function (x) { return /^retrenchment\b/i.test(x) || /retrenchment\s*protector/i.test(x) || /^protector$/i.test(x); }) && lone.length ? [{ name: 'Retrenchment Protector', monthly: lone[lone.length - 1] }] : [];
+      /* the life: "Joint Life Cover - Mrs" then the name's pieces in the first cell of the lines that follow */
+      var cells = r.lines.map(function (q) { return (clCells(lines[q])[0] || '').trim(); }), life = '', on = false;
+      cells.forEach(function (c) {
+        var m = /joint\s+life\s+cover\s*-?\s*(mrs|mr|ms|miss)?\b\s*(.*)$/i.exec(c);
+        if (m) { on = true; if (m[1]) life = (m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() + ' ' + (m[2] || '')).trim(); return; }
+        if (!on || !c || clAmt(c) !== null || ROW_NOISE.test(c) || ROW_PRODUCT.test(c)) return;
+        var t2 = /^(mrs|mr|ms|miss)\b\s*(.*)$/i.exec(c);
+        if (t2 && !/^(mrs|mr|ms|miss)\b/i.test(life)) life = (t2[1].charAt(0).toUpperCase() + t2[1].slice(1).toLowerCase() + ' ' + t2[2]).trim();
+        else if (life) life = (life + ' ' + c).trim();
+      });
+      r.life = life || null;
+    });
+    /* share the rows out: contiguous, in order; each heading as centred as it can be among its own rows (a row inside its lines counts as centred), then the nearest */
+    var n = rows.length, m = heads.length, INF = 1e9;
+    var cost = function (h, i0, i1) {
+      if (i1 <= i0) return 1000;          // a heading with no row at all: only when nothing else fits
+      var mid = (h._span[0] + h._span[1]) / 2, before = 0, after = 0, dist = 0;
+      for (var x = i0; x < i1; x++) { var at = rows[x].at; if (at < h._span[0]) before++; else if (at > h._span[1]) after++; dist += Math.abs(at - mid); }
+      return Math.abs(before - after) * 100 + dist;
+    };
+    var dp = [], cut = [];
+    for (var hI = 0; hI <= m; hI++) { dp.push(new Array(n + 1).fill(INF)); cut.push(new Array(n + 1).fill(0)); }
+    dp[0][0] = 0;
+    for (hI = 1; hI <= m; hI++) for (var j1 = 0; j1 <= n; j1++) for (var j0 = 0; j0 <= j1; j0++) { if (dp[hI - 1][j0] >= INF) continue; var c2 = dp[hI - 1][j0] + cost(heads[hI - 1], j0, j1); if (c2 < dp[hI][j1]) { dp[hI][j1] = c2; cut[hI][j1] = j0; } }
+    var end = n;
+    for (hI = m; hI >= 1; hI--) {
+      var st = cut[hI][end], h = heads[hI - 1], mine = rows.slice(st, end);
+      h.rows = mine.map(function (r) { return { life: r.life, figures: r.figures, ip: r.ip, extras: r.extras }; });
+      var withIp = mine.filter(function (r) { return calc.isNum(r.ip); });
+      h.ipFirst = withIp.length ? withIp[0].ip : null;
+      h.extras = []; mine.forEach(function (r) { r.extras.forEach(function (x) { h.extras.push({ name: x.name, monthly: x.monthly, life: r.life }); }); });
+      end = st;
+    }
   }
   /* Studio 3.10.2 (item 1c): for every BrightRock policy and quote whose death-related income portion was missing, ONE line saying what the classic overview gave, or exactly why not. */
   function oldOwnersAll(state) {
@@ -1163,7 +1346,7 @@
     var blocks = Array.isArray(data && data.blocks) ? data.blocks : [];
     return (before || []).map(function (x) {
       var o = x.ow.o, l = x.l, nm = ownerName(o), src = l.oldsrc && l.oldsrc['life.monthly'];
-      if (src && src.file === String(file)) return nm + ': death-related income portion R' + calc.fmtR2(l.life.monthly).replace(/^R/, '') + ' filled from ' + file + ' (amber until you tick it).';
+      if (src && src.file === String(file)) return nm + ': death-related income portion R' + calc.fmtR2(l.life.monthly).replace(/^R/, '') + ' filled from ' + file + (src.proof ? ' (' + src.proof + ')' : '') + ' (amber until you tick it).';
       var bf = blockFor(blocks, x.ow);
       if (!bf) return nm + ': ' + file + ' has no block for ' + (o.kind ? 'CP ' + (s(o.number) || '?') : 'policy ' + (s(o.policyNo) || '?')) + ', so its death-related income portion stays missing.';
       if (!calc.isNum(n(bf.b.deathIncomePortion))) return nm + ': the block for it in ' + file + ' prints no death-related income portion, so it stays missing.';
@@ -1183,6 +1366,32 @@
     }).concat(lateOut, own.map(function (e) { return { item: e.item, name: e.name, why: 'it is the Studio\u2019s own saved overview, not a classic overview' }; })) };
   }
   function studioOwn(name) { return /^WR Overview\s*-\s*\(.*\)\s*-\s*updated\b/i.test(String(name || '')) || /\.json$/i.test(String(name || '')); }
+  /* Studio 3.10.3 (Paul 08/12 15:46, item 6): what the newest classic overview says about the SAME policy. (a) an extra benefit (a Retrenchment Protector) the schedule did not give is added from the overview, amber; (b) a figure the
+     schedule gives and the overview gives differently for the same benefit (the income protector, an extra benefit, the death-related income portion): an amber check with both; the schedule still wins. Kept as item.oldDiff
+     [{ what, schedule, overview, file }] (contract revision oo). */
+  function oldExtras(o, b, file, d, filled, state) {
+    if (!o || o.kind) return;
+    var diffs = [], differs = function (a, c) { return calc.isNum(a) && calc.isNum(c) && Math.abs(a - c) >= 0.01; };
+    /* a joint policy (the correction after 9aac92f): each row of the overview keeps its life; a row of the OTHER life gives the other life's figures, never this client's */
+    var jn = o.joint && o.joint.self ? { self: o.joint.self, other: o.joint.other, sname: (state && state.header && state.header.sname) || '' } : null;
+    var rowOther = function (life) { return !!(jn && life && isOtherLife(life, jn)); };
+    var rows = Array.isArray(b.rows) ? b.rows : null;
+    if (rows && jn) { var mineRow = rows.filter(function (r) { return calc.isNum(r.ip) && !rowOther(r.life); })[0]; b = Object.assign({}, b, { ipFirst: mineRow ? mineRow.ip : null }); }
+    var ipl = calc.activeLines(o).filter(function (l) { return l.assured !== 'other' && l.ip && typeof l.ip === 'object' && calc.isNum(l.ip.monthly) && l.ip.monthly > 0; });
+    (Array.isArray(b.extras) ? b.extras : []).forEach(function (x) {
+      if (!s(x.name) || !calc.isNum(n(x.monthly))) return;
+      o.extras = Array.isArray(o.extras) ? o.extras : [];
+      var oth = rowOther(x.life) ? 'other' : null;
+      var mine = o.extras.filter(function (e) { return lnorm(e.name) === lnorm(x.name) && (e.assured || null) === oth; })[0];
+      if (!mine) { o.extras.push({ name: s(x.name), monthly: n(x.monthly), lump: null, period: '', wording: '', assured: oth, life: s(x.life) || '', src: { kind: 'oldfig', file: String(file), date: d }, st: 'verify', by: 'page' }); if (filled.indexOf(o) < 0) filled.push(o); }
+      else if (!(mine.src && mine.src.kind === 'oldfig') && differs(mine.monthly, n(x.monthly))) diffs.push({ what: s(mine.name), schedule: mine.monthly, overview: n(x.monthly), file: String(file) });
+    });
+    if (calc.isNum(n(b.ipFirst)) && ipl.length && ipl.every(function (L) { return differs(L.ip.monthly, n(b.ipFirst)); }))
+      diffs.push({ what: 'Income protector', schedule: ipl.length === 1 ? ipl[0].ip.monthly : ipl.map(function (L) { return calc.fmtR2(L.ip.monthly); }).join(' / '), overview: n(b.ipFirst), file: String(file) });
+    var dl = calc.activeLines(o).filter(function (l) { return l.type === 'death'; })[0];
+    if (dl && dl.life && typeof dl.life === 'object' && !(dl.oldsrc && dl.oldsrc['life.monthly']) && differs(dl.life.monthly, n(b.deathIncomePortion))) diffs.push({ what: 'Death-related income portion', schedule: dl.life.monthly, overview: n(b.deathIncomePortion), file: String(file) });
+    if (diffs.length) o.oldDiff = diffs; else delete o.oldDiff;
+  }
   function applyOldFigures(state, data, file, fileDate) {
     data = data || {}; var d = dmy(data.date) || fileDate || '', word = oldWord(file), filled = [], blocks = Array.isArray(data.blocks) ? data.blocks : [];
     var pols = calc.active(state.blocks.policies.items), fnas = [], qs = [];
@@ -1209,13 +1418,14 @@
         keys.forEach(function (key) {
           if (!oldMissing(l, key, d, file, !!ow.o.kind)) return;          /* Studio 3.10 (item 4): only a MISSING figure is looked up; a policy's printed R0 stays N/A (Paul's 3.8.1 ruling) */
           var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};
-          l[p[0]][p[1]] = v; l.oldsrc = l.oldsrc || {}; l.oldsrc[key] = { file: String(file), date: d };
+          l[p[0]][p[1]] = v; l.oldsrc = l.oldsrc || {}; l.oldsrc[key] = { file: String(file), date: d }; if (bf.proof) l.oldsrc[key].proof = PROOF(bf.proof);
           if (l.via) { delete l.via[key]; if (!Object.keys(l.via).length) delete l.via; }          // no reference text on the table
           did = true;
         });
         if (l.oldv) delete l.oldv;
         if (did) { if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); }
       });
+      oldExtras(ow.o, b, file, d, filled, state);
     });
     var wl = data.will && typeof data.will === 'object' ? fillWill(state, data.will, file, 'oldfig') : null; if (wl) filled.push(wl);          // Studio 3.7 (item 9)
     return { filled: filled, word: word, date: d };

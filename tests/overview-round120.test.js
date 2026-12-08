@@ -29,7 +29,7 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 const accepted = (s, q, uw) => { store.setStatus(s, qpath(s, q), 'accepted'); store.setUw(s, qpath(s, q), uw || 'both'); return q; };
 
 test('the page is 1.2 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12])?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123])?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.1'), 'compared as decimals');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z])').test(app('overview.html')), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z])/.test(app(f)), f));
@@ -117,8 +117,9 @@ test('a quote and its counter offers are ONE acceptance: accepting the counter o
   store.setStatus(s, qpath(s, c), 'accepted');
   assert.deepStrictEqual(calc.acceptedQuotes(s), [q], 'one acceptance'); assert.strictEqual(calc.acceptanceConflicts(s).length, 0);
   assert.ok(!check.run(s, { ran: true, done: { fna: true } }).problems.some(p => p.id === 'accept.second'));
-  const r = quote(s, 'reduced', '400500650'); accepted(s, r, 'standard');
+  const r = quote(s, 'reduced', '400500650'); r.status = 'accepted'; r.uw = 'standard';          // set directly: Studio 3.10.3 (item 4b) ticks "second policy" by itself when the adviser accepts a second quote
   assert.strictEqual(calc.acceptanceConflicts(s).length, 2, 'a second quote accepted beside them is a conflict');
+  { const t = fresh(), t1 = accepted(t, quote(t, 'fna', '400500601')), t2 = quote(t, 'reduced', '400500651'); accepted(t, t2, 'standard'); assert.strictEqual(t2.second, true, 'Studio 3.10.3 (item 4b): the adviser\'s own second acceptance is a second policy alongside the first'); assert.strictEqual(calc.acceptanceConflicts(t).length, 0); assert.strictEqual(t1.status, 'accepted'); }
   r.second = true; assert.strictEqual(calc.acceptanceConflicts(s).length, 0, 'unless the adviser ticks it');
   // a counter offer the client did not accept ends the acceptance
   const s2 = fresh(), q2 = accepted(s2, quote(s2, 'fna', '400500600')), c2 = docs.applyCounterLetter(s2, q2, LETTER, 'letter.pdf').quote; store.setStatus(s2, qpath(s2, c2), 'notaccepted');

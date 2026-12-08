@@ -180,10 +180,12 @@
     var T = calc.stdTable(c, curState), cv = T.totals[0], iv = T.totals[1];
     var tot = function (label, cells, fill, reds) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (x, i) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
     var red = bal && !bal.ok ? [bal.red.life, false, bal.red.lsd, bal.red.ip] : null;          // Studio 3.2 (item 10): the income balance rule
-    var rows = [tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), PM(cv.ip)], ORANGE), tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)], ORANGE, red)];
+    var rows = [T.show.covers && tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), PM(cv.ip)], ORANGE), T.show.income && tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)], ORANGE, red)].filter(Boolean);          /* Studio 3.10.3 (item 7) */
+    if (!T.show.income) red = null;
     if (red) rows.push([{ content: t(bal.sentence), colSpan: 10, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
     var rf = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (q) { return calc.refsTotal(c, q).map(function (r) { return r.text; }).join('\n'); }) : [];
-    if (rf.some(Boolean)) rows.splice(2, 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
+    if (T.extras) rows.push([{ content: t(T.extras), colSpan: 10, styles: { halign: 'left', fontStyle: 'normal', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);          /* Studio 3.10.3 (item 6) */
+    if (rf.some(Boolean)) rows.splice((T.show.covers ? 1 : 0) + (T.show.income ? 1 : 0), 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
     rows.push([{ content: t('Monthly premium' + (T.feeNote ? ' \u00b7 ' + T.feeNote.replace(/ \(not printed.*$/, '') : ''))          /* Studio 3.9.2: the rates once, beside the number; Studio 3.10.2: the policy fee included */, colSpan: 9, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(T.premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]);
     return rows;
   }
@@ -286,6 +288,12 @@
   /* The insurer's terms once the client has accepted and the insurer has answered (round 1.1): standard rates say just that; loadings and exclusions are listed with their reasons. Nothing for a quote still pending or declined. */
   function uwBlock(doc, y, q) {
     if (q.counterOf) return uwSummaryPDF(doc, y, q);
+    if (calc.declined(q)) {          // Studio 3.10.3 (item 4c): the decline and its reason (printed only once the adviser has checked it)
+      setText(doc, DEEP, FS.sub, true); doc.text('Underwriting decision', M, y + 5); y += 8;
+      y = note(doc, y, calc.declinedBy(q) + '.', RED);
+      var dr = calc.declineReason(q, { client: true }); if (dr) y = note(doc, y + 1, 'Reason for the decline: ' + dr.text, INK);
+      return y;
+    }
     var counter = !!q.counterOf, tm0 = q.terms || {}, u = counter ? ((tm0.loadings || []).length || (tm0.exclusions || []).length ? 'both' : null) : calc.uwOf(q); if (!u || u === 'pending' || schema.UW_DECLINED.indexOf(u) >= 0) return y;
     setText(doc, DEEP, FS.sub, true); doc.text(counter ? 'Underwriting terms of the counter offer' : 'Underwriting outcome', M, y + 5); y += 8;
     if (u === 'standard') return note(doc, y, 'Accepted at standard rates.', GREEN);

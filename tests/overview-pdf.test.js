@@ -201,7 +201,7 @@ test('a removed quote is not printed; a second quote of the same kind gets its o
   const RED = POS.newq, t = page(RED), n = x => (x.match(/Total covers/g) || []).length;                // Studio 3.0 (spec 10): every new business quote is a block on the one New policy quotes page
   PDF.build(filled()); const base = n(page(RED)), baseCmp = (page(RED).match(/Compared with what you have now/g) || []).length;
   assert.ok(t.includes('BrightRock Reduced CP 100000002') && (t.match(/Compared with what you have now/g) || []).length === baseCmp + 1 && n(t) === base + 1);
-  q2.uw = 'declinedOther'; PDF.build(s); assert.ok(!page(RED).includes('100000002'), 'Studio 2.5: a quote the insurer declined is History: not printed');
+  q2.uw = 'declinedOther'; PDF.build(s); assert.ok(page(RED).includes('100000002') && page(RED).includes('Declined by BrightRock'), 'Studio 3.10.3 (item 4c): a quote the insurer declined stays printed with its Declined by badge');
   q2.uw = 'standard'; store.setRemoved(s, 'blocks.reduced.quotes.1', true); PDF.build(s);
   assert.ok(!page(RED).includes('100000002') && n(page(RED)) === base);
   const f = filled(), o = store.addQuote(f, 'fna'); o.number = '100000009'; o.premium = 3100; o.date = '01/01/2020'; PDF.build(f);

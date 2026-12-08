@@ -90,7 +90,7 @@ srv.listen(0, async () => {
     /* Not accepted: the quote moves to History, and the line says so */
     await p.click(badge); await p.waitForTimeout(200);
     await p.evaluate(() => [...document.querySelectorAll('#pStMenu .stopt')].filter(b => b.innerText.trim() === 'Not accepted')[0].click()); await p.waitForTimeout(900);
-    ok(/moves to History/.test(await txt('#pStMsg')), 'Not accepted: the line says the quote moves to History (not shown), with Undo');
+    ok(!/moves to History/.test(await txt('#pStMsg')) && !!(await p.$('#pStMsg button[data-act="stundo"]')), 'Not accepted: Studio 3.10.3 (Paul 08/12, item 4): the quote stays (nothing moves to History), with Undo');
     await p.click('#pStMsg button[data-act="stundo"]'); await p.waitForTimeout(900);
     /* (3) nothing proves it: an amber check on the Studio only */
     await p.click('#pBtnClose'); await p.waitForTimeout(300);

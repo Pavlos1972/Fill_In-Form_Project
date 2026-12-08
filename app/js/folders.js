@@ -111,6 +111,34 @@
     var longest = rel.map(function (n) { return { name: n, len: n.length }; }).sort(function (a, b) { return b.len - a.len; })[0] || null;
     return { known: true, ok: over === 0, length: full.length, swap: swap, over: over, rootLen: rp.length, fileLen: fileName.length, longest: longest };
   }
+  /* Risk Application 1.8 / Studio 3.10.3 (Paul 08/12/2026, item 3): when the full path would pass the Windows limit, the file is saved under a shorter name, in this order until it fits (each step keeps the one before):
+     1. drop " p.m.", 2. the client in the brackets as initials + surname, 3. drop the cents of the rand amount. Returns the names after each step (the original first), the extension kept. */
+  /* Studio 3.10.3 (Fix Skills chat's test of a5947ea): step 2 writes the client as the initials of the FIRST NAMES plus the WHOLE surname, from the Fact Find's names
+     (names = { fname, sname }): "(Femke Jansen van Vuuren)" -> "(F Jansen van Vuuren)"; only when the names are not known (or the bracket does not end with that surname) the last word is taken as the surname. */
+  function shortClient(nm, names) {
+    var w = nm.trim().split(/\s+/), sn = names && String(names.sname || '').trim(), fn = names && String(names.fname || '').trim();
+    var ini = function (list) { return list.map(function (v) { return v.charAt(0).toUpperCase(); }).join(''); };
+    if (sn) {
+      var snW = sn.split(/\s+/), tail = w.slice(-snW.length).join(' ');
+      if (w.length > snW.length && norm(tail) === norm(sn)) return ini(fn ? fn.split(/\s+/) : w.slice(0, -snW.length)) + ' ' + tail;
+    }
+    if (w.length < 2) return null;
+    return ini(w.slice(0, -1)) + ' ' + w[w.length - 1];
+  }
+  function shorterNames(fileName, names) {
+    var m = /^(.*?)(\.[A-Za-z0-9]+)?$/.exec(String(fileName || '')), base = m[1], ext = m[2] || '', out = [base];
+    var a = base.replace(/\s*p\.\s?m\.?/gi, '');
+    var b = a.replace(/\(([^()]+)\)\s*$/, function (x, nm) { var s2 = shortClient(nm, names); return s2 ? '(' + s2 + ')' : x; });
+    var c = b.replace(/(R\s?\d[\d ,]*)[.,]\d{2}(?!\d)/g, '$1');
+    out.push(a, b, c);
+    return out.map(function (x) { return x + ext; });
+  }
+  /* The name that fits: the first of shorterNames whose path, with the longest extension the page writes (.json), fits; from = the step to start at (the PDF follows the saved file's step). null when none fits. */
+  function fittingName(rootPath, rel, fileName, from, names) {
+    var list = shorterNames(fileName, names), ext = (/\.[A-Za-z0-9]+$/.exec(fileName) || [''])[0];
+    for (var i = from || 0; i < list.length; i++) { var probe = list[i].slice(0, list[i].length - ext.length) + '.json'; if (pathCheck(rootPath, rel, probe).ok) return { name: list[i], step: i }; }
+    return null;
+  }
   function tooLongText(chk, fileName) {
     return 'The path to this file would be ' + chk.over + ' characters too long for Windows (it allows ' + (MAX_PATH + 1) + ' in all, and Chrome needs 7 more to write a file): the connected folder is ' + chk.rootLen +
       ' characters, the file name ' + chk.fileLen + (chk.longest ? ', and the longest folder name is ' + chk.longest.len + ' ("' + chk.longest.name + '")' : '') + '. Nothing was written there. Shorten a folder name by at least ' + chk.over + ' characters, or save somewhere with a shorter path.';
@@ -294,7 +322,13 @@
   async function makeFile(apps, name) { return apps.getFileHandle(name, { create: true }); }
   /* After a failed write: an EMPTY file that this same save created is removed (never a folder, never a file with content, never a file the page did not create). */
   async function discardEmpty(apps, name) {
-    try { var f = await (await apps.getFileHandle(name)).getFile(); if (f.size === 0) { await apps.removeEntry(name); return true; } } catch (e) { /* best effort */ }
+    var why = null;
+    try { var f = await (await apps.getFileHandle(name)).getFile(); if (f.size === 0) { await apps.removeEntry(name); return true; } return false; } catch (e) { why = e && e.name; }
+    /* Risk Application 1.8 (item 3): the file this Save made may not even open (a path too long for Windows gives NotFoundError): it was made empty, so it is removed by its name. Never anything else (a folder gives TypeMismatchError). */
+    if (why === 'NotFoundError') {
+      try { await apps.getDirectoryHandle(name); return false; } catch (e3) { /* not a folder: go on */ }          // a folder of that name is never removed
+      try { await apps.removeEntry(name); return true; } catch (e2) { /* best effort */ }
+    }
     return false;
   }
 
@@ -873,7 +907,7 @@
 
   return {
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
-    isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, tooLongText: tooLongText,
+    isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, shorterNames: shorterNames, fittingName: fittingName, tooLongText: tooLongText,
     latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
     listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dirOf: dirOf, ensureFactFindYear: ensureFactFindYear, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled

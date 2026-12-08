@@ -162,10 +162,39 @@
   /* ---------- a quote's status, terms and replacements (round 1.1): the adviser's choices ---------- */
   function quoteAt(state, path) { var q = pathGet(state, path); return q && typeof q === 'object' && Array.isArray(q.lines) ? q : null; }
   /* The client's decision. Accepted goes to underwriting (pending) unless an outcome is already there. Returns the quote. */
+  /* Studio 3.10.3 (Paul 08/12 14:47 and 14:48, item 4b): when the adviser sets a quote to Accepted, every OTHER quote of this review still Pending in the same competing group becomes Not accepted by itself (nothing is hidden: item 4).
+     Groups: (1) new personal risk quotes (FNA, shortfall, reduced, comparative; a quote and its own counter offers are one chain); (2) servicing quotes on the SAME policy. Investment proposals are never touched (Paul 14:48).
+     A quote the adviser set himself (statusBy "person") is never flipped. When another quote of the group is ALREADY accepted, nothing is flipped: this one is a second policy alongside the first (its tick is set by itself, so no warning).
+     Returns { quote, flipped: [{ q, status, statusBy }], second: { q, was } | null } for the message and its Undo. */
+  var LAST_AUTO = null;
+  function competing(state, root) {
+    var sv = calc.isServicing(root), pol = sv && root.onPolicy ? String(root.onPolicy.id || root.onPolicy.number || '') : '';
+    return calc.mainQuotes(state).filter(function (x) {
+      if (x === root || x.removed || calc.isServicing(x) !== sv || calc.quoteRole(state, x).role === 'history') return false;
+      if (sv) { var xp = x.onPolicy ? String(x.onPolicy.id || x.onPolicy.number || '') : ''; return !!pol && xp === pol || (!!x.onPolicy && !!root.onPolicy && !!x.onPolicy.number && x.onPolicy.number === root.onPolicy.number); }
+      return true;
+    });
+  }
+  function autoDecline(state, q, was) {
+    var root = calc.parentOf(state, q) || q, out = { quote: q, flipped: [], second: null };
+    if (q.status !== 'accepted' || was === 'accepted' || calc.declined(q)) return out;          // item 4c: a quote the insurer declined is not an acceptance
+    var others = competing(state, root);
+    var already = others.filter(function (x) { var lv = calc.effectiveQuote(state, x); return x.status === 'accepted' && !calc.declined(x) && !(lv !== x && calc.dead(lv)); });
+    if (already.length) { if (!calc.isServicing(root)) { out.second = { q: root, was: !!root.second }; root.second = true; } return out; }
+    others.forEach(function (x) {
+      if (x.statusBy === 'person' || (x.status && x.status !== 'pending')) return;
+      out.flipped.push({ q: x, status: x.status, statusBy: x.statusBy }); x.status = 'notaccepted'; x.statusBy = 'auto';
+    });
+    return out;
+  }
+  function takeAuto() { var a = LAST_AUTO; LAST_AUTO = null; return a; }
+  function undoAuto(a) { if (!a) return; a.flipped.forEach(function (f) { f.q.status = f.status || 'pending'; if (f.statusBy) f.q.statusBy = f.statusBy; else delete f.q.statusBy; }); if (a.second) a.second.q.second = a.second.was; }
   function setStatus(state, path, value) {
     var q = quoteAt(state, path); if (!q || !schema.statusLabel[value]) return null;
+    var was = q.status;
     q.status = value; if (value === 'accepted' && !q.counterOf && !schema.uwLabel[q.uw]) q.uw = 'pending';          // a counter offer has no underwriting of its own
     q.statusBy = 'person';          // Studio 3.9.4 (item 3): the adviser's own choice; the page's acceptance rule never overrides it
+    LAST_AUTO = autoDecline(state, q, was);
     return q;
   }
   function setUw(state, path, value) { var q = quoteAt(state, path); if (!q || q.counterOf || (value !== null && !schema.uwLabel[value])) return null; q.uw = value; return q; }
@@ -173,8 +202,15 @@
   function setStatusChoice(state, path, id) {
     var q = quoteAt(state, path), c = (calc.STATUS_CHOICES || []).filter(function (x) { return x.id === id; })[0]; if (!q || !c) return null;
     if (q.counterOf && c.uw && c.uw !== 'pending') return null;
+    if (!q.counterOf && c.status === 'accepted' && schema.UW_DECLINED.indexOf(c.uw) >= 0) q.uw = c.uw;          // item 4c: set before the decision, so a decline never sets the others to Not accepted
     setStatus(state, path, c.status); if (!q.counterOf && c.status === 'accepted') q.uw = c.uw || 'pending';
     return q;
+  }
+  /* Studio 3.10.3 (item 5): the adviser says which life of a joint schedule is the client: "self" keeps the page's pick, "other" swaps the two lives (and whose lines are whose); the question is then answered. */
+  function setJointSelf(state, path, which) {
+    var it = pathGet(state, path), j = it && it.joint; if (!j) return null;
+    if (which === 'other') { var t = j.self; j.self = j.other; j.other = t; (it.lines || []).forEach(function (l) { if (l.assured === 'other') delete l.assured; else l.assured = 'other'; }); if (j.premium === 'perLife' && typeof j.otherPremium === 'number') { var pp = it.premium; it.premium = j.otherPremium; j.otherPremium = pp; } }
+    delete j.undecided; return it;
   }
   function setSecond(state, path, yes) { var q = quoteAt(state, path); if (!q) return null; q.second = !!yes; return q; }
   function termList(q, kind) { if (!q.terms || typeof q.terms !== 'object') q.terms = { loadings: [], exclusions: [] }; if (!Array.isArray(q.terms[kind])) q.terms[kind] = []; return q.terms[kind]; }
@@ -192,6 +228,14 @@
     var old = q.terms.reason && typeof q.terms.reason === 'object' ? q.terms.reason : {};
     q.terms.reason = { text: t, kind: old.kind || null, st: 'confirmed', by: 'person' }; return q;
   }
+  /* Studio 3.10.3 (item 4c): the reason for the decline typed by the adviser (his word: no later reading replaces it); an empty text takes it away. confirmDecline: the reason read from an e-mail is checked. */
+  function setDeclineReason(state, path, text) {
+    var q = quoteAt(state, path); if (!q) return null;
+    var t = String(text == null ? '' : text).trim();
+    if (!t) { delete q.uwReason; return q; }
+    q.uwReason = { text: t, src: null, st: 'confirmed', by: 'person' }; return q;
+  }
+  function confirmDecline(state, path) { var q = quoteAt(state, path), r = q && q.uwReason; if (!r || r.st !== 'verify') return false; r.st = 'confirmed'; r.by = 'person'; return true; }
   /* A counter offer to the quote at `path` (round 1.2): a new quote of the same kind in the same block, linked by counterOf to the quote the client accepted, with NO lines (they come from the counter offer quote) and the replacements of the
      original (a counter offer is the same replacement). o: what is known (number, date, premium, offer). Returns the new quote, or null when the quote at `path` is not one a counter offer can be added to. */
   function addCounterOffer(state, path, o) {
@@ -525,7 +569,7 @@
     };
     var ipAge = parseInt(f('ip_age'), 10);
     return {
-      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
+      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), gender: f('gender'), spouse: f('sp_name'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
       children: rows('kids').filter(function (d) { return str(d.name) || str(d.sname); }).map(function (d) { return { name: str(d.name), sname: str(d.sname), dob: str(d.dob), cost: money(d.cost) }; }),
       debts: rows('debts').filter(any).map(function (d) { return { type: str(d.type), prov: str(d.prov), desc: str(d.desc), bal: money(d.bal), inst: money(d.inst), sinst: money(d.sinst), term: str(d.term), payer: str(d.payer) }; }),
       risk: keyed('risk', ['prov', 'spend', 'broker', 'notes']), grp: keyed('grp', ['prov', 'spend', 'broker', 'notes']),
@@ -861,7 +905,7 @@
     return out;
   }
 
-  return { blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

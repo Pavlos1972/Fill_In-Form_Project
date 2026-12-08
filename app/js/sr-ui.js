@@ -54,7 +54,7 @@
     var picker = function (start) { return window.showSaveFilePicker(pickerOptions(name, type, accept, id, start || startIn)); };
     var open;
     if (handle) {
-      open = Promise.resolve(handle.requestPermission ? handle.requestPermission({ mode: 'readwrite' }) : 'granted').then(function (p) { if (p !== 'granted') throw new Error('Chrome did not allow changes to that file.'); return { handle: handle }; });
+      open = Promise.resolve(handle.requestPermission ? handle.requestPermission({ mode: 'readwrite' }) : 'granted').then(function (p) { if (p !== 'granted') throw new Error('Chrome did not allow changes to that file.'); return FU && FU.fitOpened ? FU.fitOpened(handle, folderInfo()) : { handle: handle }; });
     } else if (o.auto && FU && !forceNormal) {
       open = FU.open({ info: folderInfo(), name: name, hints: [ffHandle].filter(Boolean), sibling: o.sibling || null, openedHandle: fileHandle, picker: picker, toast: toast, startedAt: Date.now(),
         retry: function () { forceNormal = true; $(ext === '.pdf' ? '#btnPdf' : '#btnSave').click(); } });          // the Save window needs a fresh click after a slow search: the toast's button comes back here
@@ -63,7 +63,7 @@
       open = picker().then(function (h) { return { handle: h }; });
     }
     return open.then(function (x) {
-      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label : (handle ? lastFolder : null); return x.handle; },          // written, read back and, unless Chrome says NotFoundError (a path too long for Windows: it never works), tried again (util.writeVerified)
+      return util.writeVerified(x.handle, blob, { pdf: ext === '.pdf' }).then(function (r) { lastWritten = r; lastFolder = x.folder ? x.folder.label + (x.folder.shortened ? ', under the shorter name \u201c' + x.folder.shortened.to + '\u201d (the full name was too long for Windows)' : '') : (handle ? lastFolder : null); return x.folder && x.folder.old && FU ? FU.dropOld(x.folder).then(function (gone) { if (!gone) lastFolder += '; the old file \u201c' + x.folder.old + '\u201d could not be removed: delete it yourself, so there is only one'; return x.handle; }) : x.handle; },          // written, read back and, unless Chrome says NotFoundError (a path too long for Windows: it never works), tried again (util.writeVerified)
         function (e) { if (x.folder) FU.failed(x.folder); throw e; });                                                  // an empty file this save created in the client's folder is removed
     });
   }
@@ -220,7 +220,8 @@
   function listHTML(key) {
     var L = schema.lists[key], rows = state.l[key];
     return (rows.length ? rows.map(function (r, i) { return rowHTML(key, r, i); }).join('') : '<div class="empty-list">No ' + L.title.toLowerCase() + ' added. Leave it empty when there are none.</div>') +
-      '<div data-sumwrap="' + key + '">' + sumHTML(key) + '</div><button type="button" class="addrow" data-add="' + key + '">+ ' + esc(L.add) + '</button>';
+      '<div data-sumwrap="' + key + '">' + sumHTML(key) + '</div><button type="button" class="addrow" data-add="' + key + '">+ ' + esc(L.add) + '</button>' +
+      (key === 'benef' && store.spouseOf(state) ? ' <button type="button" class="addrow" data-addspouse="1" title="Adds the spouse from the Fact Find, amber to verify">+ Add spouse</button>' : '');          // Risk Application 1.8 (item 2)
   }
   function sectionHTML(s) {
     return '<section class="sec" data-sec="' + s.id + '"><div class="block-title">' + esc(s.title) + '</div>' + (s.note ? '<p class="sub">' + esc(s.note) + '</p>' : '') +
@@ -337,7 +338,7 @@
     else if (lp) { var q = pathOf(lp); store.setCell(state, q[0], +q[1], q[2], el.value); touch(); el.value = state.l[q[0]][+q[1]].d[q[2]]; syncCombo(el); paintAll(); }
   });
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-accept],[data-add],[data-del],[data-go],[data-cal],[data-ffpick]'); if (!t) return;
+    var t = e.target.closest('[data-accept],[data-add],[data-addspouse],[data-del],[data-go],[data-cal],[data-ffpick]'); if (!t) return;
     if (t.hasAttribute('data-ffpick')) { if (store.fillOwnerFrom(state, +t.getAttribute('data-ffpick'))) { touch(); paintAll(); } return; }
     if (t.hasAttribute('data-cal')) {
       var cid = t.getAttribute('data-cal'), pk = document.querySelector('[data-calpick="' + cid + '"]'), d = util.parseDate(state.f[cid].v);
@@ -346,6 +347,7 @@
     }
     if (t.hasAttribute('data-accept')) { store.accept(state, t.getAttribute('data-accept')); touch(); paintAll(); return; }
     if (t.hasAttribute('data-go')) { cur = t.getAttribute('data-go'); drawNav(); drawPage(); refreshChrome(); window.scrollTo({ top: 0 }); return; }
+    if (t.hasAttribute('data-addspouse')) { if (!store.addSpouse(state)) { toast('The spouse is already on the list.'); return; } touch(); drawPage(); return; }          // Risk Application 1.8 (item 2)
     if (t.hasAttribute('data-add')) {
       var key = t.getAttribute('data-add'); store.addRow(state, key); touch(); drawPage();
       var cards = document.querySelectorAll('[data-row^="' + key + '|"]'), inp = cards.length ? cards[cards.length - 1].querySelector('input') : null;
