@@ -53,6 +53,7 @@ test('3.10.1: the PDF prints each business policy like a personal one (the stand
 test('3.10.1: the Studio and the Presentation draw business cover with the personal policies\' own code', () => {
   const ui = app('js/ov-ui.js'), pres = app('js/ov-present.js'), pdf = app('js/ov-pdf.js');
   assert.ok(/function policyTable\(biz\)/.test(ui) && /var bizTab = policyTable\(true\)/.test(ui), 'the Studio\'s Business page uses policyTable');
+  assert.ok(/Still needed: the schedule of/.test(ui) && /This review\\'s business quotes/.test(ui), 'nothing removed: the schedule request and the business quotes stay');
   assert.ok(/name === 'bizrow'/.test(ui) && /name === 'biztot'/.test(ui), 'its rows and totals redraw like the personal ones');
   assert.ok(/function policiesView\(b, biz, pre, post\)/.test(pres) && /policiesView\(b, true, pre, post\)/.test(pres), 'the Presentation\'s Business page uses policiesView');
   assert.ok(/function polTablePDF\(doc, y, state, ps, list\)/.test(pdf) && /polTablePDF\(doc, y, state, be, be\)/.test(pdf), 'the PDF\'s Business page uses the policies\' table');
