@@ -54,7 +54,7 @@ test('a group risk item\'s member funeral cover is a line of its own: amount, th
   assert.strictEqual(calc.funeralLine(s, g), null, 'no funeral cover: no line');
   docs.applyGroup(s, g, { statementDate: '30/06/2024', funeral: { amount: 20000, endAge: '65' } }, 'statement.pdf');
   const fl = calc.funeralLine(s, g);
-  assert.strictEqual(fl.text, 'Funeral (member): R20,000 · to age 65 · statement 30/06/2024'); assert.strictEqual(fl.year, 2024);
+  assert.strictEqual(fl.text, 'Funeral (member): R20,000.00 · to age 65 · statement 30/06/2024'); assert.strictEqual(fl.year, 2024);
   docs.applyAstuteGroup(s, { reportDate: '15/10/2026', policies: [], investments: [], group: [{ provider: 'Northwind Ltd scheme', kind: 'risk', funeral: { amount: 0 } }] }, 'astute.pdf', '15/10/2026');
   assert.strictEqual(g.funeral.amount, 20000, 'Astute R0 for the funeral cover is "not supplied" too');
   assert.ok(g.astuteZero.list.includes('funeral'));
@@ -62,6 +62,6 @@ test('a group risk item\'s member funeral cover is a line of its own: amount, th
 });
 
 test('the page is 2.8 (the decimal after 2.7), the layout stays 0.1', () => {
-  assert.ok(/^(2\.[89]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab])))').test(html), f));
+  assert.ok(/^(2\.[89]|3\.[0123456789](?:\.[123456])?|3\.10)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8a)))').test(html), f));
 });

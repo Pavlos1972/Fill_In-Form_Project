@@ -64,8 +64,8 @@ test('the file name is "WR Overview - (Surname, Name) - updated dd.mm.yy" (Studi
 });
 
 test('figures: rand is written R1,034,800 and R637.85, a difference +R1,000 or −R1,000', () => {
-  assert.strictEqual(calc.fmtR(1034800), 'R1,034,800'); assert.strictEqual(calc.fmtR(637.85), 'R637.85'); assert.strictEqual(calc.fmtR(0), 'R0'); assert.strictEqual(calc.fmtR(null), '');
-  assert.strictEqual(calc.fmtDiff(1000), '+R1,000'); assert.strictEqual(calc.fmtDiff(-1000), '−R1,000'); assert.strictEqual(calc.fmtDiff(0), 'R0');
+  assert.strictEqual(calc.fmtR(1034800), 'R1,034,800.00'); assert.strictEqual(calc.fmtR(637.85), 'R637.85'); assert.strictEqual(calc.fmtR(0), 'R0.00'); assert.strictEqual(calc.fmtR(null), '');
+  assert.strictEqual(calc.fmtDiff(1000), '+R1,000.00'); assert.strictEqual(calc.fmtDiff(-1000), '−R1,000.00'); assert.strictEqual(calc.fmtDiff(0), 'R0.00');
   assert.strictEqual(calc.show('N/A'), 'N/A'); assert.strictEqual(calc.show('Not found'), 'Not found'); assert.strictEqual(calc.show(null), '');
 });
 

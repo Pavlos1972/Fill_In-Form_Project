@@ -100,10 +100,10 @@ test('a new business quote is compared with ALL the current cover, and with a fo
 test('what changed, need by need: one plain sentence for each need that changed, new or removed; unchanged needs are not listed; only where both sides are BrightRock', () => {
   const s = withPolicies(), q = servicing(s), r = calc.servicingChanges(s, q);
   assert.strictEqual(r.bright, true);
-  assert.deepStrictEqual(r.sentences.map(x => x.text), ['Changes household needs: life cover from R500,000 to R700,000.', 'Adds debt Car finance R300,000.'], 'Studio 3.0 (spec 8, part 8): What changes, one plain sentence each');
+  assert.deepStrictEqual(r.sentences.map(x => x.text), ['Changes household needs: life cover from R500,000.00 to R700,000.00.', 'Adds debt Car finance R300,000.00.'], 'Studio 3.0 (spec 8, part 8): What changes, one plain sentence each');
   assert.deepStrictEqual(r.sentences.map(x => x.status), ['changed', 'added']);
-  q.lines.push(L('child', 400000, { name: 'Amy', sname: 'Test' })); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.text === 'Adds child care for Amy Test R400,000 (To age 24).'));
-  const p1 = s.blocks.policies.items[0]; p1.lines.push(L('death', 250000)); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.status === 'removed' && x.text === 'Removes death-related needs R250,000.'));
+  q.lines.push(L('child', 400000, { name: 'Amy', sname: 'Test' })); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.text === 'Adds child care for Amy Test R400,000.00 (To age 24).'));
+  const p1 = s.blocks.policies.items[0]; p1.lines.push(L('death', 250000)); assert.ok(calc.servicingChanges(s, q).sentences.some(x => x.status === 'removed' && x.text === 'Removes death-related needs R250,000.00.'));
   const t = withPolicies(), q2 = store.addQuote(t, 'svincrease'); q2.lines = [L('household', 1)]; store.setOnPolicy(t, 'blocks.svIncrease.quotes.0', 'p2');
   assert.deepStrictEqual(calc.servicingChanges(t, q2).sentences, [], 'the policy is another insurer\'s: there are no needs to compare'); assert.strictEqual(calc.servicingChanges(t, q2).bright, false);
   const same = withPolicies(), q3 = store.addQuote(same, 'svincrease'); q3.lines = same.blocks.policies.items[0].lines.map(l => JSON.parse(JSON.stringify(l))); store.setOnPolicy(same, 'blocks.svIncrease.quotes.0', 'p1');
@@ -201,9 +201,9 @@ test('the page draws the sections, a year chip on a card and the small line; the
 });
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
-  assert.ok(/^(2\.[456789]|3\.[0123456789](?:\.[123456])?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab])))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab])))').test(html), f + '.css'));
+  assert.ok(/^(2\.[456789]|3\.[0123456789](?:\.[123456])?|3\.10)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8a)))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8a)))').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');
@@ -264,7 +264,7 @@ test('a debt\'s instalment change is said once, as the Instalment Protector, not
   const s = withPolicies(), q = store.addQuote(s, 'svincrease'); q.lines = [L('household', 500000), L('debt', 900000, { debt: 'Home loan', bank: 'Test Bank', life: { lump: 900000, monthly: 15000 }, lsd: { lump: 900000, monthly: 15000 }, ip: { monthly: 15000 } })]; store.setOnPolicy(s, 'blocks.svIncrease.quotes.0', 'p1');
   const p1 = s.blocks.policies.items[0]; p1.lines[1].life.monthly = 9000; p1.lines[1].lsd = { lump: 900000, monthly: 9000 }; p1.lines[1].ip = { monthly: 9000 };
   const t = calc.servicingChanges(s, q).sentences.map(x => x.text);
-  assert.deepStrictEqual(t, ['Changes debt Home loan: Instalment Protector from R9,000 p.m. to R15,000 p.m.'], 'Studio 3.0 (spec 8, part 8): one plain sentence, ending with one full stop');
+  assert.deepStrictEqual(t, ['Changes debt Home loan: Instalment Protector from R9,000.00 p.m. to R15,000.00 p.m.'], 'Studio 3.0 (spec 8, part 8): one plain sentence, ending with one full stop');
 });
 
 /* ---------- 6. Paul's two relays of 13:16 and 13:20: the FNA sentence, and the Instalment Protector slide ---------- */
@@ -288,13 +288,13 @@ test('Paul 13:20: the Instalment Protector slide is there only when a BrightRock
   assert.deepStrictEqual(pres.instalmentLines(s), [], 'a debt line with no Instalment Protector amount is not listed');
   const other = store.addQuote(s, 'comparative'); other.insurer = 'Other Co'; other.lines = [debtLine('Boat loan', 'Sample Bank', 4000)]; assert.deepStrictEqual(pres.instalmentLines(s), [], 'another insurer\'s quote is not BrightRock\'s Instalment Protector');
   const q = store.addQuote(s, 'fna'); q.insurer = 'BrightRock'; q.number = '100770301'; q.date = '04/01/2027'; q.lines = [debtLine('Boat loan', 'Sample Bank', 7250), debtLine('Garden loan', 'Sample Bank', 1180.5)];
-  const ls = pres.instalmentLines(s); assert.deepStrictEqual(ls.map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.', 'Garden loan, Sample Bank: R1,180.50 p.m.']);
+  const ls = pres.instalmentLines(s); assert.deepStrictEqual(ls.map(x => x.text), ['Boat loan, Sample Bank: R7,250.00 p.m.', 'Garden loan, Sample Bank: R1,180.50 p.m.']);
   q.lines[0].removed = true; assert.deepStrictEqual(pres.instalmentLines(s).map(x => x.text), ['Garden loan, Sample Bank: R1,180.50 p.m.'], 'a removed line is not listed');
   const dq = store.addQuote(s, 'comparative'); dq.insurer = 'BrightRock'; dq.number = '100770399'; dq.status = 'notaccepted'; dq.lines = [debtLine('Hedge loan', 'Sample Bank', 900)]; assert.ok(!pres.instalmentLines(s).some(x => /Hedge/.test(x.text)), 'a quote the client turned down is not one of his debts with an Instalment Protector');
   const only = fresh(), oq = store.addQuote(only, 'fna'); oq.insurer = 'BrightRock'; oq.number = '100770398'; oq.status = 'notaccepted'; oq.lines = [debtLine('Boat loan', 'Sample Bank', 7250)]; assert.deepStrictEqual(pres.instalmentLines(only), [], 'a turned-down quote alone lists nothing');
   const pq = fresh(); brPolicy(pq, 'p5', [debtLine('Boat loan', 'Sample Bank', 7250)]); const pend = store.addQuote(pq, 'fna'); pend.insurer = 'BrightRock'; pend.number = '100770397'; pend.lines = [debtLine('Boat loan', 'Sample Bank', 9900)];
-  assert.deepStrictEqual(pres.instalmentLines(pq).map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.'], 'a pending quote never replaces the figure the client\'s policy shows for the same debt');
-  const p = fresh(); brPolicy(p, 'p9', [debtLine('Boat loan', 'Sample Bank', 7250)]); assert.deepStrictEqual(pres.instalmentLines(p).map(x => x.text), ['Boat loan, Sample Bank: R7,250 p.m.'], 'a BrightRock POLICY alone is enough');
+  assert.deepStrictEqual(pres.instalmentLines(pq).map(x => x.text), ['Boat loan, Sample Bank: R7,250.00 p.m.'], 'a pending quote never replaces the figure the client\'s policy shows for the same debt');
+  const p = fresh(); brPolicy(p, 'p9', [debtLine('Boat loan', 'Sample Bank', 7250)]); assert.deepStrictEqual(pres.instalmentLines(p).map(x => x.text), ['Boat loan, Sample Bank: R7,250.00 p.m.'], 'a BrightRock POLICY alone is enough');
   brPolicy(p, 'p99', [debtLine('Boat loan', 'Sample Bank', 6000)]); assert.strictEqual(pres.instalmentLines(p).length, 1, 'one row for each debt: the same debt on two sources is listed once');
 });
 

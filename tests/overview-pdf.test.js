@@ -91,7 +91,7 @@ test('the quote: its status, CP number, lines, totals, premium, and the change m
   PDF.build(filled());
   const t = page(FNA);
   ['6. Needs & shortfall', 'Pending client decision', 'BrightRock FNA CP 100000001', 'Non-smoker rates', 'Household needs', 'Child care\nAmy Client', 'Child care\nBen Client', 'Debt\nHome loan \u00b7 Test Bank', 'Death-related needs',
-    'Total covers', 'R3,900,000', 'R500,000', 'R3,280,000', 'Total income protected', 'R40,000 p.m.', 'N/A', 'Monthly premium', 'R2,900'].forEach(x => assert.ok(t.includes(x), 'the FNA page has: ' + x));
+    'Total covers', 'R3,900,000', 'R500,000', 'R3,280,000', 'Total income protected', 'R40,000.00 p.m.', 'N/A', 'Monthly premium', 'R2,900'].forEach(x => assert.ok(t.includes(x), 'the FNA page has: ' + x));
   ['Your change moment pay-out', 'Total for all your needs', 'Your retirement needs', 'Amy Client', 'R80,000', 'R60,000', '31/12/2046', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', '+R2,900,000', '+R800']
     .forEach(x => assert.ok(t.includes(x), 'the same page has: ' + x));
   assert.ok(/Instalment Protector: if you are retrenched/.test(t), 'the Instalment Protector explanation sits under the quote');
@@ -103,14 +103,14 @@ test('a BrightRock line is drawn as the lump sum, the monthly figure under it, a
   const t = page(FNA);
   assert.ok(t.includes('Income portion p.m.') && t.includes('Monthly instalment'), 'the labels (the income portion says p.m.: per month)');
   assert.ok(t.includes('Instalment Protector') && t.includes('To be ceded to the bank'));
-  assert.ok(t.includes('R12,000 p.m.') && t.includes('R22,500 p.m.'));
+  assert.ok(t.includes('R12,000.00 p.m.') && t.includes('R22,500.00 p.m.'));
   assert.ok(t.includes('R800,000') && t.includes('R5,000') && t.includes('R1,200,000'));
 });
 
 test('Studio 3.0 (spec 7, 10, 11): the pages: policies with their total, group benefits (five rows, nothing else), investments, retirement funds, medical aid, needs & shortfall, new policy quotes, investments & goals', () => {
   PDF.build(filled());
   const pol = page(1);
-  ['1. Personal risk policies', 'Other Insurer', 'Our Insurer', 'Total', 'R1,000,000', 'R300,000', 'R500,000', 'R10,000 p.m.', 'R2,100'].forEach(x => assert.ok(pol.includes(x), 'policies: ' + x));
+  ['1. Personal risk policies', 'Other Insurer', 'Our Insurer', 'Total', 'R1,000,000', 'R300,000', 'R500,000', 'R10,000.00 p.m.', 'R2,100'].forEach(x => assert.ok(pol.includes(x), 'policies: ' + x));
   assert.ok(!/Total: other brokers|Grand total/.test(pol), 'Studio 3.0 (spec 7.1): one total row, per pillar and premium');
   const grp = page(POS.group);
   ['2. Group risk benefits', 'Group life cover', 'Severe illness', 'Lump sum disability', 'Income disability (p.m.)', 'Funeral cover', 'Test Group', 'R810,000', 'To age 70'].forEach(x => assert.ok(grp.includes(x), 'group: ' + x));

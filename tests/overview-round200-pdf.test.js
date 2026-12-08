@@ -65,7 +65,7 @@ test('Studio 3.0 (spec 8, 9): the servicing page: grouped by policy, the heading
   const t = page(PDF.pagesOf(s).ids.indexOf('servicing'));
   ['7. Servicing quotes', 'BrightRock 900100200', 'BrightRock Straight increase CP 300000001 · 17/10/2026 · on BrightRock policy 900100200 · R1,450.00 p.m.', 'On BrightRock 900100200',
     'Need', 'Household needs', 'Total covers', 'Total income protected', 'Compared with what you have now', 'What you have now', 'This quote', 'Difference', 'Monthly premium', 'R1,000', 'R1,450', '+R450',
-    'What changes', '- Changes household needs: life cover from R500,000 to R700,000.', '- Adds debt Car finance R300,000.'].forEach(x => assert.ok(t.includes(x), 'the servicing page has: ' + x));
+    'What changes', '- Changes household needs: life cover from R500,000.00 to R700,000.00.', '- Adds debt Car finance R300,000.00.'].forEach(x => assert.ok(t.includes(x), 'the servicing page has: ' + x));
   assert.ok(!t.includes('What changes on the current policy') && !t.includes('now to new'), 'no table of what changes, no arrows');
   assert.ok(!t.includes('Replacing your existing policies'), 'a servicing quote replaces nothing');
   assert.ok(!/Home loan/.test(t.split('What changes')[1] || ''), 'a need that did not change is not listed');
@@ -76,7 +76,7 @@ test('a servicing quote that is not tied to a policy says so and compares with n
   const s = filled(), q = withServicing(s); q.onPolicy = null; PDF.build(s);
   const t = page(PDF.pagesOf(s).ids.indexOf('servicing'));
   assert.ok(t.includes('Not tied to a current policy') && t.includes('Compared with what you have now') && !t.includes('What changes'), 'not tied: it says so, compares with nothing and lists no changes: ' + t.slice(0, 400));
-  assert.ok(/What you have now \n R0 \n R0 \n R0 \n (R0|N\/A) \n R0/.test(t), 'what you have now is nothing (Studio 3.5.3: an income protector nobody has is N/A)');
+  assert.ok(/What you have now \n R0(?:\.00)? \n R0(?:\.00)? \n R0(?:\.00)? \n (R0(?:\.00)?|N\/A) \n R0(?:\.00)?/.test(t), 'what you have now is nothing (Studio 3.5.3: an income protector nobody has is N/A)');
   const s2 = filled(); store.addQuote(s2, 'svreduction').lines = [store.newLine('household', { life: { lump: 1, monthly: 0 } })]; PDF.build(s2);
   assert.ok(page(PDF.pagesOf(s2).ids.indexOf('servicing')).includes('7. Servicing quotes'), 'Studio 3.0 (spec 2): numbered 7, the first page after the six of Where you are now');
 });

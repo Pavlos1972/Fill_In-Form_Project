@@ -86,9 +86,9 @@ test('item 4: the Studio\'s own saved overview is never taken as the classic ove
   assert.strictEqual(pk.overview && pk.overview.item, 'classic', 'the classic overview is read, not the Studio\'s own export (which never holds the missing figure)');
   assert.ok(pk.skipped.some(x => x.item === 'studio' && /Studio/.test(x.why)), 'the export is named as skipped');
 });
-test('item 4: a policy finds its block by its own number whatever kind the reading gave it, and its R0 is filled from it', () => {
+test('item 4: a policy finds its block by its own number whatever kind the reading gave it, and a MISSING figure is filled from it (a printed R0 stays: Paul 3.8.1)', () => {
   const s = LV.build(OV), p = s.blocks.policies.items[0], death = p.lines.filter(l => l.type === 'death')[0];
-  assert.strictEqual(death.life.monthly, 0);
+  death.life.monthly = null;          // not printed on the schedule
   docs.applyOldFigures(s, { date: '20/11/2025', blocks: [{ kind: 'fna', number: p.policyNo, deathIncomePortion: 18250, debts: [] }] }, 'WR Overview - 20.11.25 - (Voss, Lena).xlsx', '20/11/2025');
   assert.strictEqual(death.life.monthly, 18250, 'the whole-of-life block of the same policy number gives the figure');
   assert.ok(death.oldsrc && death.oldsrc['life.monthly'], 'with its source');

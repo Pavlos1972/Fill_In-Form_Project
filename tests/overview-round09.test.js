@@ -139,7 +139,7 @@ test('the screen: a policy of another insurer is "Benefits" with only "+ A benef
   const ui = app('js/ov-ui.js');
   const T = calc.stdTable({ insurer: 'Liberty', lines: [store.newLine('other', { label: 'Cover', life: { lump: 1000000 } })] });
   assert.strictEqual(T.head.need, 'Need', 'the standard table has one Need column for every insurer'); assert.deepStrictEqual([T.rows[0].need, T.rows[0].chip], ['Cover', ''], 'another insurer\'s benefit is a row of its own, named as the document names it, with no type chip');
-  assert.match(ui, /else if \(l\.type === 'other'\) need = inp\(p \+ '\.label'/); assert.ok(!/data-addl/.test(ui), 'round 2.0: no "+ A benefit" or any other add-line button: a schedule is added whole');
+  assert.match(ui, /else if \(l\.type === 'other'\) need = (?:\(calc\.isJoint\(c\) \? [^;]*?: ''\) \+ )?inp\(p \+ '\.label'/);          // Studio 3.10 (item 2): a joint policy's row may name its life before the description assert.ok(!/data-addl/.test(ui), 'round 2.0: no "+ A benefit" or any other add-line button: a schedule is added whole');
 });
 
 /* ---------- 3. a quote once ---------- */

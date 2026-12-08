@@ -1024,8 +1024,6 @@
   var isFF = function (f) { return /fact ?find/i.test(String(f || '')); };
   /* Studio 3.5.4 (item 4, Paul 08:51): an income portion (or a debt's instalment) of R0 beside a lump sum above 0 is not a figure the document gave: it is missing (the servicing quote printed the lump sum and R0). */
   function zeroMissing(l, key) { var p = key.split('.'), c = l[p[0]]; return p[1] === 'monthly' && c && typeof c === 'object' && c.monthly === 0 && calc.isNum(c.lump) && c.lump > 0 && !(l.oldsrc && l.oldsrc[key]); }
-  /* Studio 3.10 (item 4): a death-related income portion shown as R0 or N/A is filled when the newest classic overview's block with the SAME number prints one above R0 (never over a person's check) */
-  function policyNone(l, key) { var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null; return (v === 0 || v === 'N/A') && !(l.st === 'confirmed' && l.by === 'person') && !(l.oldsrc && l.oldsrc[key]); }
   function oldMissing(l, key, d, file, quote) {
     var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null;
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;
@@ -1096,7 +1094,7 @@
         if (!calc.isNum(v)) return;
         var did = false;
         keys.forEach(function (key) {
-          if (!oldMissing(l, key, d, file, !!ow.o.kind) && !(bf.num && l.type === 'death' && v > 0 && policyNone(l, key))) return;
+          if (!oldMissing(l, key, d, file, !!ow.o.kind)) return;          /* Studio 3.10 (item 4): only a MISSING figure is looked up; a policy's printed R0 stays N/A (Paul's 3.8.1 ruling) */
           var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};
           l[p[0]][p[1]] = v; l.oldsrc = l.oldsrc || {}; l.oldsrc[key] = { file: String(file), date: d };
           if (l.via) { delete l.via[key]; if (!Object.keys(l.via).length) delete l.via; }          // no reference text on the table
