@@ -94,5 +94,21 @@
     });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   }
-  return { sendQuote: sendQuote, peekQuote: peekQuote, clearQuote: clearQuote, wantsQuote: wantsQuote, stripQuote: stripQuote, KEY_Q: KEY_Q, sendWho: sendWho, peekWho: peekWho, sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
+  /* Studio 3.10.4 / Risk Application 1.9 (Paul 08/12 17:18): an application opened from a quote's Application button never asks about ANOTHER client's unsaved draft. That draft is kept in the browser under its own client
+     ("<draft key>-parked") and offered again only when that client's application is opened again. Nothing is thrown away. */
+  function parkedAll(key, win) { var ls = store(win); try { var t = ls && ls.getItem(key + '-parked'); return t ? JSON.parse(t) || [] : []; } catch (e) { return []; } }
+  function park(key, text, file, who, win) {
+    var ls = store(win); if (!ls || !text) return false;
+    var all = parkedAll(key, win).filter(function (p) { return !sameClient(p.who, who && who.fname, who && who.sname); });
+    all.push({ at: Date.now(), who: { fname: (who && who.fname) || '', sname: (who && who.sname) || '' }, text: text, file: file || '' });
+    try { ls.setItem(key + '-parked', JSON.stringify(all)); return true; } catch (e) { return false; }
+  }
+  function unpark(key, who, win) {
+    var ls = store(win), all = parkedAll(key, win), hit = null;
+    if (!who || !(who.fname || who.sname)) return null;
+    all = all.filter(function (p) { if (!hit && p.who && (p.who.fname || p.who.sname) && sameClient(p.who, who.fname, who.sname)) { hit = p; return false; } return true; });
+    if (hit && ls) { try { if (all.length) ls.setItem(key + '-parked', JSON.stringify(all)); else ls.removeItem(key + '-parked'); } catch (e) { /* storage unavailable */ } }
+    return hit;
+  }
+  return { park: park, unpark: unpark, parkedAll: parkedAll, sendQuote: sendQuote, peekQuote: peekQuote, clearQuote: clearQuote, wantsQuote: wantsQuote, stripQuote: stripQuote, KEY_Q: KEY_Q, sendWho: sendWho, peekWho: peekWho, sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
 });

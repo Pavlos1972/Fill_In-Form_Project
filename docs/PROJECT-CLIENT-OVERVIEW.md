@@ -975,3 +975,8 @@ Found on a real review client after Load from client folder (the client's name, 
 - **ABI:** a debt shows the figure the policy schedule prints (0%); on a quote a debt stays N/A.
 - **Will:** only empty boxes are filled; a Capital Legacy plan read for the legacy line fills the will line too.
 
+## 64k. Client Overview Studio 3.10.4 (Paul 08/12 17:18): the joint debt note, a quote's debt figure is its cover, the Application button never asks
+
+- **My decisions, for Paul to correct:** the client's half of a joint debt comes from the Fact Find (`clientInst`), not from the quote, because a quote may print R0 or another figure for cover reasons; the client's first name is the overview's header first name (first word). A quote's different instalment on a debt keeps an amber line note (*the quote covers an instalment of R y*) so Paul sees it, without any request to correct the Fact Find; a different LUMP gives no note at all (it is the quote's cover). A draft for the SAME client is parked too when the Application button opens (the button always starts from that quote); it comes back when that client's application is opened from the Fact Find. The parked drafts live only in the browser (localStorage `<draft key>-parked`), one per client per form.
+- **Not certain:** seen only with the invented Lena Voss and Otto Brink; the real joint client's file has not been opened with 3.10.4.
+

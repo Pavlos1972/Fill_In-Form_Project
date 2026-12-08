@@ -324,12 +324,15 @@
     if (box === 'other' || (!mine && !sp)) return { who: box === 'other' ? '' : box, clash: '', spouse: sp ? d.sinst : null };
     var who = mine && sp ? 'joint' : sp ? 'spouse' : '';
     var words = { joint: 'both instalments are filled - shown as joint', spouse: 'only the spouse instalment is filled - shown as paid by spouse', '': 'only the client\'s instalment is filled - shown as paid by the client' };
-    return { who: who, spouse: sp ? d.sinst : null, clash: p && who !== box ? 'Payer box says ' + p + ' but ' + words[who] + '; please correct the Fact Find\'s Payer' : '' };
+    return { who: who, spouse: sp ? d.sinst : null, client: mine ? d.inst : null, clash: p && who !== box ? 'Payer box says ' + p + ' but ' + words[who] + '; please correct the Fact Find\'s Payer' : '' };
   }
   /* the red note under a debt the spouse pays all or part of */
-  function payNoteOf(l) {
+  function payNoteOf(l, state) {
     if (!l || l.type !== 'debt' || !l.paidBy) return '';
-    if (l.paidBy === 'joint' && isNum(l.spouseInst)) { var mine = isNum(l.life && l.life.monthly) ? l.life.monthly : null; if (mine != null && Math.abs(mine - l.spouseInst) > 0.004) return 'Spouse pays ' + fmtR(l.spouseInst) + ' of the instalment'; }
+    if (l.paidBy === 'joint' && isNum(l.spouseInst)) {          /* Studio 3.10.4 (Paul 08/12 17:18): equal halves keep Paul's own words; unequal halves name who pays what (3.9's "Spouse pays R x of the instalment" read as if the spouse paid the client's part) */
+      var mine = isNum(l.clientInst) ? l.clientInst : (isNum(l.life && l.life.monthly) ? l.life.monthly : null);
+      if (mine != null && Math.abs(mine - l.spouseInst) > 0.004) { var fn = String((state && state.header && state.header.fname) || '').trim().split(/\s+/)[0] || 'The client'; return fn + ' pays ' + fmtR(mine) + ', spouse pays ' + fmtR(l.spouseInst) + ' of the instalment'; }
+    }
     return PAY_NOTE[l.paidBy] || '';
   }          // Studio 3.7 (item 5): red, under the debt's name, on the screen, in the PDF and in the Presentation
   function jointNeed(x, l, base, state) { if (!isJoint(x)) return base; var nm = jointNames(x, state), b = String(base || 'Cover'); if (b.split(' ').length <= 4) b = b.replace(/\b([a-z])/g, function (m, c) { return c.toUpperCase(); }); return (/^joint\b/i.test(b) ? b : 'Joint ' + b.charAt(0).toLowerCase() + b.slice(1)).replace(/^Joint ([a-z])/, function (m, c) { return 'Joint ' + c.toUpperCase(); }) + ' - ' + (l && l.assured === 'other' ? nm.other : nm.self); }
@@ -350,7 +353,7 @@
       var w = l.type === 'dread' || cells.ip.na ? 'N/A' : waitVal(l), ab = abiVal(l, x), tt = termText(l, x, state), tna = l.type === 'household' && cells.life.na;          /* Studio 3.5.1 (fault 1b): a household line with no life cover has no term */
       /* Studio 3.5.2 (item 5): a line whose income protector is N/A has no waiting period either. (item 4): a death-related line with a lump sum and no income portion (blank, R0, not on the document) is named in red: "Income portion p.m. needed". */
       var lc = cells.life, mneed = l.type === 'death' && lc && !lc.na && isNum(lc.lump) && lc.lump > 0 && !(isNum(lc.monthly) && lc.monthly > 0);
-      return { payNote: l.type === 'debt' ? payNoteOf(l) : '', bankNA: l.type === 'debt' && !String(l.bank || '').trim(), mneed: mneed, termNA: tna, line: l, type: l.type, need: jointNeed(x, l, l.type === 'other' ? (l.label || '') : lt[l.type] || l.label || '', state), other: !!(l && l.assured === 'other'), sub: l.type === 'child' ? [l.name, l.sname].filter(Boolean).join(' ') : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' \u00b7 ') : '',
+      return { payNote: l.type === 'debt' ? payNoteOf(l, state) : '', bankNA: l.type === 'debt' && !String(l.bank || '').trim(), mneed: mneed, termNA: tna, line: l, type: l.type, need: jointNeed(x, l, l.type === 'other' ? (l.label || '') : lt[l.type] || l.label || '', state), other: !!(l && l.assured === 'other'), sub: l.type === 'child' ? [l.name, l.sname].filter(Boolean).join(' ') : l.type === 'debt' ? [l.debt, l.bank].filter(Boolean).join(' \u00b7 ') : '',
         chip: l.type === 'other' ? '' : accText(l), term: tna ? 'N/A' : tt, cells: cells, mlabel: mneed ? 'Income portion p.m. needed' : mlab[l.type] || 'Monthly', wait: w === 'N/A' ? { na: true } : { v: w }, abi: ab === 'N/A' ? { na: true } : { v: ab } };
     });
     var t = shownTotals(x);

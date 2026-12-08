@@ -73,7 +73,9 @@
             var d = p.ff, l = p.line, label = d.desc || d.type || 'a debt', m = calc.lineVal(l, 'life', 'monthly'), bk = norm(l.bank), fb = norm(d.prov), bad = 0;
             if (bk && fb && bk.indexOf(fb) < 0 && fb.indexOf(bk) < 0) { add('quote.debts', block, where, label + ': the quote has the bank "' + l.bank + '"; the Fact Find has "' + d.prov + '".', l.id); bad++; }
             if (!bk && !fb) { add('quote.debts', block, where, label + ': bank missing in the Fact Find and the quote.', l.id, 'Bank missing in the Fact Find and the quote.'); bad++; }
-            if (differs(m, d.inst)) { add('quote.debts', block, where, label + ': the quote has an instalment of ' + fmtR(m) + '; the Fact Find has ' + fmtR(d.inst) + ' (the quote wins: correct the Fact Find).', l.id); bad++; }
+            /* Studio 3.10.4 (Paul 08/12 17:18): the Fact Find owns the debt; a quote's figure is the quote's COVER. R0 = no instalment cover on this debt in this quote; any other figure = the quote's cover. Never "correct the Fact Find" from a quote. */
+            if (l.paidBy !== 'spouse' && isNum(m) && m === 0 && isNum(d.inst) && d.inst > 0) { add('quote.debts', block, where, label + ': no instalment cover on this debt in this quote (the Fact Find instalment is ' + fmtR(d.inst) + ').', l.id, 'No instalment cover on this debt in this quote (the Fact Find instalment is ' + fmtR(d.inst) + ')'); bad++; }
+            else if (l.paidBy !== 'spouse' && differs(m, d.inst)) { add('quote.debts', block, where, label + ': the quote covers an instalment of ' + fmtR(m) + ' on this debt (the Fact Find instalment is ' + fmtR(d.inst) + ').', l.id, 'This quote covers an instalment of ' + fmtR(m) + ' (the Fact Find instalment is ' + fmtR(d.inst) + ')'); bad++; }
             if (!bad) matched[l.id] = 1;
             if (isNum(d.inst)) ffInst[l.id] = d.inst;
           });
@@ -399,6 +401,7 @@
     var po = d ? calc.payerOf(d) : { who: '' }, want = po.who, was = l.paidBy || '', ch = 0;          // Studio 3.9 (Paul 14:29): who pays is read from ALL the debt's boxes, not the Payer box alone
     if (want) { if (was !== want) { l.paidBy = want; ch = 1; } } else if (was) { delete l.paidBy; ch = 1; }
     if (want === 'joint' && isNum(po.spouse)) { if (l.spouseInst !== po.spouse) { l.spouseInst = po.spouse; ch = 1; } } else if (l.spouseInst !== undefined) { delete l.spouseInst; ch = 1; }
+    if (want === 'joint' && isNum(po.client)) { if (l.clientInst !== po.client) { l.clientInst = po.client; ch = 1; } } else if (l.clientInst !== undefined) { delete l.clientInst; ch = 1; }          /* Studio 3.10.4: the client's own half from the Fact Find (the quote's figure may be its cover, even R0) */
     ['life', 'lsd'].forEach(function (pid) {
       var c = l[pid]; if (!c || typeof c !== 'object') return;
       if (want === 'spouse' && c.monthly !== 'N/A') { c.monthly = 'N/A'; if (l.oldsrc) delete l.oldsrc[pid + '.monthly']; if (l.via) delete l.via[pid + '.monthly']; ch = 1; }
