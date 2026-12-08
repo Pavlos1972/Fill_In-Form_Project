@@ -407,6 +407,16 @@
     for (var k of Object.keys(all)) { var q = await race(queryRoot(all[k].handle), TIMEOUTS.saveQuery || 3000); if (q === 'granted') live[k] = all[k]; }
     return Object.keys(live).length ? F.dirOf(live, handle).catch(function () { return null; }) : null;
   }
+  /* Studio 3.10.4 (Fix Skills chat, 08/12: one client's overview was found in ANOTHER client's folder): a remembered file is written to only when it is THIS client's. Resolves 'yes', 'no' or 'unknown' (not inside a connected folder and
+     no client in its name: as before). The folders it lies in decide first, then the client in round brackets at the end of its name. */
+  async function ownedBy(handle, info) {
+    if (!handle || !info || !String(info.sname || '').trim()) return 'unknown';
+    var dir = await parentDir(handle).catch(function () { return null; }), p = dir ? F.pathClient(dir.parts, info.sname, info.fname) : null;
+    if (p === true) return 'yes'; if (p === false) return 'no';
+    var n = F.nameClient(handle.name, info.sname, info.fname);
+    return n === true ? 'yes' : n === false ? 'no' : 'unknown';
+  }
+  function otherText(handle) { return 'The file open before (' + (handle && handle.name || 'another file') + ') belongs to another client, so this client\u2019s file is saved in this client\u2019s own folder instead.'; }
   /* Studio 3.10.3 (Fix Skills chat's test of a5947ea, fault 2): EVERY Save into the client's folder is path-checked, a re-save of a file that was opened too. The folder of the file (dir, from parentDir)
      and the typed Windows path of its connected folder give the full length; over the limit the shorter name that fits (names = the Fact Find's { fname, sname }). null when nothing is known or it fits. */
   function fitIn(dir, name, names) {
@@ -464,5 +474,5 @@
     if (r.kept) return what + ' saved under its old name ' + r.kept + ': the browser could not rename it here.';
     return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + (r.shortened ? ' (a shorter name: the full name was too long for Windows)' : '') + '.';
   }
-  FF.foldersUI = { factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

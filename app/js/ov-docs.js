@@ -1110,7 +1110,8 @@
   function oldDkey(d) { var x = schema.parseDMY(d || ''); return x ? x.y * 10000 + x.m * 100 + x.d : 0; }
   var isFF = function (f) { return /fact ?find/i.test(String(f || '')); };
   /* Studio 3.5.4 (item 4, Paul 08:51): an income portion (or a debt's instalment) of R0 beside a lump sum above 0 is not a figure the document gave: it is missing (the servicing quote printed the lump sum and R0). */
-  function zeroMissing(l, key) { var p = key.split('.'), c = l[p[0]]; return p[1] === 'monthly' && c && typeof c === 'object' && c.monthly === 0 && calc.isNum(c.lump) && c.lump > 0 && !(l.oldsrc && l.oldsrc[key]); }
+  function zeroMissing(l, key) { if (l && l.type === 'debt') return false;          /* Studio 3.10.4 (Paul 08/12 17:18): a quote's R0 on a debt is NO instalment cover in that quote, never a missing figure */
+    var p = key.split('.'), c = l[p[0]]; return p[1] === 'monthly' && c && typeof c === 'object' && c.monthly === 0 && calc.isNum(c.lump) && c.lump > 0 && !(l.oldsrc && l.oldsrc[key]); }
   function oldMissing(l, key, d, file, quote) {
     var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null;
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;

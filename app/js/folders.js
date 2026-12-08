@@ -53,6 +53,24 @@
     for (var i = 0; i < n; i++) if (a[i] !== b[i]) return false;
     return true;
   }
+  /* Studio 3.10.4 (Fix Skills chat, 08/12): whose file is this? From the folders it lies in (a folder named "Surname, First" on its path) and, failing that, from the client in round brackets at the end of its name
+     ("WR Overview - (Surname, Name) - ...", "Fact Find (Audio to Text) - ... - (Name Surname)", "... Application - ... - (First Last)"). true: this client's; false: another client's; null: nothing says. */
+  function nameClient(fileName, sname, fname) {
+    var all = String(fileName || '').match(/\(([^()]*)\)/g); if (!all || !norm(sname)) return null;
+    for (var i = all.length - 1; i >= 0; i--) {
+      var t = all[i].slice(1, -1).trim(); if (!t || /^(new client|ntu|signed|audio to text)$/i.test(t) || /\d/.test(t)) continue;
+      if (t.indexOf(',') > 0) return clientMatches(t, sname, fname);
+      var w = tokens(t); if (w.length < 2) continue;
+      var sn = tokens(sname), fn = tokens(fname), hasS = sn.length && sn.every(function (x) { return w.indexOf(x) >= 0; }), hasF = !fn.length || w.indexOf(fn[0]) >= 0 || (w[0] && w[0].length === 1 && w[0] === fn[0].charAt(0)) || /^[a-z]{1,3}$/.test(w[0]) && fn.length && w[0].charAt(0) === fn[0].charAt(0);
+      return !!(hasS && hasF);
+    }
+    return null;
+  }
+  function pathClient(parts, sname, fname) {
+    var seen = false;
+    for (var i = 0; i < (parts || []).length; i++) { if (clientMatches(parts[i], sname, fname)) return true; if (parseClient(parts[i]) && !/^\d/.test(parts[i])) seen = true; }
+    return seen ? false : null;
+  }
   function letterOf(sname) { var m = /[a-z]/.exec(norm(sname)); return m ? m[0].toUpperCase() : ''; }
   function letterFolder(sname) { var l = letterOf(sname); return l ? l + RULES.letterSuffix : ''; }
   function isLetterFolder(name) { return /^[a-z] - files$/.test(norm(name)); }
@@ -905,7 +923,7 @@
   }
   function enabled() { return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'; }
 
-  return {
+  return { nameClient: nameClient, pathClient: pathClient,
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, shorterNames: shorterNames, fittingName: fittingName, tooLongText: tooLongText,
     latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,

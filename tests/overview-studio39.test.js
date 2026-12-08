@@ -93,7 +93,7 @@ test('the terms survive Save and Open; the screen, the PDF and the Presentation 
   const back = store.fromJSON(store.toJSON(s)); check.settleAll(back);
   assert.strictEqual(pol(back).terms.exclusions.length, 5); assert.strictEqual(pol(back).termsCheck.status, 'printed');
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/policyTermLabels/.test(app(f)) && /policyTerms\(/.test(app(f)), f + ' draws the labels and the block'));
-  assert.ok(/^3\.9(\.[1234])?$|^3\.10(?:\.[123])?$/.test(schema.pageVersion));
+  assert.ok(/^3\.9(\.[1234])?$|^3\.10(?:\.[1234])?$/.test(schema.pageVersion));
   assert.ok(/Revision ii/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')));
 });
 
@@ -139,7 +139,7 @@ test('a debt with Payer Spouse but BOTH instalments filled is JOINT: the client\
   assert.strictEqual(ck.length, 1); assert.match(ck[0].message, /Payer box says Spouse but both instalments are filled - shown as joint; please correct the Fact Find's Payer/);
 });
 test('the other readings: unequal halves name the spouse\'s figure; only the spouse instalment = paid by spouse; only the client\'s = the client, no note', () => {
-  let r = debtClient('Joint', 12400, 8000); assert.strictEqual(r.row.payNote, 'Spouse pays R8,000.00 of the instalment');
+  let r = debtClient('Joint', 12400, 8000); assert.match(r.row.payNote, /^\S+ pays R12,400\.00, spouse pays R8,000\.00 of the instalment$/);          // Studio 3.10.4 (Paul 08/12 17:18)
   r = debtClient('Joint', null, 12400); assert.strictEqual(r.l.paidBy, 'spouse'); assert.strictEqual(r.row.payNote, 'Monthly instalment paid by spouse');
   r = debtClient('Spouse', 12400, null); assert.ok(!r.l.paidBy, 'the client pays'); assert.strictEqual(r.row.payNote, '');
   assert.ok(check.run(r.s).problems.some(p => p.id === 'debt.payer'), 'Payer Spouse with only the client\'s instalment: the check');

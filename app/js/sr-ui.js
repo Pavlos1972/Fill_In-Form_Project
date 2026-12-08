@@ -79,7 +79,14 @@
     return h.getFile().then(function (f) { return f.text(); }).then(function (t) { return t === text ? 'ok' : 'different'; }, function () { return 'unchecked'; });
   }
   /* The draft in the browser is removed only once the file is on disk, read back and the same as what was written. */
-  function saveJson(forceAs) {
+  /* Studio 3.10.4 (Fix Skills chat, 08/12): Save never writes one client's file into another client's folder. A remembered file (the one opened or saved before) is used only when it is THIS client's (its folder, else the client in
+     its name); otherwise it is let go and the Save finds this client's folder as a first Save does (or the Save window, with the reason). */
+  function ownGuard() {
+    var FU = window.FF && FF.foldersUI; if (!fileHandle || !FU || !FU.ownedBy) return Promise.resolve();
+    return FU.ownedBy(fileHandle, folderInfo()).then(function (o) { if (o === 'no') { var h = fileHandle; fileHandle = null; fileBase = ''; lastFolder = null; rememberHandle(null); toast(FU.otherText(h), 9000); } }, function () { /* nothing known: as before */ });
+  }
+  function saveJson(forceAs) { return ownGuard().then(function () { return saveJsonNow(forceAs); }); }
+  function saveJsonNow(forceAs) {
     var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' });
     writeFile(blob, currentBase() + '.json', 'Risk Application', '.json', forceAs ? null : fileHandle, 'short-risk-data', fileHandle, { auto: !forceAs }).then(function (h) {
       if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); }
@@ -91,7 +98,8 @@
     }).catch(function (e) { if (saveFailed(e, blob, currentBase() + '.json')) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
   function makePdf() { return SR.pdf.build(state); }
-  function savePdf() {
+  function savePdf() { return ownGuard().then(savePdfNow); }
+  function savePdfNow() {
     var blob = makePdf().output('blob');
     writeFile(blob, store.pdfFileName(state) + '.pdf', 'PDF document', '.pdf', null, 'short-risk-pdf', fileHandle, { auto: true, sibling: fileHandle })
       .then(function () { toast((lastWritten && lastWritten.checked ? 'PDF saved and checked (' + util.formatSize(lastWritten.size) + ').' : 'PDF saved.') + (lastFolder ? ' Saved in ' + lastFolder + '.' : ''), lastFolder ? 9000 : 0); drawMeta(); })
@@ -409,8 +417,20 @@
   }
   function fromQuote() {
     if (!HQ) return; var q = HQ; HQ = null;
-    try { var rep = store.loadFromQuote(state, q); touch(); redraw(); toast('Filled ' + (rep.loaded.length ? rep.loaded.join(', ') : 'nothing new') + ' from ' + (q.name || 'the quote') + '. Check them with the client.' + (rep.kept.length ? ' Left as typed: ' + rep.kept.join(', ') + '.' : ''), 9000); }
+    try { var rep = store.loadFromQuote(state, q); touch(); redraw(); toast('Filled ' + (rep.loaded.length ? rep.loaded.join(', ') : 'nothing new') + ' from ' + (q.name || 'the quote') + '. Check them with the client.' + (rep.kept.length ? ' Left as typed: ' + rep.kept.join(', ') + '.' : '') + parkNote, 9000); }
     catch (e) { toast(e.message || 'Could not read that quote.', 6000); }
+  }
+  /* Studio 3.10.4 / Risk Application 1.9 / Investment Application 1.6 (Paul 08/12 17:18): the Application button of a quote ALWAYS opens this application for the overview's own client and that quote, with no question. An unsaved
+     draft (any client) is kept in the browser under its own client (handover.park) and offered again only when that client's application is opened from the Fact Find or the Overview. */
+  var parkNote = '';
+  function draftWho(st) { return { fname: (st && st.f && st.f.fname && st.f.fname.v) || '', sname: (st && st.f && st.f.sname && st.f.sname.v) || '' }; }
+  if (HF && HF.park && HQ && restored) {
+    var pw = draftWho(restored); HF.park(DRAFT_KEY, store.toJSON(restored), restoredBase, pw);
+    parkNote = ' The unsaved application for ' + (store.clientName(restored) || 'the last client') + ' is kept; it comes back when that client\u2019s application is opened again.';
+    restored = null; restoredBase = ''; draftHold = false; rememberHandle(null);
+  } else if (HF && HF.unpark && HO && !HQ && !(restored && HF.sameClient(HO.who, draftWho(restored).fname, draftWho(restored).sname))) {
+    var back = HF.unpark(DRAFT_KEY, HO.who);          // this client's kept work comes back; another client's unsaved work is kept in its place
+    if (back) { try { var bs = store.fromJSON(back.text); if (restored) HF.park(DRAFT_KEY, store.toJSON(restored), restoredBase, draftWho(restored)); restored = bs; restoredBase = back.file || ''; draftHold = true; } catch (e) { /* the kept copy could not be read: left as it was */ } }
   }
   if (HO && !restored) fromFactFind(HO);
   else if (HQ && !restored) fromQuote();
@@ -418,7 +438,7 @@
     var who = store.clientName(restored) || 'the last client', rd = document.createElement('dialog'), ffWho = HO ? hoWho(HO) : '', other = !!HO && !HF.sameClient(HO.who, restored.f.fname.v, restored.f.sname.v);
     rd.id = 'restoreDraft';
     rd.innerHTML = '<h2>Unsaved changes found</h2><p class="help">' + (other
-      ? 'You came here from the Fact Find for ' + esc(ffWho) + ', but the last application, for ' + esc(who) + ', had changes that were not saved. Which do you want? Starting a new application for ' + esc(ffWho) + ' throws those changes away.'
+      ? 'You came here from the Fact Find for ' + esc(ffWho) + ', but the last application, for ' + esc(who) + ', had changes that were not saved. Which do you want? Starting a new application for ' + esc(ffWho) + ' keeps those changes for ' + esc(who) + ': they come back when that client\u2019s application is opened again.'
       : 'The last application, for ' + esc(who) + ', had changes that were not saved. Restore them, or start a new application? Starting a new one throws those changes away.') + '</p>' +
       '<div class="dlg-actions"><button class="btn ghost small" id="restoreNew" type="button">' + (other ? 'Start a new application for ' + esc(ffWho) : 'Start a new application') + '</button><span class="grow"></span><button class="btn small" id="restoreYes" type="button">Restore ' + esc(who) + '</button></div>';
     document.body.appendChild(rd);
@@ -429,7 +449,8 @@
       redraw(); toast('Restored your unsaved changes for ' + who + '.');
       if (HO && !other) fromFactFind(HO);
     });
-    rd.querySelector('#restoreNew').addEventListener('click', function () { draftHold = false; rd.close(); rd.remove(); rememberHandle(null); saveDraft(); redraw(); if (HO) fromFactFind(HO); });
+    rd.querySelector('#restoreNew').addEventListener('click', function () { if (other && HF.park) HF.park(DRAFT_KEY, store.toJSON(restored), restoredBase, draftWho(restored));          /* Studio 3.10.4: another client's work is kept, not thrown away */
+      draftHold = false; rd.close(); rd.remove(); rememberHandle(null); saveDraft(); redraw(); if (HO) fromFactFind(HO); });
     rd.showModal(); rd.querySelector('#restoreYes').focus();
   }
 })();

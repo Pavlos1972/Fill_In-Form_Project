@@ -227,7 +227,14 @@
      (a year folder such as "2. Fact Find\2026" too) and renamed, never copied: the old name is removed, or the page says it could not be. Save as… keeps its own choice. */
   function ffJsonName() { return (window.FF && FF.review ? FF.review.ffName(state, util.todayDMY()) : currentBase()) + '.json'; }
   var lastRenamed = null;
-  function saveJson(forceAs) {
+  /* Studio 3.10.4 (Fix Skills chat, 08/12): Save never writes one client's file into another client's folder. A remembered file (the one opened or saved before) is used only when it is THIS client's (its folder, else the client in
+     its name); otherwise it is let go and the Save finds this client's folder as a first Save does (or the Save window, with the reason). */
+  function ownGuard() {
+    var FU = window.FF && FF.foldersUI; if (!fileHandle || !FU || !FU.ownedBy) return Promise.resolve();
+    return FU.ownedBy(fileHandle, folderInfo()).then(function (o) { if (o === 'no') { var h = fileHandle; fileHandle = null; fileBase = ''; lastFolder = null; rememberHandle(null); toast(FU.otherText(h), 9000); } }, function () { /* nothing known: as before */ });
+  }
+  function saveJson(forceAs) { return ownGuard().then(function () { return saveJsonNow(forceAs); }); }
+  function saveJsonNow(forceAs) {
     var text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' }), FU = window.FF && FF.foldersUI, name = forceAs ? currentBase() + '.json' : ffJsonName();
     lastRenamed = null;
     var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, { names: folderInfo() }).then(function (r) { lastRenamed = r; if (r.label) lastFolder = r.label + (r.shortened ? ', under the shorter name \u201c' + r.shortened.to + '\u201d (the full name was too long for Windows)' : ''); return r.handle; }) : writeFile(blob, name, 'Fact Find', '.json', forceAs ? null : fileHandle, 'fact-find-data', fileHandle, { auto: !forceAs });
@@ -244,7 +251,8 @@
     }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });          // a file reference that failed is let go (the next Save asks where to save), and the work counts as UNSAVED with its draft kept: the folder copy may now be empty, even if nothing had changed since it was opened
   }
   function makePdf() { return FF.pdf.build(state); }
-  function savePdf() {
+  function savePdf() { return ownGuard().then(savePdfNow); }
+  function savePdfNow() {
     var blob = makePdf().output('blob');
     writeFile(blob, store.pdfFileName(state) + '.pdf', 'PDF document', '.pdf', null, 'fact-find-pdf', fileHandle, { auto: true, sibling: fileHandle })
       .then(function () { toast((lastWritten && lastWritten.checked ? 'PDF saved and checked (' + util.formatSize(lastWritten.size) + ').' : 'PDF saved.') + (lastFolder ? ' Saved in ' + lastFolder + '.' : ''), lastFolder ? 9000 : 0); folderNote(); })
@@ -3398,7 +3406,7 @@
   if (restored) draftHold = true; else rememberHandle(null);
   layoutSetup(); convoRender();
   if (keeper) keeper.purge().then(function () { return logBarShow(); });                              // a log kept from an earlier page that was never saved: say so at once
-  window.FF.app = { get state() { return state; }, redraw: redraw, setState: function (s) { state = s; redraw(); }, makePdf: makePdf, voiceHear: vmHear, voice: vm, voiceLog: convoLog, engineLog: vmEngineLog, spendSpeech: spendSpeech };
+  window.FF.app = { get state() { return state; }, redraw: redraw, setState: function (s) { state = s; redraw(); }, makePdf: makePdf, openFile: openFile, voiceHear: vmHear, voice: vm, voiceLog: convoLog, engineLog: vmEngineLog, spendSpeech: spendSpeech };
   redraw();
   /* Fact Find 6.1 (Client Overview Studio 3.0, spec 13.1): opened from the Studio's Other forms, the page opens THAT client's Fact Find. When it has another client open (unsaved changes kept from the last visit), it asks first;
      the open one is saved first. The same client's unsaved changes are offered back as before. */
