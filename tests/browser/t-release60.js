@@ -9,7 +9,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/index.html'); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => /^6\.[0123](?:\.1)?$/.test(FF.schema.version) && document.querySelector('meta[name="wr-build"]').content === FF.schema.version), '0. the page is 6.0 or later (6.1: Studio 3.0) and the build matches');
+  ok(await p.evaluate(() => /^6\.[01234](?:\.1)?$/.test(FF.schema.version) && document.querySelector('meta[name="wr-build"]').content === FF.schema.version), '0. the page is 6.0 or later (6.1: Studio 3.0) and the build matches');
   await p.evaluate(() => {
     const S = FF.app.state, set = (id, v) => FF.store.setField(S, id, v, 'confirmed');
     set('fname', 'Thandi'); set('sname', 'Invented');
