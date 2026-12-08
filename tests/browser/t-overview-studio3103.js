@@ -79,6 +79,25 @@ srv.listen(0, async () => {
     ok(/Declined by BrightRock · Medical/i.test(pvAll) && /Declined by BrightRock · Medical/.test(pvUw) && /Reason for the decline\s*Raised blood pressure/.test(pvUw), 'item 4c: the Presentation shows the declined quote with its badge and the checked reason');
     await p.screenshot({ path: path.join(out, 's3103-declined-pres.png') });
     await p.evaluate(() => OV.present.close());
+    /* items 6 and 7: a joint Liberty policy with a Retrenchment Protector: no totals rows on its table, the Other benefits line, on the screen, the PDF and the Presentation */
+    await p.evaluate(() => {
+      const st = OV.app.state, it = { id: 'pj1', lines: [] }; st.blocks.policies.items.push(it);
+      OV.docs.applyPolicy(st, it, { insurer: 'Liberty', product: 'Lifestyle Protector', policyNo: '660000404', premium: 2400, joint: { lives: ['MR T VOSS', 'MRS L VOSS'] }, lines: [
+        { type: 'other', label: 'Life cover', lifeAssured: 'MR T VOSS', life: { lump: 2000000 } }, { type: 'other', label: 'Life cover', lifeAssured: 'MRS L VOSS', life: { lump: 1500000 } },
+        { type: 'other', label: 'Income protector', lifeAssured: 'MRS L VOSS', ip: { monthly: 20000 } }], extras: [{ name: 'Retrenchment Protector', monthly: 3500, period: '6 months', lifeAssured: 'MRS L VOSS' }] }, 'Liberty joint.pdf');
+      OV.app.redraw();
+    });
+    await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
+    const scr = await p.evaluate(() => { const card = document.querySelector('#main [data-row^="blocks.policies.items."] .xben') ; const tbl = Array.from(document.querySelectorAll('#main table.ovt.lines')).find(t => /Retrenchment Protector/.test(t.innerText)); return { found: !!tbl, text: tbl ? tbl.innerText : '', guide: (document.querySelector('#main [data-pguide="pj1"]') || {}).textContent || '' }; });
+    ok(scr.found && /Other benefits \(not in the totals\): Retrenchment Protector R3,500\.00 p\.m\./.test(scr.text) && !/Total covers|Total income protected/.test(scr.text), 'items 6/7: the joint policy\'s screen table has the Other benefits line and no totals rows');
+    ok(/Product guide not checked/.test(scr.guide), 'item 6: the grey "Product guide not checked" when the skill has not looked it up');
+    const pdf2 = await pdfText('s3103-joint.pdf');
+    ok(/Retrenchment Protector R3,500\.00 p\.m\./.test(pdf2), 'item 6: the PDF prints the Other benefits line');
+    await p.evaluate(() => { OV.present.open(); OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(400);
+    const pres2 = await p.evaluate(() => { const r = document.querySelector('#pres'); const subs = Array.from(r.querySelectorAll('button')).filter(b => /660000404/.test(b.textContent)); if (subs[0]) subs[0].click(); return true; }); await p.waitForTimeout(400);
+    const presT = await p.evaluate(() => document.querySelector('#pres').innerText);
+    ok(/Retrenchment Protector R3,500\.00 p\.m\./.test(presT), 'item 6: the Presentation shows the Other benefits line');
+    await p.evaluate(() => OV.present.close());
     /* item 2: the Risk Application */
     await p.goto(addr + 'short-risk.html'); await p.waitForTimeout(700); if (await p.$('#restoreDraft')) await p.click('#restoreNew').catch(() => {});
     await p.evaluate(t => SR.app.loadFactFindText(t, 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json'), factFindText()); await p.waitForTimeout(300);

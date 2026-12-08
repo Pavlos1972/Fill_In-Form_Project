@@ -278,3 +278,48 @@ test('item 5: full first names; and an undecidable pair (same initial, no gender
   OV.store.setJointSelf(s, 'blocks.policies.items.0', 'other'); assert.ok(!same.joint.undecided && same.joint.self === 'MRS L MARLOW');
   assert.match(app('js/ov-docs.js'), /EXACTLY as printed, with title and initials/, 'the reading asks for each life as printed');
 });
+
+test('item 6: an extra benefit (a Retrenchment Protector) is read as its own item per life, never added to the income protector or any total, listed in the Other benefits line; the classic overview fills one the schedule missed (amber) and a different figure gives an amber check (fails on a5947ea)', () => {
+  const s = jointState('Lise', 'Female'), item = readJoint(s, Object.assign({}, JOINT, { extras: [
+    { name: 'Retrenchment Protector', monthly: 3500, period: '6 months', wording: 'pays if retrenched', lifeAssured: 'MRS L MARLOW' },
+    { name: 'Retrenchment Protector', monthly: 4000, period: '6 months', lifeAssured: 'MR R MARLOW' }] }));
+  assert.deepStrictEqual(item.extras.map(e => [e.name, e.monthly, e.assured || 'self']), [['Retrenchment Protector', 3500, 'self'], ['Retrenchment Protector', 4000, 'other']]);
+  assert.strictEqual(OV.calc.totals(item).ip.monthly, 20000, 'the income protector keeps its own figure: the Retrenchment Protector is never added');
+  const T = OV.calc.stdTable(item, s);
+  assert.strictEqual(T.extras, 'Other benefits (not in the totals): Retrenchment Protector R3,500.00 p.m. 6 months · Retrenchment Protector R4,000.00 p.m. 6 months (MR R MARLOW)');
+  assert.match(app('js/ov-ui.js'), /esc\(T\.extras\)/); assert.match(app('js/ov-pdf.js'), /content: t\(T\.extras\)/); assert.match(app('js/ov-present.js'), /esc\(T\.extras\)/);
+  assert.match(app('js/ov-docs.js'), /"extras": \[\{ "name"/, 'the reading asks for every extra benefit');
+  /* the classic overview */
+  const s2 = OV.store.blank(), it2 = { id: 'p2', lines: [] }; s2.blocks.policies.items.push(it2); s2.factFind = { facts: { header: {} } };
+  OV.docs.applyPolicy(s2, it2, { insurer: 'Liberty', policyNo: '660000202', premium: 1800, lines: [{ type: 'other', label: 'Income protector', ip: { monthly: 10000 } }] }, 'scan.pdf');
+  const txt = ['CURRENT PERSONAL COVERS', 'LIBERTY 660000202', 'Income Protector                R10,003.00', 'Retrenchment Protector          R3,500.00'].join('\n');
+  const cb = OV.docs.classicBlocks(txt).blocks[0]; assert.ok(cb && cb.ipFirst === 10003 && cb.extras.length === 1 && cb.extras[0].monthly === 3500, JSON.stringify(cb));
+  OV.docs.applyOldFigures(s2, { blocks: [cb] }, 'Client Overview 2026.pdf', '01/12/2026');
+  assert.ok(it2.extras && it2.extras[0].name === 'Retrenchment Protector' && it2.extras[0].monthly === 3500 && it2.extras[0].st === 'verify' && it2.extras[0].src.kind === 'oldfig', 'filled from the overview, amber');
+  assert.strictEqual(it2.lines[0].ip.monthly, 10000, 'the schedule still wins');
+  assert.ok(JSON.stringify(OV.check.run(s2)).includes('Income protector: the schedule gives R10,000.00, the classic overview (Client Overview 2026.pdf) gives R10,003.00'), 'the R3.00 check');
+});
+
+test('item 6: the product guide (written by the skill after an online look-up): the Studio shows its name and date with View guide; an amber check for a schedule benefit not in it; a grey note when it is absent (fails on a5947ea)', () => {
+  const s = OV.store.blank(), it = { id: 'p3', lines: [] }; s.blocks.policies.items.push(it); s.factFind = { facts: { header: {} } };
+  OV.docs.applyPolicy(s, it, { insurer: 'Liberty', policyNo: '660000303', premium: 1200, lines: [{ type: 'other', label: 'Income protector', ip: { monthly: 9000 } }], extras: [{ name: 'Retrenchment Protector', monthly: 2000 }] }, 'x.pdf');
+  assert.deepStrictEqual(OV.calc.guideLine(it), { has: false, text: 'Product guide not checked', url: '' });
+  assert.deepStrictEqual(OV.calc.guideMissing(it), [], 'no guide: no check, only the grey note');
+  it.productGuide = { insurer: 'Liberty', product: 'Lifestyle Protector', url: 'https://example.com/guide.pdf', version: 'v3 2026', checked: '08/12/2026', benefits: [{ name: 'Income Protector', what: '', pays: '', period: '' }] };
+  assert.strictEqual(OV.calc.guideLine(it).text, 'Product guide: Liberty Lifestyle Protector · v3 2026 · checked 08/12/2026'); assert.strictEqual(OV.calc.guideLine(it).url, 'https://example.com/guide.pdf');
+  assert.deepStrictEqual(OV.calc.guideMissing(it), ['Retrenchment Protector']);
+  assert.ok(JSON.stringify(OV.check.run(s)).includes('Retrenchment Protector is on the schedule but not in the Liberty Lifestyle Protector'), 'the amber check');
+  it.productGuide.benefits.push({ name: 'Retrenchment Protector' }); assert.deepStrictEqual(OV.calc.guideMissing(it), []);
+  assert.match(app('js/ov-ui.js'), /data-pguide=/);
+});
+
+test('item 7: a joint policy\'s table has no totals rows; Total income protected only on a BrightRock table (an other insurer\'s policy and a comparative quote have none); the policies summary still counts only this person\'s own lines (fails on a5947ea)', () => {
+  const s = jointState('Lise', 'Female'), j = readJoint(s, JOINT), T = OV.calc.stdTable(j, s);
+  assert.deepStrictEqual(T.show, { covers: false, income: false }, 'joint: no totals rows');
+  assert.strictEqual(OV.calc.policySummary(j).life, 1500000, 'her own lines only');
+  const lib = { insurer: 'Liberty', lines: [OV.store.newLine('other', { label: 'Life cover' })] }; lib.lines[0].life.lump = 1000000;
+  assert.deepStrictEqual(OV.calc.stdTable(lib, s).show, { covers: true, income: false }, 'another insurer: Total covers only');
+  const q = OV.store.addQuote(s, 'comparative'); q.insurer = 'Other Co'; assert.strictEqual(OV.calc.stdTable(q, s).show.income, false);
+  const br = OV.store.addQuote(s, 'fna'); br.insurer = 'BrightRock'; assert.deepStrictEqual(OV.calc.stdTable(br, s).show, { covers: true, income: true }, 'BrightRock unchanged');
+  assert.match(app('js/ov-ui.js'), /T\.show\.income \? '<tr class="tot inc">/); assert.match(app('js/ov-pdf.js'), /T\.show\.income && tot\(/); assert.match(app('js/ov-present.js'), /T\.show\.income \? '<tr class="tot" data-keys="total-ip">/);
+});

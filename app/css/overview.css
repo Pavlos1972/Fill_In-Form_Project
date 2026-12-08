@@ -600,3 +600,11 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 /* Studio 3.10.2 (item 2): the BrightRock policy fee line under Monthly premium */
 .feeln { display: block; font-weight: 400; font-size: 11px; color: #4a5a68; }
 .feeln.amb { color: #b26a00; }
+/* Studio 3.10.3: the product guide line (grey when not checked), the Other benefits line under the totals, the declined quote's badge words */
+.pguide { font-size: 12px; color: #2b5b77; margin: 4px 0 8px; }
+.pguide.none { color: #8a949c; font-style: italic; }
+.pguide a { margin-left: 6px; }
+tr.tot.extras td, tr.xben td { background: #fff; }
+small.xben, tr.xben small { display: block; color: #5a646c; font-size: 12px; text-align: left; }
+.declinedby b { color: #b3261e; }
+.jointwho .x { margin-left: 6px; }

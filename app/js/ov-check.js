@@ -52,6 +52,7 @@
         if (!calc.parentOf(state, q) && schema.blocksById[block] && schema.blocksById[block].need && calc.needed(state, block).by === 'added') add('notasked', block, where, 'Not asked for in the Fact Find: this quote of this review was found in the client\u2019s folder and loaded.', null, 'Not asked for in the Fact Find');          /* Studio 3.7 (Paul, 04/12/2026, item 4) */
         { var ac = calc.acceptanceOf(state, q); if (ac && !ac.verdict) add('accept.unconfirmed', block, where, ac.why, null, 'Acceptance not confirmed'); }          // Studio 3.9.4 (Paul 05/12, item 3): the Studio screen only, never the Presentation
         if (cf) add('accept.second', block, where, 'Another quote is also accepted (' + cf.others.map(qLabel).join(' and ') + '): only one quote can be accepted, unless this is a deliberate second policy alongside the first (tick that on the quote).');
+        calc.guideMissing(q).forEach(function (nm) { add('guide.missing', block, where, nm + ' is on the quote but not in the ' + calc.guideLine(q).text.replace(/^Product guide: /, '') + ' product guide.'); });          // Studio 3.10.3 (item 6)
         if (kind === 'fna' && isNum(h.netIncome) && figures) {
           [['life', t.life.monthly, 'Life cover'], ['lsd', t.lsd.monthly, 'Lump sum disability'], ['ip', t.ip.monthly, 'Income protector']].forEach(function (x) {
             if (differs(x[1], h.netIncome)) add('fna.income', block, where, x[2] + ' protects ' + fmtR(x[1]) + ' a month; the client\'s net income is ' + fmtR(h.netIncome) + '.');
@@ -136,6 +137,7 @@
       calc.active(B.policies.items).forEach(function (it) {
         ROW = it.id;
         calc.misplaced(it).forEach(function (m) { add('misplaced', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', misText(m), m.line.id); });          // Studio 3.5.6
+        calc.guideMissing(it).forEach(function (nm) { add('guide.missing', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', nm + ' is on the schedule but not in the ' + calc.guideLine(it).text.replace(/^Product guide: /, '') + ' product guide.'); });          // Studio 3.10.3 (item 6)
         (Array.isArray(it.oldDiff) ? it.oldDiff : []).forEach(function (x) { var fmt = function (v) { return typeof v === 'number' ? calc.fmtR2(v) : String(v); }; add('old.diff', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', x.what + ': the schedule gives ' + fmt(x.schedule) + ', the classic overview (' + x.file + ') gives ' + fmt(x.overview) + '. The schedule is used.'); });          // Studio 3.10.3 (item 6)
         if (it.joint && it.joint.undecided) add('joint.who', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The joint schedule names ' + it.joint.self + ' and ' + it.joint.other + ' and nothing tells which life is the client: choose it on the policy.');          // Studio 3.10.3 (item 5)
         var tw = calc.termsUnchecked(it); if (tw) add('terms.unchecked', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', tw + '.');
