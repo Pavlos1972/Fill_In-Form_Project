@@ -1199,7 +1199,10 @@
           var bd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && s(x.bank) && s(x.name) && calc.sameDebtName(s(x.name), l.debt); });
           if (bd.length === 1) { l.bank = s(bd[0].bank); l.oldsrc = l.oldsrc || {}; l.oldsrc.bank = { file: String(file), date: d }; if (filled.indexOf(l) < 0) filled.push(l); }
         }
-        if (l.type === 'debt') { var dd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && calc.sameDebtName(s(x.name), l.debt); })[0]; if (dd) v = n(dd.instalment); }
+        if (l.type === 'debt') { var dd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && calc.sameDebtName(s(x.name), l.debt); })[0];
+          /* Studio 3.10.2: the overview may name the one debt differently from the schedule (Bond - <town> against House - <town>): with ONE debt in the block and ONE debt line on this policy or quote, they are the same debt */
+          if (!dd) { var one = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)); }), mine = calc.activeLines(ow.o).filter(function (x) { return x.type === 'debt'; }); if (one.length === 1 && (Array.isArray(b.debts) ? b.debts : []).length === 1 && mine.length === 1) dd = one[0]; }
+          if (dd) v = n(dd.instalment); }
         else if (calc.isNum(n(b.deathIncomePortion))) v = n(b.deathIncomePortion);
         if (!calc.isNum(v)) return;
         var did = false;

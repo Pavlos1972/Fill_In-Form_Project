@@ -162,3 +162,11 @@ test('Excel-printed rows: the income portion is the lone figure after (WOL), a d
   assert.strictEqual(pol.debts[0].name, 'Bond - Townname'); assert.strictEqual(fna.debts[0].name, 'Bond - Townname');
   [pol, fna].forEach(b => b.debts.forEach(d => assert.notStrictEqual(d.instalment, 2900)));
 });
+
+test('a debt named differently in the overview (Bond - Townname) still takes its instalment when the block and the policy each have ONE debt; with two debts nothing is guessed', () => {
+  const s = lena(), p = s.blocks.policies.items[0], debts = calc.activeLines(p).filter(l => l.type === 'debt');
+  debts.slice(1).forEach(l => { l.removed = true; });
+  const d = calc.activeLines(p).filter(l => l.type === 'debt')[0]; d.debt = 'House - Riverside'; d.life.monthly = null; d.lsd.monthly = null;
+  docs.applyOldFigures(s, docs.classicBlocks(EXCEL_ROWS), 'WR Overview - 08.12.26 - (Voss, Lena).pdf', '08/12/2026');
+  assert.strictEqual(d.life.monthly, 8000, 'the one debt takes the one instalment');
+});
