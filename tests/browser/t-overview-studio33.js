@@ -11,7 +11,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400);
-  ok(/Version 3\.[3456789]/ /* Studio 3.8 (Paul, item 3) */.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.3 or later (3.5)');
+  ok(/Version 3\.(?:[3456789]|10)/ /* Studio 3.8 (Paul, item 3) */.test(await p.evaluate(() => document.body.innerText)), '0. the header says Version 3.3 or later (3.5)');
   await p.evaluate(([src, ff]) => {
     const D = JSON.parse(ff), build = (function (FF, POLICY_LINES, CHANGE_LINES, CHANGE_PRINTED, FNA_LINES) { return eval('(' + src + ')'); })(D.FF, D.POLICY_LINES, D.CHANGE_LINES, D.CHANGE_PRINTED, D.FNA_LINES), s = build(window.OV);
     /* the failing case of the relay: a household income portion and a debt instalment filled from an old overview, with the schedule's printed total of the household alone */
@@ -103,7 +103,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
     ws.filter(w => w.t === 'Total' ).forEach(tw => {
       const row = ws.filter(w => Math.abs(w.y - tw.y) < 2 && w.x0 > tw.x0 && /^R[\d,]/.test(w.t)); if (!row.length) return;
       if (!ws.some(w => w.t === 'Life' && w.y < tw.y && w.y > tw.y - 400)) return;          // the pillar tables (Life cover ... Income protector): item 2's tables
-      if (row.some(w => w.t === 'R68,650')) pdf68 = true;
+      if (row.some(w => /^R68,650(?:\.00)?$/.test(w.t))) pdf68 = true;
       const edge = w => { const pm = ws.filter(v => Math.abs(v.y - w.y) < 2 && v.t === 'p.m.' && v.x0 > w.x1 && v.x0 - w.x1 < 6)[0]; return pm ? pm.x1 : w.x1; };          // a figure's cell ends after its "p.m."
       const above = ws.filter(w => w.y < tw.y - 3 && w.y > tw.y - 260 && /^R[\d,]|^N\/A$|^p\.m\.$/.test(w.t));
       row.forEach(w => { pdfTot++; const e = edge(w); if (!above.some(a => Math.abs(a.x1 - e) <= 2)) pdfBad.push('page ' + (pi + 1) + ' ' + w.t + ' right edge ' + e.toFixed(1)); });
@@ -118,7 +118,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
     OV.app.setState(s); OV.app.go('group'); });
   await p.waitForTimeout(200);
   const gp = await p.evaluate(() => ({ text: document.querySelector('#main').innerText, table: !!document.querySelector('#main table') }));
-  ok(gp.table && /2024/.test(gp.text) && /Annual benefit salary: R600,000/.test(gp.text) && /Death benefit: 4 x salary = R2,400,000 to age 65/.test(gp.text) && /spouse R30,000, children R15,000/.test(gp.text) && /initial period 24 months/.test(gp.text), '3. the 2024 certificate shows its figures, its year, the salary, the multiple, the funeral of spouse and children and the income period');
+  ok(gp.table && /2024/.test(gp.text) && /Annual benefit salary: R600,000\.00/.test(gp.text) && /Death benefit: 4 x salary = R2,400,000\.00 to age 65/.test(gp.text) && /spouse R30,000\.00, children R15,000\.00/.test(gp.text) && /initial period 24 months/.test(gp.text), '3. the 2024 certificate shows its figures, its year, the salary, the multiple, the funeral of spouse and children and the income period');
   await p.screenshot({ path: out + '/s33-group.png' });
   await p.evaluate(() => { const s = OV.app.state; OV.calc.groupItems(s).forEach(g => { delete g.salary; delete g.lifeMultiple; ['life', 'sev', 'lsd', 'ip', 'funeral'].forEach(k => { if (g[k]) { g[k].amount = null; delete g[k].multiple; delete g[k].period; delete g[k].spouse; delete g[k].children; } }); }); OV.app.setState(s); OV.present.open(); });
   await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('group')); await p.waitForTimeout(300);

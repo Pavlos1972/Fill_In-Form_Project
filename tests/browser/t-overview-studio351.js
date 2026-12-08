@@ -68,7 +68,7 @@ srv.listen(0, async () => {
   /* ---- faults 2, 3: the totals rows of the policy ---- */
   const T = await p.evaluate(() => { const t = document.querySelector('#main tbody.dtl table.ovt.lines'); return [...t.querySelectorAll('tr.tot.covers, tr.tot.inc')].map(r => [...r.cells].slice(1, 5).map(c => c.textContent.trim())); });
   ok(T.length === 2 && T.every(r => r.every(x => x !== '')), 'fault 2: no empty cell in the totals rows: ' + JSON.stringify(T));
-  ok(T[0] && /R[\d,]+\s*p\.m\./.test(T[0][3]) && T[0][3] === T[1][3], 'fault 3: Total covers under Income protector = the income protector lines added up (' + (T[0] && T[0][3]) + ')');
+  ok(T[0] && /R[\d,]+(?:\.\d\d)?\s*p\.m\./.test(T[0][3]) && T[0][3] === T[1][3], 'fault 3: Total covers under Income protector = the income protector lines added up (' + (T[0] && T[0][3]) + ')');
 
   /* ---- 16:18: the Total row directly under the policy rows, the detail below it ---- */
   const ord = await p.evaluate(() => { const tb = [...document.querySelectorAll('#main table.ovt.pols > tbody')]; const tot = tb.findIndex(x => x.getAttribute('data-comp') === 'poltot|'), firstDtl = tb.findIndex(x => x.classList.contains('dtl')), lastRow = tb.map(x => x.getAttribute('data-comp') || '').lastIndexOf(tb.map(x => x.getAttribute('data-comp') || '').filter(c => /^polrow/.test(c)).pop());
