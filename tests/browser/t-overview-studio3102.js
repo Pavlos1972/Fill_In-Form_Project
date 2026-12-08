@@ -47,6 +47,21 @@ srv.listen(0, async () => {
     ok(r1.pol === 4500, 'item 1: the policy\'s death-related income portion R4,500 read from the PDF\'s text layer, no key (' + r1.pol + '; ' + r1.text + ')');
     ok(r1.q === 5200, 'item 1: the servicing quote CP 130000001 gets its own block\'s R5,200 (' + r1.q + ')');
     ok(r1.report.some(m => /filled from WR Overview/.test(m)) && r1.report.length >= 2, 'item 1: one report line per policy and quote: ' + r1.report.join(' / '));
+    /* item 1 (the Fix Skills chat's real-file test of 8bd05a2): an overview printed from Excel, the figures right-aligned in their columns on rows of their OWN above and below each label (layout exact, figures invented), read through the page's own pdfLines */
+    const XL = [['WR OVERVIEW', 'Lena Voss', '08/12/2026'], ['CURRENT PERSONAL COVERS'], ['BRIGHTROCK', '700700001', 'DOC', '01/03/2020'],
+      ['', 'R900 000.00', 'R900 000.00', 'R0.00', '10%', 'R2 517.08'], ['DEBT - Bond - Townname'], ['', '241 months', '1 Month'], ['(Accelerated)'], ['', 'R8 000.00', 'R8 000.00'], ['', 'R3 000 000.00', '3%'],
+      ['DEATH RELATED NEEDS'], ['On my death'], ['(WOL)'], ['', 'R20 000.00'], ['ADDITIONAL EXPENSE NEEDS'], ['(DREAD)', 'Whole of life', 'R500 000.00', '3%'],
+      ['FINANCIAL NEEDS ANALYSIS'], ['NOT ACCEPTED BRIGHTROCK FNA', '130000009', '12/12/2023'], ['DEBT - Bond - Townname', 'R900 000.00', 'R900 000.00', 'R0.00'], ['', '241 months', '1 Month', '10%', 'R2 900.00'],
+      ['(Accelerated)'], ['', 'R8 000.00', 'R8 000.00'], ['', 'R7 000 000.00', '3%'], ['DEATH RELATED NEEDS'], ['On my death'], ['(WOL)'], ['', 'R19 000.00'], ['ADDITIONAL EXPENSE NEEDS']];
+    const rx = await p.evaluate(async rows => {
+      const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), RIGHT = [0, 300, 380, 440, 480, 560]; doc.setFontSize(9); let y = 40;
+      rows.forEach(r => { r.forEach((c, i) => { if (!c) return; if (i === 0) doc.text(c, 40, y); else doc.text(c, RIGHT[i], y, { align: 'right' }); }); y += 15; });
+      const file = new File([doc.output('arraybuffer')], 'WR Overview - 08.12.26 - (Voss, Lena) excel.pdf', { type: 'application/pdf' });
+      const text = await OV.view.pdfLines(file, 10), data = OV.docs.classicBlocks(text), b = no => data.blocks.filter(x => x.number === no)[0] || {};
+      return { pol: b('700700001'), fna: b('130000009'), text: text.split('\n').slice(3, 9).join(' // ') };
+    }, XL);
+    ok(rx.pol.deathIncomePortion === 20000 && rx.fna.deathIncomePortion === 19000, 'item 1 (Excel rows): the income portion is the lone figure after (WOL): policy ' + rx.pol.deathIncomePortion + ', FNA ' + rx.fna.deathIncomePortion + ' (' + rx.text + ')');
+    ok((rx.pol.debts || []).length === 1 && rx.pol.debts[0].instalment === 8000 && (rx.fna.debts || []).length === 1 && rx.fna.debts[0].instalment === 8000, 'item 1 (Excel rows): each debt\'s instalment is the row after (Accelerated), never the premium: ' + JSON.stringify([rx.pol.debts, rx.fna.debts]));
     await p.evaluate(() => OV.app.render && OV.app.render());
 
     /* item 2: the policy fee */

@@ -1098,7 +1098,6 @@
     var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.replace(/ /g, ' '); }).filter(function (l) { return l.trim(); });
     var blocks = [], cur = null, section = null, date = null;
     lines.forEach(function (l) { if (!date) { var dm = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/.exec(l); if (dm && !/\bDOC\b/i.test(l)) date = dm[1] + '/' + dm[2] + '/' + dm[3]; } });
-    var nextAmountLine = function (i) { for (var j = i + 1; j < Math.min(lines.length, i + 5); j++) { var lab = clLabel(lines[j]); if (lab && CL_NEED.test(lab) && !/^\(?wol\)?/i.test(lab)) return null; if (headerOf(lines[j])) return null; var a = clAmts(lines[j]); if (a.length) return { i: j, a: a, label: lab }; } return null; };
     function headerOf(l) {
       var t = String(l).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
       if (!CL_INSURERS.test(t)) return null;
@@ -1108,6 +1107,12 @@
       var kind = /\bFNA\b|FINANCIAL\s+NEEDS/i.test(t) ? 'fna' : /SERVIC|PROPOSED|QUOTE|SHORTFALL|REDUCED|COMPARATIVE/i.test(t) ? 'quote' : (section || 'policy');
       return { kind: kind, insurer: (CL_INSURERS.exec(t) || [])[1] || null, number: num, policyNo: pol && pol !== num ? pol : null, heading: t, debts: [], deathIncomePortion: null, householdWaiting: null };
     }
+    /* Studio 3.10.2 (the Fix Skills chat's real-file test of 8bd05a2): an overview printed from Excel puts the figures on rows of their OWN, above and below the label (the death lump on the row BEFORE
+       DEATH RELATED NEEDS, the income portion alone on the row after (WOL); a debt's lumps on the row before or beside DEBT - <name>, its term, waiting period, ACI and PREMIUM on the next row, its monthly
+       instalment on the row after (Accelerated) / (Standalone)). A row that carries a term in months or a percentage is never an instalment or an income portion. */
+    var isNeedLine = function (j) { var lb = clLabel(lines[j]); return !!(lb && CL_NEED.test(lb)) || !!headerOf(lines[j]); };
+    var termish = function (j) { return clCells(lines[j]).some(function (c) { return /%$/.test(c) || /^\d+\s*(months?|weeks?|days?|years?)$/i.test(c) || /^whole\s*of\s*life$/i.test(c); }); };
+    var plainAmts = function (j) { if (termish(j)) return null; var a = clAmts(lines[j]); return a.length ? a : null; };
     lines.forEach(function (l, i) {
       var t = String(l).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
       if (/CURRENT\s+PERSONAL\s+COVER/i.test(t)) section = 'policy';
@@ -1115,17 +1120,29 @@
       else if (/PROPOSED/i.test(t)) section = 'quote';
       var h = headerOf(l); if (h) { cur = h; blocks.push(cur); return; }
       if (!cur) return;
-      var lab = clLabel(l), amts = clAmts(l);
+      var lab = clLabel(l), j, k;
       if (/^death\s*related/i.test(lab) && cur.deathIncomePortion === null) {
-        var nx = nextAmountLine(i); if (nx && amts.length) cur.deathIncomePortion = nx.a[0];
+        var wol = -1;
+        for (j = i + 1; j < Math.min(lines.length, i + 6); j++) { if (isNeedLine(j)) break; if (/^\(?\s*wol\s*\)?/i.test(clLabel(lines[j]))) { wol = j; break; } }
+        if (wol >= 0) {
+          var own = plainAmts(wol); if (own) cur.deathIncomePortion = own[0];
+          else for (k = wol + 1; k < Math.min(lines.length, wol + 3); k++) { if (isNeedLine(k)) break; if (clLabel(lines[k])) continue; var a2 = plainAmts(k); if (a2) { cur.deathIncomePortion = a2[0]; break; } }
+        } else {
+          var lumpHere = clAmts(l).length;
+          for (j = i + 1; j < Math.min(lines.length, i + 5); j++) { if (isNeedLine(j)) break; var a3 = plainAmts(j); if (a3) { if (lumpHere) cur.deathIncomePortion = a3[0]; else lumpHere = 1; break; } }
+        }
         return;
       }
       if (/^household/i.test(lab) && !cur.householdWaiting) {
-        for (var k = i; k < Math.min(lines.length, i + 3); k++) { var w = clCells(lines[k]).filter(function (x) { return /^\d+\s*(months?|weeks?|days?)$/i.test(x); })[0]; if (w) { cur.householdWaiting = w; break; } }
+        for (k = i; k < Math.min(lines.length, i + 3); k++) { var w = clCells(lines[k]).filter(function (x) { var m = /^(\d+)\s*(months?|weeks?|days?)$/i.exec(x); return m && !(/^month/i.test(m[2]) && +m[1] > 24); })[0]; if (w) { cur.householdWaiting = w; break; } }
       }
-      if (CL_DEBT.test(lab) && amts.length) {
-        var nd = nextAmountLine(i), bm = CL_BANKS.exec(lab) || (nd && CL_BANKS.exec(nd.label || '')), name = lab.replace(/^debt\s*[-:]?\s*/i, '').replace(/\(([^)]*)\)/g, ' ').replace(CL_BANKS, ' ').replace(/[-–,]+\s*$/, '').replace(/\s+/g, ' ').trim();
-        cur.debts.push({ name: name || lab, bank: bm ? bm[1] : null, instalment: nd ? nd.a[0] : null });
+      if (CL_DEBT.test(lab)) {
+        var mark = -1, end = Math.min(lines.length, i + 6), inst = null, bank = CL_BANKS.exec(lab);
+        for (j = i + 1; j < end; j++) { if (isNeedLine(j)) { end = j; break; } if (!bank) bank = CL_BANKS.exec(clLabel(lines[j])); if (/^\(\s*(accelerated|standalone)\s*\)/i.test(clLabel(lines[j]))) { mark = j; break; } }
+        if (mark >= 0) { for (k = mark + 1; k < Math.min(lines.length, mark + 3); k++) { if (isNeedLine(k)) break; var a4 = plainAmts(k); if (a4) { inst = a4[0]; break; } } }
+        else { for (k = i + 1; k < end; k++) { var a5 = plainAmts(k); if (a5) { inst = a5[0]; break; } } }
+        var name = lab.replace(/^debt\s*[-:\u2013]?\s*/i, '').replace(/\(([^)]*)\)/g, ' ').replace(CL_BANKS, ' ').replace(/[-\u2013,]+\s*$/, '').replace(/\s+/g, ' ').trim();
+        cur.debts.push({ name: name || lab, bank: bank ? bank[1] : null, instalment: inst });
       }
     });
     return { date: date, blocks: blocks, local: true };

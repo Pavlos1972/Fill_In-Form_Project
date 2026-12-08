@@ -120,3 +120,45 @@ test('3.10.2 item 1: the Load reads the overview\'s text first (the PDF\'s lines
   assert.match(app('js/ov-view.js'), /function pdfLines/);
   assert.match(ui, /no classic overview was found or ticked/, 'and when no overview was read at all');
 });
+
+/* The Fix Skills chat's real-file test of 8bd05a2 (layout exact, figures invented): in an overview printed from Excel the figures sit on rows of their OWN above and below each label */
+const EXCEL_ROWS = [
+  'WR OVERVIEW | Lena Voss | 08/12/2026',
+  'CURRENT PERSONAL COVERS',
+  'BRIGHTROCK | 700700001 | DOC | 01/03/2020',
+  'R900 000.00 | R900 000.00 | R0.00 | 10% | R2 517.08',
+  'DEBT - Bond - Townname',
+  '241 months | 1 Month',
+  '(Accelerated)',
+  'R8 000.00 | R8 000.00',
+  'R3 000 000.00 | 3%',
+  'DEATH RELATED NEEDS',
+  'On my death',
+  '(WOL)',
+  'R20 000.00',
+  'ADDITIONAL EXPENSE NEEDS',
+  '(DREAD) | Whole of life | R500 000.00 | 3%',
+  'FINANCIAL NEEDS ANALYSIS',
+  'NOT ACCEPTED BRIGHTROCK FNA | 130000009 | 12/12/2023',
+  'DEBT - Bond - Townname | R900 000.00 | R900 000.00 | R0.00',
+  '241 months | 1 Month | 10% | R2 900.00',
+  '(Accelerated)',
+  'R8 000.00 | R8 000.00',
+  'R7 000 000.00 | 3%',
+  'DEATH RELATED NEEDS',
+  'On my death',
+  '(WOL)',
+  'R19 000.00',
+  'ADDITIONAL EXPENSE NEEDS',
+].join('\n');
+
+test('Excel-printed rows: the income portion is the lone figure after (WOL), a debt\'s instalment the row after (Accelerated); the premium row is never an instalment (fails on 8bd05a2)', () => {
+  const r = docs.classicBlocks(EXCEL_ROWS), pol = r.blocks.find(b => b.number === '700700001'), fna = r.blocks.find(b => b.number === '130000009');
+  assert.ok(pol && fna, 'both blocks');
+  assert.strictEqual(pol.deathIncomePortion, 20000, 'the policy\'s income portion');
+  assert.strictEqual(fna.deathIncomePortion, 19000, 'the FNA\'s income portion');
+  assert.strictEqual(pol.debts.length, 1); assert.strictEqual(pol.debts[0].instalment, 8000, 'the policy\'s debt instalment');
+  assert.strictEqual(fna.debts.length, 1); assert.strictEqual(fna.debts[0].instalment, 8000, 'the FNA\'s debt instalment, never the premium 2900');
+  assert.strictEqual(pol.debts[0].name, 'Bond - Townname'); assert.strictEqual(fna.debts[0].name, 'Bond - Townname');
+  [pol, fna].forEach(b => b.debts.forEach(d => assert.notStrictEqual(d.instalment, 2900)));
+});

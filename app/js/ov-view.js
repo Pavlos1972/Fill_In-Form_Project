@@ -296,9 +296,10 @@
       var n = Math.min(pdf.numPages, maxPages || 60), pages = [];
       for (var i = 1; i <= n; i++) pages.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
         var rows = [];
-        tc.items.forEach(function (it) { var str = String(it.str || '').trim(); if (!str || !it.transform) return; var y = it.transform[5], x = it.transform[4], r = rows.filter(function (q) { return Math.abs(q.y - y) <= 2.5; })[0]; if (!r) { r = { y: y, items: [] }; rows.push(r); } r.items.push({ x: x, s: str }); });
+        tc.items.forEach(function (it) { var str = String(it.str || '').trim(); if (!str || !it.transform) return; var y = it.transform[5], x = it.transform[4], r = rows.filter(function (q) { return Math.abs(q.y - y) <= 2.5; })[0]; if (!r) { r = { y: y, items: [] }; rows.push(r); } r.items.push({ x: x, w: +it.width || 0, s: str }); });
         rows.sort(function (a, b) { return b.y - a.y; });
-        return rows.map(function (r) { return r.items.sort(function (a, b) { return a.x - b.x; }).map(function (q) { return q.s; }).join(' | '); }).join('\n');
+        /* Studio 3.10.2: two pieces of text that touch (a figure split into 'R900' and '000.00' by the PDF) are one cell; a gap of a few points is a new cell */
+        return rows.map(function (r) { var out = '', prev = null; r.items.sort(function (a, b) { return a.x - b.x; }).forEach(function (q) { if (prev && prev.w && q.x - (prev.x + prev.w) < 2.5 && q.x - (prev.x + prev.w) > -1) out += ' ' + q.s; else out += (prev ? ' | ' : '') + q.s; prev = q; }); return out; }).join('\n');
       }));
       return Promise.all(pages).then(function (ts) { return ts.join('\n'); });
     });
