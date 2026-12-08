@@ -126,9 +126,11 @@ srv.listen(0, async () => {
   await p.evaluate(() => OV.app.go('shortfall') || OV.app.go('reduced')); await p.waitForTimeout(300);
   await p.selectOption(Q('reduced', 0, 'status'), 'accepted'); await p.waitForTimeout(400);
   const toast = await p.evaluate(() => { const t = document.querySelector('#toast'); return t && !t.hidden ? t.textContent : ''; });
-  ok(/Another quote is already accepted \(.+\)\. Only one quote can be accepted, unless you tick .Second policy alongside the first. on this one\./.test(toast), '4. marking a second quote accepted warns at once: "' + toast + '"');
+  ok(/accepted as a second policy alongside the one already accepted: nothing else was changed/.test(toast), '4. Studio 3.10.3 (item 4b): the adviser\'s own second acceptance is a second policy alongside the first, with no warning: "' + toast + '"');
+  ok(await p.evaluate(() => OV.app.state.blocks.reduced.quotes[0].second === true && OV.app.state.blocks.fna.quotes[0].status === 'accepted'), '4. its "Second policy" box is ticked by itself and the first stays Accepted');
+  await p.uncheck('#main input[data-second="blocks.reduced.quotes.0"]'); await p.waitForTimeout(300);          // untick it: the one-acceptance warning is still there for a real conflict
   const ab = await p.$eval('#main .acceptbox', e => ({ bad: e.classList.contains('bad'), red: e.querySelector('.rednote') && e.querySelector('.rednote').textContent, chk: !!e.querySelector('input[data-second]'), color: e.querySelector('.rednote') && getComputedStyle(e.querySelector('.rednote')).color }));
-  ok(ab.bad && /Another quote is also accepted/.test(ab.red) && ab.chk && /rgb\(\s*(1[6-9]\d|2\d\d),/.test(ab.color), '4. the quote shows a red warning and the "second policy" box: ' + ab.color);
+  ok(ab.bad && /Another quote is also accepted/.test(ab.red) && ab.chk && /rgb\(\s*(1[6-9]\d|2\d\d),/.test(ab.color), '4. unticked, the quote shows a red warning and the "second policy" box: ' + ab.color);
   const cks = await p.evaluate(() => { const c = document.querySelector('#checks'); return c ? c.textContent : ''; });
   ok(/Another quote is also accepted/.test(cks), '4. the Checks panel lists it as a real reason');
   await p.evaluate(() => document.querySelector('#main .acceptbox').scrollIntoView({ block: 'center' })); await p.waitForTimeout(150); await p.screenshot({ path: out + '/r13-accept.png' });
@@ -137,7 +139,7 @@ srv.listen(0, async () => {
   ok(!(await p.$('#main .acceptbox.bad')) && (await p.$('#main .acceptbox input[data-second]:checked')) && (await p.evaluate(() => OV.app.state.blocks.reduced.quotes[0].second === true)), '4. ticking "Second policy alongside the first" removes the red warning and keeps the box');
   ok(!(await p.evaluate(() => (document.querySelector('#checks') || {}).textContent || '').then(t => /Another quote is also accepted/.test(t))), '4. and the Checks panel no longer lists it');
   await p.selectOption(Q('reduced', 0, 'status'), 'notaccepted'); await p.waitForTimeout(250);
-  ok(!(await p.$(Q('reduced', 0, 'status'))), '4. not accepted: the quote goes to History (Studio 2.5)'); await p.click('#toast [data-toastlink="0"]'); await p.waitForTimeout(250);
+  ok(!!(await p.$(Q('reduced', 0, 'status'))), '4. not accepted: the quote stays on its page with its badge (Studio 3.10.3, Paul 08/12)'); await p.selectOption(Q('reduced', 0, 'status'), 'pending'); await p.waitForTimeout(250);
 
   /* ---- 5. replacements ---- */
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(300);

@@ -228,14 +228,14 @@ srv.listen(0, async () => {
   /* ---- 7. the client turns the counter offer down ---- */
   await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(400); await p.selectOption(sel, 'notaccepted'); await p.waitForTimeout(500);
   S = await st(); ok(await p.evaluate(() => OV.calc.policies(OV.app.state).filter(e => e.derived).length === 0 && OV.calc.acceptedQuotes(OV.app.state).length === 0), '7. turned down: no policy issues and nothing is accepted any more');
-  ok(!(await p.$('[data-statusfor="blocks.fna.quotes.0"]')) && /went to History \(not shown\): The client turned down the counter offer/.test(await txt('#toast')) && (await p.evaluate(() => OV.calc.historyList(OV.app.state).some(h => h.q.number === '400500600' && /turned down the counter offer/.test(h.why)))), '7. Studio 2.5 (3.0: History is listed by calc.historyList for the Load window, not in the menu): the quote and its counter offer go to History (no card); the message and the History list say why: "' + (await txt('#toast')).slice(0, 100) + '"');
+  ok(!!(await p.$('[data-statusfor="blocks.fna.quotes.0"]')) && !(await p.evaluate(() => OV.calc.historyList(OV.app.state).some(h => h.q.number === '400500600'))), '7. Studio 3.10.3 (Paul 08/12, item 4): the quote whose counter offer was turned down stays on its page with its badge, never History');
   ok(await p.evaluate(() => /Counter offer not accepted/.test(OV.calc.statusText(OV.app.state.blocks.fna.quotes[0], OV.app.state))), '7. its status still says Counter offer not accepted');
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400); ok(!/will be replaced by/.test(await txt('#main')), '7. and the red \u201cwill be replaced\u201d note is gone');
   ok(await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna') === OV.pres.WORDING.fna.counterrefused), '7. the Overview card says so: "' + await p.evaluate(() => OV.pres.sentenceFor(OV.app.state, 'fna')) + '"');
 
   /* ---- 8. saved and opened again ---- */
   const json = await p.evaluate(() => OV.store.toJSON(OV.app.state)); await p.evaluate(j => OV.app.setState(OV.store.fromJSON(j)), json); await p.evaluate(() => OV.app.go('fna')); await p.waitForTimeout(400);
-  S = await st(); ok(S.blocks.fna.quotes[1].counterOf === S.blocks.fna.quotes[0].id && S.blocks.fna.quotes[1].terms.loadings.length === 3 && (await p.evaluate(() => OV.calc.historyList(OV.app.state).some(h => /turned down the counter offer/.test(h.why)))), '8. the counter offer survives saving and opening the file (in History)');
+  S = await st(); ok(S.blocks.fna.quotes[1].counterOf === S.blocks.fna.quotes[0].id && S.blocks.fna.quotes[1].terms.loadings.length === 3 && (await p.evaluate(() => OV.calc.shownQuotes(OV.app.state, 'fna').some(q => q.number === '400500600'))), '8. the counter offer survives saving and opening the file (still shown, badged)');
 
   /* ---- 9. a counter offer of ANOTHER insurer's quote is drawn the way that insurer's quotes are drawn ---- */
   await p.evaluate(() => {
