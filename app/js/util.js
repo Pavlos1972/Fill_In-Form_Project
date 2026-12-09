@@ -121,7 +121,7 @@
   }
   /* Risk Application 2.0 (Paul 09/12 13:38): the Title from the Fact Find: a man Mr (whatever his status); a woman Divorced Ms, Married (every form, civil union) Mrs, Single Miss; the gender from the Fact Find's box, else the SA ID
      number (digits 7 to 10: 0000-4999 female, 5000-9999 male). Separated and Widowed are Mrs (Paul 13:40); a life-partner or unknown-status woman: no Title and a note. Returns { title, note }. */
-  var TITLE_MARRIED = /^(married|customary marriage|civil union)/i;
+  var TITLE_MARRIED = /^(married|customary marriage|civil union|life partner)/i;   // Paul 09/12: Life partner is Mrs
   function titleFor(gender, marital, idno) {
     var g = /^m(ale)?$/i.test(String(gender || '').trim()) ? 'Male' : /^f(emale)?$/i.test(String(gender || '').trim()) ? 'Female' : sexFromSaId(idno);
     var m = String(marital || '').trim();

@@ -39,11 +39,23 @@ test('(2) the Title: divorced woman Ms, married Mrs, single Miss, a man Mr; gend
   assert.deepStrictEqual([w.f.title.v, w.f.title.st], ['', 'verify']);
   assert.ok(check.run(w).problems.some(p => p.f === 'title' && /Title not set: gender not known/.test(p.text)), 'the note');
   const k = store.blank(); store.setField(k, 'title', 'Dr'); store.loadFromFactFind(k, ff({ gender: 'Female', marital: 'Single' }), 'FF.json'); assert.strictEqual(k.f.title.v, 'Dr', 'a typed Title is never replaced');
-  assert.strictEqual(sch.version, '2.0');
+  assert.ok(['2.0', '2.1'].includes(sch.version));
 });
 
 test('(2) the Investment Application has a Title: the same rule', () => {
   const s = cstore.blank(); cstore.loadFromFactFind(s, ff({ gender: 'Female', marital: 'Married in community of property' }), 'FF.json');
   assert.deepStrictEqual([s.f.title.v, s.f.title.st], ['Mrs', 'verify']);
-  assert.strictEqual(require(APP + '/js/cs-schema.js').version, '1.8');
+  assert.ok(['1.8', '1.9'].includes(require(APP + '/js/cs-schema.js').version));
+});
+
+test('(2b) Paul 09/12: a woman who is a Life partner is Mrs, on both applications; a woman with no marital status still gets no Title and the note', () => {
+  assert.deepStrictEqual(util.titleFor('Female', 'Life partner', ''), { title: 'Mrs', note: '' });
+  const s = store.blank(); store.loadFromFactFind(s, ff({ gender: 'Female', marital: 'Life partner' }), 'FF.json');
+  assert.deepStrictEqual([s.f.title.v, s.f.title.st], ['Mrs', 'verify']);
+  assert.ok(!check.run(s).problems.some(p => p.f === 'title'), 'no Title note');
+  const c = cstore.blank(); cstore.loadFromFactFind(c, ff({ idno: FEMALE_ID, marital: 'Life partner' }), 'FF.json');
+  assert.strictEqual(c.f.title.v, 'Mrs', 'the Investment Application, gender from the ID');
+  assert.deepStrictEqual(util.titleFor('Female', '', ''), { title: '', note: 'Title not set: marital status not known' }, 'blank status: not ruled by Paul, unchanged');
+  assert.strictEqual(sch.version, '2.1');
+  assert.strictEqual(require(APP + '/js/cs-schema.js').version, '1.9');
 });
