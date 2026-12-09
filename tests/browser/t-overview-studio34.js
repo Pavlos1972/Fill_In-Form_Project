@@ -41,7 +41,7 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
     const rows = [...t.querySelectorAll('tbody tr')].filter(tr => tr.classList.contains('ln') || tr.hasAttribute('data-ben'));
     return { head: th.map(x => x.textContent.replace(/\\s+/g, ' ').trim()), x: th.map(x => +((x.getBoundingClientRect().left - r.left) / r.width).toFixed(3)),
       needs: rows.map(tr => tr.cells[0].textContent.replace(/\\s+/g, ' ').replace(/^(?:(?:\u2713|to check)\\s*)+/, '').trim()),
-      dread: rows.filter(tr => /Additional expense/i.test(tr.cells[0].textContent)).map(tr => [...tr.cells].slice(2, 7).map(c => [/N\\/A/.test(c.textContent), !!c.querySelector('input')])),
+      dread: rows.filter(tr => /Additional expense/i.test(tr.cells[0].textContent)).map(tr => [...tr.cells].filter((c, k) => k !== th.findIndex(x => /^Retrenchment/.test(x.textContent.trim()))).slice(2, 7).map(c => [/N\\/A/.test(c.textContent), !!c.querySelector('input')])),
       aci: t.querySelectorAll('td[rowspan]').length, tots: [...t.querySelectorAll('tr.tot:not(.prem):not(.balnote):not(.refs):not(.feerow)')].map(tr => tr.cells[0].textContent.trim()), text: t.textContent };
   }`;
   const studio = await p.evaluate(async (READ) => {

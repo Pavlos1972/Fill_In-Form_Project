@@ -53,10 +53,10 @@ srv.listen(0, async () => {
   /* ---- fault 1, 1b: the additional expense line and the household term ---- */
   const L = await p.evaluate(() => {
     const t = document.querySelector('#main tbody.plines[data-plines="' + document.querySelector('#main tr.pmore').dataset.dtl + '"]'); if (!t) return null;          /* Studio 3.10.9: the opened policy's lines are its card's tbody.plines */
-    const rows = [...t.rows].filter(r => r.classList.contains('ln'));
+    const rows = [...t.rows].filter(r => r.classList.contains('ln')), ri = [...t.querySelector('tr.phd').cells].findIndex(c => /Retrenchment/.test(c.textContent));
     const dread = rows.filter(r => /Additional expense needs/.test(r.cells[0].textContent))[0], hh = rows.filter(r => /Household needs/.test(r.cells[0].textContent))[0];
     const cellInfo = td => ({ inputs: td.querySelectorAll('input,select').length, text: td.textContent.trim() });
-    return { n: rows.filter(r => /Additional expense/.test(r.cells[0].textContent)).length, dread: dread ? [...dread.cells].slice(1, 7).map(cellInfo) : null, hhTerm: hh ? cellInfo(hh.cells[1]) : null };
+    return { n: rows.filter(r => /Additional expense/.test(r.cells[0].textContent)).length, dread: dread ? [...dread.cells].filter((c, k) => k !== ri).slice(1, 7).map(cellInfo) : null,          /* Studio 3.10.8: a policy's Retrenchment column left out, so the cells are Term, Life cover, Severe illness, Lump sum disability, Income protector, Waiting period */ hhTerm: hh ? cellInfo(hh.cells[1]) : null };
   });
   ok(L && L.n === 1, 'fault 1: one additional expense line (recognised by its label): ' + (L && L.n));
   ok(L && L.dread && L.dread[1].inputs === 0 && L.dread[1].text === 'N/A' && L.dread[3].inputs === 0 && L.dread[3].text === 'N/A' && L.dread[4].inputs === 0 && L.dread[4].text === 'N/A' && L.dread[5].inputs === 0 && L.dread[5].text === 'N/A',
