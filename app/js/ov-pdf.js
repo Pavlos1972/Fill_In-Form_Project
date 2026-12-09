@@ -501,6 +501,7 @@
       var bob = bkOf(it, it.key), broker = has || it.ffBroker ? bob.text : '-';          /* Studio 3.5.3 (items 4, 5): Wealth Revolution (Valerie / Cameron), another broker, or not known */
       return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (has || it.ffBroker ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(calc.noteNoBroker(it.note) + (r[0] === 'shortterm' ? (it.note ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')), styles: { halign: 'left', fontSize: FS.small + 1 } }];
     });
+    var lgm = calc.legacyMissing(state); if (lgm) { var wr = rows.filter(function (r) { return /^Will$/.test(String(r[0].content)); })[0] || rows.filter(function (r) { return /Legacy/.test(String(r[0].content)); })[0]; if (wr) { wr[4] = { content: t((wr[4].content ? wr[4].content + '  |  ' : '') + lgm), styles: { halign: 'left', fontSize: FS.small + 1, textColor: AMBERTXT } }; } }          /* Studio 3.10.7 (item B) */
     return legacyPDF(doc, table(doc, y, { draw: drawOv,  head: [['Item', 'Provider', 'Plan / detail', 'Broker', 'Note']], colw: [48, 52, 52, 36, 85], align: ['left', 'left', 'left', 'left', 'left'], body: rows }), state);          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }
   /* ---------- 7.6 Needs & shortfall ---------- */

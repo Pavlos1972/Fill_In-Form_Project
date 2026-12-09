@@ -967,8 +967,8 @@
       var ffans = String(({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).value || '').trim();          // "No gap cover." only when the Fact Find says none
       var bname = it.broker || (ffb && !/^(other broker|paul k)$/i.test(ffb) ? ffb : '');          // spec 4.2: the other broker's name (short-term: Cameron Maritz)
       var plan = [it.product, it.policyNo, it.startDate ? 'start ' + it.startDate : ''].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
-      var note = calc.noteNoBroker(it.note) + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : '');
-      return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + legRowBtns(r.leg) + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
+      var note = calc.noteNoBroker(it.note) + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : ''), lgm = r.leg || (it.key === 'will' && !rows.some(function (o2) { return o2.leg; })) ? calc.legacyMissing(state) : '';
+      return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + legRowBtns(r.leg) + seeBtn(it.id) + '</span>' + (lgm ? '<small class="legmiss">' + esc(lgm) + '</small>' : '') + '</td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');
     }).join('');
     var legGone = calc.active(state.blocks.other.items).filter(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return x.key === 'legacy' && schedUndo[pp] && fresh(pp + '.schedule'); }).map(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return '<p class="gone" data-notice="' + pp + '.schedule">The legacy protection plan\'s policy schedule was removed; the row stays. <button type="button" class="lnk" data-undosched="' + pp + '">Undo</button></p>'; }).join('');
@@ -1822,6 +1822,7 @@
       var have = D.quoteIn(state, block, cls.number);
       if (have && D.quoteRead(have) && !D.staleQuote(have, state) && !(rereadAll && rereadSet()[file.name])) {          /* Studio 3.9.2: a quote read by an older reader is read again (the same number merges into it) */                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
         var nb0 = navBlockOf(block, o.quote), ticked = check.autoMatch(state, have);
+        if (calc.balanceApplies(have) && !(calc.incomeBalance(have) || {}).ok) return balanceAfterRead(have, file).then(function (m) { if (!(prog[nb0] && prog[nb0].st === 'done')) { progStart(nb0); progEnd(nb0, 'done', 'Already loaded'); } return { msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again.' + (m ? ' ' + m : ''), dupe: true, warn: !!m }; });          /* Studio 3.10.7: an FNA that does not balance is checked against its own text */
         if (!(prog[nb0] && prog[nb0].st === 'done')) { progStart(nb0); progEnd(nb0, 'done', 'Already loaded' + (ticked ? ', ' + ticked + (ticked === 1 ? ' line' : ' lines') + ' checked again' : '')); }
         return Promise.resolve({ msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again (to read it again, use Replace quote on it).' + (ticked ? ' ' + ticked + (ticked === 1 ? ' line was' : ' lines were') + ' checked against the quote.' : ''), dupe: true });
       }
@@ -1829,6 +1830,7 @@
     var lwhy = '', want = aiOn(), key = aiKey(), read = want && !!key.apiKey, failure = '', nb = navBlockOf(block, o.quote), ctx = D.QUOTE_OF[block] && block !== 'comparative' ? { clientNote: D.factNote(state) } : undefined;
     progStart(nb); progStep(nb, 12, 'Downloading the document…');
     var local = block === 'cmp' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file); }).then(function (t) { var tx = String(t || ''); if (tx.replace(/\s/g, '').length < 40) { lwhy = 'scan'; return null; } var rc = D.cmpFromText(tx); if (!rc) lwhy = 'table'; return rc; }).catch(function () { lwhy = 'open'; return null; }) : Promise.resolve(null);          /* Studio 3.5.4 (item 3): why a guide was not read, from its own text layer */          /* Studio 3.5: a guide is read from its own text first, on this computer, with no key */
+    if (block === 'policies' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfLines) local = Promise.resolve().then(function () { return OV.view.pdfLines(file, 12); }).then(function (t) { return D.libertyFromText(t); }).catch(function () { return null; });          /* Studio 3.10.7: a Liberty schedule is read on this computer first */
     var get = local.then(function (lc) { if (lc) return lc; return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
       .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : null; });
     return get.then(function (data) {
@@ -1843,8 +1845,9 @@
       if (block === 'cmp' && !data) o = Object.assign({}, o, { cmpWhy: lwhy === 'scan' && read ? 'scankey' : lwhy || (read ? 'table' : 'scan') });          /* Studio 3.5.4 (item 3) */
       var r = put(file, block, cls, data, o);
       if (failure) { r.msg = file.name + ': ' + failure + ' It was recorded; type the figures from it.'; r.warn = true; }
+      var balP = r.quote && data ? balanceAfterRead(r.quote, file).then(function (m) { if (m) { r.msg += ' ' + m; r.warn = true; } }) : Promise.resolve();          /* Studio 3.10.7 */
       var then = (r.quote || (r.item && block === 'policies' && /bright/i.test(r.item.insurer || '') && !r.item.cmp ? r.item : null)) && data ? autoGuide(r.quote || r.item, o).then(function (m) { if (m) { r.msg += ' ' + m.msg; if (m.warn) r.warn = true; } }) : Promise.resolve();
-      return then.then(function () { progEnd(nb, failure ? 'error' : data ? 'done' : 'recorded', failure ? 'Could not read it: ' + failure : notice); return r; });
+      return balP.then(function () { return then; }).then(function () { progEnd(nb, failure ? 'error' : data ? 'done' : 'recorded', failure ? 'Could not read it: ' + failure : notice); return r; });
     });
   }
   /* A quote read from the client's folder is compared with the Fact Find's rows the checks already know (each child by name and surname and her childcare amount; each debt by name, bank and instalment): what differs is flagged amber
@@ -1952,9 +1955,22 @@
     return any;
   }
   function inflateRaw(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
+  /* Studio 3.10.7 (Paul 09:54 and 09:57): an FNA that does not balance after it is read is checked by the ONE fixed rule (check.findBalanceMistake): its debts against the Fact Find, its income portions against its OWN text layer
+     (read on this computer); only then is a line named. Resolves a message or ''. */
+  function balanceAfterRead(q, file) {
+    if (!q || !calc.balanceApplies(q)) return Promise.resolve('');
+    var b = calc.incomeBalance(q); if (!b || b.ok) return Promise.resolve('');
+    var textP = /\.pdf$/i.test(file && file.name || '') && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 12); }).catch(function () { return ''; }) : Promise.resolve('');
+    return textP.then(function (t) {
+      var r = check.findBalanceMistake(state, q, String(t || '')); check.settleAll(state);
+      var fx = calc.activeLines(q).filter(function (l) { return l.fixed; }).length;
+      return r && r.ok ? (fx ? 'It did not balance; ' + fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected (named in Checks) and it balances now.' : '') : 'It does not balance: ' + (r ? r.sentence : '');
+    });
+  }
   function intakeOld(file, o, cls) {
-    if (!oldMissingAny()) return Promise.resolve({ skip: true });
-    var key = aiKey(), read = aiOn() && !!key.apiKey, xl = /\.xlsx$/i.test(file.name), pdf = /\.pdf$/i.test(file.name), what = /fact ?find/i.test(file.name) ? 'the newest old Fact Find' : 'the newest overview';
+    var isFF = /fact ?find/i.test(file.name), missing = oldMissingAny();
+    if (isFF && !missing) return Promise.resolve({ skip: true });          /* Studio 3.10.7: the newest classic OVERVIEW is always read (its extras and differences, any insurer: the BrightRock-only gate skipped Liberty clients); an old Fact Find only for a missing figure */
+    var key = aiKey(), read = aiOn() && !!key.apiKey && missing, xl = /\.xlsx$/i.test(file.name), pdf = /\.pdf$/i.test(file.name), what = isFF ? 'the newest old Fact Find' : 'the newest overview';
     if (/\.xls$/i.test(file.name)) return Promise.resolve({ msg: file.name + ': an old overview saved as .xls cannot be read here (save it as .xlsx or PDF); it was not read.', warn: true });
     var before = D.deathMissing(state);
     /* Studio 3.10.2 (Paul 08/12 12:37, item 1): the classic overview is read ON THIS COMPUTER from its text first (the PDF's text layer, the .xlsx's cells); the model reads it only when it has no text this page can use */
@@ -1968,6 +1984,7 @@
       var local = String(t || '').trim() ? D.classicBlocks(t) : null;
       if (local && !D.isEmptyRead('oldfig', local)) return done(local, 'read on this computer from its text');
       var why = !String(t || '').trim() ? 'it has no text this page can read (a scan or picture)' : 'its text has no block with a figure this page could match';
+      if (!missing) return { skip: true };
       if (!read) return { msg: file.name + ': ' + what + ': ' + why + '; reading it whole needs your Anthropic key, so it was not read.', warn: true, more: before.map(function (x) { return { msg: D.ownerName(x.ow.o) + ': its death-related income portion stays missing: ' + file.name + ' ' + why + '.', warn: true }; }) };
       var call = xl ? D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'oldfig', text: t, textLabel: 'THE OLD OVERVIEW (a spreadsheet, row by row)' })
         : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'oldfig' }); });

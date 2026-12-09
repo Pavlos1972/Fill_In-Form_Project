@@ -73,7 +73,7 @@
     else if (/reduced/.test(low)) block = 'reduced';
     else if (/^\s*br[\s_-]+quote([^a-z]|$)/.test(low)) block = 'comparative';                                  // round 2.1: BR Quote - ... is a comparative quote (the new naming guide)
     else if (/astute/.test(low)) block = 'astute';
-    else if (/capital[ _-]?legacy/.test(low) || /^\s*cl[\s_-]+ps([^a-z]|$)/.test(low)) block = 'other';          // Studio 3.10.1: a "CL PS - PN<number>" plan schedule too          // Studio 3.7 (item 9): a Capital Legacy document goes to the will line, never to Current personal risk policies
+    else if (/capital[ _-]?legacy|legacy[ _-]?protection[ _-]?plan/.test(low) || /^\s*cl[\s_-]+ps([^a-z]|$)/.test(low) || (/(^|[^a-z0-9])pn[ _-]?\d{6,}/.test(low) && !/welcome|letter|(^|[^a-z])will([^a-z]|$)|testament/.test(low))) block = 'other';          // a welcome letter or the will itself is never the plan schedule          // Studio 3.10.7 (item B): a Legacy Protection Plan or a PN<number> file anywhere in the folder          // Studio 3.10.1: a "CL PS - PN<number>" plan schedule too          // Studio 3.7 (item 9): a Capital Legacy document goes to the will line, never to Current personal risk policies
     else if (/group|funds ?at ?work|benefit statement|membership certificate|provident|pension|preservation|retirement fund|umbrella fund|fund booklet|member booklet|benefit booklet|alex(ander)?[ _-]?forbes/.test(low)) block = 'group';          // Studio 3.7 (item 3): a fund administrator's statement (Alex Forbes) is a retirement fund document, never an investment          // a provident, pension or preservation fund statement is a group-block document (Paul, 25 November)
     else if (/(optimal|tax[ _-]?free|retirement annuity|endowment|unit trust|living annuity|investment).*(quote|proposal|illustration)|(quote|proposal|illustration).*(optimal|tax[ _-]?free|retirement annuity|endowment|living annuity)/.test(low)) block = 'proposed';
     else if (/(momentum|sanlam|discovery|liberty|old mutual|hollard|assupol|metropolitan|absa|bidvest|clientele).*(quote|proposal|illustration)|comparative/.test(low)) block = 'comparative';
@@ -283,16 +283,17 @@
   }
   /* Studio 3.9.2 (the Fix Skills chat's STOP, Paul: "nothing may be missing"): a document read by an OLDER reader lacks what the current reader reads (a policy's terms and rates: termsCheck; a BrightRock quote's own terms page:
      printedTerms). Load from client folder reads such a document again (ticked, never skipped as "already loaded"). */
-  var READER = '3.9.3';          /* Studio 3.9.3: the READER's own version, not the page's: it moves only when what a reading takes from a document changes (3.9.2: terms, a quote's own terms page; 3.9.3: the smoker status in any form).
+  var READER = '3.10.7';          /* Studio 3.9.3: the READER's own version, not the page's: it moves only when what a reading takes from a document changes (3.9.2: terms, a quote's own terms page; 3.9.3: the smoker status in any form).
      Each field asks only for the reader that first read it: a document an older reader read is read again only when its item lacks THAT field, so a document already read with its rates is never read (or paid for) again. */
-  var READS = { terms: '3.9.2', rates: '3.9.3' };
+  var READS = { terms: '3.9.2', rates: '3.9.3', extras: '3.10.7', joint: '3.10.7' };          /* Studio 3.10.7: a reading that asks for a NEW field moves READER and names the field here, or a document read before is never read again for it (the Retrenchment Protector was missed this way) */
   function verKey(v) { var p = String(v || '').split('.').map(function (x) { return parseInt(x, 10) || 0; }); return (p[0] || 0) * 1e6 + (p[1] || 0) * 1e3 + (p[2] || 0); }
   /* a document read by a reader at least as new as min (default: the current reader) is never stale for that field (a quote whose document has no terms page has no printedTerms, and must not be read, and paid for, at every Load) */
   function readNow(state, file, min) { var f = String(file || ''), m = verKey(min || READER); return !!(state && f && (state.documents || []).some(function (d) { return d && d.how === 'read' && d.reader && verKey(d.reader) >= m && d.file === f; })); }
   function noRates(x) { return !calc.normRates(x && x.rates); }
   function stalePolicy(it, state) {
     if (!(it && !it.removed && it.src && it.src.file && it.src.kind !== 'astute')) return false;
-    return (!it.termsCheck && !calc.termsCount(it.terms) && !readNow(state, it.src.file, READS.terms)) || (noRates(it) && !readNow(state, it.src.file, READS.rates));
+    return (!it.termsCheck && !calc.termsCount(it.terms) && !readNow(state, it.src.file, READS.terms)) || (noRates(it) && !readNow(state, it.src.file, READS.rates))
+      || (!!state && it.src.kind !== 'oldfig' && !readNow(state, it.src.file, READS.extras));          /* Studio 3.10.7: extras and joint lives: a schedule read by an older reader is read again ONCE */
   }
   function staleQuote(q, state) {
     if (!(q && !q.removed && !q.counterOf && /bright/i.test(q.insurer || '') && quoteRead(q))) return false;
@@ -1393,34 +1394,66 @@
     if (dl && dl.life && typeof dl.life === 'object' && !(dl.oldsrc && dl.oldsrc['life.monthly']) && differs(dl.life.monthly, n(b.deathIncomePortion))) diffs.push({ what: 'Death-related income portion', schedule: dl.life.monthly, overview: n(b.deathIncomePortion), file: String(file) });
     if (diffs.length) o.oldDiff = diffs; else delete o.oldDiff;
   }
-  /* Studio 3.10.7 (the Fix Skills chat, Paul 09:54): an FNA that does not balance is checked against its OWN text layer: on each line whose income portions differ, the figure the quote does not print is the one read wrong and is
-     corrected (amber, line.fixed { key: { was, now } }); a figure the quote does print stays and the line is marked printedDiff (the quote itself differs). Returns how many figures were corrected. Nothing is sent anywhere. */
-  function amountIn(text, v) {
-    if (!calc.isNum(v)) return false;
-    var whole = Math.floor(Math.round(v * 100) / 100), cents = Math.round((v - whole) * 100), g = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, '#').split('#').join('[ ,\u00a0]?');
-    var re = new RegExp('(^|[^\\d.,])' + g + (cents ? '[.,]' + (cents < 10 ? '0' : '') + cents : '(?:[.,]00)?') + '(?![\\d])');
-    return re.test(String(text || ''));
+  /* Studio 3.10.7 (the Fix Skills chat, Paul's real joint Liberty client: "there will often be no classic overview, so the schedule itself must give everything"): a LIBERTY policy schedule is read ON THIS COMPUTER from its text layer, as
+     the cession and pay-out guide readers are. Liberty's font gives its digits as the glyphs ð ñ ò ó ô õ ö ÷ ø ù (= 0 to 9): they are mapped first (only where they stand as a number, never inside a word). Then each "Benefit Details -
+     First / Second Life Assured" section's table (Benefit/Option Name | Benefit Amount | Issue Date | Cease Date | Waiting Period) gives that life's benefits: Life Cover = life cover; Absolute Protector = lump sum disability; Living
+     Lifestyle = severe illness; Income Protector = the income protector p.m. with its waiting period; a Retrenchment Protector and any other row = an extra benefit of THAT life (never in a total). Also the policy number, premium, start
+     date, smoker status and cession. Returns a reading in the policies shape, or null when no benefit table is found (then the model reads the page images). */
+  var LIB_DIGITS = { 'ð': '0', 'ñ': '1', 'ò': '2', 'ó': '3', 'ô': '4', 'õ': '5', 'ö': '6', '÷': '7', 'ø': '8', 'ù': '9' };
+  function libDigits(t) { return String(t || '').replace(/(^|[^A-Za-z]|R)([\u00f0-\u00f90-9][\u00f0-\u00f90-9 ,.\/:-]*)(?![A-Za-z])/g, function (m, pre, run) { return pre + run.replace(/[\u00f0-\u00f9]/g, function (c) { return LIB_DIGITS[c]; }); }); }
+  var LIB_MONEY = /R\s?(\d{1,3}(?:[ , ]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)/;
+  var LIB_DATE = /\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\b/g;
+  function libMoney(s) { var m = LIB_MONEY.exec(s) || /(^|[^\d\/])(\d{1,3}(?:[ ,\u00a0]\d{3})+[.,]\d{2}|\d+[.,]\d{2})(?![\d\/])/.exec(s); if (!m) return null; var v = (m[2] || m[1]).replace(/[ \u00a0]/g, ''); v = /,\d{2}$/.test(v) && !/\./.test(v) ? v.replace(/,(\d{2})$/, '.$1') : v; return Number(v.replace(/,/g, '')); }
+  function libKind(nm) {
+    if (/retrenchment/i.test(nm)) return 'extra';
+    if (/^life\s*cover\b/i.test(nm)) return 'life';
+    if (/absolute\s*protector|disability/i.test(nm)) return 'lsd';
+    if (/living\s*lifestyle|severe|critical/i.test(nm)) return 'sev';
+    if (/income\s*protector/i.test(nm)) return 'ip';
+    return 'extra';
   }
-  function balanceFix(x, text) {
-    var b = calc.incomeBalance(x); if (!b || b.ok || !b.diffs || !b.diffs.length || !String(text || '').trim()) return 0;
-    var t = glyphs(String(text)), fixedN = 0;
-    b.diffs.forEach(function (d) {
-      var l = calc.activeLines(x).filter(function (y) { return y.id === d.line; })[0]; if (!l) return;
-      var ks = Object.keys(d.values), cnt = {}; ks.forEach(function (k) { var key = String(d.values[k]); cnt[key] = (cnt[key] || 0) + 1; });
-      var printed = ks.filter(function (k) { return amountIn(t, d.values[k]); });
-      var maj = Object.keys(cnt).filter(function (v) { return cnt[v] >= 2; })[0], truth = null;
-      if (maj && amountIn(t, n(maj))) truth = n(maj);
-      else if (printed.length && printed.every(function (k) { return d.values[k] === d.values[printed[0]]; })) truth = d.values[printed[0]];
-      if (truth === null || ks.every(function (k) { return amountIn(t, d.values[k]); })) { l.printedDiff = true; return; }
-      ks.forEach(function (k) {
-        if (Math.abs(d.values[k] - truth) < 0.005 || amountIn(t, d.values[k])) return;
-        var c = l[k]; if (!c || typeof c !== 'object') return;
-        l.fixed = l.fixed || {}; l.fixed[k + '.monthly'] = { was: c.monthly, now: truth }; c.monthly = truth; fixedN++;
-        if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; }
-      });
-      if (!calc.lineDiffs([l], function () { return ''; }).length) delete l.printedDiff; else l.printedDiff = true;
+  function libertyFromText(src) {
+    var raw = Array.isArray(src) ? src.join('\n') : String(src || ''); if (!/liberty/i.test(raw)) return null;
+    var lines = libDigits(raw).split(/\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var lives = [], cur = null, rows = [], all = lines.join('\n');
+    lines.forEach(function (ln, i) {
+      var h = /benefit details\s*[-–:|]?\s*(first|second|1st|2nd)\s+life\s+assured/i.exec(ln);
+      if (h) {
+        var who = /^(first|1st)/i.test(h[1]) ? 0 : 1, nm = '';
+        [ln.slice(h.index + h[0].length)].concat(lines.slice(i + 1, i + 4)).some(function (c) { var m = /\b(MR|MRS|MS|MISS|DR|MEV|MNR)\.?\s+[A-Z][A-Za-z'\- .]+/i.exec(c.replace(/\|/g, ' ')); if (m && !/benefit|option|amount/i.test(m[0])) { nm = m[0].trim(); return true; } return false; });
+        lives[who] = nm || (who ? 'Second life assured' : 'First life assured'); cur = who; return;
+      }
+      if (cur === null) return;
+      var cells = ln.split(/\s*\|\s*/), name = (cells[0] || '').replace(LIB_MONEY, '').replace(/\d.*$/, '').trim(), amt = libMoney(ln);
+      if (!name || amt === null || /benefit\s*\/?\s*option|total|premium/i.test(name)) return;
+      var rest = cells.length > 1 ? cells.slice(1).join(' | ') : ln.slice(ln.indexOf(name) + name.length), dates = rest.match(LIB_DATE) || [], wait = /(\d+)\s*(day|week|month)s?/i.exec(rest.replace(LIB_DATE, ' '));          // the waiting period from the cells after the name ("Within The First 24 Months" is part of the name)
+      rows.push({ life: cur, name: name, kind: libKind(name), amount: amt, issue: dates[0] || '', cease: dates[1] || '', waiting: wait ? wait[1] + ' ' + wait[2].toLowerCase() + (wait[1] === '1' ? '' : 's') : '' });
     });
-    return fixedN;
+    if (!rows.length) return null;
+    var joint = lives.filter(Boolean).length > 1 && rows.some(function (r) { return r.life === 1; });
+    var out = { docKind: 'personal policy', insurer: 'Liberty', lines: [], extras: [], benefits: {} };
+    var pn = /policy\s*(?:number|no\.?)[\s:|]*([0-9]{6,12})/i.exec(all); if (pn) out.policyNo = pn[1];
+    var pr = /(?:total\s+)?(?:monthly\s+)?premium[^R\n]{0,40}(R\s?[\d , ]+(?:[.,]\d{2})?)/i.exec(all); if (pr) out.premium = libMoney(pr[1]);
+    var dc = /(?:commencement|start|inception)\s*date[^\d\n]{0,20}(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(all); if (dc) out.doc = dc[1].replace(/[.\-]/g, '/');
+    var pd = /product\s*(?:name)?[\s:|]+([A-Za-z][A-Za-z ()&-]{2,60})/i.exec(all); if (pd) out.product = pd[1].trim();
+    var abi = /benefit\s*(?:increase|escalation|growth)[^%\n]{0,40}?(\d+(?:[.,]\d+)?)\s*%/i.exec(all); if (abi) out.abi = Number(abi[1].replace(',', '.'));          // ABI: the yearly benefit increase as printed
+    var aci = /premium\s*(?:increase|escalation|pattern)[^%\n]{0,40}?(\d+(?:[.,]\d+)?)\s*%([^\n|]{0,30})/i.exec(all); if (aci) { out.aci = Number(aci[1].replace(',', '.')); out.aciText = (aci[1].replace(',', '.') + '%' + (/age/i.test(aci[2]) ? ' + age rated' : ' fixed')); }          // ACI: the yearly premium increase as printed
+    if (/non[\s-]*smok/i.test(all)) out.rates = 'Non-smoker rates'; else if (/\bsmoker\b/i.test(all)) out.rates = 'Smoker rates';
+    out.ceded = /\bceded\b|cession(?!\s*:?\s*(no|none|n\/a))/i.test(all) && !/not ceded|no cession/i.test(all);
+    [0, 1].forEach(function (who) {
+      var mine = rows.filter(function (r) { return r.life === who; }); if (!mine.length) return;
+      var life = joint ? lives[who] : null, l = { type: 'other', label: 'Policy benefits', life: { lump: null }, sev: { lump: null }, lsd: { lump: null }, ip: { monthly: null }, waiting: null };
+      if (life) l.lifeAssured = life;
+      mine.forEach(function (r) {
+        if (r.kind === 'extra') { out.extras.push({ name: r.name, monthly: /protector|income|monthly/i.test(r.name) ? r.amount : null, lump: /protector|income|monthly/i.test(r.name) ? null : r.amount, period: r.waiting ? 'waiting period ' + r.waiting : '', wording: '', lifeAssured: life || '' }); return; }
+        if (r.kind === 'ip') { l.ip.monthly = r.amount; if (r.waiting) l.waiting = r.waiting; return; }
+        l[r.kind].lump = r.amount; if (!l.term && r.cease) l.term = 'to ' + r.cease;
+      });
+      out.lines.push(l);
+    });
+    if (joint) out.joint = { lives: lives.filter(Boolean), premiumPerLife: null };
+    out.readLocal = true;
+    return out;
   }
   function applyOldFigures(state, data, file, fileDate) {
     data = data || {}; var d = dmy(data.date) || fileDate || '', word = oldWord(file), filled = [], blocks = Array.isArray(data.blocks) ? data.blocks : [];
@@ -1587,6 +1620,6 @@
     var hit = calc.activeLines(it).filter(function (l) { return !!calc.cessionFor({ cessions: [rec] }, l); })[0];
     return { item: it, line: hit || null, msg: (file || 'A cession letter') + ': attached to ' + calc.nameNo(it.insurer, it.policyNo) + (hit ? ' (' + (hit.debt || 'a debt') + ', ' + rec.bank + ')' : '; no debt line on it matches ' + (rec.bank || 'its bank') + ' and the amount ceded') + '.' };
   }
-  return { amountIn: amountIn, balanceFix: balanceFix, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

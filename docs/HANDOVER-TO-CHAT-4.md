@@ -10,6 +10,10 @@ Written on 20 November 2026 by Chat 3 ("Fact Find Audio to Text Form - Chat 3"),
 
 **Everything below this section (sections 0 to 0ze, 0 to 9) is the history of Chat 3 up to 24 November and is only for reference. This section, `CLAUDE.md` (its START HERE block, sections 3, 4 and 5, the last 25 rows of 5b, and the rows of section 0 for Fact Find 5.8, 5.7, 5.6 and Studio 2.4) and `docs/HANDOVER-TO-CHAT-3.md` sections 4 and 8 are enough to start. Do not read the whole of `CLAUDE.md` (it is about 585 KB; the long header paragraph and most of section 0 are the build-by-build history). Propose to Paul, in one line, moving the old rows of `CLAUDE.md` into a history file (moving, not deleting); do not do it unasked.**
 
+### 00.0 Latest (9 December 2026, Chat 4)
+
+- **Client Overview Studio 3.10.7 (9 December; the Fix Skills chat, Paul's real joint Liberty client and his balance rule of 09:54 / 09:57).** (A) A Liberty schedule is read on this computer (its digits are glyphs ð to ù), both lives and each life's benefits; each life's Retrenchment Protector shows under its income protector, never in a total; a schedule read by an older reader is read again once (reader 3.10.7); the newest classic overview is always read. (B) Capital Legacy found by name or PN number, else an amber *No Capital Legacy schedule found in the client's folder - request it from Capital Legacy*. (C) The balance rule: debts from the Fact Find, income portions from the quote's own text, then the line named. Contract revision rr (`fixed`, `balCheck`). Page 3.10.7, tags `20261209b`. **Lessons: READER must move whenever a reading asks for a new field; a gate on BrightRock-only figures skipped Liberty clients.** Built on `claude/exciting-lovelace-wsyaam`, NOT merged; the full state is `CLAUDE.md` section 0.
+
 ### 00.1 Your first ten minutes
 
 1. `git fetch origin` and `git status -sb`. Your session gives you your own branch: **never push to any other branch.**

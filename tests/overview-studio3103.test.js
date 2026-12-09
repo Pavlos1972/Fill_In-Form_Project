@@ -286,7 +286,11 @@ test('item 6: an extra benefit (a Retrenchment Protector) is read as its own ite
   assert.deepStrictEqual(item.extras.map(e => [e.name, e.monthly, e.assured || 'self']), [['Retrenchment Protector', 3500, 'self'], ['Retrenchment Protector', 4000, 'other']]);
   assert.strictEqual(OV.calc.totals(item).ip.monthly, 20000, 'the income protector keeps its own figure: the Retrenchment Protector is never added');
   const T = OV.calc.stdTable(item, s);
-  assert.strictEqual(T.extras, 'Other benefits (not in the totals): Retrenchment Protector R3,500.00 p.m. 6 months · Retrenchment Protector R4,000.00 p.m. 6 months (MR R MARLOW)');
+  /* Studio 3.10.7 (Fix Skills chat, Paul 09/12): each life's monthly extra benefit sits UNDER that life's income protector (small type, never in a total); the Other benefits line keeps only one with no income protector to sit under */
+  const xb = T.rows.filter(r => r.cells && r.cells.ip && r.cells.ip.xben).map(r => [!!r.other, r.cells.ip.xben.join(' ')]);
+  assert.deepStrictEqual(xb.slice().sort(), [[false, 'R3,500.00 p.m. Retrenchment Protector'], [true, 'R4,000.00 p.m. Retrenchment Protector']], JSON.stringify(xb));
+  assert.ok(xb.length === 2, 'both lives: ' + JSON.stringify(xb));
+  assert.strictEqual(T.extras, '', 'not listed twice');
   assert.match(app('js/ov-ui.js'), /esc\(T\.extras\)/); assert.match(app('js/ov-pdf.js'), /content: t\(T\.extras\)/); assert.match(app('js/ov-present.js'), /esc\(T\.extras\)/);
   assert.match(app('js/ov-docs.js'), /"extras": \[\{ "name"/, 'the reading asks for every extra benefit');
   /* the classic overview */

@@ -4,6 +4,16 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.7: 9 December 2026 (Studio 3.10.6 to 3.10.7; the Fact Find 6.4, the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)
+
+- **No id, list, box, choice or sum of the Fact Find changed. Overview contract revision rr: optional keys `fixed` (a need line) and `balCheck` (an FNA); reader 3.10.7.**
+- **Liberty schedule read on this computer:** `docs.libDigits` (the glyphs ð ñ ò ó ô õ ö ÷ ø ù are 0 to 9), `docs.libertyFromText` (each *Benefit Details - First / Second Life Assured* table: Life Cover, Absolute Protector, Living Lifestyle, Income Protector with its waiting period, a Retrenchment Protector or any other row as an extra benefit of that life; policy number, premium, start date, smoker status, cession); the model reads the page images only when no benefit table is found.
+- **Reader:** `READER` 3.10.7, `READS.extras` / `READS.joint`: a policy schedule read by an older reader is read again once on Load.
+- **Classic overview:** the newest one is always read (any insurer), not only while a BrightRock figure is missing; an old Fact Find still only for a missing figure.
+- **Display:** `calc.placeExtras`, `calc.xbenText`: each life's monthly extra benefit under that life's income protector (Studio, PDF, Presentation), never in a total; the Other benefits line keeps only one with no income protector to sit under.
+- **Capital Legacy:** `docs.classify` takes a *Legacy Protection Plan* or *PN<number>* file (never a welcome letter or the will) as a legacy document; `calc.legacyMissing` / check `legacy.missing`: amber *No Capital Legacy schedule found in the client's folder - request it from Capital Legacy* on the Will / legacy row.
+- **Balance rule:** `check.findBalanceMistake`, `check.fillInstalments(state, only)`, `calc.fixIncomePortions`, `calc.balanceSentence`, check `balance.fixed`; `balanceAfterRead` on Load.
+
 ## Client Overview Studio 3.10.6: 9 December 2026 (Studio 3.10.5 to 3.10.6; the Fact Find 6.4, the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)
 
 - **No id, list, box, choice, sum or saved-file key changed (Overview contract revision qq unchanged).**

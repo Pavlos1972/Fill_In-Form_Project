@@ -614,3 +614,6 @@ small.xbenip { display: block; color: #5a646c; font-size: 11px; line-height: 1.2
 .cesslist { display: inline-block; margin-left: 6px; }
 .cesslist summary { cursor: pointer; list-style: none; }
 .cesslist ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+
+/* Studio 3.10.7 (item B): the Capital Legacy schedule not on file */
+small.legmiss { display: block; color: #b45309; font-size: 11px; margin-top: 3px; }
