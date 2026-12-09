@@ -869,7 +869,7 @@
       dtl + '<tbody class="totbottom" data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody></table></div>';          /* Studio 3.10.8 (Paul 09/12 12:38): ONE Total covers row at the BOTTOM, below the last policy (replaces the 3.5.1 place under the rows) */
   }
   function policiesBlock() {
-    return pnote('Each policy from its newest schedule (Astute where there is none); a policy the Fact Find lists waits for its schedule.') + policyTable() +
+    return pnote('Each policy from its latest-dated source (schedule, Astute report or classic overview); differences are listed as a check. A policy the Fact Find lists waits for its schedule.') + policyTable() +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="policies" title="Opens the client\'s Policy Schedules folder: pick the schedule and the page reads the whole policy. If the folder is not found, the normal file window opens.">+ Add policy schedule&hellip;</button></div>';
   }
 

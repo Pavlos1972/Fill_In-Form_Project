@@ -873,6 +873,10 @@
     var ownW = String(own).toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(function (x) { return x && !/^(mr|mrs|ms|miss|dr|prof)$/.test(x); }), fnW = String(h.fname || '').toLowerCase().split(/\s+/)[0] || '';
     var byInitial = !!fnW && ownW.some(function (x) { return x === fnW || (x.length === 1 && x === fnW.charAt(0)); });          /* Studio 3.10.8 (audit 4): a schedule printing the owner as "MRS L VOSS" names the client by her initial */
     if (it.src && it.src.kind === 'schedule' && own && h.sname && ow.indexOf(norm(h.sname)) >= 0 && (!me[0] || ow.indexOf(me[0]) >= 0 || byInitial)) return { use: 'personal', definite: true, why: 'its schedule names you as the owner' };
+    /* Studio 3.10.8 (re-audit 2, relayed): an UNKNOWN owner on a policy the Fact Find lists under personal risk, with the client as a life assured and no business word (checked above), is Personal cover: no question. Only a company or another person as owner, or a business purpose, asks. */
+    var inFF = !!ffRow || (!!it.ffKey && (facts.risk || []).some(function (r) { return r && r.ffKey === it.ffKey; }));
+    if (!own && inFF && ownLines(it).length && it.src && it.src.kind === 'schedule') return { use: 'personal', definite: true, why: 'the Fact Find lists it under your personal risk policies and you are a life assured' };
+    if (own && !(h.sname && ow.indexOf(norm(h.sname)) >= 0)) return { use: 'personal', definite: false, why: 'its owner is ' + own + ', not you' };
     return { use: 'personal', definite: false, why: it.src && it.src.kind === 'astute' ? 'known only from the Astute report: no owner shown' : it.src && it.src.kind === 'schedule' ? 'its schedule does not show the owner' : 'only the Fact Find lists it (no owner shown)' };
   }
   /* Studio 3.10 (Paul, item 12): every document carries the date it was DONE. A goal analysis report (RGAR / EGAR): its own date (read from the report, else the date in its file name), never the load date;

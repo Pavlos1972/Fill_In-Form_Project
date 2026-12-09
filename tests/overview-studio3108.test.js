@@ -167,7 +167,7 @@ test('(audit 3) the row names the winning source and its date, the schedule too,
 
 test('(audit 4) a Liberty schedule: its Date of Commencement and policyholder are read; the client as policyholder ("MRS L VOSS") makes it Personal cover with no question; a pillar the policy has none of is N/A on its card', () => {
   const G2 = x => String(x).replace(/[0-9]/g, d => 'ðñòóôõö÷øù'[+d]);
-  const L = LINES.slice(0, 4).concat(['Date | of | Commencement | ' + G2('01/03/2019'), 'Policyholder | MRS L VOSS'], LINES.slice(4));
+  const L = LINES.slice(0, 4).concat(['Date | of | Commencement | ' + G2('01/03/2019'), 'Policyholder | Details', 'Policyholder | MRS | L | VOSS', 'Policyholder | Address | 1 | Example | Road'], LINES.slice(4));          // re-audit 1: the heading and the address are never the owner
   const d = docs.libertyFromText(L);
   assert.strictEqual(d.doc, '01/03/2019'); assert.strictEqual(d.owner, 'MRS L VOSS');
   const { s, joint } = build(); docs.applyPolicy(s, joint, d, 'Liberty PS - 912345678 - (L Voss).pdf'); check.settleAll(s);
@@ -175,4 +175,14 @@ test('(audit 4) a Liberty schedule: its Date of Commencement and policyholder ar
   assert.deepStrictEqual([calc.policyUse(s, joint).use, calc.policyUse(s, joint).definite], ['personal', true], 'no question');
   const T = calc.stdTable(joint, s);
   assert.ok(T.rows.every(r => r.cells.sev.na), 'no severe illness on the policy: N/A, never an empty box');
+});
+
+test('(re-audit 2) an unknown owner on a schedule the Fact Find lists under personal risk, the client a life assured, no business word: Personal cover, no question; an Astute-only policy is still asked; another person as owner asks', () => {
+  const { s, joint } = build(); joint.ffKey = 'risk:lib-j'; delete joint.owner;
+  s.factFind.facts.risk = (s.factFind.facts.risk || []).concat([{ ffKey: 'risk:lib-j', prov: 'Liberty', spend: 2345.67, notes: '' }]);
+  assert.deepStrictEqual([calc.policyUse(s, joint).use, calc.policyUse(s, joint).definite], ['personal', true]);
+  assert.ok(!calc.useAsks(s).some(x => x.item === joint || x.id === joint.id), 'no red question');
+  joint.owner = 'Pieter Smit'; assert.strictEqual(calc.policyUse(s, joint).definite, false, 'another person as owner: asked');
+  delete joint.owner; joint.src = Object.assign({}, joint.src, { kind: 'astute' }); assert.strictEqual(calc.policyUse(s, joint).definite, false, 'known only from Astute: asked (the 08/12 keyman case)');
+  assert.match(app('js/ov-ui.js'), /Each policy from its latest-dated source \(schedule, Astute report or classic overview\); differences are listed as a check\./);
 });
