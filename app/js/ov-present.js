@@ -494,7 +494,7 @@
         has || i.ffBroker ? (function () { var bb = calc.brokerOf(i, i.key); return '<p><span>Broker</span><b class="' + BKC[bb.st] + '" data-bk="' + bb.st + '">' + BKI[bb.st] + ' ' + esc(bb.text) + '</b></p>'; })() : '',
         i.note && !fromFF ? '<p><span>Notes</span>' + esc(calc.noteNoBroker(i.note)) + '</p>' : '',
         merged && i === wl ? '<p><span>Legacy plan</span>' + esc([lg.company && !i.company ? calc.tradeName(lg.company) : '', lg.product, lg.policyNo].filter(Boolean).join('   ')) + '</p>' : ''].join('');
-      return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : merged && i === wl ? vp(idxOf('other', 'items', lg)) : i.key === 'will' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
+      return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : (merged || (lg && lg.plan)) && i === wl ? vp(idxOf('other', 'items', lg)) : i.key === 'will' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
     }).join('');
     return head(b) + '<div class="ocards">' + cards + '</div>' + legacyView(state());          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }

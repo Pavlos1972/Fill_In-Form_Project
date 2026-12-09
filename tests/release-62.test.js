@@ -114,7 +114,7 @@ test('the pages: no Update Fact Find button; Save writes the Fact Find; Start ne
   assert.ok(/function writeBackFF/.test(ui) && /writeBackFF\(\)/.test(ui.slice(ui.indexOf('function saveJson'))), 'Save writes the Fact Find');
   assert.ok(/>Start next review</.test(ov) && /id="btnNextReview"[^>]*>Start next review</.test(ix), 'Start next review on both pages');
   assert.ok(/js\/review\.js\?v=/.test(ov) && /js\/review\.js\?v=/.test(ix));
-  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[12345])?)$/);
+  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[123456])?)$/);
 });
 test('An Astute R0 never becomes the shown figure: a saved investment and fund whose document says 0 on the same day as the Fact Find show the Fact Find\'s figure, on open and on Load', () => {
   const s = marsh(), inv = s.blocks.investments.items.filter(i => i.provider === 'Coronation')[0];

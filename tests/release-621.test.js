@@ -75,5 +75,5 @@ test('the pages: both load filesync.js, keep the draft\'s time, record every sav
 test('versions: Fact Find 6.2.1 (build 6.2.1 on all four pages), Studio page 3.6.1; no id or saved-file key changed', () => {
   const v = require('../app/js/schema.js').version; assert.ok(/^6\.(2\.1|3|4)$/.test(v)); assert.strictEqual(require('../app/js/build.js').BUILD, v);          // Fact Find 6.3 (Studio 3.9) followed
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="' + v + '">'), f));
-  assert.match(app('js/ov-schema.js'), /PAGE_VERSION = '3\.(6\.1|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[12345])?)'/);
+  assert.match(app('js/ov-schema.js'), /PAGE_VERSION = '3\.(6\.1|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[123456])?)'/);
 });

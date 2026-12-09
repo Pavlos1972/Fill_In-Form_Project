@@ -213,11 +213,11 @@ test('the PDF and the Presentation put the pages and tabs under the same four he
 });
 
 test('the page is 2.0 or later (the layout stays 0.1), the contract says revision p with the new keys, the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345])?)$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
+  assert.ok(/^(2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123456])?)$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z]').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z]').test(html), f + '.css'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208)[a-z]/.test(app(f)), f));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z]').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z]').test(html), f + '.css'));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z]/.test(app(f)), f));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/revision p/i.test(contract) && /onPolicy/.test(contract) && /svincrease/.test(contract) && /svIncrease/.test(contract), 'revision p lists the new keys');
 });

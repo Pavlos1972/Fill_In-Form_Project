@@ -949,9 +949,15 @@
     [['medical', 'Medical aid', 'No medical aid.'], ['gap', 'Gap cover', 'No gap cover.'], ['will', 'Will', 'No will recorded.'], ['legacy', 'Legacy protection plan', ''], ['shortterm', 'Short-term insurance', 'No short-term insurance recorded.']].forEach(function (r) {
       var it = by(r[0]); if (!it) return;
       if (r[0] === 'legacy' && (!holdsOther(it) || same)) return;          // the legacy plan is part of the Will row when it is the same provider (never a second empty row)
-      rows.push({ it: it, label: r[1], none: r[2], with: r[0] === 'will' && same ? leg : null });
+      rows.push({ it: it, label: r[1], none: r[2], with: r[0] === 'will' && same ? leg : null, leg: r[0] === 'will' ? (leg && (same || !holdsOther(leg)) ? leg : null) : r[0] === 'legacy' ? it : null });          // Studio 3.10.6: the legacy plan the Will row carries (its schedule buttons sit on the row)
     });
     return rows;
+  }
+  /* Studio 3.10.6 (Fix Skills chat, Paul 09/12): the legacy protection plan's schedule buttons on the Will row itself, no See more needed, as on a policy row: Upload policy schedule... with none attached, then View policy schedule and Remove policy schedule */
+  function legRowBtns(lg) {
+    if (!lg) return '';
+    var lp = 'blocks.other.items.' + state.blocks.other.items.indexOf(lg);
+    return lg.plan ? vb(lp) + '<button type="button" class="lnk rmsched" data-delsched="' + lp + '" title="' + esc(RM_SCHED_TIP) + '">Remove policy schedule</button>' : '<button type="button" class="x legup" data-upi="' + lp + '|other">Upload policy schedule&hellip;</button>';
   }
   function otherBlock() {
     var rows = otherRows();
@@ -961,7 +967,7 @@
       var bname = it.broker || (ffb && !/^(other broker|paul k)$/i.test(ffb) ? ffb : '');          // spec 4.2: the other broker's name (short-term: Cameron Maritz)
       var plan = [it.product, it.policyNo, it.startDate ? 'start ' + it.startDate : ''].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
       var note = calc.noteNoBroker(it.note) + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : '');
-      return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + (it.key === 'legacy' || w ? vb(w ? 'blocks.other.items.' + state.blocks.other.items.indexOf(w) : p) : '') + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
+      return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + legRowBtns(r.leg) + seeBtn(it.id) + '</span></td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');
     }).join('');
     var legGone = calc.active(state.blocks.other.items).filter(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return x.key === 'legacy' && schedUndo[pp] && fresh(pp + '.schedule'); }).map(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return '<p class="gone" data-notice="' + pp + '.schedule">The legacy protection plan\'s policy schedule was removed; the row stays. <button type="button" class="lnk" data-undosched="' + pp + '">Undo</button></p>'; }).join('');
