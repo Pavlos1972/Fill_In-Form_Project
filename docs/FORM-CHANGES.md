@@ -4,6 +4,16 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.10: 9 December 2026 (Studio 3.10.9 to 3.10.10; Discovery policy schedules, Paul's GO)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed.**
+- **Overview contract revision uu: optional keys on a current policy `lifeParts`, `paidUpPremium`, `ownItems`, `premiumSteps`, `ownerType`, `assuranceType`, `abiText`, `brokerPrinted`, `payback`; `termsText.src.page`; document role `payback`** (see `docs/OVERVIEW-DATA-CONTRACT.md`).
+- Reading: the Discovery block of the policy prompt; `docs.discoveryFrom` (in `applyPolicy`); `docs.applyPayback`, `classify` -> `payback`, `SPECS.payback`; an `other` line keeps `accelerated`; `READER` 3.10.10 with `READS.discovery` (a Discovery schedule read before is read again once); `classicBlocks` drops a block with no figure (`clHasFigure`).
+- Calc: `isInvestItem` / `investFromRisk` (an endowment or retirement optimiser is left out of `riskItems`), `lifePartsText`, `paidUpText`, `premiumStepsText`, `premNote`, `ownChips`, `paybackDue`, `bizBadge`; `bizWord` takes *Business Life Plan*; `policyUse` reads `ownerType` and `assuranceType`; `brokerOf` says *Broker not printed*; `stdTable` returns `premNote`, `own`, `ownLabel`, the life parts as small text under the life cover and the Standalone chip on a Discovery severe illness.
+- Checks `payback.due` and `risk.invest`. Studio, PDF and Presentation: the own items strip, the paid-up and premium-step note, the business badge, the endowment line on Investments; Open all / Close all (Studio).
+- Faults from Paul's laptop: `ownRowIp` (a joint block with no per-life rows gives no income protector; `totalFor`), `calc.figWinner` (a classic overview never wins over a schedule on file), the overview reading asks for `rows` and `totalFor`; `calc.waitShort`, `aciPolicy`, `isCoverIncrease`, `coverIncreasePct` (a cover increase is the ABI).
+- Page 3.10.10; tags `20261209i` (ov-schema, ov-calc, ov-docs, ov-check, ov-ui, ov-pdf, ov-present, ov-pres, overview.css, present.css).
+
 ## Client Overview Studio 3.10.9, Risk Application 2.2 and Investment Application 2.0: 9 December 2026 (Studio 3.10.8 to 3.10.9, Risk Application 2.1 to 2.2, Investment Application 1.9 to 2.0; the Fact Find keeps 6.6)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed.** The Title (`title`) of a woman with a blank `marital` is now **Ms** (`util.titleFor`, Paul 09/12 16:26).

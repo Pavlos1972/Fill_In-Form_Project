@@ -122,7 +122,7 @@
     var T = calc.stdTable(c, curState), n = T.rows.length;
     return T.rows.map(function (r, k) {
       var need = r.need + (r.sub ? '\n' + r.sub : '') + (r.bankNA ? '\nBank not known' : '') + (r.chip ? '\n' + r.chip : '');
-      var hasMore = r.cells.ip && (r.cells.ip.instalment || r.cells.ip.xben), any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 27 : 17) : 9, r.chip ? 17 : 9);          // Studio 3.5.6: room for the Instalment Protector labels wrapped in their cell
+      var hasMore = r.cells.ip && (r.cells.ip.instalment || r.cells.ip.xben), any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 27 : 17) : 9, r.chip ? 17 : 9) + (r.cells.life && r.cells.life.xben ? 18 : 0);          /* Studio 3.10.10: room for the life cover parts */          // Studio 3.5.6: room for the Instalment Protector labels wrapped in their cell
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
         return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, xben: cell.xben || null, cede: cell.cede || null, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
@@ -170,6 +170,7 @@
     if (o.monthly === 'N/A') { one('N/A', FS.body, MUTED, false); one(o.label, FS.small, MUTED, false); }          // Studio 3.7 (item 5): paid by the spouse
     else if (o.monthly !== undefined) { one(A(o.monthly), FS.body, RED, false); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); }          // Studio 3.5.2 (item 4): Income portion p.m. needed, in red
     if (o.pay) one(o.pay, FS.small, RED, true);
+    (o.xben || []).forEach(function (xt) { one(t(xt), FS.small, MUTED, true); });          /* Studio 3.10.10 (row 3): the life cover parts */
   }
   /* Studio 3.4: the ten columns of the standard table, the same widths as the screen's (Need 13%, Term 11%, Life 11%, Severe 10%, Lump sum 11%, Income 10%, Waiting 9%, ACI 9%, ABI 6%, Premium 10%) */
   var STD_W = [41, 30, 33, 30, 33, 28, 25, 16, 13, 24];
@@ -190,6 +191,12 @@
     if (red) rows.push([{ content: t(bal.sentence), colSpan: N, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
     var rf = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (q) { return calc.refsTotal(c, q).map(function (r) { return r.text; }).join('\n'); }) : [];
     if (T.extras) rows.push([{ content: t(T.extras), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);          /* Studio 3.10.3 (item 6) */
+    if (T.premNote) rows.push([{ content: t(T.premNote), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);          /* Studio 3.10.10 (rows 4, 7) */
+    if (T.own && T.own.length) {          /* Studio 3.10.10 (row 6): own items, never in a total; a passed PayBack date in amber */
+      var plain = T.own.filter(function (o) { return !o.amber; }), amb = T.own.filter(function (o) { return o.amber; });
+      if (plain.length) rows.push([{ content: t(T.ownLabel + ': ' + plain.map(function (o) { return o.text; }).join(' \u00b7 ')), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: [91, 60, 140], fillColor: [244, 240, 251], fontSize: FS.small + 1 } }]);
+      amb.forEach(function (o) { rows.push([{ content: t(o.text), colSpan: N, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fillColor: [255, 247, 230], fontSize: FS.small + 1 } }]); });
+    }
     if (rf.some(Boolean)) rows.splice((T.show.covers ? 1 : 0) + (T.show.income ? 1 : 0), 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), (T.retrCol ? [''] : []), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
     if (polP) { if (T.feeNote) rows.push([{ content: t(T.feeNote), colSpan: N, styles: { halign: 'left', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]); return rows; }
     rows.push([{ content: t('Monthly premium' + (T.feeNote ? ' \u00b7 ' + T.feeNote.replace(/ \(not printed.*$/, '') : ''))          /* Studio 3.9.2: the rates once, beside the number; Studio 3.10.2: the policy fee included */, colSpan: N - 1, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(T.premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]);
@@ -396,7 +403,7 @@
       var it = e.item, rpp = calc.ratesOf(state, it), j = calc.isJoint(it);
       var phd = t(calc.polName(it) + (j ? ' \u00b7 Joint life' : '') + ' \u00b7 ' + calc.polStart(it));
       y += headWithRates(doc, phd, rpp, M, y + (k ? 10 : 6), DEEP);          /* Studio 3.10 (item 9): wraps inside the page; the rates in red beside the number */
-      y = note(doc, y + (k ? 10 : 6), [it.product, lives(it), calc.policyTypeLabel(curState, it, true), calc.schedWord(it)].filter(Boolean).join('  |  '), MUTED);
+      y = note(doc, y + (k ? 10 : 6), [it.product, lives(it), (function () { var bb = calc.bizBadge(curState, it); return bb ? bb.text + (bb.owner ? ' (' + bb.owner + ')' : '') : calc.policyTypeLabel(curState, it, true); })(), calc.schedWord(it)].filter(Boolean).join('  |  '), MUTED);          /* Studio 3.10.10 (row 7): the business badge with the owner company */
       y = note(doc, y, bkLine(it), MUTED);
       noteRows(e).forEach(function (r) { y = note(doc, y, r[0].content, r[0].styles.textColor || MUTED); });
       if (calc.activeLines(it).length) y = linesTable(doc, y + 1, it, true, it.ipAge || state.header.disabilityAge); else y = note(doc, y, 'No figures read yet.', MUTED);
@@ -479,6 +486,7 @@
   function srcLine(vs, date, state) { var k = vs && vs.kind, d = (vs && vs.date) || date || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k ? 'Statement' : '', yr = calc.olderYear(state, d); return w ? w + (d ? ' ' + d : '') + (yr ? '  [' + yr + ']' : '') : '-'; }
   function investmentsPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), items = calc.discretionary(state), pi = calc.personalInvestments(state);
+    calc.investFromRisk(state).forEach(function (it) { y = note(doc, y + 4, calc.investFromRiskText(it), AMBERTXT); });          /* Studio 3.10.10 (row 12) */
     if (!items.length) return empty(doc, y, 'No personal investments in place.');
     var rows = items.map(function (i) {
       return [{ content: t(calc.tradeName(i.provider) + '\n' + (i.product || '') + '\n' + bkLine(i)), ov: { tick: bkOf(i).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(i.policyNo || 'Not on file'), center(i.startDate || 'Not on file'), right(A(i.gross)), { content: t(srcLine(i.valueSource, i.valueDate, state)), styles: { halign: 'left' } },

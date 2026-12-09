@@ -222,9 +222,9 @@ test('(4a) Load picks up every cession letter in a policy folder and its sub-fol
   assert.ok(/readCessions\(o\.cessions \|\| \[\], log\)/.test(ui));
 });
 test('version 3.10.5, the layout stays 0.1, the changed scripts carry new tags; the contract names the new optional keys', () => {
-  assert.ok(/^3\.10\.[56789]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^3\.10\.(?:[56789]|10)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui', 'ov-view', 'ov-store', 'folders'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261208f') >= 0 || h.indexOf(n + '.js?v=20261209a') >= 0 || h.indexOf(n + '.js?v=20261209b') >= 0 || h.indexOf(n + '.js?v=20261209d') >= 0 || h.indexOf(n + '.js?v=20261209f') >= 0 || h.indexOf(n + '.js?v=20261209g') >= 0 || h.indexOf(n + '.js?v=20261209h') >= 0, n));
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui', 'ov-view', 'ov-store', 'folders'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261208f') >= 0 || h.indexOf(n + '.js?v=20261209a') >= 0 || h.indexOf(n + '.js?v=20261209b') >= 0 || h.indexOf(n + '.js?v=20261209d') >= 0 || (h.indexOf(n + '.js?v=20261209f') >= 0 || (h.indexOf(n + '.js?v=20261209i') >= 0 || h.indexOf(n + '.js?v=20261209j') >= 0 || h.indexOf(n + '.js?v=20261209k') >= 0)) || (h.indexOf(n + '.js?v=20261209g') >= 0 || (h.indexOf(n + '.js?v=20261209i') >= 0 || h.indexOf(n + '.js?v=20261209j') >= 0 || h.indexOf(n + '.js?v=20261209k') >= 0)) || (h.indexOf(n + '.js?v=20261209h') >= 0 || (h.indexOf(n + '.js?v=20261209i') >= 0 || h.indexOf(n + '.js?v=20261209j') >= 0 || h.indexOf(n + '.js?v=20261209k') >= 0)), n));
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/revision qq/i.test(c) && /cessions/.test(c) && /ovInst/.test(c) && /cessionsLoose/.test(c));
 });

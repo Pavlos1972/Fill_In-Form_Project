@@ -87,7 +87,7 @@ test('(A, d) each life’s Retrenchment Protector (Studio 3.10.8: in its own Ret
 });
 
 test('(A, a) a policy schedule read by an older reader (3.9.3) is stale and read again once; the reader asks for extras and joint', () => {
-  assert.strictEqual(docs.READER, '3.10.7');
+  assert.match(docs.READER, /^3\.10\.(7|10)$/);
   assert.ok(docs.READS.extras && docs.READS.joint);
   const s = joint(), it = readLiberty(s);
   s.documents = [{ file: it.src.file, block: 'policies', how: 'read', reader: '3.9.3' }];

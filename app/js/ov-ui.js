@@ -525,6 +525,8 @@
       (T.show.income ? '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td>' + rcx('') + '<td colspan="4"></td></tr>' : '') +
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="' + N + '"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
       (T.extras ? '<tr class="tot extras"><td colspan="' + N + '"><small class="xben">' + esc(T.extras) + '</small></td></tr>' : '') +          /* Studio 3.10.3 (item 6): extra benefits, never in a total */
+      (T.premNote ? '<tr class="tot premnote"><td colspan="' + N + '"><small class="xben pnote">' + esc(T.premNote) + '</small></td></tr>' : '') +          /* Studio 3.10.10 (rows 4, 7): incl. Paid-up and the premium steps */
+      (T.own && T.own.length ? '<tr class="tot ownrow"><td colspan="' + N + '"><span class="ownlbl">' + esc(T.ownLabel) + '</span>' + T.own.map(function (o) { return '<span class="ownchip' + (o.amber ? ' amb' : '') + '">' + esc(o.text) + '</span>'; }).join('') + '</td></tr>' : '') +          /* Studio 3.10.10 (row 6): Discovery's own items, never in a total */
       (isPolicy && T.retrCol ? '' : '<tr class="tot prem"><td colspan="' + (N - 1) + '">Monthly premium' + (T.feeNote ? ' <small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>');
   }
   function linesTable(cpath, c, isPolicy, grid) {
@@ -882,10 +884,11 @@
     var it = e.item, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at, j = calc.isJoint(it), r = calc.ratesOf(state, it);
     var meta = [it.product, polLives(it), polSrc(it)].filter(Boolean).join(' \u00b7 ');
     return '<tr class="pol ph"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="11"><div class="phead">' + (at >= 0 ? stb(p) : '') + bkIcon(it) + ' <b class="pname">' + esc(calc.polName(it) + (j ? ' \u00b7 Joint life' : '') + ' \u00b7 ' + calc.polStart(it)) + '</b>' +
-      (r ? '<span class="rates red">' + esc(r.label) + '</span>' : '') + '<span class="pmeta">' + esc(meta) + (e.derived ? ' \u00b7 from the accepted quote' : '') + '</span>' +
+      (r ? '<span class="rates red">' + esc(r.label) + '</span>' : '') + bizBadgeHTML(it) + '<span class="pmeta">' + esc(meta) + (e.derived ? ' \u00b7 from the accepted quote' : '') + '</span>' +
       '<small class="d ptype' + (calc.policyTypeOf(state, it) ? '' : ' amberline') + '">' + esc(calc.policyTypeLabel(state, it)) + '</small>' + (it.noSchedule ? '<small class="d amberline nosched">' + NO_SCHED + '</small>' : '') + bkText(it) +
       (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + (at >= 0 ? '<span class="dvrow">' + vb(p) + (OV.view && OV.view.cessionList ? OV.view.cessionList(state, p, it, 'studio') : '') + seeBtn(it.id) + '</span>' : '') + '</div></td></tr>';          /* Studio 3.10.5 (4c): Cession letters (n) beside View policy schedule */
   }
+  function bizBadgeHTML(it) { var b = calc.bizBadge(state, it); return b ? '<span class="bizbadge">' + esc(b.text) + (b.owner ? ' <span class="bo">\u00b7 ' + esc(b.owner) + '</span>' : '') + '</span>' : ''; }          /* Studio 3.10.10 (row 7) */
   function polBodyHTML(e) {
     var it = e.item, at = state.blocks.policies.items.indexOf(it), cpath = 'blocks.policies.items.' + at;
     if (at < 0) return '<tbody class="plines">' + policyRow(e, 0) + '</tbody>';          // a policy worked out from an accepted quote: its summary row (it has no lines of its own to edit)
@@ -903,11 +906,12 @@
     var ps = biz ? calc.bizEntries(state) : calc.policies(state), ri = calc.replacementInfo(state), rc = biz ? 'bizrow' : 'polrow';
     if (!ps.length) return biz ? '' : polNotices() + emptyLine('No personal risk policies in place.');
     var cards = ps.map(function (e, i) { return '<tbody data-comp="' + rc + '|' + i + '">' + polHeadHTML(e) + '</tbody>' + pendNote(e) + polNote(e, ri) + polBodyHTML(e); }).join('');
-    return (biz ? '' : polNotices()) + '<div class="ovw"><table class="ovt pols std pcards' + (biz ? ' bizpols' : '') + '">' + POL_COLGROUP + cards +
+    var oa = '<div class="openall"><button type="button" class="lnk" data-openall="' + (biz ? 'biz' : 'pol') + '|1">Open all</button><button type="button" class="lnk" data-openall="' + (biz ? 'biz' : 'pol') + '|0">Close all</button></div>';          /* Studio 3.10.10 (row 14): Open all / Close all above the section */
+    return (biz ? '' : polNotices()) + oa + '<div class="ovw"><table class="ovt pols std pcards' + (biz ? ' bizpols' : '') + '">' + POL_COLGROUP + cards +
       '<tbody class="totbottom" data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody></table></div>';          /* Studio 3.10.8 (Paul 09/12 12:38): ONE Total covers row at the BOTTOM, below the last policy */
   }
   function policiesBlock() {
-    return pnote('Each policy from its latest-dated source (schedule, Astute report or classic overview); differences are listed as a check. A policy the Fact Find lists waits for its schedule.') + policyTable() +
+    return pnote('Each policy from its latest-dated schedule or Astute report; a schedule always wins over a classic overview, which is only a cross-check; differences are listed as a check. A policy the Fact Find lists waits for its schedule.') + policyTable() +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="policies" title="Opens the client\'s Policy Schedules folder: pick the schedule and the page reads the whole policy. If the folder is not found, the normal file window opens.">+ Add policy schedule&hellip;</button></div>';
   }
 
@@ -968,7 +972,8 @@
     var dtl = items.map(function (i) { return isOpen(i.id) ? '<tbody class="dtl" data-dtl="' + esc(i.id) + '"><tr><td colspan="7">' + invCard(i, state.blocks.investments.items.indexOf(i)) + '</td></tr></tbody>' : ''; }).join('');
     return '<div class="ovw"><table class="ovt inv"><thead><tr><th>Investment</th><th>Policy number</th><th>Start date</th><th>Value</th><th>Value date and source</th><th>Contribution p.m.</th><th>Rate of return</th></tr></thead>' + rows + '<tbody data-comp="invtot|">' + invTots() + '</tbody>' + dtl + '</table></div>';
   }
-  function investmentsBlock() { return pnote('Discretionary investments, each value from its newest statement. Retirement annuities are on Retirement and pension / provident funds.') + invTable(); }
+  function investmentsBlock() { return pnote('Discretionary investments, each value from its newest statement. Retirement annuities are on Retirement and pension / provident funds.') + invFromRisk() + invTable(); }
+  function invFromRisk() { var l = calc.investFromRisk(state); return l.length ? '<div class="invrisk">' + l.map(function (it) { return '<small class="amberline d" data-invrisk="1">' + esc(calc.investFromRiskText(it)) + '</small>'; }).join('') + '</div>' : ''; }          /* Studio 3.10.10 (row 12) */
 
   /* ---------- 7.4 Retirement funds: every RA, pension, provident and preservation fund ---------- */
   function fundRow(f) {
@@ -1415,7 +1420,7 @@
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
-  var POL_PCT = [15, 11, 10, 9, 10, 10, 7, 9, 5, 5, 9];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
+  var POL_PCT = [15, 11, 11, 9, 11, 10, 6, 9, 5, 5, 8];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;
@@ -1436,7 +1441,7 @@
       var nums = [].slice.call(td.querySelectorAll('.a')); if (!nums.length) return;
       nums.forEach(function (n) { n.style.fontSize = ''; });
       var cs = getComputedStyle(td), room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), fs = parseFloat(getComputedStyle(nums[0]).fontSize) || 13;
-      var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm')) w += pm.getBoundingClientRect().width + 3; return w > room + 0.5; };
+      var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room + 0.5; };
       while (fs > 9 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
     });
     fitInputs();
@@ -1608,7 +1613,7 @@
 
   /* ---------- the bar under a block's name in the menu: a document is downloaded and read (Paul, 22 November) ---------- */
   var prog = {}, progT = null;
-  function navBlockOf(block, q) { return block === 'astute' ? 'investments' : block === 'followup' ? 'other' : block === 'cmp' || block === 'counterletter' ? (q && schema.blockOfQuote[q.kind]) || null : block; }
+  function navBlockOf(block, q) { return block === 'payback' ? 'policies' : block === 'astute' ? 'investments' : block === 'followup' ? 'other' : block === 'cmp' || block === 'counterletter' ? (q && schema.blockOfQuote[q.kind]) || null : block; }
   function progHTML(id) {
     var p = prog[id], st = p ? p.st : '';
     return '<span class="prog' + (st ? ' ' + st : '') + '" data-prog="' + id + '"' + (st && st !== 'done' && st !== 'checked' ? '' : ' hidden') + (p && p.title ? ' title="' + esc(p.title) + '"' : '') + '><i style="width:' + (p ? Math.round(p.pct) : 0) + '%"></i><em>' + esc(p ? p.text : '') + '</em></span>';
@@ -1830,6 +1835,8 @@
     } else if (block === 'other') {
       if (!o.target) { var wi = D.fillWill(state, { company: data.insurer || 'Capital Legacy', policyNo: data.policyNo, startDate: data.doc, premium: data.premium }, name); res.msg = name + ': ' + (wi ? 'the will line is filled in from it (Capital Legacy number, start date, premium); amber until it is checked.' : 'nothing new for the will line (its boxes are filled already). For the legacy protection plan use the Upload button on it.'); if (!wi) res.warn = true; }          /* Studio 3.7 (item 9) */
       else { D.applyOther(state, o.target, data, name); res.msg = name + ': the legacy protection plan is filled in; amber until it is checked.'; }
+    } else if (block === 'payback') {          /* Studio 3.10.10 (row 11): a note on its policy, never cover */
+      var pbk = D.applyPayback(state, data, name); res.msg = pbk.msg; if (!pbk.matched) res.warn = true; else res.item = pbk.item;
     } else if (block === 'astute') {
       var a = D.applyAstute(state, data, name);
       res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : ''); if (a.unmatched.length) res.warn = true;
@@ -1979,7 +1986,7 @@
     if (!q.kind) return FU.clientFolder({ sname: state.header.sname, fname: state.header.fname }, 'client').then(function (res) { return res.reason ? none : policyGuideSearch(res.handle, nums).then(function (h) { if (h) { num = h.num; return read(h.file); } return none; }); }, function () { return none; });
     return FU.clientFolder({ sname: state.header.sname, fname: state.header.fname }, 'quote').then(function (res) { return res.reason ? { msg: 'No change moment pay-out guide was looked for: ' + (REASONS[res.reason] || 'the client’s folder could not be opened.'), warn: true } : search(res.handle); }, function () { return none; });
   }
-  function blockChoices() { return [['followup', 'Follow-Up Summary Notes'], ['fna', 'FNA quote'], ['shortfallQuote', 'Shortfall quote'], ['reduced', 'Reduced quote'], ['comparative', 'Comparative quote'], ['svFna', 'Servicing FNA quote'], ['svShortfall', 'Servicing shortfall quote'], ['svReduced', 'Servicing reduced quote'], ['svIncrease', 'Straight increase quote'], ['svReduction', 'Straight reduction quote'], ['policies', 'Current policy schedule'], ['group', 'Group or fund statement'], ['investments', 'Investment statement'], ['proposed', 'Proposed investment'], ['goals', 'Goal analysis report'], ['astute', 'Astute report'], ['cmp', 'Change moment pay-out guide'], ['', 'Skip it']]; }
+  function blockChoices() { return [['followup', 'Follow-Up Summary Notes'], ['fna', 'FNA quote'], ['shortfallQuote', 'Shortfall quote'], ['reduced', 'Reduced quote'], ['comparative', 'Comparative quote'], ['svFna', 'Servicing FNA quote'], ['svShortfall', 'Servicing shortfall quote'], ['svReduced', 'Servicing reduced quote'], ['svIncrease', 'Straight increase quote'], ['svReduction', 'Straight reduction quote'], ['policies', 'Current policy schedule'], ['group', 'Group or fund statement'], ['investments', 'Investment statement'], ['proposed', 'Proposed investment'], ['goals', 'Goal analysis report'], ['astute', 'Astute report'], ['cmp', 'Change moment pay-out guide'], ['payback', 'Integrator PayBack statement'], ['', 'Skip it']]; }
   /* Documents whose name does not say what they are: the adviser says, one by one. Resolves [{ file, block }] for the ones chosen. */
   function askBlocks(files) {
     return new Promise(function (resolve) {
@@ -2165,8 +2172,10 @@
       return intakeOne(f, oo).then(function (r) { if (r.unknown) { unknown.push(f); return; } if (r.skip) return; (r.more || []).forEach(function (m) { log.push(m); }); if (was && !/not read again/.test(r.msg || '')) rerN++; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); });
     }
     function chain(list, mk) { return list.reduce(function (p, f) { return p.then(function () { return one(f, mk(f)); }); }, Promise.resolve()); }
-    return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f) && !isOld(f); }), function () { return o; })
+    var isPayback = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o)); return o.block === 'payback' || (!o.block && c && c.block === 'payback'); };          /* Studio 3.10.10: a PayBack statement is read after the schedules it belongs to */
+    return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f) && !isOld(f) && !isPayback(f); }), function () { return o; })
       .then(function () { return chain(files.filter(isGuide), function () { return o; }); })
+      .then(function () { return chain(files.filter(isPayback), function () { return o; }); })
       .then(function () { return chain(files.filter(isEmail), function () { return o; }); })
       .then(function () { if (rerN) log.unshift({ msg: 'Re-read with ' + D.READER + ': ' + rerN + (rerN === 1 ? ' document' : ' documents') + ' read before ' + (rerN === 1 ? 'was' : 'were') + ' read again with the current reader (every Load reads everything again); what you ticked or typed is kept.', warn: false }); rereadAll = false; })
       .then(function () {                                                                                // only the NEWEST Astute report is read: an older one would fill boxes the newer one then could not change
@@ -2759,10 +2768,11 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-openall],[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
+    if (t.hasAttribute('data-openall')) { var oaP = t.getAttribute('data-openall').split('|'), oaYes = oaP[1] === '1'; (oaP[0] === 'biz' ? calc.bizEntries(state) : calc.policies(state)).forEach(function (en) { openSet[en.item.id] = oaYes; }); drawMain(); return; }
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
     if (t.hasAttribute('data-tchoice')) { var tc = t.getAttribute('data-tchoice').split('|'), tpi = polIdxById(tc[0]); if (tpi >= 0) { store.setTermsChoice(state, 'blocks.policies.items.' + tpi, tc[1]); touch(); redraw(); } return; }          /* Studio 3.10.9 (item 6) */
     if (t.hasAttribute('data-texp')) { var tk = 'texp:' + t.getAttribute('data-texp'); openSet[tk] = !openSet[tk]; drawMain(); return; }
