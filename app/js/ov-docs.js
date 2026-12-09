@@ -1430,7 +1430,8 @@
   function libMoney(s) { var m = LIB_MONEY.exec(s) || /(^|[^\d\/])(\d{1,3}(?:[ ,\u00a0]\d{3})+[.,]\d{2}|\d+[.,]\d{2})(?![\d\/])/.exec(s); if (!m) return null; var v = (m[2] || m[1]).replace(/[ \u00a0]/g, ''); v = /,\d{2}$/.test(v) && !/\./.test(v) ? v.replace(/,(\d{2})$/, '.$1') : v; return Number(v.replace(/,/g, '')); }
   function libKind(nm) {
     if (/retrenchment/i.test(nm)) return 'extra';
-    if (/^life\s*cover\b/i.test(nm)) return 'life';
+    if (/funeral/i.test(nm)) return 'extra';
+    if (/life\s*cover/i.test(nm)) return 'life';          // Renewable Life Cover, Level Life Cover, Life Cover Plus: always life cover, never an extra (the real third schedule)
     if (/absolute\s*protector|disability/i.test(nm)) return 'lsd';
     if (/living\s*lifestyle|severe|critical/i.test(nm)) return 'sev';
     if (/income\s*protector/i.test(nm)) return 'ip';
