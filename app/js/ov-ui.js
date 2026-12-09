@@ -2094,7 +2094,7 @@
     return chain(files.filter(function (f) { return !isGuide(f) && !isEmail(f) && !isAstute(f) && !isOld(f); }), function () { return o; })
       .then(function () { return chain(files.filter(isGuide), function () { return o; }); })
       .then(function () { return chain(files.filter(isEmail), function () { return o; }); })
-      .then(function () { if (rerN) log.unshift({ msg: 'Re-read with ' + D.READER + ': ' + rerN + (rerN === 1 ? ' document' : ' documents') + ' read by an older version of the Studio ' + (rerN === 1 ? 'was' : 'were') + ' read again, so nothing the current version reads is missing.', warn: false }); rereadAll = false; })
+      .then(function () { if (rerN) log.unshift({ msg: 'Re-read with ' + D.READER + ': ' + rerN + (rerN === 1 ? ' document' : ' documents') + ' read before ' + (rerN === 1 ? 'was' : 'were') + ' read again with the current reader (every Load reads everything again); what you ticked or typed is kept.', warn: false }); rereadAll = false; })
       .then(function () {                                                                                // only the NEWEST Astute report is read: an older one would fill boxes the newer one then could not change
         var as = files.filter(isAstute).map(function (f, i) { return { f: f, i: i, k: dkey((astuteOf(f) || {}).date) }; }).sort(function (a, b) { return a.k - b.k || a.i - b.i; }).map(function (x) { return x.f; });
         as.slice(0, -1).forEach(function (f) { log.push({ msg: 'Astute report ' + f.name + ' was not read: a newer Astute report (' + as[as.length - 1].name + ') was read instead.', warn: false }); });

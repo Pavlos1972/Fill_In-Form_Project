@@ -106,15 +106,15 @@ srv.listen(0, async () => {
   await p.evaluate(() => { const d = document.querySelector('#checks details.allchecks'); if (d) d.open = true; });
   await p.screenshot({ path: out + '/r3-checks.png', clip: { x: 1000, y: 0, width: 440, height: 1000 } });
 
-  /* ---- 2. loading the same folder again: the quote is "Already loaded", checked again, not read again ---- */
+  /* ---- 2. loading the same folder again: Studio 3.10.7 (Paul 10:41, standing rule) every Load reads everything again; still one quote ---- */
   const before = await p.evaluate(() => window.__api.filter(t => t === 'FNA71').length);
   await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist'); await p.click('dialog.fdlg [data-yes]');
   await waitDone(); await p.waitForTimeout(400);
   const after = await p.evaluate(() => window.__api.filter(t => t === 'FNA71').length);
-  ok(after === before, '2. the same quote is not read a second time (' + before + ' > ' + after + ' calls)');
+  ok(after === before + 1, '2. Studio 3.10.7: the same quote is read again by a second Load (' + before + ' > ' + after + ' calls)');
   ok(((await st()).blocks.fna.quotes || []).length === 1, '2. and there is still one quote');
   const logs = await p.evaluate(() => OV.app.lastLog().map(x => x.msg));
-  ok(logs.some(m => /already loaded as/.test(m)), '2. the load says it is already loaded: ' + logs.filter(m => /already loaded/.test(m)).join(' | ').slice(0, 120));
+  ok(!logs.some(m => /already loaded as/.test(m)), '2. Studio 3.10.7: no "already loaded, not read again": ' + logs.join(' | ').slice(0, 120));
   ok(await dot('fna') === 'amber', '2. the quote is still amber (its figures are still missing)');
 
   /* ---- 3. an older quote (0.9) heals when its file opens: ticked by the quote, dread without life cover ---- */
