@@ -19,10 +19,10 @@ const WORDS = ['W: LIBERTY Policy Schedule', 'W: Policy Number 12345678900', 'W:
   'W: Automatic Benefit Increase 3.50% on policy anniversary', 'W: Life Assured Smoker Status Smoker', 'W: Collateral Cession FIRST HOME EXAMPLE BANK LOANS',
   'W: Benefit Details - First Life Assured', 'Benefit/Option Name | Benefit Amount | Issue Date | Cease Date | Waiting Period',
   'Life Cover | R1 111 111.11 | 01/03/2018 | 99/99/9999 | N/A', 'Absolute Protector (OOD) | R1 111 111.11 | 01/03/2018 | 01/03/2054 | N/A',
-  'Income Protector - Payable Monthly Within The | R22 222.22 p.m. | 01/03/2018 | 01/03/2054 | 1 Month', 'Retrenchment Protector | R11 111.11 | 01/03/2018 | 01/03/2049 | 1 Month',
+  'Income Protector - Payable Monthly Within The | R22 222.22 p.m. | 01/03/2018 | 01/03/2054 | 1 Month', 'W: First 24 Months', 'Retrenchment Protector | R11 111.11 | 01/03/2018 | 01/03/2049 | 1 Month',
   'W: Death Value R1 111 111.11', 'W: Terminal Illness Amount R1 111 111.11', 'W: time of death and R50 000.00 will be paid immediately',
   'W: Benefit Details - Second Life Assured', 'W: Life Assured MR P JANSEN VAN VUUREN', 'Benefit/Option Name | Benefit Amount | Issue Date | Cease Date | Waiting Period',
-  'Life Cover | R 1 111 111.11 | 01/03/2018 | 99/99/9999 | N/A', 'Income Protector - Payable Monthly Within | R | 3 333.33 p.m. | 01/03/2018 | 01/03/2052 | 1 Month', 'Retrenchment Protector | R | 2 222.22 | 01/03/2018 | 01/03/2047 | 1 Month', 'W: Death Value R 1 214 097.94', 'W: Terminal Illness Amount R 1 214 097.94'];
+  'Life Cover | R 1 111 111.11 | 01/03/2018 | 99/99/9999 | N/A', 'Income Protector - Payable Monthly Within | R | 3 333.33 p.m. | 01/03/2018 | 01/03/2052 | 1 Month', 'W: The First 24 Months', 'Retrenchment Protector | R | 2 222.22 | 01/03/2018 | 01/03/2047 | 1 Month', 'W: Death Value R 1 214 097.94', 'W: Terminal Illness Amount R 1 214 097.94'];
 const WORDS_PDF = ebcdicPdf(WORDS).toString('base64');
 global.FF = { util: require(path.resolve(dir) + '/js/util.js') }; global.window = global.window || global;
 const OVn = { schema: require(path.resolve(dir) + '/js/ov-schema.js'), calc: require(path.resolve(dir) + '/js/ov-calc.js'), store: require(path.resolve(dir) + '/js/ov-store.js'), docs: require(path.resolve(dir) + '/js/ov-docs.js'), check: require(path.resolve(dir) + '/js/ov-check.js') };

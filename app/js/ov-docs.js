@@ -1454,7 +1454,12 @@
          without them (a value summary such as Death Value or Terminal Illness Amount, or the Immediate Expenses wording, is never a benefit) */
       if (/benefit\s*\/\s*option\s*name/i.test(flat(ln))) { inTable = true; return; }
       if (!inTable) return;
-      if ((flat(ln).match(LIB_DATE) || []).length < 2) { inTable = false; return; }
+      if ((flat(ln).match(LIB_DATE) || []).length < 2) {
+        /* a short line with no amount and no dates right after a row is that row's name wrapped onto the next line ('First 24 Months'); the table ends only at a line that is clearly not part of it */
+        var fl = flat(ln), lastRow = rows.length && rows[rows.length - 1].life === cur && rows[rows.length - 1].inTab ? rows[rows.length - 1] : null;
+        if (lastRow && !/R\s?\d/.test(fl) && !/\d{2,}/.test(fl.replace(/\b(?:first|within)\s+\d+\s+(?:days?|weeks?|months?|years?)\b/ig, '')) && fl.split(' ').length <= 6 && !/benefit\s+details|immediate\s+expenses|death\s+value|terminal\s+illness|beneficiar|page\s*\d|premium|total|life\s+assured/i.test(fl)) { lastRow.name = (lastRow.name + ' ' + fl).replace(/\s+/g, ' ').trim(); lastRow.kind = libKind(lastRow.name); return; }
+        inTable = false; return;
+      }
       var cl = ln.split(/\s*\|\s*/), cells = [];
       for (var k = 0; k < cl.length; k++) {          // an amount split over cells ('R | 1 | 214 | 097.94', 'R | 3 333.33 p.m.') is one cell
         if (/^R$/i.test(cl[k]) || (/^R\s?\d{1,3}$/.test(cl[k]) && k + 1 < cl.length && /^\d{3}/.test(cl[k + 1]))) { var amt0 = cl[k].replace(/^R\s?/i, ''), j = k + 1; while (j < cl.length && /^\d{1,3}(?:[.,]\d{2})?(?:\s*p\.?m\.?)?$|^\d{1,3}(?: \d{3})*(?:[.,]\d{2})(?:\s*p\.?m\.?)?$/.test(cl[j])) { amt0 += (amt0 ? ' ' : '') + cl[j]; j++; if (/[.,]\d{2}/.test(cl[j - 1])) break; } if (amt0) { cells.push('R ' + amt0.trim()); k = j - 1; continue; } }
@@ -1465,7 +1470,7 @@
       var name = cells.slice(0, at).join(' ').replace(/\s+/g, ' ').trim(), amt = libMoney(cells[at]);
       if (!name || amt === null || /benefit\s*\/?\s*option|total|premium|death\s+value|terminal\s+illness\s+amount|immediate\s+expenses/i.test(name)) return;
       var rest = cells.slice(at + 1).join(' | '), dates = rest.match(LIB_DATE) || [], wait = /(\d+)\s*(day|week|month)s?/i.exec(rest.replace(LIB_DATE, ' '));          // the waiting period from the cells after the amount
-      rows.push({ life: cur, name: name, kind: libKind(name), amount: amt, issue: dates[0] || '', cease: dates[1] || '', waiting: wait ? wait[1] + ' ' + wait[2].toLowerCase() + (wait[1] === '1' ? '' : 's') : '' });
+      rows.push({ inTab: true, life: cur, name: name, kind: libKind(name), amount: amt, issue: dates[0] || '', cease: dates[1] || '', waiting: wait ? wait[1] + ' ' + wait[2].toLowerCase() + (wait[1] === '1' ? '' : 's') : '' });
     });
     if (!rows.length) return null;
     var joint = lives.filter(Boolean).length > 1 && rows.some(function (r) { return r.life === 1; });
