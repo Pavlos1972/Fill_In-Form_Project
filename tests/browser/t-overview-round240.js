@@ -110,7 +110,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.5', f: { fname: { v: 'Gita' }, sna
   P = await pdfOf('golden-240d.pdf');
   const bb = cp.execFileSync('pdftotext', ['-f', String(P.ids.indexOf('policies') + 1), '-l', String(P.ids.indexOf('policies') + 1), '-bbox', P.file, '-']).toString();
   const words = [...bb.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)].map(m => ({ x0: +m[1], y0: +m[2], x1: +m[3], y1: +m[4], w: m[5] }));
-  const colw = [41 + 21, 30, 26, 30, 28, 27, 17, 15, 12, 26], left = [12];          /* Studio 3.10.8: the PDF's POL_W (the Retrenchment column) */          /* Studio 3.4: the PDF's STD_W, the policy name spanning Need (41) and Term (30) */ colw.forEach((w, i) => left.push(left[i] + w)); const pt = mm => mm * 72 / 25.4;
+  const colw = [46 + 21, 30, 24, 30, 27, 27, 17, 14, 12, 25], left = [12];          /* Studio 3.10.8: the PDF's POL_SUM (the Retrenchment column) */          /* Studio 3.4: the PDF's STD_W, the policy name spanning Need (41) and Term (30) */ colw.forEach((w, i) => left.push(left[i] + w)); const pt = mm => mm * 72 / 25.4;
   const firstFig = Math.min(...words.filter(w => /^R[\d,.]+$/.test(w.w)).map(w => w.y0)), totY = Math.min(...words.filter(w => w.w === 'TOTAL').map(w => w.y0).concat([1e9]));
   const edge = (i, head) => { const ws = words.filter(w => w.x0 >= pt(left[i]) - 1 && w.x1 <= pt(left[i + 1]) + 1 && (head ? w.y1 < firstFig - 2 && w.y0 > 90 : /^(R[\d,.]+|p\.m\.)$/.test(w.w) && w.y0 < totY)); return ws.length ? Math.max(...ws.map(w => w.x1)) : null; };
   const diffs = [1, 2, 3, 4, 9].map(i => [i, edge(i, true), edge(i, false)]);
