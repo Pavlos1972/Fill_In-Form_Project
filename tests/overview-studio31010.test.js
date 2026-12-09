@@ -238,6 +238,21 @@ test('(Fault A, the real line shape of the retest of c92f06b) two rows for the j
   const pr = check.run(s3, { ran: true }).problems.filter(x => x.id === 'latest.diff' && x.row === p3.id)[0];
   assert.ok(pr && /the schedule is used/.test(pr.message) && !/latest-dated/.test(pr.message), 'the wording: ' + (pr && pr.message));
 });
+test('(Fault A, the retest of f934f81) a file saved by 3.10.9 whose line holds the spouse\'s overview figure: Load reads the real overview again, the schedule and the overview agree on her figure, the line takes it, TOTAL COVERS follows, no check (fails on f934f81)', () => {
+  const s0 = base(); jointLib(s0);
+  const s = base(), it = jointLib(s);
+  const own = calc.ownLines(it).filter(l => l.ip && calc.isNum(l.ip.monthly))[0]; own.ip.monthly = 20000;          // what 3.10.9 left: the spouse's row written over hers
+  calc.addFigSrc(it, { kind: 'oldfig', date: '05/12/2026', file: 'Client Overview 2026.pdf', v: Object.assign(calc.figSnap(it), { ip: 20000 }) });
+  const saved = store.fromJSON(JSON.parse(JSON.stringify(store.toJSON(s))));
+  const it2 = saved.blocks.policies.items.filter(x => x.id === it.id)[0];
+  calc.ownLines(it2).filter(l => l.ip && calc.isNum(l.ip.monthly))[0].ip.monthly = 20000;          // the line as saved, before any settle
+  docs.applyOldFigures(saved, docs.classicBlocks(REAL_JOINT.join('\n')), 'Client Overview 2026.pdf', '05/12/2026'); check.settleAll(saved);
+  assert.deepStrictEqual(myIp(it2), [12000], 'the line takes the figure the schedule and the overview agree on: ' + JSON.stringify(myIp(it2)));
+  assert.strictEqual(calc.policyTotals(saved).all.ip.monthly, calc.policyTotals(s0).all.ip.monthly, 'TOTAL COVERS follows');
+  const pr = check.run(saved, { ran: true }).problems.filter(p => (p.id === 'latest.diff' || p.id === 'old.diff') && p.row === it2.id && /Income protector/.test(p.message));
+  assert.strictEqual(pr.length, 0, 'no check: the overview agrees with the schedule: ' + JSON.stringify(pr.map(p => p.message)));
+  assert.ok(!(it2.oldDiff || []).some(d => d.what === 'Income protector'), 'the overview is compared with the schedule\'s own figure, not the line\'s');
+});
 test('(Fault A) the Personal risk policies note says a schedule wins over a classic overview', () => {
   const src = fs.readFileSync(path.join(APP, 'js/ov-ui.js'), 'utf8');
   assert.ok(/a schedule always wins over a classic overview/.test(src) && !/latest-dated source \(schedule, Astute report or classic overview\)/.test(src));

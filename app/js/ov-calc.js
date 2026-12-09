@@ -1265,7 +1265,9 @@
       if (differs) diff.push({ what: kk[1], key: k, list: cands.map(function (x) { return { kind: x.kind, date: x.date, v: x.v[k], used: x === w }; }) });
       var have = cur[k]; if (String(have) === String(w.v[k])) return;
       /* the schedule's own figures are already on the policy (with its fee, its settled lines), UNLESS the policy still holds another source's figure (a file saved by 3.10.9, where a later classic overview had won): then the schedule's figure goes back (the retest of 71d691c) */
-      if (w.kind === 'schedule' && !srcs.some(function (x) { return x !== w && String(x.v[k]) === String(have); })) return;
+      /* Studio 3.10.10 (the retest of f934f81): on Load the overview is read again and its new snapshot replaces the old one, so no source holds the line's stale figure any more; a cover figure on a one-line policy still takes the schedule's (the schedule wins) */
+      var coverK = ['life', 'sev', 'lsd', 'ip', 'waiting'].indexOf(k) >= 0;
+      if (w.kind === 'schedule' && !(coverK && one) && !srcs.some(function (x) { return x !== w && String(x.v[k]) === String(have); })) return;
       if (['life', 'sev', 'lsd', 'ip', 'waiting'].indexOf(k) >= 0) {
         if (!one || (one.typed && one.typed[k === 'waiting' ? 'waiting' : k + (k === 'ip' ? '.monthly' : '.lump')])) { if (diff.length && diff[diff.length - 1].key === k) diff[diff.length - 1].kept = one ? 'typed' : 'lines'; return; }
         if (k === 'waiting') one.waiting = w.v[k];

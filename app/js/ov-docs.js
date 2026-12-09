@@ -1548,6 +1548,9 @@
       if (!mine) { o.extras.push({ name: s(x.name), monthly: n(x.monthly), lump: null, period: '', wording: '', assured: oth, life: s(x.life) || '', src: { kind: 'oldfig', file: String(file), date: d }, st: 'verify', by: 'page' }); if (filled.indexOf(o) < 0) filled.push(o); }
       else if (!(mine.src && mine.src.kind === 'oldfig') && differs(mine.monthly, n(x.monthly))) diffs.push({ what: s(mine.name), schedule: mine.monthly, overview: n(x.monthly), file: String(file) });
     });
+    /* Studio 3.10.10 (the retest of f934f81): the overview is compared with the SCHEDULE's own figure (its snapshot), never the line's current value, which may still hold an older overview's figure */
+    var schSnap = (Array.isArray(o.figSrc) ? o.figSrc : []).filter(function (x) { return x && x.kind === 'schedule' && x.v && calc.isNum(x.v.ip); })[0];
+    if (schSnap && ipl.length === 1) ipl = [{ ip: { monthly: schSnap.v.ip } }];
     if (calc.isNum(n(b.ipFirst)) && ipl.length && ipl.every(function (L) { return differs(L.ip.monthly, n(b.ipFirst)); }))
       diffs.push({ what: 'Income protector', schedule: ipl.length === 1 ? ipl[0].ip.monthly : ipl.map(function (L) { return calc.fmtR2(L.ip.monthly); }).join(' / '), overview: n(b.ipFirst), file: String(file) });
     var dl = calc.activeLines(o).filter(function (l) { return l.type === 'death'; })[0];
