@@ -100,11 +100,13 @@
     return m ? m[1] + ' ' + m[2].toLowerCase() + (m[1] === '1' ? '' : 's') : x.replace(/\s*waiting\s*periods?\s*/ig, ' ').trim();
   }
   /* Studio 3.10.10 (Fault B): a current policy's ACI cell shows only the percentage (a fixed increase) or "Age rated"; a COVER (benefit) increase is the ABI, never the ACI */
-  function isCoverIncrease(t) { var x = String(t || ''); return /(cover|benefit)\s*increase|increase\s*(in|of)\s*(cover|benefit)/i.test(x) && !/premium/i.test(x); }
+  function isCoverIncrease(t) { var x = String(t || ''); return /(cover|benefit)\s*increase|increase\s*(in|of)\s*(cover|benefit)/i.test(x) && !/premium|age/i.test(x); }          /* "each year with age and benefit increases" is an age-rated premium, never a cover increase */
   function aciPolicy(t) {
     var x = String(t || '').trim(); if (!x || isCoverIncrease(x)) return '';
     if (/age[\s-]*(rat|adjust|relat|bas)|with\s+(?:(?:your|the|his|her)\s+)?age\b|age\s+next\s+birthday|grows?\s+older|gets?\s+older/i.test(x)) return 'Age rated';
-    var pc = /(\d+(?:[.,]\d+)?)\s*%/.exec(x); if (pc) return pc[1].replace(',', '.') + '%';
+    var pc = /(\d+(?:[.,]\d+)?)\s*%/.exec(x);
+    if (pc && /\bcpi\b/i.test(x)) return 'CPI + ' + pc[1].replace(',', '.') + '%';          /* an inflation-linked increase keeps its CPI */
+    if (pc) return pc[1].replace(',', '.') + '%';
     return aciShort(x);
   }
   function coverIncreasePct(owner) { var t = owner && typeof owner.aciText === 'string' ? owner.aciText : ''; if (!isCoverIncrease(t)) return null; var pc = /(\d+(?:[.,]\d+)?)\s*%/.exec(t); return pc ? parseFloat(pc[1].replace(',', '.')) : null; }

@@ -170,3 +170,10 @@ test('(Fault B) a Liberty policy\'s Waiting, ACI and ABI cells: "1 month" only, 
   const s2 = base(), it2 = { id: 'pl11', insurer: 'Liberty', policyNo: '912345612', aciText: 'Cover Increase 5 %', lines: [{ type: 'other', label: 'Cover', life: { lump: 1 }, ip: { monthly: 1 }, waiting: '1 Month waiting period' }], src: { kind: 'schedule' }, st: 'verify' }; s2.blocks.policies.items.push(it2);
   assert.strictEqual(calc.abiVal(it2.lines[0], it2), 5, 'a file saved before: the cover increase reads as the ABI');
 });
+
+test('(Fault B, guard) an age-rated wording that mentions benefit increases stays the ACI (Age rated); a CPI-linked increase keeps CPI', () => {
+  const s = base(), it = { id: 'pl12', lines: [] }; s.blocks.policies.items.push(it);
+  docs.applyPolicy(s, it, { insurer: 'Liberty', policyNo: '912345613', premium: 900, aciText: 'EACH YEAR WITH AGE AND BENEFIT INCREASES on policy anniversary', lines: [{ type: 'other', label: 'Cover', life: { lump: 1 } }] }, 'Liberty PS.pdf');
+  assert.ok(/WITH AGE/.test(it.aciText)); assert.strictEqual(calc.stdTable(it, s).aci, 'Age rated');
+  it.aciText = 'CPI + 2%'; assert.strictEqual(calc.stdTable(it, s).aci, 'CPI + 2%');
+});
