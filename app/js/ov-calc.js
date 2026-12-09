@@ -111,7 +111,8 @@
     if (l.type === 'household') { var a = n != null && n >= 40 && n <= 100 ? n : ((owner && (owner.ipAge || owner.disabilityAge)) || (state && state.header && state.header.disabilityAge) || 65); return 'To age ' + a; }
     if (l.type === 'child') return n != null && n < 40 ? 'To age ' + n : raw;
     if (/whole\s*of\s*life\s*\(wol\)/.test(low) || /99\s*\/\s*99\s*\/\s*9999|no cease date/.test(low)) return WOL;          // Studio 3.10.7 (Paul 10:25): a 99/99/9999 cease date
-    if (owner && !owner.kind && /whole\s*(?:of\s*)?life|\bwol\b/.test(low)) return WOL;          /* Studio 3.10.9 (audit fault 3): a current policy's "Whole Life" (Astute's words) reads Whole of life (WOL); a quote's table is unchanged (golden) */
+    if (owner && !owner.kind && /whole\s*(?:of\s*)?life|\bwol\b/.test(low)) return WOL;
+    if (owner && !owner.kind && !raw && l.type === 'other' && /whole\s*(?:of\s*)?life|\bwol\b/i.test(String(l.label || '') + ' ' + String(owner.product || ''))) return WOL;          /* Studio 3.10.9 (re-audit A): a policy filled from an Astute report that prints only "Whole Life" / "Whole Life Ordinary" as its product */          /* Studio 3.10.9 (audit fault 3): a current policy's "Whole Life" (Astute's words) reads Whole of life (WOL); a quote's table is unchanged (golden) */
     if (/whole\s*of\s*life/.test(low)) return 'Whole of life';          // Studio 3.10.7 (Paul 10:25): a 99/99/9999 cease date; Studio 3.10.9 (audit fault 3): Astute's "Whole Life" too
     if (/death/.test(low)) return 'On death';
     return raw;
@@ -404,9 +405,10 @@
   function clientLife(state, x) {
     var h = (state && state.header) || {}, fh = (state && state.factFind && state.factFind.facts && state.factFind.facts.header) || {}, sn = String(h.sname || fh.sname || '').trim();
     var cands = [].concat((x && x.lines || []).filter(function (l) { return l && !l.removed && l.assured !== 'other'; }).map(function (l) { return l.lifeAssured; }), x && Array.isArray(x.livesAssured) ? x.livesAssured : [], x && x.owner ? [x.owner] : []);
-    var hit = cands.filter(function (c) { return c && sn && norm(c).indexOf(norm(sn)) >= 0; })[0]; if (hit) return lifeName(String(hit).replace(/\([^)]*\)/g, ' '), sn);
-    var fn = String(h.fname || fh.fname || '').trim(); if (!sn) return fn;
     var U = typeof FF !== 'undefined' && FF.util && FF.util.titleFor ? FF.util : null, t = U ? U.titleFor(fh.gender, fh.marital).title : '';
+    var hit = cands.filter(function (c) { return c && sn && norm(c).indexOf(norm(sn)) >= 0; })[0];
+    if (hit) { var ln = lifeName(String(hit).replace(/\([^)]*\)/g, ' '), sn); return t && !/^(Mr|Mrs|Ms|Miss|Dr|Prof)\b/.test(ln) ? t + ' ' + ln : ln; }          /* Studio 3.10.9 (re-audit B): a printed name with no title gets the client's title (Ms for a divorced woman), the same on every card */
+    var fn = String(h.fname || fh.fname || '').trim(); if (!sn) return fn;
     return [t, fn ? fn.charAt(0).toUpperCase() : '', sn].filter(Boolean).join(' ');
   }
   function jointNeed(x, l, base, state) { if (!isJoint(x)) return base; var nm = jointNames(x, state), sn = state && state.header && state.header.sname;

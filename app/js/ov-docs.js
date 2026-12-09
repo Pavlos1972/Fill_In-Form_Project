@@ -897,7 +897,7 @@
     it.insurer = ins || null; it.product = s(r.product) || null; it.policyNo = s(r.policyNo) || null; it.doc = dmy(r.doc) || null; it.premium = n(r.premium);
     var ownerInsured = /primary\s+insured/i.test(s(r.ownerRole) + ' ' + s(r.roles)) || (!!s(r.owner) && lives.some(function (l) { if (l === self) return false; var a = String(l).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && !/^(mr|mrs|ms|miss|dr|prof)$/.test(w); }), b = String(r.owner).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && !/^(mr|mrs|ms|miss|dr|prof)$/.test(w); }); return a.length && b.length && a.join(' ') === b.join(' '); }));
     it.insuredOnly = { owner: s(r.owner) || 'the owner', self: self, ownerInsured: !!ownerInsured };          /* contract: insuredOnly { owner, self, ownerInsured } (Studio 3.10.9 audit fault 7: the owner is also the primary insured) */
-    it.lines = [line({ type: 'other', label: s(r.product) || 'Cover', life: { lump: n(r.life) }, sev: { lump: n(r.sev) }, lsd: { lump: n(r.lsd) }, ip: { monthly: n(r.ip) }, waiting: s(r.waiting) }, src)];
+    it.lines = [line({ type: 'other', label: s(r.product) || 'Cover', life: { lump: n(r.life) }, sev: { lump: n(r.sev) }, lsd: { lump: n(r.lsd) }, ip: { monthly: n(r.ip) }, waiting: s(r.waiting), term: s(r.term) ? calc.wolTerm(s(r.term)) : '' }, src)];
     it.src = src; it.st = 'verify'; it.by = 'page'; it.policyType = it.policyType || 'personal';
     state.blocks.policies.items.push(it); return it;
   }

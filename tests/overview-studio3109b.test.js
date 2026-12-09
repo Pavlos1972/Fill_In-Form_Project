@@ -85,3 +85,16 @@ test('(9) a scanned schedule with no text layer is read as pictures, each page t
     const c = body.messages[0].content; assert.strictEqual(c.filter(x => x.type === 'image').length, 2); assert.match(c[c.length - 1].text, /one picture per page, each turned upright/);
   });
 });
+
+test('(re-audit A) a policy filled only from an Astute report whose product reads "Whole Life Ordinary" (no term printed): the term shows Whole of life (WOL)', () => {
+  const s = base(), it = ffPolicy(s);
+  docs.applyAstutePolicies(s, AST({ product: 'Whole Life Ordinary', term: null }), 'a.pdf', '26/11/2026');
+  assert.strictEqual(calc.stdTable(it, s).rows[0].term, 'Whole of life (WOL)');
+});
+
+test('(re-audit B) the client is named with title + initial + surname on every card, also when the report prints the name without a title (Ms for a divorced woman)', () => {
+  const ff = clone(LV.FF); ff.f.gender = { v: 'Female', st: 'confirmed' }; ff.f.marital = { v: 'Divorced', st: 'confirmed' };
+  const s = LV.build(OV, ff); check.settleAll(s); const it = ffPolicy(s);
+  docs.applyAstutePolicies(s, AST({ owner: 'L Voss', livesAssured: ['L Voss'] }), 'a.pdf', '26/11/2026');
+  assert.strictEqual(calc.stdTable(it, s).rows[0].need, 'Ms L Voss');
+});
