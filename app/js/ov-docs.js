@@ -1352,7 +1352,11 @@
       sinceHead++;
       if (!cur.date && sinceHead <= 2 && !clAmts(l).length) { var bd = /^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*$/.exec(t); if (bd) { cur.date = bd[1] + '/' + bd[2] + '/' + bd[3]; return; } }          // the block's own date on the line under its heading
       if (contNext && /^\s*\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}\s*$/.test(t)) return;          // the continuation's own date
-      if (/^total\s+covers\s+for\b/i.test(t)) { cur = null; return; }          /* the retest of 93de777: the block ends at TOTAL COVERS FOR */
+      if (/^total\s+covers\s+for\b/i.test(t)) {          /* Studio 3.10.10 (Fault A, the retest of 71d691c): the TOTAL COVERS row names the client: kept as totalFor { life, figures } (its income protector set after the rows are read) */
+        var tfl = clLabel(l).replace(/^total\s+covers\s+for\s*/i, '').trim(), tgt = cur || blocks.filter(function (b) { return b.kind === 'policy'; }).slice(-1)[0];
+        if (tgt && tfl && !tgt.totalFor) tgt.totalFor = { life: tfl, figures: clAmts(l), ip: null };
+        cur = null; return;
+      }          /* the retest of 93de777: the block ends at TOTAL COVERS FOR */
       { var la = clAmts(l); if (la.length === 1 && !clLabel(l)) cur.lastLone = { v: la[0], i: i }; }          /* a figure on a row of its own (a Retrenchment Protector's) */
       clAmts(l).forEach(function (v) { cur.amounts.push(v); });          // Studio 3.10.3 (item 1b): every figure of the block, to prove it is the same quote when its number is stale
       var lab = clLabel(l), j, k;
@@ -1400,7 +1404,7 @@
       }
     });
     centreRows(lines, blocks);
-    blocks.forEach(function (b) { delete b._span; });
+    blocks.forEach(function (b) { delete b._span; if (b.totalFor) b.totalFor.ip = totalIp(b); });
     blocks = blocks.filter(clHasFigure);          /* Studio 3.10.10 (row 13): an EMPTY template (headings with R0.00 or no figures) gives no classic overview figures */
     return { date: date, blocks: blocks, local: true };
   }
@@ -1410,6 +1414,14 @@
      heading's lines is centred). Each row keeps its life ("Mrs <surname>"), its income protector (the row's last figure when "Payable within" follows) and its Retrenchment Protector. Only used where such rows exist: other
      layouts keep the line-by-line reading. */
   var ROW_NOISE = /^(payable\s+within|the\s+first\s+\d+|months?|age\s*\d+|age\s+rated|retrenchment|protector|wol|\(ood\)|n\/a|smoker\s+rates|non-?smoker\s+rates|doc\b)/i;
+  var ROW_HEAD = /^(protector\s+\d{6,12}|\d{6,12}|doc\b.*|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})$/i;
+  /* the client's income protector from the TOTAL COVERS row: the row of the life it names (by title), when that row's income protector is among the total's figures */
+  function totalIp(b) {
+    var tf = b.totalFor, rows = Array.isArray(b.rows) ? b.rows : []; if (!tf || !rows.length) return null;
+    var tt = (/^(mrs|mr|ms|miss)\b/i.exec(String(tf.life).trim()) || [])[1]; if (!tt) return null;
+    var mine = rows.filter(function (r) { var rt = (/^(mrs|mr|ms|miss)\b/i.exec(String(r.life || '').trim()) || [])[1]; return rt && rt.toLowerCase() === tt.toLowerCase(); });
+    return mine.length === 1 && calc.isNum(mine[0].ip) && (tf.figures || []).indexOf(mine[0].ip) >= 0 ? mine[0].ip : null;
+  }
   var ROW_PRODUCT = /\b(protector|plus|cover|option|lifestyle|renewable|top-up|extended|wol|ood|policy|benefit)\b/i;
   function centreRows(lines, blocks) {
     var heads = blocks.filter(function (b) { return b.kind === 'policy' && b._span; }); if (!heads.length) return;
@@ -1418,14 +1430,22 @@
     var lastHead = heads[heads.length - 1]._span[1];
     for (var z = lastHead + 1; z < lines.length; z++) { var tz = String(lines[z]); if (/^\s*total\s+covers\s+for\b/i.test(tz) || /FINANCIAL\s+NEEDS\s+ANALYSIS|PROPOSED|SERVIC/i.test(tz) || blocks.some(function (b) { return b.kind !== 'policy' && b._span && b._span[0] === z; })) { endAt = z; break; } }
     var inHead = function (k) { return heads.some(function (h) { return k >= h._span[0] && k <= h._span[1]; }) || blocks.some(function (b) { return b._span && k >= b._span[0] && k <= b._span[1]; }); };
-    var isRow = function (k) { return clAmts(lines[k]).length >= 2 && !clLabel(lines[k]); };
+    /* Studio 3.10.10 (Fault A, the retest of 71d691c): the client's figures may share a line with the centred heading ("PROTECTOR <number> | R ... | R ..."): the heading's pieces are not words of the row */
+    var rowCells = function (k) { return clCells(lines[k]).filter(function (c) { var t = String(c).trim(); return t && !(clAmt(t) === null && (ROW_HEAD.test(t) || CL_INSURERS.test(t))); }); };
+    var isRow = function (k) { var c = rowCells(k), a = c.map(clAmt).filter(function (v) { return v !== null; }); return a.length >= 2 && a.length === c.length; };
+    var rowAmts = function (k) { return rowCells(k).map(clAmt).filter(function (v) { return v !== null; }); };
     var rows = [];
-    for (var k = startAt; k < endAt; k++) { if (isRow(k) && !(inHead(k) && heads.every(function (h) { return k !== h._span[0] && k !== h._span[1]; }) && false)) rows.push({ at: k, lines: [] }); }
-    if (!rows.length) return;
+    var plainRow = function (k) { return clAmts(lines[k]).length >= 2 && !clLabel(lines[k]); };
+    for (var k = startAt; k < endAt; k++) if (plainRow(k)) rows.push({ at: k, lines: [] });
+    if (!rows.length) return;          // no figures row of its own: the line-by-line reading stands (a heading line that carries the first figures, the older layout)
+    for (k = startAt; k < endAt; k++) if (!plainRow(k) && isRow(k)) rows.push({ at: k, lines: [] });          // the centred layout: a row that shares its line with the heading counts too
+    rows.sort(function (x, y) { return x.at - y.at; });
     rows.forEach(function (r, j) { var to = j + 1 < rows.length ? rows[j + 1].at : endAt; for (var q = r.at + 1; q < to; q++) if (!inHead(q)) r.lines.push(q); });
     /* the stretch before the first row is satellite-free: a heading only */
     rows.forEach(function (r) {
-      var figs = clAmts(lines[r.at]), labs = r.lines.map(function (q) { return clLabel(lines[q]); }), lone = r.lines.filter(function (q) { var am = clAmts(lines[q]); return am.length === 1 && !clLabel(lines[q]); }).map(function (q) { return clAmts(lines[q])[0]; });
+      var figs = rowAmts(r.at), labs = r.lines.map(function (q) { return clLabel(lines[q]); });
+      /* a lone figure: on a row of its own, or beside its own Retrenchment Protector / Age 65 label (the retest of 71d691c) */
+      var lone = r.lines.filter(function (q) { var am = clAmts(lines[q]), lb = clLabel(lines[q]); return am.length === 1 && (!lb || /^(age\s*\d+\s*)?(retrenchment(\s*protector)?)?(\s*age\s*\d+)?$/i.test(lb)); }).map(function (q) { return clAmts(lines[q])[0]; });
       r.figures = figs; r.ip = labs.some(function (x) { return /payable\s+within/i.test(x); }) ? figs[figs.length - 1] : null;
       r.extras = labs.some(function (x) { return /^retrenchment\b/i.test(x) || /retrenchment\s*protector/i.test(x) || /^protector$/i.test(x); }) && lone.length ? [{ name: 'Retrenchment Protector', monthly: lone[lone.length - 1] }] : [];
       /* the life: "Joint Life Cover - Mrs" then the name's pieces in the first cell of the lines that follow */

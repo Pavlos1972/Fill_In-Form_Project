@@ -911,7 +911,7 @@
       '<tbody class="totbottom" data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody></table></div>';          /* Studio 3.10.8 (Paul 09/12 12:38): ONE Total covers row at the BOTTOM, below the last policy */
   }
   function policiesBlock() {
-    return pnote('Each policy from its latest-dated source (schedule, Astute report or classic overview); differences are listed as a check. A policy the Fact Find lists waits for its schedule.') + policyTable() +
+    return pnote('Each policy from its latest-dated schedule or Astute report; a schedule always wins over a classic overview, which is only a cross-check; differences are listed as a check. A policy the Fact Find lists waits for its schedule.') + policyTable() +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="policies" title="Opens the client\'s Policy Schedules folder: pick the schedule and the page reads the whole policy. If the folder is not found, the normal file window opens.">+ Add policy schedule&hellip;</button></div>';
   }
 
@@ -1420,7 +1420,7 @@
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
-  var POL_PCT = [15, 11, 10, 9, 10, 10, 7, 9, 5, 5, 9];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
+  var POL_PCT = [13, 10, 12, 10, 12, 10, 7, 7, 5, 5, 9];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;
@@ -1441,7 +1441,7 @@
       var nums = [].slice.call(td.querySelectorAll('.a')); if (!nums.length) return;
       nums.forEach(function (n) { n.style.fontSize = ''; });
       var cs = getComputedStyle(td), room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), fs = parseFloat(getComputedStyle(nums[0]).fontSize) || 13;
-      var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm')) w += pm.getBoundingClientRect().width + 3; return w > room + 0.5; };
+      var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room + 0.5; };
       while (fs > 9 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
     });
     fitInputs();

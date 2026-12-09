@@ -1254,12 +1254,18 @@
     var srcs = it.figSrc.filter(function (x) { return x && x.v && figKey(x.date); }); if (!srcs.length) return 0;
     if (it.src && it.src.kind === 'schedule' && !srcs.some(function (x) { return x.kind === 'schedule'; })) { delete it.figWin; delete it.figDiff; delete it.latestSrc; return 0; }          // a schedule with no date (none printed, none in its file name): nothing to compare it with, it stays
     var typedIt = function (k) { return !!(it.typed && (it.typed[k] || (k === 'aci' && it.typed.aciText))); }, own = ownCoverLines(it), one = own.length === 1 ? own[0] : null, cur = figSnap(it), n = 0, win = {}, diff = [];
+    /* Studio 3.10.10 (Fault A, the retest of 71d691c): on a joint policy a classic overview figure that is the OTHER life's own figure (the spouse's row read as the block's) is not this client's: it is left out */
+    var oth = it.joint ? activeLines(it).filter(function (l) { return l.assured === 'other'; }) : [], othV = function (k) { var t = null; oth.forEach(function (l) { var pid = k, ck = k === 'ip' ? 'monthly' : 'lump', c = l[pid]; if (c && typeof c === 'object' && isNum(c[ck])) t = r2((t || 0) + c[ck]); }); return t; };
+    var spouseFig = function (x, k) { return x.kind === 'oldfig' && oth.length && ['life', 'sev', 'lsd', 'ip'].indexOf(k) >= 0 && isNum(othV(k)) && String(othV(k)) === String(x.v[k]) && String(ownRef(k)) !== String(x.v[k]); };
+    var ownRef = function (k) { var sc = srcs.filter(function (x) { return x.kind === 'schedule' && figOk(k, x.v[k]); })[0]; return sc ? sc.v[k] : cur[k]; };
     FIG_KEYS.forEach(function (kk) {
-      var k = kk[0], cands = srcs.filter(function (x) { return figOk(k, x.v[k]); }); if (!cands.length) return;
+      var k = kk[0], cands = srcs.filter(function (x) { return figOk(k, x.v[k]) && !spouseFig(x, k); }); if (!cands.length) return;
       var w = figWinner(cands, function (x) { return x.v[k]; }); win[k] = { kind: w.kind, date: w.date };
       var vals = cands.map(function (x) { return x.v[k]; }), differs = vals.some(function (v) { return String(v) !== String(vals[0]); });
       if (differs) diff.push({ what: kk[1], key: k, list: cands.map(function (x) { return { kind: x.kind, date: x.date, v: x.v[k], used: x === w }; }) });
-      var have = cur[k]; if (w.kind === 'schedule' || String(have) === String(w.v[k])) return;          // the schedule's own figures are already on the policy (with its fee, its settled lines)
+      var have = cur[k]; if (String(have) === String(w.v[k])) return;
+      /* the schedule's own figures are already on the policy (with its fee, its settled lines), UNLESS the policy still holds another source's figure (a file saved by 3.10.9, where a later classic overview had won): then the schedule's figure goes back (the retest of 71d691c) */
+      if (w.kind === 'schedule' && !srcs.some(function (x) { return x !== w && String(x.v[k]) === String(have); })) return;
       if (['life', 'sev', 'lsd', 'ip', 'waiting'].indexOf(k) >= 0) {
         if (!one || (one.typed && one.typed[k === 'waiting' ? 'waiting' : k + (k === 'ip' ? '.monthly' : '.lump')])) { if (diff.length && diff[diff.length - 1].key === k) diff[diff.length - 1].kept = one ? 'typed' : 'lines'; return; }
         if (k === 'waiting') one.waiting = w.v[k];

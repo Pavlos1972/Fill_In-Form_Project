@@ -136,5 +136,5 @@ test('item 10 and 3.7.1: the PDF and the Presentation show only the Value of you
 
 test('the page is 3.8, the layout stays 0.1; the changed scripts carry new tags', () => {
   assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghi])').test(app('overview.html')), f));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghij])').test(app('overview.html')), f));
 });
