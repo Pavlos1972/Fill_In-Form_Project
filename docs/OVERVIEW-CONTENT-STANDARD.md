@@ -103,6 +103,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Needs & shortfall | corrected from the quote | if any | if any | if any |
 | Needs & shortfall | Does not balance on the quote itself | if any | if any | if any |
 | Servicing quotes | is not printed on the quote | if any | if any | if any |
+| Personal risk policies | the document read again gives | if any | no | no |
 | Personal risk policies | p.m. Retrenchment Protector | if any | if any | if any |
 | Personal risk policies | 99/99/9999 | no | no | no |
 | Medical aid, will & short-term | No Capital Legacy schedule found in the client's folder - request it from Capital Legacy | if any | if any | if any |

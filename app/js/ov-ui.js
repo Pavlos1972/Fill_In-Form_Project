@@ -1971,7 +1971,7 @@
   function intakeOld(file, o, cls) {
     var isFF = /fact ?find/i.test(file.name), missing = oldMissingAny();
     if (isFF && !missing) return Promise.resolve({ skip: true });          /* Studio 3.10.7: the newest classic OVERVIEW is always read (its extras and differences, any insurer: the BrightRock-only gate skipped Liberty clients); an old Fact Find only for a missing figure */
-    var key = aiKey(), read = aiOn() && !!key.apiKey && missing, xl = /\.xlsx$/i.test(file.name), pdf = /\.pdf$/i.test(file.name), what = isFF ? 'the newest old Fact Find' : 'the newest overview';
+    var key = aiKey(), read = aiOn() && !!key.apiKey, xl = /\.xlsx$/i.test(file.name), pdf = /\.pdf$/i.test(file.name), what = isFF ? 'the newest old Fact Find' : 'the newest overview';
     if (/\.xls$/i.test(file.name)) return Promise.resolve({ msg: file.name + ': an old overview saved as .xls cannot be read here (save it as .xlsx or PDF); it was not read.', warn: true });
     var before = D.deathMissing(state);
     /* Studio 3.10.2 (Paul 08/12 12:37, item 1): the classic overview is read ON THIS COMPUTER from its text first (the PDF's text layer, the .xlsx's cells); the model reads it only when it has no text this page can use */
@@ -1985,7 +1985,7 @@
       var local = String(t || '').trim() ? D.classicBlocks(t) : null;
       if (local && !D.isEmptyRead('oldfig', local)) return done(local, 'read on this computer from its text');
       var why = !String(t || '').trim() ? 'it has no text this page can read (a scan or picture)' : 'its text has no block with a figure this page could match';
-      if (!missing) return { skip: true };
+      if (!missing && !read) return { skip: true };          /* Studio 3.10.7: the newest overview is always read; with no key and nothing missing it is simply left */
       if (!read) return { msg: file.name + ': ' + what + ': ' + why + '; reading it whole needs your Anthropic key, so it was not read.', warn: true, more: before.map(function (x) { return { msg: D.ownerName(x.ow.o) + ': its death-related income portion stays missing: ' + file.name + ' ' + why + '.', warn: true }; }) };
       var call = xl ? D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'oldfig', text: t, textLabel: 'THE OLD OVERVIEW (a spreadsheet, row by row)' })
         : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'oldfig' }); });
@@ -2407,6 +2407,7 @@
     if (state.newer) return;
     var FU = window.FF && FF.foldersUI;
     if (!FU || !FU.clientFiles) { $('#docIn').click(); return; }
+    rereadAll = true;          /* Studio 3.10.7 (Paul 10:41, standing rule): every Load READS EVERYTHING AGAIN with the current reader, whatever was read before; what Paul ticked or typed is kept (docs.keepPerson) */
     unopened = {}; beginSearch();                                                                         // every block waits: none says "nothing found" before its search is over
     var w = null;
     /* The normal file window opens at once when a click is still fresh; after a long wait the browser would refuse it, so the message carries a button for the click that is needed. click false: never (the folder window just used the click). */
@@ -2447,6 +2448,8 @@
           (res.groups || []).forEach(function (g) { if (g.done && !g.files.some(function (f) { return f.role !== 'manual'; })) notes.push({ msg: g.name + ': ' + (g.files.length ? 'only the owner’s manual was found, no schedule.' : 'no schedule or statement was found in the folder.'), warn: true }); });
           if (res.docsPartial) notes.push({ msg: 'The search of the client’s other folders stopped at its time limit, so some documents may be missing.', warn: true });
           if (res.partial) notes.push({ msg: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ' (not fully read: ' + res.unfinished.join('; ') + ')' : '') + '.', warn: true });
+          { var here = {}; res.files.forEach(function (f) { here[f.name] = true; }); var gone = {}; (state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !here[d.file] && d.block !== 'factfind') gone[d.file] = true; });
+            Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); }); }          /* Studio 3.10.7 (Paul 10:41) */
           var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
           ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });

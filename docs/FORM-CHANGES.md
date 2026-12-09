@@ -8,6 +8,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 - **No id, list, box, choice or sum of the Fact Find changed. Overview contract revision rr: optional keys `fixed` (a need line) and `balCheck` (an FNA); reader 3.10.7.**
 - **Liberty schedule read on this computer:** `docs.libDigits` (the glyphs ð ñ ò ó ô õ ö ÷ ø ù are 0 to 9), `docs.libertyFromText` (each *Benefit Details - First / Second Life Assured* table: Life Cover, Absolute Protector, Living Lifestyle, Income Protector with its waiting period, a Retrenchment Protector or any other row as an extra benefit of that life; policy number, premium, start date, smoker status, cession); the model reads the page images only when no benefit table is found.
+- **Every Load reads everything again (Paul 10:41):** `rereadAll` set by Load; `docs.keepPerson`, `docs.keepItem` (a policy or quote read again keeps Paul's ticked / typed figures, the fresh one as `keptDiff`), check `reread.diff`; documents no longer in the folder named.
 - **EBCDIC:** `OV.view.pdfLines` decodes a cp500 text layer (Liberty's) before it trims or joins; `OV.view.cp500`, `isEbcdic`.
 - **99/99/9999 = Whole of life (Paul 10:25):** `calc.WOL`, `wolTerm`, `wolText`, `settleWol` (in `check.settleAll`), `termText` shows *Whole of life (WOL)*.
 - **Reader:** `READER` 3.10.7, `READS.extras` / `READS.joint`: a policy schedule read by an older reader is read again once on Load.

@@ -204,3 +204,14 @@ test('(Paul 10:36, rule 3) a current policy schedule: no balance check', () => {
   assert.ok(pol); assert.strictEqual(calc.incomeBalance(pol), null); assert.ok(!calc.lineQuoteCheck(pol));
   assert.ok(!check.run(s).problems.some(p => p.id === 'balance' && p.block === 'policies'));
 });
+
+test('(Paul 10:41) a schedule read AGAIN keeps what Paul ticked or typed; a different fresh figure is kept beside it and named', () => {
+  const s = joint(), it = readLiberty(s), path = 'blocks.policies.items.' + s.blocks.policies.items.indexOf(it);
+  store.setPath(s, path + '.lines.0.life.lump', '1600000', 'money');
+  docs.applyPolicy(s, it, docs.libertyFromText(LIBERTY_LINES), 'Liberty PS - 912345678 - 01.03.19 - (L Voss).pdf'); check.settleAll(s);
+  assert.strictEqual(it.lines[0].life.lump, 1600000, 'his figure kept'); assert.strictEqual(it.lines[0].st, 'confirmed');
+  assert.deepStrictEqual(it.lines[0].keptDiff['life.lump'], { kept: 1600000, doc: 1500000 });
+  assert.ok(check.run(s).problems.some(p => p.id === 'reread.diff' && /you ticked or typed R1,600,000\.00; the document read again gives R1,500,000\.00/.test(p.message)));
+  assert.ok(/rereadAll = true;\s+\/\* Studio 3\.10\.7 \(Paul 10:41/.test(fs.readFileSync(path_ui(), 'utf8')), 'every Load reads everything again');
+});
+function path_ui() { return path.join(APP, 'js', 'ov-ui.js'); }

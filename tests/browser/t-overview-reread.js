@@ -101,6 +101,16 @@ srv.listen(0, async () => {
     ok(A.pt.every(x => x === 'printed') && A.match.every(x => x === 'all'), 'each servicing quote\'s own terms are read and compared with the policy: ' + JSON.stringify([A.pt, A.match]));
     ok(A.readers.length >= 4 && A.readers.every(r => /^3\.(9\.[23]|10\.7)$/.test(r)), 'every document read now keeps the reader version that read it: ' + JSON.stringify(A.readers));
     ok(/Re-read with 3\.(9\.[23]|10\.7): 4 documents/.test(A.log), 'the load says how many documents were re-read: ' + A.log.slice(0, 300));
+    /* Studio 3.10.7 (Paul 10:41, standing rule): a SECOND Load reads everything again (no "already read" skip); Paul's ticked row and typed value are kept, a different fresh figure is an amber check with both */
+    await p.evaluate(() => { const s = OV.app.state, i = s.blocks.policies.items.indexOf(OV.calc.active(s.blocks.policies.items)[0]);
+      OV.store.setPath(s, 'blocks.policies.items.' + i + '.lines.0.life.lump', '950000', 'money'); OV.store.setPath(s, 'blocks.policies.items.' + i + '.premium', '2345', 'money'); OV.check.settleAll(s); OV.app.redraw(); window.__api = []; window.__prem = OV.calc.active(s.blocks.policies.items)[0].premium; });
+    await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist');
+    await p.click('dialog.fdlg[open] [data-yes]'); await p.waitForTimeout(800); await waitDone(p); await p.waitForTimeout(1500);
+    const api2 = await p.evaluate(() => window.__api.map(t => (/READ:(\w+)/.exec(t) || [0, 'other'])[1]));
+    ok(['sched', 'svsf', 'svred', 'svinc'].every(k => api2.indexOf(k) >= 0), 'Studio 3.10.7: a second Load reads every document again with the current reader: ' + api2.join(','));
+    const K = await p.evaluate(() => { const s = OV.app.state, pol = OV.calc.active(s.blocks.policies.items)[0], l = pol.lines[0]; return { lump: l.life.lump, st: l.st, by: l.by, prem: pol.premium, typed: window.__prem, kd: l.keptDiff, pkd: pol.keptDiff, checks: OV.check.run(s).problems.filter(x => x.id === 'reread.diff').map(x => x.message) }; });
+    ok(K.lump === 950000 && K.st === 'confirmed' && K.by === 'person' && K.prem === K.typed && K.typed >= 2345, 'Paul\'s ticked row and typed values are kept: ' + JSON.stringify([K.lump, K.st, K.by, K.prem, K.typed]));
+    ok(K.kd && K.kd['life.lump'] && K.kd['life.lump'].doc === 900000 && K.checks.some(m => /you ticked or typed R950,000\.00; the document read again gives R900,000\.00/.test(m)), 'the fresh figure that differs is an amber check with both: ' + JSON.stringify(K.checks));
     await p.click('#btnPresent'); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(400);
     ok(/^Loadings & exclusions \(5\)$/.test(await p.evaluate(() => { const b = document.querySelector('#pSlide .hcard .termsbtn'); return b ? b.innerText.trim() : ''; })), 'the policy card shows Loadings & exclusions (5)');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);

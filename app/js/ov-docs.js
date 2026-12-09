@@ -382,7 +382,8 @@
     if (same) {
       if (!read && quoteRead(same)) return { quote: same, read: false, duplicate: same, merged: 'kept' };   // only a name and a number: what was read is never replaced by it
       var keep = { id: same.id, status: same.status, uw: same.uw, second: same.second, counterOf: same.counterOf, offer: same.offer, terms: same.terms, repl: same.repl, policyNo: same.policyNo, startDate: same.startDate, cmp: same.cmp, replaces: same.replaces, replacedBy: same.replacedBy, onPolicy: same.onPolicy || q.onPolicy, reason: same.reason || q.reason };          // the adviser's choices (status, underwriting, terms, replacements) are never lost to a second reading
-      Object.keys(same).forEach(function (k) { delete same[k]; }); Object.assign(same, q, keep); notePrinted(same); calc.alignPremiums(state);
+      var was = JSON.parse(JSON.stringify(same)); if (read) keepPerson(was.lines, q.lines); keepItem(was, q, ['premium', 'date', 'insurer']);          /* Studio 3.10.7 (Paul 10:41): a quote read again keeps what Paul ticked or typed */
+      Object.keys(same).forEach(function (k) { delete same[k]; }); Object.assign(same, q, keep); if (was.st === 'confirmed' && was.by === 'person') { same.st = 'confirmed'; same.by = 'person'; } notePrinted(same); calc.alignPremiums(state);
       return { quote: same, read: read, duplicate: same, merged: 'again' };
     }
     var dup = findQuoteByNumber(state, q.number);                                                           // a quote with this number (not removed) is already there: the caller says so
@@ -508,6 +509,7 @@
     return jn;
   }
   function applyPolicy(state, item, data, file) {
+    var before = JSON.parse(JSON.stringify({ lines: item.lines || [], st: item.st, by: item.by, premium: item.premium, feeIn: item.feeIn, feeAssumed: item.feeAssumed, policyNo: item.policyNo, doc: item.doc, aciText: item.aciText, abi: item.abi, product: item.product }));          /* Studio 3.10.7 (Paul 10:41): what Paul ticked or typed, before the fresh reading */
     if (state && state.blocks && state.blocks.group) unplaceGroup(state, file);          /* Studio 3.10 (item 1): one document is never in both */
     var src = srcOf('schedule', file); if (item) delete item.noSchedule;          /* Studio 3.10 (item 8): a schedule read again ends "No policy schedule on file" */
     ['insurer', 'product', 'policyNo'].forEach(function (k) { if (s(data[k])) item[k] = s(data[k]); });
@@ -535,7 +537,29 @@
     store.flattenPolicyLines(item);                                                                         // the need-by-need lines are for a BrightRock policy only: any other insurer's policy is one row with its benefits
     if (calc.retypeLines(item)) (item.lines || []).forEach(calc.settleLine);                                  // Studio 3.5.6: a BrightRock line labelled Additional expense needs is the dread need, its amount severe illness
     policyTermsFrom(item, data, file, src.docDate);          /* Studio 3.9 (Paul, 4 December): the schedule's own Underwriting terms, a scanned page read as a picture */
+    keepPerson(before.lines, item.lines); keepItem(before, item, ['premium', 'policyNo', 'doc', 'aciText', 'abi', 'product']);          /* Studio 3.10.7 (Paul 10:41) */
+    if (before.st === 'confirmed' && before.by === 'person') { item.st = 'confirmed'; item.by = 'person'; return Object.assign(item, { src: src }); }
     item.st = 'verify'; item.by = 'page'; item.src = src; return item;
+  }
+  /* Studio 3.10.7 (Paul 10:41): a document read AGAIN never undoes Paul's work: a line (or item) he ticked or typed keeps his figures; a fresh figure that differs is kept beside it as keptDiff { <cell>: { kept, doc } }
+     (one amber check names both), never a silent overwrite. Lines are matched by need type, life (assured) and, for a debt, its name; then by their order among the same type. */
+  var KEEP_CELLS = ['life.lump', 'life.monthly', 'sev.lump', 'lsd.lump', 'lsd.monthly', 'ip.monthly', 'waiting', 'term'];
+  function cellGet(l, k) { var p = k.split('.'); return p.length > 1 ? (l[p[0]] && typeof l[p[0]] === 'object' ? l[p[0]][p[1]] : undefined) : l[k]; }
+  function cellSet(l, k, v) { var p = k.split('.'); if (p.length > 1) { if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {}; l[p[0]][p[1]] = v; } else l[k] = v; }
+  function sameVal(a, b) { return calc.isNum(a) && calc.isNum(b) ? Math.abs(a - b) < 0.005 : String(a == null ? '' : a).trim() === String(b == null ? '' : b).trim(); }
+  function keepPerson(oldLines, newLines) {
+    var mine = (oldLines || []).filter(function (l) { return l && !l.removed && l.st === 'confirmed' && l.by === 'person'; }), used = [];
+    (newLines || []).forEach(function (nl) {
+      var key = function (l) { return [l.type, l.assured || '', l.type === 'debt' ? lnorm(l.debt || '') : ''].join('|'); };
+      var ol = mine.filter(function (l) { return used.indexOf(l) < 0 && key(l) === key(nl); })[0]; if (!ol) return; used.push(ol);
+      KEEP_CELLS.forEach(function (k) { var o = cellGet(ol, k), f = cellGet(nl, k); if (o === undefined || o === null || o === '') return; if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
+      ['debt', 'bank', 'label', 'accelerated'].forEach(function (k) { if (ol[k] != null && ol[k] !== '') nl[k] = ol[k]; });
+      nl.st = 'confirmed'; nl.by = 'person'; delete nl.match;
+    });
+  }
+  function keepItem(old, x, keys) {
+    if (!old || !(old.st === 'confirmed' && old.by === 'person')) return;
+    keys.forEach(function (k) { var o = old[k], f = x[k]; if (o === undefined || o === null || o === '') return; if (!sameVal(o, f)) { x.keptDiff = x.keptDiff || {}; x.keptDiff[k] = { kept: o, doc: f == null ? null : f }; x[k] = o; if (k === 'premium') { if (old.feeIn) x.feeIn = old.feeIn; else delete x.feeIn; if (old.feeAssumed) x.feeAssumed = old.feeAssumed; } } });          // a kept premium keeps its fee state (the fee is never added twice)
   }
   /* Studio 3.10.1 (Paul 08/12 11:21): the plan of a legacy schedule, kept on block 11's legacy item as item.plan: never a policy, never in a total */
   function legacyPlan(data, file) {
@@ -1627,6 +1651,6 @@
     var hit = calc.activeLines(it).filter(function (l) { return !!calc.cessionFor({ cessions: [rec] }, l); })[0];
     return { item: it, line: hit || null, msg: (file || 'A cession letter') + ': attached to ' + calc.nameNo(it.insurer, it.policyNo) + (hit ? ' (' + (hit.debt || 'a debt') + ', ' + rec.bank + ')' : '; no debt line on it matches ' + (rec.bank || 'its bank') + ' and the amount ceded') + '.' };
   }
-  return { libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });
