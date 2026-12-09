@@ -77,6 +77,24 @@ srv.listen(0, async () => {
     const pj = await p.evaluate(() => (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText);
     ok(/Policy total \(Lena\)/.test(pj) && /spouse, not counted/.test(pj), '(Presentation) the joint policy: Policy total (Lena), the spouse row not counted');
     await p.screenshot({ path: out + '/s3108-present-joint.png' });
+    /* (second fault, Paul 13:04) the latest-dated source wins: a March schedule, a November Astute report with the post-anniversary figures and an extra benefit */
+    await p.evaluate(() => { try { OV.present.close(); } catch (e) {} });
+    const L = await p.evaluate(async () => {
+      const s = OV.app.state; s.header.date = '09/12/2026';
+      const it = { id: 'p-lat', lines: [] }; s.blocks.policies.items.push(it);
+      OV.docs.applyPolicy(s, it, { insurer: 'Example Life', product: 'Life Plan', policyNo: '987650001', doc: '01/11/2019', scheduleDate: '19/03/2026', premium: 1000, lines: [{ type: 'other', label: 'Life cover', life: { lump: 1000000 }, lsd: { lump: 800000 }, ip: { monthly: 10000 }, waiting: '1 month' }] }, 'Example PS - 987650001 - 19.03.26 - (L Voss).pdf');
+      OV.docs.applyAstutePolicies(s, { policies: [{ insurer: 'Example Life', policyNo: '987650001', life: 1050000, lsd: 840000, ip: 10500, premium: 1100, extras: [{ name: 'Guaranteed Dependant Protector', lump: 250000 }], page: 3 }] }, 'Astute report 26.11.26.pdf', '26/11/2026');
+      OV.check.settleAll(s); OV.app.redraw(); OV.app.go('policies'); await new Promise(r => setTimeout(r, 400));
+      const row = [...document.querySelectorAll('#main tr.pol')].filter(r => /987650001/.test(r.innerText))[0];
+      const pdf = OV.app.makePdf().output().replace(/\\([()])/g, '$1');
+      const chk = OV.check.run(s, { ran: true }).problems.filter(x => x.id === 'latest.diff').map(x => x.message).join(' ');
+      OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 400)); const pres = (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText; OV.present.close();
+      return { row: row ? row.innerText.replace(/\s+/g, ' ') : '', pdf: /Astute 26\/11\/2026/.test(pdf) && /1,050,000\.00/.test(pdf) && /Guaranteed Dependant Protector/.test(pdf), chk, pres: /Astute 26\/11\/2026/.test(pres) && /1,050,000\.00/.test(pres) };
+    });
+    ok(/1,050,000\.00/.test(L.row) && /Astute 26\/11\/2026/.test(L.row), '(latest) the Studio row shows the November figures and names Astute: ' + L.row.slice(0, 160));
+    ok(L.pdf && L.pres, '(latest) the PDF and the Presentation show the November figures, Astute named and the extra benefit');
+    ok(/Schedule 19\/03: R1,000,000\.00, Astute 26\/11: R1,050,000\.00 \(used\)/.test(L.chk), '(latest) ONE amber check lists the old values: ' + L.chk.slice(0, 160));
+    await p.screenshot({ path: out + '/s3108-latest.png', fullPage: true });
   } catch (e) { ok(false, 'ran: ' + e.stack); }
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
   await b.close(); srv.close(); console.log(bad ? bad + ' FAILED' : 'all pass'); process.exit(bad ? 1 : 0);

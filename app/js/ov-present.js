@@ -162,7 +162,7 @@
   }
   window.addEventListener('keydown', function (e) { if (tvEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeTerms(); } }, true);
 
-  var POL_W = [14, 8, 11, 10, 11, 10, 11, 6, 5, 5, 9];          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
+  var POL_W = [13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9];          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
 
   /* ---------- a quote: its tabs ---------- */
   var KIND = { fna: 'FNA', shortfall: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', svfna: 'Servicing FNA quote', svshortfall: 'Servicing shortfall quote', svreduced: 'Servicing reduced quote', svincrease: 'Straight increase', svreduction: 'Straight reduction' };

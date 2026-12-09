@@ -95,3 +95,52 @@ test('version 3.10.8; the changed scripts carry new tags', () => {
   ['ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261209d') >= 0, n));
   ['overview', 'present'].forEach(n => assert.ok(h.indexOf('css/' + n + '.css?v=20261209d') >= 0, n));
 });
+
+/* ---------- Studio 3.10.8, second fault (Paul 13:04): LATEST INFORMATION WINS FOR A CURRENT POLICY. Invented policy 987650001 (Example Life), invented figures. ---------- */
+function latestClient() {
+  const s = LV.build(OV); check.settleAll(s); s.header.date = '09/12/2026';
+  const it = store.newPolicyItem ? store.newPolicyItem() : { id: store.uid('p'), lines: [] }; s.blocks.policies.items.push(it);
+  docs.applyPolicy(s, it, { insurer: 'Liberty', product: 'Lifestyle Protector', policyNo: '987650001', doc: '01/11/2019', scheduleDate: '19/03/2026', premium: 1000, abi: 5,
+    lines: [{ type: 'other', label: 'Life cover', life: { lump: 1000000 }, lsd: { lump: 800000 }, ip: { monthly: 10000 }, waiting: '1 month' }] }, 'Liberty PS - 987650001 - 19.03.26 - (L Voss).pdf');
+  check.settleAll(s); return { s, it };
+}
+const ASTUTE_NOV = { reportDate: '26/11/2026', policies: [{ insurer: 'Liberty', policyNo: '987650001', life: 1050000, lsd: 840000, ip: 10500, premium: 1100, abi: 5, extras: [{ name: 'Guaranteed Dependant Protector', lump: 250000 }], page: 3 }] };
+
+test('(latest) a newer Astute report beats an older schedule figure by figure: covers, premium and the extra benefit; the row names Astute; ONE amber check lists the old values; a later classic overview is a source too', () => {
+  const { s, it } = latestClient();
+  assert.strictEqual(it.lines.filter(l => !l.removed)[0].life.lump, 1000000, 'before: the March schedule');
+  docs.applyAstutePolicies(s, ASTUTE_NOV, 'Astute report 26.11.26.pdf', '26/11/2026'); check.settleAll(s);
+  const l = it.lines.filter(x => !x.removed)[0];
+  assert.deepStrictEqual([l.life.lump, l.lsd.lump, l.ip.monthly, it.premium], [1050000, 840000, 10500, 1100], 'the November figures win');
+  assert.ok((it.extras || []).some(e => e.name === 'Guaranteed Dependant Protector' && e.lump === 250000), 'the extra benefit is added');
+  assert.strictEqual(calc.schedWord(it), 'Astute 26/11/2026', 'the row names the winning source');
+  const probs = check.run(s, { ran: true }).problems.filter(p => p.id === 'latest.diff' && p.row === it.id);
+  assert.strictEqual(probs.length, 1, 'ONE amber check for the policy');
+  assert.match(probs[0].message, /Life cover: Schedule 19\/03: R1,000,000\.00, Astute 26\/11: R1,050,000\.00 \(used\)/);
+  assert.match(probs[0].message, /Premium: Schedule 19\/03: R1,000\.00, Astute 26\/11: R1,100\.00 \(used\)/);
+  /* this review's own classic overview, dated later, with a different income protector: it wins that figure */
+  docs.applyOldFigures(s, { date: '07/12/2026', blocks: [{ kind: 'policy', insurer: 'Liberty', number: '987650001', ip: 10600, extras: [] }] }, 'Client Overview 2026.pdf', '07/12/2026'); check.settleAll(s);
+  assert.strictEqual(it.lines.filter(x => !x.removed)[0].ip.monthly, 10600, 'the December overview wins the income protector');
+  assert.strictEqual(it.lines.filter(x => !x.removed)[0].life.lump, 1050000, 'the overview printed no life cover: Astute stays');
+  assert.ok(!check.run(s, { ran: true }).problems.some(p => p.id === 'anniv' && p.row === it.id), 'a source after the 01/11 anniversary: no anniversary check');
+});
+
+test('(latest) a same-date tie goes to the schedule; R0 or blank never wins; Paul\'s typed figure is kept and listed', () => {
+  const { s, it } = latestClient();
+  docs.applyAstutePolicies(s, { policies: [{ insurer: 'Liberty', policyNo: '987650001', life: 0, lsd: null, ip: 9999, premium: 1200 }] }, 'Astute 19.03.26.pdf', '19/03/2026'); check.settleAll(s);
+  assert.deepStrictEqual([it.lines.filter(x => !x.removed)[0].life.lump, it.lines.filter(x => !x.removed)[0].ip.monthly, it.premium], [1000000, 10000, 1000], 'the same date: the schedule; R0 never wins');
+  const t = latestClient(), at = t.s.blocks.policies.items.indexOf(t.it), li = t.it.lines.findIndex(x => !x.removed);
+  store.setPath(t.s, 'blocks.policies.items.' + at + '.lines.' + li + '.life.lump', '1234567', 'money');
+  docs.applyAstutePolicies(t.s, ASTUTE_NOV, 'Astute report 26.11.26.pdf', '26/11/2026'); check.settleAll(t.s);
+  assert.strictEqual(t.it.lines[li].life.lump, 1234567, 'the typed figure stays');
+  assert.match(check.run(t.s, { ran: true }).problems.filter(p => p.id === 'latest.diff')[0].message, /your own figure is kept/);
+});
+
+test('(latest) only an old schedule and the anniversary has passed since: the anniversary check (the increased figures are never worked out)', () => {
+  const { s, it } = latestClient();
+  const a = check.run(s, { ran: true }).problems.filter(p => p.id === 'anniv' && p.row === it.id);
+  assert.strictEqual(a.length, 1);
+  assert.strictEqual(a[0].message, 'Anniversary 01/11/2026 has passed since Schedule 19/03/2026 - cover and premium may have increased; request an updated schedule.');
+  assert.strictEqual(it.premium, 1000, 'nothing worked out');
+  assert.ok(/Anniversary dd\/mm\/yyyy|anniversaryDue/.test(app('js/ov-check.js')));
+});

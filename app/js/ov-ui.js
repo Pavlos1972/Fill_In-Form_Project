@@ -1357,7 +1357,7 @@
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
-  var POL_PCT = [14, 8, 11, 10, 11, 10, 11, 6, 5, 5, 9];          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
+  var POL_PCT = [13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9];          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;
@@ -1385,7 +1385,7 @@
   }
   /* Studio 3.10 (item 6): a rand box whose two-decimal figure is wider than the box gets a smaller font (down to 9px), the figure whole */
   function fitInputs() {
-    [].forEach.call(document.querySelectorAll('#main input[data-k="money"]'), function (e) {
+    [].forEach.call(document.querySelectorAll('#main input[data-k="money"], #main table.pgrid input[type="text"]'), function (e) {          /* Studio 3.10.8: a policy card's boxes too (eleven columns): the words whole */
       if (e.type === 'checkbox' || !e.value || e.closest('.qlines')) return; e.style.fontSize = '';          // never in a quote's table: its markup is held by the golden test
       var fs = parseFloat(getComputedStyle(e).fontSize) || 13; while (fs > 9 && e.scrollWidth > e.clientWidth + 1) { fs -= 0.5; e.style.fontSize = fs + 'px'; }
     });

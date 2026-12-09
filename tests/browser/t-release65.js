@@ -9,7 +9,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/index.html');
-  ok(await p.evaluate(() => FF.schema.version === '6.5'), '0. the page is 6.5');
+  ok(await p.evaluate(() => /^6\.[56]$/.test(FF.schema.version)), '0. the page is 6.5 or 6.6');
   const file = await p.evaluate(() => {
     const S = FF.store.blank(), set = (id, v) => FF.store.setField(S, id, v);
     set('fname', 'Lena'); set('sname', 'Voss'); set('date', '01/12/2026'); set('has_risk', 'Yes');

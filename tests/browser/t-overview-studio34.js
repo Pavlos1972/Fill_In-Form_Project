@@ -50,18 +50,20 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
     return outT;
   }, READ);
   ok(studio.length >= 4, '1a. the entry screen draws ' + studio.length + ' standard tables (two policies, the FNA, the servicing quote and more)');
-  const headOk = h => HEAD.every((w, i) => h[i] && h[i].indexOf(w) === 0);
+  const noRetr = h => h.filter(x => !/^Retrenchment protector/.test(x));          /* Studio 3.10.8: a POLICY's table has one more column, the Retrenchment protector (a quote's keeps ten) */
+  const headOk = h => HEAD.every((w, i) => noRetr(h)[i] && noRetr(h)[i].indexOf(w) === 0) && (h.length === 10 || h[6] === 'Retrenchment protector');
   ok(studio.every(t => headOk(t.head)), '1b. every table on the screen has the ten columns in Paul\'s order: ' + JSON.stringify(studio.map(t => t.head).filter(h => !headOk(h))));
   const x0 = studio[0] && studio[0].x, near = (a, bb, tol) => a && bb && a.length === bb.length && a.every((v, i) => Math.abs(v - bb[i]) <= tol);
-  ok(studio.every(t => near(t.x, x0, 0.005)), '1c. every column starts at the same share of the table on every screen table');
+  const x0p = (studio.filter(t => t.head.length === 11)[0] || {}).x, x0q = (studio.filter(t => t.head.length === 10)[0] || {}).x;
+  ok(studio.every(t => near(t.x, t.head.length === 11 ? x0p : x0q, 0.005)), '1c. every column starts at the same share of the table on every screen table');
   const want = ['Household', 'Child', 'Debt', 'Debt', 'Debt', 'Death-related', 'Additional expense'];
   const shape = t => { const n = t.needs.map(x => (want.filter(w => x.indexOf(w) === 0)[0] || x.split(' ')[0])); return n; };
   ok(studio.filter(t => t.needs.length).every(t => JSON.stringify(shape(t)) === JSON.stringify(want)), '1d. the rows are Household, the child, one Debt per debt, Death-related, Additional expense on every table: ' + JSON.stringify(studio.map(shape)));
   ok(studio.every(t => t.dread.every(r => r.every((c, i) => i === 1 ? !c[0] : (c[0] && !c[1])))), '1e. the additional expense line has one valid cell (Severe illness); Life cover, Lump sum disability, Income protector and Waiting period are N/A with no box');
   ok(studio.every(t => t.aci === 2), '1f. the ACI and the premium are each ONE cell for the whole table');
-  ok(studio.every(t => JSON.stringify(t.tots.slice(-2)) === JSON.stringify(['Total covers', 'Total income protected'])) && !studio.some(t => /Total lump sum/.test(t.text)), '1g. the totals rows are Total covers and Total income protected (never Total lump sum)');
+  ok(studio.every(t => { const l = t.tots.slice(-2); return (l[0] === 'Total covers' || /^Policy total/.test(l[0])) && l[1] === 'Total income protected'; }) && !studio.some(t => /Total lump sum/.test(t.text)), '1g. the totals rows are Total covers and Total income protected (never Total lump sum)');
   /* the ABI: base increase 3% plus the need's tracker */
-  const abi = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const t = document.querySelector('#main table.lines.std'); return [...t.querySelectorAll('tbody tr.ln')].map(tr => { const c = [...tr.cells], i = c.length === 10 ? 8 : 7; const inp = c[i].querySelector('input'); return (inp ? inp.value + (inp.value ? '%' : '') : c[i].textContent).replace(/%%/, '%').trim(); }); });
+  const abi = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const t = document.querySelector('#main table.lines.std'); return [...t.querySelectorAll('tbody tr.ln')].map(tr => { const c = [...tr.cells], i = { 11: 9, 10: 8, 9: 8, 8: 7 }[c.length]; const inp = c[i].querySelector('input'); return (inp ? inp.value + (inp.value ? '%' : '') : c[i].textContent).replace(/%%/, '%').trim(); }); });
   ok(abi[0] === '5%' && abi.slice(2, 5).every(x => /N\/A|^0%$/.test(x)) && abi[5] === '3%', '2. ABI = base increase + tracker on the screen (household 5%, a debt N/A or, Studio 3.7, the 0% its schedule prints; death 3%): ' + abi.join(' / '));
   await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); document.querySelector('#main table.lines.std').scrollIntoView(); }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 's34-studio.png') });
 
@@ -77,9 +79,10 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
   }, READ);
   ok(pres.length >= 3, '3a. the Presentation draws ' + pres.length + ' standard tables');
   ok(pres.every(t => headOk(t.head)), '3b. the same ten columns in the same order in the Presentation');
-  ok(pres.every(t => near(t.x, x0, 0.01)), '3c. every column starts at the same share of the table as on the screen');
+  const p0p = (pres.filter(t => t.head.length === 11)[0] || {}).x, p0q = (pres.filter(t => t.head.length === 10)[0] || {}).x;
+  ok(pres.every(t => near(t.x, t.head.length === 11 ? (x0p || p0p) : (x0q || p0q), 0.01)), '3c. every column starts at the same share of the table as on the screen');
   ok(pres.filter(t => t.needs.length).every(t => JSON.stringify(shape(t)) === JSON.stringify(want)), '3d. the same rows in the same order');
-  ok(pres.every(t => t.aci === 2 && JSON.stringify(t.tots.slice(-2)) === JSON.stringify(['Total covers', 'Total income protected'])), '3e. one ACI cell, one premium cell, Total covers and Total income protected');
+  ok(pres.every(t => { const l = t.tots.slice(-2); return t.aci === 2 && (l[0] === 'Total covers' || /^Policy total/.test(l[0])) && l[1] === 'Total income protected'; }), '3e. one ACI cell, one premium cell, Total covers and Total income protected');
   const payout = await p.evaluate(async () => { OV.present.go('needs'); await new Promise(x => setTimeout(x, 150)); OV.present.go('policies'); await new Promise(x => setTimeout(x, 200)); const r = document.querySelectorAll('#pres tr[data-act="pol"]')[1]; if (r) r.click(); await new Promise(x => setTimeout(x, 250)); const tab = [...document.querySelectorAll('#pres button')].filter(x => /pay-out/i.test(x.textContent))[0]; if (tab) tab.click(); await new Promise(x => setTimeout(x, 250)); return document.querySelector('#pres').innerText; });
   ok(/change moment pay-out/i.test(payout) && /R300,000/.test(payout), '4. the second policy\'s own pay-out guide is shown under it in the Presentation');
   await p.screenshot({ path: path.join(out, 's34-pres.png') });
@@ -91,7 +94,8 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
   const html = cp.execFileSync('pdftotext', ['-bbox', file, '-']).toString(), words = [].concat(...html.split('<page ').map((pg, pi) => [...pg.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)<\/word>/g)].map(m => ({ x: +m[1], y: +m[2], w: m[3], pg: pi }))));
   const std = wd => words.some(o => o.pg === wd.pg && o.w === 'Term' && Math.abs(o.y - wd.y) < 12) && words.some(o => o.pg === wd.pg && o.w === 'ABI' && Math.abs(o.y - wd.y) < 12);          /* a standard table's header row carries Term and ABI */
   const heads = words.filter((wd, i) => wd.w === 'Severe' && words[i + 1] && words[i + 1].w === 'illness' && std(wd)).map(wd => wd.x), wait = words.filter((wd, i) => wd.w === 'Waiting' && std(wd)).map(wd => wd.x);
-  ok(heads.length >= 4 && Math.max(...heads) - Math.min(...heads) <= 1, '5a. the PDF\'s Severe illness column starts at the same place on every table (' + heads.length + ' headers, ' + heads.map(x => x.toFixed(1)).join(', ') + ')');
+  const retrRow = wd => words.some(o => o.pg === wd.pg && o.w === 'Retrenchment' && Math.abs(o.y - wd.y) < 12), hq = words.filter((wd, i) => wd.w === 'Severe' && words[i + 1] && words[i + 1].w === 'illness' && std(wd) && !retrRow(wd)).map(wd => wd.x), hp = words.filter((wd, i) => wd.w === 'Severe' && words[i + 1] && words[i + 1].w === 'illness' && std(wd) && retrRow(wd)).map(wd => wd.x), same = a => !a.length || Math.max(...a) - Math.min(...a) <= 1;          /* Studio 3.10.8: policy tables (with the Retrenchment column) and quote tables each keep one position */
+  ok(heads.length >= 4 && same(hq) && same(hp) && hq.length + hp.length === heads.length, '5a. the PDF\'s Severe illness column starts at the same place on every table (' + heads.length + ' headers, ' + heads.map(x => x.toFixed(1)).join(', ') + ')');
   ok(wait.length >= 4 && Math.max(...wait) - Math.min(...wait) <= 1, '5b. the Waiting period column too (' + wait.map(x => x.toFixed(1)).join(', ') + ')');
   const txt = cp.execFileSync('pdftotext', ['-layout', file, '-']).toString();
   ok(/Total covers/.test(txt) && /Total income protected/.test(txt) && !/Total lump sum/.test(txt), '5c. the PDF says Total covers and Total income protected (never Total lump sum)');

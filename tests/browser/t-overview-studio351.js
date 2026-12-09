@@ -74,7 +74,7 @@ srv.listen(0, async () => {
   /* ---- 16:18: the Total row directly under the policy rows, the detail below it ---- */
   const ord = await p.evaluate(() => { const tb = [...document.querySelectorAll('#main table.ovt.pols > tbody')]; const tot = tb.findIndex(x => x.getAttribute('data-comp') === 'poltot|'), firstDtl = tb.findIndex(x => x.classList.contains('dtl')), lastRow = tb.map(x => x.getAttribute('data-comp') || '').lastIndexOf(tb.map(x => x.getAttribute('data-comp') || '').filter(c => /^polrow/.test(c)).pop());
     const between = tb.slice(lastRow + 1, tot).filter(x => x.classList.contains('dtl')).length; return { tot, firstDtl, lastRow, between }; });
-  ok(ord.tot > ord.lastRow && ord.between === 0 && ord.firstDtl > ord.tot, '16:18: with a policy open, the Total row sits directly under the last policy row; the detail opens below it: ' + JSON.stringify(ord));
+  ok(ord.tot > ord.lastRow && ord.firstDtl > ord.lastRow && ord.tot > ord.firstDtl, 'Studio 3.10.8 (Paul\'s mock-up, replaces 16:18): with a policy open, the detail opens under the policy rows and the ONE Total covers row is at the bottom below it: ' + JSON.stringify(ord));
   await p.evaluate(() => { const t = document.querySelector('#main table.ovt.pols'); t.scrollIntoView(); }); await p.waitForTimeout(150);
   await p.screenshot({ path: out + '/s351-policy-open.png', fullPage: true });
 
@@ -144,7 +144,7 @@ srv.listen(0, async () => {
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   /* Studio 3.10.2 (item 3): the policy's own table (with Total covers) is on its sub-tab of Your risk policy */
   await p.evaluate(() => OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001'))); await p.waitForTimeout(250);
-  const pr = await p.evaluate(() => { const t = [...document.querySelectorAll('#pSlide .ptbl')].filter(x => /Total covers/.test(x.textContent)); return t.map(x => [...x.querySelectorAll('tr[data-keys="total-lump"] td')].slice(1, 5).map(c => c.textContent.trim())); });
+  const pr = await p.evaluate(() => { const t = [...document.querySelectorAll('#pSlide .ptbl')].filter(x => /Total covers|Policy total/.test(x.textContent)); return t.map(x => [...x.querySelectorAll('tr[data-keys="total-lump"] td')].slice(1, 5).map(c => c.textContent.trim())); });
   ok(pr.length && pr.every(r => r[3] !== ''), 'fault 3 in the Presentation: Total covers under Income protector filled: ' + JSON.stringify(pr));
   await p.evaluate(() => OV.present.close());
   const pdfText = await p.evaluate(() => { const d = OV.app.makePdf(); return d.output('datauristring').length; });

@@ -193,7 +193,7 @@
     rows.push([{ content: t('Monthly premium' + (T.feeNote ? ' \u00b7 ' + T.feeNote.replace(/ \(not printed.*$/, '') : ''))          /* Studio 3.9.2: the rates once, beside the number; Studio 3.10.2: the policy fee included */, colSpan: N - 1, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(T.premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]);
     return rows;
   }
-  var POL_W = [41, 23, 30, 26, 30, 26, 27, 17, 15, 12, 26];          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (the same 273 mm) */
+  var POL_W = [41, 21, 30, 26, 30, 28, 27, 17, 15, 12, 26];          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (the same 273 mm) */
   function linesTable(doc, y, c, isPolicy, age) {
     var body = stdBody(c), W = calc.stdTable(c, curState).retrCol ? POL_W : STD_W;
     if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c), isPolicy));          // spec 4.4: every table has its totals rows
@@ -390,9 +390,9 @@
     /* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): ONE Total covers row at the BOTTOM, below the last policy: the client's own cover across every policy, five figures (the Retrenchment protector in its own column)
        and the premium, then the note (how the life cover adds up; the spouse's figures never added) */
     var st = calc.policySummaryTotals(state, list), F = function (s, al) { return { content: t(s), styles: { halign: al || 'right', fontStyle: 'bold', fillColor: ORANGE } }; };
-    var totRows = [[F(list ? 'Total business cover' : calc.TOTAL_COVERS, 'left'), F(A(st.life)), F(A(st.sev)), F(A(st.lsd)), F(PM(st.ip)), F(PM(st.retr)), F(AP(pt.premium.all))]];
-    totRows.push([{ content: t(calc.totalCoversNote(state, list)), colSpan: 7, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);
-    var jn = calc.jointNotes(state, list); if (jn.length) totRows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 7, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */
+    var totRows = [[{ content: t(list ? 'Total business cover' : calc.TOTAL_COVERS), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, F(A(st.life)), F(A(st.sev)), F(A(st.lsd)), F(PM(st.ip)), F(PM(st.retr)), { content: '', colSpan: 3, styles: { fillColor: ORANGE } }, F(AP(pt.premium.all))]];          /* the same columns as the policy table above: every total under its pillar */
+    totRows.push([{ content: t(calc.totalCoversNote(state, list)), colSpan: 11, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);
+    var jn = calc.jointNotes(state, list); if (jn.length) totRows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 11, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
     y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, calc.RETR_LABEL, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: POL_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
@@ -403,7 +403,7 @@
       y = policyTermsPDF(doc, y + 2, e.item);
       y = cmpTable(doc, y + 4, e.item, state);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines
     });
-    y = table(doc, y + 6, { head: [[{ content: t(calc.totalCoversHeading(state, list, !!list)), styles: { halign: 'left' } }].concat(['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector', calc.RETR_LABEL, 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: [67, 36, 33, 36, 34, 38, 29], align: ['left'], body: totRows });          /* Studio 3.10.8: its own table, below the last policy */
+    y = table(doc, y + 6, { head: [[{ content: t(calc.totalCoversHeading(state, list, !!list)), colSpan: 2, styles: { halign: 'left' } }].concat(['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector', calc.RETR_LABEL].map(function (h) { return { content: h, styles: { halign: 'right' } }; }), [{ content: '', colSpan: 3 }, { content: 'Premium', styles: { halign: 'right' } }])], colw: POL_W, align: ['left', 'left'], body: totRows });          /* Studio 3.10.8: its own table, below the last policy */
     return y;
   }
   /* Round 2.9: Retirement funds (rulebook section 5): Fund / Start date / Value / Date (year in brackets when older) / Contributions / Rate of return, with a total. */

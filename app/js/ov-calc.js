@@ -1077,6 +1077,89 @@
     });
     return res;
   }
+  /* ---------- Studio 3.10.8 (Paul 09/12 13:04, the Fix Skills chat): LATEST INFORMATION WINS FOR A CURRENT POLICY ----------
+     REPLACES "a schedule always wins" (Studio 1.1) and "the classic overview fills only a missing figure" for a current policy's cover, premium, ACI, ABI and extra benefits. Every source a policy has is kept as a snapshot,
+     it.figSrc = [{ kind: 'schedule' | 'astute' | 'oldfig' | 'letter', date: 'dd/mm/yyyy', file, page, v: { life, sev, lsd, ip, waiting, premium, aci, aciText, abi, extras: [{ name, monthly, lump }] } }] (one per kind, the newest);
+     per figure the LATEST-DATED source wins; a same-date tie goes to the schedule; R0, blank or Not supplied never wins. Paul's ticked or typed figures are never replaced (a difference is listed). it.figWin names the
+     winning source of each figure, it.figDiff lists every figure the sources disagree on (one amber check), it.latestSrc the source the row names. Covers are written only where the policy has ONE line of its own life
+     (another insurer's policy, a joint policy's own life); a BrightRock policy's need lines are never overwritten by a single total (the difference is listed). */
+  var FIG_KEYS = [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector'], ['waiting', 'Waiting period'], ['premium', 'Premium'], ['aci', 'ACI'], ['abi', 'ABI']];
+  var FIG_WORD = { schedule: 'Schedule', astute: 'Astute', oldfig: 'Classic overview', letter: 'Anniversary letter' };
+  function figKey(d) { var m = /(\d{1,2})\D(\d{1,2})\D(\d{2,4})/.exec(String(d || '')); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); }
+  function figFileDate(f) { var m = /(\d{1,2})[.\-](\d{1,2})[.\-](\d{2,4})(?!\d)/.exec(String(f || '')); if (!m) return ''; var y = +m[3]; if (y < 100) y += 2000; return ('0' + m[1]).slice(-2) + '/' + ('0' + m[2]).slice(-2) + '/' + y; }
+  function figOk(k, v) { if (k === 'waiting' || k === 'aciText') return typeof v === 'string' && v.trim() !== '' && !/^n\/?a$|not\s+(supplied|on\s+document|found)/i.test(v); return isNum(v) && v > 0; }
+  function ownCoverLines(it) { return ownLines(it).filter(function (l) { return l && !l.removed; }); }
+  function figSnap(it) {
+    var own = ownCoverLines(it), sum = function (pid, k) { var t = null; own.forEach(function (l) { var c = l[pid]; if (c && typeof c === 'object' && isNum(c[k])) t = r2((t || 0) + c[k]); }); return t; };
+    var w = own.map(function (l) { return l.waiting; }).filter(function (x) { return figOk('waiting', x); })[0] || null;
+    return { life: sum('life', 'lump'), sev: sum('sev', 'lump'), lsd: sum('lsd', 'lump'), ip: sum('ip', 'monthly'), waiting: w, premium: isNum(it.premium) ? it.premium : null, aci: isNum(it.aci) ? it.aci : null, aciText: it.aciText || null, abi: isNum(it.abi) ? it.abi : null,
+      extras: extrasOf(it).filter(function (e) { return e.assured !== 'other'; }).map(function (e) { return { name: e.name, monthly: isNum(e.monthly) ? e.monthly : null, lump: isNum(e.lump) ? e.lump : null }; }) };
+  }
+  function addFigSrc(it, src) {
+    if (!it || !src || !src.kind) return;
+    it.figSrc = (Array.isArray(it.figSrc) ? it.figSrc : []).filter(function (x) { return x && !(x.kind === src.kind && figKey(x.date) <= figKey(src.date)); });
+    if (!it.figSrc.some(function (x) { return x.kind === src.kind; })) it.figSrc.push(src);
+  }
+  var FIG_RANK = { schedule: 3, letter: 2, astute: 1, oldfig: 0 };
+  function figWinner(cands) { return cands.slice().sort(function (a, b) { return (figKey(b.date) - figKey(a.date)) || ((FIG_RANK[b.kind] || 0) - (FIG_RANK[a.kind] || 0)); })[0] || null; }
+  function figShow(k, v) { return k === 'waiting' || k === 'aciText' ? String(v) : k === 'aci' || k === 'abi' ? v + '%' : k === 'ip' ? fmtR2(v) + ' p.m.' : fmtR2(v); }
+  function settleLatest(state, it) {
+    if (!it || it.kind || !Array.isArray(it.figSrc) || !it.figSrc.length) return 0;
+    var srcs = it.figSrc.filter(function (x) { return x && x.v && figKey(x.date); }); if (!srcs.length) return 0;
+    if (it.src && it.src.kind === 'schedule' && !srcs.some(function (x) { return x.kind === 'schedule'; })) { delete it.figWin; delete it.figDiff; delete it.latestSrc; return 0; }          // a schedule with no date (none printed, none in its file name): nothing to compare it with, it stays
+    var mine = it.st === 'confirmed' && it.by === 'person', own = ownCoverLines(it), one = own.length === 1 ? own[0] : null, cur = figSnap(it), n = 0, win = {}, diff = [];
+    FIG_KEYS.forEach(function (kk) {
+      var k = kk[0], cands = srcs.filter(function (x) { return figOk(k, x.v[k]); }); if (!cands.length) return;
+      var w = figWinner(cands); win[k] = { kind: w.kind, date: w.date };
+      var vals = cands.map(function (x) { return x.v[k]; }), differs = vals.some(function (v) { return String(v) !== String(vals[0]); });
+      if (differs) diff.push({ what: kk[1], key: k, list: cands.map(function (x) { return { kind: x.kind, date: x.date, v: x.v[k], used: x === w }; }) });
+      var have = cur[k]; if (w.kind === 'schedule' || String(have) === String(w.v[k])) return;          // the schedule's own figures are already on the policy (with its fee, its settled lines)
+      if (['life', 'sev', 'lsd', 'ip', 'waiting'].indexOf(k) >= 0) {
+        if (!one || (one.st === 'confirmed' && one.by === 'person')) { if (diff.length && diff[diff.length - 1].key === k) diff[diff.length - 1].kept = one ? 'typed' : 'lines'; return; }
+        if (k === 'waiting') one.waiting = w.v[k];
+        else { var pid = k, ck = k === 'ip' ? 'monthly' : 'lump'; if (!one[pid] || typeof one[pid] !== 'object') one[pid] = {}; one[pid][ck] = w.v[k]; }
+        one.st = 'verify'; delete one.match; n++;
+      } else {
+        if (mine) { if (diff.length && diff[diff.length - 1].key === k) diff[diff.length - 1].kept = 'typed'; return; }
+        it[k] = w.v[k]; if (k === 'aci' && figOk('aciText', w.v.aciText)) it.aciText = w.v.aciText; if (k === 'premium') { it.feeIn = true; delete it.feeAssumed; } n++;          // a report's or overview's premium is the full premium paid
+      }
+    });
+    /* the extra benefits (a Guaranteed Dependant Protector, a Retrenchment Protector): each by its name, the latest-dated source that names it */
+    var names = {}; srcs.forEach(function (x) { (x.v.extras || []).forEach(function (e) { if (e && String(e.name || '').trim()) names[lowl(e.name)] = e.name; }); });
+    Object.keys(names).forEach(function (nk) {
+      var cands = srcs.filter(function (x) { return (x.v.extras || []).some(function (e) { return lowl(e.name) === nk && (figOk('x', e.monthly) || figOk('x', e.lump)); }); }); if (!cands.length) return;
+      var w = figWinner(cands), we = w.v.extras.filter(function (e) { return lowl(e.name) === nk; })[0], amt = function (e) { return e ? (isNum(e.monthly) ? e.monthly : e.lump) : null; };
+      var vals = cands.map(function (x) { return amt(x.v.extras.filter(function (e) { return lowl(e.name) === nk; })[0]); });
+      if (vals.some(function (v) { return v !== vals[0]; })) diff.push({ what: names[nk], key: 'x:' + nk, list: cands.map(function (x, i) { return { kind: x.kind, date: x.date, v: vals[i], used: x === w, pm: isNum(we.monthly) }; }) });
+      it.extras = Array.isArray(it.extras) ? it.extras : [];
+      var ex = it.extras.filter(function (e) { return lowl(e.name) === nk && e.assured !== 'other'; })[0];
+      if (!ex) { it.extras.push({ name: we.name, monthly: isNum(we.monthly) ? we.monthly : null, lump: isNum(we.lump) ? we.lump : null, period: '', wording: '', src: { kind: w.kind, date: w.date, file: w.file || '' }, st: 'verify', by: 'page' }); n++; }
+      else if (amt(ex) !== amt(we) && !(ex.st === 'confirmed' && ex.by === 'person')) { ex.monthly = isNum(we.monthly) ? we.monthly : null; ex.lump = isNum(we.lump) ? we.lump : null; ex.src = { kind: w.kind, date: w.date, file: w.file || '' }; ex.st = 'verify'; n++; }
+    });
+    it.figWin = win; if (diff.length) it.figDiff = diff; else delete it.figDiff;
+    var lw = win.life || win.premium || win.ip; if (lw && lw.kind !== 'schedule') it.latestSrc = lw; else delete it.latestSrc;
+    return n;
+  }
+  function settleLatestAll(state) { var n = 0; active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).forEach(function (it) { if (!isLegacyItem(it)) n += settleLatest(state, it); }); return n; }
+  function figDiffText(it) {
+    var d = it && it.figDiff; if (!d || !d.length) return '';
+    return d.map(function (x) { var pm = x.key === 'ip' || (x.list[0] && x.list[0].pm); return x.what + ': ' + x.list.map(function (c) { return (FIG_WORD[c.kind] || c.kind) + ' ' + c.date.slice(0, 5) + ': ' + (x.key.indexOf('x:') === 0 ? fmtR2(c.v) + (pm ? ' p.m.' : '') : figShow(x.key, c.v)) + (c.used && !x.kept ? ' (used)' : ''); }).join(', ') + (x.kept === 'typed' ? ' (your own figure is kept)' : x.kept === 'lines' ? ' (the need lines are kept)' : ''); }).join('; ');
+  }
+  /* the policy anniversary (the commencement day and month) that has passed since the latest source and today, with no later source: never work out the increased figures */
+  function anniversaryDue(state, it, today) {
+    if (!it || it.kind) return null;
+    var dk = figKey(it.doc); if (!dk) return null;
+    var dates = (Array.isArray(it.figSrc) ? it.figSrc : []).map(function (x) { return x && x.date; }).concat([it.src && it.src.kind === 'schedule' ? (it.src.docDate || figFileDate(it.src.file)) : it.src && it.src.date]).filter(function (d) { return figKey(d); });
+    if (!dates.length) return null;
+    var latest = dates.sort(function (a, b) { return figKey(b) - figKey(a); })[0];
+    var t = today || (state && state.header && state.header.date) || '', tk = figKey(t);
+    if (!tk) { var nd = new Date(); tk = nd.getFullYear() * 10000 + (nd.getMonth() + 1) * 100 + nd.getDate(); }
+    var md = dk % 10000, y = Math.floor(tk / 10000), ak = y * 10000 + md; if (ak > tk) ak -= 10000;
+    if (ak <= figKey(latest) || ak <= dk) return null;
+    var src = (Array.isArray(it.figSrc) ? it.figSrc : []).filter(function (x) { return x && x.date === latest; })[0], word = src ? (FIG_WORD[src.kind] || src.kind) : 'Schedule';
+    var ad = ('0' + (ak % 100)).slice(-2) + '/' + ('0' + Math.floor(ak / 100) % 100).slice(-2) + '/' + Math.floor(ak / 10000);
+    return { date: ad, text: 'Anniversary ' + ad + ' has passed since ' + word + ' ' + latest + ' - cover and premium may have increased; request an updated schedule' };
+  }
   /* Studio 3.5.2 (item 3): a policy's row in the policies summary (screen, PDF, Presentation) is its standard table's Total covers row: a pillar the lines leave N/A is N/A, and an income protector of R0 or none is N/A,
      never "R0 p.m."; the waiting period is the first line's whose income protector is not N/A. The Total row adds the policies up; a pillar no policy has is N/A. */
   /* Studio 3.10.8 (Paul 09/12 12:38): the Retrenchment Protector of a policy, each life's own (a monthly extra benefit whose name says retrenchment); it is totalled in its OWN column, never added into the income protector.
@@ -1750,6 +1833,7 @@
     return 'These are ' + best.y + ' benefits (the newest group statement found, dated ' + best.t + '); a ' + startYear(state) + ' statement will replace them.';
   }
   function schedWord(it) {
+    if (it && it.latestSrc && it.latestSrc.kind && it.latestSrc.kind !== 'schedule') return ({ astute: 'Astute', oldfig: 'Classic overview', letter: 'Anniversary letter' }[it.latestSrc.kind] || 'Document') + (it.latestSrc.date ? ' ' + it.latestSrc.date : '');          /* Studio 3.10.8 (Paul 13:04): the latest-dated source */
     var s = (it && it.src) || {};
     if (s.kind === 'astute') return 'Astute' + (s.date ? ' ' + s.date : '');
     if (s.kind === 'schedule') return s.docDate ? 'Schedule ' + s.docDate : 'Schedule date not printed';
@@ -1813,6 +1897,6 @@
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
   return { lineQuoteCheck: lineQuoteCheck, checkPrinted: checkPrinted, WOL: WOL, wolTerm: wolTerm, wolText: wolText, settleWol: settleWol, legacyMissing: legacyMissing, LEGACY_MISSING: LEGACY_MISSING, isLegacyItem: isLegacyItem, riskItems: riskItems, cessionsOf: cessionsOf, cessionFor: cessionFor, cessionFits: cessionFits, sameBank: sameBank, cededText: cededText, toCedeText: toCedeText, cessionPDF: cessionPDF, cessionLine: cessionLine, BR_FEE: BR_FEE, feeApplies: feeApplies, feeOf: feeOf, feeIncluded: feeIncluded, exFee: exFee, settleFee: settleFee, settleFees: settleFees, feeLine: feeLine, ownLines: ownLines, isJoint: isJoint, policyUse: policyUse, goalDone: goalDone, goalName: goalName, goalLine: goalLine, POLICY_TYPES: POLICY_TYPES, TYPE_LABEL: TYPE_LABEL, policyTypeOf: policyTypeOf, policyTypeLabel: policyTypeLabel, isBusiness: isBusiness, businessPolicies: businessPolicies, bizEntries: bizEntries, legacyCard: legacyCard, legacyWhat: legacyWhat, LEGACY_LABEL: LEGACY_LABEL, LEGACY_NOT_COUNTED: LEGACY_NOT_COUNTED, LEGACY_TOTAL_NOTE: LEGACY_TOTAL_NOTE, LEGACY_PDF_NOTE: LEGACY_PDF_NOTE, LEGACY_WILL: LEGACY_WILL, useAsks: useAsks, BIZ_TYPES: BIZ_TYPES, bizWord: bizWord, jointNames: jointNames, jointPremium: jointPremium, jointNotes: jointNotes, fmtR2: fmtR2, appFor: appFor, appQuote: appQuote, STANDARD: STANDARD, readFromDoc: readFromDoc, normRates: normRates, ratesOf: ratesOf, ratesClash: ratesClash, ffSmoker: ffSmoker, compareLabels: compareLabels, payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, termsMatch: termsMatch, quoteTermsItem: quoteTermsItem, quoteTerms: quoteTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, balanceSentence: balanceSentence, amountIn: amountIn, numbersIn: numbersIn, fixIncomePortions: fixIncomePortions, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, extrasOf: extrasOf, extraText: extraText, extrasLine: extrasLine, placeExtras: placeExtras, xbenText: xbenText, guideOf: guideOf, scheduleBenefits: scheduleBenefits, guideMissing: guideMissing, guideLine: guideLine, declined: declined, declinedBy: declinedBy, declineReason: declineReason, NO_DECLINE_REASON: NO_DECLINE_REASON, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptanceOf: acceptanceOf, STATUS_CHOICES: STATUS_CHOICES, statusChoice: statusChoice, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
-    policySummary: policySummary, policySummaryTotals: policySummaryTotals, totalCoversHeading: totalCoversHeading, totalCoversNote: totalCoversNote, lifeShort: lifeShort, retrOf: retrOf, retrText: retrText, TOTAL_COVERS: TOTAL_COVERS, POLICY_TOTAL: POLICY_TOTAL, RETR_LABEL: RETR_LABEL, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
+    policySummary: policySummary, policySummaryTotals: policySummaryTotals, figSnap: figSnap, addFigSrc: addFigSrc, figFileDate: figFileDate, settleLatest: settleLatest, settleLatestAll: settleLatestAll, figDiffText: figDiffText, anniversaryDue: anniversaryDue, FIG_WORD: FIG_WORD, totalCoversHeading: totalCoversHeading, totalCoversNote: totalCoversNote, lifeShort: lifeShort, retrOf: retrOf, retrText: retrText, TOTAL_COVERS: TOTAL_COVERS, POLICY_TOTAL: POLICY_TOTAL, RETR_LABEL: RETR_LABEL, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });
