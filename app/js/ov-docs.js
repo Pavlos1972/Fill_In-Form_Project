@@ -509,7 +509,7 @@
     return jn;
   }
   function applyPolicy(state, item, data, file) {
-    var before = JSON.parse(JSON.stringify({ lines: item.lines || [], st: item.st, by: item.by, premium: item.premium, feeIn: item.feeIn, feeAssumed: item.feeAssumed, policyNo: item.policyNo, doc: item.doc, aciText: item.aciText, abi: item.abi, product: item.product }));          /* Studio 3.10.7 (Paul 10:41): what Paul ticked or typed, before the fresh reading */
+    var before = JSON.parse(JSON.stringify({ lines: item.lines || [], st: item.st, by: item.by, premium: item.premium, feeIn: item.feeIn, feeAssumed: item.feeAssumed, feeTyped: item.feeTyped, policyNo: item.policyNo, doc: item.doc, aciText: item.aciText, abi: item.abi, product: item.product }));          /* Studio 3.10.7 (Paul 10:41): what Paul ticked or typed, before the fresh reading */
     if (state && state.blocks && state.blocks.group) unplaceGroup(state, file);          /* Studio 3.10 (item 1): one document is never in both */
     var src = srcOf('schedule', file); if (item) delete item.noSchedule;          /* Studio 3.10 (item 8): a schedule read again ends "No policy schedule on file" */
     ['insurer', 'product', 'policyNo'].forEach(function (k) { if (s(data[k])) item[k] = s(data[k]); });
@@ -559,7 +559,7 @@
   }
   function keepItem(old, x, keys) {
     if (!old || !(old.st === 'confirmed' && old.by === 'person')) return;
-    keys.forEach(function (k) { var o = old[k], f = x[k]; if (o === undefined || o === null || o === '') return; if (!sameVal(o, f)) { x.keptDiff = x.keptDiff || {}; x.keptDiff[k] = { kept: o, doc: f == null ? null : f }; x[k] = o; if (k === 'premium') { if (old.feeIn) x.feeIn = old.feeIn; else delete x.feeIn; if (old.feeAssumed) x.feeAssumed = old.feeAssumed; } } });          // a kept premium keeps its fee state (the fee is never added twice)
+    keys.forEach(function (k) { var o = old[k], f = x[k]; if (o === undefined || o === null || o === '') return; if (!sameVal(o, f)) { x.keptDiff = x.keptDiff || {}; x.keptDiff[k] = { kept: o, doc: f == null ? null : f }; x[k] = o; if (k === 'premium') { if (old.feeIn) x.feeIn = old.feeIn; else delete x.feeIn; if (old.feeAssumed) x.feeAssumed = old.feeAssumed; if (old.feeTyped) x.feeTyped = true; } } });          // a kept premium keeps its fee state (the fee is never added twice)
   }
   /* Studio 3.10.1 (Paul 08/12 11:21): the plan of a legacy schedule, kept on block 11's legacy item as item.plan: never a policy, never in a total */
   function legacyPlan(data, file) {
@@ -1440,22 +1440,30 @@
     var raw = Array.isArray(src) ? src.join('\n') : String(src || ''); if (!/liberty/i.test(raw)) return null;
     var lines = libDigits(raw).split(/\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     var flat = function (l) { return l.replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim(); };          /* Studio 3.10.7 (the real schedules): pdf.js gives Liberty's text word by word, so headings and labels are matched with ' | ' as a space */
-    var lives = [], cur = null, rows = [], all = lines.map(flat).join('\n');
+    var lives = [], cur = null, rows = [], inTable = false, all = lines.map(flat).join('\n');
     lines.forEach(function (ln, i) {
       var h = /benefit details\s*[-–:|]?\s*(first|second|1st|2nd)\s+life\s+assured/i.exec(flat(ln));
       if (h) {
         var who = /^(first|1st)/i.test(h[1]) ? 0 : 1, nm = '';
-        [flat(ln).slice(h.index + h[0].length)].concat(lines.slice(i + 1, i + 4)).some(function (c) { var m = /\b(MR|MRS|MS|MISS|DR|MEV|MNR)\.?\s+[A-Z][A-Za-z'\- .]+/i.exec(c.replace(/\|/g, ' ')); if (m && !/benefit|option|amount/i.test(m[0])) { nm = m[0].trim(); return true; } return false; });
-        lives[who] = nm || (who ? 'Second life assured' : 'First life assured'); cur = who; return;
+        [flat(ln).slice(h.index + h[0].length)].concat(lines.slice(i + 1, i + 4)).some(function (c) { var m = /\b(MR|MRS|MS|MISS|DR|MEV|MNR)\.?\s+[A-Z][A-Za-z'\- .]+/i.exec(c.replace(/\|/g, ' ')); if (m && !/benefit|option|amount/i.test(m[0])) { nm = m[0].replace(/\s+/g, ' ').trim(); return true; } return false; });
+        lives[who] = nm || (who ? 'Second life assured' : 'First life assured'); cur = who; inTable = false; return;
       }
       if (cur === null) return;
       /* the benefit table by its cells: a lone 'R' cell is joined with the amount after it; the name is every cell before the first amount (a name split word by word too) */
+      /* Studio 3.10.7 (the real schedules, retest of 7dc023c): ONLY rows of the Benefit/Option Name table count: they start after its heading row and each has an issue date AND a cease date; the table ends at the first line
+         without them (a value summary such as Death Value or Terminal Illness Amount, or the Immediate Expenses wording, is never a benefit) */
+      if (/benefit\s*\/\s*option\s*name/i.test(flat(ln))) { inTable = true; return; }
+      if (!inTable) return;
+      if ((flat(ln).match(LIB_DATE) || []).length < 2) { inTable = false; return; }
       var cl = ln.split(/\s*\|\s*/), cells = [];
-      cl.forEach(function (c, k) { if (/^R$/i.test(c) && k + 1 < cl.length && /^\d/.test(cl[k + 1])) { cl[k + 1] = 'R ' + cl[k + 1]; return; } cells.push(c); });
+      for (var k = 0; k < cl.length; k++) {          // an amount split over cells ('R | 1 | 214 | 097.94', 'R | 3 333.33 p.m.') is one cell
+        if (/^R$/i.test(cl[k]) || (/^R\s?\d{1,3}$/.test(cl[k]) && k + 1 < cl.length && /^\d{3}/.test(cl[k + 1]))) { var amt0 = cl[k].replace(/^R\s?/i, ''), j = k + 1; while (j < cl.length && /^\d{1,3}(?:[.,]\d{2})?(?:\s*p\.?m\.?)?$|^\d{1,3}(?: \d{3})*(?:[.,]\d{2})(?:\s*p\.?m\.?)?$/.test(cl[j])) { amt0 += (amt0 ? ' ' : '') + cl[j]; j++; if (/[.,]\d{2}/.test(cl[j - 1])) break; } if (amt0) { cells.push('R ' + amt0.trim()); k = j - 1; continue; } }
+        cells.push(cl[k]);
+      }
       var at = -1; cells.some(function (c, k) { if (/^R\s?\d/.test(c)) { at = k; return true; } return false; });
       if (at < 1) return;
       var name = cells.slice(0, at).join(' ').replace(/\s+/g, ' ').trim(), amt = libMoney(cells[at]);
-      if (!name || amt === null || /benefit\s*\/?\s*option|total|premium/i.test(name)) return;
+      if (!name || amt === null || /benefit\s*\/?\s*option|total|premium|death\s+value|terminal\s+illness\s+amount|immediate\s+expenses/i.test(name)) return;
       var rest = cells.slice(at + 1).join(' | '), dates = rest.match(LIB_DATE) || [], wait = /(\d+)\s*(day|week|month)s?/i.exec(rest.replace(LIB_DATE, ' '));          // the waiting period from the cells after the amount
       rows.push({ life: cur, name: name, kind: libKind(name), amount: amt, issue: dates[0] || '', cease: dates[1] || '', waiting: wait ? wait[1] + ' ' + wait[2].toLowerCase() + (wait[1] === '1' ? '' : 's') : '' });
     });

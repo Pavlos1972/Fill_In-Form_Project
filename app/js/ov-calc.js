@@ -591,7 +591,7 @@
     if (!feeApplies(x) || !isNum(x.premium) || feeIncluded(x)) return 0;
     var f = feeOf(x); x.premium = r2(x.premium + f.amount); x.feeIn = x.premium; if (f.assumed) x.feeAssumed = true; else delete x.feeAssumed; return 1;
   }
-  function feeLine(x) { if (!feeIncluded(x)) return ''; var f = feeOf(x); return 'includes BrightRock policy fee ' + fmtR2(f.amount) + (x.feeAssumed || f.assumed ? ' (not printed on the document: R20.00 assumed)' : ''); }
+  function feeLine(x) { if (!feeIncluded(x) || x.feeTyped) return ''; var f = feeOf(x); return 'includes BrightRock policy fee ' + fmtR2(f.amount) + (x.feeAssumed || f.assumed ? ' (not printed on the document: R20.00 assumed)' : ''); }
   function settleFees(state) { var n = 0; active(state.blocks.policies.items).concat(allQuotes(state)).forEach(function (x) { n += settleFee(x); }); return n; }
   function alignPremiums(state) {
     var n = 0, near = function (a, b) { return isNum(a) && isNum(b) && a !== b && Math.abs(a - b) <= 0.05; };
