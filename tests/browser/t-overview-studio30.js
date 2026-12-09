@@ -26,7 +26,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(!nav.legend && !nav.subs, '1. no quote-kind sub-lists and no legend');
   await p.screenshot({ path: out + '/s30-policies.png', clip: { x: 0, y: 0, width: 1440, height: 1000 } });
   /* 2 and 3: one page layout, the display standard */
-  const pol = await p.evaluate(() => { const m = document.querySelector('#main'); return { title: (m.querySelector('h2') || {}).textContent || '', total: [...m.querySelectorAll('tr')].filter(r => /^\s*Total\b/.test(r.innerText)).length, text: m.innerText }; });
+  const pol = await p.evaluate(() => { const m = document.querySelector('#main'); return { title: (m.querySelector('h2') || {}).textContent || '', total: [...m.querySelectorAll('tr')].filter(r => /^\s*Total\b/.test(r.innerText) && !r.closest('tbody[data-comp^="ptot|"]')).length,          /* Studio 3.10.9: each policy card's own Policy total / Total income protected rows sit in its ptot tbody; ONE Total covers row for the page */ text: m.innerText }; });
   ok(/Personal risk policies/.test(pol.title) && pol.total === 1, '2. the policies page has its title and ONE Total row');
   ok(!/Not found/.test(pol.text), '3. no "Not found" in a figure cell on the policies page');
   /* the policy's lines: N/A where a benefit is not part of the need, Standalone by default, the debt's bank */

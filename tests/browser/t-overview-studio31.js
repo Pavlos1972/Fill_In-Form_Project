@@ -64,7 +64,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await p.evaluate(() => { const e = document.querySelector('#pKpState'); return !e || !e.checkVisibility(); }), '12. no adviser note about the key points file');
   await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(300);
   const ps = await p.evaluate(() => document.querySelector('#pres').innerText);
-  ok(/Total covers|Policy total/.test(ps) && /Monthly premium/.test(ps), '1. the Presentation\'s policy has its totals rows (Studio 3.4: Total covers)');
+  ok(/Total covers|Policy total/.test(ps) && /Total income protected/.test(ps) && await p.evaluate(() => { const r = document.querySelector('#pres tr.tot.ptotal'); return !!r && /R[\d,]+\.\d\d/.test(r.cells[r.cells.length - 1].innerText); }), '1. the Presentation\'s policy has its totals rows (Studio 3.4: Total covers; Studio 3.10.9: a policy\'s premium in its Policy total row)');
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(250);
   const pl = await p.evaluate(() => document.querySelector('#pres').innerText);
   ok(!/\bDOC\b/.test(pl) && /BrightRock 700000001/.test(pl), '12. the policy row says Start, never DOC, with the trade name and number');

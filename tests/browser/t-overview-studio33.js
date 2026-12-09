@@ -59,7 +59,8 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
         OV.app.go(g); if (open) OV.app.openAll(); await new Promise(x => setTimeout(x, 100));
         document.querySelectorAll('#main tr.tot').forEach(tr => {
           if (!tr.offsetParent) return;
-          const head = tr.closest('table').querySelector('thead tr'); if (!head) return;
+          const headOf = tr => { const t = tr.closest('table'), th = t.querySelector('thead tr'); if (th) return th; const tb = tr.closest('tbody'); if (tb.classList.contains('totbottom')) return tb.querySelector('tr.tothead'); for (let b = tb; b; b = b.previousElementSibling) { const h = [...b.querySelectorAll('tr.phd')].pop(); if (h) return h; } return null; };          /* Studio 3.10.9: a policy card's own heading row (tr.phd); the TOTAL COVERS table's heading row */
+          const head = headOf(tr); if (!head) return;
           const hx = {}; [...head.cells].forEach(c => { const n = name(c), k = /^Life cover/.test(n) ? 'life' : /^Severe/.test(n) ? 'sev' : /^Lump sum/.test(n) ? 'lsd' : /^Income protector/.test(n) ? 'ip' : /^Premium/.test(n) ? 'prem' : /^Retrenchment/.test(n) ? 'retr' : null; if (k) { const q = c.getBoundingClientRect(); hx[k] = [q.left, q.right]; } });
           if (!Object.keys(hx).length) return;
           if (/Monthly premium/.test(tr.textContent) && !hx.prem) return;          // a quote's premium bar spans two columns: the quote table's layout is not changed (Paul's hard rule)
@@ -73,10 +74,11 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
     ok(r.seen >= 10 && !r.bad.length, '2. ' + (open ? 'cards open' : 'cards closed') + ': every total cell sits under its pillar within 2 px (' + r.seen + ' cells) ' + r.bad.slice(0, 4).join(' | '));
   }
   /* the open policy card: its lines use the same grid as the policies table */
-  const grid = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const outer = [...document.querySelector('#main table.pols thead tr').cells].map(c => Math.round(c.getBoundingClientRect().left)), inner = document.querySelector('#main table.pgrid thead tr'); return inner ? { outer, inner: [...inner.cells].map(c => Math.round(c.getBoundingClientRect().left)) } : null; });
+  /* Studio 3.10.9: every policy card's heading row (tr.phd) and the TOTAL COVERS heading row (its first heading spans Need and Term) share the one grid of the policies table */
+  const grid = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const outer = [...document.querySelector('#main table.pols tbody.totbottom tr.tothead').cells].map(c => Math.round(c.getBoundingClientRect().left)), inner = document.querySelector('#main table.pols tr.phd'); const spans = [...document.querySelector('#main table.pols tbody.totbottom tr.tothead').cells].map(c => c.colSpan); return inner ? { outer, spans, inner: [...inner.cells].map(c => Math.round(c.getBoundingClientRect().left)) } : null; });
   /* Studio 3.4: the summary's "Policy" heading spans Need and Term (colspan 2), so its 9 headings stand over the lines table's 10: Policy over Need, then one for one from Life cover */
-  const gridIdx = grid ? grid.outer.map((x, i) => i === 0 ? 0 : i + 1) : [];
-  ok(grid && grid.inner.length === 11 && grid.outer.length === 10 &&          /* Studio 3.10.8: the Retrenchment column */ grid.outer.every((x, i) => Math.abs(x - grid.inner[gridIdx[i]]) <= 2), '2. an open policy card\'s lines table has the policies table\'s columns (Studio 3.4: Policy spans Need and Term) (' + (grid ? grid.inner.join(',') + ' vs ' + grid.outer.join(',') : 'none') + ')');
+  const gridIdx = grid ? grid.spans.reduce((a, n, i) => a.concat([i ? a[i - 1] + grid.spans[i - 1] : 0]), []) : [];
+  ok(grid && grid.inner.length === 11 && grid.spans.reduce((a, n) => a + n, 0) === 11 &&          /* Studio 3.10.8: the Retrenchment column */ grid.outer.every((x, i) => Math.abs(x - grid.inner[gridIdx[i]]) <= 2), '2. an open policy card\'s lines table has the policies table\'s columns (Studio 3.4: Policy spans Need and Term) (' + (grid ? grid.inner.join(',') + ' vs ' + grid.outer.join(',') : 'none') + ')');
 
   /* item 6 and item 1 in the Presentation */
   await p.evaluate(() => { OV.present.open(); }); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
@@ -109,7 +111,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
       if (!ws.some(w => w.t === 'Life' && w.y < tw.y && w.y > tw.y - 400)) return;          // the pillar tables (Life cover ... Income protector): item 2's tables
       if (row.some(w => /^R68,650(?:\.00)?$/.test(w.t))) pdf68 = true;
       const edge = w => { const pm = ws.filter(v => Math.abs(v.y - w.y) < 2 && v.t === 'p.m.' && v.x0 > w.x1 && v.x0 - w.x1 < 6)[0]; return pm ? pm.x1 : w.x1; };          // a figure's cell ends after its "p.m."
-      const above = ws.filter(w => w.y < tw.y - 3 && w.y > tw.y - 260 && /^R[\d,]|^N\/A$|^p\.m\.$/.test(w.t));
+      const above = ws.filter(w => w.y < tw.y - 3 && w.y > tw.y - (/^TOTAL$|^Total$/.test(tw.t) && ws.some(v => v.t === 'TOTAL' && Math.abs(v.y - tw.y) < 40) ? 1200 : 260) && /^R[\d,]|^N\/A$|^p\.m\.$/.test(w.t));          /* Studio 3.10.9: the ONE Total covers table sits below the last policy card (its Details table and pay-out between): its figures end in the columns of the cards' Policy total rows higher up the page */
       row.forEach(w => { pdfTot++; const e = edge(w); if (!above.some(a => Math.abs(a.x1 - e) <= 2)) pdfBad.push('page ' + (pi + 1) + ' ' + w.t + ' right edge ' + e.toFixed(1)); });
     });
   });

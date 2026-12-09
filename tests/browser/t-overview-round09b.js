@@ -115,16 +115,18 @@ srv.listen(0, async () => {
 
   /* ---- 3. policies start closed, a description under each amount ---- */
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(150);
-  ok(await p.evaluate(() => document.querySelectorAll('#main tbody.dtl').length) === 0, '4. the Liberty policy was just read and stays closed (See more)');
-  const bd = await p.evaluate(() => [...document.querySelectorAll('#main .pols tbody[data-comp^="polrow"] small.bd')].map(e => e.textContent));
-  ok(bd.length === 4 && /Whole of life/.test(bd[0]) && /Living Lifestyle Plus/.test(bd[1]) && /Absolute Protector Plus/.test(bd[2]) && /After 24 months/.test(bd[3]), '7. a short description under each of the four amounts: ' + bd.join(' | '));
+  ok(await p.evaluate(() => document.querySelectorAll('#main tr.pmore').length) === 0, '4. the Liberty policy was just read and stays closed (See more)');          /* Studio 3.10.9: See more opens the card's details row (tr.pmore) */
+  /* Studio 3.10.9 (Paul's GO 09/12 16:26, item 3): the descriptions moved into the See more details panel (checked below, after See more); the card's figures table carries none */
+  ok(await p.evaluate(() => document.querySelectorAll('#main .pols tbody.plines small.bd').length) === 0, '7. the card\'s figures table carries no description under the amounts (they are in See more)');
   ok(await p.evaluate(() => { const r = document.querySelector('#main .pols tbody[data-comp^="polrow"] tr'); return !/Whole of life/.test(r.cells[0].textContent); }), '7. and no longer joined under the policy\'s name');
   const ent = await p.evaluate(() => { const bad = []; document.querySelectorAll('#main .ovt td.c').forEach(td => { const t = td.getBoundingClientRect(); td.querySelectorAll('.a').forEach(a => { const r = a.getBoundingClientRect(); if (r.left < t.left - 0.5 || r.right > t.right + 0.5) bad.push(a.textContent); }); });
     const rows = [...document.querySelectorAll('#main .ovt tr')].map(tr => [...tr.cells].filter(c => c.querySelector('.a')).map(c => { const a = c.querySelector('.a').getBoundingClientRect(); return [a.left, a.right]; })); let touch = 0; rows.forEach(r => { for (let i = 1; i < r.length; i++) if (r[i][0] < r[i - 1][1] + 2) touch++; }); return { bad, touch }; });
   ok(ent.bad.length === 0 && ent.touch === 0, '6. on the entry screen too, no amount leaves its cell or touches the next one (totals included): ' + JSON.stringify(ent));
   await quiet(); await p.screenshot({ path: out + '/r2-policies.png', fullPage: false });
   await p.click('#main [data-see]'); await p.waitForTimeout(150);
-  ok(await p.evaluate(() => /Severe illness description/.test(document.querySelector('#main tbody.dtl').textContent)), '7. See more opens the policy: it has a box for each of the four descriptions');
+  ok(await p.evaluate(() => /Severe illness description/.test(document.querySelector('#main tr.pmore').textContent)), '7. See more opens the policy: it has a box for each of the four descriptions');
+  const bd = await p.evaluate(() => ['life', 'sev', 'lsd', 'ip'].map(k => { const i = document.querySelector('#main tr.pmore input[data-p$=".benefits.' + k + '"]'); return i ? i.value : ''; }));
+  ok(/Whole of life/.test(bd[0]) && /Living Lifestyle Plus/.test(bd[1]) && /Absolute Protector Plus/.test(bd[2]) && /After 24 months/.test(bd[3]), '7. a short description of each of the four benefits, read from the schedule: ' + bd.join(' | '));
 
   /* ---- 4. a line in the quote is confirmed by the quote ---- */
   await p.evaluate(() => { OV.app.go('fna'); OV.app.openAll(); }); await p.waitForTimeout(150);          // Studio 3.2 (item 1): cards start closed

@@ -38,8 +38,8 @@ srv.listen(0, async () => {
     const blk = await p.evaluate(() => { const d = document.querySelector('#main .under.terms'); return d ? d.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Loadings and exclusions/.test(blk) && /Exclusions 1-5/.test(blk) && /Invented condition number 1 and anything/.test(blk) && /Medical/.test(blk), 'Studio: the Loadings and exclusions block with each exclusion\'s number, type and wording: ' + blk.slice(0, 200));
     ok(/policy schedule.*BR Cover Summary - 21\.10\.26\.pdf, page 6/.test(blk), 'Studio: where the terms were read (file and page)');
-    const order = await p.evaluate(() => { const all = [...document.querySelectorAll('#main *')], t = document.querySelector('#main .under.terms'), tot = [...document.querySelectorAll('#main tr.tot.prem')].pop(), cmp = document.querySelector('#main .cmph'); return { afterPrem: tot ? all.indexOf(t) > all.indexOf(tot) : false, beforeCmp: cmp ? all.indexOf(t) < all.indexOf(cmp) : true }; });
-    ok(order.afterPrem && order.beforeCmp, 'Studio: the block sits below the premium and above the change moment pay-out');
+    const order = await p.evaluate(() => { const all = [...document.querySelectorAll('#main *')], t = document.querySelector('#main .under.terms'), tot = [...document.querySelectorAll('#main tr.tot.prem, #main tr.tot.ptotal')].pop(), cmp = document.querySelector('#main .cmph'); return { afterPrem: tot ? all.indexOf(t) > all.indexOf(tot) : false, beforeCmp: cmp ? all.indexOf(t) < all.indexOf(cmp) : true }; });
+    ok(order.afterPrem && order.beforeCmp, 'Studio: the block sits below the premium and above the change moment pay-out');          /* Studio 3.10.9: a policy's premium is in its Policy total row (tr.tot.ptotal) */
     await p.evaluate(() => { const d = document.querySelector('#main .under.terms'); if (d) d.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(150);
     await p.screenshot({ path: out + '/s39-studio-exclusions.png' });
     const pt = await pdfText('s39-excl.pdf');

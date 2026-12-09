@@ -48,8 +48,8 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(await p.evaluate(() => OV.app.state.blocks.comparative.quotes[0].lines.length) === 1, '2. and it still has its one Cover line (nothing can be added by hand to a quote that has lines)');
 
   /* ---- 3. one of our BrightRock policies ---- */
-  await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(60);
-  ok(await p.evaluate(() => [...document.querySelectorAll('tbody.dtl')].filter(c => /BrightRock/.test(c.querySelector('h3').textContent) && c.querySelector('[data-addguide]')).length) === 1, '3. one of our BrightRock policies offers Add guide; another broker\'s policy does not');
+  await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(60);          /* Studio 3.10.9: each policy's See more details (and its pay-out with Add guide) open in its card's tr.pmore */
+  ok(await p.evaluate(() => [...document.querySelectorAll('tr.pmore')].filter(c => c.querySelector('h3') && /BrightRock/.test(c.querySelector('h3').textContent) && c.querySelector('[data-addguide]')).length) === 1, '3. one of our BrightRock policies offers Add guide; another broker\'s policy does not');
   await p.evaluate(() => { const it = OV.app.state.blocks.policies.items.filter(i => i.wr)[0]; it.cmp = { number: 'P-555', rows: [{ key: 'total', today: 12000, projected: 33000 }], st: 'verify', by: 'page' }; OV.app.redraw(); }); await p.waitForTimeout(60);          /* Studio 3.5.1: as a guide reading sets it */
 
   /* ---- 4. the PDF and the Presentation show them, with the same figures ---- */

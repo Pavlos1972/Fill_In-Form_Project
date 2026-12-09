@@ -190,7 +190,7 @@ srv.listen(0, async () => {
   ok(/Replacing your existing policies/.test(all) && /Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500600/.test(norm(all)), '6. the PDF names the policy the quote replaces');
   const raw = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-raw', pdfFile, '-']).toString();
   let polPage = 0; for (let i = 1; i <= pages; i++) if (/Will not be replaced/.test(raw(i))) { polPage = i; break; }
-  const polTxt = norm(polPage ? raw(polPage) : '');
+  let polTxt = ''; if (polPage) { for (let i = polPage; i <= pages; i++) { const r = raw(i); polTxt += ' ' + r; if (/TOTAL COVERS/.test(r)) break; } } polTxt = norm(polTxt);          /* Studio 3.10.9: one card per policy, so the policies run over to the next page until the TOTAL COVERS table */
   ok(polPage > 0 && /Budget Insurance 100200300 will be replaced by BrightRock quote CP 400500600/.test(polTxt) && /Liberty L-900|Will not be replaced/.test(polTxt) && /Broker changed on 30\/11\/2026/.test(polTxt), '6. the PDF\'s policies page (page ' + polPage + ') carries the red notes and the broker line: ' + polTxt.slice(0, 260));
   for (const [pg, name] of [[pageOf(/Underwriting outcome/), 'quote'], [polPage, 'policies']]) if (pg) cp.execFileSync('pdftoppm', ['-f', String(pg), '-l', String(pg), '-r', '90', '-png', '-singlefile', pdfFile, out + '/r13-pdf-' + name]);
 
@@ -232,7 +232,9 @@ srv.listen(0, async () => {
   const ar = await p2.evaluate(a => { const r = OV.docs.applyAstute(OV.app.state, a, 'Astute Report - 20.11.26.pdf'); OV.app.redraw(); return { filled: r.policies.filled, unmatched: r.policies.unmatched }; }, AS);
   await p2.evaluate(() => OV.app.go('policies')); await p2.waitForTimeout(400);
   ok(ar.filled.length === 1 && ar.unmatched.length === 0, '9. the Astute report fills the Budget Insurance policy that has no schedule: ' + JSON.stringify(ar));
-  const row = await p2.evaluate(() => { const rows = [...document.querySelectorAll('#main tbody[data-comp^="polrow"]')]; const r = rows.filter(x => /Budget Insurance/.test(x.textContent))[0]; return { t: r.textContent.replace(/\s+/g, ' ').trim(), cells: [...r.querySelectorAll('td')].map(c => c.textContent.replace(/\s+/g, ' ').trim()) }; });
+  const row = await p2.evaluate(() => { const rows = [...document.querySelectorAll('#main tbody[data-comp^="polrow"]')]; const r = rows.filter(x => /Budget Insurance/.test(x.textContent))[0];          /* Studio 3.10.9: the card is its heading tbody and the tbodies after it (lines with input boxes, Policy total), up to the next card */
+    const parts = [r]; let n = r.nextElementSibling; while (n && !(n.matches('tbody[data-comp^="polrow"]') || n.classList.contains('totbottom'))) { parts.push(n); n = n.nextElementSibling; }
+    const t = parts.map(x => x.textContent + ' ' + [...x.querySelectorAll('input')].map(i => i.value).join(' ')).join(' '); return { t: t.replace(/\s+/g, ' ').trim(), cells: [...r.querySelectorAll('td')].map(c => c.textContent.replace(/\s+/g, ' ').trim()) }; });
   ok(/Astute 20\/11\/2026/.test(row.t) && /Budget Life Plus/.test(row.t) && /750,000/.test(row.t.replace(/\s/g, ',').replace(/,+/g, ',')) || /750[\s,]?000/.test(row.t), '9. the row names its source and date and shows the cover: "' + row.t.slice(0, 160) + '"');
   await p2.screenshot({ path: out + '/r13-astute.png' });
   const pst = await p2.evaluate(() => { const i = OV.app.state.blocks.policies.items[0]; const t = OV.calc.totals(i); return { st: i.st, by: i.by, src: i.src.kind + '/' + i.src.date + '/' + i.src.page, lines: i.lines.length, life: t.life.lump, ip: t.ip.monthly, prem: i.premium }; });

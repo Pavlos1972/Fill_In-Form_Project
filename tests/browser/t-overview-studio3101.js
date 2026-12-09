@@ -36,7 +36,7 @@ srv.listen(0, async () => {
     ok(/Keyman policy/.test(rows[0]) && /Buy and sell policy/.test(rows[1]), 'Studio: each row carries its type label');
     ok(/Astute 01\/11\/2026/.test(rows[0]), 'Studio: the Astute-only policy names its source and date');
     ok(await p.evaluate(() => [...document.querySelectorAll('#main table.bizpols tr.pol')].every(r => r.querySelector('[data-delsched], [data-delpol]') && r.querySelector('.dvrow'))), 'Studio: each business policy has the Remove buttons and its View / See more buttons');
-    ok(await p.evaluate(() => document.querySelectorAll('#main table.bizpols > thead th').length === 10 && /Retrenchment protector/.test(document.querySelector('#main table.bizpols thead').innerText) && /Waiting period/.test(document.querySelector('#main table.bizpols thead').innerText)), 'Studio: the standard table\'s columns');
+    ok(await p.evaluate(() => { const hs = [...document.querySelectorAll('#main table.bizpols tr.phd')]; return hs.length === 2 && hs.every(h => h.cells.length === 11 && /Retrenchment protector/.test(h.innerText) && /Waiting period/.test(h.innerText)); }), 'Studio: the standard table\'s columns');          /* Studio 3.10.9: no summary thead; each policy card has the standard heading row (eleven columns) */
     const bt = await p.evaluate(() => { const r = document.querySelector('#main table.bizpols tr.tot.grand'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Total business cover/.test(bt) && /R3,500,000\.00/.test(bt) && /R2,150\.00/.test(bt), 'Studio: Business cover has its own Total row (' + bt + ')');
     await p.evaluate(() => OV.app.openAll()); await p.waitForTimeout(300);
