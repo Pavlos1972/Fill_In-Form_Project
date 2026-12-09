@@ -395,7 +395,6 @@
     ps.forEach(function (e, k) {
       var it = e.item, rpp = calc.ratesOf(state, it), j = calc.isJoint(it);
       var phd = t(calc.polName(it) + (j ? ' \u00b7 Joint life' : '') + ' \u00b7 ' + calc.polStart(it));
-      if (y > 170) { doc.addPage(); y = 14; }
       y += headWithRates(doc, phd, rpp, M, y + (k ? 10 : 6), DEEP);          /* Studio 3.10 (item 9): wraps inside the page; the rates in red beside the number */
       y = note(doc, y + (k ? 10 : 6), [it.product, lives(it), calc.policyTypeLabel(curState, it, true), calc.schedWord(it)].filter(Boolean).join('  |  '), MUTED);
       y = note(doc, y, bkLine(it), MUTED);

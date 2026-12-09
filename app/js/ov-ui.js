@@ -500,7 +500,7 @@
       (r.termNA ? NA_TD : '<td>' + inpShow(p + '.term', 'text', 'term', r.term) + '</td>') + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
       (T.retrCol ? (calc.isNum(r.retr) ? '<td class="c retr" data-retr="' + (r.other ? 'other' : 'self') + '"><span class="a">' + esc(calc.retrText(r.retr).replace(/ p\.m\.$/, '')) + '</span><small class="pm">p.m.</small></td>' : '<td class="c retr"><span class="na">N/A</span></td>') : '') +
       (r.wait.na ? NA_TD : '<td>' + inpShow(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
-      (k === 0 ? '<td class="c aci1c" rowspan="' + n + '"><span class="aci" data-aci="' + c.id + '">' + (T.aci ? esc(T.aci) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td>' : '') +
+      (k === 0 ? '<td class="c aci1c" rowspan="' + n + '"><span class="aci" data-aci="' + c.id + '"' + (T.aciFull && T.aciFull !== T.aci ? ' title="' + esc(T.aciFull) + '"' : '') + '>' + (T.aci ? esc(T.aci) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td>' : '') +
       (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShow(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
       (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + (T.premiumLabel ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : '') + (T.premiumOther ? '<small class="jprem">' + esc(T.premiumOther) + '</small>' : '') + '</td>' : '') + '</tr>';
   }
@@ -1403,7 +1403,7 @@
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
-  var POL_PCT = [13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9];          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
+  var POL_PCT = [15, 11, 10, 9, 10, 10, 6, 10, 5, 5, 9];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;
@@ -1440,7 +1440,7 @@
   var fitT = null;
   function paintComputed() {
     document.querySelectorAll('[data-comp]').forEach(function (el) { var q = el.getAttribute('data-comp').split('|'); el.innerHTML = compHTML(q[0], q[1]); });
-    document.querySelectorAll('[data-aci]').forEach(function (el) { var id = el.getAttribute('data-aci'), q = id && (store.findQuote(state, id) || calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]); el.innerHTML = q ? (aciHTML(q) || '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') : ''; });          // spec 4.3: every line shows the policy's or the quote's ACI
+    document.querySelectorAll('[data-aci]').forEach(function (el) { var id = el.getAttribute('data-aci'), q = id && (store.findQuote(state, id) || calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]); el.innerHTML = q ? (!q.kind && !q.counterOf && !store.findQuote(state, id) ? (calc.aciShort(calc.fmtAci(q)) ? esc(calc.aciShort(calc.fmtAci(q))) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') : (aciHTML(q) || '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>')) : ''; });          /* Studio 3.10.9: a policy keeps its short ACI after a redraw (the helper's finding) */          // spec 4.3: every line shows the policy's or the quote's ACI
     fitTables(); paintView();
   }
   function paintStatuses() {

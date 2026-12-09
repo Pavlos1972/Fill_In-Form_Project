@@ -69,7 +69,7 @@
     var pc = /(\d+(?:[.,]\d+)?)\s*%/.exec(s), age = /age[\s-]*(rat|adjust|relat|bas)/i.test(s), fx = /fixed|level/i.test(s);
     if (age) return pc ? pc[1].replace(',', '.') + '% + age rated' : 'Age rated';
     if (pc) return pc[1].replace(',', '.') + '%' + (fx ? ' fixed' : '');
-    return s.split(/[.;(]/)[0].trim().slice(0, 24);
+    var w = s.split(/[.;(]/)[0].trim().split(/\s+/), o = ''; for (var i = 0; i < w.length && (o + ' ' + w[i]).trim().length <= 22; i++) o = (o + ' ' + w[i]).trim(); return (o || w[0]) + '\u2026';          /* whole words only, the full wording in the details and on hover */
   }
   /* What a cell shows: a number as rand, "N/A" and "Not found" as they are, nothing known as an empty string. */
   function show(v) { return isNum(v) ? fmtR(v) : (v === 'N/A' || v === 'Not found' ? v : ''); }

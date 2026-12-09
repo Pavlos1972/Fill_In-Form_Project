@@ -109,7 +109,7 @@ test('the lines show the SAME ACI words as the quote\'s own (also when the words
   assert.strictEqual(calc.fmtAci({ aci: 7.5, lines: [] }), '7.5% fixed');
   const s = filled(); const r = read(s, [Object.assign({}, HOUSE, { aciText: '10% + age rater' })], { aciText: null });
   assert.strictEqual(r.aciText, '10% + age rater', 'reading: the words a line carries become the quote\'s');
-  assert.ok(/data-aci="' \+ c\.id \+ '">' \+ \(T\.aci \? esc\(T\.aci\)/.test(app('js/ov-ui.js')) && calc.stdTable(r).aci === '10% + age rater', 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too; Studio 3.4: ONE merged ACI cell from calc.stdTable)');
+  assert.ok(/data-aci="' \+ c\.id \+ '"' \+ \(T\.aciFull[^\n]*?'>' \+ \(T\.aci \? esc\(T\.aci\)/.test(app('js/ov-ui.js')) && calc.stdTable(r).aci === '10% + age rater', 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too; Studio 3.4: ONE merged ACI cell from calc.stdTable)');
 });
 
 test('the page: one load button, a More menu, Settings, no Documents panel, no block numbers, a bar under a block\'s name', () => {
