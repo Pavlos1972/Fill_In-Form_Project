@@ -81,5 +81,5 @@ test('item 4 (Paul 11:12): a Studio reading\'s cost is taken off the Fact Find\'
 test('the page is 3.5.5, the layout stays 0.1; the changed files carry new tags; the quote table is untouched (its code did not change)', () => {
   assert.ok(/^3\.(5\.[56]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[1234567])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=2026120(?:3[bcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[ab])').test(html), f));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=2026120(?:3[bcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abc])').test(html), f));
 });

@@ -97,6 +97,19 @@
     if (l && !rt) { rt = document.createElement('span'); rt.className = 'rt'; l.appendChild(rt); }
     if (rt) rt.insertAdjacentHTML('beforeend', badge(c.st, 'f:' + id));
   }
+  /* 6.5 (Paul 09/12 11:58): a Capital Legacy plan is never an existing personal risk policy: a risk row that names one moves to Estate protection (Capital Legacy) at once, with Undo. */
+  var LEG_IDS = ['has_legacy', 'leg_prov', 'leg_no', 'leg_prem', 'leg_broker', 'n_legacy', 'has_risk'];
+  function riskLegacyMove(how) {
+    if (!(state.l.risk || []).some(store.isLegacyRow)) return false;
+    var before = JSON.parse(JSON.stringify({ l: state.l.risk, h: state.history || [], f: LEG_IDS.map(function (id) { return state.f[id]; }) }));
+    var e = store.legacyFromRisk(state, how === 'voice' ? 'Voice' : 'Typed');
+    if (!e.length) return false;
+    touch(); redraw();
+    toastUndo('Moved to Estate protection (Capital Legacy): a legacy protection plan is never an existing personal risk policy.', function () {
+      state.l.risk = before.l; state.history = before.h; LEG_IDS.forEach(function (id, n) { if (before.f[n]) state.f[id] = before.f[n]; }); touch(); redraw();
+    });
+    return true;
+  }
   /* A toast with an Undo button (4.1). */
   function toastUndo(msg, undo, ms) {
     var t = $('#toast'); t.textContent = msg + ' ';
@@ -986,6 +999,7 @@
       if (condIds[t.dataset.f]) { redraw(); var again = document.querySelector('[data-f="' + t.dataset.f + '"]'); if (again) again.focus(); if ((state.unplaced || []).length && vmRetryUnplaced) vmRetryUnplaced(); } else refreshLive();
     } else if (t.dataset.l) {
       var key = t.dataset.l, i = +t.dataset.i, k = t.dataset.k, col = schema.lists[key].cols.filter(function (c) { return c.k === k; })[0], row0 = state.l[key][i];
+      if (!row0) return;          // 6.5: the row has just left the list (a Capital Legacy plan moved out of the risk list) and its box lost focus as the page was redrawn
       var v2 = t.value;
       if (v2.trim() === '') vm.noSweep[key + ':' + i + ':' + k] = 1;
       if (key === 'shares' && k === 'id' && v2.trim()) { var clashMsg2 = idClashMsg(v2, { list: 'shares', i: i }); if (clashMsg2) { t.value = row0.d.id; toast(clashMsg2); return; } }
@@ -994,6 +1008,7 @@
       /* A child's education stage follows the date of birth until it is set by hand. */
       var autoStage = key === 'kids' && k === 'dob' && (row0.d.stage === '' || row0.d.stage === FF.calc.rowCalc('stage', row0, ctx()));
       store.setCell(state, key, i, k, v2);
+      if (key === 'risk' && (k === 'prov' || k === 'notes') && riskLegacyMove('typed')) return;          // 6.5
       if (key === 'debts' && k === 'term') t.value = row0.d.term;                              // "20 years" typed here is kept as 240 months
       if (key === 'kids' && k === 'name' && /\s/.test(v2.trim())) {                          // "Anna Kuiper" typed in the Name box: the surname goes to its own box
         kidsNameFix(row0, true);
@@ -1961,6 +1976,7 @@
       var auto = c.list === 'kids' && c.k === 'dob' && (row.d.stage === '' || row.d.stage === FF.calc.rowCalc('stage', row, ctx()));   // a child's stage follows the date of birth until set by hand
       vm.undo.push({ kind: 'cell', list: c.list, i: c.i, k: c.k, prev: { v: prev, st: row.st } });
       store.setCell(state, c.list, c.i, c.k, value, res.status === 'verify' ? 'verify' : 'heard');
+      if (c.list === 'risk') setTimeout(function () { riskLegacyMove('voice'); }, 0);          // 6.5: after this line's work, a Capital Legacy row leaves the risk list
       if (c.list === 'debts' && c.k === 'asset' && voiceAsset) voiceAsset.add(row);
       if (c.list === 'debts' && (c.k === 'type' || c.k === 'desc' || c.k === 'notes') && row.d.asset !== '' && row.d.asset !== 'R 0.00' && voiceAsset && voiceAsset.has(row) && debtNoAsset(row)) {      // it turned out to be an overdraft or a card: the asset value voice put in is taken out again
         vm.undo.push({ kind: 'cell', list: 'debts', i: c.i, k: 'asset', prev: { v: row.d.asset, st: row.st } }); row.d.asset = 'R 0.00'; voiceAsset['delete'](row); vm.noSweep['debts:' + c.i + ':asset'] = 1; vmLog('took out the Asset value: that debt is not secured on anything');
@@ -2368,7 +2384,7 @@
       case 'cell':                                                              // Claude: a value for a box of a row that is there
         var rn = state.l[a.list].length, ri = a.row === 'last' ? Math.max(rn - 1, 0) : a.row - 1;
         if (a.row !== 'last' && ri >= rn) { vmLog('left alone: a box of ' + vidx.lists[a.list].title.toLowerCase() + ' row ' + a.row + ', which is not there (a new row is only started when a new one is introduced)'); return null; }       // "No" said twice must not open a Debt 3 with only a "No" in it
-        if (a.list === 'risk' && a.col === 'notes' && state.l.risk[ri] && vmRerouteRisk({ prov: state.l.risk[ri].d.prov, spend: state.l.risk[ri].d.spend, broker: state.l.risk[ri].d.broker, notes: a.value })) return null;          // 5.6
+        if (a.list === 'risk' && a.col === 'notes' && state.l.risk[ri] && vmRerouteRisk({ prov: state.l.risk[ri].d.prov, spend: state.l.risk[ri].d.spend, broker: state.l.risk[ri].d.broker, notes: a.value })) { if (store.isLegacyRow({ d: { prov: state.l.risk[ri].d.prov, notes: a.value } })) { state.l.risk[ri].d.notes = a.value; setTimeout(function () { riskLegacyMove('voice'); }, 0); } return null; }          // 5.6
         var said = vmCur ? String(vmCur.shown || vmCur.text || '') : '';
         if (a.list === 'kids' && a.col === 'sname' && state.l.kids[ri] && state.l.kids[ri].d.name && /\b(?:second|middle) names?\b/i.test(said) && !/\b(?:surname|last name|family name)\b/i.test(said)) {          // "his second name is Dorian" is a middle name: it follows the first name, it is not the surname
           var kr = state.l.kids[ri], prevName = kr.d.name, middle = String(a.value == null ? '' : a.value).trim();

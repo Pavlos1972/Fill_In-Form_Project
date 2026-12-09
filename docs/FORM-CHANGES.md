@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Fact Find 6.5: 9 December 2026 (Fact Find 6.4 to 6.5; the Risk Application 1.9, the Investment Application 1.7 and Client Overview Studio 3.10.7 keep their numbers)
+
+- **No id, list, box, choice, sum or saved-file key changed.** `store.legacyFromRisk` / `store.isLegacyRow`: a risk row naming Capital Legacy (provider; or notes with no provider: legacy protection plan, executor's fees cover) moves into `has_legacy`, `leg_prov`, `leg_no` (a PN number), `leg_prem` (the row's spend), `leg_broker` and `n_legacy` (empty boxes amber; a different value already there is kept, made amber and the row's value written in `n_legacy`), leaves `l.risk` (the risk spend total drops) and is told in `history`; `has_risk` turns amber when no other risk row is left. Run once by `store.fromJSON` and by the page when a risk row's provider or notes is typed (`riskLegacyMove`, with Undo) or written by voice. The saved file: a 6.4 file with such a row opens with it moved (the saved file changes only when it is saved again).
+
 ## Client Overview Studio 3.10.7: 9 December 2026 (Studio 3.10.6 to 3.10.7; the Fact Find 6.4, the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)
 
 - **No id, list, box, choice or sum of the Fact Find changed. Overview contract revision rr: optional keys `fixed` (a need line) and `balCheck` (an FNA); reader 3.10.7.**

@@ -27,8 +27,8 @@ function ffClient(withPlan) {
 }
 
 test('6.4: the Estate protection (Capital Legacy) block is its own block after the personal risk list, with new ids only; details only when Yes', () => {
-  assert.strictEqual(schema.version, '6.4'); assert.strictEqual(require(APP + '/js/build.js').BUILD, '6.4');
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="6.4">'), f));
+  assert.match(schema.version, /^6\.[45]$/); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);          // 6.4, or 6.5 which followed it
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="' + schema.version + '">'), f));
   const blocks = schema.sections.find(x => x.id === 'cover').blocks, i = blocks.findIndex(b => b.title === 'Estate protection (Capital Legacy)');
   assert.ok(i > blocks.findIndex(b => b.list === 'risk') && i < blocks.findIndex(b => b.list === 'grp'), 'after the personal risk list, before group risk');
   assert.deepStrictEqual(blocks[i].fields.map(f => f.id), IDS);
