@@ -50,8 +50,8 @@
   function pathGet(state, path) { var o = state; pathParts(path).forEach(function (k) { o = o == null ? undefined : o[k]; }); return o; }
   /* Set the value at a path ("blocks.fna.quotes.0.lines.2.life.lump"). The row it belongs to becomes "confirmed" and "person" (somebody typed it). Returns the value stored. */
   function setPath(state, path, text, kind) {
-    var parts = pathParts(path), o = state, owner = null, val = parseCell(text, kind);
-    for (var i = 0; i < parts.length - 1; i++) { o = o[parts[i]]; if (o == null) return undefined; if (typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, 'st')) owner = o; }
+    var parts = pathParts(path), o = state, owner = null, ownerAt = -1, val = parseCell(text, kind);
+    for (var i = 0; i < parts.length - 1; i++) { o = o[parts[i]]; if (o == null) return undefined; if (typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, 'st')) { owner = o; ownerAt = i; } }
     var last = parts[parts.length - 1];
     o[last] = val;
     if (parts.length >= 3) { var ln = pathGet(state, parts.slice(0, -2).join('.')); if (ln && ln.via && typeof ln.via === 'object') delete ln.via[parts.slice(-2).join('.')]; if (ln && ln.oldsrc && typeof ln.oldsrc === 'object') delete ln.oldsrc[parts.slice(-2).join('.')]; }          /* Studio 3.5: and no longer from an overview or a Fact Find */          // a figure somebody types is no longer "from the FNA quote" or "from the email"
@@ -60,11 +60,19 @@
     var am = /^(blocks\.policies\.items\.\d+)\.aciText$/.exec(path); if (am) { var ap = pathGet(state, am[1]), fx = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*(?:fixed)?\s*$/i.exec(String(val || '')), ag = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*\+\s*age/i.exec(String(val || '')); if (ap && (fx || ag)) ap.aci = calc.r2(parseFloat((fx || ag)[1].replace(',', '.'))); }          /* Studio 3.2 (item 3): the policy's ONE ACI box: "10% fixed" or "7.5% + age rated"; the percentage key follows it */
     var tb = /^(.*\.lines\.\d+)\.bank$/.exec(path); if (tb) { var tln = pathGet(state, tb[1]); if (tln && typeof tln === 'object') { tln.via = tln.via && typeof tln.via === 'object' ? tln.via : {}; tln.via.bank = 'typed'; if (tln.oldsrc) delete tln.oldsrc.bank; } }          // Studio 3.5.6: a bank the adviser types is his: never cleaned away as another debt's bank
     var tr = /^(.*\.terms\.(?:loadings|exclusions)\.\d+)\.[A-Za-z]+$/.exec(path); if (tr) { var trow = pathGet(state, tr[1]); if (trow && typeof trow === 'object') trow.by = 'person'; }          // a figure typed in a term row is the adviser's, whatever its colour: a second reading of the letter does not overwrite it
-    if (owner && !CHOICE.test(path)) { owner.st = 'confirmed'; owner.by = 'person'; delete owner.match; }                          // a person's typing is a person's check: the page's automatic match is over
+    if (owner && !CHOICE.test(path)) { owner.st = 'confirmed'; owner.by = 'person'; delete owner.match; }
+    if (owner && ownerAt >= 0 && !CHOICE.test(path)) { owner.typed = owner.typed && typeof owner.typed === 'object' ? owner.typed : {}; owner.typed[parts.slice(ownerAt + 1).join('.')] = true; }          /* Studio 3.10.9 (item 9): the figures Paul really TYPED (a tick is not typing): only these beat a newer document */
     return val;
   }
   /* A row (a quote, a line, an item) is checked by a person: it turns green. */
   /* Studio 3.5.3 (item 2): Paul accepts a check: kept in the file (settings.accepted, by the check's own words, so it comes back when its figures change); undone from the Checks panel */
+  /* Studio 3.10.9 (item 6): another insurer's policy: Paul's choice of Standard rates / Loadings and/or exclusions, and the terms he types or reads from the schedule (saved with the policy; a Re-read never touches them) */
+  function setTermsChoice(state, path, v) { var it = pathGet(state, path); if (!it) return false; if (v === 'standard' || v === 'terms') it.termsChoice = v; else delete it.termsChoice; return true; }
+  function setTermsText(state, path, text, src) {
+    var it = pathGet(state, path); if (!it) return false; var tx = String(text || '');
+    if (!tx.trim()) { delete it.termsText; return true; }
+    it.termsText = { text: tx, src: src && typeof src === 'object' ? src : { kind: 'typed', date: schema.todayDMY() } }; return true;
+  }
   function acceptCheck(state, key, on) {
     state.settings = state.settings || {}; var a = state.settings.accepted = state.settings.accepted || {};
     if (on === false) delete a[key]; else a[key] = { by: 'Paul', at: schema.todayDMY() };
@@ -580,7 +588,7 @@
     };
     var ipAge = parseInt(f('ip_age'), 10);
     return {
-      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), gender: f('gender'), spouse: f('sp_name'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
+      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), gender: f('gender'), marital: f('marital'), spouse: f('sp_name'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
       children: rows('kids').filter(function (d) { return str(d.name) || str(d.sname); }).map(function (d) { return { name: str(d.name), sname: str(d.sname), dob: str(d.dob), cost: money(d.cost) }; }),
       debts: rows('debts').filter(any).map(function (d) { return { type: str(d.type), prov: str(d.prov), desc: str(d.desc), bal: money(d.bal), inst: money(d.inst), sinst: money(d.sinst), term: str(d.term), payer: str(d.payer) }; }),
       risk: keyed('risk', ['prov', 'spend', 'broker', 'notes']), grp: keyed('grp', ['prov', 'spend', 'broker', 'notes']),
@@ -921,7 +929,7 @@
     return out;
   }
 
-  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

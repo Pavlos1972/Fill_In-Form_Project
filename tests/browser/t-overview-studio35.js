@@ -134,11 +134,12 @@ srv.listen(0, async () => {
 
   /* ---- every page at 1440 px, as Paul sees it; no reference text anywhere ---- */
   const pages = await p.evaluate(() => [...document.querySelectorAll('#nav [data-block]')].map(e => e.getAttribute('data-block')).filter((v, i, a) => a.indexOf(v) === i));
+  /* Studio 3.10.9: a policy's lines are always on its card now; the amber check of Studio 3.10.5 (1a) under a debt ("Monthly instalment: the Fact Find has R a, the classic overview has R b") names both figures: it is a check, not a reference note */
   const REF = /Use R[\d,]|old documents differ|from the old (overview|Fact Find)|taken from the|from the (newest |current )?(overview|Fact Find) [A-Z0-9]/i;
   let refHits = [], openHits = [];
   for (const pg of pages) {
     await p.evaluate(x => OV.app.go(x), pg); await p.waitForTimeout(250);
-    const r = await p.evaluate(() => ({ text: document.querySelector('#main').innerText + (document.querySelector('#main small.via') ? ' taken from the (a via note)' : '') + ([...document.querySelectorAll('#main small.why')].some(x => /from the|overview|fact find/i.test(x.textContent)) ? ' taken from the (a note under a need)' : ''), open: [...document.querySelectorAll('#main button.see')].filter(x => /See less/.test(x.textContent)).length }));
+    const r = await p.evaluate(() => ({ text: document.querySelector('#main').innerText + (document.querySelector('#main small.via') ? ' taken from the (a via note)' : '') + ([...document.querySelectorAll('#main small.why')].some(x => /from the|overview|fact find/i.test(x.textContent) && !/\bhas R[\d,.]+.*\bhas R[\d,.]+/.test(x.textContent)) ? ' taken from the (a note under a need)' : ''), open: [...document.querySelectorAll('#main button.see')].filter(x => /See less/.test(x.textContent)).length }));
     if (REF.test(r.text)) refHits.push(pg + ': ' + REF.exec(r.text)[0]);
     if (r.open) openHits.push(pg + ': ' + r.open);
     await p.screenshot({ path: out + '/s35-page-' + pg.replace(/[^a-z0-9]+/gi, '_') + '.png', fullPage: true });

@@ -81,7 +81,7 @@ srv.listen(0, async () => {
     ok(!W.scr && W.wol && !W.pdf && !W.pres, '(WOL) the screen shows Whole of life (WOL), and 99/99/9999 is nowhere on the screen, in the PDF or in the Presentation: ' + JSON.stringify(W));
     ok(d.extras && d.extras.length === 2 && d.extras[0].monthly === 11111.11 && d.extras[1].monthly === 12345.67 && /MRS/.test(d.extras[0].lifeAssured), '(A) each life\'s Retrenchment Protector: ' + JSON.stringify(d.extras));
     await p.evaluate(() => { OV.app.go('policies'); if (OV.app.openAll) OV.app.openAll(); }); await p.waitForTimeout(500);
-    const xs = await p.evaluate(() => Array.from(document.querySelectorAll('#main table.lines td.retr')).map(x => x.innerText.replace(/\s+/g, ' ').trim()));          /* Studio 3.10.8: its own Retrenchment column */
+    const xs = await p.evaluate(() => Array.from(document.querySelectorAll('#main tbody.plines td.retr')).map(x => x.innerText.replace(/\s+/g, ' ').trim()));          /* Studio 3.10.8: its own Retrenchment column */
     ok(xs.some(x => /R6,000\.00/.test(x)) && xs.some(x => /R9,000\.00/.test(x)), '(A) Studio (3.10.8): each life\'s Retrenchment Protector in the Retrenchment column: ' + JSON.stringify(xs));
     const tot = await p.evaluate(() => { const r = document.querySelector('#main tr.tot.grand'); return r ? r.innerText : ''; });
     ok(/R6,000\.00/.test(tot) && !/R9,000/.test(tot), '(A) Studio 3.10.8 (Paul 09/12 12:38): Total covers carries only the client\'s own Retrenchment Protector: ' + tot.replace(/\s+/g, ' '));

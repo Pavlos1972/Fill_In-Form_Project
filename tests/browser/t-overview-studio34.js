@@ -41,12 +41,14 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
     const rows = [...t.querySelectorAll('tbody tr')].filter(tr => tr.classList.contains('ln') || tr.hasAttribute('data-ben'));
     return { head: th.map(x => x.textContent.replace(/\\s+/g, ' ').trim()), x: th.map(x => +((x.getBoundingClientRect().left - r.left) / r.width).toFixed(3)),
       needs: rows.map(tr => tr.cells[0].textContent.replace(/\\s+/g, ' ').replace(/^(?:(?:\u2713|to check)\\s*)+/, '').trim()),
-      dread: rows.filter(tr => /Additional expense/i.test(tr.cells[0].textContent)).map(tr => [...tr.cells].slice(2, 7).map(c => [/N\\/A/.test(c.textContent), !!c.querySelector('input')])),
-      aci: t.querySelectorAll('td[rowspan]').length, tots: [...t.querySelectorAll('tr.tot:not(.prem):not(.balnote):not(.refs)')].map(tr => tr.cells[0].textContent.trim()), text: t.textContent };
+      dread: rows.filter(tr => /Additional expense/i.test(tr.cells[0].textContent)).map(tr => [...tr.cells].filter((c, k) => k !== th.findIndex(x => /^Retrenchment/.test(x.textContent.trim()))).slice(2, 7).map(c => [/N\\/A/.test(c.textContent), !!c.querySelector('input')])),
+      aci: t.querySelectorAll('td[rowspan]').length, tots: [...t.querySelectorAll('tr.tot:not(.prem):not(.balnote):not(.refs):not(.feerow)')].map(tr => tr.cells[0].textContent.trim()), text: t.textContent };
   }`;
   const studio = await p.evaluate(async (READ) => {
     const read = eval(READ), outT = [];
-    for (const g of ['policies', 'now:needs', 'review:servicing', 'review:new']) { OV.app.go(g); OV.app.openAll(); await new Promise(x => setTimeout(x, 150)); document.querySelectorAll('#main table.lines.std').forEach(t => { if (t.offsetParent) outT.push(Object.assign({ page: g }, read(t))); }); }
+    /* Studio 3.10.9: every policy is a card of the ONE policies table: its heading row (tr.phd), its lines (tbody.plines) and its Policy total (tbody ptot|id) are read as one standard table, measured against the whole table's width */
+    const card = pl => { const tbl = pl.closest('table'), parts = [pl], nx = pl.nextElementSibling; if (nx && /^ptot\|/.test(nx.getAttribute('data-comp') || '')) parts.push(nx); return { getBoundingClientRect: () => tbl.getBoundingClientRect(), querySelectorAll: q => q === 'thead th' ? pl.querySelectorAll('tr.phd th') : parts.reduce((a, x) => a.concat([...x.querySelectorAll(q)]), []), textContent: parts.map(x => x.textContent).join(' '), offsetParent: pl.offsetParent }; };
+    for (const g of ['policies', 'now:needs', 'review:servicing', 'review:new']) { OV.app.go(g); OV.app.openAll(); await new Promise(x => setTimeout(x, 150)); document.querySelectorAll('#main table.lines.std').forEach(t => { if (t.offsetParent) outT.push(Object.assign({ page: g }, read(t))); }); document.querySelectorAll('#main table.pols tbody.plines').forEach(pl => { if (pl.offsetParent) outT.push(Object.assign({ page: g }, read(card(pl)))); }); }
     return outT;
   }, READ);
   ok(studio.length >= 4, '1a. the entry screen draws ' + studio.length + ' standard tables (two policies, the FNA, the servicing quote and more)');
@@ -61,11 +63,11 @@ const HEAD = ['Need', 'Term', 'Life cover', 'Severe illness', 'Lump sum disabili
   ok(studio.filter(t => t.needs.length).every(t => JSON.stringify(shape(t)) === JSON.stringify(want)), '1d. the rows are Household, the child, one Debt per debt, Death-related, Additional expense on every table: ' + JSON.stringify(studio.map(shape)));
   ok(studio.every(t => t.dread.every(r => r.every((c, i) => i === 1 ? !c[0] : (c[0] && !c[1])))), '1e. the additional expense line has one valid cell (Severe illness); Life cover, Lump sum disability, Income protector and Waiting period are N/A with no box');
   ok(studio.every(t => t.aci === 2), '1f. the ACI and the premium are each ONE cell for the whole table');
-  ok(studio.every(t => { const l = t.tots.slice(-2); return (l[0] === 'Total covers' || /^Policy total/.test(l[0])) && l[1] === 'Total income protected'; }) && !studio.some(t => /Total lump sum/.test(t.text)), '1g. the totals rows are Total covers and Total income protected (never Total lump sum)');
+  ok(studio.every(t => { const l = t.tots.slice(-2); return (l[0] === 'Total covers' || /^Policy total/.test(l[0])) && l[1] === 'Total income protected'; }) && !studio.some(t => /Total lump sum/.test(t.text)), '1g. the totals rows are Total covers and Total income protected (never Total lump sum): ' + JSON.stringify(studio.map(t => t.tots)));
   /* the ABI: base increase 3% plus the need's tracker */
-  const abi = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const t = document.querySelector('#main table.lines.std'); return [...t.querySelectorAll('tbody tr.ln')].map(tr => { const c = [...tr.cells], i = { 11: 9, 10: 8, 9: 8, 8: 7 }[c.length]; const inp = c[i].querySelector('input'); return (inp ? inp.value + (inp.value ? '%' : '') : c[i].textContent).replace(/%%/, '%').trim(); }); });
+  const abi = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const t = document.querySelector('#main table.pols tbody.plines');          /* Studio 3.10.9: the first policy card's lines */ return [...t.querySelectorAll('tbody tr.ln')].map(tr => { const c = [...tr.cells], i = { 11: 9, 10: 8, 9: 8, 8: 7 }[c.length]; const inp = c[i].querySelector('input'); return (inp ? inp.value + (inp.value ? '%' : '') : c[i].textContent).replace(/%%/, '%').trim(); }); });
   ok(abi[0] === '5%' && abi.slice(2, 5).every(x => /N\/A|^0%$/.test(x)) && abi[5] === '3%', '2. ABI = base increase + tracker on the screen (household 5%, a debt N/A or, Studio 3.7, the 0% its schedule prints; death 3%): ' + abi.join(' / '));
-  await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); document.querySelector('#main table.lines.std').scrollIntoView(); }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 's34-studio.png') });
+  await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); document.querySelector('#main table.pols tbody.plines').scrollIntoView(); }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(out, 's34-studio.png') });
 
   /* the Presentation */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400);

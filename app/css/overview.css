@@ -625,3 +625,46 @@ small.legmiss { display: block; color: #b45309; font-size: 11px; margin-top: 3px
 .ovt tr.tot.ptotal td { background: #f6f8fa; font-weight: 600; }
 .ovt tbody.totbottom tr.tothead th { background: #E7F6EC; color: #1f6b3b; border-top: 2px solid #2E9E57; } .ovt tbody.totbottom tr.tothead th.tch { text-align: left; }
 .ovt tbody.totbottom tr.tot.grand td { background: #FCEBDD; font-weight: 700; } .ovt tbody.totbottom tr.totnote td { font-size: 12px; color: #6b7a86; border-bottom: 2px solid #2E9E57; }
+
+/* Studio 3.10.9 (Paul's approved mock-up): one card per policy in one column grid */
+table.pcards tr.ph > td { background: #F3F8FB; padding: 0; }
+table.pcards .phead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 10px 12px; }
+table.pcards .phead .pname { font-size: 15px; }
+table.pcards .phead .rates { font-weight: 700; font-size: 13px; }
+table.pcards .phead .pmeta { font-size: 12px; color: #5b6770; }
+table.pcards .phead small.d { display: inline-block; margin: 0; }
+table.pcards .phead .dvrow { margin-left: auto; display: inline-flex; gap: 8px; }
+table.pcards tr.phd > th { background: #DDEFF9; }
+table.pcards tr.pgap > td { height: 14px; padding: 0; border-left: 0; border-right: 0; background: transparent; }
+table.pcards tr.pterms > td { background: #FFFBF2; }
+table.pcards tr.pmore > td { background: #fff; border-top: 2px solid #DDEFF9; }
+table.pcards tr.owner td { color: #6b7680; background: #fafbfc; }
+table.pcards small.selfnote, table.pcards small.spnote { display: block; font-size: 11px; color: #5b6770; }
+table.pcards tr.feerow small { color: #5b6770; }
+.ro { padding: 6px 0; font-size: 13px; }
+
+.oterms .tbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.oterms .seg { display: inline-flex; border: 1px solid #9fb3c0; border-radius: 999px; overflow: hidden; }
+.oterms .seg button.tch { border: 0; background: #fff; font: inherit; font-size: 12px; padding: 5px 12px; cursor: pointer; color: #33424d; }
+.oterms .seg button.tch + button.tch { border-left: 1px solid #9fb3c0; }
+.oterms .seg button.tch.on { background: #0F6E99; color: #fff; }
+.oterms .ambchip { background: #B7650B; color: #fff; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
+.oterms .lexchip { background: #C0392B; color: #fff; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
+.oterms .lexbox { margin-top: 8px; background: #FDECEA; border-radius: 8px; padding: 8px 10px; }
+.oterms .lexhead { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.oterms textarea.ttext { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; border: 1px solid #e3a59d; border-radius: 6px; padding: 6px 8px; resize: vertical; }
+/* Studio 3.10.9 (the helper's checks): a policy card's boxes keep the lines table's tight boxes so a figure is never cut; its column heads are aligned like their figures (round 2.4) */
+table.pcards tbody.plines input, table.pcards tbody.plines select { padding-left: 3px; padding-right: 3px; font-size: 12px; letter-spacing: -0.1px; }
+table.pcards tbody.plines input.notdoc { font-size: 10.5px; text-overflow: clip; }
+table.pcards tr.phd > th:not(:first-child) { text-align: right; }
+/* Studio 3.10.9: the card grid's widths: a debt's name and the waiting period fit (the Retrenchment column needs less) */
+.ovt.pols.pcards col.s-need { width: 15%; } .ovt.pols.pcards col.s-term { width: 11%; } .ovt.pols.pcards col.s-retr { width: 7%; } .ovt.pols.pcards col.s-wait { width: 9%; }
+table.pcards tr.phd > th:last-child { text-align: center; }
+table.pcards tr.phd > th:nth-child(-n+2) { text-align: left; }
+
+/* Studio 3.10.9 (the Fix Skills chat's real-file audit, faults 2, 4, 6): a closed card's figures as text; the life's name in bold with the product small under it; "Not on document" wraps inside the ACI cell; the Retrenchment protector heading wraps between words only */
+table.pcards tbody.plines span.ro { display: inline-block; white-space: nowrap; }
+table.pcards tbody.plines td:nth-child(2) span.ro, table.pcards tbody.plines td.need span.ro { white-space: normal; }
+table.pcards tbody.plines small.pdesc, table.pcards tbody.plines small.accchip { display: block; color: #555; font-size: 11.5px; line-height: 1.3; }
+table.pcards td.aci1c .aci .notdoc { display: block; white-space: normal; word-break: normal; overflow-wrap: normal; font-size: 10px; line-height: 1.2; }
+.ovt th.retrh, .ovt td.retrh, .ovt th.retr { font-size: 10.5px; white-space: normal; word-break: normal; overflow-wrap: normal; hyphens: none; letter-spacing: -.01em; }

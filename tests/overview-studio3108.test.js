@@ -48,8 +48,9 @@ test('(A) the summary row of each policy carries its own Retrenchment protector 
   assert.strictEqual(su.retr, 6000, 'the client\'s own Retrenchment Protector');
   assert.strictEqual(su.life, 1500000, 'the joint row is the client\'s own life');
   assert.strictEqual(calc.RETR_LABEL, 'Retrenchment protector');
-  assert.match(app('js/ov-ui.js'), /<th class="retrh">' \+ esc\(calc\.RETR_LABEL\) \+ '<\/th><th>Waiting period<\/th>/, 'the Studio summary heading');
-  assert.match(app('js/ov-pdf.js'), /'Income protector' \+ age, calc\.RETR_LABEL, 'Waiting period'/, 'the PDF summary heading');
+  /* Studio 3.10.9: the Studio and the PDF draw no policies summary table any more (every policy is a card): the column comes from the card's standard heading and the TOTAL COVERS table */
+  assert.match(app('js/ov-ui.js'), /<th class="retrh">' \+ esc\(calc\.RETR_LABEL\) \+ '<\/th>' : ''\)/, 'the Studio card heading (stdHeadHTML)');
+  assert.match(app('js/ov-pdf.js'), /'Income protector', calc\.RETR_LABEL\]/, 'the PDF TOTAL COVERS heading');
   assert.match(app('js/ov-present.js'), /th\('Income protector' \+ ageH, 'ip'\) \+ th\(calc\.RETR_LABEL, 'retr'\)/, 'the Presentation summary heading');
 });
 
@@ -65,7 +66,8 @@ test('(B) a policy card: a Retrenchment column, "Policy total" (on a joint polic
   assert.strictEqual(calc.stdTable(single, s).totals[0].label, 'Policy total');
   const q = store.addQuote(s, 'fna'); q.insurer = 'BrightRock'; const QT = calc.stdTable(q, s);
   assert.strictEqual(QT.retrCol, false, 'a quote keeps its ten columns'); assert.strictEqual(QT.totals[0].label, 'Total covers');
-  assert.match(app('js/ov-ui.js'), /spnote">spouse, not counted/); assert.match(app('js/ov-pdf.js'), /spouse, not counted/); assert.match(app('js/ov-present.js'), /spnote">spouse, not counted/);
+  /* Studio 3.10.9 (item 1): the other life's note reads "Joint life - not counted in <client>'s totals" */
+  assert.match(app('js/ov-ui.js'), /spnote">Joint life - not counted in ' \+ esc\(T\.client/); assert.match(app('js/ov-pdf.js'), /Joint life - not counted in ' \+ \(T\.client/); assert.match(app('js/ov-present.js'), /spnote">Joint life - not counted in ' \+ esc\(T\.client/);
 });
 
 test('(C) ONE Total covers row at the bottom: heading, the client\'s five figures (Retrenchment its own, never in the income protector), the premium, a note', () => {
@@ -76,9 +78,9 @@ test('(C) ONE Total covers row at the bottom: heading, the client\'s five figure
   assert.strictEqual(calc.totalCoversHeading(s), 'TOTAL COVERS: Lena, across all 2 personal risk policies');
   const n = calc.totalCoversNote(s); assert.match(n, /Life cover R[\d,.]+ \+ R1,500,000\.00/); assert.match(n, /Piet's figures are never added/); assert.match(n, /never added to the income protector/);
   const ui = app('js/ov-ui.js');
-  assert.match(ui, /dtl \+ '<tbody class="totbottom" data-comp="' \+ \(biz \? 'biztot' : 'poltot'\) \+ '\|">' \+ policyTots\(biz\) \+ '<\/tbody><\/table><\/div>'/, 'the Studio: below the last card');
+  assert.match(ui, /cards \+\s*'<tbody class="totbottom" data-comp="' \+ \(biz \? 'biztot' : 'poltot'\) \+ '\|">' \+ policyTots\(biz\) \+ '<\/tbody><\/table><\/div>'/, 'the Studio: below the last card');          /* Studio 3.10.9: after the cards of the one table */
   assert.match(app('js/ov-present.js'), /lineTabs \+ totTbl \+ post/, 'the Presentation: below the last policy');
-  const pdf = app('js/ov-pdf.js'); assert.ok(pdf.indexOf('calc.totalCoversHeading(state, list') > pdf.indexOf('ps.forEach(function (e) {\n      var lines = calc.activeLines(e.item)'), 'the PDF: after every policy');
+  const pdf = app('js/ov-pdf.js'); assert.ok(pdf.indexOf('ps.forEach(function (e, k) {') > 0, 'the PDF draws a card per policy'); assert.ok(pdf.indexOf('calc.totalCoversHeading(state, list') > pdf.indexOf('ps.forEach(function (e, k) {'), 'the PDF: after every policy');
   void joint;
 });
 
@@ -90,10 +92,10 @@ test('(E) Capital Legacy never under Personal risk policies or in Total covers',
 });
 
 test('version 3.10.8; the changed scripts carry new tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.8');
+  assert.ok(['3.10.8', '3.10.9'].includes(schema.pageVersion), schema.pageVersion);
   const h = app('overview.html');
-  ['ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261209d') >= 0, n));
-  ['overview', 'present'].forEach(n => assert.ok(h.indexOf('css/' + n + '.css?v=20261209d') >= 0, n));
+  ['ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261209d') >= 0 || h.indexOf(n + '.js?v=20261209f') >= 0 || h.indexOf(n + '.js?v=20261209g') >= 0 || h.indexOf(n + '.js?v=20261209h') >= 0, n));
+  ['overview', 'present'].forEach(n => assert.ok(h.indexOf('css/' + n + '.css?v=20261209d') >= 0 || h.indexOf('css/' + n + '.css?v=20261209f') >= 0 || h.indexOf('css/' + n + '.css?v=20261209g') >= 0, n));
 });
 
 /* ---------- Studio 3.10.8, second fault (Paul 13:04): LATEST INFORMATION WINS FOR A CURRENT POLICY. Invented policy 987650001 (Example Life), invented figures. ---------- */

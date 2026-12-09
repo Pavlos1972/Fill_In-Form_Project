@@ -31,9 +31,9 @@ srv.listen(0, async () => {
     /* (2) the Studio: one joint policy, two rows, the other life right under */
     await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(400);
     const jt = await p.evaluate(() => [...document.querySelectorAll('#main .jneed')].map(e => e.innerText.trim()));
-    ok(jt.length === 2 && /Joint Life Cover - Mrs Lena Voss/.test(jt[0]) && /Joint Life Cover - Mr Piet Voss/.test(jt[1]), 'Studio: "Joint Life Cover - Mrs Lena Voss" with "Joint Life Cover - Mr Piet Voss" right under it (' + jt.join(' | ') + ')');
+    ok(jt.length === 2 && /^Mrs L Voss$/.test(jt[0]) && /^Mr P Voss$/.test(jt[1]), 'Studio (3.10.9 item 5): "Mrs L Voss" with "Mr P Voss" right under it (' + jt.join(' | ') + ')');
     const st = await body();
-    ok(/Joint premium - covers Mrs Lena Voss and Mr Piet Voss \(the schedule gives no split\)/.test(st), 'Studio: the joint premium label');
+    ok(/Joint premium, covers both lives \(no split on the schedule\)/.test(st), 'Studio: the joint premium label');
     ok(/includes the joint Liberty 880011 premium of R1,450\.00, shared with Mr Piet Voss/.test(st), 'Studio: the total carries the joint premium note');
     ok(/R1,000,000\.00/.test(st) && !/R1,000,000(?![.\d])/.test(st), '(6) Studio: cover amounts with two decimals');
     await p.screenshot({ path: out + '/s310-joint.png', fullPage: false });
@@ -55,8 +55,8 @@ srv.listen(0, async () => {
     ok(!!(await p.$(row)), '(8) Undo brings it back');
     /* (2), (5), (6), (9) the PDF */
     const pdf = await pdfText('s310.pdf');
-    ok(/Joint Life Cover - Mrs/.test(pdf) && /Joint Life Cover - Mr\b/.test(pdf) && pdf.search(/Joint Life Cover - Mrs/) < pdf.search(/Joint Life Cover - Mr\b/), 'PDF: both joint rows, this life first');
-    ok(/Joint premium - covers Mrs Lena Voss and Mr Piet Voss/.test(pdf), 'PDF: the joint premium label');
+    ok(/Mrs L Voss/.test(pdf) && /Mr P Voss/.test(pdf) && pdf.search(/Mrs L Voss/) < pdf.search(/Mr P Voss/), 'PDF: both joint rows, this life first');
+    ok(/Joint premium, covers both lives/.test(pdf), 'PDF: the joint premium label');
     ok(!/\bthe client\b|client's/i.test(pdf), '(5) PDF: never "the client"');
     ok(!/R\d{1,3}(,\d{3})+(?![.,\d])/.test(pdf), '(6) PDF: no whole-rand amount');
     const fit = await p.evaluate(() => { const d = OV.app.makePdf(); const W = d.internal.pageSize.getWidth(); return W; });
@@ -65,7 +65,7 @@ srv.listen(0, async () => {
     await p.click('#btnPresent'); await p.waitForTimeout(600);
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(400);
     const pres = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-    ok(/Joint premium - covers Mrs Lena Voss and Mr Piet Voss/.test(pres) || /shared with Mr Piet Voss/.test(pres), 'Presentation: the joint premium is said');
+    ok(/Joint premium, covers both lives|joint premium/.test(pres) || /shared with Mr Piet Voss/.test(pres), 'Presentation: the joint premium is said');
     await p.screenshot({ path: out + '/s310-pres.png' });
     /* items 10 and 11: an Astute-only policy is asked about; the answer moves it; the Type of policy box moves it back; the label on the PDF and the Presentation */
     await p.click('#pBtnClose').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);

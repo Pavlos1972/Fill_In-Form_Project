@@ -36,8 +36,8 @@ srv.listen(0, async () => {
     const studio = await p.evaluate(() => document.querySelector('#main').innerText);
     ok(RIGHT.test(studio), 'Studio, Personal risk policies: the additional expense amount R412,300 is shown (severe illness)');
     ok(LSD.test(studio) && !WRONG.test(studio), 'Studio: Total covers lump sum disability is R10,100,000, never R10,512,300');
-    const dreadRow = await p.evaluate(() => { const r = [...document.querySelectorAll('#main tr')].filter(t => /Additional expense/.test(t.innerText))[0]; return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
-    ok(/R412,300/.test(dreadRow) && (dreadRow.match(/N\/A/g) || []).length >= 3, 'Studio: the dread row has R412,300 and N/A elsewhere: ' + dreadRow);
+    const dreadRow = await p.evaluate(() => { const r = [...document.querySelectorAll('#main tr')].filter(t => /Additional expense/.test(t.innerText))[0]; return r ? (r.innerText + ' ' + [...r.querySelectorAll('input')].map(i => i.value).join(' ')).replace(/\s+/g, ' ') : ''; });          /* Studio 3.10.9: a policy's figures sit in its card's input boxes (innerText leaves out their values) */
+    ok(/R?412,300/.test(dreadRow) && (dreadRow.match(/N\/A/g) || []).length >= 3, 'Studio: the dread row has R412,300 and N/A elsewhere: ' + dreadRow);
     await p.evaluate(() => { const r = [...document.querySelectorAll('#main tr')].filter(t => /Additional expense/.test(t.innerText))[0]; if (r) r.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(150);
     await p.screenshot({ path: out + '/s356-studio-policy.png' });
 

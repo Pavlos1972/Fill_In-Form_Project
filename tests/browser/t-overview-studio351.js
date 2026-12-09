@@ -52,40 +52,40 @@ srv.listen(0, async () => {
 
   /* ---- fault 1, 1b: the additional expense line and the household term ---- */
   const L = await p.evaluate(() => {
-    const t = document.querySelector('#main tbody.dtl table.ovt.lines'); if (!t) return null;
-    const rows = [...t.tBodies[0].rows].filter(r => r.classList.contains('ln'));
+    const t = document.querySelector('#main tbody.plines[data-plines="' + document.querySelector('#main tr.pmore').dataset.dtl + '"]'); if (!t) return null;          /* Studio 3.10.9: the opened policy's lines are its card's tbody.plines */
+    const rows = [...t.rows].filter(r => r.classList.contains('ln')), ri = [...t.querySelector('tr.phd').cells].findIndex(c => /Retrenchment/.test(c.textContent));
     const dread = rows.filter(r => /Additional expense needs/.test(r.cells[0].textContent))[0], hh = rows.filter(r => /Household needs/.test(r.cells[0].textContent))[0];
     const cellInfo = td => ({ inputs: td.querySelectorAll('input,select').length, text: td.textContent.trim() });
-    return { n: rows.filter(r => /Additional expense/.test(r.cells[0].textContent)).length, dread: dread ? [...dread.cells].slice(1, 7).map(cellInfo) : null, hhTerm: hh ? cellInfo(hh.cells[1]) : null };
+    return { n: rows.filter(r => /Additional expense/.test(r.cells[0].textContent)).length, dread: dread ? [...dread.cells].filter((c, k) => k !== ri).slice(1, 7).map(cellInfo) : null,          /* Studio 3.10.8: a policy's Retrenchment column left out, so the cells are Term, Life cover, Severe illness, Lump sum disability, Income protector, Waiting period */ hhTerm: hh ? cellInfo(hh.cells[1]) : null };
   });
   ok(L && L.n === 1, 'fault 1: one additional expense line (recognised by its label): ' + (L && L.n));
   ok(L && L.dread && L.dread[1].inputs === 0 && L.dread[1].text === 'N/A' && L.dread[3].inputs === 0 && L.dread[3].text === 'N/A' && L.dread[4].inputs === 0 && L.dread[4].text === 'N/A' && L.dread[5].inputs === 0 && L.dread[5].text === 'N/A',
     'fault 1: life cover, lump sum disability, income protector and waiting are plain N/A with no box: ' + JSON.stringify(L && L.dread));
   ok(L && L.dread && L.dread[2].inputs > 0, 'fault 1: only severe illness holds its figure');
   await p.evaluate(i => { const h = OV.app.state.blocks.policies.items[i].lines.filter(l => l.type === 'household')[0]; h.life = 'N/A'; OV.app.redraw(); }, pidx); await p.waitForTimeout(200);
-  const hh = await p.evaluate(() => { const t = document.querySelector('#main tbody.dtl table.ovt.lines'), r = [...t.tBodies[0].rows].filter(r => /Household needs/.test(r.cells[0].textContent))[0]; return { inputs: r.cells[1].querySelectorAll('input').length, text: r.cells[1].textContent.trim() }; });
+  const hh = await p.evaluate(() => { const t = document.querySelector('#main tbody.plines[data-plines="' + document.querySelector('#main tr.pmore').dataset.dtl + '"]'), r = [...t.rows].filter(r => /Household needs/.test(r.cells[0].textContent))[0]; return { inputs: r.cells[1].querySelectorAll('input').length, text: r.cells[1].textContent.trim() }; });
   ok(hh.inputs === 0 && hh.text === 'N/A', 'fault 1b: the household line with no life cover has its term N/A, no box: ' + JSON.stringify(hh));
 
   /* ---- faults 2, 3: the totals rows of the policy ---- */
-  const T = await p.evaluate(() => { const t = document.querySelector('#main tbody.dtl table.ovt.lines'); return [...t.querySelectorAll('tr.tot.covers, tr.tot.inc')].map(r => [...r.cells].slice(1, 5).map(c => c.textContent.trim())); });
+  const T = await p.evaluate(() => { const t = document.querySelector('#main tbody[data-comp="ptot|' + document.querySelector('#main tr.pmore').dataset.dtl + '"]'); return [...t.querySelectorAll('tr.tot.covers, tr.tot.inc')].map(r => [...r.cells].slice(1, 5).map(c => c.textContent.trim())); });
   ok(T.length === 2 && T.every(r => r.every(x => x !== '')), 'fault 2: no empty cell in the totals rows: ' + JSON.stringify(T));
   ok(T[0] && /R[\d,]+(?:\.\d\d)?\s*p\.m\./.test(T[0][3]) && T[0][3] === T[1][3], 'fault 3: Total covers under Income protector = the income protector lines added up (' + (T[0] && T[0][3]) + ')');
 
   /* ---- 16:18: the Total row directly under the policy rows, the detail below it ---- */
-  const ord = await p.evaluate(() => { const tb = [...document.querySelectorAll('#main table.ovt.pols > tbody')]; const tot = tb.findIndex(x => x.getAttribute('data-comp') === 'poltot|'), firstDtl = tb.findIndex(x => x.classList.contains('dtl')), lastRow = tb.map(x => x.getAttribute('data-comp') || '').lastIndexOf(tb.map(x => x.getAttribute('data-comp') || '').filter(c => /^polrow/.test(c)).pop());
-    const between = tb.slice(lastRow + 1, tot).filter(x => x.classList.contains('dtl')).length; return { tot, firstDtl, lastRow, between }; });
-  ok(ord.tot > ord.lastRow && ord.firstDtl > ord.lastRow && ord.tot > ord.firstDtl, 'Studio 3.10.8 (Paul\'s mock-up, replaces 16:18): with a policy open, the detail opens under the policy rows and the ONE Total covers row is at the bottom below it: ' + JSON.stringify(ord));
+  const ord = await p.evaluate(() => { const tb = [...document.querySelectorAll('#main table.ovt.pols > tbody')]; const tot = tb.findIndex(x => x.getAttribute('data-comp') === 'poltot|'), firstDtl = tb.findIndex(x => !!x.querySelector('tr.pmore')),          /* Studio 3.10.9: the details open in the card's tbody.pafter (tr.pmore) */ lastRow = tb.map(x => x.getAttribute('data-comp') || '').lastIndexOf(tb.map(x => x.getAttribute('data-comp') || '').filter(c => /^polrow/.test(c)).pop());
+    const between = tb.slice(lastRow + 1, tot).filter(x => !!x.querySelector('tr.pmore')).length; return { tot, firstDtl, lastRow, between }; });
+  ok(ord.firstDtl > ord.lastRow && ord.tot > ord.firstDtl,          /* Studio 3.10.9: the opened details come after that policy's heading (its card), and the ONE Total covers row is the last, below them */ 'Studio 3.10.8 (Paul\'s mock-up, replaces 16:18): with a policy open, the detail opens under the policy rows and the ONE Total covers row is at the bottom below it: ' + JSON.stringify(ord));
   await p.evaluate(() => { const t = document.querySelector('#main table.ovt.pols'); t.scrollIntoView(); }); await p.waitForTimeout(150);
   await p.screenshot({ path: out + '/s351-policy-open.png', fullPage: true });
 
   /* ---- 16:23: no guide and the schedule says nothing: the amber line with Add guide; never "does not have" ---- */
-  let tx = await p.evaluate(() => document.querySelector('#main tbody.dtl .under:not(.terms)').textContent);
+  let tx = await p.evaluate(() => document.querySelector('#main tr.pmore .under:not(.terms)').textContent);
   ok(/No change moment pay-out guide on file, and the schedule does not say whether this policy has one \(CP 990000700\)/.test(tx) && !/does not have/.test(tx), '16:23: not stated and no guide: the amber line, never "does not have"');
-  ok(await p.evaluate(() => !!document.querySelector('#main tbody.dtl .under:not(.terms) [data-addguide]') && !document.querySelector('#main tbody.dtl .under:not(.terms) input')), '16:19: an Add guide button, and no typing field');
+  ok(await p.evaluate(() => !!document.querySelector('#main tr.pmore .under:not(.terms) [data-addguide]') && !document.querySelector('#main tr.pmore .under:not(.terms) input')), '16:19: an Add guide button, and no typing field');
 
   /* ---- 16:21: Add guide refuses another CP, an unreadable CP; takes the right one; refuses a second ---- */
   const upload = async (name, lines) => {
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#main tbody.dtl .under:not(.terms) [data-addguide]')]);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#main tr.pmore .under:not(.terms) [data-addguide]')]);
     await fc.setFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from(pdf(lines), 'latin1') }); await p.waitForTimeout(1500);
     return p.evaluate(() => ({ toast: document.querySelector('#toast').textContent, bad: document.querySelector('#toast').classList.contains('bad') }));
   };
@@ -97,19 +97,19 @@ srv.listen(0, async () => {
   const G = await p.evaluate(i => { const c = OV.app.state.blocks.policies.items[i].cmp; return c ? { rows: c.rows.length, gen: c.generated, asAt: c.asAt, act: c.activationText, begin: c.monthlyBegin, end: c.monthlyEnd, first: c.firstMonthly, inc: c.monthlyIncrease, pg: (c.projGrowth || []).length, pm: (c.projMonthly || []).length } : null; }, pidx);
   ok(!r.bad && G && G.rows === 2 && G.gen === '05/11/2026' && G.asAt === '01/12/2026' && G.act === '01/12/2026' && G.begin === '31 May 2043' && G.end === '30 April 2053' && G.first === 1128 && G.inc === '5.0%' && G.pg === 2 && G.pm === 2,
     '16:19 (B): the right guide is added and read in full on its real layout (two-line "acvated:"): ' + JSON.stringify(G));
-  const blk = await p.evaluate(() => { const u = document.querySelector('#main tbody.dtl .under:not(.terms)'); return { inputs: u.querySelectorAll('input,select,textarea').length, fix: /Correct by hand|Type it in by hand/.test(u.textContent), read: /Read from|check the figures against the guide/.test(u.textContent), view: !!u.querySelector('[data-view]') || /View guide/.test(u.textContent), del: !!u.querySelector('[data-delguide]') }; });
+  const blk = await p.evaluate(() => { const u = document.querySelector('#main tr.pmore .under:not(.terms)'); return { inputs: u.querySelectorAll('input,select,textarea').length, fix: /Correct by hand|Type it in by hand/.test(u.textContent), read: /Read from|check the figures against the guide/.test(u.textContent), view: !!u.querySelector('[data-view]') || /View guide/.test(u.textContent), del: !!u.querySelector('[data-delguide]') }; });
   ok(blk.inputs === 0 && !blk.fix, '16:19: no typing fields anywhere in the block, no Correct by hand: ' + JSON.stringify(blk));
   ok(!blk.read, '16:15: no "Read from ... check the figures against the guide" line');
   ok(blk.del, '16:21: Remove guide');
-  const css = await p.evaluate(() => { const u = document.querySelector('#main tbody.dtl .under:not(.terms)'), th = u.querySelector('table.guide thead tr:not(.band) th'), band = u.querySelector('table.guide thead tr.band th'), td = u.querySelector('table.guide tbody td.c'), mt = u.querySelector('table.monthly tbody td.c');
+  const css = await p.evaluate(() => { const u = document.querySelector('#main tr.pmore .under:not(.terms)'), th = u.querySelector('table.guide thead tr:not(.band) th'), band = u.querySelector('table.guide thead tr.band th'), td = u.querySelector('table.guide tbody td.c'), mt = u.querySelector('table.monthly tbody td.c');
     return { th: getComputedStyle(th).backgroundColor, band: getComputedStyle(band).backgroundColor, td: getComputedStyle(td).textAlign, mt: mt ? getComputedStyle(mt).textAlign : '' }; });
   ok(css.th === 'rgb(241, 242, 244)' && css.band === 'rgb(228, 231, 235)' && css.td === 'center' && css.mt === 'center', '16:15: the column headings light grey, the band grey, the figures centred: ' + JSON.stringify(css));
-  await p.evaluate(() => { document.querySelectorAll('#main tbody.dtl .under:not(.terms) details.projf').forEach(d => d.open = true); document.querySelector('#main tbody.dtl .under:not(.terms)').scrollIntoView(); }); await p.waitForTimeout(150);
-  await (await p.$('#main tbody.dtl .under:not(.terms)')).screenshot({ path: out + '/s351-payout-block.png' });
+  await p.evaluate(() => { document.querySelectorAll('#main tr.pmore .under:not(.terms) details.projf').forEach(d => d.open = true); document.querySelector('#main tr.pmore .under:not(.terms)').scrollIntoView(); }); await p.waitForTimeout(150);
+  await (await p.$('#main tr.pmore .under:not(.terms)')).screenshot({ path: out + '/s351-payout-block.png' });
   const second = await p.evaluate(path => { const bt = document.createElement('button'); bt.setAttribute('data-addguide', path); document.querySelector('#main').appendChild(bt); bt.click(); bt.remove(); const t = document.querySelector('#toast'); return { text: t.textContent, bad: t.classList.contains('bad') }; }, 'blocks.policies.items.' + pidx);
   ok(second.bad && /This policy already has its change moment pay-out guide \(CP 990000700\)\. Remove it first\./.test(second.text), '16:21: a second guide is refused in red: ' + second.text);
-  await p.click('#main tbody.dtl .under:not(.terms) [data-delguide]'); await p.waitForTimeout(200);
-  ok(await p.evaluate(i => !OV.app.state.blocks.policies.items[i].cmp && !!document.querySelector('#main tbody.dtl .under:not(.terms) [data-addguide]'), pidx), '16:21: Remove guide removes the guide and its block; Add guide comes back');
+  await p.click('#main tr.pmore .under:not(.terms) [data-delguide]'); await p.waitForTimeout(200);
+  ok(await p.evaluate(i => !OV.app.state.blocks.policies.items[i].cmp && !!document.querySelector('#main tr.pmore .under:not(.terms) [data-addguide]'), pidx), '16:21: Remove guide removes the guide and its block; Add guide comes back');
   r = await upload('BR CMPO - 990000700 - (D Marsh).pdf', guideLines('990000700'));
   ok(!r.bad && await p.evaluate(i => !!OV.app.state.blocks.policies.items[i].cmp, pidx), '16:21: remove, then add, works');
 
@@ -126,9 +126,9 @@ srv.listen(0, async () => {
 
   /* ---- 16:23: the schedule says there is NO change moment pay-out: one plain line, on the screen, in the Presentation and in the PDF ---- */
   await p.evaluate(i => { const it = OV.app.state.blocks.policies.items[i]; it.cmp = null; it.cmpStatus = 'none'; it.cmpReason = 'No retirement need was selected on this cover.'; OV.app.redraw(); }, pidx); await p.waitForTimeout(200);
-  tx = await p.evaluate(() => document.querySelector('#main tbody.dtl .under:not(.terms)').textContent);
+  tx = await p.evaluate(() => document.querySelector('#main tr.pmore .under:not(.terms)').textContent);
   ok(/This policy does not have a change moment pay-out: No retirement need was selected on this cover\./.test(tx) && !/guide on file/.test(tx), '16:23: the schedule says none: one plain line with BrightRock\'s reason');
-  await (await p.$('#main tbody.dtl .under:not(.terms)')).screenshot({ path: out + '/s351-no-payout.png' });
+  await (await p.$('#main tr.pmore .under:not(.terms)')).screenshot({ path: out + '/s351-no-payout.png' });
 
   /* ---- the servicing quote's table, as on the real file (screenshot) ---- */
   const pages = await p.evaluate(() => [...document.querySelectorAll('#nav [data-block]')].map(e => e.getAttribute('data-block')));

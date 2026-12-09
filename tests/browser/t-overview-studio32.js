@@ -33,18 +33,18 @@ function xlsx() {
   await p.screenshot({ path: out + '/s32-client.png' });
 
   /* item 1: every card closed, on every page */
-  const opened = await p.evaluate(async () => { const r = []; for (const g of [...document.querySelectorAll('#nav [data-block]')].map(e => e.dataset.block)) { OV.app.go(g); await new Promise(x => setTimeout(x, 60)); if (document.querySelector('#main tbody.dtl, #main .qcard:not(.folded) .lines, #main details[open][data-keep]')) r.push(g); } return r; });
+  const opened = await p.evaluate(async () => { const r = []; for (const g of [...document.querySelectorAll('#nav [data-block]')].map(e => e.dataset.block)) { OV.app.go(g); await new Promise(x => setTimeout(x, 60)); if (document.querySelector('#main tr.pmore, #main .qcard:not(.folded) .lines, #main details[open][data-keep]')) r.push(g); } return r; });
   ok(!opened.length, '1. every card starts closed on every page (' + opened.join(', ') + ')');
   await p.evaluate(() => { OV.app.go('policies'); document.querySelector('#main [data-see]').click(); });
   await p.evaluate(() => document.querySelector('#nav [data-block="group"]').click()); await p.evaluate(() => document.querySelector('#nav [data-block="policies"]').click());
-  ok(await p.evaluate(() => !document.querySelector('#main tbody.dtl')), '1. a card opened on a page is closed again when the page changes');
+  ok(await p.evaluate(() => !document.querySelector('#main tr.pmore')), '1. a card opened on a page is closed again when the page changes');
 
   /* item 5: the menu says to check */
   ok(await p.evaluate(() => [...document.querySelectorAll('#nav [data-ecnt]')].filter(e => !e.hidden).every(e => /^\d+ to check$/.test(e.textContent.trim()))), '5. every number beside a menu entry reads "n to check"');
 
   /* item 3: the policy table and the ACI box */
   await p.evaluate(() => { OV.app.go('policies'); document.querySelector('#main [data-see]').click(); }); await p.waitForTimeout(200);
-  const pt = await p.evaluate(() => { const t = document.querySelector('#main table.lines'), pr = t.querySelector('tr.tot.prem'), head = [...t.querySelectorAll('thead th')], last = head[head.length - 1].getBoundingClientRect(), cell = pr.cells[pr.cells.length - 1].getBoundingClientRect();
+  const pt = await p.evaluate(() => { const t = document.querySelector('#main table.pols'), pr = t.querySelector('tr.tot.ptotal'), head = [...t.querySelector('tr.phd').cells],          /* Studio 3.10.9: a policy's premium is the last cell of its Policy total row, under the Premium heading of its card */ last = head[head.length - 1].getBoundingClientRect(), cell = pr.cells[pr.cells.length - 1].getBoundingClientRect();
     return { right: Math.round(cell.right) === Math.round(last.right), aci: document.querySelectorAll('#main .qcard input.aci1').length, aciV: (document.querySelector('#main .qcard input.aci1') || {}).value, pctBox: !!document.querySelector('#main .qcard input[data-p$=".aci"]'), points: !!document.querySelector('#main .qcard textarea[data-p$=".aciPoints"]') }; });
   ok(pt.right, '3. the policy\'s Monthly premium sits at the right end of its table');
   ok(pt.aci === 1 && pt.aciV === '10% fixed' && !pt.pctBox && !pt.points, '3. one ACI box on the policy ("' + pt.aciV + '"), no percentage or short-points box');
@@ -86,9 +86,9 @@ function xlsx() {
   const ids = await p.evaluate(() => OV.pdf.pagesOf(OV.app.state).ids), gp = ids.indexOf('group') + 1, pp = ids.indexOf('policies') + 1;
   const gtxt = cp.execFileSync('pdftotext', ['-f', String(gp), '-l', String(gp), file, '-']).toString().replace(/\s+/g, ' ');
   ok(/These are 2025 benefits/.test(gtxt), '4. the PDF\'s group page says which year the benefits are');
-  const ptxt = cp.execFileSync('pdftotext', ['-f', String(pp), '-l', String(pp), '-layout', file, '-']).toString(), prem = ptxt.split('\n').filter(l => /Monthly premium/.test(l)).pop() || '';
+  const ptxt = cp.execFileSync('pdftotext', ['-f', String(pp), '-l', String(pp), '-layout', file, '-']).toString(), prem = ptxt.split('\n').filter(l => /^\s*Policy total\b/.test(l)).pop() || '';          /* Studio 3.10.9: a policy's premium sits at the right end of its Policy total row (no Monthly premium row for a policy) */
   /* Studio 3.10.2: the bar says the premium includes the R20.00 BrightRock policy fee (R4,850 + R20) */
-  ok(/Monthly premium(?:\s+(?:Non-)?[Ss]moker rates)?(?:\s+\u00b7\s+includes BrightRock policy fee R20\.00)?\s{20,}R4,870\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
+  ok(/Policy total\s.*\s{20,}R4,870\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
 
   /* item 10 (Paul, 09:42): the BrightRock income balance rule. A fresh Daniel Marsh: balanced first; then the FNA loses its debt instalment and the policy its death-related income portion; the servicing change keeps its own totals */
   const fresh = async (mod) => p.evaluate(([src, ff, mod]) => {

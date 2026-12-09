@@ -6,6 +6,8 @@ Paul's rule of 4 December 2026 (spec section 20.16, item 10): **one standard say
 
 The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the Fix Skills chat copies this table into its section 20.16.
 
+**Studio 3.10.9 (Personal risk policies in the PDF):** one card per policy and no summary table: the heading with the rates, the figures table with its Policy total, the loadings and exclusions, then a *Details* table (insurer, product, policy number, date of commencement, type of policy, premium, ACI, ABI, the four benefit descriptions, cession, broker on record), the pay-out; the TOTAL COVERS table below the last card. So *Type of policy* is printed, and *Date of commencement*, *Life cover description* and *Cession* are printed when the policy has them.
+
 | Section | Item | Screen | PDF | Presentation |
 |---|---|---|---|---|
 | Cover and client details | Your financial overview | no | yes | no |
@@ -25,11 +27,11 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Remove policy schedule | yes | no | no |
 | Personal risk policies | No policy schedule on file - add one | if any | no | no |
 | Personal risk policies | Personal cover | if any | if any | if any |
-| Personal risk policies | Type of policy | yes | no | no |
+| Personal risk policies | Type of policy | yes | yes | no |
 | New policy quotes | Application button | if any | no | if any |
 | Investments & goals | Date not on document | if any | no | no |
 | Personal risk policies | Policy number | yes | yes | yes |
-| Personal risk policies | Date of commencement | yes | no | no |
+| Personal risk policies | Date of commencement | yes | if any | no |
 | Personal risk policies | Schedule date not printed | yes | yes | yes |
 | Personal risk policies | Household needs | yes | yes | yes |
 | Personal risk policies | Debt | yes | yes | yes |
@@ -63,11 +65,12 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Standard rates | if any | if any | if any |
 | Personal risk policies | Loadings and exclusions not checked | if any | no | no |
 | Personal risk policies | Read from the policy schedule | if any | no | no |
-| Personal risk policies | Life cover description | yes | no | no |
-| Personal risk policies | Cession | yes | no | no |
+| Personal risk policies | Life cover description | yes | if any | no |
+| Personal risk policies | Cession | yes | if any | no |
 | Personal risk policies | View policy schedule | yes | no | no |
 | Personal risk policies | Upload policy schedule | yes | no | no |
 | Personal risk policies | Add policy schedule | yes | no | no |
+| Personal risk policies | Details | if any | yes | if any |
 | Group risk benefits | Group risk benefits | yes | yes | yes |
 | Group risk benefits | Group life cover | yes | yes | yes |
 | Group risk benefits | Income disability (p.m.) | yes | yes | yes |
@@ -217,3 +220,18 @@ Every policy schedule, FNA, shortfall, reduced, comparative, servicing and new p
 **THE BALANCE RULE (Studio 3.10.7, Paul 09:54 and 09:57, a FIXED rule; ONE function, `check.findBalanceMistake`, for every balance check):** when an FNA (or servicing FNA) does not balance (Total income protected under Life cover, Lump sum disability and Income protector not equal), the page FINDS THE MISTAKE before it says anything: (a) DEBT lines: the monthly instalment comes from the FACT FIND (the client's own share of the matched debt; the classic overview as second reference): a differing figure is corrected, amber *corrected from the Fact Find: was R x, the Fact Find says R y*; (b) INCOME PORTION lines (household, child care, death-related): the quote's own text layer is read on this computer and a figure the quote does not print is replaced by the printed figure that makes it balance, amber *corrected from the quote: was R x, the quote prints R y*; (c) then it checks again; only if it still does not balance is the exact line named with the figure and the source (*Does not balance on the quote itself: lump sum disability R a against R b under life cover and income protector; the quote prints these lump sum disability lines: ...*); (d) a figure really missing keeps *No information available* on that line only, and the sentence names it. Never the vague *information is missing*. Screen, PDF, Presentation.
 
 **PAUL'S ANSWER (10:36), the balance rule by kind, in the ONE function `check.findBalanceMistake`:** (1) an FNA quote (new business or servicing FNA): Total income protected under Life cover and Lump sum disability MUST equal the Income protector total; when it does not, the mistake is found as above, then the line named. (2) EVERY OTHER BrightRock quote (shortfall, reduced, comparative, any new business quote, every servicing quote): the totals do NOT have to balance and no balance warning is given, BUT each debt line's monthly instalment must equal the Fact Find's (the client's own share of a joint debt; a difference corrected amber *corrected from the Fact Find: was R x, the Fact Find says R y*) and each income portion must be the figure the quote prints (a misread figure corrected from the ONE printed figure within 1%, amber *corrected from the quote: was R x, the quote prints R y*; otherwise named: *<line>: the <pillar> income portion R x is not printed on the quote: check it against the quote*). (3) a current policy schedule: no balance check (Paul's 3.5 rule).
+
+## Personal risk policies - rules by policy type (Studio 3.10.9; the Fix Skills chat, Paul 09/12 17:23)
+
+Every rule below is applied on the Studio screen, the PDF AND the Presentation, and is proved by `tests/browser/t-overview-rules3109.js` (one invented client with every policy type; each check line starts with its row; it fails on 3.10.8). Load from client folder reads every document again with the current reader (`rereadAll`, Paul's rule of 09/12 10:41; a file saved by an older Studio is settled again on opening by `check.settleAll`), so these rules apply to files saved by older versions too.
+
+| Row | Rule | Where in the code | Test |
+|---|---|---|---|
+| 1 BrightRock, single life | Need lines (household, each child, each debt, death-related, additional expense); additional expense = severe illness only, other cells N/A (never R0 or empty); ONE ACI box in BrightRock's words, ABI per line; a debt's instalment ONLY from the Fact Find (then the classic overview, amber when they differ); the change moment pay-out; loadings and exclusions from the schedule; smoker rates in red; cession letters; the income balance check on an FNA only, never on a policy | `calc.stdTable`, `stdNA`, `settleDread`; `check.fillInstalments`, `docs.applyOldFigures` (`debt.inst`); `payoutBlock`, `cmpTable`, `cmpView`; `calc.settlePolicyTerms`, `policyTermLabels`; `calc.ratesOf`; `calc.cessionFor`, `OV.view.cessionList`; `calc.balanceApplies` | `t-overview-rules3109` ROW 1 (also `t-overview-studio356`, `t-overview-studio3105`, `t-overview-studio39`) |
+| 2 Any other insurer, single life | One row: four pillars, waiting, ACI, ABI, premium; extra benefits (a Retrenchment Protector) as their own items (its own column); 99/99/9999 = Whole of life (WOL); the latest-dated source wins per figure (schedule, Astute, classic overview, anniversary letter); no Total income protected (BrightRock only) | `store.flattenPolicyLines`, `calc.stdTable` (`retrCol`, `show.income`), `calc.settleWol`, `calc.settleLatest`, `figWinner` | ROW 2 (also `t-overview-studio3107`, `t-overview-studio3108`) |
+| 3 Joint life (any insurer) | One card: the client's row first, the other life greyed *not counted in <client>'s totals*; lives matched by first name, initial and title, never by order; one schedule premium never split, *Joint premium, covers both lives (no split on the schedule)*; no Total covers or Total income protected on the joint table (*Policy total (<client>)* only) | `docs.jointFrom`, `rowIsSelf`, `ownRowIp`, `ownExtra`; `calc.stdRows`, `jointPremium`, `lifeName`; `stdRowHTML` (Studio), `stdBody` (PDF), `otherLifeRow` (Presentation) | ROW 3 (also `t-overview-studio3109`, `tests/overview-studio3109.test.js` (2)) |
+| 4 The client is a life on someone else's policy | A two-lives block: the client's cover counted, the owner's row greyed and not counted; the premium *paid by the owner, <name>* and never in her total | `docs.applyAstutePolicies` (`astuteMatch`, `insuredNotOwner`, `addInsuredPolicy`); `calc.insuredOnly`, `insuredPremium`, `policyTotals`; `stdTable().ownerRow` | ROW 4 |
+| 5 Business policy (keyman, buy and sell, contingent liability) | The Type of policy box; moves to Business cover, drawn exactly like a personal policy with its own totals; asked when no document settles it | `ptypeSel`, `calc.policyUse`, `policyTypeOf`, `bizEntries`, `useAsks`; `policyTable(true)`, `polTablePDF(.., list)`, `policiesView(b, true)` | ROW 5 (also `t-overview-studio3101`) |
+| 6 Capital Legacy | Never under Personal risk policies or in any total; only under Medical aid, will & short-term | `calc.isLegacyItem`, `riskItems`, `legacyCard`; `otherBlock`, `legacyPDF`, `legacyView` | ROW 6 (also `t-overview-studio3106`) |
+| 7 Loadings and exclusions | BrightRock rules unchanged; other insurers: the choice Standard rates / Loadings and/or exclusions and a box of the terms (Expand / Minimise, Read from the schedule); only from the schedule or underwriting, never made up, the source shown; a choice the document disagrees with is an amber check; kept by a Re-read | `calc.otherTerms`, `policyTermsShown`; `otherTermsHTML`, `readTermsFromSchedule`; `store.setTermsChoice`, `setTermsText`; check `terms.choice`; `policyTermsPDF`, `termsBtn` | ROW 7 (also `t-overview-studio3109`) |
+| 8 Totals | ONE TOTAL COVERS row at the bottom = the client's own cover across every policy (her life on a joint policy, her cover as an insured life; never the other life, never a business policy, never Capital Legacy), the Retrenchment protector its own column; every total under its pillar, cards open or closed | `calc.policySummaryTotals`, `policyTotals`; `policyTots` (Studio), the TOTAL COVERS table in `polTablePDF`, `totTbl` (Presentation); one grid `POL_COLGROUP` / `POL_W` | ROW 8 (also `t-overview-studio3109`, `t-overview-studio3108`) |

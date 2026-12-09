@@ -60,7 +60,7 @@ test('acceptance 5: terms and insurer names follow spec 4.2 (same words everywhe
   [['NinetyOne', 'Ninety One'], ['Stanlib', 'STANLIB'], ['Alex Forbes', 'Alexander Forbes'], ['Brightrock', 'BrightRock'], ['DISCOVERY HEALTH', 'Discovery Health'], ['Allan Gray Ltd', 'Allan Gray']].forEach(x => assert.strictEqual(calc.tradeName(x[0]), x[1]));
   assert.strictEqual(calc.policyRef({ insurer: 'Brightrock Life', policyNo: '700000001' }), 'BrightRock 700000001', 'always with the number');
   assert.ok(/tt = termText\(l, x, state\)/.test(app('js/ov-calc.js')) && calc.stdTable(p, s).rows.filter(r => r.type === 'debt')[0].term === '230 months', 'Studio 3.4: the standard table carries the standard term');
-  assert.ok(/inpShow\(p \+ '\.term', 'text', 'term', r\.term\)/.test(app('js/ov-ui.js')) && /content: t\(r\.term\)/.test(app('js/ov-pdf.js')) && /: esc\(r\.term\), 'l term'\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print the standard term');
+  assert.ok(/inpShowR?\(p \+ '\.term', 'text', 'term', r\.term\)/.test(app('js/ov-ui.js')) && /content: t\(r\.term\)/.test(app('js/ov-pdf.js')) && /: esc\(r\.term\), 'l term'\)/.test(app('js/ov-present.js')), 'the screen, the PDF and the Presentation print the standard term');
   assert.ok(!/'On my death'/.test(app('js/ov-schema.js')) || calc.termText(store.newLine('death'), p, s) === 'On death');
 });
 

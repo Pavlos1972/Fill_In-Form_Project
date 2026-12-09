@@ -201,7 +201,7 @@ test('(4c) "Cession letters (n)" beside View policy schedule only when the polic
   assert.strictEqual(calc.cessionLine(p.cessions[0]), 'Absa Bank Limited · account 3000123456 · partial cession · R88,000.00 (2.46%) of Permanent disability and R3,000.00 of Temporary · 08/12/2026');
   const ui = app('js/ov-ui.js'), pres = app('js/ov-present.js'), view = app('js/ov-view.js');
   assert.ok(/Cession letters \(' \+ L\.length \+ '\)/.test(view) && /if \(!L\.length\) return ''/.test(view), 'only with one or more letters');
-  assert.ok(/vb\(p\) \+ \(OV\.view && OV\.view\.cessionList \? OV\.view\.cessionList\(state, p, it, 'studio'\)/.test(ui) && /cessionList\(s, idxOf\('policies', 'items', it\), it, 'pres'\)/.test(pres), 'beside View policy schedule, on the screen and in the Presentation');
+  assert.ok(/vb\(p\)\)? \+[^\n]*?\(OV\.view && OV\.view\.cessionList \? OV\.view\.cessionList\(state, p, it, 'studio'\)/.test(ui) && /cessionList\(s, idxOf\('policies', 'items', it\), it, 'pres'\)/.test(pres), 'beside View policy schedule, on the screen and in the Presentation');
 });
 test('(4d) amber checks: the bank or the ceded amount does not match the debt line; the letter\'s policy is not on this overview', () => {
   let s = LV.build(OV); check.settleAll(s); debtOf(pol(s)).bank = 'Nedbank';
@@ -222,9 +222,9 @@ test('(4a) Load picks up every cession letter in a policy folder and its sub-fol
   assert.ok(/readCessions\(o\.cessions \|\| \[\], log\)/.test(ui));
 });
 test('version 3.10.5, the layout stays 0.1, the changed scripts carry new tags; the contract names the new optional keys', () => {
-  assert.ok(/^3\.10\.[5678]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^3\.10\.[56789]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui', 'ov-view', 'ov-store', 'folders'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261208f') >= 0 || h.indexOf(n + '.js?v=20261209a') >= 0 || h.indexOf(n + '.js?v=20261209b') >= 0 || h.indexOf(n + '.js?v=20261209d') >= 0, n));
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui', 'ov-view', 'ov-store', 'folders'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261208f') >= 0 || h.indexOf(n + '.js?v=20261209a') >= 0 || h.indexOf(n + '.js?v=20261209b') >= 0 || h.indexOf(n + '.js?v=20261209d') >= 0 || h.indexOf(n + '.js?v=20261209f') >= 0 || h.indexOf(n + '.js?v=20261209g') >= 0 || h.indexOf(n + '.js?v=20261209h') >= 0, n));
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/revision qq/i.test(c) && /cessions/.test(c) && /ovInst/.test(c) && /cessionsLoose/.test(c));
 });

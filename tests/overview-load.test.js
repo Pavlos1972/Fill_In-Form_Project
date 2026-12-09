@@ -109,7 +109,7 @@ test('the lines show the SAME ACI words as the quote\'s own (also when the words
   assert.strictEqual(calc.fmtAci({ aci: 7.5, lines: [] }), '7.5% fixed');
   const s = filled(); const r = read(s, [Object.assign({}, HOUSE, { aciText: '10% + age rater' })], { aciText: null });
   assert.strictEqual(r.aciText, '10% + age rater', 'reading: the words a line carries become the quote\'s');
-  assert.ok(/data-aci="' \+ c\.id \+ '">' \+ \(T\.aci \? esc\(T\.aci\)/.test(app('js/ov-ui.js')) && calc.stdTable(r).aci === '10% + age rater', 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too; Studio 3.4: ONE merged ACI cell from calc.stdTable)');
+  assert.ok(/data-aci="' \+ c\.id \+ '"' \+ \(T\.aciFull[^\n]*?'>' \+ \(T\.aci \? esc\(T\.aci\)/.test(app('js/ov-ui.js')) && calc.stdTable(r).aci === '10% + age rater', 'the screen\'s ACI cell of a line is the quote\'s or the policy\'s (one function, one place; Studio 3.0 spec 4.3: a policy\'s lines show its ACI too; Studio 3.4: ONE merged ACI cell from calc.stdTable)');
 });
 
 test('the page: one load button, a More menu, Settings, no Documents panel, no block numbers, a bar under a block\'s name', () => {
@@ -140,7 +140,7 @@ test('quotes are read before their pay-out guides in a bulk load; a guide is loo
 });
 
 test('the contract: revision g, the page version 0.92, the layout still 0.1; new keys are only the line\'s match', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345678])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123456789])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = filled(), q = read(s, [{ type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }]); check.autoMatch(s, q);
   const j = JSON.parse(store.toJSON(s)); assert.strictEqual(j.blocks.fna.quotes[0].lines[0].match, 'factfind');
   assert.ok(/Revision g/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');

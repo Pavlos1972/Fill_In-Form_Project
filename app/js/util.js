@@ -130,7 +130,8 @@
     if (/^divorced/i.test(m)) return { title: 'Ms', note: '' };
     if (TITLE_MARRIED.test(m) || /^(separated|widowed)/i.test(m)) return { title: 'Mrs', note: '' };          // Paul 13:40: Separated and Widowed are Mrs
     if (/^single/i.test(m)) return { title: 'Miss', note: '' };
-    return { title: '', note: 'Title not set: marital status ' + (m || 'not known') };
+    if (!m) return { title: 'Ms', note: '' };          // Paul 09/12 16:26 (Studio 3.10.9, item 10): a woman with a blank marital status is Ms
+    return { title: '', note: 'Title not set: marital status ' + m };
   }
   function saIdValid(id) {
     var s = String(id || '').replace(/\s/g, '');

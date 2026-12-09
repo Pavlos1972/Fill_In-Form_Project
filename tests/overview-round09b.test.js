@@ -195,7 +195,8 @@ test('the description is under the amount on the entry screen, in the PDF and in
   assert.ok(/bd\('life'\)/.test(ui) && /bd\('sev'\)/.test(ui) && /bd\('lsd'\)/.test(ui) && /bd\('ip'\)/.test(ui) && /class="d bd"/.test(ui), 'entry screen');
   ['Life cover description', 'Severe illness description', 'Lump sum disability description', 'Income protector description'].forEach(t => assert.ok(ui.indexOf("'" + t + "'") >= 0, t));
   assert.ok(!/notes = \[b\.life, b\.lsd, b\.ip\]/.test(ui), 'no longer joined under the policy name');
-  const pdf = app('js/ov-pdf.js'); assert.ok(/o\.pol !== undefined/.test(pdf) && /splitTextToSize/.test(pdf) && /dl\[k\]/.test(pdf) && !/notes = \[b2\.life/.test(pdf), 'PDF: small grey, one or two lines under the figure');
+  /* Studio 3.10.9: the PDF has no policies summary table any more; each policy card's Details table carries the four descriptions */
+  const pdf = app('js/ov-pdf.js'); assert.ok(/\['Life cover description', bn\.life\], \['Severe illness description', bn\.sev\], \['Lump sum disability description', bn\.lsd\], \['Income protector description', bn\.ip\]/.test(pdf) && !/notes = \[b2\.life/.test(pdf), 'PDF: the four descriptions in the policy\'s Details table');
   const pr = app('js/ov-present.js'); assert.ok(/small class="bdesc"/.test(pr) && /bd\('sev'\)/.test(pr) && !/notes = \[bn\.life/.test(pr), 'Presentation');
   assert.ok(/small\.bdesc/.test(app('css/present.css')), 'styled, wrapping');
 });
@@ -206,12 +207,12 @@ test('the Presentation\'s tables: a figure never runs into the next column (it i
   assert.ok(/function fitAmounts\(sl\)/.test(pr) && /fitAmounts\(sl\); var h = sl\.offsetHeight/.test(pr), 'measured at the slide\'s own size, before it is scaled');
   assert.ok(/fs > 10/.test(pr) && /w > room \+ 0\.5/.test(pr) && /nextElementSibling\.getBoundingClientRect\(\)\.width/.test(pr), 'down to 10px, never overflowing; "R25,000" and its "p.m." are measured as one line');
   const ui = app('js/ov-ui.js'); assert.ok(/function fitTables\(\)/.test(ui) && /fs > 9/.test(ui) && /fitTables\(\);( paintView\(\);)?\s*\n\s*\}/.test(ui), 'the entry screen has the same rule (down to 9px), after every draw and every redraw of a row');
-  assert.ok(/var STD_W = \[15, 11, 12, 11, 12, 10, 9, 6, 5, 9\];/.test(pr) && /POL_W = (?:STD_W|\[13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9\]);[\s\S]*tbl\(POL_W/.test(pr), 'the policies table gives its money columns room (Studio 3.4: the ten standard columns, 10 to 11% for each money column, as every lines table)');
+  assert.ok(/var STD_W = \[15, 11, 12, 11, 12, 10, 9, 6, 5, 9\];/.test(pr) && /POL_W = (?:STD_W|\[13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 6, 10, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 7, 9, 5, 5, 9\]);[\s\S]*tbl\(POL_W/.test(pr), 'the policies table gives its money columns room (Studio 3.4: the ten standard columns, 10 to 11% for each money column, as every lines table)');
 });
 
 /* ---------- the contract ---------- */
 test('the contract: revision j, the page version 0.92, the layout still 0.1; new: benefits.sev, match "quote", src.kind "followup"', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345678])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123456789])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision j/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });
 

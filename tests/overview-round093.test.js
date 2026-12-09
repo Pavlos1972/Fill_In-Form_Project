@@ -179,13 +179,13 @@ test('every need line (household, child, debt, death-related, additional expense
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
   assert.deepStrictEqual(calc.stdTable(q).rows.map(r => r.chip), calc.stdRows(q).map(l => calc.accText(l)), 'Studio 3.4: the standard table carries every need\'s type, Standalone unless accelerated');
   assert.strictEqual(calc.stdTable({ lines: [store.newLine('other', { label: 'Cover' })] }).rows[0].chip, '', 'another insurer\'s benefit line has none');
-  assert.ok(/if \(r\.chip\) need \+= '<div class="accsel">' \+ accSel\(p \+ '\.accelerated'\)/.test(ui), 'the entry screen: a choice under every need');
+  assert.ok(/if \(r\.chip\) need \+= (?:ro \? '<small class="accchip">' \+ esc\(r\.chip\) \+ '<\/small>' : )?'<div class="accsel">' \+ accSel\(p \+ '\.accelerated'\)/.test(ui), 'the entry screen: a choice under every need');
   assert.ok(/\(r\.chip \? '\\n' \+ r\.chip : ''\)/.test(pdf), 'the PDF'); assert.ok(/r\.chip \? '<small class="cov">' \+ esc\(r\.chip\)/.test(pr), 'the Presentation');
 });
 
 /* ---------- the contract ---------- */
 test('the contract: revision l, the page version 0.95, the layout still 0.1; new keys are only aciPoints (policy, quote) and via (line)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345678])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123456789])?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision l/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
   const s = withFF(), q = quote(s, 'fna', '100000081', [HOME(null)]); check.settleAll(s); const back = store.fromJSON(store.toJSON(s));
   assert.strictEqual(back.blocks.fna.quotes[0].lines[0].oldsrc['life.monthly'].kind, 'factfind-json', 'Studio 3.5: the source (oldsrc) survives a save and an open');

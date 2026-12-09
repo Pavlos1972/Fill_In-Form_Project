@@ -154,8 +154,8 @@
       'Write "Not found" in endAge when the statement does not give the age a benefit ends.',
     investment: 'This is an investment or retirement annuity statement or schedule. Return { "provider": "text", "product": "text", "policyNo": "text", "valueDate": "dd/mm/yyyy", "valueKind": "schedule", "gross": n (fund value), "penalty": n (Section 14 transfer penalty), "startDate": "dd/mm/yyyy (the start or inception date, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null", "aci": n (the yearly contribution increase; write "Not found" if the schedule does not give it), "monthly": n (the monthly premium or contribution) }.',
     astute: 'This is an Astute report. Return { "reportDate": "dd/mm/yyyy", "investments": [ { "provider": "text", "product": "text", "policyNo": "text", "startDate": "dd/mm/yyyy or null", "gross": n, "monthly": n, "page": n } ], ' +
-      '"policies": [ { "insurer": "text", "product": "text", "policyNo": "text", "doc": "dd/mm/yyyy (date of commencement)", "premium": n (monthly), "life": n (life cover amount), "sev": n (severe illness amount), "lsd": n (lump sum disability amount), "ip": n (income protector, a month), "waiting": "text as printed", ' +
-      '"aci": n, "aciText": "the yearly premium increase as the report words it, or null", "abi": n, "ipAge": n, "extras": [ { "name": "any other benefit the report lists for this policy as printed, e.g. Guaranteed Dependant Protector or Retrenchment Protector", "monthly": n or null, "lump": n or null } ], "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "page": n } ], ' +
+      '"policies": [ { "insurer": "text", "product": "text", "policyNo": "text", "doc": "dd/mm/yyyy (date of commencement)", "premium": n (monthly), "life": n (life cover amount), "sev": n (severe illness amount), "lsd": n (lump sum disability amount), "ip": n (income protector, a month), "waiting": "text as printed", "term": "the term or cease date as printed, e.g. Whole Life, or null", ' +
+      '"aci": n, "aciText": "the yearly premium increase as the report words it, or null", "abi": n, "ipAge": n, "extras": [ { "name": "any other benefit the report lists for this policy as printed, e.g. Guaranteed Dependant Protector or Retrenchment Protector", "monthly": n or null, "lump": n or null } ], "benefits": { "life": "...", "sev": "...", "lsd": "...", "ip": "..." }, "owner": "the policy owner or policyholder as printed, or null", "livesAssured": ["each life assured as printed, title and initials included"], "clientRole": "owner" | "insured" | null (insured when the report shows this person only as an insured life or insured spouse on another person\'s policy), "ownerRole": "the owner\'s role as printed, e.g. Primary Insured, or null", "page": n } ], ' +
       '"group": [ { "provider": "text", "kind": "risk" | "pension" | "provident" | "preservation", "startDate": "dd/mm/yyyy or null", "life": { "amount": n, "endAge": "age or Whole of life as printed" }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "..." }, "funeral": { "amount": n (the member\'s funeral cover), "endAge": "..." }, "value": n (fund value), "policyNo": "the member or policy number as printed, or null", "broker": "the broker or financial adviser the statement names, as printed, or null", "contribWords": "the contributions exactly as the statement words them, e.g. EE 0.00% ER 3.450%, or null", "employer": n (a month, only as printed), "employee": n (a month, only as printed), "page": n } ] } ' +
       'with every investment and retirement annuity, every risk policy of the client (life cover, severe illness, lump sum disability and income protector: the cover amounts the report prints for each policy) and every group risk, pension or provident fund benefit in it. ' +
       '"page" is the page of THIS PDF file on which that item is listed (the first page of the file is 1), or null when you cannot tell. Copy only what the report prints; write null for anything it does not.',
@@ -217,7 +217,8 @@
     if (!o.apiKey) return Promise.reject(new Error('Add your Anthropic API key in the Fact Find\'s Settings first.'));
     if (!SPEC_OF[o.block]) return Promise.reject(new Error('That kind of document cannot be read here.'));
     var kind = /^image\//.test(o.mediaType) ? 'image' : 'document';
-    var content = o.base64 ? [{ type: kind, source: { type: 'base64', media_type: o.mediaType || 'application/pdf', data: o.base64 } }, { type: 'text', text: promptFor(o.block, o.ctx) }]
+    var content = Array.isArray(o.images) && o.images.length ? o.images.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mediaType || 'image/jpeg', data: im.base64 } }; }).concat([{ type: 'text', text: 'These are the pages of ONE scanned document, one picture per page, each turned upright (a page may still be upside down: read it either way). ' + promptFor(o.block, o.ctx) }])          /* Studio 3.10.9 (audit fault 9): a scan with no text layer, read as pictures */
+      : o.base64 ? [{ type: kind, source: { type: 'base64', media_type: o.mediaType || 'application/pdf', data: o.base64 } }, { type: 'text', text: promptFor(o.block, o.ctx) }]
       : [{ type: 'text', text: promptFor(o.block, o.ctx) + (o.text ? '\n\n' + (o.textLabel || 'THE NOTES') + ':\n' + o.text : '') }];                    // the Fact Find's notes are sent as text, no document
     var body = { model: o.model, max_tokens: 8000, messages: [{ role: 'user', content: content }] };
     return doFetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': API_VERSION, 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }).then(function (res) {
@@ -494,6 +495,30 @@
     if (lnorm(nm) === lnorm(jn.self)) return false;
     return sameLife(w, ot) && !sameLife(w, me);
   }
+  /* Studio 3.10.9 (Paul 09/12 16:26, item 2): a row of a source with several lives (a classic overview's joint rows, an Astute report) is matched to each life by title + initial + name, NEVER by its position. true: this client's life;
+     false: another person; null: nothing tells (and nothing is taken from it on a joint policy). */
+  function rowIsSelf(life, o, state) {
+    if (!s(life)) return null;
+    var me = meOf(state);
+    if (o && o.joint && o.joint.self) {
+      var jn = { self: o.joint.self, other: o.joint.other, sname: me.sname };
+      if (lnorm(life) === lnorm(jn.self) && lnorm(jn.self) !== lnorm(jn.other)) return true;
+      if (isOtherLife(life, jn)) return false;
+      var w = lifeOf(life, me.sname), ms = lifeOf(jn.self, me.sname), ot = lifeOf(jn.other, me.sname);
+      return sameLife(w, ms) && !sameLife(w, ot) ? true : null;
+    }
+    var sc = lifeScore(lifeOf(life, me.sname), me); return sc > 0 ? true : sc < 0 ? false : null;
+  }
+  /* the client's own income protector in a classic overview's policy block: from the row named as this client; a joint policy's rows that name nobody give nothing (never the first row) */
+  function ownRowIp(b, o, state) {
+    var rows = Array.isArray(b && b.rows) ? b.rows.filter(function (r) { return calc.isNum(n(r.ip)); }) : [];
+    if (!rows.length) return calc.isNum(n(b && b.ip)) ? n(b.ip) : (o && o.joint ? null : n(b && b.ipFirst));
+    var named = rows.filter(function (r) { return s(r.life); });
+    if (!named.length) return rows.length === 1 && !(o && o.joint) ? n(rows[0].ip) : null;
+    var mine = rows.filter(function (r) { return rowIsSelf(r.life, o, state) === true; });
+    return mine.length === 1 ? n(mine[0].ip) : null;
+  }
+  function ownExtra(x, o, state) { if (!s(x.life)) return !(o && o.joint); return rowIsSelf(x.life, o, state) === true; }
   function jointFrom(state, item, data) {
     var j = data && data.joint; if (!j || !Array.isArray(j.lives) || j.lives.filter(function (x) { return s(x); }).length < 2) return null;
     var me = meOf(state), lives = j.lives.map(s).filter(Boolean);
@@ -847,29 +872,62 @@
   /* An Astute report is the fallback for a policy the Fact Find lists and no schedule has been read for (Paul, 24 November, round 1.1): the newest Astute report fills the row's EMPTY boxes (product, policy number, DOC, premium, ACI, ABI,
      descriptions) and its cover as ONE line (life cover, severe illness, lump sum disability, income protector, waiting period); the row says "Astute dd/mm/yyyy". A schedule ALWAYS wins: a policy whose schedule was read is left alone, a schedule read
      later replaces what Astute filled, and nothing a person typed or checked is touched. Only policies already in the Fact Find are filled (never added). Returns { filled: [names], unmatched: [names], skipped: [names] }. */
+  /* Studio 3.10.9 (item 7): an Astute block fills ONLY the policy with the same number (3.10.8 gave an ex-husband's policy, where the client is only the insured spouse, to the client's own policy by insurer and premium). A policy that has a
+     number is matched by that number and nothing else; a policy with no number yet may take a block of its insurer only when it is the one such policy and the block is not another person's policy. */
+  function astuteMatch(items, r, ins) {
+    var pn = qkey(s(r.policyNo) || ''), live = items.filter(function (i) { return i && !i.removed; });
+    if (pn) { var byNo = live.filter(function (i) { return qkey(i.policyNo || '') === pn; }); if (byNo.length === 1) return byNo[0]; if (byNo.length > 1) return { ambiguous: byNo }; }
+    if (s(r.clientRole) === 'insured') return null;
+    var nk = function (v) { return calc.norm(calc.tradeName ? calc.tradeName(v) || v : v).replace(/ /g, ''); }, who = nk(ins);
+    var free = live.filter(function (i) { var m = nk(i.insurer); return !qkey(i.policyNo || '') && who && m && (m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0); });
+    return free.length === 1 ? free[0] : (free.length > 1 ? { ambiguous: free } : null);
+  }
+  /* Studio 3.10.9 (item 8): the client is an insured life on a policy someone else owns */
+  function insuredNotOwner(state, r) {
+    if (s(r.clientRole) === 'insured') return true;
+    var own = s(r.owner); if (!own) return false;
+    var lives = Array.isArray(r.livesAssured) ? r.livesAssured.map(s).filter(Boolean) : [];
+    var me = meOf(state);
+    return lifeScore(lifeOf(own, me.sname), me) < 0 && lives.some(function (l) { return lifeScore(lifeOf(l, me.sname), me) > 0; });
+  }
+  function addInsuredPolicy(state, r, ins, file, date) {
+    var it = { id: 'ins-' + Math.random().toString(36).slice(2, 9), ffKey: null, notInFF: true, wr: null, insurer: '', product: '', policyNo: '', doc: null, broker: '', premium: null, aci: null, aciText: null, abi: null, ipAge: null, benefits: {}, cession: null, lines: [], cmp: null, st: 'empty', src: null, by: 'page', removed: false };
+    var src = astuteSrc(file, date, r.page), me = meOf(state), lives = Array.isArray(r.livesAssured) ? r.livesAssured.map(s).filter(Boolean) : [];
+    var self = lives.filter(function (l) { return lifeScore(lifeOf(l, me.sname), me) > 0; })[0] || [state.header && state.header.fname, me.sname].filter(Boolean).join(' ');
+    it.insurer = ins || null; it.product = s(r.product) || null; it.policyNo = s(r.policyNo) || null; it.doc = dmy(r.doc) || null; it.premium = n(r.premium);
+    var ownerInsured = /primary\s+insured/i.test(s(r.ownerRole) + ' ' + s(r.roles)) || (!!s(r.owner) && lives.some(function (l) { if (l === self) return false; var a = String(l).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && !/^(mr|mrs|ms|miss|dr|prof)$/.test(w); }), b = String(r.owner).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && !/^(mr|mrs|ms|miss|dr|prof)$/.test(w); }); return a.length && b.length && a.join(' ') === b.join(' '); }));
+    it.insuredOnly = { owner: s(r.owner) || 'the owner', self: self, ownerInsured: !!ownerInsured };          /* contract: insuredOnly { owner, self, ownerInsured } (Studio 3.10.9 audit fault 7: the owner is also the primary insured) */
+    it.lines = [line({ type: 'other', label: s(r.product) || 'Cover', life: { lump: n(r.life) }, sev: { lump: n(r.sev) }, lsd: { lump: n(r.lsd) }, ip: { monthly: n(r.ip) }, waiting: s(r.waiting), term: s(r.term) ? calc.wolTerm(s(r.term)) : '' }, src)];
+    it.src = src; it.st = 'verify'; it.by = 'page'; it.policyType = it.policyType || 'personal';
+    state.blocks.policies.items.push(it); return it;
+  }
   function applyAstutePolicies(state, data, file, date) {
     var res = { filled: [], unmatched: [], skipped: [] }, list = data && Array.isArray(data.policies) ? data.policies : [], items = state.blocks.policies.items;
     list.forEach(function (r) {
       if (!r || typeof r !== 'object') return;
       var ins = s(r.insurer || r.provider), label = [ins, s(r.policyNo)].filter(Boolean).join(' ') || s(r.product) || 'a policy';
-      var hit = matchItem(items, { policyNo: r.policyNo, premium: r.premium, insurer: ins }, function (x) { return x.insurer; });
+      var hit = astuteMatch(items, r, ins);          /* Studio 3.10.9 (Paul 09/12 16:26, item 7): by policy number only */
+      var keepOwner = function (h) { if (!h || h.insuredOnly) return; if (s(r.owner) && blankBox(h.owner)) { h.owner = s(r.owner); h.ownerFrom = 'astute'; } if (Array.isArray(r.livesAssured) && r.livesAssured.length && !Array.isArray(h.livesAssured)) h.livesAssured = r.livesAssured.map(s).filter(Boolean); };          /* Studio 3.10.9 (audit fault 7): the report's owner and lives settle personal or business */
+      if ((!hit || hit.ambiguous) && insuredNotOwner(state, r)) { addInsuredPolicy(state, r, ins, file, date); res.filled.push(label + ' (added: the client is an insured life, not the owner)'); return; }
       if (!hit || hit.ambiguous) { res.unmatched.push(label + (hit && hit.ambiguous ? ' (more than one policy of this insurer could be it)' : '')); return; }
+      if (hit && !hit.ambiguous) keepOwner(hit);
       if (hit.src && hit.src.kind === 'schedule') {          /* Studio 3.10.8 (Paul 13:04): REPLACES "a schedule always wins": the report is one more source; per figure the latest-dated wins */
         var av = { life: n(r.life), sev: n(r.sev), lsd: n(r.lsd), ip: n(r.ip), waiting: s(r.waiting) || null, premium: n(r.premium), aci: n(r.aci), aciText: s(r.aciText) || null, abi: n(r.abi), extras: Array.isArray(r.extras) ? r.extras.filter(function (e) { return e && s(e.name); }).map(function (e) { return { name: s(e.name), monthly: n(e.monthly), lump: n(e.lump) }; }) : [] };
         if (date) { calc.addFigSrc(hit, { kind: 'astute', date: dmy(date) || date, file: String(file || ''), page: parseInt(r.page, 10) || null, v: av }); if (calc.settleLatest(state, hit)) res.filled.push(label); else res.skipped.push(label + ' (its schedule is as new, or the figures agree)'); }
         else res.skipped.push(label + ' (the report has no date)');
         return;
       }
-      if (hit.st === 'confirmed' && hit.by === 'person') { res.skipped.push(label + ' (checked by hand)'); return; }
       if (newerAstute(hit, date)) { res.skipped.push(label + ' (an Astute report of a later date was read)'); return; }
       var did = 0, put = function (k, v) { if (!blankBox(v) && blankBox(hit[k])) { hit[k] = v; did++; } };
-      put('product', s(r.product)); put('policyNo', s(r.policyNo)); put('doc', dmy(r.doc)); put('premium', n(r.premium)); put('aci', n(r.aci)); put('aciText', s(r.aciText)); put('abi', n(r.abi)); put('ipAge', n(r.ipAge));
+      put('product', s(r.product)); put('policyNo', s(r.policyNo)); put('doc', dmy(r.doc));
+      /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 1; Paul's rule 9): a premium the Fact Find holds (its row, a tick, an Overview save-back note) never beats the report's; only a premium Paul TYPED in the Studio does (the Fact Find's save date is not the figure's date) */
+      var apr = n(r.premium); if (calc.isNum(apr) && apr > 0 && !(hit.typed && hit.typed.premium) && hit.premium !== apr) { if (calc.isNum(hit.premium)) hit.ffPremium = hit.premium; hit.premium = apr; hit.feeIn = true; delete hit.feeAssumed; did++; } put('aci', n(r.aci)); put('aciText', s(r.aciText)); put('abi', n(r.abi)); put('ipAge', n(r.ipAge));
       if (r.benefits && typeof r.benefits === 'object') { hit.benefits = hit.benefits || {}; ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { if (s(r.benefits[k]) && !s(hit.benefits[k])) { hit.benefits[k] = s(r.benefits[k]); did++; } }); }
       var amounts = { life: n(r.life), sev: n(r.sev), lsd: n(r.lsd), ip: n(r.ip) }, any = ['life', 'sev', 'lsd', 'ip'].some(function (k) { return calc.isNum(amounts[k]); });
       var own = calc.activeLines(hit).some(function (l) { return l.by === 'person' || ((l.st === 'verify' || l.st === 'confirmed') && !(l.src && l.src.kind === 'astute')); });          // a line a schedule gave, or that a person typed in or checked (also an Astute line he corrected): kept
       if (any && !own) {
         var src = astuteSrc(file, date, r.page);
-        hit.lines = [line({ type: 'other', label: s(r.product) || hit.product || 'Cover', life: { lump: amounts.life }, sev: { lump: amounts.sev }, lsd: { lump: amounts.lsd }, ip: { monthly: amounts.ip }, waiting: s(r.waiting) }, src)];
+        hit.lines = [line({ type: 'other', label: s(r.product) || hit.product || 'Cover', life: { lump: amounts.life }, sev: { lump: amounts.sev }, lsd: { lump: amounts.lsd }, ip: { monthly: amounts.ip }, waiting: s(r.waiting), term: s(r.term) ? calc.wolTerm(s(r.term)) : '' }, src)];          /* Studio 3.10.9 (audit fault 3): the report's term (Whole Life shows Whole of life (WOL)) */
         did++;
       }
       if (!did) { res.skipped.push(label + ' (nothing new in the report)'); return; }
@@ -1408,12 +1466,13 @@
     var jn = o.joint && o.joint.self ? { self: o.joint.self, other: o.joint.other, sname: (state && state.header && state.header.sname) || '' } : null;
     var rowOther = function (life) { return !!(jn && life && isOtherLife(life, jn)); };
     var rows = Array.isArray(b.rows) ? b.rows : null;
-    if (rows && jn) { var mineRow = rows.filter(function (r) { return calc.isNum(r.ip) && !rowOther(r.life); })[0]; b = Object.assign({}, b, { ipFirst: mineRow ? mineRow.ip : null }); }
+    if (rows) b = Object.assign({}, b, { ipFirst: ownRowIp(b, o, state) });          /* Studio 3.10.9 (item 2): the client's own row, by name, never the first row */
     var ipl = calc.activeLines(o).filter(function (l) { return l.assured !== 'other' && l.ip && typeof l.ip === 'object' && calc.isNum(l.ip.monthly) && l.ip.monthly > 0; });
     (Array.isArray(b.extras) ? b.extras : []).forEach(function (x) {
       if (!s(x.name) || !calc.isNum(n(x.monthly))) return;
       o.extras = Array.isArray(o.extras) ? o.extras : [];
-      var oth = rowOther(x.life) ? 'other' : null;
+      var who = s(x.life) ? rowIsSelf(x.life, o, state) : (jn ? null : true); if (who === null) return;          /* Studio 3.10.9 (item 2): by name only; a joint row that names nobody is left out */
+      var oth = who === false ? 'other' : null;
       var mine = o.extras.filter(function (e) { return lnorm(e.name) === lnorm(x.name) && (e.assured || null) === oth; })[0];
       if (!mine) { o.extras.push({ name: s(x.name), monthly: n(x.monthly), lump: null, period: '', wording: '', assured: oth, life: s(x.life) || '', src: { kind: 'oldfig', file: String(file), date: d }, st: 'verify', by: 'page' }); if (filled.indexOf(o) < 0) filled.push(o); }
       else if (!(mine.src && mine.src.kind === 'oldfig') && differs(mine.monthly, n(x.monthly))) diffs.push({ what: s(mine.name), schedule: mine.monthly, overview: n(x.monthly), file: String(file) });
@@ -1562,7 +1621,7 @@
       });
       oldExtras(ow.o, b, file, d, filled, state);
       if (!ow.o.kind && !isFF(file) && d) {          /* Studio 3.10.8 (Paul 13:04): a classic overview's policy block is one more source (also this review's own); per figure the latest-dated wins */
-        var ov = { life: n(b.life), sev: n(b.sev), lsd: n(b.lsd), ip: calc.isNum(n(b.ip)) ? n(b.ip) : n(b.ipFirst), waiting: null, premium: n(b.premium), aci: null, aciText: null, abi: n(b.abi), extras: (Array.isArray(b.extras) ? b.extras : []).filter(function (x) { return x && s(x.name) && !(ow.o.joint && x.life && isOtherLife(x.life, { self: ow.o.joint.self, other: ow.o.joint.other, sname: (state.header && state.header.sname) || '' })); }).map(function (x) { return { name: s(x.name), monthly: n(x.monthly), lump: n(x.lump) }; }) };
+        var ov = { life: n(b.life), sev: n(b.sev), lsd: n(b.lsd), ip: Array.isArray(b.rows) && b.rows.length ? ownRowIp(b, ow.o, state) : (calc.isNum(n(b.ip)) ? n(b.ip) : (ow.o.joint ? null : n(b.ipFirst))), waiting: null, premium: n(b.premium), aci: null, aciText: null, abi: n(b.abi), extras: (Array.isArray(b.extras) ? b.extras : []).filter(function (x) { return x && s(x.name) && ownExtra(x, ow.o, state); }).map(function (x) { return { name: s(x.name), monthly: n(x.monthly), lump: n(x.lump) }; }) };
         calc.addFigSrc(ow.o, { kind: 'oldfig', date: d, file: String(file), v: ov }); if (calc.settleLatest(state, ow.o) && filled.indexOf(ow.o) < 0) filled.push(ow.o);
       }
     });

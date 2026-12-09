@@ -58,9 +58,10 @@ function joint(perLife) {
 test('item 2: ONE joint policy, each life on its own row, the other life\'s row right under it; only this person\'s cover counts', () => {
   const { s, p } = joint();
   assert.ok(calc.isJoint(p), 'the policy is joint');
-  const T = calc.stdTable(p, s), rows = T.rows.filter(r => /Joint/.test(r.need));
+  /* Studio 3.10.9 (item 5): each life is named one way (calc.lifeName): "Mrs L Voss", "Mr P Voss" */
+  const T = calc.stdTable(p, s), rows = T.rows.filter(r => /^Mrs? [A-Z] Voss$/.test(r.need));
   assert.strictEqual(rows.length, 2, 'two rows');
-  assert.ok(/Joint Life Cover - Mrs Lena Voss/.test(rows[0].need) && /Joint Life Cover - Mr Piet Voss/.test(rows[1].need), 'this life first, the other life directly under it: ' + rows.map(r => r.need));
+  assert.ok(rows[0].need === 'Mrs L Voss' && rows[1].need === 'Mr P Voss', 'this life first, the other life directly under it: ' + rows.map(r => r.need));
   assert.ok(rows[1].other && !rows[0].other, 'the other life\'s row is marked');
   assert.strictEqual(calc.totals(p).life.lump, 1000000, 'Total covers count only this person\'s life cover (not R3,000,000)');
   const back = store.fromJSON(store.toJSON(s)).blocks.policies.items.filter(x => x.policyNo === '880011')[0];
@@ -69,11 +70,11 @@ test('item 2: ONE joint policy, each life on its own row, the other life\'s row 
 test('item 2: one premium for both is never split: shown whole with the label, counted with the note; a per-life premium uses this life\'s own', () => {
   const { s, p } = joint();
   const jp = calc.jointPremium(p, s);
-  assert.strictEqual(jp.label, 'Joint premium - covers Mrs Lena Voss and Mr Piet Voss (the schedule gives no split)');
+  assert.strictEqual(jp.label, 'Joint premium, covers both lives (no split on the schedule)');
   assert.ok(/includes the joint Liberty 880011 premium of R1,450\.00, shared with Mr Piet Voss/.test(jp.note), jp.note);
   assert.strictEqual(p.premium, 1450, 'the full premium is counted');
   assert.ok(calc.jointNotes(s).some(n => /shared with Mr Piet Voss/.test(n)), 'the note follows the total');
-  assert.ok(pdfText(s).indexOf('Joint premium - covers Mrs Lena Voss and Mr Piet Voss') >= 0, 'the PDF prints the label');
+  assert.ok(pdfText(s).indexOf('Joint premium, covers both lives') >= 0, 'the PDF prints the label');
   const b = joint([{ life: 'Mrs Lena Voss', premium: 600 }, { life: 'Mr Piet Voss', premium: 850 }]);
   assert.strictEqual(b.p.premium, 600, 'BrightRock-style per-life premium: this life\'s own');
 });
@@ -235,4 +236,4 @@ test('item 12: a quote, a schedule and a statement each show their own dates', (
   const txt = pdfText(s); assert.ok(/Statement 30\/06\/20\d\d|\d\d\/\d\d\/20\d\d/.test(txt), 'the statement dates are printed');
 });
 
-test('version 3.10', () => { assert.match(schema.pageVersion, /^3\.10(?:\.[12345678])?$/); });
+test('version 3.10', () => { assert.match(schema.pageVersion, /^3\.10(?:\.[123456789])?$/); });

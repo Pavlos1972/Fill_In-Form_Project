@@ -26,7 +26,7 @@ const pol = (s, ins) => s.blocks.policies.items.filter(i => i.insurer === ins)[0
 const entry = (s, it) => calc.policies(s).filter(e => e.item === it)[0];
 
 test('the page is 1.1 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345678])?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123456789])?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.0'), 'compared as decimals');
   const h = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-view', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z])').test(h), f + ' has a new tag'));
@@ -181,7 +181,7 @@ test('a schedule always beats Astute: a policy whose schedule was read is left a
   const s = fresh(), bud = pol(s, 'Budget Insurance'), lib = pol(s, 'Liberty');
   bud.src = { kind: 'schedule', file: 'Budget schedule.pdf', date: '01/11/2026' }; bud.st = 'verify'; bud.lines = [{ id: 'x1', type: 'other', label: 'Plan', life: { lump: 111111 }, st: 'verify', src: { kind: 'schedule' } }];
   let r = docs.applyAstutePolicies(s, ASTUTE(), 'a.pdf', '20/11/2026'); assert.deepStrictEqual(r.filled, []); assert.match(r.skipped[0], /its schedule is as new, or the figures agree/); assert.strictEqual(bud.lines[0].life.lump, 111111);          /* Studio 3.10.8 (Paul 13:04): no longer "a schedule always wins"; a schedule with no date stays (nothing to compare) */
-  const s2 = fresh(), b2 = pol(s2, 'Budget Insurance'); b2.st = 'confirmed'; b2.by = 'person'; r = docs.applyAstutePolicies(s2, ASTUTE(), 'a.pdf', '20/11/2026'); assert.match(r.skipped[0], /checked by hand/); assert.strictEqual(b2.lines.length, 0);
+  const s2 = fresh(), b2 = pol(s2, 'Budget Insurance'); b2.st = 'confirmed'; b2.by = 'person'; r = docs.applyAstutePolicies(s2, ASTUTE(), 'a.pdf', '20/11/2026'); assert.strictEqual(r.filled.length, 1, 'Studio 3.10.9 (audit fault 1, Paul\'s rule 9): a tick never beats a newer document; only a typed figure does'); assert.strictEqual(b2.lines.length, 1);
   const s3 = fresh(), b3 = pol(s3, 'Budget Insurance'); docs.applyAstutePolicies(s3, ASTUTE(), 'new.pdf', '20/11/2026');
   r = docs.applyAstutePolicies(s3, ASTUTE({ policies: [{ insurer: 'Budget Insurance', policyNo: '100200300', life: 1, page: 2 }] }), 'old.pdf', '01/06/2026'); assert.match(r.skipped[0], /Astute report of a later date/); assert.strictEqual(b3.lines[0].life.lump, 750000, 'the newer report stands'); assert.strictEqual(b3.src.date, '20/11/2026');
   const s4 = fresh(); r = docs.applyAstutePolicies(s4, ASTUTE({ policies: [{ insurer: 'Test Assurance', product: 'X', policyNo: '999', life: 5 }] }), 'a.pdf', '20/11/2026'); assert.deepStrictEqual(r.filled, []); assert.match(r.unmatched[0], /Test Assurance 999/); assert.strictEqual(s4.blocks.policies.items.length, 3, 'nothing was added');

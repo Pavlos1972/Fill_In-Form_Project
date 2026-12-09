@@ -40,7 +40,9 @@ test('item 3: a policy\'s row in the policies summary has N/A under Income prote
   assert.ok(calc.isNum(su.life) && su.life > 0, 'the other pillars keep their figures');
   calc.policies(s).forEach(e => e.item.lines.forEach(l => { if (l.ip && typeof l.ip === 'object') l.ip.monthly = 0; else l.ip = 'N/A'; }));
   assert.strictEqual(calc.policySummaryTotals(s).ip, 'N/A', 'no policy has an income protector: N/A in the Total row');
-  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/policySummary\(/.test(app(f)) && /policySummaryTotals\(/.test(app(f)), f + ' draws the summary from it'));
+  ['js/ov-ui.js', 'js/ov-present.js'].forEach(f => assert.ok(/policySummary\(/.test(app(f)) && /policySummaryTotals\(/.test(app(f)), f + ' draws the summary from it'));
+  /* Studio 3.10.9: the PDF prints no policies summary table any more (each policy is a card); its TOTAL COVERS row is still drawn from policySummaryTotals */
+  assert.ok(/policySummaryTotals\(/.test(app('js/ov-pdf.js')), 'js/ov-pdf.js draws the Total covers row from it');
 });
 
 test('item 4: a Death-related line with a lump sum and no income portion (blank or R0) is labelled "Income portion p.m. needed" in red, on the screen, in the PDF and in the Presentation', () => {
@@ -73,8 +75,8 @@ test('item 6: the key points know whose table it is on every Presentation page (
 });
 
 test('the page is 3.5.2 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[23456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[12345678])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[23456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[123456789])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[fgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcd]))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[fgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcd]))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[fgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfgh]))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[fgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfgh]))').test(html), f + '.css'));
 });

@@ -75,7 +75,8 @@ srv.listen(0, async () => {
     let st = await slideTxt();
     ok(!/Rates: /.test(st) && !(await p.$('#pSlide .qdet')), 'the policy: no grey detail line (its facts are in the card and the table)');
     /* Studio 3.10.2: under "Monthly premium" only the line "includes BrightRock policy fee R20.00" may follow (never the Studio's "assumed" wording, never the rates) */
-    ok(await p.evaluate(() => /^Monthly premium(?:\s*\u00b7?\s*includes BrightRock policy fee R20\.00)?$/.test([...document.querySelectorAll('#pSlide tr[data-keys="total-premium"] td')][0].innerText.trim().replace(/\s+/g, ' '))), 'the bar says just "Monthly premium"');
+    /* Studio 3.10.9 (the mock-up): a POLICY's premium sits in its Policy total row; the only total-premium row left is the fee line on its own */
+    ok(await p.evaluate(() => { const fee = [...document.querySelectorAll('#pSlide tr[data-keys="total-premium"] td')].map(td => td.innerText.trim().replace(/\s+/g, ' ')); const pt = document.querySelector('#pSlide tr.tot.ptotal'); return fee.every(x => /^(?:Monthly premium\s*\u00b7?\s*)?includes BrightRock policy fee R20\.00$/.test(x)) && !!pt && /R2,320\.00/.test(pt.cells[pt.cells.length - 1].innerText); }), 'the bar says just "Monthly premium" (a policy: the premium in its Policy total row, the fee line alone)');
     ok(await p.evaluate(() => { const e = document.querySelector('#pSlide small.ipced'); return !!e && /Instalment Protector, (?:to be )?ceded to /.test(e.innerText) && getComputedStyle(e).color === 'rgb(179, 38, 30)'; }), 'the debt\'s income protector cell: "Instalment Protector, ceded to the bank" in red');
     ok(!/if you are retrenched/.test(st), 'the Instalment Protector sentence is not under the table');
     await p.screenshot({ path: out + '/s392-policy.png' });
