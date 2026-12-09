@@ -163,9 +163,9 @@ test('the design: white, the Wealth Revolution blue and orange, rounded 16px cor
 
 test('the quote table is the PDF\'s: totals always, the premium bar says "Monthly premium · rates" with the total on the right, full terms, the ACI in the quote\'s words, accelerated or standalone (Studio 3.4: drawn from the one standard table)', () => {
   const js = app('js/ov-present.js'), cj = app('js/ov-calc.js');
-  assert.ok(/data-keys="total-lump"/.test(js) && /data-keys="total-ip"/.test(js) && /esc\(cv\.label\)/.test(js) && /esc\(iv\.label\)/.test(js) && /label: 'Total covers'/.test(cj) && /label: 'Total income protected'/.test(cj), 'the two totals rows are always drawn under a quote (Studio 3.4: "Total covers" and "Total income protected", from calc.stdTable)');
+  assert.ok(/data-keys="total-lump"/.test(js) && /data-keys="total-ip"/.test(js) && /esc\(cv\.label\)/.test(js) && /esc\(iv\.label\)/.test(js) && /label: (?:pol \? ptLabel : )?'Total covers'/.test(cj) && /label: 'Total income protected'/.test(cj), 'the two totals rows are always drawn under a quote (Studio 3.4: "Total covers" and "Total income protected", from calc.stdTable)');
   // Studio 3.10.2: the bar may also carry the small policy-fee line
-  assert.ok(/<td class="l" colspan="9">Monthly premium(' \+ \(T\.feeNote [^\n]*?')?<\/td>/.test(js) && !/Monthly premium' \+ \(T\.rates/.test(js) && /td\(AP\(T\.premium\), '', 'prem'\)/.test(js), 'the blue premium bar: the label on the left (nine columns), the total in the Premium column (Studio 3.9.2: the rates show once, in the heading card, not again in the bar)');
+  assert.ok(/<td class="l" colspan="(?:9|' \+ \(N - 1\) \+ ')">Monthly premium(' \+ \(T\.feeNote [^\n]*?')?<\/td>/.test(js) && !/Monthly premium' \+ \(T\.rates/.test(js) && /td\(AP\(T\.premium\), '', 'prem'\)/.test(js), 'the blue premium bar: the label on the left (nine columns), the total in the Premium column (Studio 3.9.2: the rates show once, in the heading card, not again in the bar)');
   assert.ok(/td\(r\.termNA \? '<span class=\"na\">N\/A<\/span>' : esc\(r\.term\), 'l term'\)/.test(js) && /tt = termText\(l, x, state\)/.test(cj), 'the whole term is printed (it wraps), in the standard words (Studio 3.0 spec 4.2)');
   assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)|calc\.fmtAci\(it\)/.test(js) && /calc\.stdTable\(c, state\(\)\)/.test(js) && /T\.aci \? '<span class="a aci"/.test(js) && /'aci', ' rowspan="' \+ n \+ '"'/.test(js), 'the ACI is ONE merged cell in the document\'s words');
   const q = { aci: 10 }; assert.strictEqual(calc.fmtAci(q), '10% fixed'); q.aciText = '7.5% + age adjuster'; assert.strictEqual(calc.fmtAci(q), '7.5% + age adjuster'); assert.strictEqual(calc.fmtAci({ aci: null }), '');
@@ -285,7 +285,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[1234567])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345678])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {

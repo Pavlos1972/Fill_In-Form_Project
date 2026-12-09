@@ -213,18 +213,6 @@
       ] },
       { title: 'Existing personal risk policies', list: 'risk', cond: HAS_RISK, grey: 1, condMsg: 'No personal risk cover is in place, so there are no policies to record.' },
       PS('risk', false, HAS_RISK),
-      /* 6.4 (Paul's GO 08/12 11:29, option A): a Capital Legacy (estate protection) plan is its OWN block, never a row of the personal risk list; its figures enter no risk total, no income or expense sum, no Priority, no quote request and no BrightRock calculation */
-      { title: 'Estate protection (Capital Legacy)', layout: 'g12', legacy: 1, fields: [
-        { id: 'has_legacy', l: 'Has a legacy protection plan', t: 'sel', o: YNS, s: 4 },
-        { id: 'leg_prov', l: 'Provider', t: 'txt', preset: 'Capital Legacy', cond: HAS_LEGACY, s: 4 },
-        { id: 'leg_no', l: 'Plan number', t: 'txt', cond: HAS_LEGACY, s: 4 },
-        { id: 'leg_prod', l: 'Product', t: 'txt', hint: 'e.g. Platinum Legacy Protection Plan', cond: HAS_LEGACY, s: 4 },
-        { id: 'leg_start', l: 'Start date', t: 'txt', date: 1, cal: 1, cond: HAS_LEGACY, s: 4 },
-        { id: 'leg_prem', money: 1, l: 'Monthly premium (R p.m.)', t: 'txt', cond: HAS_LEGACY, s: 4 },
-        { id: 'leg_val', money: 1, l: 'Plan value (R)', t: 'txt', opt: 1, cond: HAS_LEGACY, s: 4 },
-        { id: 'leg_broker', l: 'Broker on record', vl: 'Legacy plan broker on record', t: 'sel', o: BROKER, preset: DEFAULT_BROKER, voice: 1, cond: HAS_LEGACY, s: 4 },
-        N('n_legacy', 'Notes', 2)
-      ] },
       { title: 'Group risk cover', fields: [
         { id: 'has_group', l: 'Group risk through employer', t: 'sel', o: ['Yes', 'No', 'Not sure'] }
       ] },
@@ -273,6 +261,18 @@
         { id: 'will_broker', l: 'Broker on record', vl: 'Will broker on record', t: 'sel', o: BROKER, preset: DEFAULT_BROKER, voice: 1, cond: WILL_ON, grey: 1, s: 4 },
         { id: 'will_date', l: 'Last updated', t: 'txt', date: 1, cond: WILL_ON, grey: 1, s: 4 },
         N('n_will', 'Notes', 2)
+      ] },
+      /* 6.6 (Paul 09/12 12:38): the block moved from Personal & group risk cover to Medical, will & short-term, beside the Will; same ids, values kept. 6.4 (Paul's GO 08/12 11:29, option A): a Capital Legacy (estate protection) plan is its OWN block, never a row of the personal risk list; its figures enter no risk total, no income or expense sum, no Priority, no quote request and no BrightRock calculation */
+      { title: 'Estate protection (Capital Legacy)', layout: 'g12', legacy: 1, fields: [
+        { id: 'has_legacy', l: 'Has a legacy protection plan', t: 'sel', o: YNS, s: 4 },
+        { id: 'leg_prov', l: 'Provider', t: 'txt', preset: 'Capital Legacy', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_no', l: 'Plan number', t: 'txt', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_prod', l: 'Product', t: 'txt', hint: 'e.g. Platinum Legacy Protection Plan', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_start', l: 'Start date', t: 'txt', date: 1, cal: 1, cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_prem', money: 1, l: 'Monthly premium (R p.m.)', t: 'txt', cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_val', money: 1, l: 'Plan value (R)', t: 'txt', opt: 1, cond: HAS_LEGACY, s: 4 },
+        { id: 'leg_broker', l: 'Broker on record', vl: 'Legacy plan broker on record', t: 'sel', o: BROKER, preset: DEFAULT_BROKER, voice: 1, cond: HAS_LEGACY, s: 4 },
+        N('n_legacy', 'Notes', 2)
       ] },
       { title: 'Short-term insurance', layout: 'g12', fields: [
         { id: 'sti', l: 'Has short-term insurance', t: 'sel', o: ['Yes', 'No', 'Handled by spouse'], s: 3 },
@@ -592,5 +592,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '6.5', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '6.6', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
 });

@@ -24,7 +24,7 @@ test('fault 1: every policy table has the three totals rows; a schedule\'s print
   assert.ok(/kind = isPolicy \? 'ptot' : 'qtot'/.test(app('js/ov-ui.js')) && /compHTML\(kind, c\.id\)/.test(app('js/ov-ui.js')) && /if \(name === 'ptot'\)[^\n]*stdTotRowsHTML\(po, calc\.stdTable\(po/.test(app('js/ov-ui.js')), 'the Studio draws them under a policy (Studio 3.4: the standard table\'s totals rows)');
   assert.ok(/if \(body\.length \|\| !isPolicy\) body = body\.concat\(totalRows\(c, /.test(app('js/ov-pdf.js')), 'the PDF');
   assert.ok(/if \(n \|\| !isPolicy\) \{/.test(app('js/ov-present.js')), 'the Presentation');
-  assert.deepStrictEqual(calc.stdTable(p, s).totals.map(r => r.label), ['Total covers', 'Total income protected'], 'Studio 3.4: "Total covers" and "Total income protected", with the Monthly premium bar under them');
+  assert.deepStrictEqual(calc.stdTable(p, s).totals.map(r => r.label), ['Policy total', 'Total income protected'], 'Studio 3.10.8 (Paul\'s mock-up): a policy\'s first totals row is "Policy total"; Studio 3.4: "Total covers" and "Total income protected", with the Monthly premium bar under them');
 });
 
 test('fault 2: one source of truth for "to check": a document line that agrees or has nothing to compare is a green tick; every check names its row; the counts agree', () => {

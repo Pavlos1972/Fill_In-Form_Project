@@ -137,8 +137,8 @@ test('item 6: "Compared with what you have now": an income protector nobody has 
 });
 
 test('the page is 3.5.3, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[3456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[1234567])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[3456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[12345678])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abc]))').test(html), f));
-  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abc]))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcd]))').test(html), f));
+  ['overview', 'present', 'view'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[gh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcd]))').test(html), f + '.css'));
 });

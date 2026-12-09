@@ -144,12 +144,13 @@ test('Claude is told about the two kinds of life quote, for reading the talk, th
 
 test('the Medical, will & short-term page keeps every box and notes box, two blocks to a row', () => {
   const o = sec('other');
-  assert.deepStrictEqual(o.blocks.map(b => b.title + (b.half ? ' (half)' : '')), ['Medical aid (half)', 'Gap cover (half)', 'Will', 'Short-term insurance']);
+  assert.deepStrictEqual(o.blocks.map(b => b.title + (b.half ? ' (half)' : '')), ['Medical aid (half)', 'Gap cover (half)', 'Will', 'Estate protection (Capital Legacy)', 'Short-term insurance']);
   const ids = [].concat.apply([], o.blocks.map(b => b.fields.map(f => f.id)));
   assert.deepStrictEqual(ids, ['ma', 'ma_prov', 'ma_plan', 'ma_broker', 'n_ma', 'gap', 'gap_prov', 'gap_broker', 'n_gap', 'will', 'will_up', 'will_where', 'will_where_other', 'will_broker', 'will_date', 'n_will',
+    'has_legacy', 'leg_prov', 'leg_no', 'leg_prod', 'leg_start', 'leg_prem', 'leg_val', 'leg_broker', 'n_legacy',
     'sti', 'sti_broker', 'sti_car', 'sti_house', 'sti_struct', 'sti_personal', 'sti_biz', 'sti_biz_spend', 'n_sti']);
   assert.ok(o.blocks.every(b => b.layout === 'g12') && o.blocks.every(b => b.fields.every(f => f.id.startsWith('n_') || f.s)) && !o.roomy);
-  ['n_ma', 'n_gap', 'n_will', 'n_sti'].forEach(id => assert.strictEqual(schema.fieldsById[id].rows, 2));                                           // each notes box starts two lines high
+  ['n_ma', 'n_gap', 'n_will', 'n_legacy', 'n_sti'].forEach(id => assert.strictEqual(schema.fieldsById[id].rows, 2));                                           // each notes box starts two lines high
 });
 
 test('the RGAR area says what the report needs', () => {

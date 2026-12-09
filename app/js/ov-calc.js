@@ -303,10 +303,10 @@
   /* Studio 3.10.7 (the Fix Skills chat, Paul's real joint Liberty client): a monthly extra benefit (a Retrenchment Protector) is shown under ITS life's income protector figure in small type, as the classic overview does
      ("R1,234.56 p.m. Retrenchment Protector"); never in a total. Returns the extras placed (the rest stay on the Other benefits line). */
   function xbenText(e) { return fmtR2(e.monthly) + ' p.m. ' + e.name; }
-  function placeExtras(x, rows) {
+  function placeExtras(x, rows, skip) {
     var placed = [];
     extrasOf(x).forEach(function (e) {
-      if (!isNum(e.monthly)) return;
+      if (!isNum(e.monthly) || (skip && skip.indexOf(e) >= 0)) return;
       var oth = e.assured === 'other', r = rows.filter(function (rw) { return !!rw.other === oth && rw.cells.ip && !rw.cells.ip.na; })[0];
       if (!r) return;
       (r.cells.ip.xben = r.cells.ip.xben || []).push(xbenText(e)); placed.push(e);
@@ -401,10 +401,25 @@
     var jp = jointPremium(x, state);
     /* Studio 3.10.3 (Paul 08/12 15:49, item 7, standing rule): a joint-life policy's own table shows NO totals rows (two people's covers added give cover that does not exist); "Total income protected" is shown only on a BrightRock
        table. The figures are still worked out (the policies summary counts each person's own lines). */
-    var br = /bright/i.test(String(x && x.insurer || '')), joint = isJoint(x), show = { covers: !joint, income: !joint && br };
-    var placed = placeExtras(x, rows);          /* Studio 3.10.7 */
-    return { show: show, extras: extrasLine(x, placed), cols: STD_COLS, head: head, rows: rows, aci: fmtAci(x), premium: x ? x.premium : null, feeNote: feeLine(x), premiumLabel: jp.label, premiumOther: jp.otherLine, rates: x ? x.rates : null,
-      totals: [{ key: 'covers', label: 'Total covers', life: tv('life', 'lump'), sev: tv('sev', 'lump'), lsd: tv('lsd', 'lump'), ip: tv('ip', 'monthly') },
+    var br = /bright/i.test(String(x && x.insurer || '')), joint = isJoint(x), pol = !!x && !x.kind, show = { covers: !joint || pol, income: !joint && br };
+    /* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): a POLICY's table has its own Retrenchment column (each life's Retrenchment Protector on that life's first row with an income protector, else its first row), and its
+       totals row is "Policy total" (on a joint policy "Policy total (<client>)", the client's own life only; the other life's row is greyed and never counted). A quote's table is unchanged. */
+    var retr = null, placed = [];
+    if (pol) {
+      retr = { self: null, other: null };
+      extrasOf(x).forEach(function (e) {
+        if (!/retrench/i.test(String(e.name || '')) || !isNum(e.monthly)) return;
+        var oth = e.assured === 'other', mine = rows.filter(function (rw) { return !!rw.other === oth; }), r = mine.filter(function (rw) { return rw.cells.ip && !rw.cells.ip.na; })[0] || mine[0];
+        if (!r) return;
+        r.retr = r2((isNum(r.retr) ? r.retr : 0) + e.monthly); placed.push(e);
+        retr[oth ? 'other' : 'self'] = r2((retr[oth ? 'other' : 'self'] || 0) + e.monthly);
+      });
+      rows.forEach(function (r) { if (!isNum(r.retr)) r.retr = 'N/A'; });
+    }
+    placed = placed.concat(placeExtras(x, rows, placed));          /* Studio 3.10.7 */
+    var ptLabel = POLICY_TOTAL + (pol && joint ? ' (' + lifeShort(state, x) + ')' : '');
+    return { show: show, retrCol: pol, ncol: pol ? 11 : 10, extras: extrasLine(x, placed), cols: STD_COLS, head: head, rows: rows, aci: fmtAci(x), premium: x ? x.premium : null, feeNote: feeLine(x), premiumLabel: jp.label, premiumOther: jp.otherLine, rates: x ? x.rates : null,
+      totals: [{ key: 'covers', label: pol ? ptLabel : 'Total covers', life: tv('life', 'lump'), sev: tv('sev', 'lump'), lsd: tv('lsd', 'lump'), ip: tv('ip', 'monthly'), retr: retr && isNum(retr.self) ? retr.self : 'N/A' },
                { key: 'income', label: 'Total income protected', life: tv('life', 'monthly'), sev: 'N/A', lsd: tv('lsd', 'monthly'), ip: tv('ip', 'monthly') }] };
   }
   /* Studio 3.10.5 (Paul 08/12 18:39, item 4): BrightRock's cession confirmation letters on a policy (it.cessions, read on this computer from the letter's text by docs.cessionFromText). A letter belongs to the policy whose NUMBER it prints
@@ -1064,16 +1079,46 @@
   }
   /* Studio 3.5.2 (item 3): a policy's row in the policies summary (screen, PDF, Presentation) is its standard table's Total covers row: a pillar the lines leave N/A is N/A, and an income protector of R0 or none is N/A,
      never "R0 p.m."; the waiting period is the first line's whose income protector is not N/A. The Total row adds the policies up; a pillar no policy has is N/A. */
+  /* Studio 3.10.8 (Paul 09/12 12:38): the Retrenchment Protector of a policy, each life's own (a monthly extra benefit whose name says retrenchment); it is totalled in its OWN column, never added into the income protector.
+     REPLACES the 3.10.3 rule that it is never in a total. */
+  var TOTAL_COVERS = 'Total covers', POLICY_TOTAL = 'Policy total', RETR_LABEL = 'Retrenchment protector';
+  /* the short name of a life on the page (Paul's mock-up: "Policy total (Ryno)", "Lea's figures are never added"): the client's first name, the spouse's from the Fact Find, else the name the schedule prints */
+  function lifeShort(state, x, other) {
+    var h = (state && state.header) || {}, sp = state && state.factFind && state.factFind.facts && state.factFind.facts.header && state.factFind.facts.header.spouse, nm = jointNames(x, state);
+    var w = other ? String(sp || '').trim().split(/\s+/)[0] : String(h.fname || '').trim().split(/\s+/)[0];
+    return w || (other ? nm.other : nm.self);
+  }
+  function retrOf(it) {
+    var out = { self: null, other: null };
+    extrasOf(it).forEach(function (e) { if (!/retrench/i.test(String(e.name || '')) || !isNum(e.monthly)) return; var k = e.assured === 'other' ? 'other' : 'self'; out[k] = r2((out[k] || 0) + e.monthly); });
+    return out;
+  }
+  function retrText(v) { return isNum(v) ? fmtR2(v) + ' p.m.' : 'N/A'; }
   function policySummary(it) {
-    var T = stdTable(it), cv = T.totals[0], out = {};
+    var T = stdTable(it), cv = T.totals[0], out = {}, rt = retrOf(it);
     ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { var v = cv[k]; out[k] = isNum(v) && !(k === 'ip' && v === 0) ? v : 'N/A'; });
+    out.retr = isNum(rt.self) ? rt.self : 'N/A'; out.retrOther = rt.other;
     out.wait = (T.rows.filter(function (r) { return !r.wait.na && r.wait.v; })[0] || { wait: {} }).wait.v || '';
     out.lines = T.rows.length;
     return out;
   }
+  /* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): ONE Total covers row at the BOTTOM of the page, below the last policy: its heading and the note under it (screen, PDF, Presentation alike). */
+  function totalCoversHeading(state, list, biz) {
+    var L = list || policies(state), n = L.length, fn = String((state && state.header && state.header.fname) || '').trim().split(/\s+/)[0] || 'The client';
+    var what = biz ? 'business polic' : 'personal risk polic';
+    return (biz ? 'TOTAL BUSINESS COVER: ' : 'TOTAL COVERS: ') + fn + ', ' + (n === 1 ? 'across 1 ' + what + 'y' : 'across all ' + n + ' ' + what + 'ies');
+  }
+  function totalCoversNote(state, list) {
+    var L = list || policies(state), lifes = [], out = [], joint = null;
+    L.forEach(function (e) { var s = policySummary(e.item); if (isNum(s.life)) lifes.push(fmtR2(s.life)); if (!joint && isJoint(e.item)) joint = e.item; });
+    if (lifes.length > 1) out.push('Life cover ' + lifes.join(' + '));
+    out.push('Retrenchment protector in its own column, never added to the income protector');
+    if (joint) out.push('on a joint policy only ' + lifeShort(state, joint) + '\'s life is counted: ' + lifeShort(state, joint, true) + '\'s figures are never added');
+    var t = out.join(' \u00b7 '); return t.charAt(0).toUpperCase() + t.slice(1) + '.';
+  }
   function policySummaryTotals(state, list) {
-    var out = { life: 'N/A', sev: 'N/A', lsd: 'N/A', ip: 'N/A' };
-    (list || policies(state)).forEach(function (e) { var s = policySummary(e.item); ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { if (isNum(s[k])) out[k] = r2((isNum(out[k]) ? out[k] : 0) + s[k]); }); });
+    var out = { life: 'N/A', sev: 'N/A', lsd: 'N/A', ip: 'N/A', retr: 'N/A' };
+    (list || policies(state)).forEach(function (e) { var s = policySummary(e.item); ['life', 'sev', 'lsd', 'ip', 'retr'].forEach(function (k) { if (isNum(s[k])) out[k] = r2((isNum(out[k]) ? out[k] : 0) + s[k]); }); });
     return out;
   }
   function groupItems(state) { return active(state && state.blocks && state.blocks.group && state.blocks.group.items); }
@@ -1768,6 +1813,6 @@
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
   return { lineQuoteCheck: lineQuoteCheck, checkPrinted: checkPrinted, WOL: WOL, wolTerm: wolTerm, wolText: wolText, settleWol: settleWol, legacyMissing: legacyMissing, LEGACY_MISSING: LEGACY_MISSING, isLegacyItem: isLegacyItem, riskItems: riskItems, cessionsOf: cessionsOf, cessionFor: cessionFor, cessionFits: cessionFits, sameBank: sameBank, cededText: cededText, toCedeText: toCedeText, cessionPDF: cessionPDF, cessionLine: cessionLine, BR_FEE: BR_FEE, feeApplies: feeApplies, feeOf: feeOf, feeIncluded: feeIncluded, exFee: exFee, settleFee: settleFee, settleFees: settleFees, feeLine: feeLine, ownLines: ownLines, isJoint: isJoint, policyUse: policyUse, goalDone: goalDone, goalName: goalName, goalLine: goalLine, POLICY_TYPES: POLICY_TYPES, TYPE_LABEL: TYPE_LABEL, policyTypeOf: policyTypeOf, policyTypeLabel: policyTypeLabel, isBusiness: isBusiness, businessPolicies: businessPolicies, bizEntries: bizEntries, legacyCard: legacyCard, legacyWhat: legacyWhat, LEGACY_LABEL: LEGACY_LABEL, LEGACY_NOT_COUNTED: LEGACY_NOT_COUNTED, LEGACY_TOTAL_NOTE: LEGACY_TOTAL_NOTE, LEGACY_PDF_NOTE: LEGACY_PDF_NOTE, LEGACY_WILL: LEGACY_WILL, useAsks: useAsks, BIZ_TYPES: BIZ_TYPES, bizWord: bizWord, jointNames: jointNames, jointPremium: jointPremium, jointNotes: jointNotes, fmtR2: fmtR2, appFor: appFor, appQuote: appQuote, STANDARD: STANDARD, readFromDoc: readFromDoc, normRates: normRates, ratesOf: ratesOf, ratesClash: ratesClash, ffSmoker: ffSmoker, compareLabels: compareLabels, payerOf: payerOf, payNoteOf: payNoteOf, needsLabel: needsLabel, termsCount: termsCount, termsCandidates: termsCandidates, settlePolicyTerms: settlePolicyTerms, policyTermLabels: policyTermLabels, termsPhrase: termsPhrase, NO_TERMS: NO_TERMS, policyTerms: policyTerms, termsUnchecked: termsUnchecked, NOT_YET: NOT_YET, termsSource: termsSource, servicingTermsNote: servicingTermsNote, missingTerms: missingTerms, termsMatch: termsMatch, quoteTermsItem: quoteTermsItem, quoteTerms: quoteTerms, debtIs: debtIs, termMonths: termMonths, debtNamed: debtNamed, foreignBank: foreignBank, settleDread: settleDread, misplaced: misplaced, cpRef: cpRef, quoteId: quoteId, onPolicyRef: onPolicyRef, fnaHeadline: fnaHeadline, policyId: policyId, polName: polName, polStart: polStart, contractId: contractId, cmpUnread: cmpUnread, contribLine: contribLine, noteNoBroker: noteNoBroker, docWord: docWord, brokerOf: brokerOf, brokerWord: brokerWord, cmpNone: cmpNone, cmpNoneLine: cmpNoneLine, cmpStale: cmpStale, retypeLines: retypeLines, needTypeOf: needTypeOf, cmpAmt: cmpAmt, cmpHeading: cmpHeading, cmpApplies: cmpApplies, cmpMissing: cmpMissing, overviewRank: overviewRank, oldRank: oldRank, oldWord: oldWord, settleOldv: settleOldv, stdTable: stdTable, PAY_NOTE: PAY_NOTE, stdHead: stdHead, stdNA: stdNA, stdRows: stdRows, STD_COLS: STD_COLS, abiBase: abiBase, groupDetail: groupDetail, groupHasFigures: groupHasFigures, cmpBlock: cmpBlock, NO_INFO: NO_INFO, balanceApplies: balanceApplies, noInfo: noInfo, incomeBalance: incomeBalance, balanceSentence: balanceSentence, amountIn: amountIn, numbersIn: numbersIn, fixIncomePortions: fixIncomePortions, groupYearNote: groupYearNote, schedWord: schedWord, KIND_LABEL: KIND_LABEL, kindLabel: kindLabel, quoteHeading: quoteHeading, fmtPrem: fmtPrem, linesKind: linesKind, shownProposed: shownProposed, NOT_ON_DOC: NOT_ON_DOC, notPart: notPart, cellVal: cellVal, waitVal: waitVal, termText: termText, abiVal: abiVal, accText: accText, tradeName: tradeName, nameNo: nameNo, isRA: isRA, discretionary: discretionary, retirementFunds: retirementFunds, fundTotals: fundTotals, fnaShown: fnaShown, abiList: abiList, poiTotal: poiTotal, reviewQuotes: reviewQuotes, shownTotals: shownTotals, settleSources: settleSources, sourceConflicts: sourceConflicts, srcWord: srcWord, funeralLine: funeralLine, business: business, pendingChange: pendingChange, olderYear: olderYear, startYear: startYear, quoteRole: quoteRole, historyList: historyList, historyWhy: historyWhy, rawQuotes: rawQuotes, shownQuotes: shownQuotes, hiddenQuotes: hiddenQuotes, supersededQuotes: supersededQuotes, earlierOf: earlierOf, earlierFna: earlierFna, fnaAll: fnaAll, anyFna: anyFna, needed: needed, checklist: checklist, proposalsLoaded: proposalsLoaded, alignPremiums: alignPremiums, ownNumberOut: ownNumberOut, settleQuote: settleQuote, parentOf: parentOf, isCounter: isCounter, mainQuotes: mainQuotes, counterOffers: counterOffers, liveCounter: liveCounter, effectiveQuote: effectiveQuote, counterDead: counterDead, chainIds: chainIds, chainIssued: chainIssued, canCounter: canCounter, counterPremium: counterPremium, premiumWarning: premiumWarning, termsSummary: termsSummary, termsReason: termsReason, cents: cents, termRefs: termRefs, termBenefit: termBenefit, refsTotal: refsTotal, termsToCheck: termsToCheck, uwOf: uwOf, extrasOf: extrasOf, extraText: extraText, extrasLine: extrasLine, placeExtras: placeExtras, xbenText: xbenText, guideOf: guideOf, scheduleBenefits: scheduleBenefits, guideMissing: guideMissing, guideLine: guideLine, declined: declined, declinedBy: declinedBy, declineReason: declineReason, NO_DECLINE_REASON: NO_DECLINE_REASON, accepted: accepted, dead: dead, issued: issued, rawLive: rawLive, statusText: statusText, statusClass: statusClass, acceptanceOf: acceptanceOf, STATUS_CHOICES: STATUS_CHOICES, statusChoice: statusChoice, acceptedQuotes: acceptedQuotes, acceptanceConflicts: acceptanceConflicts, replOf: replOf, quoteRef: quoteRef, policyRef: policyRef, replaceable: replaceable, replacementInfo: replacementInfo, policyNote: policyNote, settleLine: settleLine, aciPoints: aciPoints, sameDebtName: sameDebtName, isNum: isNum, r2: r2, norm: norm, fmtR: fmtR, fmtPct: fmtPct, fmtAci: fmtAci, matchChildren: matchChildren, matchDebts: matchDebts, pageShown: pageShown, pageWhy: pageWhy, fmtDiff: fmtDiff, show: show, lineVal: lineVal, active: active, activeLines: activeLines, totals: totals, sumLines: sumLines,
-    policySummary: policySummary, policySummaryTotals: policySummaryTotals, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
+    policySummary: policySummary, policySummaryTotals: policySummaryTotals, totalCoversHeading: totalCoversHeading, totalCoversNote: totalCoversNote, lifeShort: lifeShort, retrOf: retrOf, retrText: retrText, TOTAL_COVERS: TOTAL_COVERS, POLICY_TOTAL: POLICY_TOTAL, RETR_LABEL: RETR_LABEL, isServicing: isServicing, servicingPolicy: servicingPolicy, servicingDiff: servicingDiff, servicingChanges: servicingChanges, quotes: quotes, allQuotes: allQuotes, policies: policies, policyTotals: policyTotals, groupItems: groupItems, hasGroupRisk: hasGroupRisk, groupTotals: groupTotals, investments: investments,
     personalInvestments: personalInvestments, shortfall: shortfall, compare: compare, pillars: pillarOfBlock };
 });

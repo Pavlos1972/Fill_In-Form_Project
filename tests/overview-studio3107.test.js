@@ -72,17 +72,18 @@ test('(A, c) the Liberty reader maps the glyph digits and reads both lives, each
   assert.strictEqual(docs.libertyFromText(['BrightRock | Cover Summary']), null, 'not a Liberty schedule: null (the model reads it)');
 });
 
-test('(A, d) each life’s Retrenchment Protector sits under that life’s income protector in small type, never in a total; the joint policy shows both lives', () => {
+test('(A, d) each life’s Retrenchment Protector (Studio 3.10.8: in its own Retrenchment column, on that life’s row); the client’s own counts in Total covers, never the other life’s; the income protector keeps its figure', () => {
   const s = joint(), it = readLiberty(s), T = calc.stdTable(it, s);
-  const ipRows = T.rows.filter(r => r.cells && r.cells.ip && r.cells.ip.xben && r.cells.ip.xben.length);
-  assert.strictEqual(ipRows.length, 2, 'both lives carry one');
-  assert.ok(ipRows.some(r => /R6,000\.00 p\.m\. Retrenchment Protector/.test(r.cells.ip.xben.join(' '))), JSON.stringify(ipRows.map(r => r.cells.ip.xben)));
-  assert.ok(ipRows.some(r => /R9,000\.00 p\.m\. Retrenchment Protector/.test(r.cells.ip.xben.join(' '))));
+  const rr = T.rows.filter(r => calc.isNum(r.retr));
+  assert.strictEqual(rr.length, 2, 'both lives carry one');
+  assert.ok(rr.some(r => r.retr === 6000) && rr.some(r => r.retr === 9000), JSON.stringify(rr.map(r => [r.other, r.retr])));
+  assert.ok(!T.rows.some(r => r.cells.ip && r.cells.ip.xben), 'not under the income protector any more');
   assert.ok(!T.extras || !/Retrenchment/.test(String(T.extras.text || T.extras)), 'not again in the Other benefits line once placed');
   const own = calc.stdTable(it, s).rows.filter(r => !r.other).reduce((t, r) => t + (calc.isNum(r.cells.ip.monthly) ? r.cells.ip.monthly : 0), 0);
   assert.strictEqual(own, 12000, 'the income protector figure stays the benefit itself');
-  assert.ok(!/Retrenchment/.test(JSON.stringify(calc.policySummaryTotals(s))), 'never in Total covers');
-  assert.ok(/xbenip/.test(app('js/ov-ui.js')) && /xbenip/.test(app('js/ov-present.js')) && /xben/.test(app('js/ov-pdf.js')), 'Studio, Presentation and PDF draw it');
+  const mine = rr.filter(r => !r.other)[0].retr;
+  assert.strictEqual(calc.policySummaryTotals(s).retr, mine, 'Total covers carries only the client\'s own Retrenchment Protector');
+  assert.ok(/data-retr=/.test(app('js/ov-ui.js')) && /'retr'\)/.test(app('js/ov-present.js')) && /PM\(r\.retr\)/.test(app('js/ov-pdf.js')), 'Studio, Presentation and PDF draw the column');
 });
 
 test('(A, a) a policy schedule read by an older reader (3.9.3) is stale and read again once; the reader asks for extras and joint', () => {
