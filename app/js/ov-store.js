@@ -50,8 +50,8 @@
   function pathGet(state, path) { var o = state; pathParts(path).forEach(function (k) { o = o == null ? undefined : o[k]; }); return o; }
   /* Set the value at a path ("blocks.fna.quotes.0.lines.2.life.lump"). The row it belongs to becomes "confirmed" and "person" (somebody typed it). Returns the value stored. */
   function setPath(state, path, text, kind) {
-    var parts = pathParts(path), o = state, owner = null, val = parseCell(text, kind);
-    for (var i = 0; i < parts.length - 1; i++) { o = o[parts[i]]; if (o == null) return undefined; if (typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, 'st')) owner = o; }
+    var parts = pathParts(path), o = state, owner = null, ownerAt = -1, val = parseCell(text, kind);
+    for (var i = 0; i < parts.length - 1; i++) { o = o[parts[i]]; if (o == null) return undefined; if (typeof o === 'object' && !Array.isArray(o) && Object.prototype.hasOwnProperty.call(o, 'st')) { owner = o; ownerAt = i; } }
     var last = parts[parts.length - 1];
     o[last] = val;
     if (parts.length >= 3) { var ln = pathGet(state, parts.slice(0, -2).join('.')); if (ln && ln.via && typeof ln.via === 'object') delete ln.via[parts.slice(-2).join('.')]; if (ln && ln.oldsrc && typeof ln.oldsrc === 'object') delete ln.oldsrc[parts.slice(-2).join('.')]; }          /* Studio 3.5: and no longer from an overview or a Fact Find */          // a figure somebody types is no longer "from the FNA quote" or "from the email"
@@ -60,7 +60,8 @@
     var am = /^(blocks\.policies\.items\.\d+)\.aciText$/.exec(path); if (am) { var ap = pathGet(state, am[1]), fx = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*(?:fixed)?\s*$/i.exec(String(val || '')), ag = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*\+\s*age/i.exec(String(val || '')); if (ap && (fx || ag)) ap.aci = calc.r2(parseFloat((fx || ag)[1].replace(',', '.'))); }          /* Studio 3.2 (item 3): the policy's ONE ACI box: "10% fixed" or "7.5% + age rated"; the percentage key follows it */
     var tb = /^(.*\.lines\.\d+)\.bank$/.exec(path); if (tb) { var tln = pathGet(state, tb[1]); if (tln && typeof tln === 'object') { tln.via = tln.via && typeof tln.via === 'object' ? tln.via : {}; tln.via.bank = 'typed'; if (tln.oldsrc) delete tln.oldsrc.bank; } }          // Studio 3.5.6: a bank the adviser types is his: never cleaned away as another debt's bank
     var tr = /^(.*\.terms\.(?:loadings|exclusions)\.\d+)\.[A-Za-z]+$/.exec(path); if (tr) { var trow = pathGet(state, tr[1]); if (trow && typeof trow === 'object') trow.by = 'person'; }          // a figure typed in a term row is the adviser's, whatever its colour: a second reading of the letter does not overwrite it
-    if (owner && !CHOICE.test(path)) { owner.st = 'confirmed'; owner.by = 'person'; delete owner.match; }                          // a person's typing is a person's check: the page's automatic match is over
+    if (owner && !CHOICE.test(path)) { owner.st = 'confirmed'; owner.by = 'person'; delete owner.match; }
+    if (owner && ownerAt >= 0 && !CHOICE.test(path)) { owner.typed = owner.typed && typeof owner.typed === 'object' ? owner.typed : {}; owner.typed[parts.slice(ownerAt + 1).join('.')] = true; }          /* Studio 3.10.9 (item 9): the figures Paul really TYPED (a tick is not typing): only these beat a newer document */
     return val;
   }
   /* A row (a quote, a line, an item) is checked by a person: it turns green. */

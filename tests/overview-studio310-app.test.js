@@ -44,7 +44,7 @@ test('what the button hands to the form: insurer, quote number, the quote\'s nam
 test('the Risk Application (1.7) fills its cover boxes from the quote, amber, never over a typed box', () => {
   global.FF.util = util; const sch = require(APP + '/js/sr-schema.js'); global.window = global.window || global; global.window.SR = global.window.SR || {}; global.window.SR.schema = sch;
   const st = require(APP + '/js/sr-store.js');
-  assert.ok(['1.8', '1.9', '2.0', '2.1'].includes(sch.version)); assert.ok(sch.fieldsById.quote_name && sch.fieldsById.start_date, 'two new boxes: quote_name, start_date');
+  assert.ok(['1.8', '1.9', '2.0', '2.1', '2.2'].includes(sch.version)); assert.ok(sch.fieldsById.quote_name && sch.fieldsById.start_date, 'two new boxes: quote_name, start_date');
   const s = st.blank(); s.f.premium = { v: 'R 9 999.00', st: 'confirmed' };
   const rep = st.loadFromQuote(s, { insurer: 'BrightRock', number: '130000502', name: 'BrightRock FNA CP 130000502, 20/11/2026', premium: 3150.5, startDate: '01/01/2027' });
   assert.strictEqual(s.f.insurer.v, 'Brightrock'); assert.strictEqual(s.f.insurer.st, 'verify');
@@ -55,7 +55,7 @@ test('the Risk Application (1.7) fills its cover boxes from the quote, amber, ne
 test('the Investment Application (1.6) fills its product boxes from the quote', () => {
   const sch = require(APP + '/js/cs-schema.js'); global.window.CS = global.window.CS || {}; global.window.CS.schema = sch;
   const st = require(APP + '/js/cs-store.js');
-  assert.ok(['1.6', '1.7', '1.8', '1.9'].includes(sch.version)); assert.ok(sch.fieldsById.quote && sch.fieldsById.quote_name, 'two new boxes: quote, quote_name');
+  assert.ok(['1.6', '1.7', '1.8', '1.9', '2.0'].includes(sch.version)); assert.ok(sch.fieldsById.quote && sch.fieldsById.quote_name, 'two new boxes: quote, quote_name');
   const s = st.blank(); st.loadFromQuote(s, { insurer: 'Old Mutual', number: 'Q7788', name: 'Old Mutual Retirement annuity (RA) quote Q7788', product: 'Retirement annuity (RA)', contribution: 'monthly', amount: 2500 });
   assert.strictEqual(s.f.provider.v, 'Old Mutual'); assert.strictEqual(s.f.quote.v, 'Q7788'); assert.strictEqual(s.f.product.v, 'Retirement Annuity'); assert.strictEqual(s.f.contrib_type.v, 'Recurring (monthly)'); assert.match(s.f.amount.v, /2 500/);
 });

@@ -69,11 +69,11 @@ test('item 2: ONE joint policy, each life on its own row, the other life\'s row 
 test('item 2: one premium for both is never split: shown whole with the label, counted with the note; a per-life premium uses this life\'s own', () => {
   const { s, p } = joint();
   const jp = calc.jointPremium(p, s);
-  assert.strictEqual(jp.label, 'Joint premium - covers Mrs Lena Voss and Mr Piet Voss (the schedule gives no split)');
+  assert.strictEqual(jp.label, 'Joint premium, covers both lives (no split on the schedule)');
   assert.ok(/includes the joint Liberty 880011 premium of R1,450\.00, shared with Mr Piet Voss/.test(jp.note), jp.note);
   assert.strictEqual(p.premium, 1450, 'the full premium is counted');
   assert.ok(calc.jointNotes(s).some(n => /shared with Mr Piet Voss/.test(n)), 'the note follows the total');
-  assert.ok(pdfText(s).indexOf('Joint premium - covers Mrs Lena Voss and Mr Piet Voss') >= 0, 'the PDF prints the label');
+  assert.ok(pdfText(s).indexOf('Joint premium, covers both lives') >= 0, 'the PDF prints the label');
   const b = joint([{ life: 'Mrs Lena Voss', premium: 600 }, { life: 'Mr Piet Voss', premium: 850 }]);
   assert.strictEqual(b.p.premium, 600, 'BrightRock-style per-life premium: this life\'s own');
 });
