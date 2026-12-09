@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Risk Application 2.1 and Investment Application 1.9: 9 December 2026 (Risk Application 2.0 to 2.1, Investment Application 1.8 to 1.9)
+
+- **No id, list, box or choice changed.** The Title (`title`) of a woman whose `marital` is *Life partner* is now **Mrs** (`util.titleFor`, Paul 09/12); a blank `marital` still leaves it empty with the note. `util.js` tag `20261209e` on the four pages.
+
 ## Risk Application 2.0 and Investment Application 1.8: 9 December 2026 (Risk Application 1.9 to 2.0, Investment Application 1.7 to 1.8)
 
 - **No id, list, box or choice changed.** The Title (`title`) is filled from the Fact Find's `gender` (else `idno`) and `marital` (`util.titleFor`); the insurer (`insurer`) from the quote (`sr-store.insurerHit`); optional key `titleNote` in the application file (the Checks note).

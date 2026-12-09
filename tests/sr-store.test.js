@@ -379,5 +379,5 @@ test('a file saved by version 1.0 opens with the owner as the client (empty or t
   assert.ok(!('lines' in s.f) && !('best_time' in s.f), 'the boxes that no longer exist are dropped');
   const newer = store.fromJSON(JSON.stringify({ app: 'wr-short-risk', schema: '1.1', f: { owner: { v: '', st: 'empty' } }, l: {} }));
   assert.strictEqual(newer.f.owner.v, '', 'a file saved by 1.1 or later is not migrated');
-  assert.ok(['1.6', '1.7', '1.8', '1.9', '2.0'].includes(schema.version), 'version 1.6, or 1.7, 1.8 or 1.9 which came after it');
+  assert.ok(['1.6', '1.7', '1.8', '1.9', '2.0', '2.1'].includes(schema.version), 'version 1.6, or 1.7, 1.8 or 1.9 which came after it');
 });
