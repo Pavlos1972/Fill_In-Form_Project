@@ -131,7 +131,7 @@
     });
 
     /* Fact Find 6.2 / Studio 3.6: a figure the documents prove that differs from one Paul typed or ticked in the Fact Find is never written over it: an amber check with both values (from the last Save) */
-    ROW = null; { var lgm = calc.legacyMissing(state); if (lgm) add('legacy.missing', 'other', 'Legacy protection plan', lgm + '.', null, 'Capital Legacy schedule not on file'); }          /* Studio 3.10.7 (item B) */
+    ROW = null; { var lgm = calc.legacyMissing(state); if (lgm) { var oi = calc.active(B.other && B.other.items), lgi = oi.filter(function (x) { return x.key === 'legacy' && (x.company || x.product || x.policyNo); })[0] || oi.filter(function (x) { return x.key === 'will'; })[0]; ROW = lgi ? lgi.id : null; } if (lgm) add('legacy.missing', 'other', 'Legacy protection plan', lgm + '.', null, 'Capital Legacy schedule not on file'); }          /* Studio 3.10.7 (item B) */
     ROW = null; (Array.isArray(state.ffClashes) ? state.ffClashes : []).forEach(function (c) { if (c && c.label) add('ffclash', 'policies', c.label, c.what + ': the Fact Find says ' + fmtR(c.ff) + ' (typed or ticked there), the ' + (c.src || 'document') + ' says ' + fmtR(c.ov) + '. The Fact Find was not changed: correct it there, or the document.'); });
     if (facts) (facts.debts || []).forEach(function (d) { var po = calc.payerOf(d); if (po.clash) add('debt.payer', 'policies', 'Debt ' + (d.desc || d.type || '') + (d.prov ? ', ' + d.prov : ''), po.clash + '.'); });          // Studio 3.9 (Paul 14:29): the amounts decide who pays; the Payer box that disagrees is named
     if (facts) {

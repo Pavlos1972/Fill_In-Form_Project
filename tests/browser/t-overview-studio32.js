@@ -103,7 +103,7 @@ function xlsx() {
   ok(!b0f.red && !b0f.note.length && !b0p.red && !b0p.note.length, '10. a balanced FNA and policy schedule show no red and no sentence');
   await fresh(true);
   const b1 = await studioBal('fna');
-  ok(b1.red === 2 && b1.note.length === 1 && b1.note[0] === 'Does not balance: information is missing.', '10. the FNA with a missing instalment: life cover and lump sum disability totals red, one short sentence (' + JSON.stringify(b1) + ')');
+  ok(b1.red === 2 && b1.note.length === 1 && /^Does not balance: the monthly instalment of .+ is missing \(No information available\)\.$/.test(b1.note[0]), '10. the FNA with a missing instalment: life cover and lump sum disability totals red, one short sentence (' + JSON.stringify(b1) + ')');
   await p.screenshot({ path: out + '/s32-balance-fna.png' });
   const b2 = await studioBal('policies');
   ok(b2.red === 0 && b2.note.length === 0 && b2.noinfo.length === 0          /* Studio 3.8.1 (Paul): a current policy's missing income portion is N/A, never Not available */, '10. Studio 3.5 (Paul): the policy is never judged: no red, no sentence; its missing death-related income portion reads "No information available" in plain amber (' + JSON.stringify(b2) + ')');

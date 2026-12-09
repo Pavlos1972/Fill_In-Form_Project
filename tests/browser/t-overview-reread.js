@@ -99,8 +99,8 @@ srv.listen(0, async () => {
         readers: s.documents.filter(d => /^20/.test(d.at) && d.at > '2026-12-04').map(d => d.reader), log: OV.app.lastLog().map(x => x.msg || x).join(' | ') }; }, CP);
     ok(A.n === 5 && A.tc === 'printed' && /Non-smoker/.test(A.rates || ''), 'the policy now holds its five exclusions and its rates: ' + JSON.stringify([A.n, A.tc, A.rates]));
     ok(A.pt.every(x => x === 'printed') && A.match.every(x => x === 'all'), 'each servicing quote\'s own terms are read and compared with the policy: ' + JSON.stringify([A.pt, A.match]));
-    ok(A.readers.length >= 4 && A.readers.every(r => /^3\.9\.[23]$/.test(r)), 'every document read now keeps the reader version that read it: ' + JSON.stringify(A.readers));
-    ok(/Re-read with 3\.9\.[23]: 4 documents/.test(A.log), 'the load says how many documents were re-read: ' + A.log.slice(0, 300));
+    ok(A.readers.length >= 4 && A.readers.every(r => /^3\.(9\.[23]|10\.7)$/.test(r)), 'every document read now keeps the reader version that read it: ' + JSON.stringify(A.readers));
+    ok(/Re-read with 3\.(9\.[23]|10\.7): 4 documents/.test(A.log), 'the load says how many documents were re-read: ' + A.log.slice(0, 300));
     await p.click('#btnPresent'); await p.waitForTimeout(500); await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(400);
     ok(/^Loadings & exclusions \(5\)$/.test(await p.evaluate(() => { const b = document.querySelector('#pSlide .hcard .termsbtn'); return b ? b.innerText.trim() : ''; })), 'the policy card shows Loadings & exclusions (5)');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
