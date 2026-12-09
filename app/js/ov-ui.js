@@ -872,7 +872,7 @@
     return '<tr class="pol ph"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="11"><div class="phead">' + (at >= 0 ? stb(p) : '') + bkIcon(it) + ' <b class="pname">' + esc(calc.polName(it) + (j ? ' \u00b7 Joint life' : '') + ' \u00b7 ' + calc.polStart(it)) + '</b>' +
       (r ? '<span class="rates red">' + esc(r.label) + '</span>' : '') + '<span class="pmeta">' + esc(meta) + (e.derived ? ' \u00b7 from the accepted quote' : '') + '</span>' +
       '<small class="d ptype' + (calc.policyTypeOf(state, it) ? '' : ' amberline') + '">' + esc(calc.policyTypeLabel(state, it)) + '</small>' + (it.noSchedule ? '<small class="d amberline nosched">' + NO_SCHED + '</small>' : '') + bkText(it) +
-      (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</div></td></tr>';
+      (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + (at >= 0 ? '<span class="dvrow">' + vb(p) + (OV.view && OV.view.cessionList ? OV.view.cessionList(state, p, it, 'studio') : '') + seeBtn(it.id) + '</span>' : '') + '</div></td></tr>';          /* Studio 3.10.5 (4c): Cession letters (n) beside View policy schedule */
   }
   function polBodyHTML(e) {
     var it = e.item, at = state.blocks.policies.items.indexOf(it), cpath = 'blocks.policies.items.' + at;
@@ -1152,7 +1152,7 @@
   }
   function policyCard(it, i, split) {
     var p = 'blocks.policies.items.' + i;
-    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + (split ? '' : vb(p)) +          /* Studio 3.10.9: one View button per document per screen (the card's heading holds it) */ (OV.view && OV.view.cessionList ? OV.view.cessionList(state, p, it, 'studio') : '') +
+    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + (split ? '' : vb(p) + (OV.view && OV.view.cessionList ? OV.view.cessionList(state, p, it, 'studio') : '')) +          /* Studio 3.10.9: one View button and one cession list per document per screen (the card's heading holds them) */
       '<span class="grow"></span><span class="src">' + (it.notInFF ? '<b class="rednote">Not in the Fact Find - add it there too</b> \u00b7 ' : '') + (it.wr ? 'We are the broker' : 'Another broker: ' + esc(it.broker || '')) + (it.src && it.src.kind === 'astute' ? ' · figures from the Astute report' + (it.src.date ? ' ' + esc(it.src.date) : '') : '') + '</span><button type="button" class="x" data-upi="' + p + '|policies">Upload policy schedule&hellip;</button></header><div class="grid qh">' +
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Type of policy', ptypeSel(p, it)) + (calc.isJoint(it) || calc.insuredOnly(it) ? lab('Lives covered', '<div class="ro">' + esc(polLives(it)) + '</div>') : '') + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +

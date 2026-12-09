@@ -195,7 +195,8 @@ test('the description is under the amount on the entry screen, in the PDF and in
   assert.ok(/bd\('life'\)/.test(ui) && /bd\('sev'\)/.test(ui) && /bd\('lsd'\)/.test(ui) && /bd\('ip'\)/.test(ui) && /class="d bd"/.test(ui), 'entry screen');
   ['Life cover description', 'Severe illness description', 'Lump sum disability description', 'Income protector description'].forEach(t => assert.ok(ui.indexOf("'" + t + "'") >= 0, t));
   assert.ok(!/notes = \[b\.life, b\.lsd, b\.ip\]/.test(ui), 'no longer joined under the policy name');
-  const pdf = app('js/ov-pdf.js'); assert.ok(/o\.pol !== undefined/.test(pdf) && /splitTextToSize/.test(pdf) && /dl\[k\]/.test(pdf) && !/notes = \[b2\.life/.test(pdf), 'PDF: small grey, one or two lines under the figure');
+  /* Studio 3.10.9: the PDF has no policies summary table any more; each policy card's Details table carries the four descriptions */
+  const pdf = app('js/ov-pdf.js'); assert.ok(/\['Life cover description', bn\.life\], \['Severe illness description', bn\.sev\], \['Lump sum disability description', bn\.lsd\], \['Income protector description', bn\.ip\]/.test(pdf) && !/notes = \[b2\.life/.test(pdf), 'PDF: the four descriptions in the policy\'s Details table');
   const pr = app('js/ov-present.js'); assert.ok(/small class="bdesc"/.test(pr) && /bd\('sev'\)/.test(pr) && !/notes = \[bn\.life/.test(pr), 'Presentation');
   assert.ok(/small\.bdesc/.test(app('css/present.css')), 'styled, wrapping');
 });

@@ -6,6 +6,8 @@ Paul's rule of 4 December 2026 (spec section 20.16, item 10): **one standard say
 
 The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the Fix Skills chat copies this table into its section 20.16.
 
+**Studio 3.10.9 (Personal risk policies in the PDF):** one card per policy and no summary table: the heading with the rates, the figures table with its Policy total, the loadings and exclusions, then a *Details* table (insurer, product, policy number, date of commencement, type of policy, premium, ACI, ABI, the four benefit descriptions, cession, broker on record), the pay-out; the TOTAL COVERS table below the last card. So *Type of policy* is printed, and *Date of commencement*, *Life cover description* and *Cession* are printed when the policy has them.
+
 | Section | Item | Screen | PDF | Presentation |
 |---|---|---|---|---|
 | Cover and client details | Your financial overview | no | yes | no |
@@ -25,11 +27,11 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Remove policy schedule | yes | no | no |
 | Personal risk policies | No policy schedule on file - add one | if any | no | no |
 | Personal risk policies | Personal cover | if any | if any | if any |
-| Personal risk policies | Type of policy | yes | no | no |
+| Personal risk policies | Type of policy | yes | yes | no |
 | New policy quotes | Application button | if any | no | if any |
 | Investments & goals | Date not on document | if any | no | no |
 | Personal risk policies | Policy number | yes | yes | yes |
-| Personal risk policies | Date of commencement | yes | no | no |
+| Personal risk policies | Date of commencement | yes | if any | no |
 | Personal risk policies | Schedule date not printed | yes | yes | yes |
 | Personal risk policies | Household needs | yes | yes | yes |
 | Personal risk policies | Debt | yes | yes | yes |
@@ -63,11 +65,12 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | Standard rates | if any | if any | if any |
 | Personal risk policies | Loadings and exclusions not checked | if any | no | no |
 | Personal risk policies | Read from the policy schedule | if any | no | no |
-| Personal risk policies | Life cover description | yes | no | no |
-| Personal risk policies | Cession | yes | no | no |
+| Personal risk policies | Life cover description | yes | if any | no |
+| Personal risk policies | Cession | yes | if any | no |
 | Personal risk policies | View policy schedule | yes | no | no |
 | Personal risk policies | Upload policy schedule | yes | no | no |
 | Personal risk policies | Add policy schedule | yes | no | no |
+| Personal risk policies | Details | if any | yes | if any |
 | Group risk benefits | Group risk benefits | yes | yes | yes |
 | Group risk benefits | Group life cover | yes | yes | yes |
 | Group risk benefits | Income disability (p.m.) | yes | yes | yes |

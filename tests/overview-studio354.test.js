@@ -133,7 +133,7 @@ test('item 6: a long label wraps inside its own Presentation cell (To be ceded t
 });
 
 test('the page is 3.5.4, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[12345678])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.[123456789])?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdf])').test(html), f));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdf])').test(html), f + '.css'));

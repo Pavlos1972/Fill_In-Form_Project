@@ -143,7 +143,8 @@ test('opening a file settles every line (a current policy that says R0 for sever
 
 test('the heading of each figure column of the current policies table is aligned like its figures, on the screen, in the PDF and in the Presentation', () => {
   assert.ok(/\.ovt\.pols > thead > tr > th:not\(:first-child\) \{ text-align: right; \}/.test(app('css/overview.css')), 'screen');
-  assert.ok(/\[\{ content: 'Policy', colSpan: 2 \}\]\.concat\(\['Life cover', [^\]]*'Premium'\]\.map\(function \(h\) \{ return \{ content: h, styles: \{ halign: 'right' \} \}; \}\)\)/.test(app('js/ov-pdf.js')), 'PDF (Studio 3.4: the ten standard columns; a policy name spans Need and Term)');
+  /* Studio 3.10.9: the PDF prints no policies summary table (each policy is a card with the standard table); the TOTAL COVERS table's figure headings are right-aligned like their figures */
+  assert.ok(/\.concat\(\['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector', calc\.RETR_LABEL\]\.map\(function \(h\) \{ return \{ content: h, styles: \{ halign: 'right' \} \}; \}\), \[\{ content: '', colSpan: 3 \}, \{ content: 'Premium', styles: \{ halign: 'right' \} \}\]\)/.test(app('js/ov-pdf.js')), 'PDF (Studio 3.10.9: the TOTAL COVERS table; a heading spans Need and Term)');
   assert.ok(/\.pres \.ptbl\.pols th:not\(\.l\) \{ text-align: right; \}/.test(app('css/present.css')), 'Presentation');
 });
 

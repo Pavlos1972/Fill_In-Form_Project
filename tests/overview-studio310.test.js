@@ -58,9 +58,10 @@ function joint(perLife) {
 test('item 2: ONE joint policy, each life on its own row, the other life\'s row right under it; only this person\'s cover counts', () => {
   const { s, p } = joint();
   assert.ok(calc.isJoint(p), 'the policy is joint');
-  const T = calc.stdTable(p, s), rows = T.rows.filter(r => /Joint/.test(r.need));
+  /* Studio 3.10.9 (item 5): each life is named one way (calc.lifeName): "Mrs L Voss", "Mr P Voss" */
+  const T = calc.stdTable(p, s), rows = T.rows.filter(r => /^Mrs? [A-Z] Voss$/.test(r.need));
   assert.strictEqual(rows.length, 2, 'two rows');
-  assert.ok(/Joint Life Cover - Mrs Lena Voss/.test(rows[0].need) && /Joint Life Cover - Mr Piet Voss/.test(rows[1].need), 'this life first, the other life directly under it: ' + rows.map(r => r.need));
+  assert.ok(rows[0].need === 'Mrs L Voss' && rows[1].need === 'Mr P Voss', 'this life first, the other life directly under it: ' + rows.map(r => r.need));
   assert.ok(rows[1].other && !rows[0].other, 'the other life\'s row is marked');
   assert.strictEqual(calc.totals(p).life.lump, 1000000, 'Total covers count only this person\'s life cover (not R3,000,000)');
   const back = store.fromJSON(store.toJSON(s)).blocks.policies.items.filter(x => x.policyNo === '880011')[0];
