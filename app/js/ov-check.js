@@ -269,6 +269,10 @@
       if (!b.missing.length) { add('balance', ow.block, ow.where, 'The income does not balance: ' + part('life', 'Life cover') + '; ' + part('lsd', 'Lump sum disability') + '; ' + part('ip', 'Income protector') + '. ' + (b.printed ? 'Every figure was checked against the quote\'s own text: the quote itself prints figures that do not balance.' : 'No figure is missing: one was probably read wrong; compare the lines with the quote.'), null, b.printed ? 'Does not balance on the quote itself' : 'Does not balance: a figure read wrong?'); return; }          /* Studio 3.10.7 (Paul 09:54): never "information is missing" when nothing is */
       add('balance', ow.block, ow.where, 'The income does not balance: ' + part('life', 'Life cover') + '; ' + part('lsd', 'Lump sum disability') + '; ' + part('ip', 'Income protector') + '. ' + (miss.length ? 'Missing: ' + miss.join('; ') + '.' : 'No line is empty: check the income portions (child care, death-related) against the document.'), null, 'Does not balance: ' + (miss.length ? miss.join('; ') + ' missing' : 'check the income portions'));
     });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.7 (Paul 10:36, rule 2): an income portion of a BrightRock quote that is not printed on the quote, named */
+      (Array.isArray(ow.o.printCheck) ? ow.o.printCheck : []).forEach(function (u) { var l = calc.activeLines(ow.o).filter(function (x) { return x.id === u.line; })[0]; if (!l) return; ROW = ow.o.id;
+        add('quote.printed', ow.block, ow.where, (l.label || l.type) + ': the ' + ({ life: 'life cover', lsd: 'lump sum disability', ip: 'income protector' }[u.pillar]) + ' income portion ' + calc.fmtR2(u.v) + ' is not printed on the quote: check it against the quote.', l.id, 'Not printed on the quote'); });
+    });
     oldOwners.forEach(function (ow) {          /* Studio 3.10.7: a figure corrected from the quote's own text, amber until ticked */
       calc.activeLines(ow.o).forEach(function (l) { if (!l.fixed || (l.st === 'confirmed' && l.by === 'person')) return; ROW = ow.o.id;
         Object.keys(l.fixed).forEach(function (k) { var f = l.fixed[k], ff = f.from === 'factfind'; add('balance.fixed', ow.block, ow.where, (l.debt || l.label || l.type) + ': ' + (ff ? 'corrected from the Fact Find: was ' + calc.fmtR2(f.was) + ', the Fact Find says ' + calc.fmtR2(f.now) : 'corrected from the quote: was ' + calc.fmtR2(f.was) + ', the quote prints ' + calc.fmtR2(f.now)) + '.', l.id, ff ? 'Corrected from the Fact Find' : 'Corrected from the quote'); }); });
@@ -446,7 +450,11 @@
   /* Studio 3.10.7 (Paul 09:57, a FIXED rule; the content standard says it too): when an FNA (or servicing FNA) does not balance the mistake is FOUND, in this order, by this ONE function: (a) each DEBT line's instalment against the
      Fact Find's (the client's own share): a differing figure is corrected to the Fact Find's (fillInstalments, amber "corrected from the Fact Find"); (b) each INCOME PORTION line against the quote's own text layer
      (calc.fixIncomePortions, amber "corrected from the quote"); (c) only if it still does not balance, the line, the figure and the source are named (calc.balanceSentence). text: the quote's text layer, or '' when there is none. */
+  /* Studio 3.10.7 (Paul 10:36): the ONE balance function. (1) an FNA (new business or servicing): it must balance; when it does not, the mistake is found (debts from the Fact Find, income portions from the quote's text), then the line named.
+     (2) every other BrightRock quote: no balance check, but each debt instalment is the Fact Find's (client's share) and each income portion the quote's printed figure, a difference corrected (was / now) or named.
+     (3) a current policy schedule: no balance check (Paul's 3.5 rule). */
   function findBalanceMistake(state, x, text) {
+    if (calc.lineQuoteCheck(x)) { fillInstalments(state, x); calc.checkPrinted(x, text); return null; }
     var b0 = calc.incomeBalance(x); if (!b0 || b0.ok) return b0;
     fillInstalments(state, x);
     var b1 = calc.incomeBalance(x); if (b1 && b1.ok) return b1;
@@ -470,7 +478,7 @@
           var m = l[pid].monthly, ffv = ffOf[l.id].inst, was = l.oldsrc && l.oldsrc[pid + '.monthly'];
           /* Studio 3.10.5 (Paul 08/12 18:30): the Monthly instalment of a debt line is the monthly repayment to the bank and comes ONLY from the Fact Find's matched debt (the client's own share); the quote's figure there is its instalment COVER (that you can recover from) and is always replaced, on every BrightRock quote, servicing quote, counter offer and policy */
           if (calc.isNum(m) && Math.abs(m - ffv) < 0.005 && was && was.kind === 'factfind-json') return;
-          if (calc.isNum(m) && m > 0 && Math.abs(m - ffv) >= 0.005 && calc.balanceApplies(q)) { l.fixed = l.fixed || {}; l.fixed[pid + '.monthly'] = { was: m, now: ffv, from: 'factfind' }; }          /* Studio 3.10.7 (Paul 09:57): said, amber */
+          if (calc.isNum(m) && m > 0 && Math.abs(m - ffv) >= 0.005 && (calc.balanceApplies(q) || calc.lineQuoteCheck(q))) { l.fixed = l.fixed || {}; l.fixed[pid + '.monthly'] = { was: m, now: ffv, from: 'factfind' }; }          /* Studio 3.10.7 (Paul 09:57): said, amber */
           l[pid].monthly = ffv; l.oldsrc = l.oldsrc || {}; l.oldsrc[pid + '.monthly'] = { file: String(file), date: '', kind: 'factfind-json' };
           if (l.via) { delete l.via[pid + '.monthly']; if (!Object.keys(l.via).length) delete l.via; }
           did = true;

@@ -168,3 +168,39 @@ test('(WOL, Paul 10:25) a cease date of 99/99/9999 is Whole of life (WOL): the r
   const b = back.blocks.policies.items.filter(x => x.policyNo === '912345678')[0];
   assert.strictEqual(b.lines[0].term, 'Whole of life (WOL)'); assert.strictEqual(b.benefits.life, 'Life cover, whole of life (WOL)');
 });
+
+/* Paul 10:36 (relayed): (1) an FNA must balance; (2) every other BrightRock quote need not balance but each line must match the Fact Find and the quote; (3) a current policy schedule: no balance check */
+function quoteOf(s, kind) { return calc.allQuotes(s).filter(q => q.kind === kind && /bright/i.test(q.insurer || ''))[0]; }
+test('(Paul 10:36, rule 1) an FNA that does not balance: the mistake found as built (the Fact Find, then the quote), then named', () => {
+  const { s, q } = marsh(); assert.ok(calc.balanceApplies(q) && !calc.lineQuoteCheck(q));
+  const d = calc.activeLines(q).find(l => l.type === 'debt'), right = d.life.monthly; d.life.monthly = right - 1; d.lsd.monthly = right - 1;
+  assert.ok(check.findBalanceMistake(s, q, '').ok);
+});
+test('(Paul 10:36, rule 2) any other BrightRock quote: no balance warning, but a debt instalment is the Fact Find\'s and an income portion the quote\'s printed figure (corrected was / now, or named)', () => {
+  const { s } = marsh(); const all = calc.allQuotes(s).filter(q => /bright/i.test(q.insurer || '') && !calc.balanceApplies(q));
+  assert.ok(all.length, 'Daniel Marsh has another BrightRock quote');
+  const q = all[0]; assert.ok(calc.lineQuoteCheck(q));
+  const hh = calc.activeLines(q).find(l => l.type === 'household' && l.lsd && calc.isNum(l.lsd.monthly) && l.lsd.monthly > 0);
+  assert.ok(hh, 'a line with an income portion');
+  const right = hh.lsd.monthly; hh.lsd.monthly = right - 1;
+  check.settleAll(s);
+  assert.ok(!check.run(s).problems.some(p => p.id === 'balance' && p.row === q.id), 'no balance warning on it');
+  const text = 'Household needs ' + calc.fmtR(right).replace(/,/g, ' ') + ' per month';
+  check.findBalanceMistake(s, q, text);
+  assert.strictEqual(hh.lsd.monthly, right, 'corrected from the quote\'s printed figure');
+  assert.strictEqual(hh.fixed['lsd.monthly'].from, 'quote');
+  assert.ok(check.run(s).problems.some(p => p.id === 'balance.fixed' && /corrected from the quote: was R/.test(p.message)));
+  hh.lsd.monthly = right + 5000; delete hh.fixed; check.findBalanceMistake(s, q, text);
+  assert.ok(check.run(s).problems.some(p => p.id === 'quote.printed' && /is not printed on the quote/.test(p.message)), 'a figure far from any printed one is named');
+  const dl = calc.activeLines(q).find(l => l.type === 'debt' && l.life && calc.isNum(l.life.monthly) && l.life.monthly > 0);
+  /* the servicing quote's debt made the Fact Find's own debt (House - Oakview, R11,500.00 a month), misread by R7 */
+  dl.debt = 'House - Oakview'; dl.bank = 'Nedbank'; dl.life.lump = 1100000; dl.term = '230'; dl.life.monthly = 11507; dl.lsd.monthly = 11507;
+  check.findBalanceMistake(s, q, '');
+  assert.strictEqual(dl.life.monthly, 11500, 'the debt instalment is the Fact Find\'s'); assert.strictEqual(dl.fixed['life.monthly'].from, 'factfind');
+  assert.ok(check.run(s).problems.some(p => p.id === 'balance.fixed' && /corrected from the Fact Find: was R11,507\.00, the Fact Find says R11,500\.00/.test(p.message)));
+});
+test('(Paul 10:36, rule 3) a current policy schedule: no balance check', () => {
+  const { s } = marsh(); const pol = calc.active(s.blocks.policies.items).filter(p => /bright/i.test(p.insurer || ''))[0];
+  assert.ok(pol); assert.strictEqual(calc.incomeBalance(pol), null); assert.ok(!calc.lineQuoteCheck(pol));
+  assert.ok(!check.run(s).problems.some(p => p.id === 'balance' && p.block === 'policies'));
+});

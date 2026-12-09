@@ -14,6 +14,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 - **Classic overview:** the newest one is always read (any insurer), not only while a BrightRock figure is missing; an old Fact Find still only for a missing figure.
 - **Display:** `calc.placeExtras`, `calc.xbenText`: each life's monthly extra benefit under that life's income protector (Studio, PDF, Presentation), never in a total; the Other benefits line keeps only one with no income protector to sit under.
 - **Capital Legacy:** `docs.classify` takes a *Legacy Protection Plan* or *PN<number>* file (never a welcome letter or the will) as a legacy document; `calc.legacyMissing` / check `legacy.missing`: amber *No Capital Legacy schedule found in the client's folder - request it from Capital Legacy* on the Will / legacy row.
+- **Balance rule by kind (Paul 10:36):** an FNA must balance; any other BrightRock quote: `calc.lineQuoteCheck`, `calc.checkPrinted`, check `quote.printed`, `fixed` from the Fact Find on its debts; a current policy: none.
 - **Balance rule:** `check.findBalanceMistake`, `check.fillInstalments(state, only)`, `calc.fixIncomePortions`, `calc.balanceSentence`, check `balance.fixed`; `balanceAfterRead` on Load.
 
 ## Client Overview Studio 3.10.6: 9 December 2026 (Studio 3.10.5 to 3.10.6; the Fact Find 6.4, the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)

@@ -1822,7 +1822,7 @@
       var have = D.quoteIn(state, block, cls.number);
       if (have && D.quoteRead(have) && !D.staleQuote(have, state) && !(rereadAll && rereadSet()[file.name])) {          /* Studio 3.9.2: a quote read by an older reader is read again (the same number merges into it) */                                                                       // not read again, but not forgotten: it is checked again by the current rules and its bar says so
         var nb0 = navBlockOf(block, o.quote), ticked = check.autoMatch(state, have);
-        if (calc.balanceApplies(have) && !(calc.incomeBalance(have) || {}).ok) return balanceAfterRead(have, file).then(function (m) { if (!(prog[nb0] && prog[nb0].st === 'done')) { progStart(nb0); progEnd(nb0, 'done', 'Already loaded'); } return { msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again.' + (m ? ' ' + m : ''), dupe: true, warn: !!m }; });          /* Studio 3.10.7: an FNA that does not balance is checked against its own text */
+        if ((calc.balanceApplies(have) && !(calc.incomeBalance(have) || {}).ok) || calc.lineQuoteCheck(have)) return balanceAfterRead(have, file).then(function (m) { if (!(prog[nb0] && prog[nb0].st === 'done')) { progStart(nb0); progEnd(nb0, 'done', 'Already loaded'); } return { msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again.' + (m ? ' ' + m : ''), dupe: true, warn: !!m }; });          /* Studio 3.10.7: an FNA that does not balance is checked against its own text */
         if (!(prog[nb0] && prog[nb0].st === 'done')) { progStart(nb0); progEnd(nb0, 'done', 'Already loaded' + (ticked ? ', ' + ticked + (ticked === 1 ? ' line' : ' lines') + ' checked again' : '')); }
         return Promise.resolve({ msg: file.name + ': already loaded as ' + check.qTitle(have) + '; not read again (to read it again, use Replace quote on it).' + (ticked ? ' ' + ticked + (ticked === 1 ? ' line was' : ' lines were') + ' checked against the quote.' : ''), dupe: true });
       }
@@ -1958,12 +1958,13 @@
   /* Studio 3.10.7 (Paul 09:54 and 09:57): an FNA that does not balance after it is read is checked by the ONE fixed rule (check.findBalanceMistake): its debts against the Fact Find, its income portions against its OWN text layer
      (read on this computer); only then is a line named. Resolves a message or ''. */
   function balanceAfterRead(q, file) {
-    if (!q || !calc.balanceApplies(q)) return Promise.resolve('');
-    var b = calc.incomeBalance(q); if (!b || b.ok) return Promise.resolve('');
+    if (!q || !(calc.balanceApplies(q) || calc.lineQuoteCheck(q))) return Promise.resolve('');
+    var b = calc.incomeBalance(q); if (calc.balanceApplies(q) && (!b || b.ok)) return Promise.resolve('');
     var textP = /\.pdf$/i.test(file && file.name || '') && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 12); }).catch(function () { return ''; }) : Promise.resolve('');
     return textP.then(function (t) {
       var r = check.findBalanceMistake(state, q, String(t || '')); check.settleAll(state);
       var fx = calc.activeLines(q).filter(function (l) { return l.fixed; }).length;
+      if (calc.lineQuoteCheck(q)) return fx ? fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected from the Fact Find or the quote (named in Checks).' : (q.printCheck && q.printCheck.length ? q.printCheck.length + ' income portion(s) not printed on the quote (named in Checks).' : '');
       return r && r.ok ? (fx ? 'It did not balance; ' + fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected (named in Checks) and it balances now.' : '') : 'It does not balance: ' + (r ? r.sentence : '');
     });
   }
