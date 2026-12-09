@@ -361,6 +361,7 @@
         return row;
       });
     });
+    var movedLegacy = legacyFromRisk(s, '', true);          // 6.5: a Capital Legacy row of the risk list moves to the legacy boxes (history added below)
     splitRetirement(s, j);
     brightRockLane(s, j);
     listGates(s);
@@ -381,6 +382,7 @@
     if (j.apptPurpose && typeof j.apptPurpose === 'object' && String(j.apptPurpose.text || '').trim()) { s.apptPurpose = { text: String(j.apptPurpose.text).trim().slice(0, 90), said: String(j.apptPurpose.said || '').slice(0, 200), at: String(j.apptPurpose.at || '') }; if (j.apptPurpose.date != null) s.apptPurpose.date = String(j.apptPurpose.date); }       // 5.9: why the next appointment is (heard, for the action points)
     var RV = (typeof FF !== 'undefined' && FF.review) || null;          // 6.2: the file's own change history, and the review it was started from (Start next review)
     s.history = RV ? RV.cleanHistory(j.history) : (Array.isArray(j.history) ? j.history.slice(-300) : []);
+    if (movedLegacy.length && RV && RV.historyAdd) RV.historyAdd(s, movedLegacy, 'Fact Find ' + schema.version + ' (opened)');          // 6.5: told after the file's own history is read
     if (j.review && typeof j.review === 'object' && j.review.year) s.review = { year: +j.review.year || null, from: String(j.review.from || ''), started: String(j.review.started || ''), note: String(j.review.note || '') };
     s.claude = tallyFrom(j.claude);
     s.openai = speechFrom(j.openai);
@@ -477,6 +479,51 @@
   }
   /* The notes boxes of the old advisor pages (quotes, referrals, buy & sell) are now one notes box on the Client priorities page (the Risk calculation page keeps its own): what was written in them is kept there, each under its old heading. */
   var LEGACY_NOTES = [['n_q_risk', 'Personal risk quotes'], ['n_q_ret', 'Retirement & investment quotes'], ['n_ref', 'Referrals'], ['n_bs', 'Buy & Sell']];
+  /* 6.5 (Paul 09/12 11:58): a Capital Legacy legacy protection plan is NEVER an existing personal risk policy. A row of the risk list that names one is moved, once, into the
+     Estate protection (Capital Legacy) boxes (has_legacy, leg_prov, leg_no, leg_prem, leg_broker, n_legacy): an empty box is filled amber (verify); a box that already holds
+     another value keeps it and turns amber, the row's value written beside it in the legacy notes (both values shown); the row leaves the list (so the risk spend total drops)
+     and the move is told in the file's history. A second run finds nothing to move. Returns the entries it wrote ([] when nothing moved). */
+  var LEGACY_ROW = /capital\s*legacy|legacy\s+protection(?:\s+plan)?|executor'?s?'?\s+fees?\s+cover/i;
+  function isLegacyRow(r) {
+    var d = (r && r.d) || {}, prov = String(d.prov || '').trim();
+    if (LEGACY_ROW.test(prov)) return true;
+    return (!prov || /^other$/i.test(prov)) && LEGACY_ROW.test(String(d.notes || ''));
+  }
+  function legacyFromRisk(s, from, quiet) {
+    var rows = (s.l && s.l.risk) || [], moved = [], keep = [];
+    rows.forEach(function (r) { (isLegacyRow(r) ? moved : keep).push(r); });
+    if (!moved.length) return [];
+    var notes = [], norm = function (v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var put = function (id, v, label) {
+      v = String(v == null ? '' : v).trim(); if (!v || !s.f[id]) return;
+      var c = s.f[id];
+      if (c.v === '' || c.st === 'preset' || c.st === 'empty') { s.f[id] = { v: v, st: 'verify' }; return; }
+      if (norm(c.v) === norm(v)) return;
+      s.f[id] = { v: c.v, st: 'verify' };
+      notes.push(label + ' in the personal risk list: ' + v + ' (the box holds ' + c.v + ')');
+    };
+    var entries = [];
+    moved.forEach(function (r) {
+      var d = r.d || {}, pn = /\bPN\s*-?\s*(\d{4,})/i.exec(String(d.notes || '') + ' ' + String(d.prov || ''));
+      put('has_legacy', 'Yes', 'Has a legacy protection plan');
+      put('leg_prov', /capital\s*legacy/i.test(String(d.prov || '') + ' ' + String(d.notes || '')) ? 'Capital Legacy' : d.prov, 'Provider');
+      if (pn) put('leg_no', 'PN' + pn[1], 'Plan number');
+      put('leg_prem', d.spend, 'Monthly premium');
+      if (d.broker) put('leg_broker', d.broker, 'Broker on record');
+      if (String(d.notes || '').trim()) notes.push('From the personal risk list: ' + String(d.notes).trim());
+      entries.push({ what: 'Moved the Capital Legacy plan from Existing personal risk policies to Estate protection (Capital Legacy)', old: [d.prov, d.spend && d.spend + ' p.m.', d.broker].filter(Boolean).join(', '), new: 'Estate protection (Capital Legacy) boxes' });
+    });
+    if (notes.length && s.f.n_legacy) {
+      var cur = String(s.f.n_legacy.v || '').trim(), add = notes.filter(function (n) { return cur.indexOf(n) < 0; });
+      if (add.length) s.f.n_legacy = { v: (cur ? cur + '\n' : '') + add.join('\n'), st: 'verify' };
+    }
+    s.l.risk = keep;
+    if (s.f.has_risk && s.f.has_risk.v === 'Yes' && !keep.some(function (r) { return rowFilled('risk', r); })) s.f.has_risk = { v: 'Yes', st: 'verify' };          // the only row was the legacy plan: is there any personal risk cover at all? (amber, never changed)
+    var RV = (typeof FF !== 'undefined' && FF.review) || null;
+    if (quiet) return entries;
+    if (RV && RV.historyAdd) RV.historyAdd(s, entries, from || 'Fact Find 6.5'); else s.history = (s.history || []).concat(entries.map(function (e) { e.when = new Date().toISOString(); e.from = from || 'Fact Find 6.5'; return e; }));
+    return entries;
+  }
   function legacyNotes(s, j) {
     var add = [];
     LEGACY_NOTES.forEach(function (n) { var c = j.f && j.f[n[0]], v = c && String(c.v == null ? '' : c.v).trim(); if (v) add.push(n[1] + ': ' + v); });
@@ -692,5 +739,5 @@
     return { tot: tot, fill: fill, ver: ver };
   }
 
-  return { genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
+  return { legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
 });

@@ -12,14 +12,14 @@ const schema = require('../app/js/schema.js');
 const app = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
 
 test('the version is 5.6 or later and the build matches in all four pages', () => {
-  assert.match(schema.version, /^(?:5\.[6789]|6\.[01234](?:\.1)?)$/);
-  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[6789]|6\.[01234](?:\.1)?)'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="(?:5\.[6789]|6\.[01234](?:\.1)?)">/, f));
+  assert.match(schema.version, /^(?:5\.[6789]|6\.[012345](?:\.1)?)$/);
+  assert.match(app('js/build.js'), /var BUILD = '(?:5\.[6789]|6\.[012345](?:\.1)?)'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="(?:5\.[6789]|6\.[012345](?:\.1)?)">/, f));
 });
 
 test('the changed scripts have a new ?v= tag in the Fact Find page', () => {
   const h = app('index.html');
-  ['voice.js', 'voice-ai.js', 'schema.js', 'build.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261130c|20261201a|20261201b|20261201c|20261201h|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[ab])))'), f));
+  ['voice.js', 'voice-ai.js', 'schema.js', 'build.js'].forEach(f => assert.match(h, new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261130c|20261201a|20261201b|20261201c|20261201h|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abc])))'), f));
 });
 
 test('the voice prompt tells Claude that a repeated, superseded value is not a correction', () => {
