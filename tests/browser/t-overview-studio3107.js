@@ -1,9 +1,19 @@
 /* Client Overview Studio 3.10.7 (the Fix Skills chat, Paul 09/12) on the real page, over the INVENTED client Lena Voss with an invented joint Liberty policy (invented spouse Piet Voss, invented figures):
-   (A) each life's Retrenchment Protector shows under its income protector on the Studio and the Presentation, never in Total covers; (B) no Capital Legacy schedule on file: the amber line. Fails on f324b48. Screenshots s3107-*. */
+   (A) each life's Retrenchment Protector shows under its income protector on the Studio and the Presentation, never in Total covers; (B) no Capital Legacy schedule on file: the amber line. The real path: a PDF whose text layer is EBCDIC (cp500), as Liberty's is (fails on 04edd7c). Fails on f324b48. Screenshots s3107-*. */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const dir = process.argv[3], out = process.argv[4];
 const LV = require('../fixtures/lena-voss.js');
+const ebcdicPdf = require('./ebcdic-pdf.js');
+/* the real shape of a Liberty schedule's text, invented figures, written as cp500 bytes (the Fix Skills chat, 09/12) */
+const REAL = ['LIBERTY | Policy Schedule', 'Policy Number | 912345678', 'Product Type | LIBERTY LIFESTYLE PROTECTOR', 'Total Premium | R2 345.67',
+  'Automatic Premium Increase (ACI) | EACH YEAR WITH AGE AND BENEFIT INCREASES', 'Automatic Benefit Increase | 3.50% on policy anniversary', 'Life Assured Smoker Status | Smoker', 'Collateral Cession | Example Bank Limited',
+  'Benefit Details - First Life Assured', 'Life Assured | MRS L VOSS', 'Benefit/Option Name | Benefit Amount | Issue Date | Cease Date | Waiting Period',
+  'Life Cover | R1 111 111.11 | 01/03/2018 | 99/99/9999 | N/A', 'Absolute Protector (OOD) | R1 111 111.11 | 01/03/2018 | 01/03/2054 | N/A',
+  'Income Protector - Payable Monthly Within The First 24 Months | R22 222.22 p.m. | 01/03/2018 | 01/03/2054 | 1 Month', 'Retrenchment Protector | R11 111.11 | 01/03/2018 | 01/03/2049 | 1 Month',
+  'Benefit Details - Second Life Assured', 'Life Assured | MR P VOSS', 'Benefit/Option Name | Benefit Amount | Issue Date | Cease Date | Waiting Period',
+  'Life Cover | R2 222 222.22 | 01/03/2018 | 99/99/9999 | N/A', 'Income Protector - Payable Monthly Within The First 24 Months | R33 333.33 p.m. | 01/03/2018 | 01/03/2052 | 1 Month', 'Retrenchment Protector | R12 345.67 | 01/03/2018 | 01/03/2047 | 1 Month'];
+const REAL_PDF = ebcdicPdf(REAL).toString('base64');
 global.FF = { util: require(path.resolve(dir) + '/js/util.js') }; global.window = global.window || global;
 const OVn = { schema: require(path.resolve(dir) + '/js/ov-schema.js'), calc: require(path.resolve(dir) + '/js/ov-calc.js'), store: require(path.resolve(dir) + '/js/ov-store.js'), docs: require(path.resolve(dir) + '/js/ov-docs.js'), check: require(path.resolve(dir) + '/js/ov-check.js') };
 const ff = JSON.parse(JSON.stringify(LV.FF)); ff.f.marital = { v: 'Married ANC', st: 'confirmed' }; ff.f.gender = { v: 'Female', st: 'confirmed' }; ff.f.sp_fname = { v: 'Piet', st: 'confirmed' }; ff.f.sp_sname = { v: 'Voss', st: 'confirmed' };
@@ -33,6 +43,22 @@ srv.listen(0, async () => {
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 09.12.26.json'), STATE); await p.waitForTimeout(400);
+    /* (A) the real path: a PDF whose text layer is EBCDIC, read through OV.view.pdfLines and the Liberty reader */
+    const R = await p.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'Liberty PS - 912345678 - (L Voss).pdf', { type: 'application/pdf' }); const t = await OV.view.pdfLines(f, 12); return { t: t, d: OV.docs.libertyFromText(t) }; }, REAL_PDF);
+    ok(/LIBERTY/.test(R.t) && /Income Protector - Payable Monthly/.test(R.t) && /Benefit Details - Second Life Assured/.test(R.t), '(A) pdfLines decodes the EBCDIC text layer (lowercase kept): ' + R.t.slice(0, 160));
+    const d = R.d || {};
+    ok(d.policyNo === '912345678' && d.premium === 2345.67 && /LIFESTYLE PROTECTOR/i.test(d.product || '') && d.rates === 'Smoker rates' && d.ceded === true && d.abi === 3.5 && /age and benefit increases/i.test(d.aciText || ''), '(A) the header: policy, premium, product, smoker, cession, ABI, ACI: ' + JSON.stringify({ policyNo: d.policyNo, premium: d.premium, product: d.product, rates: d.rates, ceded: d.ceded, abi: d.abi, aciText: d.aciText }));
+    ok(d.lines && d.lines.length === 2 && d.lines[0].life.lump === 1111111.11 && d.lines[0].lsd.lump === 1111111.11 && d.lines[0].ip.monthly === 22222.22 && d.lines[0].waiting === '1 month' && d.lines[0].term === 'Whole of life (WOL)' && d.lines[1].life.lump === 2222222.22 && d.lines[1].ip.monthly === 33333.33 && /MRS L VOSS/.test(d.lines[0].lifeAssured) && /MR P VOSS/.test(d.lines[1].lifeAssured), '(A) both lives and their benefits: ' + JSON.stringify(d.lines));
+    /* (WOL, Paul 10:25) the read policy on the page, the PDF and the Presentation: never 99/99/9999 */
+    const W = await p.evaluate(async dd => { const s = OV.app.state, it = s.blocks.policies.items.filter(x => x.policyNo === '912345678' && !x.removed)[0], keep = JSON.parse(JSON.stringify(it)); OV.docs.applyPolicy(s, it, dd, 'Liberty PS - 912345678 - (L Voss).pdf'); it.benefits = { life: 'Life cover with no cease date printed (99/99/9999)' }; OV.check.settleAll(s); OV.app.redraw(); OV.app.go('policies'); if (OV.app.openAll) OV.app.openAll(); await new Promise(r => setTimeout(r, 300));
+      const ins0 = [...document.querySelectorAll('#main input')].map(i => i.value).filter(v => /to |Whole/.test(v)), terms0 = it.lines.map(l => l.term);
+      const scr = document.querySelector('#main').innerText + ' ' + [...document.querySelectorAll('#main input, #main textarea')].map(i => i.value).join(' ');
+      const pdf = OV.app.makePdf().output();
+      OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 300)); const t = [...document.querySelectorAll('#pSlide .polsubs .poltab')].filter(e => /912345678/.test(e.textContent))[0]; if (t) t.click(); await new Promise(r => setTimeout(r, 300));
+      const pres = document.querySelector('#pres').innerText; OV.present.close(); Object.keys(it).forEach(k => delete it[k]); Object.assign(it, keep); OV.check.settleAll(s); OV.app.redraw();
+      return { ins: ins0, scr: /99\/99\/9999/.test(scr), wol: /Whole of life \(WOL\)/.test(scr), pdf: /99\/99\/9999/.test(pdf), pdfWol: /Whole of life \(WOL\)/.test(pdf), pres: /99\/99\/9999/.test(pres) }; }, d);
+    ok(!W.scr && W.wol && !W.pdf && !W.pres, '(WOL) the screen shows Whole of life (WOL), and 99/99/9999 is nowhere on the screen, in the PDF or in the Presentation: ' + JSON.stringify(W));
+    ok(d.extras && d.extras.length === 2 && d.extras[0].monthly === 11111.11 && d.extras[1].monthly === 12345.67 && /MRS/.test(d.extras[0].lifeAssured), '(A) each life\'s Retrenchment Protector: ' + JSON.stringify(d.extras));
     await p.evaluate(() => { OV.app.go('policies'); if (OV.app.openAll) OV.app.openAll(); }); await p.waitForTimeout(500);
     const xs = await p.evaluate(() => Array.from(document.querySelectorAll('#main small.xbenip')).map(x => x.innerText.trim()));
     ok(xs.some(x => /R6,000\.00 p\.m\. Retrenchment Protector/.test(x)) && xs.some(x => /R9,000\.00 p\.m\. Retrenchment Protector/.test(x)), '(A) Studio: each life\'s Retrenchment Protector under its income protector: ' + JSON.stringify(xs));

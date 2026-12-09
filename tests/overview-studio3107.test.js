@@ -154,3 +154,17 @@ test('(C) the one rule is written into the content standard', () => {
   const cs = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-CONTENT-STANDARD.md'), 'utf8');
   assert.ok(/corrected from the Fact Find/.test(cs) && /corrected from the quote/.test(cs));
 });
+
+test('(WOL, Paul 10:25) a cease date of 99/99/9999 is Whole of life (WOL): the reader, any description, a file saved before; the number is never shown', () => {
+  const d = docs.libertyFromText(LIBERTY_LINES.map(l => l.replace(G('01/03/2056'), G('99/99/9999'))));
+  assert.strictEqual(d.lines[0].term, 'Whole of life (WOL)');
+  assert.strictEqual(calc.wolText('Life cover with no cease date printed (99/99/9999)'), 'Life cover, whole of life (WOL)');
+  assert.strictEqual(calc.wolText('Life Cover, whole of life (no cease date)'), 'Life Cover, whole of life (WOL)');
+  assert.strictEqual(calc.wolTerm('to 31/12/9999'), 'Whole of life (WOL)');
+  const s = joint(), it = readLiberty(s);
+  it.lines[0].term = 'to 99/99/9999'; it.benefits = { life: 'Life cover with no cease date printed (99/99/9999)' }; it.extras[0].period = 'cease 99/99/9999';
+  const back = store.fromJSON((j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(s))); check.settleAll(back);
+  assert.ok(!/99\/99\/9999|no cease date/.test(JSON.stringify(back.blocks.policies.items)), 'cleaned when the file opens');
+  const b = back.blocks.policies.items.filter(x => x.policyNo === '912345678')[0];
+  assert.strictEqual(b.lines[0].term, 'Whole of life (WOL)'); assert.strictEqual(b.benefits.life, 'Life cover, whole of life (WOL)');
+});
