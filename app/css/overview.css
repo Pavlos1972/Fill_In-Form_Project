@@ -658,8 +658,8 @@ table.pcards tbody.plines input, table.pcards tbody.plines select { padding-left
 table.pcards tbody.plines input.notdoc { font-size: 10.5px; text-overflow: clip; }
 table.pcards tr.phd > th:not(:first-child) { text-align: right; }
 /* Studio 3.10.9: the card grid's widths: a debt's name and the waiting period fit (the Retrenchment column needs less) */
-.ovt.pols.pcards col.s-need { width: 13%; } .ovt.pols.pcards col.s-term { width: 10%; } .ovt.pols.pcards col.s-retr { width: 7%; } .ovt.pols.pcards col.s-wait { width: 7%; }
-.ovt.pols.pcards col.s-life, .ovt.pols.pcards col.s-lsd { width: 12%; } .ovt.pols.pcards col.s-sev { width: 10%; } .ovt.pols.pcards td.c { padding-left: 3px; padding-right: 3px; } .ovt.pols.pcards td.c small.pm { display: block; }          /* Studio 3.10.10 (the retest of 71d691c): the cover columns wide enough for a figure of millions at its normal size (Waiting is now only "1 month") */
+.ovt.pols.pcards col.s-need { width: 15%; } .ovt.pols.pcards col.s-term { width: 11%; } .ovt.pols.pcards col.s-retr { width: 6%; } .ovt.pols.pcards col.s-wait { width: 9%; }
+.ovt.pols.pcards col.s-life, .ovt.pols.pcards col.s-lsd { width: 11%; } .ovt.pols.pcards col.s-sev { width: 9%; } .ovt.pols.pcards col.s-prem { width: 8%; } .ovt.pols.pcards td.c { padding-left: 3px; padding-right: 3px; } .ovt.pols.pcards td.c small.pm { display: block; }          /* Studio 3.10.10 (the retest of 71d691c): the cover columns wider (a figure of millions about its normal size; Need, Term and Waiting keep their room) */
 table.pcards tr.phd > th:last-child { text-align: center; }
 table.pcards tr.phd > th:nth-child(-n+2) { text-align: left; }
 

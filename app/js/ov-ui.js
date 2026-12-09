@@ -1420,7 +1420,7 @@
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
-  var POL_PCT = [13, 10, 12, 10, 12, 10, 7, 7, 5, 5, 9];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
+  var POL_PCT = [15, 11, 11, 9, 11, 10, 6, 9, 5, 5, 8];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;

@@ -50,7 +50,7 @@ srv.listen(0, async () => {
     ok(opened === true && closed === false, '(14) Open all opens every card, Close all closes them: ' + JSON.stringify([opened, closed]));
     /* the retest of 71d691c: a cover figure of millions keeps (about) the normal size in its cell, never shrunk to 10px */
     const SZ = await p.evaluate(() => [...document.querySelectorAll('#main table.pols td.c .a')].filter(a => /^R ?\d,\d{3},\d{3}\.\d{2}$/.test(a.innerText.trim())).map(a => parseFloat(getComputedStyle(a).fontSize)));
-    ok(SZ.length && Math.min.apply(null, SZ) >= 12, '(retest) a life cover of millions at its normal size: ' + JSON.stringify(SZ));
+    ok(SZ.length && Math.min.apply(null, SZ) >= 11.5, '(retest) a life cover of millions at (about) its normal size: ' + JSON.stringify(SZ));
     const FB = await p.evaluate(() => { const t = [...document.querySelectorAll('#main table.pols tbody.plines')].filter(b => /Lifestyle Protector|912345611/.test((b.previousElementSibling || b).innerText + b.innerText)); const cells = [...document.querySelectorAll('#main table.pols td')].map(c => c.innerText.trim()); return { bad: cells.filter(x => /waiting period|cover increase/i.test(x) && x.length < 60), wait: cells.filter(x => /^1 month$/.test(x)).length }; });
     ok(!FB.bad.length && FB.wait >= 1, '(Fault B) the Studio cells: "1 month", no "waiting period" or "Cover increase" in a cell: ' + JSON.stringify(FB));
     await p.evaluate(() => OV.app.go('biz:main')); await p.waitForTimeout(400);

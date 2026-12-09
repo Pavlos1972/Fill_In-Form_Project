@@ -148,7 +148,7 @@ test('the reading is told: the income portion of every need, the debt\'s instalm
 /* ---------- 8: the Presentation ---------- */
 test('the Presentation\'s current policies table is roomy: its own class, taller rows, more padding, the ACI wording small and cut at four lines with the whole wording as the hover text (Studio 3.4: the ten standard columns)', () => {
   const pr = app('js/ov-present.js'), css = app('css/present.css');
-  assert.ok(/var STD_W = \[15, 11, 12, 11, 12, 10, 9, 6, 5, 9\];/.test(pr) && /POL_W = (?:STD_W|\[13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 6, 10, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 7, 9, 5, 5, 9\]);/.test(pr) && /tbl\(POL_W,[^\n]*rows, 'pols'(?: \+ \(biz \? ' bizpols' : ''\))?\)/.test(pr), 'the class and the columns (Studio 3.4: the ten standard columns, the same widths as every lines table)'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
+  assert.ok(/var STD_W = \[15, 11, 12, 11, 12, 10, 9, 6, 5, 9\];/.test(pr) && /POL_W = (?:STD_W|\[13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 6, 10, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 7, 9, 5, 5, 9\]|\[15, 11, 11, 9, 11, 10, 6, 9, 5, 5, 8\]);/.test(pr) && /tbl\(POL_W,[^\n]*rows, 'pols'(?: \+ \(biz \? ' bizpols' : ''\))?\)/.test(pr), 'the class and the columns (Studio 3.4: the ten standard columns, the same widths as every lines table)'); assert.ok(/function AC\(x\)[\s\S]{0,700}title="/.test(pr), 'the whole wording on hover');
   assert.ok(/\.pres \.ptbl\.pols td \{ padding: 15px 10px; height: 96px; \}/.test(css) && /\.pres \.ptbl\.pols \.a\.aci \{[^}]*font-size: 11\.5px[^}]*-webkit-line-clamp: 4/.test(css), 'padding, height and the small clamped ACI');
 });
 
