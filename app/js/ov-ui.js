@@ -494,7 +494,8 @@
     }
     var flag = lineFlag(l.id);
     var sp = T.retrCol && r.other;          /* Studio 3.10.8: on a joint policy the other life's row is greyed and never counted */
-    if (sp) need += '<small class="spnote">spouse, not counted</small>';
+    if (sp) need += '<small class="spnote">Joint life - not counted in ' + esc(T.client || 'the client') + '\'s totals</small>';          /* Studio 3.10.9 (item 1) */
+    else if (T.retrCol && calc.isJoint(c)) need += '<small class="selfnote">Joint life - counted for ' + esc(T.client || 'the client') + '</small>';
     return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + (sp ? ' spouse' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td>' +
       (r.termNA ? NA_TD : '<td>' + inpShow(p + '.term', 'text', 'term', r.term) + '</td>') + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
       (T.retrCol ? (calc.isNum(r.retr) ? '<td class="c retr" data-retr="' + (r.other ? 'other' : 'self') + '"><span class="a">' + esc(calc.retrText(r.retr).replace(/ p\.m\.$/, '')) + '</span><small class="pm">p.m.</small></td>' : '<td class="c retr"><span class="na">N/A</span></td>') : '') +
@@ -508,11 +509,11 @@
     var refs = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
     var N = T.ncol || 10, rc = T.retrCol ? '<td class="c retr">' : '', rcx = function (v) { return T.retrCol ? '<td class="c retr">' + v + '</td>' : ''; };          /* Studio 3.10.8: a policy's table has the Retrenchment column */
     return (refs.some(Boolean) ? '<tr class="tot refs"><td colspan="2">Loadings and exclusions</td><td class="c">' + refs[0] + '</td><td class="c">' + refs[1] + '</td><td class="c">' + refs[2] + '</td><td class="c">' + refs[3] + '</td><td colspan="4"></td></tr>' : '') +
-      (T.show.covers ? '<tr class="tot lump covers' + (T.retrCol ? ' ptotal' : '') + '"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td>' + rcx(pm(cv.retr)) + '<td colspan="4"></td></tr>' : '') +
+      (T.show.covers ? '<tr class="tot lump covers' + (T.retrCol ? ' ptotal' : '') + '"><td colspan="2">' + esc(cv.label) + '</td><td class="c">' + amt(cv.life) + '</td><td class="c">' + amt(cv.sev) + '</td><td class="c">' + amt(cv.lsd) + '</td><td class="c">' + pm(cv.ip) + '</td>' + rcx(pm(cv.retr)) + (isPolicy && T.retrCol ? '<td colspan="3"></td><td class="c ptprem">' + (T.ownerRow ? '<span class="na">' + esc(T.premiumLabel) + '</span>' : calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>' + (T.feeNote ? '<tr class="tot feerow"><td colspan="' + N + '"><small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small></td></tr>' : '') : '<td colspan="4"></td></tr>') : '') +          /* Studio 3.10.9 (the mock-up): a policy's premium sits in its Policy total row */
       (T.show.income ? '<tr class="tot inc"><td colspan="2">' + esc(iv.label) + '</td><td class="' + bc('life') + '">' + pm(iv.life) + '</td><td class="c"><span class="na">N/A</span></td><td class="' + bc('lsd') + '">' + pm(iv.lsd) + '</td><td class="' + bc('ip') + '">' + pm(iv.ip) + '</td>' + rcx('') + '<td colspan="4"></td></tr>' : '') +
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="' + N + '"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
       (T.extras ? '<tr class="tot extras"><td colspan="' + N + '"><small class="xben">' + esc(T.extras) + '</small></td></tr>' : '') +          /* Studio 3.10.3 (item 6): extra benefits, never in a total */
-      '<tr class="tot prem"><td colspan="' + (N - 1) + '">Monthly premium' + (T.feeNote ? ' <small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>';
+      (isPolicy && T.retrCol ? '' : '<tr class="tot prem"><td colspan="' + (N - 1) + '">Monthly premium' + (T.feeNote ? ' <small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>');
   }
   function linesTable(cpath, c, isPolicy, grid) {
     var T = calc.stdTable(c, state), kind = isPolicy ? 'ptot' : 'qtot';
@@ -534,9 +535,9 @@
     if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? stdTotRowsHTML(po, calc.stdTable(po, state), calc.incomeBalance(po), true) : ''; }
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
     if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
-    if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? policyRow(pe, +id) : ''; }
+    if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? polHeadHTML(pe) : ''; }
     if (name === 'poltot') return policyTots();
-    if (name === 'bizrow') { var be = calc.bizEntries(state)[+id]; return be ? policyRow(be, +id) : ''; }          // Studio 3.10.1
+    if (name === 'bizrow') { var be = calc.bizEntries(state)[+id]; return be ? polHeadHTML(be) : ''; }          // Studio 3.10.1
     if (name === 'biztot') return policyTots(true);
     if (name === 'invrow') { var ie = calc.investments(state).filter(function (x) { return x.id === id; })[0]; return ie ? invRow(ie) : ''; }
     if (name === 'invtot') return invTots();
@@ -855,18 +856,43 @@
       (rows ? '<div class="ovw"><table class="ovt legben"><thead><tr><th>Benefit</th><th>What it does</th><th>Benefit amount</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
       (L.facts.length ? '<ul class="legfacts">' + L.facts.map(function (f) { return '<li><b>' + esc(f[0]) + ':</b> ' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') + '</article>';
   }
-  function policyTable(biz) {          /* Studio 3.10.1 (Paul 08/12 10:57): the business policies use this same table, row, card, lines, terms, pay-out and buttons, with their own totals */
-    var ps = biz ? calc.bizEntries(state) : calc.policies(state), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '', ri = calc.replacementInfo(state), rc = biz ? 'bizrow' : 'polrow';
+  /* ---------- Studio 3.10.9 (Paul's approved mock-up, 09/12 16:26): ONE CARD PER POLICY in ONE column grid ----------
+     heading (insurer + number, start, rates in red, View policy schedule, See more / See less) -> the figures table -> Policy total -> Loadings and exclusions -> the details panel BELOW (See more). Every policy table, every
+     Policy total and the one TOTAL COVERS row share the same eleven columns, so each total sits under its pillar, open or closed. A joint policy is one card (the client's life first, the other life greyed, not counted);
+     a policy the client is insured on but does not own shows the owner's row greyed, not counted, and its premium paid by the owner. */
+  function polLives(it) {
+    var sn = state.header && state.header.sname, cl = calc.lifeShort(state, it);
+    if (calc.isJoint(it)) { var nm = calc.jointNames(it, state); return calc.lifeName(nm.self, sn) + ' and ' + calc.lifeName(nm.other, sn); }
+    if (calc.insuredOnly(it)) return cl + ' insured, owned by ' + it.insuredOnly.owner;
+    return cl + '\'s own life';
+  }
+  function polHeadHTML(e) {
+    var it = e.item, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at, j = calc.isJoint(it), r = calc.ratesOf(state, it);
+    var meta = [it.product, polLives(it), polSrc(it)].filter(Boolean).join(' \u00b7 ');
+    return '<tr class="pol ph"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="11"><div class="phead">' + (at >= 0 ? stb(p) : '') + bkIcon(it) + ' <b class="pname">' + esc(calc.polName(it) + (j ? ' \u00b7 Joint life' : '') + ' \u00b7 ' + calc.polStart(it)) + '</b>' +
+      (r ? '<span class="rates red">' + esc(r.label) + '</span>' : '') + '<span class="pmeta">' + esc(meta) + (e.derived ? ' \u00b7 from the accepted quote' : '') + '</span>' +
+      '<small class="d ptype' + (calc.policyTypeOf(state, it) ? '' : ' amberline') + '">' + esc(calc.policyTypeLabel(state, it)) + '</small>' + (it.noSchedule ? '<small class="d amberline nosched">' + NO_SCHED + '</small>' : '') + bkText(it) +
+      (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</div></td></tr>';
+  }
+  function polBodyHTML(e) {
+    var it = e.item, at = state.blocks.policies.items.indexOf(it), cpath = 'blocks.policies.items.' + at;
+    if (at < 0) return '<tbody class="plines">' + policyRow(e, 0) + '</tbody>';          // a policy worked out from an accepted quote: its summary row (it has no lines of its own to edit)
+    var T = calc.stdTable(it, state), hd = stdHeadHTML(T, it).replace('<thead><tr>', '<tr class="phd">').replace('</tr></thead>', '</tr>');
+    var body = T.rows.map(function (r, k) { return stdRowHTML(cpath, it, T, r, k); }).join('') || '<tr><td colspan="11" class="empty">No figures read yet.</td></tr>';
+    if (T.ownerRow) body += '<tr class="ln spouse owner" data-owner="1"><td class="need"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td colspan="9" class="c"><span class="na">Policy owner: not an insured life here</span></td><td class="c"><small class="jprem">' + esc(T.premiumLabel) + '</small></td></tr>';
+    var gone = (it.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, tl = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="11"><span class="gone">' + esc(l.label || tl.l) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
+    var tot = calc.activeLines(it).length ? '<tbody data-comp="ptot|' + it.id + '">' + compHTML('ptot', it.id) + '</tbody>' : '';
+    var gl = calc.guideLine(it), ced = T.rows.some(function (r) { return r.cells.ip && r.cells.ip.instalment; });
+    var more = isOpen(it.id) ? '<tr class="pmore" data-dtl="' + esc(it.id) + '"><td colspan="11">' + policyCard(it, at, true) + '<p class="pguide' + (gl.has ? '' : ' none') + '" data-pguide="' + esc(it.id || '') + '">' + esc(gl.text) + (gl.url ? ' <a href="' + esc(gl.url) + '" target="_blank" rel="noopener">View guide</a>' : '') + '</p>' +
+      (ced ? '<p class="foot">Instalment Protector: if the client is retrenched, the insurer pays each debt\'s instalment straight to the bank, for a period set by the insurer\'s rules.</p>' : '') + '<p class="foot lnnote">Lines come from the document only: to change a line, replace the document.</p>' + policyUnder(it, cpath) + '</td></tr>' : '';
+    return '<tbody class="plines" data-plines="' + esc(it.id) + '">' + hd + body + gone + '</tbody>' + tot + '<tbody class="pafter"><tr class="pterms"><td colspan="11">' + termsBlockHTML(it) + '</td></tr>' + more + '<tr class="pgap"><td colspan="11"></td></tr></tbody>';
+  }
+  function policyTable(biz) {          /* Studio 3.10.1 (Paul 08/12 10:57): the business policies use this same table, card, lines, terms, pay-out and buttons, with their own totals */
+    var ps = biz ? calc.bizEntries(state) : calc.policies(state), ri = calc.replacementInfo(state), rc = biz ? 'bizrow' : 'polrow';
     if (!ps.length) return biz ? '' : polNotices() + emptyLine('No personal risk policies in place.');
-    var dtl = '';          /* Studio 3.5.1 (Paul 16:18): the Total row stays directly under the policy rows; an opened policy's detail opens below it */
-    var rows = ps.map(function (e, i) {
-      var at = state.blocks.policies.items.indexOf(e.item);
-      dtl += (at >= 0 && isOpen(e.item.id) ? '<tbody class="dtl" data-dtl="' + esc(e.item.id) + '"><tr><td colspan="11">' + policyCard(e.item, at, true) + '</td></tr><tr class="lgridrow"><td colspan="11" class="lgrid">' + linesTable('blocks.policies.items.' + at, e.item, true, true) + '</td></tr><tr><td colspan="11">' + termsBlockHTML(e.item) + '</td></tr>' +
-        (policyUnder(e.item, 'blocks.policies.items.' + at) ? '<tr><td colspan="11">' + policyUnder(e.item, 'blocks.policies.items.' + at) + '</td></tr>' : '') + '</tbody>' : '');          /* Studio 3.3 (item 2) */
-      return '<tbody data-comp="' + rc + '|' + i + '">' + policyRow(e, i) + '</tbody>' + pendNote(e) + polNote(e, ri);
-    }).join('');
-    return (biz ? '' : polNotices()) + '<div class="ovw"><table class="ovt pols std' + (biz ? ' bizpols' : '') + '">' + POL_COLGROUP + '<thead><tr><th colspan="2">Policy</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th class="retrh">' + esc(calc.RETR_LABEL) + '</th><th>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr></thead>' + rows +          /* Studio 3.4: the standard table's columns */
-      dtl + '<tbody class="totbottom" data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody></table></div>';          /* Studio 3.10.8 (Paul 09/12 12:38): ONE Total covers row at the BOTTOM, below the last policy (replaces the 3.5.1 place under the rows) */
+    var cards = ps.map(function (e, i) { return '<tbody data-comp="' + rc + '|' + i + '">' + polHeadHTML(e) + '</tbody>' + pendNote(e) + polNote(e, ri) + polBodyHTML(e); }).join('');
+    return (biz ? '' : polNotices()) + '<div class="ovw"><table class="ovt pols std pcards' + (biz ? ' bizpols' : '') + '">' + POL_COLGROUP + cards +
+      '<tbody class="totbottom" data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody></table></div>';          /* Studio 3.10.8 (Paul 09/12 12:38): ONE Total covers row at the BOTTOM, below the last policy */
   }
   function policiesBlock() {
     return pnote('Each policy from its latest-dated source (schedule, Astute report or classic overview); differences are listed as a check. A policy the Fact Find lists waits for its schedule.') + policyTable() +
@@ -1126,9 +1152,9 @@
   }
   function policyCard(it, i, split) {
     var p = 'blocks.policies.items.' + i;
-    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + vb(p) + (OV.view && OV.view.cessionList ? OV.view.cessionList(state, p, it, 'studio') : '') +
+    return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.polName(it) + ' \u00b7 ' + calc.polStart(it)) + '</h3>' + ratesSpan(it) + stb(p) + (split ? '' : vb(p)) +          /* Studio 3.10.9: one View button per document per screen (the card's heading holds it) */ (OV.view && OV.view.cessionList ? OV.view.cessionList(state, p, it, 'studio') : '') +
       '<span class="grow"></span><span class="src">' + (it.notInFF ? '<b class="rednote">Not in the Fact Find - add it there too</b> \u00b7 ' : '') + (it.wr ? 'We are the broker' : 'Another broker: ' + esc(it.broker || '')) + (it.src && it.src.kind === 'astute' ? ' · figures from the Astute report' + (it.src.date ? ' ' + esc(it.src.date) : '') : '') + '</span><button type="button" class="x" data-upi="' + p + '|policies">Upload policy schedule&hellip;</button></header><div class="grid qh">' +
-      lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Type of policy', ptypeSel(p, it)) + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
+      lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Type of policy', ptypeSel(p, it)) + (calc.isJoint(it) || calc.insuredOnly(it) ? lab('Lives covered', '<div class="ro">' + esc(polLives(it)) + '</div>') : '') + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
       lab('Life cover description', inp(p + '.benefits.life', 'text', '', 'e.g. Whole of life')) + lab('Severe illness description', inp(p + '.benefits.sev', 'text', '', 'e.g. Living Lifestyle Plus, standalone')) + lab('Lump sum disability description', inp(p + '.benefits.lsd', 'text', '', 'e.g. Absolute Protector Plus, OOD, to age 65')) + lab('Income protector description', inp(p + '.benefits.ip', 'text', '', 'e.g. after 24 months, to age 65')) +
       lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + jointWho(it, p) + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
@@ -1136,7 +1162,19 @@
   /* Studio 3.9 (Paul): the "Loadings and exclusions" block of a current policy, below its premium and above its change moment pay-out, opening with See more: each loading (pillar, %) and each exclusion (number, type, the insurer's own wording) */
   /* Studio 3.9.2 (the Fix Skills chat's STOP): a document whose terms were never read (an older reader read it) says so in amber, with a button that reads the client's documents again (the Studio only: never in the PDF or the Presentation) */
   function notReadHTML(id) { return '<div class="under terms" data-terms="' + esc(id) + '"><h4>Loadings and exclusions</h4><p class="amberline">Terms not read yet - <button type="button" class="btn small" data-act="reread">Re-read</button></p></div>'; }
+  /* Studio 3.10.9 (Paul 09/12 16:26, item 6): another insurer's policy: the choice Not read yet / Standard rates / Loadings and/or exclusions, Re-read, and with Loadings a box of the terms (Expand / Minimise, Read from the schedule).
+     The only box on the page where Paul types (terms are never made up: each names its source and date). The document's own terms, when read, are still shown under it. */
+  function otherTermsHTML(it) {
+    var O = calc.otherTerms(it), id = esc(it.id), big = !!openSet['texp:' + it.id];
+    var seg = [['', 'Not read yet'], ['standard', 'Standard rates'], ['terms', 'Loadings and/or exclusions']].map(function (x) { return '<button type="button" class="tch' + (O.eff === x[0] ? ' on' : '') + '" data-tchoice="' + id + '|' + x[0] + '"' + (state.newer ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('');
+    var stc = O.eff === 'standard' ? '<span class="stdrates">' + calc.STANDARD + '</span>' : O.eff === 'terms' ? '<span class="lexchip">Loadings and exclusions' + (O.lines.length || O.T.has ? ' (' + (O.lines.length || (O.T.loadings.length + O.T.exclusions.length)) + ')' : '') + '</span>' : '<span class="ambchip">Terms not read yet</span>';
+    var box = O.choice === 'terms' ? '<div class="lexbox"><div class="lexhead"><b>Loadings and exclusions</b><button type="button" class="btn small" data-tread="' + id + '">Read from the schedule</button><button type="button" class="btn small" data-texp="' + id + '">' + (big ? 'Minimise' : 'Expand') + '</button></div>' +
+      '<textarea class="ttext" data-ttext="' + id + '" rows="' + (big ? 12 : 3) + '" placeholder="Type or paste each term on its own line, as the schedule prints it, e.g.&#10;Exclusion 3 - Severe illness - any condition of the spine&#10;25% loading - Life cover - medical"' + (state.newer ? ' disabled' : '') + '>' + esc((it.termsText && it.termsText.text) || '') + '</textarea>' +
+      '<p class="foot src">' + esc(O.src || 'Each term from the schedule or the underwriting letter only, never made up.') + '</p></div>' : '';
+    return '<div class="tbar"><b>Loadings and exclusions</b><span class="seg">' + seg + '</span><button type="button" class="btn small" data-act="reread">Re-read</button>' + stc + '</div>' + (O.clash ? '<p class="amberline tclash">' + esc(O.clash) + '.</p>' : '') + box;
+  }
   function termsBlockHTML(it, T0) {
+    if (!T0 && calc.isOtherInsurer(it)) { var Td = calc.policyTerms(it); return '<div class="under terms oterms" data-terms="' + esc(it.id) + '">' + otherTermsHTML(it) + (Td.has ? termsBlockHTML(it, Td).replace(/^<div class="under terms" data-terms="[^"]*">/, '<div class="tdoc">') : '') + '</div>'; }
     var T = T0 || calc.policyTerms(it), k = 'terms:' + it.id;          /* Studio 3.9.1: a servicing quote's own block too (T0 = calc.quoteTerms) */
     if (T.standard && !T.warn) return '<div class="under terms" data-terms="' + esc(it.id) + '"><span class="stdrates" title="' + esc(T.none) + '">' + calc.STANDARD + '</span></div>';          // Studio 3.9.1 (Paul 16:17): green, nothing to open
     if (!T.has && !T.warn && !T.none && T.notYet) return notReadHTML(it.id);          /* Studio 3.9.2: terms never read: amber, never an empty list, never Standard rates */
@@ -1146,6 +1184,14 @@
       (T.exclusions.length ? '<div class="ovw"><table class="ovt texcl"><thead><tr><th>Exclusion</th><th>Type</th><th>Benefits it covers</th><th>What it means</th></tr></thead><tbody>' + T.exclusions.map(function (e) { return '<tr><td class="rednote"><b>' + esc(e.label) + '</b></td><td>' + esc(e.type) + '</td><td>' + esc(e.benefit) + '</td><td>' + esc(e.what) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
       '<p class="foot src">' + esc(calc.termsSource(it)) + '</p>';
     return '<div class="under terms" data-terms="' + esc(it.id) + '"><h4>Loadings and exclusions ' + seeBtn(k) + '</h4><p class="foot">' + esc(calc.termsPhrase(it.terms)) + '</p>' + (isOpen(k) ? body : '') + '</div>';
+  }
+  function polIdxById(id) { var L = state.blocks.policies.items; for (var i = 0; i < L.length; i++) if (L[i] && L[i].id === id) return i; return -1; }
+  /* Studio 3.10.9 (item 6): Read from the schedule: the terms the schedule's reading found go into the box as printed (with the file and its date); when nothing was read yet, the documents are read again */
+  function readTermsFromSchedule(id) {
+    var i = polIdxById(id); if (i < 0) return; var it = state.blocks.policies.items[i], T = calc.policyTerms(it);
+    if (!T.has) { if (T.standard) { toast('The policy schedule reads no loadings or exclusions.'); return; } toast('The schedule has not been read for its terms yet: reading the documents again.'); rereadDocs(); return; }
+    var lines = T.loadings.map(function (l) { return l.text + ' - ' + l.label; }).concat(T.exclusions.map(function (e) { return e.label + ' - ' + [e.benefit, e.what].filter(Boolean).join(' - '); }));
+    var s = it.terms && it.terms.src || {}; store.setTermsText(state, 'blocks.policies.items.' + i, lines.join('\n'), { kind: 'schedule', file: s.file || (it.src && it.src.file) || '', date: s.date || (it.src && it.src.date) || '' }); touch(); redraw();
   }
   function policyUnder(it, p) { return it.cmp || it.cmpFile || calc.cmpApplies(it) ? '<div class="under">' + payoutBlock(it, p) + '</div>' : ''; }          /* Studio 3.5: every BrightRock policy shows its own guide's block, or says it was not found */
 
@@ -2657,6 +2703,7 @@
   });
   var softT = null;
   function refreshChromeSoft() { clearTimeout(softT); softT = setTimeout(refreshChrome, 250); }
+  $('#main').addEventListener('change', function (e) { var ta = e.target.closest && e.target.closest('[data-ttext]'); if (!ta) return; e.stopImmediatePropagation(); var tpi = polIdxById(ta.getAttribute('data-ttext')); if (tpi >= 0) { store.setTermsText(state, 'blocks.policies.items.' + tpi, ta.value, { kind: 'typed', date: schema.todayDMY() }); touch(); redraw(); } }, true);          /* Studio 3.10.9 (item 6): the terms Paul types are his, with today's date */
   $('#main').addEventListener('change', function (e) { var pt = e.target.closest && e.target.closest('[data-ptype]'); if (pt) { e.stopImmediatePropagation(); setPolicyType(pt.getAttribute('data-ptype'), pt.value); } }, true);          // Studio 3.10 (item 11): the Type of policy box moves the policy at once
   $('#main').addEventListener('change', function (e) {
     var el = e.target;
@@ -2695,11 +2742,14 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
     if (t.hasAttribute('data-see')) { var sk = t.getAttribute('data-see'); openSet[sk] = !isOpen(sk); drawMain(); return; }
+    if (t.hasAttribute('data-tchoice')) { var tc = t.getAttribute('data-tchoice').split('|'), tpi = polIdxById(tc[0]); if (tpi >= 0) { store.setTermsChoice(state, 'blocks.policies.items.' + tpi, tc[1]); touch(); redraw(); } return; }          /* Studio 3.10.9 (item 6) */
+    if (t.hasAttribute('data-texp')) { var tk = 'texp:' + t.getAttribute('data-texp'); openSet[tk] = !openSet[tk]; drawMain(); return; }
+    if (t.hasAttribute('data-tread')) { readTermsFromSchedule(t.getAttribute('data-tread')); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
     if (t.hasAttribute('data-revive')) { var rq = store.pathGet(state, t.getAttribute('data-revive')); if (rq) { rq.status = 'pending'; rq.uw = null; } touch(); redraw(); return; }          // Studio 2.5: a quote sent to History by mistake comes back as a proposal

@@ -4,6 +4,17 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.9, Risk Application 2.2 and Investment Application 2.0: 9 December 2026 (Studio 3.10.8 to 3.10.9, Risk Application 2.1 to 2.2, Investment Application 1.9 to 2.0; the Fact Find keeps 6.6)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed.** The Title (`title`) of a woman with a blank `marital` is now **Ms** (`util.titleFor`, Paul 09/12 16:26).
+- **Overview contract revision tt: optional keys `termsChoice`, `termsText`, `insuredOnly`, `typed`** (see `docs/OVERVIEW-DATA-CONTRACT.md`).
+- **Personal risk policies (Paul's approved mock-up):** one card per policy in ONE eleven-column grid (heading, figures, Policy total with the premium, Loadings and exclusions, the details below with See more); no summary row per policy in the Studio or the PDF; the Presentation's TOTAL COVERS on the same eleven columns; a joint policy is one card (each life named one way, `calc.lifeName`; the other life greyed *not counted in <client>'s totals*; *Joint premium, covers both lives (no split on the schedule)*); a policy's ACI cell short (`calc.aciShort`).
+- **Lives matched by name:** a classic overview's rows are given to each life by title, initial and name (`rowIsSelf`, `ownRowIp`, `ownExtra` in `ov-docs.js`), never by position.
+- **Astute by number only** (`astuteMatch`); a policy where the client is an insured life and not the owner is added (`insuredOnly`, `addInsuredPolicy`), its owner's row greyed, its premium *paid by the owner* and not in her total.
+- **Only a typed figure beats a newer document** (`typed`, `calc.settleLatest`).
+- **Another insurer's terms:** Not read yet / Standard rates / Loadings and/or exclusions, a box of the terms (Expand / Minimise, Read from the schedule), check `terms.choice`; `calc.otherTerms`, `policyTermsShown`; `store.setTermsChoice`, `setTermsText`.
+- Page 3.10.9; tags `20261209f` (util, sr-schema, cs-schema, ov-schema, ov-calc, ov-docs, ov-store, ov-check, ov-ui, ov-pdf, ov-present, overview.css).
+
 ## Risk Application 2.1 and Investment Application 1.9: 9 December 2026 (Risk Application 2.0 to 2.1, Investment Application 1.8 to 1.9)
 
 - **No id, list, box or choice changed.** The Title (`title`) of a woman whose `marital` is *Life partner* is now **Mrs** (`util.titleFor`, Paul 09/12); a blank `marital` still leaves it empty with the note. `util.js` tag `20261209e` on the four pages.

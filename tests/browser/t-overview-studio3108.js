@@ -39,17 +39,17 @@ srv.listen(0, async () => {
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 09.12.26.json'), STATE); await p.waitForTimeout(400);
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
     const D = () => p.evaluate(() => {
-      const t = document.querySelector('#main table.ovt.pols'), heads = [...t.querySelector(':scope > thead tr').cells].map(c => c.innerText.replace(/\s+/g, ' ').trim());
-      const kids = [...t.children].filter(x => x.tagName === 'TBODY'), polIdx = kids.map((k, i) => k.querySelector('tr.pol') ? i : -1).filter(i => i >= 0), dtlIdx = kids.map((k, i) => k.classList.contains('dtl') ? i : -1).filter(i => i >= 0);
+      const t = document.querySelector('#main table.ovt.pols'), heads = [...t.querySelector('tr.phd').cells].map(c => c.innerText.replace(/\s+/g, ' ').trim());          /* Studio 3.10.9: one card per policy, the column heads on each card */
+      const kids = [...t.children].filter(x => x.tagName === 'TBODY'), polIdx = kids.map((k, i) => k.querySelector('tr.pol') ? i : -1).filter(i => i >= 0), dtlIdx = kids.map((k, i) => k.classList.contains('plines') ? i : -1).filter(i => i >= 0);
       const grand = [...t.querySelectorAll('tr.tot.grand')], gi = grand.length ? kids.indexOf(grand[0].closest('tbody')) : -1;
       const totCov = [...t.querySelectorAll('tr')].filter(r => /^Total covers/.test((r.cells[0] || {}).innerText || ''));
-      const cards = dtlIdx.map(i => { const k = kids[i], pt = [...k.querySelectorAll('table.lines tr.tot.covers')].map(r => r.cells[0].innerText.trim()); return { pt, spouse: [...k.querySelectorAll('tr.ln.spouse')].map(r => r.innerText.replace(/\s+/g, ' ')), retrH: [...k.querySelectorAll('table.lines thead th')].map(h => h.innerText.trim()).indexOf('Retrenchment protector'), xben: (k.querySelector('small.xben') || {}).innerText || '' }; });
-      const jrow = [...t.querySelectorAll('tr.pol')].filter(r => /912345678/.test(r.innerText))[0];
-      return { heads, polIdx, dtlIdx, gi, last: kids.length - 1, nGrand: grand.length, nTotCov: totCov.length, cards, jretr: jrow ? ((jrow.querySelector('td.retr') || {}).innerText || '').trim() : '', jlife: jrow ? jrow.cells[1].innerText.trim() : '',
+      const cards = dtlIdx.map(i => { const k = kids[i], tk = kids[i + 1] || k, pt = [...tk.querySelectorAll('tr.tot.covers')].map(r => r.cells[0].innerText.trim()); return { pt, spouse: [...k.querySelectorAll('tr.ln.spouse')].map(r => r.innerText.replace(/\s+/g, ' ')), retrH: [...k.querySelectorAll('tr.phd th')].map(h => h.innerText.trim()).indexOf('Retrenchment protector'), xben: (tk.querySelector('small.xben') || {}).innerText || '', self: k.querySelector('tr.ln:not(.spouse)') }; });
+      const jc0 = cards.filter(c => c.spouse.length)[0], jrow = jc0 && jc0.self; cards.forEach(c => delete c.self);
+      return { heads, polIdx, dtlIdx, gi, last: kids.length - 1, nGrand: grand.length, nTotCov: totCov.length, cards, jretr: jrow ? ((jrow.querySelector('td.retr') || {}).innerText || '').trim() : '', jlife: jrow ? jrow.cells[2].innerText.trim() + ' ' + ((jrow.cells[2].querySelector('input') || {}).value || '') : '',
         grandCells: grand[0] ? [...grand[0].cells].map(c => c.innerText.replace(/\s+/g, ' ').trim()) : [], tothead: (t.querySelector('tr.tothead th.tch') || {}).innerText || '', note: (t.querySelector('tr.totnote') || {}).innerText || '', page: document.querySelector('#main').innerText };
     });
     let d = await D();
-    ok(d.heads.join(' | ').replace(/ \(Age \d+\)/g, '') === 'Policy | Life cover | Severe illness | Lump sum disability | Income protector | Retrenchment protector | Waiting period | ACI | ABI | Premium', '(A) the summary columns: ' + d.heads.join(' | '));
+    ok(d.heads.join(' | ').replace(/ \(?Age \d+\)?/g, '') === 'Need | Term | Life cover | Severe illness | Lump sum disability | Income protector | Retrenchment protector | Waiting period | ACI | ABI | Premium', '(A) the card columns (3.10.9: one grid, no summary table): ' + d.heads.join(' | '));
     ok(/R6,000\.00/.test(d.jretr) && /1,500,000\.00/.test(d.jlife), '(A) the joint row: Lena\'s life and her Retrenchment protector in its own column: ' + d.jlife + ' / ' + d.jretr);
     ok(d.nGrand === 1 && d.nTotCov === 1 && d.gi === d.last && d.gi > Math.max.apply(null, d.polIdx), '(A, C) closed: ONE Total covers row, the last thing in the table, after every policy (no total at the top): ' + JSON.stringify([d.nGrand, d.nTotCov, d.gi, d.last, d.polIdx]));
     await p.screenshot({ path: out + '/s3108-closed.png', fullPage: true });
@@ -60,7 +60,7 @@ srv.listen(0, async () => {
     ok(d.cards.every(c => c.pt.length === 1 && /^Policy total/.test(c.pt[0])) && d.cards.some(c => c.pt[0] === 'Policy total (Lena)'), '(B) every card ends in Policy total, the joint one "Policy total (Lena)": ' + JSON.stringify(d.cards.map(c => c.pt)));
     ok(d.cards.every(c => c.retrH > 0), '(B) every card has the Retrenchment column');
     const jc = d.cards.filter(c => c.spouse.length)[0];
-    ok(jc && jc.spouse.length === 1 && /spouse, not counted/.test(jc.spouse[0]) && /R9,000\.00/.test(jc.spouse[0]), '(B) Piet\'s row greyed, "spouse, not counted", his Retrenchment shown: ' + (jc && jc.spouse[0]));
+    ok(jc && jc.spouse.length === 1 && /not counted in Lena's totals/.test(jc.spouse[0]) && /R9,000\.00/.test(jc.spouse[0]), '(B) Piet\'s row greyed, "spouse, not counted", his Retrenchment shown: ' + (jc && jc.spouse[0]));
     ok(jc && /Funeral Benefit/.test(jc.xben) && !/Retrenchment/.test(jc.xben), '(B) the Other benefits line keeps only the Funeral Benefit: ' + (jc && jc.xben));
     ok(d.tothead === 'TOTAL COVERS: Lena, across all 2 personal risk policies', '(C) the heading: ' + d.tothead);
     ok(d.grandCells[0] === 'Total covers' && d.grandCells[1] === LIFE && /R6,000\.00\s*p\.m\./.test(d.grandCells[5]) && !/R9,000|2,000,000/.test(d.grandCells.join(' ')), '(C) five client-only figures, Retrenchment its own: ' + d.grandCells.join(' | '));
@@ -75,7 +75,7 @@ srv.listen(0, async () => {
     await p.screenshot({ path: out + '/s3108-present.png' });
     await p.evaluate(async () => { const t = [...document.querySelectorAll('#pSlide .polsubs .poltab')].filter(e => /912345678/.test(e.textContent))[0]; if (t) t.click(); await new Promise(r => setTimeout(r, 300)); });
     const pj = await p.evaluate(() => (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText);
-    ok(/Policy total \(Lena\)/.test(pj) && /spouse, not counted/.test(pj), '(Presentation) the joint policy: Policy total (Lena), the spouse row not counted');
+    ok(/Policy total \(Lena\)/.test(pj) && /not counted in Lena's totals/.test(pj), '(Presentation) the joint policy: Policy total (Lena), the spouse row not counted');
     await p.screenshot({ path: out + '/s3108-present-joint.png' });
     /* (second fault, Paul 13:04) the latest-dated source wins: a March schedule, a November Astute report with the post-anniversary figures and an extra benefit */
     await p.evaluate(() => { try { OV.present.close(); } catch (e) {} });
@@ -85,7 +85,9 @@ srv.listen(0, async () => {
       OV.docs.applyPolicy(s, it, { insurer: 'Example Life', product: 'Life Plan', policyNo: '987650001', doc: '01/11/2019', scheduleDate: '19/03/2026', premium: 1000, lines: [{ type: 'other', label: 'Life cover', life: { lump: 1000000 }, lsd: { lump: 800000 }, ip: { monthly: 10000 }, waiting: '1 month' }] }, 'Example PS - 987650001 - 19.03.26 - (L Voss).pdf');
       OV.docs.applyAstutePolicies(s, { policies: [{ insurer: 'Example Life', policyNo: '987650001', life: 1050000, lsd: 840000, ip: 10500, premium: 1100, extras: [{ name: 'Guaranteed Dependant Protector', lump: 250000 }], page: 3 }] }, 'Astute report 26.11.26.pdf', '26/11/2026');
       OV.check.settleAll(s); OV.app.redraw(); OV.app.go('policies'); await new Promise(r => setTimeout(r, 400));
-      const row = [...document.querySelectorAll('#main tr.pol')].filter(r => /987650001/.test(r.innerText))[0];
+      const hr = [...document.querySelectorAll('#main tr.pol')].filter(r => /987650001/.test(r.innerText))[0];          /* Studio 3.10.9: the card's heading and its figures table */
+      let nx = hr && hr.closest('tbody'); while (nx && !(nx.classList && nx.classList.contains('plines'))) nx = nx.nextElementSibling;
+      const row = hr ? { innerText: hr.innerText + ' ' + (nx ? nx.innerText + ' ' + [...nx.querySelectorAll('input')].map(i => i.value).join(' ') : '') } : null;
       const pdf = OV.app.makePdf().output().replace(/\\([()])/g, '$1');
       const chk = OV.check.run(s, { ran: true }).problems.filter(x => x.id === 'latest.diff').map(x => x.message).join(' ');
       OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 400)); const pres = (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText; OV.present.close();

@@ -88,7 +88,7 @@ srv.listen(0, async () => {
       OV.app.redraw();
     });
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
-    const scr = await p.evaluate(() => { const card = document.querySelector('#main [data-row^="blocks.policies.items."] .xben') ; const tbl = Array.from(document.querySelectorAll('#main table.ovt.lines')).find(t => /Retrenchment protector/.test(t.innerText) && /R3,500\.00/.test(t.innerText)); return { found: !!tbl, text: tbl ? tbl.innerText : '', guide: (document.querySelector('#main [data-pguide="pj1"]') || {}).textContent || '' }; });
+    const scr = await p.evaluate(() => { const card = document.querySelector('#main [data-row^="blocks.policies.items."] .xben') ; const tbl = Array.from(document.querySelectorAll('#main tbody.plines')).map(t => { const n = t.nextElementSibling; return { innerText: t.innerText + '\n' + (n ? n.innerText : '') }; }).find(t => /Retrenchment protector/.test(t.innerText) && /R3,500\.00/.test(t.innerText));          /* Studio 3.10.9: a card's figures and its Policy total */ return { found: !!tbl, text: tbl ? tbl.innerText : '', guide: (document.querySelector('#main [data-pguide="pj1"]') || {}).textContent || '' }; });
     ok(scr.found && /Policy total \(/.test(scr.text) && !/Total covers|Total income protected/.test(scr.text), 'items 6/7 (Studio 3.10.8, Paul\'s mock-up): the joint policy\'s card has the Retrenchment protector column with her R3,500.00 and ends in Policy total (<client>); no Total covers or Total income protected');
     ok(/Product guide not checked/.test(scr.guide), 'item 6: the grey "Product guide not checked" when the skill has not looked it up');
     const pdf2 = await pdfText('s3103-joint.pdf');
@@ -101,7 +101,7 @@ srv.listen(0, async () => {
     /* item 2: the Risk Application */
     await p.goto(addr + 'short-risk.html'); await p.waitForTimeout(700); if (await p.$('#restoreDraft')) await p.click('#restoreNew').catch(() => {});
     await p.evaluate(t => SR.app.loadFactFindText(t, 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json'), factFindText()); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => ['1.8', '1.9', '2.0', '2.1'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
+    ok(await p.evaluate(() => ['1.8', '1.9', '2.0', '2.1', '2.2'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
     await p.evaluate(() => { const g = document.querySelector('#nav [data-page="family"]'); g && g.click(); }); await p.waitForTimeout(300);
     const btn = await p.$('[data-addspouse]');
     ok(!!btn && /Add spouse/.test(await btn.innerText()), 'item 2: "Add spouse" beside "Add beneficiary"');

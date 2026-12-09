@@ -625,3 +625,31 @@ small.legmiss { display: block; color: #b45309; font-size: 11px; margin-top: 3px
 .ovt tr.tot.ptotal td { background: #f6f8fa; font-weight: 600; }
 .ovt tbody.totbottom tr.tothead th { background: #E7F6EC; color: #1f6b3b; border-top: 2px solid #2E9E57; } .ovt tbody.totbottom tr.tothead th.tch { text-align: left; }
 .ovt tbody.totbottom tr.tot.grand td { background: #FCEBDD; font-weight: 700; } .ovt tbody.totbottom tr.totnote td { font-size: 12px; color: #6b7a86; border-bottom: 2px solid #2E9E57; }
+
+/* Studio 3.10.9 (Paul's approved mock-up): one card per policy in one column grid */
+table.pcards tr.ph > td { background: #F3F8FB; padding: 0; }
+table.pcards .phead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 10px 12px; }
+table.pcards .phead .pname { font-size: 15px; }
+table.pcards .phead .rates { font-weight: 700; font-size: 13px; }
+table.pcards .phead .pmeta { font-size: 12px; color: #5b6770; }
+table.pcards .phead small.d { display: inline-block; margin: 0; }
+table.pcards .phead .dvrow { margin-left: auto; display: inline-flex; gap: 8px; }
+table.pcards tr.phd > th { background: #DDEFF9; }
+table.pcards tr.pgap > td { height: 14px; padding: 0; border-left: 0; border-right: 0; background: transparent; }
+table.pcards tr.pterms > td { background: #FFFBF2; }
+table.pcards tr.pmore > td { background: #fff; border-top: 2px solid #DDEFF9; }
+table.pcards tr.owner td { color: #6b7680; background: #fafbfc; }
+table.pcards small.selfnote, table.pcards small.spnote { display: block; font-size: 11px; color: #5b6770; }
+table.pcards tr.feerow small { color: #5b6770; }
+.ro { padding: 6px 0; font-size: 13px; }
+
+.oterms .tbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.oterms .seg { display: inline-flex; border: 1px solid #9fb3c0; border-radius: 999px; overflow: hidden; }
+.oterms .seg button.tch { border: 0; background: #fff; font: inherit; font-size: 12px; padding: 5px 12px; cursor: pointer; color: #33424d; }
+.oterms .seg button.tch + button.tch { border-left: 1px solid #9fb3c0; }
+.oterms .seg button.tch.on { background: #0F6E99; color: #fff; }
+.oterms .ambchip { background: #B7650B; color: #fff; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
+.oterms .lexchip { background: #C0392B; color: #fff; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
+.oterms .lexbox { margin-top: 8px; background: #FDECEA; border-radius: 8px; padding: 8px 10px; }
+.oterms .lexhead { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.oterms textarea.ttext { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; border: 1px solid #e3a59d; border-radius: 6px; padding: 6px 8px; resize: vertical; }

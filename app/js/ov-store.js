@@ -66,6 +66,13 @@
   }
   /* A row (a quote, a line, an item) is checked by a person: it turns green. */
   /* Studio 3.5.3 (item 2): Paul accepts a check: kept in the file (settings.accepted, by the check's own words, so it comes back when its figures change); undone from the Checks panel */
+  /* Studio 3.10.9 (item 6): another insurer's policy: Paul's choice of Standard rates / Loadings and/or exclusions, and the terms he types or reads from the schedule (saved with the policy; a Re-read never touches them) */
+  function setTermsChoice(state, path, v) { var it = pathGet(state, path); if (!it) return false; if (v === 'standard' || v === 'terms') it.termsChoice = v; else delete it.termsChoice; return true; }
+  function setTermsText(state, path, text, src) {
+    var it = pathGet(state, path); if (!it) return false; var tx = String(text || '');
+    if (!tx.trim()) { delete it.termsText; return true; }
+    it.termsText = { text: tx, src: src && typeof src === 'object' ? src : { kind: 'typed', date: schema.todayDMY() } }; return true;
+  }
   function acceptCheck(state, key, on) {
     state.settings = state.settings || {}; var a = state.settings.accepted = state.settings.accepted || {};
     if (on === false) delete a[key]; else a[key] = { by: 'Paul', at: schema.todayDMY() };
@@ -922,7 +929,7 @@
     return out;
   }
 
-  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });
