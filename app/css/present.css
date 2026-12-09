@@ -511,3 +511,8 @@
 .pres .cesslist { display: inline-block; margin-left: 8px; }
 .pres .cesslist summary { cursor: pointer; list-style: none; }
 .pres .cesslist ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; text-align: left; }
+
+.pres small.xbenip { display: block; color: #5a646c; font-size: 12px; line-height: 1.25; font-weight: 400; }          /* Studio 3.10.7 */
+
+/* Studio 3.10.7 (item B) */
+.pres .legmiss { color: #b45309; }

@@ -122,7 +122,7 @@ test('item 10: an FNA with a missing debt instalment is red under life cover AND
   [fna(s), policy(s)].forEach(x => { const d = ofType(x, 'debt'); d.life.monthly = null; d.lsd.monthly = 'Not found'; delete d.oldsrc; });
   const b = calc.incomeBalance(fna(s));
   assert.strictEqual(b.ok, false); assert.strictEqual(b.red.life, true); assert.strictEqual(b.red.lsd, true); assert.strictEqual(b.red.ip, false);
-  assert.strictEqual(b.sentence, 'Does not balance: information is missing.');
+  assert.strictEqual(b.sentence, 'Does not balance: the monthly instalment of House - Oakview is missing (No information available).', 'Studio 3.10.7: the missing figure is named, never the vague sentence');
   assert.strictEqual(calc.incomeBalance(policy(s)), null);
   const ch = balanceChecks(s); assert.strictEqual(ch.length, 1, 'one check, the FNA\'s');
   assert.ok(/Missing: the monthly instalment of House - Oakview\./.test(ch[0].message), ch[0].message);

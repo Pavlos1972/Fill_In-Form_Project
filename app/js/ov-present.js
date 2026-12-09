@@ -111,7 +111,7 @@
       var l = r.line;
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return td('<span class="na">N/A</span>', '', pid);
-        if (pid === 'ip') return td(PM(cell.monthly) + (cell.instalment ? (cell.cede && cell.cede.done ? '<small class="red ipced">Instalment Protector</small>' + (OV.view && OV.view.link ? OV.view.link(state(), idxOf('policies', 'items', c) + '.cessions.' + cell.cede.at, '<small class="ipced ok">\u2713 ' + esc(cell.cede.text) + '</small>', 'pres') : '<small class="ipced ok">\u2713 ' + esc(cell.cede.text) + '</small>') : '<small class="red ipced">Instalment Protector, ' + esc(cell.cede ? cell.cede.text.replace(/^To/, 'to') : 'to be ceded to the bank') + '</small>') : ''), '', 'ip');          /* Studio 3.10.5 (item 4) */
+        if (pid === 'ip') return td(PM(cell.monthly) + (cell.instalment ? (cell.cede && cell.cede.done ? '<small class="red ipced">Instalment Protector</small>' + (OV.view && OV.view.link ? OV.view.link(state(), idxOf('policies', 'items', c) + '.cessions.' + cell.cede.at, '<small class="ipced ok">\u2713 ' + esc(cell.cede.text) + '</small>', 'pres') : '<small class="ipced ok">\u2713 ' + esc(cell.cede.text) + '</small>') : '<small class="red ipced">Instalment Protector, ' + esc(cell.cede ? cell.cede.text.replace(/^To/, 'to') : 'to be ceded to the bank') + '</small>') : '') + (cell.xben ? cell.xben.map(function (t) { return '<small class="xbenip">' + esc(t) + '</small>'; }).join('') : ''), '', 'ip');          /* Studio 3.10.5 (item 4) */
         var hasM = 'monthly' in cell;
         if (!calc.isNum(cell.lump) && !calc.isNum(cell.monthly) && cell.lump !== calc.NOT_ON_DOC && cell.monthly !== calc.NO_INFO) return td('<span class="none">&ndash;</span>', '', pid);
         return td(A(cell.lump) + (hasM ? (cell.monthly === 'N/A' ? '<span class="na">N/A</span>' : A(cell.monthly, 'red')) + (r.mneed && pid === 'life' ? '<small class="need">' + esc(r.mlabel) + '</small>' : '<small>' + esc(r.mneed ? 'Income portion p.m.' : r.mlabel) + '</small>') : ''), '', pid);
@@ -496,7 +496,8 @@
         merged && i === wl ? '<p><span>Legacy plan</span>' + esc([lg.company && !i.company ? calc.tradeName(lg.company) : '', lg.product, lg.policyNo].filter(Boolean).join('   ')) + '</p>' : ''].join('');
       return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : (merged || (lg && lg.plan)) && i === wl ? vp(idxOf('other', 'items', lg)) : i.key === 'will' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
     }).join('');
-    return head(b) + '<div class="ocards">' + cards + '</div>' + legacyView(state());          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
+    var lgm = calc.legacyMissing(state());          /* Studio 3.10.7 (item B) */
+    return head(b) + '<div class="ocards">' + cards + '</div>' + legacyView(state()) + (lgm ? '<p class="pnote legmiss">' + esc(lgm) + '</p>' : '');          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }
   /* The Instalment Protector slide: what it is, when it applies, how it pays, when it does not (BrightRock's own brief, in plain words: one wording table, WORDING.instalment), then the client's own debts that carry it. */
   function instalmentView() {

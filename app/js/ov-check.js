@@ -131,6 +131,7 @@
     });
 
     /* Fact Find 6.2 / Studio 3.6: a figure the documents prove that differs from one Paul typed or ticked in the Fact Find is never written over it: an amber check with both values (from the last Save) */
+    ROW = null; { var lgm = calc.legacyMissing(state); if (lgm) { var oi = calc.active(B.other && B.other.items), lgi = oi.filter(function (x) { return x.key === 'legacy' && (x.company || x.product || x.policyNo); })[0] || oi.filter(function (x) { return x.key === 'will'; })[0]; ROW = lgi ? lgi.id : null; } if (lgm) add('legacy.missing', 'other', 'Legacy protection plan', lgm + '.', null, 'Capital Legacy schedule not on file'); }          /* Studio 3.10.7 (item B) */
     ROW = null; (Array.isArray(state.ffClashes) ? state.ffClashes : []).forEach(function (c) { if (c && c.label) add('ffclash', 'policies', c.label, c.what + ': the Fact Find says ' + fmtR(c.ff) + ' (typed or ticked there), the ' + (c.src || 'document') + ' says ' + fmtR(c.ov) + '. The Fact Find was not changed: correct it there, or the document.'); });
     if (facts) (facts.debts || []).forEach(function (d) { var po = calc.payerOf(d); if (po.clash) add('debt.payer', 'policies', 'Debt ' + (d.desc || d.type || '') + (d.prov ? ', ' + d.prov : ''), po.clash + '.'); });          // Studio 3.9 (Paul 14:29): the amounts decide who pays; the Payer box that disagrees is named
     if (facts) {
@@ -265,7 +266,21 @@
       ROW = ow.o.id;
       var part = function (pid, word) { return word + ' ' + fmtR(b.totals[pid]) + ' p.m. (' + (b.behind[pid].join(' + ') || 'no lines') + ')'; };
       var miss = b.missing.map(function (m) { return m.text; });
+      if (!b.missing.length) { add('balance', ow.block, ow.where, 'The income does not balance: ' + part('life', 'Life cover') + '; ' + part('lsd', 'Lump sum disability') + '; ' + part('ip', 'Income protector') + '. ' + (b.printed ? 'Every figure was checked against the quote\'s own text: the quote itself prints figures that do not balance.' : 'No figure is missing: one was probably read wrong; compare the lines with the quote.'), null, b.printed ? 'Does not balance on the quote itself' : 'Does not balance: a figure read wrong?'); return; }          /* Studio 3.10.7 (Paul 09:54): never "information is missing" when nothing is */
       add('balance', ow.block, ow.where, 'The income does not balance: ' + part('life', 'Life cover') + '; ' + part('lsd', 'Lump sum disability') + '; ' + part('ip', 'Income protector') + '. ' + (miss.length ? 'Missing: ' + miss.join('; ') + '.' : 'No line is empty: check the income portions (child care, death-related) against the document.'), null, 'Does not balance: ' + (miss.length ? miss.join('; ') + ' missing' : 'check the income portions'));
+    });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.7 (Paul 10:41): a document read again gave another figure than the one Paul ticked or typed: both named, his kept */
+      var say = function (what, k, d) { ROW = ow.o.id; add('reread.diff', ow.block, ow.where, (what ? what + ' ' : '') + k.replace('.monthly', ' (monthly)').replace('.lump', '') + ': you ticked or typed ' + (calc.isNum(d.kept) ? calc.fmtR2(d.kept) : d.kept) + '; the document read again gives ' + (d.doc == null || d.doc === '' ? 'nothing' : calc.isNum(d.doc) ? calc.fmtR2(d.doc) : d.doc) + ' (yours is kept: change it if the document is right).', null, 'Read again: differs from yours'); };
+      if (ow.o.keptDiff) Object.keys(ow.o.keptDiff).forEach(function (k) { say('', k, ow.o.keptDiff[k]); });
+      calc.activeLines(ow.o).forEach(function (l) { if (l.keptDiff) Object.keys(l.keptDiff).forEach(function (k) { say((l.debt || l.label || l.type) + ':', k, l.keptDiff[k]); }); });
+    });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.7 (Paul 10:36, rule 2): an income portion of a BrightRock quote that is not printed on the quote, named */
+      (Array.isArray(ow.o.printCheck) ? ow.o.printCheck : []).forEach(function (u) { var l = calc.activeLines(ow.o).filter(function (x) { return x.id === u.line; })[0]; if (!l) return; ROW = ow.o.id;
+        add('quote.printed', ow.block, ow.where, (l.label || l.type) + ': the ' + ({ life: 'life cover', lsd: 'lump sum disability', ip: 'income protector' }[u.pillar]) + ' income portion ' + calc.fmtR2(u.v) + ' is not printed on the quote: check it against the quote.', l.id, 'Not printed on the quote'); });
+    });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.7: a figure corrected from the quote's own text, amber until ticked */
+      calc.activeLines(ow.o).forEach(function (l) { if (!l.fixed || (l.st === 'confirmed' && l.by === 'person')) return; ROW = ow.o.id;
+        Object.keys(l.fixed).forEach(function (k) { var f = l.fixed[k], ff = f.from === 'factfind'; add('balance.fixed', ow.block, ow.where, (l.debt || l.label || l.type) + ': ' + (ff ? 'corrected from the Fact Find: was ' + calc.fmtR2(f.was) + ', the Fact Find says ' + calc.fmtR2(f.now) : 'corrected from the quote: was ' + calc.fmtR2(f.was) + ', the quote prints ' + calc.fmtR2(f.now)) + '.', l.id, ff ? 'Corrected from the Fact Find' : 'Corrected from the quote'); }); });
     });
     ROW = null;
     if (state.factFind && state.factFind.changed > 0) add('ff.changed', null, 'Fact Find', 'The Fact Find changed: ' + state.factFind.changed + (state.factFind.changed === 1 ? ' item' : ' items') + ' since it was last read.');
@@ -437,12 +452,26 @@
     });
     return ch;
   }
-  function fillInstalments(state) {
+  /* Studio 3.10.7 (Paul 09:57, a FIXED rule; the content standard says it too): when an FNA (or servicing FNA) does not balance the mistake is FOUND, in this order, by this ONE function: (a) each DEBT line's instalment against the
+     Fact Find's (the client's own share): a differing figure is corrected to the Fact Find's (fillInstalments, amber "corrected from the Fact Find"); (b) each INCOME PORTION line against the quote's own text layer
+     (calc.fixIncomePortions, amber "corrected from the quote"); (c) only if it still does not balance, the line, the figure and the source are named (calc.balanceSentence). text: the quote's text layer, or '' when there is none. */
+  /* Studio 3.10.7 (Paul 10:36): the ONE balance function. (1) an FNA (new business or servicing): it must balance; when it does not, the mistake is found (debts from the Fact Find, income portions from the quote's text), then the line named.
+     (2) every other BrightRock quote: no balance check, but each debt instalment is the Fact Find's (client's share) and each income portion the quote's printed figure, a difference corrected (was / now) or named.
+     (3) a current policy schedule: no balance check (Paul's 3.5 rule). */
+  function findBalanceMistake(state, x, text) {
+    if (calc.lineQuoteCheck(x)) { fillInstalments(state, x); calc.checkPrinted(x, text); return null; }
+    var b0 = calc.incomeBalance(x); if (!b0 || b0.ok) return b0;
+    fillInstalments(state, x);
+    var b1 = calc.incomeBalance(x); if (b1 && b1.ok) return b1;
+    calc.fixIncomePortions(x, text);
+    return calc.incomeBalance(x);
+  }
+  function fillInstalments(state, only) {
     var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], all = calc.active(state.blocks.policies.items).filter(function (it) { return /bright/i.test(it.insurer || ''); });
     if (!ffDebts.length) return 0;
     var file = (state.factFind && state.factFind.file) || 'the current Fact Find';
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (/bright/i.test(q.insurer || '')) all.push(q); }); });
-    all.forEach(function (q) {
+    (only ? [only] : all).forEach(function (q) {
       var lines = calc.activeLines(q), ffOf = {};
       calc.matchDebts(lines, ffDebts).pairs.forEach(function (p) { ffOf[p.line.id] = p.ff; });
       lines.forEach(function (l) {
@@ -454,6 +483,7 @@
           var m = l[pid].monthly, ffv = ffOf[l.id].inst, was = l.oldsrc && l.oldsrc[pid + '.monthly'];
           /* Studio 3.10.5 (Paul 08/12 18:30): the Monthly instalment of a debt line is the monthly repayment to the bank and comes ONLY from the Fact Find's matched debt (the client's own share); the quote's figure there is its instalment COVER (that you can recover from) and is always replaced, on every BrightRock quote, servicing quote, counter offer and policy */
           if (calc.isNum(m) && Math.abs(m - ffv) < 0.005 && was && was.kind === 'factfind-json') return;
+          if (calc.isNum(m) && m > 0 && Math.abs(m - ffv) >= 0.005 && (calc.balanceApplies(q) || calc.lineQuoteCheck(q))) { l.fixed = l.fixed || {}; l.fixed[pid + '.monthly'] = { was: m, now: ffv, from: 'factfind' }; }          /* Studio 3.10.7 (Paul 09:57): said, amber */
           l[pid].monthly = ffv; l.oldsrc = l.oldsrc || {}; l.oldsrc[pid + '.monthly'] = { file: String(file), date: '', kind: 'factfind-json' };
           if (l.via) { delete l.via[pid + '.monthly']; if (!Object.keys(l.via).length) delete l.via; }
           did = true;
@@ -487,6 +517,7 @@
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
     n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
     n += calc.settlePolicyTerms(state);          // Studio 3.9: a current policy's loadings and exclusions from its own documents
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
@@ -546,5 +577,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { checkKey: checkKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { checkKey: checkKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, findBalanceMistake: findBalanceMistake, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });

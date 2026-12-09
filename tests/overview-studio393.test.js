@@ -137,7 +137,7 @@ test('(5) the panel has NO voice: no microphone, speech or dictation code; the S
 });
 
 test('version 3.9.3', () => {
-  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.[123456])?$/);
+  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.[1234567])?$/);
 });
 
 /* The Fix Skills chat's pre-test of 3.9.3 (a real scanned Cover Summary): its ONLY smoker text is the life assured's line on page 1, "Name: <name> (male, non-smoker)". */
@@ -162,9 +162,12 @@ test('(2, fix) a policy or quote read by an OLDER reader with no rates is read a
   assert.ok(D.stalePolicy(p, s), 'the policy read by 3.9.2 with its terms but no rates is read again');
   assert.ok(D.staleQuote(q, s), 'the same for a quote');
   p.rates = 'Non-smoker rates'; q.rates = 'Non-smoker rates';
-  assert.ok(!D.stalePolicy(p, s) && !D.staleQuote(q, s), 'read by 3.9.2 WITH rates: never read again');
+  assert.ok(!D.staleQuote(q, s), 'read by 3.9.2 WITH rates: never read again');
+  assert.ok(D.stalePolicy(p, s), 'Studio 3.10.7: a policy schedule read before 3.10.7 is read ONCE more, for its extra benefits and joint lives');
+  s.documents.push({ id: 'd2b', file: F, block: 'policies', how: 'read', at: '2026-12-09T09:00:00.000Z', reader: '3.10.7' });
+  assert.ok(!D.stalePolicy(p, s), 'and then never again');
   delete p.rates; q.rates = '';
   s.documents.push({ id: 'd3', file: F, block: 'policies', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER }, { id: 'd4', file: G, block: 'svShortfall', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER });
   assert.ok(!D.stalePolicy(p, s) && !D.staleQuote(q, s), 'read by this reader and still no rates (the document says nothing): not read again at every Load');
-  assert.strictEqual(D.READER, '3.9.3');
+  assert.ok(/^3\.(9\.3|10\.7)$/.test(D.READER));
 });
