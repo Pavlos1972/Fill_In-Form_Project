@@ -466,7 +466,7 @@
     function link(it, list, d) { var counts = {}, key = null; (j.l[list] || []).forEach(function (r) { key = ffKeyFor(list, r.d || {}, counts); }); it.ffKey = key; }
     /* personal risk policies */
     var rows = ffRows(j, 'risk');
-    calc.active(B.policies.items).filter(function (it) { return !calc.isBusiness(state, it); }).forEach(function (it) {          // Studio 3.10 (item 10): a business policy is not written into the personal risk list
+    calc.riskItems(state).filter(function (it) { return !calc.isBusiness(state, it); }).forEach(function (it) {          // Studio 3.10 (item 10): a business policy is not written into the personal risk list
       if (!docRead(it)) return;
       var label = calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', src = wbSrc(it), t = calc.totals(it), r = rows.filter(function (x) { return x.key === it.ffKey; })[0], idx;
       if (r) idx = r.idx; else if (it.notInFF || !it.ffKey) { idx = newRow('risk', { prov: calc.tradeName(it.insurer) || str(it.insurer), spend: realFig(it.premium) ? FF_MONEY(it.premium) : '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, 'risk'); it.notInFF = false; }
@@ -645,6 +645,11 @@
       if (ch) { item.st = 'ff'; item.by = 'page'; item.src = src; rep.updated++; }
     }
     facts.risk.forEach(function (r) {
+      if (calc.isLegacyItem({ insurer: r.prov, product: r.notes })) {          /* Studio 3.10.6 (Paul's screenshots 09/12): a Capital Legacy plan listed as a Fact Find personal risk row is never a risk policy: it is merged into block 11's legacy protection plan (only empty boxes are filled) */
+        var lg = calc.active(B.other.items).filter(function (x) { return x.key === 'legacy'; })[0];
+        if (lg) { var ch = false; if (!present(lg.company)) { lg.company = r.prov || 'Capital Legacy'; ch = true; } if (!calc.isNum(lg.premium) && calc.isNum(r.spend)) { lg.premium = r.spend; ch = true; } if (!present(lg.broker) && present(r.broker)) { lg.ffBroker = r.broker; ch = true; } if (ch) rep.updated++; }
+        return;
+      }
       var it = findByKey(B.policies.items, r.ffKey);
       if (!it) { var adopt = B.policies.items.filter(function (x) { return x.notInFF && !x.ffKey && !x.removed && x.insurer && r.prov && calc.norm(x.insurer) === calc.norm(r.prov); })[0];          // round 2.0: a schedule added while the Fact Find did not list the policy joins the Fact Find's row when it appears
         if (adopt) { adopt.ffKey = r.ffKey; delete adopt.notInFF; adopt.wr = isWR(r.broker); adopt.broker = r.broker; if (!calc.isNum(adopt.premium)) adopt.premium = r.spend; rep.updated++; }

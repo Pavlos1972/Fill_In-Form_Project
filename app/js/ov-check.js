@@ -134,7 +134,7 @@
     ROW = null; (Array.isArray(state.ffClashes) ? state.ffClashes : []).forEach(function (c) { if (c && c.label) add('ffclash', 'policies', c.label, c.what + ': the Fact Find says ' + fmtR(c.ff) + ' (typed or ticked there), the ' + (c.src || 'document') + ' says ' + fmtR(c.ov) + '. The Fact Find was not changed: correct it there, or the document.'); });
     if (facts) (facts.debts || []).forEach(function (d) { var po = calc.payerOf(d); if (po.clash) add('debt.payer', 'policies', 'Debt ' + (d.desc || d.type || '') + (d.prov ? ', ' + d.prov : ''), po.clash + '.'); });          // Studio 3.9 (Paul 14:29): the amounts decide who pays; the Payer box that disagrees is named
     if (facts) {
-      calc.active(B.policies.items).forEach(function (it) {
+      calc.riskItems(state).forEach(function (it) {          // Studio 3.10.6: a Capital Legacy plan is never a risk policy, so no policy check is raised for it
         ROW = it.id;
         calc.misplaced(it).forEach(function (m) { add('misplaced', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', misText(m), m.line.id); });          // Studio 3.5.6
         calc.guideMissing(it).forEach(function (nm) { add('guide.missing', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', nm + ' is on the schedule but not in the ' + calc.guideLine(it).text.replace(/^Product guide: /, '') + ' product guide.'); });          // Studio 3.10.3 (item 6)

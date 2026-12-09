@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.6: 9 December 2026 (Studio 3.10.5 to 3.10.6; the Fact Find 6.4, the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)
+
+- **No id, list, box, choice, sum or saved-file key changed (Overview contract revision qq unchanged).**
+- **Capital Legacy:** `calc.isLegacyItem`, `calc.riskItems`: a Capital Legacy / legacy protection item from any source is left out of `calc.policies`, `businessPolicies`, `useAsks`, the per-policy checks and the Fact Find write-back to the personal risk list; `syncBlocks` never makes a policy item from a Fact Find personal risk row naming Capital Legacy and fills the empty boxes (company, premium, broker) of block 11's legacy plan from it.
+- **Will row:** `legRowBtns`: Upload policy schedule... / View policy schedule / Remove policy schedule on the Will row (or the legacy plan's own row); the Presentation's Will card shows View policy schedule once a schedule is attached.
+
 ## Client Overview Studio 3.10.5: 8 December 2026 (Studio 3.10.4 to 3.10.5; the Fact Find 6.4, the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)
 
 - No Fact Find id changed. Overview contract revision qq (optional keys): `ovInst` on a debt line; `cessions` on a policy item; `settings.cessionsLoose`.
