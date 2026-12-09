@@ -1415,18 +1415,24 @@
   function libertyFromText(src) {
     var raw = Array.isArray(src) ? src.join('\n') : String(src || ''); if (!/liberty/i.test(raw)) return null;
     var lines = libDigits(raw).split(/\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
-    var lives = [], cur = null, rows = [], all = lines.join('\n');
+    var flat = function (l) { return l.replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim(); };          /* Studio 3.10.7 (the real schedules): pdf.js gives Liberty's text word by word, so headings and labels are matched with ' | ' as a space */
+    var lives = [], cur = null, rows = [], all = lines.map(flat).join('\n');
     lines.forEach(function (ln, i) {
-      var h = /benefit details\s*[-–:|]?\s*(first|second|1st|2nd)\s+life\s+assured/i.exec(ln);
+      var h = /benefit details\s*[-–:|]?\s*(first|second|1st|2nd)\s+life\s+assured/i.exec(flat(ln));
       if (h) {
         var who = /^(first|1st)/i.test(h[1]) ? 0 : 1, nm = '';
-        [ln.slice(h.index + h[0].length)].concat(lines.slice(i + 1, i + 4)).some(function (c) { var m = /\b(MR|MRS|MS|MISS|DR|MEV|MNR)\.?\s+[A-Z][A-Za-z'\- .]+/i.exec(c.replace(/\|/g, ' ')); if (m && !/benefit|option|amount/i.test(m[0])) { nm = m[0].trim(); return true; } return false; });
+        [flat(ln).slice(h.index + h[0].length)].concat(lines.slice(i + 1, i + 4)).some(function (c) { var m = /\b(MR|MRS|MS|MISS|DR|MEV|MNR)\.?\s+[A-Z][A-Za-z'\- .]+/i.exec(c.replace(/\|/g, ' ')); if (m && !/benefit|option|amount/i.test(m[0])) { nm = m[0].trim(); return true; } return false; });
         lives[who] = nm || (who ? 'Second life assured' : 'First life assured'); cur = who; return;
       }
       if (cur === null) return;
-      var cells = ln.split(/\s*\|\s*/), name = (cells[0] || '').replace(LIB_MONEY, '').replace(/\d.*$/, '').replace(/\s+/g, ' ').trim(), amt = libMoney(ln);
+      /* the benefit table by its cells: a lone 'R' cell is joined with the amount after it; the name is every cell before the first amount (a name split word by word too) */
+      var cl = ln.split(/\s*\|\s*/), cells = [];
+      cl.forEach(function (c, k) { if (/^R$/i.test(c) && k + 1 < cl.length && /^\d/.test(cl[k + 1])) { cl[k + 1] = 'R ' + cl[k + 1]; return; } cells.push(c); });
+      var at = -1; cells.some(function (c, k) { if (/^R\s?\d/.test(c)) { at = k; return true; } return false; });
+      if (at < 1) return;
+      var name = cells.slice(0, at).join(' ').replace(/\s+/g, ' ').trim(), amt = libMoney(cells[at]);
       if (!name || amt === null || /benefit\s*\/?\s*option|total|premium/i.test(name)) return;
-      var rest = cells.length > 1 ? cells.slice(1).join(' | ') : ln.slice(ln.indexOf(name) + name.length), dates = rest.match(LIB_DATE) || [], wait = /(\d+)\s*(day|week|month)s?/i.exec(rest.replace(LIB_DATE, ' '));          // the waiting period from the cells after the name ("Within The First 24 Months" is part of the name)
+      var rest = cells.slice(at + 1).join(' | '), dates = rest.match(LIB_DATE) || [], wait = /(\d+)\s*(day|week|month)s?/i.exec(rest.replace(LIB_DATE, ' '));          // the waiting period from the cells after the amount
       rows.push({ life: cur, name: name, kind: libKind(name), amount: amt, issue: dates[0] || '', cease: dates[1] || '', waiting: wait ? wait[1] + ' ' + wait[2].toLowerCase() + (wait[1] === '1' ? '' : 's') : '' });
     });
     if (!rows.length) return null;
@@ -1438,7 +1444,7 @@
     var pd = /product\s*(?:name|type)?[\s:|]+([A-Za-z][A-Za-z ()&-]{2,60})/i.exec(all); if (pd) out.product = pd[1].trim();
     var abi = /benefit\s*(?:increase|escalation|growth)[^%\n]{0,40}?(\d+(?:[.,]\d+)?)\s*%/i.exec(all); if (abi) out.abi = Number(abi[1].replace(',', '.'));          // ABI: the yearly benefit increase as printed
     var aci = /premium\s*(?:increase|escalation|pattern)[^%\n]{0,40}?(\d+(?:[.,]\d+)?)\s*%([^\n|]{0,30})/i.exec(all); if (aci) { out.aci = Number(aci[1].replace(',', '.')); out.aciText = (aci[1].replace(',', '.') + '%' + (/age/i.test(aci[2]) ? ' + age rated' : ' fixed')); }          // ACI: the yearly premium increase as printed
-    if (!aci) { var acw = /automatic\s+premium\s+increase\s*(?:\(aci\))?[\s:|]+([^\n|]{3,80})/i.exec(all); if (acw) { var w = acw[1].trim().toLowerCase(); out.aciText = w.charAt(0).toUpperCase() + w.slice(1); } }          // ACI as printed in words ("Each year with age and benefit increases")
+    if (!aci) { var acw = /automatic\s+premium\s+increase\s*(?:\(aci\))?[\s:|]+([^\n|]{3,80})/i.exec(all); if (acw) { var w = acw[1].replace(/\s+on\s+(?:the\s+)?policy(?:\s+anniversary)?\s*$/i, '').trim().toLowerCase(); out.aciText = w.charAt(0).toUpperCase() + w.slice(1); } }          // ACI as printed in words ("Each year with age and benefit increases")
     if (/non[\s-]*smok/i.test(all)) out.rates = 'Non-smoker rates'; else if (/\bsmoker\b/i.test(all)) out.rates = 'Smoker rates';
     out.ceded = /\bceded\b|cession(?!\s*:?\s*(no|none|n\/a))/i.test(all) && !/not ceded|no cession/i.test(all);
     [0, 1].forEach(function (who) {
