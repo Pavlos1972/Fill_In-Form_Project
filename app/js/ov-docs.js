@@ -1404,7 +1404,7 @@
       }
     });
     centreRows(lines, blocks);
-    blocks.forEach(function (b) { delete b._span; if (b.totalFor) b.totalFor.ip = totalIp(b); });
+    blocks.forEach(function (b) { delete b._span; delete b._cspan; if (b.totalFor) b.totalFor.ip = totalIp(b); });
     blocks = blocks.filter(clHasFigure);          /* Studio 3.10.10 (row 13): an EMPTY template (headings with R0.00 or no figures) gives no classic overview figures */
     return { date: date, blocks: blocks, local: true };
   }
@@ -1415,6 +1415,9 @@
      layouts keep the line-by-line reading. */
   var ROW_NOISE = /^(payable\s+within|the\s+first\s+\d+|months?|age\s*\d+|age\s+rated|retrenchment|protector|wol|\(ood\)|n\/a|smoker\s+rates|non-?smoker\s+rates|doc\b)/i;
   var ROW_HEAD = /^(protector\s+\d{6,12}|\d{6,12}|doc\b.*|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})$/i;
+  /* Studio 3.10.10 (the retest of c92f06b, the real line shape): the office's own notes beside a row ("Smoker rates", "TO BE CANCELLED ONCE BR IS", "ACCEPTED") are never words of the row */
+  var ROW_ASIDE = /^((non-?)?smoker\s+rates?|to\s+be\s+cancell?ed\b.*|accepted|cancell?ed|replaced\b.*)$/i;
+  function asideOut(line) { return clCells(line).filter(function (c) { return !ROW_ASIDE.test(String(c).trim()); }).join(' | '); }
   /* the client's income protector from the TOTAL COVERS row: the row of the life it names (by title), when that row's income protector is among the total's figures */
   function totalIp(b) {
     var tf = b.totalFor, rows = Array.isArray(b.rows) ? b.rows : []; if (!tf || !rows.length) return null;
@@ -1431,7 +1434,7 @@
     for (var z = lastHead + 1; z < lines.length; z++) { var tz = String(lines[z]); if (/^\s*total\s+covers\s+for\b/i.test(tz) || /FINANCIAL\s+NEEDS\s+ANALYSIS|PROPOSED|SERVIC/i.test(tz) || blocks.some(function (b) { return b.kind !== 'policy' && b._span && b._span[0] === z; })) { endAt = z; break; } }
     var inHead = function (k) { return heads.some(function (h) { return k >= h._span[0] && k <= h._span[1]; }) || blocks.some(function (b) { return b._span && k >= b._span[0] && k <= b._span[1]; }); };
     /* Studio 3.10.10 (Fault A, the retest of 71d691c): the client's figures may share a line with the centred heading ("PROTECTOR <number> | R ... | R ..."): the heading's pieces are not words of the row */
-    var rowCells = function (k) { return clCells(lines[k]).filter(function (c) { var t = String(c).trim(); return t && !(clAmt(t) === null && (ROW_HEAD.test(t) || CL_INSURERS.test(t))); }); };
+    var rowCells = function (k) { return clCells(lines[k]).filter(function (c) { var t = String(c).trim(); return t && !(clAmt(t) === null && (ROW_HEAD.test(t) || ROW_ASIDE.test(t) || CL_INSURERS.test(t))); }); };
     var isRow = function (k) { var c = rowCells(k), a = c.map(clAmt).filter(function (v) { return v !== null; }); return a.length >= 2 && a.length === c.length; };
     var rowAmts = function (k) { return rowCells(k).map(clAmt).filter(function (v) { return v !== null; }); };
     var rows = [];
@@ -1443,17 +1446,17 @@
     rows.forEach(function (r, j) { var to = j + 1 < rows.length ? rows[j + 1].at : endAt; for (var q = r.at + 1; q < to; q++) if (!inHead(q)) r.lines.push(q); });
     /* the stretch before the first row is satellite-free: a heading only */
     rows.forEach(function (r) {
-      var figs = rowAmts(r.at), labs = r.lines.map(function (q) { return clLabel(lines[q]); });
+      var figs = rowAmts(r.at), labs = r.lines.map(function (q) { return clLabel(asideOut(lines[q])); });
       /* a lone figure: on a row of its own, or beside its own Retrenchment Protector / Age 65 label (the retest of 71d691c) */
-      var lone = r.lines.filter(function (q) { var am = clAmts(lines[q]), lb = clLabel(lines[q]); return am.length === 1 && (!lb || /^(age\s*\d+\s*)?(retrenchment(\s*protector)?)?(\s*age\s*\d+)?$/i.test(lb)); }).map(function (q) { return clAmts(lines[q])[0]; });
+      var lone = r.lines.filter(function (q) { var am = clAmts(lines[q]), lb = clLabel(asideOut(lines[q])); return am.length === 1 && (!lb || /^(age\s*\d+\s*)?(retrenchment(\s*protector)?)?(\s*age\s*\d+)?$/i.test(lb)); }).map(function (q) { return clAmts(lines[q])[0]; });
       r.figures = figs; r.ip = labs.some(function (x) { return /payable\s+within/i.test(x); }) ? figs[figs.length - 1] : null;
-      r.extras = labs.some(function (x) { return /^retrenchment\b/i.test(x) || /retrenchment\s*protector/i.test(x) || /^protector$/i.test(x); }) && lone.length ? [{ name: 'Retrenchment Protector', monthly: lone[lone.length - 1] }] : [];
+      r.extras = labs.some(function (x) { return /\bretrenchment\b/i.test(x) || /retrenchment\s*protector/i.test(x) || /^protector$/i.test(x); }) && lone.length ? [{ name: 'Retrenchment Protector', monthly: lone[lone.length - 1] }] : [];
       /* the life: "Joint Life Cover - Mrs" then the name's pieces in the first cell of the lines that follow */
       var cells = r.lines.map(function (q) { return (clCells(lines[q])[0] || '').trim(); }), life = '', on = false;
       cells.forEach(function (c) {
         var m = /joint\s+life\s+cover\s*-?\s*(mrs|mr|ms|miss)?\b\s*(.*)$/i.exec(c);
         if (m) { on = true; if (m[1]) life = (m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() + ' ' + (m[2] || '')).trim(); return; }
-        if (!on || !c || clAmt(c) !== null || ROW_NOISE.test(c) || ROW_PRODUCT.test(c)) return;
+        if (!on || !c || clAmt(c) !== null || ROW_NOISE.test(c) || ROW_ASIDE.test(c) || ROW_PRODUCT.test(c)) return;
         var t2 = /^(mrs|mr|ms|miss)\b\s*(.*)$/i.exec(c);
         if (t2 && !/^(mrs|mr|ms|miss)\b/i.test(life)) life = (t2[1].charAt(0).toUpperCase() + t2[1].slice(1).toLowerCase() + ' ' + t2[2]).trim();
         else if (life) life = (life + ' ' + c).trim();
@@ -1462,10 +1465,16 @@
     });
     /* share the rows out: contiguous, in order; each heading as centred as it can be among its own rows (a row inside its lines counts as centred), then the nearest */
     var n = rows.length, m = heads.length, INF = 1e9;
+    /* the merged heading cell also holds the office's note above it ("TO BE CANCELLED ONCE BR IS", "ACCEPTED"): for centring only, the heading starts at the first such note within four lines above it (its lines stay the rows' own) */
+    heads.forEach(function (h, hi) {
+      var st = h._span[0], floor = hi ? heads[hi - 1]._span[1] + 1 : startAt;
+      for (var b2 = h._span[0] - 1; b2 >= Math.max(floor, h._span[0] - 4); b2--) if (clCells(lines[b2]).some(function (c) { return ROW_ASIDE.test(String(c).trim()); })) st = b2;
+      h._cspan = [st, h._span[1]];
+    });
     var cost = function (h, i0, i1) {
       if (i1 <= i0) return 1000;          // a heading with no row at all: only when nothing else fits
-      var mid = (h._span[0] + h._span[1]) / 2, before = 0, after = 0, dist = 0;
-      for (var x = i0; x < i1; x++) { var at = rows[x].at; if (at < h._span[0]) before++; else if (at > h._span[1]) after++; dist += Math.abs(at - mid); }
+      var sp = h._cspan || h._span, mid = (sp[0] + sp[1]) / 2, before = 0, after = 0, dist = 0;
+      for (var x = i0; x < i1; x++) { var at = rows[x].at; if (at < sp[0]) before++; else if (at > sp[1]) after++; dist += Math.abs(at - mid); }
       return Math.abs(before - after) * 100 + dist;
     };
     var dp = [], cut = [];

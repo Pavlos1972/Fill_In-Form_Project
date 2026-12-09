@@ -143,8 +143,8 @@ test('the pick list asks signedTwins, groups a quote with no policy folder by it
 test('the page is 2.1 (the decimal after 2.0), the layout stays 0.1, no key is added (contract revision p), and the changed scripts carry new tags', () => {
   assert.ok(/^(2\.[123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10))?)$/.test(schema.pageVersion), 'the page is 2.1 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.0'), 'compared as decimals');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125[bc]|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghij])))').test(html), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125b|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghij])))/.test(app(f)), f));
+  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125[bc]|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])))').test(html), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125b|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])))/.test(app(f)), f));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/revision p/i.test(contract) && /Studio 2\.1 \(25 November[^|]*NO revision and NO key/.test(contract), 'the contract says 2.1 added no key (revision q came with 2.2)');
 });

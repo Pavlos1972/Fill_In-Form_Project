@@ -125,7 +125,7 @@ test('a Discovery schedule read by an older reader (3.10.9) is read again ONCE; 
 test('the Studio has Open all / Close all above the policy sections; the changed scripts carry new tags', () => {
   const ui = app('js/ov-ui.js'); assert.ok(/data-openall="' \+ \(biz \? 'biz' : 'pol'\) \+ '\|1">Open all</.test(ui) && /Close all/.test(ui));
   const h = app('overview.html');
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui'].forEach(n => assert.ok((h.indexOf(n + '.js?v=20261209i') >= 0 || h.indexOf(n + '.js?v=20261209j') >= 0), n));
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui'].forEach(n => assert.ok((h.indexOf(n + '.js?v=20261209i') >= 0 || h.indexOf(n + '.js?v=20261209j') >= 0 || h.indexOf(n + '.js?v=20261209k') >= 0), n));
 });
 
 /* ---------- the Fix Skills chat's two faults from Paul's laptop on 3.10.9 (added to 3.10.10) ---------- */
@@ -211,6 +211,32 @@ test('(Fault A, opening a file saved by 3.10.9) the line still holds the classic
   check.settleAll(s3); assert.strictEqual(p3.lines[0].ip.monthly, 8000);
   const p = check.run(s3, { ran: true }).problems.filter(x => x.id === 'latest.diff' && x.row === p3.id)[0];
   assert.ok(p && /R8,000\.00/.test(p.message) && /R9,000\.00/.test(p.message), 'the amber check shows both: ' + (p && p.message));
+});
+/* Studio 3.10.10, the Fix Skills chat's retest of c92f06b: the EXACT line shape of the real classic overview (only the names and figures are invented): a first, single-life policy whose figures row sits inside
+   its heading; the office's notes "TO BE CANCELLED ONCE BR IS" / "ACCEPTED" beside the headings; the spouse's Retrenchment Protector on the line "TO BE CANCELLED ONCE BR IS | R..." with its label words spread
+   over the heading's lines ("ACCEPTED | Retrenchment", "LIBERTY LIFESTYLE | Protector"); the client's figures on the line "Smoker rates | R ... | R ..." after the heading; then TOTAL COVERS FOR the client */
+const REAL_JOINT = ['CURRENT PERSONAL COVERS', 'TO BE CANCELLED ONCE BR IS', 'ACCEPTED', 'R 3 000 000.00 | R 700 000.00 | R 3 000 000.00 | R0.00', 'LIBERTY LIFESYLE', 'PROTECTOR 912345611', 'N/A | Age rated | 3.5% | R1 400.00',
+  'DOC 01/07/2016 | Absolute Protector Plus', 'WOL | Living Lifestyle Plus (WOL)', 'Smoker rates | (OOD)', 'Funeral Cover - R30 000.00 | Top-Up and Extended Option', 'Age 65', '',
+  'R 2 000 000.00 | R 0.00 | R 2 000 000.00 | R20 000.00', 'Joint Life Cover - | Payable within', 'Mr P | the first 24 | 1 month', 'Absolute Protector Plus', 'Voss | months', 'WOL | (OOD)',
+  'TO BE CANCELLED ONCE BR IS | R9 000.00', 'Age 65', 'ACCEPTED | Retrenchment', 'LIBERTY LIFESTYLE | Protector', 'PROTECTOR 912345600', 'Age rated | 3.5% | R2 345.67', 'DOC 01/03/2018',
+  'Smoker rates | R 1 500 000.00 | R 0.00 | R 1 500 000.00 | R12 000.00', '', 'Payable within', 'Joint Life Cover - Mrs', 'the first 24 | 1 month', 'L Voss | Absolute Protector Plus', 'months', 'WOL | (OOD)',
+  'R6 000.00', 'Age 65', 'Retrenchment', 'Protector', 'TOTAL COVERS FOR MRS L Voss | R 4 500 000.00 | R 700 000.00 | R 4 500 000.00 | R12 000.00 | R3 745.67', 'FINANCIAL NEEDS ANALYSIS'];
+test('(Fault A, the real line shape of the retest of c92f06b) two rows for the joint policy (each with its own figures and Retrenchment Protector), totalFor gives the client\'s figure; no stale check, and the check says the schedule is used (fails on c92f06b)', () => {
+  const bl = docs.classicBlocks(REAL_JOINT.join('\n')).blocks.filter(b => b.kind === 'policy');
+  const one = bl.filter(b => b.number === '912345611')[0], b = bl.filter(b => b.number === '912345600')[0];
+  assert.strictEqual(one.rows.length, 1, 'the single-life policy keeps its one row: ' + JSON.stringify(one.rows));
+  assert.deepStrictEqual(b.rows.map(r => [r.life, r.ip, r.figures[0], r.extras.map(x => x.monthly).join()]), [['Mr P Voss', 20000, 2000000, '9000'], ['Mrs L Voss', 12000, 1500000, '6000']]);
+  assert.deepStrictEqual([b.totalFor.life, b.totalFor.ip], ['MRS L Voss', 12000]);
+  const s = base(), it = jointLib(s);
+  docs.applyOldFigures(s, docs.classicBlocks(REAL_JOINT.join('\n')), 'Client Overview 2026.pdf', '05/12/2026'); check.settleAll(s);
+  assert.deepStrictEqual(myIp(it), [12000], 'her own income protector: ' + JSON.stringify(myIp(it)));
+  assert.ok(!check.run(s, { ran: true }).problems.some(p => (p.id === 'latest.diff' || p.id === 'old.diff') && p.row === it.id && /Income protector/.test(p.message)), 'no stale check once the reading agrees');
+  /* when the sources do differ and the schedule wins, the check says the schedule is used, never "the latest-dated" */
+  const s3 = base(), p3 = { id: 'pl14', lines: [] }; s3.blocks.policies.items.push(p3);
+  docs.applyPolicy(s3, p3, { insurer: 'Liberty', policyNo: '912345615', scheduleDate: '01/03/2026', premium: 900, lines: [{ type: 'other', label: 'Cover', life: { lump: 500000 }, ip: { monthly: 8000 } }] }, 'Liberty PS - 912345615 - 01.03.26.pdf');
+  calc.addFigSrc(p3, { kind: 'oldfig', date: '05/12/2026', file: 'Client Overview 2026.pdf', v: Object.assign(calc.figSnap(p3), { ip: 9000 }) }); check.settleAll(s3);
+  const pr = check.run(s3, { ran: true }).problems.filter(x => x.id === 'latest.diff' && x.row === p3.id)[0];
+  assert.ok(pr && /the schedule is used/.test(pr.message) && !/latest-dated/.test(pr.message), 'the wording: ' + (pr && pr.message));
 });
 test('(Fault A) the Personal risk policies note says a schedule wins over a classic overview', () => {
   const src = fs.readFileSync(path.join(APP, 'js/ov-ui.js'), 'utf8');
