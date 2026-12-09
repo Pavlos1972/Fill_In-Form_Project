@@ -90,12 +90,12 @@ srv.listen(0, async () => {
   /* ---- items 3, 4, 5 on the screen ---- */
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(250);
   const pid = await p.evaluate(() => OV.app.state.blocks.policies.items.filter(i => i.policyNo === '700000001')[0].id);
-  const sumRow = await p.evaluate(() => { const r = document.querySelector('#main tr.pol'); const t = document.querySelector('#main tr.tot.grand'); return { ip: r.cells[4].textContent.trim(), tot: t.cells[4].textContent.trim() }; });
-  ok(sumRow.ip === 'N/A' && sumRow.tot === 'N/A', 'item 3: the summary row and the Total row say N/A under Income protector (no R0 p.m.): ' + JSON.stringify(sumRow));
+  const sumRow = await p.evaluate(id => { const r = document.querySelector('#main tbody[data-comp="ptot|' + id + '"] tr.tot.ptotal'); const t = document.querySelector('#main tr.tot.grand'); return { ip: r.cells[4].textContent.trim(), tot: t.cells[4].textContent.trim() }; }, pid);          /* Studio 3.10.9: no summary row: the policy card's Policy total row */
+  ok(sumRow.ip === 'N/A' && sumRow.tot === 'N/A', 'item 3: the policy\'s Policy total row and the Total covers row say N/A under Income protector (no R0 p.m.): ' + JSON.stringify(sumRow));
   await p.click('#main [data-see="' + pid + '"]'); await p.waitForTimeout(300);
-  const ln = await p.evaluate(() => { const t = document.querySelector('#main tbody.dtl table.ovt.lines'); const rows = [...t.tBodies[0].rows].filter(r => r.classList.contains('ln'));
+  const ln = await p.evaluate(id => { const t = document.querySelector('#main tbody.plines[data-plines="' + id + '"]'); const rows = [...t.rows].filter(r => r.classList.contains('ln'));
     const d = rows.filter(r => /Death-related/.test(r.cells[0].textContent))[0], h = rows.filter(r => /Household/.test(r.cells[0].textContent))[0];
-    const lab = d && d.cells[2].querySelector('small.sm'); return { lab: lab ? lab.textContent : null, red: lab ? getComputedStyle(lab).color : null, wait: h ? h.cells[6].textContent.trim() : null, waitInputs: h ? h.cells[6].querySelectorAll('input,select').length : -1 }; });
+    const lab = d && d.cells[2].querySelector('small.sm'); return { lab: lab ? lab.textContent : null, red: lab ? getComputedStyle(lab).color : null, wait: h ? h.cells[6].textContent.trim() : null, waitInputs: h ? h.cells[6].querySelectorAll('input,select').length : -1 }; }, pid);
   ok(ln.lab === 'Income portion p.m. needed' && /rgb\((1[5-9]\d|2\d\d), [0-9]{1,2}, [0-9]{1,2}/.test(ln.red), 'item 4: the death-related line with a lump sum and no income portion: "Income portion p.m. needed" in red: ' + JSON.stringify(ln));
   ok(ln.wait === 'N/A' && ln.waitInputs === 0, 'item 5: the household income protector is N/A, so its waiting period is N/A (no box): ' + JSON.stringify(ln));
   await p.screenshot({ path: out + '/s352-policy.png', fullPage: false });
