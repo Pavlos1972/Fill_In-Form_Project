@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Risk Application 2.0 and Investment Application 1.8: 9 December 2026 (Risk Application 1.9 to 2.0, Investment Application 1.7 to 1.8)
+
+- **No id, list, box or choice changed.** The Title (`title`) is filled from the Fact Find's `gender` (else `idno`) and `marital` (`util.titleFor`); the insurer (`insurer`) from the quote (`sr-store.insurerHit`); optional key `titleNote` in the application file (the Checks note).
+
 ## Fact Find 6.6 and Client Overview Studio 3.10.8: 9 December 2026 (Fact Find 6.5 to 6.6, Studio 3.10.7 to 3.10.8; the Risk Application 1.9 and the Investment Application 1.7 keep their numbers)
 
 - **No id, list, box, choice or sum of the Fact Find changed. Overview contract revision ss: optional keys `figSrc`, `figWin`, `figDiff`, `latestSrc` on a current policy.**

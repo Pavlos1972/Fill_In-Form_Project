@@ -193,8 +193,8 @@
     rows.push([{ content: t('Monthly premium' + (T.feeNote ? ' \u00b7 ' + T.feeNote.replace(/ \(not printed.*$/, '') : ''))          /* Studio 3.9.2: the rates once, beside the number; Studio 3.10.2: the policy fee included */, colSpan: N - 1, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(T.premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]);
     return rows;
   }
-  var POL_W = [46, 21, 30, 24, 30, 27, 27, 17, 14, 12, 25];
-  var POL_SUM = [46, 21, 30, 24, 30, 27, 27, 17, 14, 12, 25];          /* Studio 3.10.8: the policies summary and its Total covers table keep the 71 mm name cell (the broker line on one line) */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (the same 273 mm) */
+  var POL_W = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];
+  var POL_SUM = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];          /* Studio 3.10.8: the policies summary and its Total covers table keep the 71 mm name cell (the broker line on one line) */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (the same 273 mm) */
   function linesTable(doc, y, c, isPolicy, age) {
     var body = stdBody(c), W = calc.stdTable(c, curState).retrCol ? POL_W : STD_W;
     if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c), isPolicy));          // spec 4.4: every table has its totals rows
@@ -383,7 +383,7 @@
     var rows = ps.map(function (e) {
       var su = calc.policySummary(e.item), has = calc.activeLines(e.item).length, w = su.wait;          /* Studio 3.5.2 (item 3) */
       /* a very short description of each benefit, read from the schedule, in small grey under its amount (up to three short lines, never cut mid-word) */
-      var bn = e.item.benefits || {}, cw = { life: 30, sev: 27, lsd: 30, ip: 26 }, dl = {}, most = 0;
+      var bn = e.item.benefits || {}, cw = { life: 30, sev: 24, lsd: 31, ip: 29 }, dl = {}, most = 0;
       ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { dl[k] = []; if (bn[k]) { setText(doc, MUTED, FS.small, false); dl[k] = doc.splitTextToSize(t(bn[k]), cw[k] - 3.5); if (dl[k].length > 3) { dl[k] = dl[k].slice(0, 3); dl[k][2] = dl[k][2].replace(/\s*\S*$/, '') + '...'; } } most = Math.max(most, dl[k].length); });
       var amtCell = function (k, txt) { return most ? { content: '', ov: { pol: txt, desc: dl[k] }, styles: { minCellHeight: 7.6 + 3.4 * most } } : right(txt); };
       return [[tickCell(e), amtCell('life', has ? A(su.life) : '-'), amtCell('sev', has ? A(su.sev) : '-'), amtCell('lsd', has ? A(su.lsd) : '-'), amtCell('ip', has ? PM(su.ip) : '-'), right(has ? PM(su.retr) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));

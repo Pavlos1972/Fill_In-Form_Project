@@ -265,12 +265,12 @@ test('Load from Fact Find fills the client, the contact details and the children
   ['fname', 'sname', 'idno', 'cell', 'work', 'email'].forEach(id => assert.strictEqual(s.f[id].st, 'verify', id));
   assert.deepStrictEqual(s.l.kids.map(r => [r.d.name, r.st]), [['Mia Kuiper', 'verify'], ['Piet Kuiper', 'verify']]);
   assert.strictEqual(rep.children, 2);
-  assert.strictEqual(rep.loaded.length, 6);
+  assert.strictEqual(rep.loaded.length, 7, 'six boxes and, since Risk Application 2.0, the Title from the gender and marital status');
   assert.strictEqual(s.from.name, 'Fact Find (Audio to Text) - 10.11.26 - (Anna Kuiper).json');
-  assert.strictEqual(store.counts(s).verify, 8);
+  assert.strictEqual(store.counts(s).verify, 9);          // Risk Application 2.0: the Title too
   store.accept(s, 'f:fname'); store.accept(s, 'l:kids:0');
   assert.strictEqual(s.f.fname.st, 'confirmed'); assert.strictEqual(s.l.kids[0].st, 'confirmed');
-  assert.strictEqual(store.counts(s).verify, 6);
+  assert.strictEqual(store.counts(s).verify, 7);
   store.acceptAll(s);
   assert.strictEqual(store.counts(s).verify, 0);
 });
@@ -379,5 +379,5 @@ test('a file saved by version 1.0 opens with the owner as the client (empty or t
   assert.ok(!('lines' in s.f) && !('best_time' in s.f), 'the boxes that no longer exist are dropped');
   const newer = store.fromJSON(JSON.stringify({ app: 'wr-short-risk', schema: '1.1', f: { owner: { v: '', st: 'empty' } }, l: {} }));
   assert.strictEqual(newer.f.owner.v, '', 'a file saved by 1.1 or later is not migrated');
-  assert.ok(['1.6', '1.7', '1.8', '1.9'].includes(schema.version), 'version 1.6, or 1.7, 1.8 or 1.9 which came after it');
+  assert.ok(['1.6', '1.7', '1.8', '1.9', '2.0'].includes(schema.version), 'version 1.6, or 1.7, 1.8 or 1.9 which came after it');
 });

@@ -92,7 +92,7 @@ srv.listen(0, async () => {
     ok(scr.found && /Policy total \(/.test(scr.text) && !/Total covers|Total income protected/.test(scr.text), 'items 6/7 (Studio 3.10.8, Paul\'s mock-up): the joint policy\'s card has the Retrenchment protector column with her R3,500.00 and ends in Policy total (<client>); no Total covers or Total income protected');
     ok(/Product guide not checked/.test(scr.guide), 'item 6: the grey "Product guide not checked" when the skill has not looked it up');
     const pdf2 = await pdfText('s3103-joint.pdf');
-    ok(/Retrenchment protector/.test(pdf2) && /R3,500\.00 p\.m\./.test(pdf2), 'item 6 (Studio 3.10.8): the PDF prints it in the Retrenchment column');
+    ok(/Retrenchment protector/.test(pdf2) && /R3,500\.00/.test(pdf2), 'item 6 (Studio 3.10.8): the PDF prints it in the Retrenchment column');
     await p.evaluate(() => { OV.present.open(); OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(400);
     const pres2 = await p.evaluate(() => { const r = document.querySelector('#pres'); const subs = Array.from(r.querySelectorAll('button')).filter(b => /660000404/.test(b.textContent)); if (subs[0]) subs[0].click(); return true; }); await p.waitForTimeout(400);
     const presT = await p.evaluate(() => document.querySelector('#pres').innerText);

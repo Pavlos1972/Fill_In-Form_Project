@@ -34,6 +34,7 @@
       if (store.shown(state, id) && !f.opt && v(id) === '') missing.push({ id: id, l: f.l, section: schema.sectionOf[id] });
     });
 
+    if (v('title') === '' && state.titleNote) warn(state.titleNote + '.', { f: 'title' });          // Risk Application 2.0 (Paul 13:38)
     if (v('idno') && !util.saIdValid(v('idno'))) warn('The client’s ID number is not a valid South African ID number. Check each digit.', { f: 'idno' });
     ['cell', 'work', 'dr_tel', 'bank_contact', 'ow_cell'].forEach(function (id) {
       if (store.shown(state, id) && v(id) && !phoneOk(v(id))) warn(schema.fieldsById[id].l + ': ' + v(id) + ' does not look like a phone number (10 digits, starting 0).', { f: id });

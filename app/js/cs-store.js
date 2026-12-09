@@ -219,6 +219,7 @@
     var ff = function (id) { var c = j.f && j.f[id]; return c && c.v != null ? String(c.v).trim() : ''; };
     var rep = { loaded: [], kept: [], children: 0, rows: 0 }, put = putter(state, rep);
     put('fname', ff('fname')); put('sname', ff('sname')); put('idno', ff('idno'));
+    { var tt = util.titleFor(ff('gender'), ff('marital'), ff('idno')); if (state.f.title && state.f.title.v === '') { if (tt.title) put('title', tt.title); else { state.f.title = { v: '', st: 'verify' }; state.titleNote = tt.note; } } }          /* Investment Application 1.8 (Paul 13:38): the Title, as on the Risk Application */
     if (ff('nat') === 'South African') put('nationality', 'South African');
     var m = MARITAL_FF[ff('marital')];
     if (m) { put('marital', m[0]); if (m[1]) put('marital_contract', m[1]); put('marital_date', ff('marr_date')); }

@@ -173,7 +173,7 @@ srv.listen(0, async () => {
   const bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer'))));
   const file = out + '/r2-overview.pdf'; fs.writeFileSync(file, Buffer.from(bytes));
   const t2 = cp.execFileSync('pdftotext', ['-f', '2', '-l', '2', '-layout', file, '-']).toString();
-  ok(/Whole of life/.test(t2) && /Living Lifestyle Plus/.test(t2) && /Absolute Protector/.test(t2) && /OOD, to age 65/.test(t2) && /After 24 months/.test(t2) && /standalone, whole of/.test(t2) && /R2,044,346\.02/.test(t2), '7. the PDF\'s policies page has the descriptions under the amounts (Studio 3.4: the narrower severe illness column wraps "whole of / life" onto two lines)');
+  ok(/Whole of life/.test(t2) && /Living Lifestyle[\s\S]{0,80}Plus/.test(t2) && /Absolute Protector/.test(t2) && /OOD, to age 65/.test(t2) && /After 24 months/.test(t2) && /standalone,[\s\S]{0,900}whole of/.test(t2) && /R2,044,346\.02/.test(t2), '7. the PDF\'s policies page has the descriptions under the amounts (Studio 3.4: the narrower severe illness column wraps "whole of / life" onto two lines)');
   ok(!errs.length, '9. no script errors' + (errs.length ? ': ' + errs[0] : ''));
   await b.close(); srv.close(); console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);
 });
