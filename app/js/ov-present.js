@@ -124,7 +124,7 @@
         td(r.abi.na ? '<span class="na">N/A</span>' : PC(r.abi.v), '', 'abi') +
         (k === 0 ? td(AP(T.premium) + (T.premiumLabel ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : '') + (T.premiumOther ? '<small class="jprem">' + esc(T.premiumOther) + '</small>' : ''), 'mid', 'prem', ' rowspan="' + n + '"') : '') + '</tr>';
     }).join('');
-    if (T.ownerRow) body += '<tr class="spouse owner" data-keys="owner"><td class="l"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td class="c" colspan="' + ((T.ncol || 10) - 2) + '"><span class="na">Policy owner: not an insured life here</span></td>' + td('<small class="jprem">' + esc(T.premiumLabel) + '</small>', '', 'prem') + '</tr>';          /* Studio 3.10.9 (item 8) */
+    if (T.ownerRow) body += '<tr class="spouse owner" data-keys="owner"><td class="l"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td class="c" colspan="' + ((T.ncol || 10) - 2) + '"><span class="na">' + esc(T.ownerRow.cell) + '</span></td>' + td('<small class="jprem">' + esc(T.premiumLabel) + '</small>', '', 'prem') + '</tr>';          /* Studio 3.10.9 (item 8) */
     if (n || !isPolicy) {          // Studio 3.1 (spec 0.1, 4.4): every table has the same totals rows (no totals of nothing)
       var cv = T.totals[0], iv = T.totals[1], bal = calc.incomeBalance(c), rc = function (pid) { return bal && bal.red[pid] ? 'unbal' : ''; }, rf = c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
       var polP = isPolicy && T.retrCol, tail = '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td('', '', 'prem'), ptail = polP ? '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(T.ownerRow ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : AP(T.premium), '', 'prem') : tail, N = T.ncol || 10, rq = function (v) { return T.retrCol ? td(v, '', 'retr') : ''; };          /* Studio 3.10.8 */
@@ -163,7 +163,7 @@
   }
   window.addEventListener('keydown', function (e) { if (tvEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeTerms(); } }, true);
 
-  var POL_W = [15, 11, 10, 9, 10, 10, 6, 10, 5, 5, 9];          /* Studio 3.10.9: the same shares as the Studio card grid */          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
+  var POL_W = [15, 10, 10, 9, 10, 10, 8, 9, 5, 5, 9];          /* Studio 3.10.9: the same shares as the Studio card grid */          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
 
   /* ---------- a quote: its tabs ---------- */
   var KIND = { fna: 'FNA', shortfall: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', svfna: 'Servicing FNA quote', svshortfall: 'Servicing shortfall quote', svreduced: 'Servicing reduced quote', svincrease: 'Straight increase', svreduction: 'Straight reduction' };

@@ -39,6 +39,7 @@
   function ab(path) { var x = store.pathGet(state, path), a = calc.appFor(state, x); return a ? ' <button type="button" class="btn small appbtn" data-appq="' + path + '" title="Opens the ' + (a === 'risk' ? 'Risk' : 'Investment') + ' Application over this page, filled from the Fact Find and this quote"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6M9 18h4"/></svg>Application</button>' : ''; }
   function paintView() { if (OV.view) OV.view.paint(); }
 
+  var lastScan = null;          /* Studio 3.10.9 (audit fault 9): the last scan read as pictures (for the tests) */
   var openSet = {}, openDefault = false, recent = {}, checksOpen = false, checksInner = false, NOTICE_MS = 10000;      // See more (the items that are open) and the removed notices: only for this visit, never in the saved file
   var state, cur = CLIENT, fileHandle = null, ffHandle = null, forceNormal = false, lastFolder = null, fileBase = '', dirty = false, onDisk = true, lastSaved = null, toastTimer = null, draftHold = false, last = { problems: [], dots: {}, byBlock: {} };
 
@@ -365,7 +366,7 @@
     if (v === 'Not found') return calc.NOT_ON_DOC;          // Studio 3.1: never "Not found" in a box
     if (kind === 'money' && calc.isNum(v) && path && PREM_PATH.test(path)) return calc.fmtPrem(v);
     if (kind === 'money') return calc.isNum(v) ? calc.fmtPrem(v) : fmtIn(v);          // Studio 3.10 (item 6): two decimals in every rand box too
-    if (kind === 'pct') return calc.isNum(v) ? fmtIn(v) + '%' : fmtIn(v);
+    if (kind === 'pct') return calc.isNum(v) ? calc.fmtPct(v) : fmtIn(v);          /* Studio 3.10.9 (audit fault 5): 3.5%, never 3.50 */
     return kind === 'num' ? fmtIn(v) : (v == null ? '' : String(v));
   }
   /* A removed row says so, with Undo, for about 10 seconds (Paul, 22 November); after that the notice goes. */
@@ -394,6 +395,12 @@
   function inpShow(path, kind, cls, shown, title) {
     var ro = state.newer ? ' disabled' : '', nd = shown === calc.NOT_ON_DOC;
     return '<input type="text" data-p="' + path + '" data-k="' + kind + '" class="' + (cls || '') + (kind === 'pct' || kind === 'money' ? ' amt' : '') + (nd ? ' isna notdoc' : '') + '" value="' + esc(dispIn(shown, kind, path)) + '"' + (title ? ' title="' + esc(title) + '"' : '') + ' autocomplete="off"' + ro + '>';
+  }
+  /* Studio 3.10.9 (audit fault 2): a figure shown as text on a closed policy card (the same wording a box would hold) */
+  function roShow(v, kind, path) {
+    if (v === 'N/A') return '<span class="na">N/A</span>';
+    if (v === 'Not found' || v === calc.NOT_ON_DOC) return '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>';
+    var t = dispIn(v, kind, path); return t === '' || t == null ? '<span class="none">&ndash;</span>' : '<span class="a ro' + (kind === 'money' || kind === 'pct' ? ' amt' : '') + '">' + esc(t) + '</span>';
   }
   /* The type box (spec 4.3): Accelerated or Standalone, Standalone unless the document says accelerated. Nothing is saved until the adviser changes it. */
   function accSel(path) {
@@ -476,17 +483,22 @@
   var NA_TD = '<td class="c"><span class="na">N/A</span></td>';
   function stdRowHTML(cpath, c, T, r, k) {
     var l = r.line, i = (c.lines || []).indexOf(l), p = cpath + '.lines.' + i, n = T.rows.length;
+    /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 2): a CLOSED policy card shows its figures as text, never input boxes (See more opens the boxes) */
+    var ro = c && !c.kind && c.id && !isOpen(c.id) && cpath.indexOf('blocks.policies.') === 0;
+    var inpR = function (path, kind, cls, ph) { if (!ro) return inp(path, kind, cls, ph); var v = store.pathGet(state, path); return roShow(v, kind, path); };
+    var inpShowR = function (path, kind, cls, shown, title) { if (!ro) return inpShow(path, kind, cls, shown, title); return roShow(shown, kind, path); };
     var need = '<b>' + esc(r.need) + '</b>';
-    if (l.type === 'child') need += '<div class="two">' + inp(p + '.name', 'text', '', 'Name') + inp(p + '.sname', 'text', '', 'Surname') + '</div>';
-    else if (l.type === 'debt') need += '<div class="two">' + inp(p + '.debt', 'text', '', 'Debt') + inp(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '') + (r.payNote ? '<small class="paynote">' + esc(r.payNote) + '</small>' : '');          /* Studio 3.5.4 (item 5); Studio 3.7 (item 5): who pays it */
+    if (l.type === 'child') need += '<div class="two">' + inpR(p + '.name', 'text', '', 'Name') + inpR(p + '.sname', 'text', '', 'Surname') + '</div>';
+    else if (l.type === 'debt') need += '<div class="two">' + inpR(p + '.debt', 'text', '', 'Debt') + inpR(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '') + (r.payNote ? '<small class="paynote">' + esc(r.payNote) + '</small>' : '');          /* Studio 3.5.4 (item 5); Studio 3.7 (item 5): who pays it */
+    else if (l.type === 'other' && !c.kind) need = '<b class="jneed' + (r.other ? ' jother' : '') + '">' + esc(r.need) + '</b>' + (ro ? '<small class="pdesc">' + esc(calc.isJoint(c) ? (l.label || c.product || '') : (r.sub || l.label || c.product || '')) + '</small>' : inp(p + '.label', 'text', '', 'Description'));          /* Studio 3.10.9 (audit fault 2): the life's name in bold, the product or benefit small under it, as on the joint card and in the mock-up */
     else if (l.type === 'other') need = (calc.isJoint(c) ? '<b class="jneed' + (r.other ? ' jother' : '') + '">' + esc(r.need) + '</b>' : '') + inp(p + '.label', 'text', '', 'Description');          /* Studio 3.10 (item 2): a joint policy's row names the life it covers */
-    if (r.chip) need += '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // the type chip: Accelerated or Standalone
+    if (r.chip) need += ro ? '<small class="accchip">' + esc(r.chip) + '</small>' : '<div class="accsel">' + accSel(p + '.accelerated') + '</div>';          // the type chip: Accelerated or Standalone
     function pillar(pid) {
       var cell = r.cells[pid]; if (cell.na) return NA_TD;
       var x = '';
-      if ('lump' in cell) x += inp(p + '.' + pid + '.lump', 'money');
+      if ('lump' in cell) x += inpR(p + '.' + pid + '.lump', 'money');
       if ('monthly' in cell && cell.monthly === 'N/A') x += '<span class="na">N/A</span><small class="sm">' + esc(r.mlabel) + '</small>';          // Studio 3.7 (item 5): paid by the spouse
-      else if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inp(p + '.' + pid + '.monthly', 'money')) +
+      else if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inpR(p + '.' + pid + '.monthly', 'money')) +
         (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm' + (r.mneed && pid === 'life' ? ' need' : '') + '">' + esc(pid === 'life' || !r.mneed ? r.mlabel : 'Income portion p.m.') + '</small>') + viaNote(l, pid, p);
       if (cell.instalment) x += '<small class="ip red">Instalment Protector</small>' + cedeBadge(cell.cede, p, 'studio');
       if (cell.xben) x += cell.xben.map(function (t) { return '<small class="xbenip">' + esc(t) + '</small>'; }).join('');          /* Studio 3.10.7: the Retrenchment Protector under its life's income protector */          /* Studio 3.10.5 (item 4): green once the cession letter is on file */          /* Studio 3.9.2: the note in red */
@@ -497,11 +509,11 @@
     if (sp) need += '<small class="spnote">Joint life - not counted in ' + esc(T.client || 'the client') + '\'s totals</small>';          /* Studio 3.10.9 (item 1) */
     else if (T.retrCol && calc.isJoint(c)) need += '<small class="selfnote">Joint life - counted for ' + esc(T.client || 'the client') + '</small>';
     return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + (sp ? ' spouse' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td>' +
-      (r.termNA ? NA_TD : '<td>' + inpShow(p + '.term', 'text', 'term', r.term) + '</td>') + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
+      (r.termNA ? NA_TD : '<td>' + inpShowR(p + '.term', 'text', 'term', r.term) + '</td>') + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
       (T.retrCol ? (calc.isNum(r.retr) ? '<td class="c retr" data-retr="' + (r.other ? 'other' : 'self') + '"><span class="a">' + esc(calc.retrText(r.retr).replace(/ p\.m\.$/, '')) + '</span><small class="pm">p.m.</small></td>' : '<td class="c retr"><span class="na">N/A</span></td>') : '') +
-      (r.wait.na ? NA_TD : '<td>' + inpShow(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
+      (r.wait.na ? NA_TD : '<td>' + inpShowR(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
       (k === 0 ? '<td class="c aci1c" rowspan="' + n + '"><span class="aci" data-aci="' + c.id + '"' + (T.aciFull && T.aciFull !== T.aci ? ' title="' + esc(T.aciFull) + '"' : '') + '>' + (T.aci ? esc(T.aci) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td>' : '') +
-      (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShow(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
+      (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShowR(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
       (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + (T.premiumLabel ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : '') + (T.premiumOther ? '<small class="jprem">' + esc(T.premiumOther) + '</small>' : '') + '</td>' : '') + '</tr>';
   }
   function stdTotRowsHTML(c, T, bal, isPolicy) {
@@ -839,7 +851,7 @@
     var jn = calc.jointNotes(state, L), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '';          /* Studio 3.10 (item 2) */
     /* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): ONE Total covers row at the BOTTOM, below the last policy card: a heading row, the client's own figures across every personal risk policy (the Retrenchment protector in
        its own column, never added to the income protector; the spouse's figures never added), and a note under it. The Capital Legacy plan is never here. */
-    return '<tr class="tothead"><th colspan="2" class="tch">' + esc(calc.totalCoversHeading(state, L, biz)) + '</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th>' + esc(calc.RETR_LABEL) + '</th><th colspan="3"></th><th>Premium</th></tr>' +
+    return '<tr class="tothead"><th colspan="2" class="tch">' + esc(calc.totalCoversHeading(state, L, biz)) + '</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th class="retrh">' + esc(calc.RETR_LABEL) + '</th><th colspan="3"></th><th>Premium</th></tr>' +
       '<tr class="tot grand" data-totcov="1"><td colspan="2">' + (biz ? 'Total business cover' : calc.TOTAL_COVERS) + '</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td class="c retr" data-retrtot="1">' + pm(st.retr) + '</td><td colspan="3"></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' +
       '<tr class="totnote"><td colspan="11"><small>' + esc(calc.totalCoversNote(state, L)) + '</small></td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="11"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '');
   }
@@ -879,7 +891,7 @@
     if (at < 0) return '<tbody class="plines">' + policyRow(e, 0) + '</tbody>';          // a policy worked out from an accepted quote: its summary row (it has no lines of its own to edit)
     var T = calc.stdTable(it, state), hd = stdHeadHTML(T, it).replace('<thead><tr>', '<tr class="phd">').replace('</tr></thead>', '</tr>');
     var body = T.rows.map(function (r, k) { return stdRowHTML(cpath, it, T, r, k); }).join('') || '<tr><td colspan="11" class="empty">No figures read yet.</td></tr>';
-    if (T.ownerRow) body += '<tr class="ln spouse owner" data-owner="1"><td class="need"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td colspan="9" class="c"><span class="na">Policy owner: not an insured life here</span></td><td class="c"><small class="jprem">' + esc(T.premiumLabel) + '</small></td></tr>';
+    if (T.ownerRow) body += '<tr class="ln spouse owner" data-owner="1"><td class="need"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td colspan="9" class="c"><span class="na">' + esc(T.ownerRow.cell) + '</span></td><td class="c"><small class="jprem">' + esc(T.premiumLabel) + '</small></td></tr>';
     var gone = (it.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, tl = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="11"><span class="gone">' + esc(l.label || tl.l) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
     var tot = calc.activeLines(it).length ? '<tbody data-comp="ptot|' + it.id + '">' + compHTML('ptot', it.id) + '</tbody>' : '';
     var gl = calc.guideLine(it), ced = T.rows.some(function (r) { return r.cells.ip && r.cells.ip.instalment; });
@@ -1157,7 +1169,7 @@
       lab('Insurer', inp(p + '.insurer', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Date of commencement', inp(p + '.doc', 'date')) + lab('Type of policy', ptypeSel(p, it)) + (calc.isJoint(it) || calc.insuredOnly(it) ? lab('Lives covered', '<div class="ro">' + esc(polLives(it)) + '</div>') : '') + lab('Monthly premium (R)', inp(p + '.premium', 'money')) +
       lab('ACI', aciBox(p, it)) + lab('ABI (%)', inp(p + '.abi', 'pct')) + lab('Disability to age', sel(p + '.ipAge', [{ id: 65, l: '65' }, { id: 70, l: '70' }], 'num')) +
       lab('Life cover description', inp(p + '.benefits.life', 'text', '', 'e.g. Whole of life')) + lab('Severe illness description', inp(p + '.benefits.sev', 'text', '', 'e.g. Living Lifestyle Plus, standalone')) + lab('Lump sum disability description', inp(p + '.benefits.lsd', 'text', '', 'e.g. Absolute Protector Plus, OOD, to age 65')) + lab('Income protector description', inp(p + '.benefits.ip', 'text', '', 'e.g. after 24 months, to age 65')) +
-      lab('Cession', sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri')) + '</div>' + jointWho(it, p) + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
+      lab('Cession', calc.cessionsOf(it).length ? '<span class="cedeon">Ceded (' + calc.cessionsOf(it).length + ' cession letter' + (calc.cessionsOf(it).length > 1 ? 's' : '') + ' on file)</span>' : sel(p + '.cession', [{ id: 'true', l: 'Ceded' }, { id: 'false', l: 'Not ceded' }], 'tri'))          /* Studio 3.10.9 (audit fault 8): a cession letter on file says Ceded */ + '</div>' + jointWho(it, p) + (split ? '' : linesTable(p, it, true) + termsBlockHTML(it) + policyUnder(it, p)) + '</article>';
   }
   /* Studio 3.9 (Paul): the "Loadings and exclusions" block of a current policy, below its premium and above its change moment pay-out, opening with See more: each loading (pillar, %) and each exclusion (number, type, the insurer's own wording) */
   /* Studio 3.9.2 (the Fix Skills chat's STOP): a document whose terms were never read (an older reader read it) says so in amber, with a button that reads the client's documents again (the Studio only: never in the PDF or the Presentation) */
@@ -1403,7 +1415,7 @@
   function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
-  var POL_PCT = [15, 11, 10, 9, 10, 10, 6, 10, 5, 5, 9];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
+  var POL_PCT = [15, 10, 10, 9, 10, 10, 8, 9, 5, 5, 9];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
   function syncGrid() {
     [].forEach.call(document.querySelectorAll('#main table.ovt.pols'), function (outer) {
       var hs = outer.querySelector('thead tr'); if (!hs) return;
@@ -1887,8 +1899,13 @@
     var lwhy = '', want = aiOn(), key = aiKey(), read = want && !!key.apiKey, failure = '', nb = navBlockOf(block, o.quote), ctx = D.QUOTE_OF[block] && block !== 'comparative' ? { clientNote: D.factNote(state) } : undefined;
     progStart(nb); progStep(nb, 12, 'Downloading the document…');
     var local = block === 'cmp' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file); }).then(function (t) { var tx = String(t || ''); if (tx.replace(/\s/g, '').length < 40) { lwhy = 'scan'; return null; } var rc = D.cmpFromText(tx); if (!rc) lwhy = 'table'; return rc; }).catch(function () { lwhy = 'open'; return null; }) : Promise.resolve(null);          /* Studio 3.5.4 (item 3): why a guide was not read, from its own text layer */          /* Studio 3.5: a guide is read from its own text first, on this computer, with no key */
-    if (block === 'policies' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfLines) local = Promise.resolve().then(function () { return OV.view.pdfLines(file, 12); }).then(function (t) { return D.libertyFromText(t); }).catch(function () { return null; });          /* Studio 3.10.7: a Liberty schedule is read on this computer first */
-    var get = local.then(function (lc) { if (lc) return lc; return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
+    var scan = false;
+    if (block === 'policies' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfLines) local = Promise.resolve().then(function () { return OV.view.pdfLines(file, 12); }).then(function (t) { if (String(t || '').replace(/[\s|]/g, '').length < 40) { scan = true; return null; } return D.libertyFromText(t); }).catch(function () { return null; });          /* Studio 3.10.7: a Liberty schedule is read on this computer first */
+    var get = local.then(function (lc) { if (lc) return lc;
+      /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 9): a scanned schedule with no text layer is read as pictures, each page turned upright first */
+      if (scan && read && OV.view.pageImagesUpright) return OV.view.pageImagesUpright(file, 12).then(function (pi) { progStep(nb, 28, 'Reading the scanned pages (turned upright)…'); if (!pi.pages.length) throw new Error('The scan has no pages that could be drawn.'); lastScan = { file: file.name, turns: pi.pages.map(function (p) { return p.turn; }), images: pi.pages.length }; return D.readWithClaude({ apiKey: key.apiKey, model: key.model, images: pi.pages, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
+        .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; });
+      return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
       .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : null; });
     return get.then(function (data) {
       var notice = '';
@@ -2850,7 +2867,7 @@
   if (restored) draftHold = true; else rememberHandle(null);
   window.OV.app = { setQuoteStatus: setQuoteStatus, saveOverviewOnly: saveOverviewOnly, openText: openText, get fileName() { return fileHandle ? fileHandle.name : ""; }, get dirty() { return dirty; }, linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openApplication: openApplication, closeApplication: closeApplication, setFFText: function (t, name) { ffText = t; if (name && state.factFind) state.factFind.file = name; },
-    askPolicyTypes: askPolicyTypes, setPolicyType: setPolicyType, openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
+    askPolicyTypes: askPolicyTypes, setPolicyType: setPolicyType, openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, lastScan: function () { return lastScan; }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
   if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? (HF.peek() || (HF.peekWho && HF.peekWho(HF.KEY) ? { who: HF.peekWho(HF.KEY).who, text: null, name: '' } : null)) : null; HF.stripFlag(window); }          // 3.6.1: when the full hand-over did not fit in the browser, who it was for still came through

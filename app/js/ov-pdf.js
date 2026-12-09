@@ -201,7 +201,7 @@
     var body = stdBody(c), W = calc.stdTable(c, curState).retrCol ? POL_W : STD_W;
     if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c), isPolicy));          // spec 4.4: every table has its totals rows
     var T0 = calc.stdTable(c, curState);
-    if (T0.ownerRow && body.length) body.splice(T0.rows.length, 0, [{ content: t(T0.ownerRow.name + '\n' + T0.ownerRow.note), styles: { halign: 'left', fontStyle: 'bold', textColor: MUTED } }, { content: t('Policy owner: not an insured life here'), colSpan: W.length - 1, styles: { halign: 'center', textColor: MUTED, fillColor: [250, 251, 252] } }]);          /* Studio 3.10.9 (item 8) */
+    if (T0.ownerRow && body.length) body.splice(T0.rows.length, 0, [{ content: t(T0.ownerRow.name + '\n' + T0.ownerRow.note), styles: { halign: 'left', fontStyle: 'bold', textColor: MUTED } }, { content: t(T0.ownerRow.cell), colSpan: W.length - 1, styles: { halign: 'center', textColor: MUTED, fillColor: [250, 251, 252] } }]);          /* Studio 3.10.9 (item 8) */
     var JT = body.length && (calc.isJoint(c) || T0.ownerRow) ? T0 : null;          /* Studio 3.10 (item 2): the joint premium label in full, under the lines */
     if (JT && (JT.premiumLabel || JT.premiumOther)) body.push([{ content: t([JT.premiumLabel, JT.premiumOther].filter(Boolean).join('   ')), colSpan: W.length, styles: { halign: 'left', fontStyle: 'italic', textColor: DEEP } }]);
     if (!body.length) return y;

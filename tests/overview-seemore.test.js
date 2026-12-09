@@ -133,7 +133,7 @@ test('the screen: See more / See less on every block\'s items, folded by default
 
 test('every rand amount shows its R and every percentage its %, also in the boxes (and what is typed is still understood)', () => {
   const ui = app('js/ov-ui.js');
-  assert.ok(/kind === 'money'\) return calc\.isNum\(v\) \? (?:\(v < 0 \? '-R' \+ fmtIn\(-v\) : 'R' \+ fmtIn\(v\)\)|calc\.fmtPrem\(v\))/.test(ui) && calc.fmtPrem(-1000) === '-R1,000.00' && calc.fmtPrem(1000) === 'R1,000.00' && /kind === 'pct'\) return calc\.isNum\(v\) \? fmtIn\(v\) \+ '%'/.test(ui));
+  assert.ok(/kind === 'money'\) return calc\.isNum\(v\) \? (?:\(v < 0 \? '-R' \+ fmtIn\(-v\) : 'R' \+ fmtIn\(v\)\)|calc\.fmtPrem\(v\))/.test(ui) && calc.fmtPrem(-1000) === '-R1,000.00' && calc.fmtPrem(1000) === 'R1,000.00' && /kind === 'pct'\) return calc\.isNum\(v\) \? (?:fmtIn\(v\) \+ '%'|calc\.fmtPct\(v\))/.test(ui));
   ['R1,000,000', 'R 1 000 000', '1000000', 'r1000000.50', '3%', '3', ' 7.5 % '].forEach(t => assert.ok(calc.isNum(store.parseCell(t, t.indexOf('%') >= 0 || t === '3' ? 'pct' : 'money')), 'understood: ' + t));
   assert.strictEqual(store.parseCell('R1,234.50', 'money'), 1234.5); assert.strictEqual(store.parseCell('3%', 'pct'), 3); assert.strictEqual(store.parseCell('N/A', 'money'), 'N/A');
 });

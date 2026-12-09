@@ -179,7 +179,7 @@ test('every need line (household, child, debt, death-related, additional expense
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
   assert.deepStrictEqual(calc.stdTable(q).rows.map(r => r.chip), calc.stdRows(q).map(l => calc.accText(l)), 'Studio 3.4: the standard table carries every need\'s type, Standalone unless accelerated');
   assert.strictEqual(calc.stdTable({ lines: [store.newLine('other', { label: 'Cover' })] }).rows[0].chip, '', 'another insurer\'s benefit line has none');
-  assert.ok(/if \(r\.chip\) need \+= '<div class="accsel">' \+ accSel\(p \+ '\.accelerated'\)/.test(ui), 'the entry screen: a choice under every need');
+  assert.ok(/if \(r\.chip\) need \+= (?:ro \? '<small class="accchip">' \+ esc\(r\.chip\) \+ '<\/small>' : )?'<div class="accsel">' \+ accSel\(p \+ '\.accelerated'\)/.test(ui), 'the entry screen: a choice under every need');
   assert.ok(/\(r\.chip \? '\\n' \+ r\.chip : ''\)/.test(pdf), 'the PDF'); assert.ok(/r\.chip \? '<small class="cov">' \+ esc\(r\.chip\)/.test(pr), 'the Presentation');
 });
 

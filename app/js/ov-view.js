@@ -322,6 +322,40 @@
       });
     });
   }
+  /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 9; the 3.10.10 rule for scans): a PDF with no text layer (a scanned Print-to-PDF schedule) is read as PICTURES, one per page, each turned upright first.
+     A page placed sideways in the file is turned by autoTurn; a scan whose PIXELS lie on their side is turned by its ink: printed lines make strong bands across the reading direction, and a page of text leans to its left margin.
+     The four turns (0, 90, 180, 270) are compared and the most readable kept. Nothing is sent from here; the caller sends the pictures. Resolves { pages: [{ base64, mediaType, turn }], text: n } (text: the characters of its text layer). */
+  function inkTurn(g, w, h) {
+    var rows = new Float64Array(h), cols = new Float64Array(w), T = 0, B = 0, L = 0, R = 0, tot = 0;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var v = g[y * w + x]; if (!v) continue; rows[y] += v; cols[x] += v; tot += v; if (y < h / 2) T += v; else B += v; if (x < w / 2) L += v; else R += v; }
+    if (!tot) return 0;
+    var vr = function (a) { var m = 0, i; for (i = 0; i < a.length; i++) m += a[i]; m /= a.length || 1; var q = 0; for (i = 1; i < a.length; i++) q += Math.abs(a[i] - a[i - 1]); return q / ((m || 1) * (a.length || 1)); };
+    var across = vr(rows), down = vr(cols), sideways = down > across * 1.15;          // lines across the page give sharp changes from row to row
+    if (!sideways) return (R - L) / tot > 0.06 ? 180 : 0;
+    return (B - T) >= 0 ? 90 : 270;
+  }
+  function pageImagesUpright(file, maxPages) {
+    return loadPdfJs().then(function (lib) { return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: new Uint8Array(buf), standardFontDataUrl: FONTS }).promise; }); }).then(function (pdf) {
+      var n = Math.min(pdf.numPages, maxPages || 12), out = [], chars = 0, i = 0;
+      function next() {
+        if (++i > n) return Promise.resolve({ pages: out, text: chars });
+        return pdf.getPage(i).then(function (pg) {
+          return pg.getTextContent().then(function (tc) { tc.items.forEach(function (it) { chars += String(it.str || '').replace(/\s/g, '').length; }); return autoTurn(pg); }).then(function (t0) {
+            var vp = pg.getViewport({ scale: 1.6, rotation: ((pg.rotate || 0) + t0) % 360 }), c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+            var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+            return pg.render({ canvasContext: cx, viewport: vp }).promise.then(function () {
+              var sw = Math.max(1, Math.round(c.width / 4)), sh = Math.max(1, Math.round(c.height / 4)), s2 = document.createElement('canvas'); s2.width = sw; s2.height = sh; s2.getContext('2d').drawImage(c, 0, 0, sw, sh);
+              var d = s2.getContext('2d').getImageData(0, 0, sw, sh).data, g = new Uint8Array(sw * sh); for (var k = 0; k < sw * sh; k++) { var lum = (d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]) / 3; g[k] = lum < 128 ? 1 : 0; }
+              var t1 = inkTurn(g, sw, sh), o = c;
+              if (t1) { o = document.createElement('canvas'); var sw90 = t1 % 180 !== 0; o.width = sw90 ? c.height : c.width; o.height = sw90 ? c.width : c.height; var ox = o.getContext('2d'); ox.translate(o.width / 2, o.height / 2); ox.rotate(t1 * Math.PI / 180); ox.drawImage(c, -c.width / 2, -c.height / 2); }
+              out.push({ base64: o.toDataURL('image/jpeg', 0.82).split(',')[1], mediaType: 'image/jpeg', turn: (t0 + t1) % 360, width: o.width, height: o.height });
+            });
+          });
+        }).then(next);
+      }
+      return next();
+    });
+  }
   function host() { return document.fullscreenElement || document.webkitFullscreenElement || document.body; }
 
   var ROT = {};
@@ -562,6 +596,6 @@
 
   return {
     VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, cessionList: cessionList, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, pdfLines: pdfLines, cp500: cp500, isEbcdic: isEbcdic, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
+    NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, pdfLines: pdfLines, pageImagesUpright: pageImagesUpright, inkTurn: inkTurn, cp500: cp500, isEbcdic: isEbcdic, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

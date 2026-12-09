@@ -588,7 +588,7 @@
     };
     var ipAge = parseInt(f('ip_age'), 10);
     return {
-      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), gender: f('gender'), spouse: f('sp_name'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
+      header: { fname: f('fname'), sname: f('sname'), dob: f('dob'), gender: f('gender'), marital: f('marital'), spouse: f('sp_name'), employer: f('employer'), smoker: f('smoker'), gross: money(f('gross')), net: money(f('net')), ipAge: isNaN(ipAge) ? null : ipAge, date: f('date'), sevRequest: money(f('dd_cover') || f('dds_cover')), premiumBudget: budget() },
       children: rows('kids').filter(function (d) { return str(d.name) || str(d.sname); }).map(function (d) { return { name: str(d.name), sname: str(d.sname), dob: str(d.dob), cost: money(d.cost) }; }),
       debts: rows('debts').filter(any).map(function (d) { return { type: str(d.type), prov: str(d.prov), desc: str(d.desc), bal: money(d.bal), inst: money(d.inst), sinst: money(d.sinst), term: str(d.term), payer: str(d.payer) }; }),
       risk: keyed('risk', ['prov', 'spend', 'broker', 'notes']), grp: keyed('grp', ['prov', 'spend', 'broker', 'notes']),

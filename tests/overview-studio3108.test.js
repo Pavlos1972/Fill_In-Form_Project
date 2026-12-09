@@ -94,8 +94,8 @@ test('(E) Capital Legacy never under Personal risk policies or in Total covers',
 test('version 3.10.8; the changed scripts carry new tags', () => {
   assert.ok(['3.10.8', '3.10.9'].includes(schema.pageVersion), schema.pageVersion);
   const h = app('overview.html');
-  ['ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261209d') >= 0 || h.indexOf(n + '.js?v=20261209f') >= 0, n));
-  ['overview', 'present'].forEach(n => assert.ok(h.indexOf('css/' + n + '.css?v=20261209d') >= 0 || h.indexOf('css/' + n + '.css?v=20261209f') >= 0, n));
+  ['ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261209d') >= 0 || h.indexOf(n + '.js?v=20261209f') >= 0 || h.indexOf(n + '.js?v=20261209g') >= 0, n));
+  ['overview', 'present'].forEach(n => assert.ok(h.indexOf('css/' + n + '.css?v=20261209d') >= 0 || h.indexOf('css/' + n + '.css?v=20261209f') >= 0 || h.indexOf('css/' + n + '.css?v=20261209g') >= 0, n));
 });
 
 /* ---------- Studio 3.10.8, second fault (Paul 13:04): LATEST INFORMATION WINS FOR A CURRENT POLICY. Invented policy 987650001 (Example Life), invented figures. ---------- */
