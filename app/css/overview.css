@@ -606,6 +606,7 @@ small.paynote { display: block; margin-top: 3px; color: #c62828; font-weight: 60
 .pguide a { margin-left: 6px; }
 tr.tot.extras td, tr.xben td { background: #fff; }
 small.xben, tr.xben small { display: block; color: #5a646c; font-size: 12px; text-align: left; }
+small.xbenip { display: block; color: #5a646c; font-size: 11px; line-height: 1.25; }          /* Studio 3.10.7: the Retrenchment Protector under its income protector */
 .declinedby b { color: #b3261e; }
 .jointwho .x { margin-left: 6px; }
 /* Studio 3.10.5 (item 4): a cession letter on file: the debt's note turns green and opens the letter; the policy's list of cession letters */

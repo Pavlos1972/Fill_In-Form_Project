@@ -122,10 +122,10 @@
     var T = calc.stdTable(c, curState), n = T.rows.length;
     return T.rows.map(function (r, k) {
       var need = r.need + (r.sub ? '\n' + r.sub : '') + (r.bankNA ? '\nBank not known' : '') + (r.chip ? '\n' + r.chip : '');
-      var hasMore = r.cells.ip && r.cells.ip.instalment, any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 27 : 17) : 9, r.chip ? 17 : 9);          // Studio 3.5.6: room for the Instalment Protector labels wrapped in their cell
+      var hasMore = r.cells.ip && (r.cells.ip.instalment || r.cells.ip.xben), any = !r.cells.life.na || !r.cells.lsd.na, tall = Math.max(any ? (hasMore ? 27 : 17) : 9, r.chip ? 17 : 9);          // Studio 3.5.6: room for the Instalment Protector labels wrapped in their cell
       var pill = function (pid) {
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
-        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, cede: cell.cede || null, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
+        return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, xben: cell.xben || null, cede: cell.cede || null, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
       };
       var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip'),
         r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
@@ -161,7 +161,7 @@
       parts.forEach(function (p) { d.text(p, x, y, { align: 'right' }); y += size > 8 ? 4.5 : 3.4; });
     }
     if (o.pol !== undefined) { one(o.pol, FS.body, INK, false); (o.desc || []).forEach(function (l) { one(l, FS.small, MUTED, false); }); return; }                  // a policy's amount with the description of the benefit under it
-    if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, RED, false); one(t(calc.cessionPDF(o.cede)), FS.small, o.cede && o.cede.done ? GREEN : RED, true);          /* Studio 3.9.2: the note in red */ } return; }
+    if (o.p === 'ip') { one(PM(o.monthly), FS.body, INK, false); if (o.protector) { one('Instalment Protector', FS.small, RED, false); one(t(calc.cessionPDF(o.cede)), FS.small, o.cede && o.cede.done ? GREEN : RED, true);          /* Studio 3.9.2: the note in red */ } (o.xben || []).forEach(function (xt) { one(t(xt), FS.small, MUTED, true); });          /* Studio 3.10.7 */ return; }
     if (!calc.isNum(o.lump) && !calc.isNum(o.monthly) && o.lump !== calc.NOT_ON_DOC) { one('-', FS.body, MUTED, false); return; }
     one(A(o.lump), FS.body, INK, false);
     if (o.monthly === calc.NO_INFO) { one(calc.NO_INFO, FS.small, AMBERTXT, true); one(o.label, FS.small, o.need ? RED : MUTED, !!o.need); return; }          // Studio 3.2 (item 10)

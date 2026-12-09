@@ -1393,6 +1393,35 @@
     if (dl && dl.life && typeof dl.life === 'object' && !(dl.oldsrc && dl.oldsrc['life.monthly']) && differs(dl.life.monthly, n(b.deathIncomePortion))) diffs.push({ what: 'Death-related income portion', schedule: dl.life.monthly, overview: n(b.deathIncomePortion), file: String(file) });
     if (diffs.length) o.oldDiff = diffs; else delete o.oldDiff;
   }
+  /* Studio 3.10.7 (the Fix Skills chat, Paul 09:54): an FNA that does not balance is checked against its OWN text layer: on each line whose income portions differ, the figure the quote does not print is the one read wrong and is
+     corrected (amber, line.fixed { key: { was, now } }); a figure the quote does print stays and the line is marked printedDiff (the quote itself differs). Returns how many figures were corrected. Nothing is sent anywhere. */
+  function amountIn(text, v) {
+    if (!calc.isNum(v)) return false;
+    var whole = Math.floor(Math.round(v * 100) / 100), cents = Math.round((v - whole) * 100), g = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, '#').split('#').join('[ ,\u00a0]?');
+    var re = new RegExp('(^|[^\\d.,])' + g + (cents ? '[.,]' + (cents < 10 ? '0' : '') + cents : '(?:[.,]00)?') + '(?![\\d])');
+    return re.test(String(text || ''));
+  }
+  function balanceFix(x, text) {
+    var b = calc.incomeBalance(x); if (!b || b.ok || !b.diffs || !b.diffs.length || !String(text || '').trim()) return 0;
+    var t = glyphs(String(text)), fixedN = 0;
+    b.diffs.forEach(function (d) {
+      var l = calc.activeLines(x).filter(function (y) { return y.id === d.line; })[0]; if (!l) return;
+      var ks = Object.keys(d.values), cnt = {}; ks.forEach(function (k) { var key = String(d.values[k]); cnt[key] = (cnt[key] || 0) + 1; });
+      var printed = ks.filter(function (k) { return amountIn(t, d.values[k]); });
+      var maj = Object.keys(cnt).filter(function (v) { return cnt[v] >= 2; })[0], truth = null;
+      if (maj && amountIn(t, n(maj))) truth = n(maj);
+      else if (printed.length && printed.every(function (k) { return d.values[k] === d.values[printed[0]]; })) truth = d.values[printed[0]];
+      if (truth === null || ks.every(function (k) { return amountIn(t, d.values[k]); })) { l.printedDiff = true; return; }
+      ks.forEach(function (k) {
+        if (Math.abs(d.values[k] - truth) < 0.005 || amountIn(t, d.values[k])) return;
+        var c = l[k]; if (!c || typeof c !== 'object') return;
+        l.fixed = l.fixed || {}; l.fixed[k + '.monthly'] = { was: c.monthly, now: truth }; c.monthly = truth; fixedN++;
+        if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; }
+      });
+      if (!calc.lineDiffs([l], function () { return ''; }).length) delete l.printedDiff; else l.printedDiff = true;
+    });
+    return fixedN;
+  }
   function applyOldFigures(state, data, file, fileDate) {
     data = data || {}; var d = dmy(data.date) || fileDate || '', word = oldWord(file), filled = [], blocks = Array.isArray(data.blocks) ? data.blocks : [];
     var pols = calc.active(state.blocks.policies.items), fnas = [], qs = [];
@@ -1558,6 +1587,6 @@
     var hit = calc.activeLines(it).filter(function (l) { return !!calc.cessionFor({ cessions: [rec] }, l); })[0];
     return { item: it, line: hit || null, msg: (file || 'A cession letter') + ': attached to ' + calc.nameNo(it.insurer, it.policyNo) + (hit ? ' (' + (hit.debt || 'a debt') + ', ' + rec.bank + ')' : '; no debt line on it matches ' + (rec.bank || 'its bank') + ' and the amount ceded') + '.' };
   }
-  return { isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { amountIn: amountIn, balanceFix: balanceFix, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

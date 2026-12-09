@@ -265,7 +265,12 @@
       ROW = ow.o.id;
       var part = function (pid, word) { return word + ' ' + fmtR(b.totals[pid]) + ' p.m. (' + (b.behind[pid].join(' + ') || 'no lines') + ')'; };
       var miss = b.missing.map(function (m) { return m.text; });
+      if (!b.missing.length) { add('balance', ow.block, ow.where, 'The income does not balance: ' + part('life', 'Life cover') + '; ' + part('lsd', 'Lump sum disability') + '; ' + part('ip', 'Income protector') + '. ' + (b.printed ? 'Every figure was checked against the quote\'s own text: the quote itself prints figures that do not balance.' : 'No figure is missing: one was probably read wrong; compare the lines with the quote.'), null, b.printed ? 'Does not balance on the quote itself' : 'Does not balance: a figure read wrong?'); return; }          /* Studio 3.10.7 (Paul 09:54): never "information is missing" when nothing is */
       add('balance', ow.block, ow.where, 'The income does not balance: ' + part('life', 'Life cover') + '; ' + part('lsd', 'Lump sum disability') + '; ' + part('ip', 'Income protector') + '. ' + (miss.length ? 'Missing: ' + miss.join('; ') + '.' : 'No line is empty: check the income portions (child care, death-related) against the document.'), null, 'Does not balance: ' + (miss.length ? miss.join('; ') + ' missing' : 'check the income portions'));
+    });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.7: a figure corrected from the quote's own text, amber until ticked */
+      calc.activeLines(ow.o).forEach(function (l) { if (!l.fixed || (l.st === 'confirmed' && l.by === 'person')) return; ROW = ow.o.id;
+        Object.keys(l.fixed).forEach(function (k) { var f = l.fixed[k]; add('balance.fixed', ow.block, ow.where, (l.debt || l.label || l.type) + ': corrected from the quote: was ' + calc.fmtR2(f.was) + ', the quote prints ' + calc.fmtR2(f.now) + '.', l.id, 'Corrected from the quote'); }); });
     });
     ROW = null;
     if (state.factFind && state.factFind.changed > 0) add('ff.changed', null, 'Fact Find', 'The Fact Find changed: ' + state.factFind.changed + (state.factFind.changed === 1 ? ' item' : ' items') + ' since it was last read.');
