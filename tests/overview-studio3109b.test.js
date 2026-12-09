@@ -38,7 +38,7 @@ test('(3) an Astute-filled policy whose report says "Whole Life": the term shows
   docs.applyAstutePolicies(s, AST(), 'Astute 26.11.26.pdf', '26/11/2026');
   const T = calc.stdTable(it, s);
   assert.strictEqual(T.rows[0].term, 'Whole of life (WOL)');
-  assert.strictEqual(calc.termText({ type: 'other', term: 'Whole Life' }), 'Whole of life (WOL)');
+  assert.strictEqual(calc.termText({ type: 'other', term: 'Whole Life' }, {}), 'Whole of life (WOL)'); assert.strictEqual(calc.termText({ type: 'other', term: 'Whole of life' }, { kind: 'comparative' }), 'Whole of life', 'a quote is unchanged');
 });
 
 test('(4) a long insurer ACI wording ("Each year with age and ...") is short: "Age rated", the full wording kept for the hover', () => {

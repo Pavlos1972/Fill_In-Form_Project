@@ -110,7 +110,9 @@
     if (l.type === 'debt') { if (n == null) return raw; if (/year|yr/.test(low)) n = Math.round(n * 12); return Math.round(n) + ' months'; }
     if (l.type === 'household') { var a = n != null && n >= 40 && n <= 100 ? n : ((owner && (owner.ipAge || owner.disabilityAge)) || (state && state.header && state.header.disabilityAge) || 65); return 'To age ' + a; }
     if (l.type === 'child') return n != null && n < 40 ? 'To age ' + n : raw;
-    if (/whole\s*(?:of\s*)?life|\bwol\b/.test(low) || /99\s*\/\s*99\s*\/\s*9999|no cease date/.test(low)) return WOL;          // Studio 3.10.7 (Paul 10:25): a 99/99/9999 cease date; Studio 3.10.9 (audit fault 3): Astute's "Whole Life" too
+    if (/whole\s*of\s*life\s*\(wol\)/.test(low) || /99\s*\/\s*99\s*\/\s*9999|no cease date/.test(low)) return WOL;          // Studio 3.10.7 (Paul 10:25): a 99/99/9999 cease date
+    if (owner && !owner.kind && /whole\s*(?:of\s*)?life|\bwol\b/.test(low)) return WOL;          /* Studio 3.10.9 (audit fault 3): a current policy's "Whole Life" (Astute's words) reads Whole of life (WOL); a quote's table is unchanged (golden) */
+    if (/whole\s*of\s*life/.test(low)) return 'Whole of life';          // Studio 3.10.7 (Paul 10:25): a 99/99/9999 cease date; Studio 3.10.9 (audit fault 3): Astute's "Whole Life" too
     if (/death/.test(low)) return 'On death';
     return raw;
   }
