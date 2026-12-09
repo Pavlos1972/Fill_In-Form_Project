@@ -76,7 +76,7 @@ function xlsx() {
   /* Studio 3.10.2 (item 3): All policies shows only the summary; the policy's lines and totals are on its own sub-tab */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001'))); await p.waitForTimeout(300);
   const pres = await p.evaluate(() => ({ h: [...document.querySelectorAll('#pres h3.plines, #pres .hcard h3.htitle')].map(e => e.textContent), lines: document.querySelectorAll('#pres table.lines tbody tr').length, txt: document.querySelector('#pres').innerText }));
-  ok(pres.h.some(t => /^BrightRock Policy schedule · 700000001$/.test(t))          /* Studio 3.9.2: the policy's heading card */ && pres.lines >= 4 && /Household needs/.test(pres.txt) && /Total covers/.test(pres.txt), '6. the policies slide shows the BrightRock policy\'s lines and totals (Studio 3.4: Total covers) without a click, under its heading card (Studio 3.9.2): ' + JSON.stringify(pres.h));
+  ok(pres.h.some(t => /^BrightRock Policy schedule · 700000001$/.test(t))          /* Studio 3.9.2: the policy's heading card */ && pres.lines >= 4 && /Household needs/.test(pres.txt) && /Policy total/.test(pres.txt), '6. the policies slide shows the BrightRock policy\'s lines and totals (Studio 3.4: Total covers) without a click, under its heading card (Studio 3.9.2): ' + JSON.stringify(pres.h));
   await p.screenshot({ path: out + '/s32-pres.png' });
   await p.evaluate(() => OV.present.close && OV.present.close());
 

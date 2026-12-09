@@ -119,6 +119,19 @@
     while (i > 1 && NAME_PARTICLES.indexOf(w[i - 1].toLowerCase()) >= 0) i--;
     return { first: w.slice(0, i).join(' '), last: w.slice(i).join(' ') };
   }
+  /* Risk Application 2.0 (Paul 09/12 13:38): the Title from the Fact Find: a man Mr (whatever his status); a woman Divorced Ms, Married (every form, civil union) Mrs, Single Miss; the gender from the Fact Find's box, else the SA ID
+     number (digits 7 to 10: 0000-4999 female, 5000-9999 male). Separated and Widowed are Mrs (Paul 13:40); a life-partner or unknown-status woman: no Title and a note. Returns { title, note }. */
+  var TITLE_MARRIED = /^(married|customary marriage|civil union)/i;
+  function titleFor(gender, marital, idno) {
+    var g = /^m(ale)?$/i.test(String(gender || '').trim()) ? 'Male' : /^f(emale)?$/i.test(String(gender || '').trim()) ? 'Female' : sexFromSaId(idno);
+    var m = String(marital || '').trim();
+    if (g === 'Male') return { title: 'Mr', note: '' };
+    if (g !== 'Female') return { title: '', note: 'Title not set: gender not known' };
+    if (/^divorced/i.test(m)) return { title: 'Ms', note: '' };
+    if (TITLE_MARRIED.test(m) || /^(separated|widowed)/i.test(m)) return { title: 'Mrs', note: '' };          // Paul 13:40: Separated and Widowed are Mrs
+    if (/^single/i.test(m)) return { title: 'Miss', note: '' };
+    return { title: '', note: 'Title not set: marital status ' + (m || 'not known') };
+  }
   function saIdValid(id) {
     var s = String(id || '').replace(/\s/g, '');
     if (!/^\d{13}$/.test(s) || !dobFromSaId(s)) return false;
@@ -254,6 +267,6 @@
     return 'Could not save ' + n + ' into that folder. This can mean OneDrive was busy syncing it.' +
       (downloaded ? ' A copy was downloaded to your Downloads folder instead: move it into the client’s folder.' : ' Your work is kept in this page: do not close it.') + empty + detail;
   }
-  var api = { WRITE_PAUSES: WRITE_PAUSES, writeVerified: writeVerified, formatSize: formatSize, saveFailKind: saveFailKind, saveFailText: saveFailText, formatPct: formatPct, isHeadingLine: isHeadingLine, headingKind: headingKind, headingBig: headingBig, sexFromSaId: sexFromSaId, splitFullName: splitFullName, num: num, money: money, money2: money2, formatMoney: formatMoney, isAmount: isAmount, parseDate: parseDate, weekdayName: weekdayName, parseTime: parseTime, formatTime: formatTime, ageAt: ageAt, isoToday: isoToday, termMonths: termMonths, formatDate: formatDate, todayDMY: todayDMY, longDate: longDate, dobFromSaId: dobFromSaId, saIdValid: saIdValid };
+  var api = { WRITE_PAUSES: WRITE_PAUSES, writeVerified: writeVerified, formatSize: formatSize, saveFailKind: saveFailKind, saveFailText: saveFailText, formatPct: formatPct, isHeadingLine: isHeadingLine, headingKind: headingKind, headingBig: headingBig, sexFromSaId: sexFromSaId, titleFor: titleFor, splitFullName: splitFullName, num: num, money: money, money2: money2, formatMoney: formatMoney, isAmount: isAmount, parseDate: parseDate, weekdayName: weekdayName, parseTime: parseTime, formatTime: formatTime, ageAt: ageAt, isoToday: isoToday, termMonths: termMonths, formatDate: formatDate, todayDMY: todayDMY, longDate: longDate, dobFromSaId: dobFromSaId, saIdValid: saIdValid };
   return api;
 });

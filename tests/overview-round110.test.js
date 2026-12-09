@@ -26,7 +26,7 @@ const pol = (s, ins) => s.blocks.policies.items.filter(i => i.insurer === ins)[0
 const entry = (s, it) => calc.policies(s).filter(e => e.item === it)[0];
 
 test('the page is 1.1 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[1234567])?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[12345678])?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.0'), 'compared as decimals');
   const h = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-view', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z])').test(h), f + ' has a new tag'));
@@ -180,7 +180,7 @@ test('Astute fills a current policy that has no schedule: only empty boxes, ONE 
 test('a schedule always beats Astute: a policy whose schedule was read is left alone, a later schedule replaces what Astute filled, a person\'s check is never touched, an older Astute never overwrites a newer one, a policy the Fact Find does not list is not added', () => {
   const s = fresh(), bud = pol(s, 'Budget Insurance'), lib = pol(s, 'Liberty');
   bud.src = { kind: 'schedule', file: 'Budget schedule.pdf', date: '01/11/2026' }; bud.st = 'verify'; bud.lines = [{ id: 'x1', type: 'other', label: 'Plan', life: { lump: 111111 }, st: 'verify', src: { kind: 'schedule' } }];
-  let r = docs.applyAstutePolicies(s, ASTUTE(), 'a.pdf', '20/11/2026'); assert.deepStrictEqual(r.filled, []); assert.match(r.skipped[0], /its schedule was read/); assert.strictEqual(bud.lines[0].life.lump, 111111);
+  let r = docs.applyAstutePolicies(s, ASTUTE(), 'a.pdf', '20/11/2026'); assert.deepStrictEqual(r.filled, []); assert.match(r.skipped[0], /its schedule is as new, or the figures agree/); assert.strictEqual(bud.lines[0].life.lump, 111111);          /* Studio 3.10.8 (Paul 13:04): no longer "a schedule always wins"; a schedule with no date stays (nothing to compare) */
   const s2 = fresh(), b2 = pol(s2, 'Budget Insurance'); b2.st = 'confirmed'; b2.by = 'person'; r = docs.applyAstutePolicies(s2, ASTUTE(), 'a.pdf', '20/11/2026'); assert.match(r.skipped[0], /checked by hand/); assert.strictEqual(b2.lines.length, 0);
   const s3 = fresh(), b3 = pol(s3, 'Budget Insurance'); docs.applyAstutePolicies(s3, ASTUTE(), 'new.pdf', '20/11/2026');
   r = docs.applyAstutePolicies(s3, ASTUTE({ policies: [{ insurer: 'Budget Insurance', policyNo: '100200300', life: 1, page: 2 }] }), 'old.pdf', '01/06/2026'); assert.match(r.skipped[0], /Astute report of a later date/); assert.strictEqual(b3.lines[0].life.lump, 750000, 'the newer report stands'); assert.strictEqual(b3.src.date, '20/11/2026');
@@ -235,7 +235,7 @@ test('the code: Astute is read in its own last phase, newest report last, and on
   [ui, pdf, pres].forEach(src => assert.ok(!/schema\.statusLabel\[q\.status\]/.test(src), 'no screen reads the old status label'));
   assert.ok(/calc\.replacementInfo\(/.test(ui) && /calc\.replacementInfo\(/.test(pdf) && /calc\.replacementInfo\(/.test(pres), 'every screen takes the replacement notes from the one function');
   assert.ok(/as\.slice\(0, -1\)\.forEach\(function \(f\) \{ log\.push\(\{ msg: 'Astute report ' \+ f\.name \+ ' was not read: a newer Astute report/.test(ui) && /return chain\(as\.slice\(-1\)/.test(ui), 'only the NEWEST Astute report of a load is read, the others are said to be skipped');
-  assert.ok(!/c\.y \+ 13\.6/.test(pdf) && /noteRows\(e\)/.test(pdf) && /colSpan: 9/.test(pdf), 'the PDF prints a policy\'s red notes as a table row of their own (nothing drawn over the policy\'s text)');
+  assert.ok(!/c\.y \+ 13\.6/.test(pdf) && /noteRows\(e\)/.test(pdf) && /colSpan: (?:9|11|N - 1)/.test(pdf), 'the PDF prints a policy\'s red notes as a table row of their own (nothing drawn over the policy\'s text)');
   assert.ok(/\['uw', q\.counterOf \? 'Counter offer terms' : 'Underwriting and replacements'\]/.test(pres) && /if \(sub === 'uw'\) return out \+ extra;/.test(pres) && !/return out \+ uwView\(q\) \+ replView\(q\);/.test(pres), 'the Presentation gives the terms and the replacements a sub-tab of their own');
   const names = (ui.match(/^\s{2,4}function ([A-Za-z0-9_]+)\(/gm) || []).map(x => x.replace(/^\s*function /, '').replace(/\($/, '')); assert.deepStrictEqual(names.filter((n, i) => names.indexOf(n) !== i), [], 'no function name twice in ov-ui.js');
 });

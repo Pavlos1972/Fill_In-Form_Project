@@ -2020,7 +2020,7 @@
     if (values.prov && /capital\s*legacy/i.test(values.prov)) put('leg_prov', 'Capital Legacy');
     put('leg_prem', values.spend); put('leg_broker', values.broker);
     vmLog('not personal risk cover: the legacy protection plan goes under Estate protection (Capital Legacy) instead');
-    if (cur !== 'cover') vmTell({ sec: 'cover', what: 'Estate protection (Capital Legacy): a legacy protection plan' + (values.spend ? ', ' + values.spend + ' p.m.' : '') });
+    if (cur !== 'other') vmTell({ sec: 'other', what: 'Estate protection (Capital Legacy): a legacy protection plan' + (values.spend ? ', ' + values.spend + ' p.m.' : '') });
     touch(); redraw();
   }
   function vmRerouteRisk(values) {

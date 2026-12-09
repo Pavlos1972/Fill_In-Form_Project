@@ -348,7 +348,8 @@
   function docRead(it) { var k = it && it.src && it.src.kind; return !!k && k !== 'factfind' && it.st !== 'ff' && it.st !== 'empty'; }
   function ffUpdates(state, ffText) {
     var j = JSON.parse(ffText), out = [], B = state.blocks, when = schema.todayDMY();
-    function srcOf(it, vs) { var s = vs || it.src || {}; return (s.kind === 'astute' ? 'Astute' : s.kind === 'factfind' ? 'Fact Find' : 'Statement') + (s.docDate || s.date ? ' ' + (s.docDate || s.date) : ''); }
+    function srcOf(it, vs) { if (!vs && it && it.latestSrc) return calc.schedWord(it); var s = vs || it.src || {}; if (!vs && s.kind === 'schedule' && !s.docDate) { var fd = calc.figFileDate(s.file); return fd ? 'Schedule ' + fd : 'Schedule'; }          /* Studio 3.10.8 (audit 3) */
+      return (s.kind === 'astute' ? 'Astute' : s.kind === 'factfind' ? 'Fact Find' : 'Statement') + (s.docDate || s.date ? ' ' + (s.docDate || s.date) : ''); }
     function box(list, row, col, label, what, to, src) {
       var from = money(row.d[col]); if (!calc.isNum(to) || (calc.isNum(from) && Math.abs(from - to) < 0.5)) return;
       out.push({ id: list + ':' + row.idx + ':' + col, kind: 'box', list: list, idx: row.idx, col: col, label: label, what: what, from: calc.isNum(from) ? calc.fmtPrem(from) : 'empty', to: calc.fmtPrem(to), src: src, value: FF_MONEY(to), text: label + ' ' + what.toLowerCase() + ' ' + (calc.isNum(from) ? calc.fmtPrem(from) : '(empty)') + ' → ' + src.toLowerCase().replace(/^fact find/, 'Fact Find') + ' ' + calc.fmtPrem(to) });
@@ -463,7 +464,8 @@
       row.d.notes = kept.concat([line]).join('\n'); hist(label + ' notes', prev, line);
     }
     function newRow(list, d, label) { j.l[list] = j.l[list] || []; j.l[list].push({ d: d, st: 'verify' }); added++; hist(label + ': new row in ' + list, '', 'added from the Overview'); return j.l[list].length - 1; }
-    function wbSrc(it, vs) { var s0 = vs || it.src || {}; return (s0.kind === 'astute' ? 'Astute' : s0.kind === 'factfind' ? 'Fact Find' : s0.kind === 'schedule' ? 'Schedule' : 'Statement') + (s0.docDate || s0.date ? ' ' + (s0.docDate || s0.date) : ''); }
+    function wbSrc(it, vs) { if (!vs && it && it.latestSrc) return calc.schedWord(it); var s0 = vs || it.src || {}; if (!vs && s0.kind === 'schedule' && !s0.docDate) { var fd = calc.figFileDate(s0.file); return fd ? 'Schedule ' + fd : 'Schedule'; }          /* Studio 3.10.8 (audit 3): the winning source and its own date, never the day it was read */
+      return (s0.kind === 'astute' ? 'Astute' : s0.kind === 'factfind' ? 'Fact Find' : s0.kind === 'schedule' ? 'Schedule' : 'Statement') + (s0.docDate || s0.date ? ' ' + (s0.docDate || s0.date) : ''); }
     function link(it, list, d) { var counts = {}, key = null; (j.l[list] || []).forEach(function (r) { key = ffKeyFor(list, r.d || {}, counts); }); it.ffKey = key; }
     /* personal risk policies */
     var rows = ffRows(j, 'risk');

@@ -129,7 +129,7 @@ srv.listen(0, async () => {
   ok(s.l.kids.map(r => r.d.name).join(',') === 'Mia Kuiper,Zoe Kuiper,Piet Kuiper' && s.l.kids[2].st === 'verify', 'the children are added (Mia was already there) and Piet is marked to verify');
   ok(/Loaded \d+ box/.test(await toast()) && /Left as typed: Full names\./.test(await toast()), 'the message says what was loaded and what was left as typed: ' + await toast());
   ok(await p.evaluate(() => document.querySelector('#meta').innerText.indexOf('Fact Find (Audio to Text) - 10.11.26 - (Anna Kuiper).json') >= 0), 'the card says where the details came from');
-  ok(await p.evaluate(() => !document.querySelector('#btnAgree').hidden) && +await p.evaluate(() => document.querySelector('#sVerify').textContent) === 4, 'the Progress card counts what is to verify (ID number, cell, e-mail, Piet): ' + await p.evaluate(() => document.querySelector('#sVerify').textContent));
+  ok(await p.evaluate(() => !document.querySelector('#btnAgree').hidden) && +await p.evaluate(() => document.querySelector('#sVerify').textContent) === 5, 'the Progress card counts what is to verify (ID number, cell, e-mail, Piet and, since Risk Application 2.0, the Title): ' + await p.evaluate(() => document.querySelector('#sVerify').textContent));
   await p.click('[data-row="kids|2"] .badge.verify'); await p.waitForTimeout(100);
   ok((await st()).l.kids[2].st === 'confirmed', 'clicking the amber tag agrees one child');
   await page('client'); await p.click('[data-field="idno"] .badge.verify'); await p.waitForTimeout(100);

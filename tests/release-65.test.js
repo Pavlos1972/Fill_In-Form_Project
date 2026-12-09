@@ -69,7 +69,7 @@ test('6.5: typing and voice move a Capital Legacy row too; the version and tags'
   const ui = app('js/ui.js');
   assert.match(ui, /key === 'risk' && \(k === 'prov' \|\| k === 'notes'\) && riskLegacyMove\('typed'\)/);
   assert.match(ui, /c\.list === 'risk'\) setTimeout\(function \(\) \{ riskLegacyMove\('voice'\)/);
-  assert.strictEqual(schema.version, '6.5'); assert.strictEqual(require(APP + '/js/build.js').BUILD, '6.5');
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="6.5">'), f));
-  assert.match(app('index.html'), /js\/store\.js\?v=20261209c/); assert.match(app('index.html'), /js\/ui\.js\?v=20261209c/);
+  assert.match(schema.version, /^6\.[56]$/); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);          // 6.6 followed
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="' + schema.version + '">'), f));
+  assert.match(app('index.html'), /js\/store\.js\?v=20261209c/); assert.match(app('index.html'), /js\/ui\.js\?v=20261209[cd]/);
 });

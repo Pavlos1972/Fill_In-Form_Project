@@ -72,8 +72,8 @@ test('fault 3: both applications park the draft when opened from a quote, with n
 });
 test('versions: Studio 3.10.4, Risk Application 1.9, Investment Application 1.7', () => {
   assert.ok(/^3\.10\.[4-9]$/.test(OV.schema.pageVersion));
-  assert.strictEqual(require(APP + '/js/sr-schema.js').version, '1.9');
-  assert.strictEqual(require(APP + '/js/cs-schema.js').version, '1.7');
+  assert.ok(['1.9', '2.0'].includes(require(APP + '/js/sr-schema.js').version));
+  assert.ok(['1.7', '1.8'].includes(require(APP + '/js/cs-schema.js').version));
 });
 
 /* ---------- the Fix Skills chat's test of 95ddf8d: one client's overview in ANOTHER client's folder (invented names) ---------- */

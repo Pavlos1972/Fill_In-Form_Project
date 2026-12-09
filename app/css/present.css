@@ -516,3 +516,9 @@
 
 /* Studio 3.10.7 (item B) */
 .pres .legmiss { color: #b45309; }
+/* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): the other life of a joint policy greyed; Policy total; ONE Total covers table at the bottom */
+.pres .ptbl tr.spouse td { color: #8a97a2; background: #fafbfc; } .pres .ptbl tr.spouse td .a { color: #8a97a2; } .pres .ptbl small.spnote { display: block; color: #8a97a2; }
+.pres .ptbl tr.tot.ptotal td { background: #f6f8fa; font-weight: 600; }
+.pres .ptw.totcov, .pres .totcov { border: 2px solid #2E9E57; border-radius: 14px; margin-top: 14px; overflow: hidden; }
+.pres .totcov th { background: #E7F6EC; color: #1f6b3b; } .pres .totcov th.tch { text-align: left; }
+.pres .totcov tr.grand td { background: #FCEBDD; font-weight: 700; } .pres .totcov tr.totnote td { font-size: 12px; color: #6b7a86; }

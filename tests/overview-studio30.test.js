@@ -107,7 +107,7 @@ test('spec 4.4 (Studio 3.3, item 1: the totals are ALWAYS the lines added up): a
   assert.deepStrictEqual(calc.shownTotals(q).lsd, { lump: 12900000, monthly: 82000 });
   q.printedTotals.life.lump = 7000000; assert.strictEqual(calc.shownTotals(q).life.lump, calc.totals(q).life.lump, 'the lines added up are what is displayed (Studio 3.3)');
   assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'totals.printed' && /R7,000,000/.test(p.message)));
-  assert.ok(/var t = shownTotals\(x\);[\s\S]{0,1500}return \{ (?:show: show, extras: extrasLine\(x(?:, placed)?\), )?cols: STD_COLS/.test(app('js/ov-calc.js')), 'Studio 3.4: the standard table takes its totals from shownTotals');
+  assert.ok(/var t = shownTotals\(x\);[\s\S]{0,3500}return \{ (?:show: show, (?:retrCol: pol, ncol: pol \? 11 : 10, )?extras: extrasLine\(x(?:, placed)?\), )?cols: STD_COLS/.test(app('js/ov-calc.js')), 'Studio 3.4: the standard table takes its totals from shownTotals');
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/T\.totals\[0\]/.test(app(f)) && /T\.totals\[1\]/.test(app(f)), f + ' draws the standard table\'s totals'));
 });
 
@@ -145,7 +145,7 @@ test('acceptance 2 (the layout): every page has its title, one grey line, its ta
   const ui = app('js/ov-ui.js');
   ['policiesBlock', 'groupBlock', 'investmentsBlock', 'retireHTML', 'otherBlock', 'needsHTML', 'servicingPage', 'newPage', 'goalsPage'].forEach(f => { const i = ui.indexOf('function ' + f + '('); assert.ok(i > 0 && /pnote\(/.test(ui.slice(i, ui.indexOf('\n  }\n', i))), f + ' starts with the one grey line'); });
   ['No personal risk policies in place.', 'No group benefits in place.', 'No personal investments in place.', 'No retirement funds in place.', 'No FNA on file.', 'No servicing quotes this review.', 'No new policy quotes this review.'].forEach(t => assert.ok(ui.indexOf(t) > 0, t));
-  ['policyTots', 'invTots'].forEach(f => assert.ok(/'<tr class="tot grand"><td(?: colspan="2")?>(?:Total<\/td>|' \+ \(biz \? 'Total business cover' : 'Total(?: covers)?'\) \+ '<\/td>)/.test(ui.slice(ui.indexOf('function ' + f + '('), ui.indexOf('function ' + f + '(') + 600)), f + ': one Total row'));
+  ['policyTots', 'invTots'].forEach(f => assert.ok(/'<tr class="tot grand"(?: data-totcov="1")?><td(?: colspan="2")?>(?:Total<\/td>|' \+ \(biz \? 'Total business cover' : (?:'Total(?: covers)?'|calc\.TOTAL_COVERS)\) \+ '<\/td>)/.test(ui.slice(ui.indexOf('function ' + f + '('), ui.indexOf('function ' + f + '(') + 1800)), f + ': one Total row'));
   assert.ok(!/class="blue"/.test(ui.slice(ui.indexOf('function policiesBlock('), ui.indexOf('function goalsPage('))), 'no blue help boxes on the pages');
 });
 

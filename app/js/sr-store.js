@@ -263,6 +263,8 @@
     put('cell', ff('cell'));
     put('work', ff('work'));
     put('email', ff('pemail') || ff('wemail'));
+    titleFromFF(state, ff('gender'), ff('marital'), ff('idno'), rep);          // Risk Application 2.0
+    if (!state.f.insurer.v && state.f.quote_name && state.f.quote_name.v) { var qh = insurerHit(state.f.quote_name.v); if (qh) put('insurer', qh); }          // Risk Application 2.0: the quote already known names its insurer
     var have = state.l.kids.map(function (r) { return String(r.d.name).toLowerCase(); });
     ((j.l && j.l.kids) || []).forEach(function (r) {
       var d = (r && r.d) || {}, nm = [d.name, d.sname].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' ');
@@ -278,18 +280,29 @@
 
   /* Studio 4.0 (Paul's GO 04/12 14:50): a NEW quote's Application button (the Studio, the Presentation) opened this page: the quote's own details fill the cover boxes, in the same way as Load from Fact Find (amber "verify", a typed box kept).
      q: { insurer, number, name, premium, startDate }. Returns the same report. */
+  function insurerHit(v) {
+    var n = String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''); if (!n) return null;
+    return (schema.fieldsById.insurer.o || []).filter(function (o) { var on = o.toLowerCase().replace(/[^a-z0-9]/g, ''); return n === on || n.indexOf(on) === 0; })[0] || null;
+  }
+  /* Risk Application 2.0 (Paul 13:38): the Title from the Fact Find's gender (else the ID number) and marital status, amber; a typed Title is never replaced; a woman the rule does not cover keeps no Title and a note */
+  function titleFromFF(state, gender, marital, idno, rep) {
+    var t = util.titleFor(gender, marital, idno), b = state.f.title;
+    if (b.v !== '') { delete state.titleNote; return; }
+    if (t.title) { state.f.title = { v: t.title, st: 'verify' }; delete state.titleNote; if (rep) rep.loaded.push('Title'); }
+    else { state.f.title = { v: '', st: 'verify' }; state.titleNote = t.note; }
+  }
   function loadFromQuote(state, q) {
     q = q || {}; var rep = { loaded: [], kept: [], children: 0 };
     var put = function (id, v) { var f = schema.fieldsById[id], b = state.f[id], val = tidy(id, v); if (!f || val === '' || b.v === val) return; if (b.v !== '') { rep.kept.push(f.l); return; } state.f[id] = { v: val, st: 'verify' }; links(state, id); rep.loaded.push(f.l); };
-    var ins = String(q.insurer || '').replace(/\s+/g, '').toLowerCase(), hit = (schema.fieldsById.insurer.o || []).filter(function (o) { return o.replace(/\s+/g, '').toLowerCase() === ins; })[0];
-    if (hit) put('insurer', hit);
+    var hit = insurerHit(q.insurer) || insurerHit(q.name);          /* Risk Application 2.0 (Paul 13:38): always from the quote (BrightRock Life Ltd, BRIGHTROCK, the quote's name), another insurer as written */
+    if (hit) put('insurer', hit); else if (String(q.insurer || '').trim()) put('insurer', String(q.insurer).trim());
     put('quote', q.number); put('quote_name', q.name);
     if (q.premium != null && q.premium !== '') put('premium', String(q.premium));
     put('start_date', q.startDate);
     if (!state.f.product.v) put('product', 'Personal Covers');          // a new personal risk quote of the Client Overview is personal cover
     return rep;
   }
-  return { spouseOf: spouseOf, addSpouse: addSpouse, loadFromQuote: loadFromQuote, blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
+  return { titleFromFF: titleFromFF, insurerHit: insurerHit, spouseOf: spouseOf, addSpouse: addSpouse, loadFromQuote: loadFromQuote, blank: blank, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, acceptAll: acceptAll, shown: shown, counts: counts, leftIn: leftIn,
     clientName: clientName, pdfFileName: pdfFileName, baseFileName: baseFileName, premiumLabel: premiumLabel, insurerShort: insurerShort, toJSON: toJSON, fromJSON: fromJSON, loadFromFactFind: loadFromFactFind,
     pctNum: pctNum, tidy: tidy, productName: productName, ownerCandidates: ownerCandidates, fillOwnerFrom: fillOwnerFrom, autoOwner: autoOwner, syncPayer: syncPayer, APP_ID: APP_ID };
 });

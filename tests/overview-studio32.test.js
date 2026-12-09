@@ -62,8 +62,8 @@ test('item 3: one ACI box on a policy (10% fixed or 7.5% + age rated); disabilit
   const pol = { lines: [], benefits: {} }; docs.applyPolicy(s, pol, { insurer: 'BrightRock', lines: [] }, 'BR schedule.pdf'); assert.strictEqual(pol.ipAge, 65); assert.strictEqual(pol.cession, false);
   docs.applyPolicy(s, pol, { insurer: 'BrightRock', ipAge: 70, ceded: true, lines: [] }, 'BR schedule.pdf'); assert.strictEqual(pol.ipAge, 70); assert.strictEqual(pol.cession, true);
   // Studio 3.10.2: the Monthly premium label may carry the small policy-fee line
-  assert.ok(/'<tr class="tot prem"><td colspan="9">Monthly premium' \+ \(T\.feeNote [^\n]*'<\/td><td class="c">' \+ \(calc\.isNum\(T\.premium\)/.test(ui), 'the Studio (Studio 3.4: the label over nine columns, the premium in the Premium column at the right end, for a policy and a quote alike; Studio 3.9.2: no rates in the bar, they show once in the heading)');
-  assert.ok(/rows\.push\(\[\{ content: t\('Monthly premium'( \+ \(T\.feeNote[^\n]*?)?\)[^\n]*colSpan: 9[^\n]*\{ content: t\(AP\(T\.premium\)\), styles: \{ halign: 'right'/.test(app('js/ov-pdf.js')) && !/t\('Monthly premium' \+ \(T\.rates/.test(app('js/ov-pdf.js')), 'the PDF (Studio 3.9.2: the label alone, the rates once beside the number)');
+  assert.ok(/'<tr class="tot prem"><td colspan="(?:9|' \+ \(N - 1\) \+ ')">Monthly premium' \+ \(T\.feeNote [^\n]*'<\/td><td class="c">' \+ \(calc\.isNum\(T\.premium\)/.test(ui), 'the Studio (Studio 3.4: the label over nine columns, the premium in the Premium column at the right end, for a policy and a quote alike; Studio 3.9.2: no rates in the bar, they show once in the heading)');
+  assert.ok(/rows\.push\(\[\{ content: t\('Monthly premium'( \+ \(T\.feeNote[^\n]*?)?\)[^\n]*colSpan: (?:9|N - 1)[^\n]*\{ content: t\(AP\(T\.premium\)\), styles: \{ halign: 'right'/.test(app('js/ov-pdf.js')) && !/t\('Monthly premium' \+ \(T\.rates/.test(app('js/ov-pdf.js')), 'the PDF (Studio 3.9.2: the label alone, the rates once beside the number)');
 });
 
 test('item 4: the group benefits come from the newest statement found, with a plain note of its year until this review\'s statement replaces it', () => {
@@ -81,7 +81,7 @@ test('item 5: the number beside a menu entry says "to check"', () => {
 
 test('item 6: the Presentation shows every BrightRock policy\'s lines without a click', () => {
   const pr = app('js/ov-present.js');
-  assert.ok(/every BrightRock policy shows ALL its lines/.test(pr) && /\+ lineTabs(?: \+ post)?;/.test(pr));
+  assert.ok(/every BrightRock policy shows ALL its lines/.test(pr) && /\+ lineTabs(?: \+ totTbl)?(?: \+ post)?;/.test(pr));
 });
 
 test('item 7: Client details keeps only who the client is and the three dates, as cards; the other keys stay in the file', () => {

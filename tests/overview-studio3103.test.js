@@ -142,7 +142,7 @@ test('3.10.3 item 4b correction (Paul 14:48): investment proposals are never set
 
 const SR = { schema: require(APP + '/js/sr-schema.js'), store: require(APP + '/js/sr-store.js') };
 test('Risk Application 1.8 item 2: "Add spouse" adds a beneficiary row from the Fact Find\'s spouse (amber, relation Spouse), only when the Fact Find has a spouse, never twice (fails on 1.7)', () => {
-  assert.ok(['1.8', '1.9'].includes(SR.schema.version));
+  assert.ok(['1.8', '1.9', '2.0'].includes(SR.schema.version));
   const st = SR.store.blank();
   assert.strictEqual(SR.store.spouseOf(st), null, 'no Fact Find: no button');
   const ff = { app: 'wr-fact-find', f: { fname: { v: 'Lena' }, sname: { v: 'Voss' }, sp_name: { v: 'Tomas' } }, l: {} };
@@ -287,8 +287,10 @@ test('item 6: an extra benefit (a Retrenchment Protector) is read as its own ite
   assert.strictEqual(OV.calc.totals(item).ip.monthly, 20000, 'the income protector keeps its own figure: the Retrenchment Protector is never added');
   const T = OV.calc.stdTable(item, s);
   /* Studio 3.10.7 (Fix Skills chat, Paul 09/12): each life's monthly extra benefit sits UNDER that life's income protector (small type, never in a total); the Other benefits line keeps only one with no income protector to sit under */
-  const xb = T.rows.filter(r => r.cells && r.cells.ip && r.cells.ip.xben).map(r => [!!r.other, r.cells.ip.xben.join(' ')]);
-  assert.deepStrictEqual(xb.slice().sort(), [[false, 'R3,500.00 p.m. Retrenchment Protector'], [true, 'R4,000.00 p.m. Retrenchment Protector']], JSON.stringify(xb));
+  /* Studio 3.10.8 (Paul's approved mock-up): on a POLICY the Retrenchment Protector has its own column (each life's on its own row), never under or in the income protector */
+  const xb = T.rows.filter(r => typeof r.retr === 'number').map(r => [!!r.other, r.retr]);
+  assert.deepStrictEqual(xb.slice().sort(), [[false, 3500], [true, 4000]], JSON.stringify(xb));
+  assert.ok(!T.rows.some(r => r.cells && r.cells.ip && r.cells.ip.xben), 'not under the income protector any more');
   assert.ok(xb.length === 2, 'both lives: ' + JSON.stringify(xb));
   assert.strictEqual(T.extras, '', 'not listed twice');
   assert.match(app('js/ov-ui.js'), /esc\(T\.extras\)/); assert.match(app('js/ov-pdf.js'), /content: t\(T\.extras\)/); assert.match(app('js/ov-present.js'), /esc\(T\.extras\)/);
@@ -319,7 +321,8 @@ test('item 6: the product guide (written by the skill after an online look-up): 
 
 test('item 7: a joint policy\'s table has no totals rows; Total income protected only on a BrightRock table (an other insurer\'s policy and a comparative quote have none); the policies summary still counts only this person\'s own lines (fails on a5947ea)', () => {
   const s = jointState('Lise', 'Female'), j = readJoint(s, JOINT), T = OV.calc.stdTable(j, s);
-  assert.deepStrictEqual(T.show, { covers: false, income: false }, 'joint: no totals rows');
+  assert.deepStrictEqual(T.show, { covers: true, income: false }, 'Studio 3.10.8 (Paul\'s approved mock-up): a joint policy has its Policy total (the client\'s own life); no Total income protected');
+  assert.match(T.totals[0].label, /^Policy total \(/, 'Policy total (<client>)');
   assert.strictEqual(OV.calc.policySummary(j).life, 1500000, 'her own lines only');
   const lib = { insurer: 'Liberty', lines: [OV.store.newLine('other', { label: 'Life cover' })] }; lib.lines[0].life.lump = 1000000;
   assert.deepStrictEqual(OV.calc.stdTable(lib, s).show, { covers: true, income: false }, 'another insurer: Total covers only');

@@ -127,8 +127,10 @@
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
         return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, xben: cell.xben || null, cede: cell.cede || null, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
       };
-      var row = [{ content: t(need), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip'),
-        r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-')];
+      var sp = T.retrCol && r.other, grey = sp ? { textColor: MUTED, fillColor: [250, 251, 252] } : null;          /* Studio 3.10.8: the other life's row of a joint policy is greyed and never counted */
+      var row = [{ content: t(need + (sp ? '\nspouse, not counted' : '')), styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall, textColor: sp ? MUTED : INK } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip')];
+      if (T.retrCol) row.push(calc.isNum(r.retr) ? right(PM(r.retr), grey || undefined) : right('N/A', { textColor: MUTED }));          /* Studio 3.10.8 (Paul's approved mock-up): the Retrenchment column of a policy */
+      row.push(r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-'));
       if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontSize: FS.small, textColor: T.aci ? INK : AMBERTXT } });          /* Studio 3.4: the small font keeps whole words in the narrow ACI column */
       row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT, fontSize: FS.small } : undefined));
       if (k === 0) row.push({ content: t(AP(T.premium) + (T.premiumLabel ? '\nJoint premium' : '') + (T.premiumOther ? '\n(per life)' : '')), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontStyle: 'bold' } });          /* Studio 3.10 (item 9): the long joint label is a full-width row under the table, never squeezed into the narrow premium cell */
@@ -174,32 +176,35 @@
   function ageHead(age) { return age ? '\nAge ' + age : ''; }
   function stdHeadRow(c, age, first) {
     var h = calc.stdHead(c, curState), ag = age ? ageHead(age) : '\n' + h.age;
-    return [[first || h.need, h.term, h.life, h.sev, h.lsd + ag, h.ip + ag, h.wait, h.aci, h.abi, h.prem].map(function (x, i) { return i > 1 ? { content: x, styles: { halign: 'right' } } : x; })];
+    var T = calc.stdTable(c, curState), cols = [first || h.need, h.term, h.life, h.sev, h.lsd + ag, h.ip + ag].concat(T.retrCol ? [calc.RETR_LABEL] : [], [h.wait, h.aci, h.abi, h.prem]);
+    return [cols.map(function (x, i) { return i > 1 ? { content: x, styles: { halign: 'right' } } : x; })];
   }
   function totalRows(c, bal, isPolicy) {
     var T = calc.stdTable(c, curState), cv = T.totals[0], iv = T.totals[1];
+    var N = T.ncol || 10;          /* Studio 3.10.8: a policy's table has the Retrenchment column */
     var tot = function (label, cells, fill, reds) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (x, i) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
     var red = bal && !bal.ok ? [bal.red.life, false, bal.red.lsd, bal.red.ip] : null;          // Studio 3.2 (item 10): the income balance rule
-    var rows = [T.show.covers && tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), PM(cv.ip)], ORANGE), T.show.income && tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)], ORANGE, red)].filter(Boolean);          /* Studio 3.10.3 (item 7) */
+    var rows = [T.show.covers && tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), PM(cv.ip)].concat(T.retrCol ? [PM(cv.retr)] : []), ORANGE), T.show.income && tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)].concat(T.retrCol ? [''] : []), ORANGE, red)].filter(Boolean);          /* Studio 3.10.3 (item 7) */
     if (!T.show.income) red = null;
-    if (red) rows.push([{ content: t(bal.sentence), colSpan: 10, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
+    if (red) rows.push([{ content: t(bal.sentence), colSpan: N, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
     var rf = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (q) { return calc.refsTotal(c, q).map(function (r) { return r.text; }).join('\n'); }) : [];
-    if (T.extras) rows.push([{ content: t(T.extras), colSpan: 10, styles: { halign: 'left', fontStyle: 'normal', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);          /* Studio 3.10.3 (item 6) */
-    if (rf.some(Boolean)) rows.splice((T.show.covers ? 1 : 0) + (T.show.income ? 1 : 0), 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
-    rows.push([{ content: t('Monthly premium' + (T.feeNote ? ' \u00b7 ' + T.feeNote.replace(/ \(not printed.*$/, '') : ''))          /* Studio 3.9.2: the rates once, beside the number; Studio 3.10.2: the policy fee included */, colSpan: 9, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(T.premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]);
+    if (T.extras) rows.push([{ content: t(T.extras), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);          /* Studio 3.10.3 (item 6) */
+    if (rf.some(Boolean)) rows.splice((T.show.covers ? 1 : 0) + (T.show.income ? 1 : 0), 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), (T.retrCol ? [''] : []), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
+    rows.push([{ content: t('Monthly premium' + (T.feeNote ? ' \u00b7 ' + T.feeNote.replace(/ \(not printed.*$/, '') : ''))          /* Studio 3.9.2: the rates once, beside the number; Studio 3.10.2: the policy fee included */, colSpan: N - 1, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }, { content: t(AP(T.premium)), styles: { halign: 'right', fontStyle: 'bold', fillColor: BLUE } }]);
     return rows;
   }
-  var POL_W = STD_W;
+  var POL_W = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];
+  var POL_SUM = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];          /* Studio 3.10.8: the policies summary and its Total covers table keep the 71 mm name cell (the broker line on one line) */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (the same 273 mm) */
   function linesTable(doc, y, c, isPolicy, age) {
-    var body = stdBody(c);
+    var body = stdBody(c), W = calc.stdTable(c, curState).retrCol ? POL_W : STD_W;
     if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c), isPolicy));          // spec 4.4: every table has its totals rows
     var JT = body.length && calc.isJoint(c) ? calc.stdTable(c, curState) : null;          /* Studio 3.10 (item 2): the joint premium label in full, under the lines */
-    if (JT && (JT.premiumLabel || JT.premiumOther)) body.push([{ content: t([JT.premiumLabel, JT.premiumOther].filter(Boolean).join('   ')), colSpan: STD_W.length, styles: { halign: 'left', fontStyle: 'italic', textColor: DEEP } }]);
+    if (JT && (JT.premiumLabel || JT.premiumOther)) body.push([{ content: t([JT.premiumLabel, JT.premiumOther].filter(Boolean).join('   ')), colSpan: W.length, styles: { halign: 'left', fontStyle: 'italic', textColor: DEEP } }]);
     if (!body.length) return y;
     var head = stdHeadRow(c, age);
     var tOwner = isPolicy ? c : calc.isServicing(c) ? calc.quoteTermsItem(c) : null;          /* Studio 3.9.1: a servicing quote's own terms too */
-    if (tOwner) { var rl = ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.policyTermLabels(tOwner, pid).join('\n'); }); if (rl.some(Boolean)) head.push(['', ''].concat(rl.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), ['', '', '', ''])); }          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
-    return table(doc, y, { head: head, body: body, colw: STD_W, align: ['left', 'left'], draw: drawOv });
+    if (tOwner) { var rl = ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.policyTermLabels(tOwner, pid).join('\n'); }); if (rl.some(Boolean)) head.push(['', ''].concat(rl.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), W === POL_W ? ['', '', '', '', ''] : ['', '', '', ''])); }          /* Studio 3.9 (Paul): a current policy's loadings and exclusions in small red under the pillar heading */
+    return table(doc, y, { head: head, body: body, colw: W, align: ['left', 'left'], draw: drawOv });
   }
   /* Studio 3.9 (Paul): the "Loadings and exclusions" of a current policy, under its premium and above its change moment pay-out: each loading (pillar, %), each exclusion (number, type, the insurer's own wording). The PDF is the full record: printed open.
      Nothing is printed while the terms were not checked (a page that could not be read is an amber check in the Studio, never the "no terms" line). */
@@ -368,9 +373,9 @@
     };
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
-      var pn = calc.policyNote(state, e, ri), out = [], mk = function (txt, red) { return [{ content: t(txt), colSpan: 10, styles: { halign: 'left', fontStyle: red ? 'bold' : 'normal', textColor: red ? RED : MUTED, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]; };
+      var pn = calc.policyNote(state, e, ri), out = [], mk = function (txt, red) { return [{ content: t(txt), colSpan: 11, styles: { halign: 'left', fontStyle: red ? 'bold' : 'normal', textColor: red ? RED : MUTED, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]; };
       var rp = calc.ratesOf(state, e.item); if (rp) out.push(mk(rp.label, true));          /* Studio 3.9.1 (Paul 15:16): the rates in red in the policy's cell */
-      var pc = calc.pendingChange(state, e.item); if (pc) out.push([{ content: t('Pending: ' + pc.text), colSpan: 10, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]);          // round 2.7: an accepted change not in force yet
+      var pc = calc.pendingChange(state, e.item); if (pc) out.push([{ content: t('Pending: ' + pc.text), colSpan: 11, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]);          // round 2.7: an accepted change not in force yet
       if (!pn) return out;
       out.push(mk(pn.text, true)); if (pn.brokerText) out.push(mk(pn.brokerText, pn.record === 'moves' && !pn.date));
       return out;
@@ -378,16 +383,19 @@
     var rows = ps.map(function (e) {
       var su = calc.policySummary(e.item), has = calc.activeLines(e.item).length, w = su.wait;          /* Studio 3.5.2 (item 3) */
       /* a very short description of each benefit, read from the schedule, in small grey under its amount (up to three short lines, never cut mid-word) */
-      var bn = e.item.benefits || {}, cw = { life: 30, sev: 27, lsd: 30, ip: 27 }, dl = {}, most = 0;
+      var bn = e.item.benefits || {}, cw = { life: 30, sev: 24, lsd: 31, ip: 29 }, dl = {}, most = 0;
       ['life', 'sev', 'lsd', 'ip'].forEach(function (k) { dl[k] = []; if (bn[k]) { setText(doc, MUTED, FS.small, false); dl[k] = doc.splitTextToSize(t(bn[k]), cw[k] - 3.5); if (dl[k].length > 3) { dl[k] = dl[k].slice(0, 3); dl[k][2] = dl[k][2].replace(/\s*\S*$/, '') + '...'; } } most = Math.max(most, dl[k].length); });
       var amtCell = function (k, txt) { return most ? { content: '', ov: { pol: txt, desc: dl[k] }, styles: { minCellHeight: 7.6 + 3.4 * most } } : right(txt); };
-      return [[tickCell(e), amtCell('life', has ? A(su.life) : '-'), amtCell('sev', has ? A(su.sev) : '-'), amtCell('lsd', has ? A(su.lsd) : '-'), amtCell('ip', has ? PM(su.ip) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
+      return [[tickCell(e), amtCell('life', has ? A(su.life) : '-'), amtCell('sev', has ? A(su.sev) : '-'), amtCell('lsd', has ? A(su.lsd) : '-'), amtCell('ip', has ? PM(su.ip) : '-'), right(has ? PM(su.retr) : '-'), right(w || '-'), right(calc.fmtAci(e.item) || '-', { fontSize: FS.small }), right(calc.abiList(e.item) || '-'), right(AP(e.item.premium))]].concat(noteRows(e));
     }).reduce(function (a, b) { return a.concat(b); }, []);
-    var tot = function (label, tt, prem, fill) { var f = function (s) { return right(s, { fontStyle: 'bold', fillColor: fill }); }; return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }, f(A(st.life)), f(A(st.sev)), f(A(st.lsd)), f(PM(st.ip)), f(''), f(''), f(''), f(AP(prem))]; }, st = calc.policySummaryTotals(state, list);
-    rows.push(tot(list ? 'Total business cover' : 'Total covers', pt.all, pt.premium.all, ORANGE));
-    var jn = calc.jointNotes(state, list); if (jn.length) rows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 10, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */          // Studio 3.0 (spec 3): one Total row
+    /* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): ONE Total covers row at the BOTTOM, below the last policy: the client's own cover across every policy, five figures (the Retrenchment protector in its own column)
+       and the premium, then the note (how the life cover adds up; the spouse's figures never added) */
+    var st = calc.policySummaryTotals(state, list), F = function (s, al) { return { content: t(s), styles: { halign: al || 'right', fontStyle: 'bold', fillColor: ORANGE } }; };
+    var totRows = [[{ content: t(list ? 'Total business cover' : calc.TOTAL_COVERS), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, F(A(st.life)), F(A(st.sev)), F(A(st.lsd)), F(PM(st.ip)), F(PM(st.retr)), { content: '', colSpan: 3, styles: { fillColor: ORANGE } }, F(AP(pt.premium.all))]];          /* the same columns as the policy table above: every total under its pillar */
+    totRows.push([{ content: t(calc.totalCoversNote(state, list)), colSpan: 11, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);
+    var jn = calc.jointNotes(state, list); if (jn.length) totRows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 11, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */
     /* round 2.4: a heading sits over its figures (right-aligned like them), and the totals rows sit under the same columns */
-    y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: STD_W, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
+    y = table(doc, y, { head: [[{ content: 'Policy', colSpan: 2 }].concat(['Life cover', 'Severe illness', 'Lump sum disability' + age, 'Income protector' + age, calc.RETR_LABEL, 'Waiting period', 'ACI', 'ABI', 'Premium'].map(function (h) { return { content: h, styles: { halign: 'right' } }; }))], colw: POL_SUM, align: ['left', 'left'], body: rows, draw: drawOv });          // Studio 3.4: the standard table's columns
     ps.forEach(function (e) {
       var lines = calc.activeLines(e.item); if (!lines.length) return;          // Studio 3.1 (fault 1): every policy with lines has its table and its three totals rows
       var phd = t(calc.polName(e.item) + (e.item.product ? ' \u00b7 ' + e.item.product : '') + ' \u00b7 ' + calc.polStart(e.item)), rpp = calc.ratesOf(state, e.item);
@@ -396,6 +404,7 @@
       y = policyTermsPDF(doc, y + 2, e.item);
       y = cmpTable(doc, y + 4, e.item, state);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines
     });
+    y = table(doc, y + 6, { head: [[{ content: t(calc.totalCoversHeading(state, list, !!list)), colSpan: 2, styles: { halign: 'left' } }].concat(['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector', calc.RETR_LABEL].map(function (h) { return { content: h, styles: { halign: 'right' } }; }), [{ content: '', colSpan: 3 }, { content: 'Premium', styles: { halign: 'right' } }])], colw: POL_SUM, align: ['left', 'left'], body: totRows });          /* Studio 3.10.8: its own table, below the last policy */
     return y;
   }
   /* Round 2.9: Retirement funds (rulebook section 5): Fund / Start date / Value / Date (year in brackets when older) / Contributions / Rate of return, with a total. */

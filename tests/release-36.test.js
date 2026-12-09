@@ -12,7 +12,7 @@ const fresh = () => store.blank();
 const set = (s, id, v, st) => store.setField(s, id, v, st);
 const ctx = s => store.ctxFor(s);
 
-test('the version is 5.5 or later (3.6 added what this file tests)', () => { assert.match(schema.version, /^(?:5\.[56789]|6\.[012345](?:\.1)?)$/); });
+test('the version is 5.5 or later (3.6 added what this file tests)', () => { assert.match(schema.version, /^(?:5\.[56789]|6\.[0123456](?:\.1)?)$/); });
 
 /* ---------- money and dates ---------- */
 test('number words with "and a half" and ranges: read right, or not read at all', () => {

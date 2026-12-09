@@ -133,7 +133,7 @@ test('(2a) the Legacy protection plan row keeps Upload policy schedule, View pol
 
 /* ---------- (3) and (3a) one Total covers row of the client's own lines; the joint policy stays as it is ---------- */
 test('(3) one Total covers row under the policy summary on the screen, the PDF and the Presentation', () => {
-  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/'Total business cover' : 'Total covers'/.test(app(f)), f));
+  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/'Total business cover' : (?:'Total covers'|calc\.TOTAL_COVERS)/.test(app(f)), f));
   const { s } = withPlan(); assert.ok(pdfPages(s).some(p => /Personal risk policies/.test(p) && /Total covers/.test(p)), 'the PDF prints Total covers under the summary');
 });
 test('(3a) a joint policy stays under Personal risk policies with both lives; the Total covers row counts only this overview\'s own life', () => {
@@ -144,7 +144,8 @@ test('(3a) a joint policy stays under Personal risk policies with both lives; th
   check.settleAll(s);
   assert.ok(calc.policies(s).some(e => e.item === p), 'the joint policy stays under Personal risk policies');
   const T = calc.stdTable(p, s); assert.ok(T.rows.some(r => r.other), 'its table still shows the other life\'s amounts');
-  assert.deepStrictEqual(calc.policySummaryTotals(s), before, 'the other life, its extra benefits and the Capital Legacy plan are never in Total covers');
+  const after = calc.policySummaryTotals(s); ['life', 'sev', 'lsd', 'ip'].forEach(k => assert.deepStrictEqual(after[k], before[k], k + ': the other life and the Capital Legacy plan are never in Total covers'));
+  assert.strictEqual(after.retr, 1200, 'Studio 3.10.8 (Paul 09/12 12:38): the client\'s own Retrenchment Protector is in Total covers, in its own column');
 });
 
 /* ---------- (4) BrightRock cession confirmation letters ---------- */
@@ -221,9 +222,9 @@ test('(4a) Load picks up every cession letter in a policy folder and its sub-fol
   assert.ok(/readCessions\(o\.cessions \|\| \[\], log\)/.test(ui));
 });
 test('version 3.10.5, the layout stays 0.1, the changed scripts carry new tags; the contract names the new optional keys', () => {
-  assert.ok(/^3\.10\.[567]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^3\.10\.[5678]$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui', 'ov-view', 'ov-store', 'folders'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261208f') >= 0 || h.indexOf(n + '.js?v=20261209a') >= 0 || h.indexOf(n + '.js?v=20261209b') >= 0, n));
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui', 'ov-view', 'ov-store', 'folders'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261208f') >= 0 || h.indexOf(n + '.js?v=20261209a') >= 0 || h.indexOf(n + '.js?v=20261209b') >= 0 || h.indexOf(n + '.js?v=20261209d') >= 0, n));
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/revision qq/i.test(c) && /cessions/.test(c) && /ovInst/.test(c) && /cessionsLoose/.test(c));
 });

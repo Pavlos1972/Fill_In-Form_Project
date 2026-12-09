@@ -81,10 +81,10 @@ srv.listen(0, async () => {
     ok(!W.scr && W.wol && !W.pdf && !W.pres, '(WOL) the screen shows Whole of life (WOL), and 99/99/9999 is nowhere on the screen, in the PDF or in the Presentation: ' + JSON.stringify(W));
     ok(d.extras && d.extras.length === 2 && d.extras[0].monthly === 11111.11 && d.extras[1].monthly === 12345.67 && /MRS/.test(d.extras[0].lifeAssured), '(A) each life\'s Retrenchment Protector: ' + JSON.stringify(d.extras));
     await p.evaluate(() => { OV.app.go('policies'); if (OV.app.openAll) OV.app.openAll(); }); await p.waitForTimeout(500);
-    const xs = await p.evaluate(() => Array.from(document.querySelectorAll('#main small.xbenip')).map(x => x.innerText.trim()));
-    ok(xs.some(x => /R6,000\.00 p\.m\. Retrenchment Protector/.test(x)) && xs.some(x => /R9,000\.00 p\.m\. Retrenchment Protector/.test(x)), '(A) Studio: each life\'s Retrenchment Protector under its income protector: ' + JSON.stringify(xs));
+    const xs = await p.evaluate(() => Array.from(document.querySelectorAll('#main table.lines td.retr')).map(x => x.innerText.replace(/\s+/g, ' ').trim()));          /* Studio 3.10.8: its own Retrenchment column */
+    ok(xs.some(x => /R6,000\.00/.test(x)) && xs.some(x => /R9,000\.00/.test(x)), '(A) Studio (3.10.8): each life\'s Retrenchment Protector in the Retrenchment column: ' + JSON.stringify(xs));
     const tot = await p.evaluate(() => { const r = document.querySelector('#main tr.tot.grand'); return r ? r.innerText : ''; });
-    ok(!/Retrenchment/.test(tot), '(A) never in Total covers');
+    ok(/R6,000\.00/.test(tot) && !/R9,000/.test(tot), '(A) Studio 3.10.8 (Paul 09/12 12:38): Total covers carries only the client\'s own Retrenchment Protector: ' + tot.replace(/\s+/g, ' '));
     await p.screenshot({ path: out + '/s3107-policies.png', fullPage: true });
     await p.evaluate(() => OV.app.go('other')); await p.waitForTimeout(300);
     const lm = await p.evaluate(() => Array.from(document.querySelectorAll('#main small.legmiss')).map(x => x.innerText));
@@ -93,8 +93,8 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.present.open()); await p.waitForTimeout(600);
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(500);
     await p.evaluate(() => { const t = [...document.querySelectorAll('#pSlide .polsubs .poltab')].filter(e => /Liberty/.test(e.textContent))[0]; if (t) t.click(); }); await p.waitForTimeout(500);
-    const px = await p.evaluate(() => Array.from(document.querySelectorAll('#pres small.xbenip')).map(x => x.innerText.trim()));
-    ok(px.some(x => /Retrenchment Protector/.test(x)), '(A) Presentation: under the income protector: ' + JSON.stringify(px));
+    const px = await p.evaluate(() => Array.from(document.querySelectorAll('#pres td[data-pil="retr"]')).map(x => x.innerText.trim()));
+    ok(px.some(x => /R6,000\.00/.test(x)), '(A) Presentation (3.10.8): in the Retrenchment column: ' + JSON.stringify(px));
     await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(400);
     ok(await p.evaluate(() => /No Capital Legacy schedule found/.test(document.querySelector('#pres').innerText)), '(B) Presentation: the amber line');
     await p.screenshot({ path: out + '/s3107-pres.png' });

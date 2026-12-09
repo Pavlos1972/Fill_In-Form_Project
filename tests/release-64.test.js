@@ -27,10 +27,12 @@ function ffClient(withPlan) {
 }
 
 test('6.4: the Estate protection (Capital Legacy) block is its own block after the personal risk list, with new ids only; details only when Yes', () => {
-  assert.match(schema.version, /^6\.[45]$/); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);          // 6.4, or 6.5 which followed it
+  assert.match(schema.version, /^6\.[456]$/); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);          // 6.4, or 6.5 which followed it
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="' + schema.version + '">'), f));
-  const blocks = schema.sections.find(x => x.id === 'cover').blocks, i = blocks.findIndex(b => b.title === 'Estate protection (Capital Legacy)');
-  assert.ok(i > blocks.findIndex(b => b.list === 'risk') && i < blocks.findIndex(b => b.list === 'grp'), 'after the personal risk list, before group risk');
+  /* 6.6 (Paul 09/12 12:38): the block moved, with the same ids, to Medical, will & short-term, after the Will and before Short-term insurance */
+  const blocks = schema.sections.find(x => x.id === 'other').blocks, i = blocks.findIndex(b => b.title === 'Estate protection (Capital Legacy)');
+  assert.ok(i === blocks.findIndex(b => b.title === 'Will') + 1 && i + 1 === blocks.findIndex(b => b.title === 'Short-term insurance'), 'after the Will, before Short-term insurance');
+  assert.ok(!schema.sections.find(x => x.id === 'cover').blocks.some(b => b.title === 'Estate protection (Capital Legacy)'), 'gone from the risk page');
   assert.deepStrictEqual(blocks[i].fields.map(f => f.id), IDS);
   assert.ok(!schema.lists.risk.cols.some(c => /legacy/i.test(c.k)), 'not a column of the personal risk list');
   assert.deepStrictEqual(schema.fieldsById.has_legacy.o, ['Yes', 'No', 'Not sure']);

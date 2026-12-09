@@ -36,7 +36,7 @@ srv.listen(0, async () => {
     ok(/Keyman policy/.test(rows[0]) && /Buy and sell policy/.test(rows[1]), 'Studio: each row carries its type label');
     ok(/Astute 01\/11\/2026/.test(rows[0]), 'Studio: the Astute-only policy names its source and date');
     ok(await p.evaluate(() => [...document.querySelectorAll('#main table.bizpols tr.pol')].every(r => r.querySelector('[data-delsched], [data-delpol]') && r.querySelector('.dvrow'))), 'Studio: each business policy has the Remove buttons and its View / See more buttons');
-    ok(await p.evaluate(() => document.querySelectorAll('#main table.bizpols thead th').length === 9 && /Waiting period/.test(document.querySelector('#main table.bizpols thead').innerText)), 'Studio: the standard table\'s columns');
+    ok(await p.evaluate(() => document.querySelectorAll('#main table.bizpols > thead th').length === 10 && /Retrenchment protector/.test(document.querySelector('#main table.bizpols thead').innerText) && /Waiting period/.test(document.querySelector('#main table.bizpols thead').innerText)), 'Studio: the standard table\'s columns');
     const bt = await p.evaluate(() => { const r = document.querySelector('#main table.bizpols tr.tot.grand'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
     ok(/Total business cover/.test(bt) && /R3,500,000\.00/.test(bt) && /R2,150\.00/.test(bt), 'Studio: Business cover has its own Total row (' + bt + ')');
     await p.evaluate(() => OV.app.openAll()); await p.waitForTimeout(300);
@@ -53,8 +53,8 @@ srv.listen(0, async () => {
     /* the Presentation */
     await p.click('#btnPresent'); await p.waitForTimeout(600);
     await p.evaluate(() => OV.present.go('business')); await p.waitForTimeout(400);
-    const pr = await p.evaluate(() => { const t = document.querySelector('#pSlide table.bizpols'); return t ? { rows: t.querySelectorAll('tbody tr[data-act="pol"]').length, txt: t.innerText.replace(/\s+/g, ' '), views: t.querySelectorAll('.dvbtn, .dvp').length } : null; });
-    ok(pr && pr.rows === 2 && /Total business cover/.test(pr.txt), 'Presentation Business: both policies in the policies table with its own Total row');
+    const pr = await p.evaluate(() => { const t = document.querySelector('#pSlide table.bizpols'); return t ? { rows: t.querySelectorAll('tbody tr[data-act="pol"]').length, txt: t.innerText.replace(/\s+/g, ' '), views: t.querySelectorAll('.dvbtn, .dvp').length, all: document.querySelector('#pSlide').innerText.replace(/\s+/g, ' ') } : null; });
+    ok(pr && pr.rows === 2 && /Total business cover/.test(pr.all), 'Presentation Business: both policies in the policies table with its own Total row');
     ok(pr && pr.views >= 2, 'Presentation: each business policy has its View button (or Document not linked)');
     ok(/Keyman policy/.test(pr ? pr.txt : '') && /Buy and sell policy/.test(pr ? pr.txt : ''), 'Presentation: the type labels');
     await p.screenshot({ path: out + '/s3101-pres.png' });

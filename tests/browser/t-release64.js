@@ -28,11 +28,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   });
   await p.click('#btnVoice'); await p.waitForTimeout(200);
   const say = async (line, actions, who) => { await p.evaluate(([l, a]) => { window.__script[l] = a; }, [line, actions || []]); await p.evaluate(([l, w]) => FF.app.voiceHear(l, w), [line, who || 'me']); await p.waitForTimeout(250); };
-  ok(await p.evaluate(() => /^6\.[45]$/.test(FF.schema.version)), '0. the page is 6.4 or later');
-  await p.evaluate(() => { const S = FF.app.state; FF.store.setField(S, 'fname', 'Daniel'); FF.store.setField(S, 'sname', 'Invented'); FF.store.setField(S, 'has_risk', 'Yes'); FF.app.redraw(); const n = [...document.querySelectorAll('.nav button')].find(x => /Personal & group risk/.test(x.innerText)); if (n) n.click(); });
+  ok(await p.evaluate(() => /^6\.[456]$/.test(FF.schema.version)), '0. the page is 6.4 or later');
+  await p.evaluate(() => { const S = FF.app.state; FF.store.setField(S, 'fname', 'Daniel'); FF.store.setField(S, 'sname', 'Invented'); FF.store.setField(S, 'has_risk', 'Yes'); FF.app.redraw(); const n = [...document.querySelectorAll('.nav button')].find(x => /Medical, will/.test(x.innerText)); if (n) n.click(); });
   await p.waitForTimeout(200);
   const blk = () => p.evaluate(() => /Estate protection \(Capital Legacy\)/i.test(document.querySelector('main, #main, .main').innerText));
-  ok(await blk(), '1. the Estate protection (Capital Legacy) block is on the Personal & group risk cover page');
+  ok(await blk(), '1. the Estate protection (Capital Legacy) block is on the Medical, will & short-term page (Fact Find 6.6; on Personal & group risk cover in 6.4 and 6.5)');
   const vis = id => p.evaluate(i => { const e = document.querySelector('[data-f="' + i + '"]'); return !!e && e.checkVisibility(); }, id);
   ok(await vis('has_legacy') && !(await vis('leg_no')), '2. the question shows; its details stay hidden until Yes');
   await say('I also have a Capital Legacy plan, about six hundred a month.', [{ do: 'row', list: 'risk', values: { prov: 'Capital Legacy', notes: 'Legacy protection plan', spend: 'R 600.00' } }], 'client');

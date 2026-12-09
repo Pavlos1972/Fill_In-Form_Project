@@ -88,20 +88,20 @@ srv.listen(0, async () => {
       OV.app.redraw();
     });
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
-    const scr = await p.evaluate(() => { const card = document.querySelector('#main [data-row^="blocks.policies.items."] .xben') ; const tbl = Array.from(document.querySelectorAll('#main table.ovt.lines')).find(t => /Retrenchment Protector/.test(t.innerText)); return { found: !!tbl, text: tbl ? tbl.innerText : '', guide: (document.querySelector('#main [data-pguide="pj1"]') || {}).textContent || '' }; });
-    ok(scr.found && /R3,500\.00 p\.m\. Retrenchment Protector/.test(scr.text) && !/Total covers|Total income protected/.test(scr.text), 'items 6/7 (Studio 3.10.7: under the income protector): the joint policy\'s screen table shows the Retrenchment Protector and no totals rows');
+    const scr = await p.evaluate(() => { const card = document.querySelector('#main [data-row^="blocks.policies.items."] .xben') ; const tbl = Array.from(document.querySelectorAll('#main table.ovt.lines')).find(t => /Retrenchment protector/.test(t.innerText) && /R3,500\.00/.test(t.innerText)); return { found: !!tbl, text: tbl ? tbl.innerText : '', guide: (document.querySelector('#main [data-pguide="pj1"]') || {}).textContent || '' }; });
+    ok(scr.found && /Policy total \(/.test(scr.text) && !/Total covers|Total income protected/.test(scr.text), 'items 6/7 (Studio 3.10.8, Paul\'s mock-up): the joint policy\'s card has the Retrenchment protector column with her R3,500.00 and ends in Policy total (<client>); no Total covers or Total income protected');
     ok(/Product guide not checked/.test(scr.guide), 'item 6: the grey "Product guide not checked" when the skill has not looked it up');
     const pdf2 = await pdfText('s3103-joint.pdf');
-    ok(/R3,500\.00 p\.m\.[\s\S]{0,400}Retrenchment[\s\S]{0,400}Protector/.test(pdf2), 'item 6 (Studio 3.10.7): the PDF prints it under the income protector (wrapped inside the cell)');
+    ok(/Retrenchment protector/.test(pdf2) && /R3,500\.00/.test(pdf2), 'item 6 (Studio 3.10.8): the PDF prints it in the Retrenchment column');
     await p.evaluate(() => { OV.present.open(); OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(400);
     const pres2 = await p.evaluate(() => { const r = document.querySelector('#pres'); const subs = Array.from(r.querySelectorAll('button')).filter(b => /660000404/.test(b.textContent)); if (subs[0]) subs[0].click(); return true; }); await p.waitForTimeout(400);
     const presT = await p.evaluate(() => document.querySelector('#pres').innerText);
-    ok(/R3,500\.00 p\.m\. Retrenchment Protector/.test(presT), 'item 6 (Studio 3.10.7): the Presentation shows it under the income protector');
+    ok(/Retrenchment protector/.test(presT) && /R3,500\.00/.test(presT), 'item 6 (Studio 3.10.8): the Presentation shows it in the Retrenchment column');
     await p.evaluate(() => OV.present.close());
     /* item 2: the Risk Application */
     await p.goto(addr + 'short-risk.html'); await p.waitForTimeout(700); if (await p.$('#restoreDraft')) await p.click('#restoreNew').catch(() => {});
     await p.evaluate(t => SR.app.loadFactFindText(t, 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json'), factFindText()); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => ['1.8', '1.9'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
+    ok(await p.evaluate(() => ['1.8', '1.9', '2.0'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
     await p.evaluate(() => { const g = document.querySelector('#nav [data-page="family"]'); g && g.click(); }); await p.waitForTimeout(300);
     const btn = await p.$('[data-addspouse]');
     ok(!!btn && /Add spouse/.test(await btn.innerText()), 'item 2: "Add spouse" beside "Add beneficiary"');

@@ -60,7 +60,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
         document.querySelectorAll('#main tr.tot').forEach(tr => {
           if (!tr.offsetParent) return;
           const head = tr.closest('table').querySelector('thead tr'); if (!head) return;
-          const hx = {}; [...head.cells].forEach(c => { const n = name(c), k = /^Life cover/.test(n) ? 'life' : /^Severe/.test(n) ? 'sev' : /^Lump sum/.test(n) ? 'lsd' : /^Income protector/.test(n) ? 'ip' : /^Premium/.test(n) ? 'prem' : null; if (k) { const q = c.getBoundingClientRect(); hx[k] = [q.left, q.right]; } });
+          const hx = {}; [...head.cells].forEach(c => { const n = name(c), k = /^Life cover/.test(n) ? 'life' : /^Severe/.test(n) ? 'sev' : /^Lump sum/.test(n) ? 'lsd' : /^Income protector/.test(n) ? 'ip' : /^Premium/.test(n) ? 'prem' : /^Retrenchment/.test(n) ? 'retr' : null; if (k) { const q = c.getBoundingClientRect(); hx[k] = [q.left, q.right]; } });
           if (!Object.keys(hx).length) return;
           if (/Monthly premium/.test(tr.textContent) && !hx.prem) return;          // a quote's premium bar spans two columns: the quote table's layout is not changed (Paul's hard rule)
           /* Studio 3.10.2: the Monthly premium label cell now says "includes BrightRock policy fee R20.00": a label spanning the row, not a figure under a pillar */
@@ -76,7 +76,7 @@ const COLS = [['life', 'lump'], ['sev', 'lump'], ['lsd', 'lump'], ['life', 'mont
   const grid = await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); const outer = [...document.querySelector('#main table.pols thead tr').cells].map(c => Math.round(c.getBoundingClientRect().left)), inner = document.querySelector('#main table.pgrid thead tr'); return inner ? { outer, inner: [...inner.cells].map(c => Math.round(c.getBoundingClientRect().left)) } : null; });
   /* Studio 3.4: the summary's "Policy" heading spans Need and Term (colspan 2), so its 9 headings stand over the lines table's 10: Policy over Need, then one for one from Life cover */
   const gridIdx = grid ? grid.outer.map((x, i) => i === 0 ? 0 : i + 1) : [];
-  ok(grid && grid.inner.length === 10 && grid.outer.length === 9 && grid.outer.every((x, i) => Math.abs(x - grid.inner[gridIdx[i]]) <= 2), '2. an open policy card\'s lines table has the policies table\'s columns (Studio 3.4: Policy spans Need and Term) (' + (grid ? grid.inner.join(',') + ' vs ' + grid.outer.join(',') : 'none') + ')');
+  ok(grid && grid.inner.length === 11 && grid.outer.length === 10 &&          /* Studio 3.10.8: the Retrenchment column */ grid.outer.every((x, i) => Math.abs(x - grid.inner[gridIdx[i]]) <= 2), '2. an open policy card\'s lines table has the policies table\'s columns (Studio 3.4: Policy spans Need and Term) (' + (grid ? grid.inner.join(',') + ' vs ' + grid.outer.join(',') : 'none') + ')');
 
   /* item 6 and item 1 in the Presentation */
   await p.evaluate(() => { OV.present.open(); }); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
