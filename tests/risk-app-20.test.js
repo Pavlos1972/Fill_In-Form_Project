@@ -23,7 +23,7 @@ test('(1) a BrightRock reduced quote fills Insurer BrightRock (also when the quo
   const t = store.blank(); store.setField(t, 'insurer', 'Discovery'); store.loadFromQuote(t, { insurer: 'BrightRock', number: '1', name: 'x' }); assert.strictEqual(t.f.insurer.v, 'Discovery', 'a typed insurer is kept');
 });
 
-test('(2) the Title: divorced woman Ms, married Mrs, single Miss, a man Mr; gender from the ID when the box is empty; widowed: empty with the note; typed kept', () => {
+test('(2) the Title: divorced woman Ms, married Mrs, single Miss, a man Mr; gender from the ID when the box is empty; separated and widowed Mrs (Paul 13:40); unknown gender: empty with the note; typed kept', () => {
   const T = (f) => { const s = store.blank(); store.loadFromFactFind(s, ff(f), 'FF.json'); return s; };
   assert.deepStrictEqual([T({ gender: 'Female', marital: 'Divorced' }).f.title.v, T({ gender: 'Female', marital: 'Divorced' }).f.title.st], ['Ms', 'verify']);
   assert.strictEqual(T({ gender: 'Female', marital: 'Married out of community (with accrual)' }).f.title.v, 'Mrs');
@@ -32,9 +32,12 @@ test('(2) the Title: divorced woman Ms, married Mrs, single Miss, a man Mr; gend
   assert.strictEqual(T({ gender: 'Male', marital: 'Divorced' }).f.title.v, 'Mr');
   assert.strictEqual(T({ idno: FEMALE_ID, marital: 'Single' }).f.title.v, 'Miss', 'gender from the ID (digits 7-10 below 5000)');
   assert.strictEqual(T({ idno: MALE_ID, marital: 'Widowed' }).f.title.v, 'Mr', 'a man from the ID, whatever his status');
-  const w = T({ gender: 'Female', marital: 'Widowed' });
+  /* Paul 13:40: Separated and Widowed are Mrs; the note only when the gender is not known */
+  assert.strictEqual(T({ gender: 'Female', marital: 'Widowed' }).f.title.v, 'Mrs');
+  assert.strictEqual(T({ gender: 'Female', marital: 'Separated' }).f.title.v, 'Mrs');
+  const w = T({ marital: 'Single' });
   assert.deepStrictEqual([w.f.title.v, w.f.title.st], ['', 'verify']);
-  assert.ok(check.run(w).problems.some(p => p.f === 'title' && /Title not set: marital status Widowed/.test(p.text)), 'the note');
+  assert.ok(check.run(w).problems.some(p => p.f === 'title' && /Title not set: gender not known/.test(p.text)), 'the note');
   const k = store.blank(); store.setField(k, 'title', 'Dr'); store.loadFromFactFind(k, ff({ gender: 'Female', marital: 'Single' }), 'FF.json'); assert.strictEqual(k.f.title.v, 'Dr', 'a typed Title is never replaced');
   assert.strictEqual(sch.version, '2.0');
 });

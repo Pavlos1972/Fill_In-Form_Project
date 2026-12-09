@@ -1483,6 +1483,8 @@
     var joint = lives.filter(Boolean).length > 1 && rows.some(function (r) { return r.life === 1; });
     var out = { docKind: 'personal policy', insurer: 'Liberty', lines: [], extras: [], benefits: {} };
     var pn = /policy\s*(?:number|no\.?)[\s:|]*([0-9]{6,12})/i.exec(all); if (pn) out.policyNo = pn[1];
+    var oh = /(?:policy[\s|]*holder|policy[\s|]+owner|owner[\s|]+of[\s|]+the[\s|]+policy)[\s:|]+([A-Za-z][A-Za-z .'\-|]{2,60})/i.exec(all); if (oh) { var onm = oh[1].replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim().split(/\s+(?=(?:id|identity|date|policy|address|tel|cell|e-?mail)\b)/i)[0]; if (onm) out.owner = onm; }          /* Studio 3.10.8 (audit 4): who holds the policy (personal or business is decided by it) */
+    var dc = /(?:date[\s|]+of[\s|]+commencement|commencement[\s|]+date|policy[\s|]+start[\s|]+date|inception[\s|]+date)[\s:|]*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/i.exec(all); if (dc) out.doc = ('0' + dc[1]).slice(-2) + '/' + ('0' + dc[2]).slice(-2) + '/' + dc[3];          /* Studio 3.10.8 (audit 4): the schedule's Date of Commencement */
     var pr = /(?:total\s+)?(?:monthly\s+)?premium[^R\n]{0,40}(R\s?[\d , ]+(?:[.,]\d{2})?)/i.exec(all); if (pr) out.premium = libMoney(pr[1]);
     var dc = /(?:commencement|start|inception)\s*date[^\d\n]{0,20}(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i.exec(all); if (dc) out.doc = dc[1].replace(/[.\-]/g, '/');
     var pd = /product\s*(?:name|type)?[\s:|]+([A-Za-z][A-Za-z ()&-]{2,60})/i.exec(all); if (pd) out.product = pd[1].trim();

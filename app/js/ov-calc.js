@@ -376,10 +376,12 @@
     retypeLines(x); (x && x.lines || []).forEach(function (l) { if (l && l.type === 'dread') settleDread(l); });          // Studio 3.5.6: the dread amount is severe illness, however it was read
     var head = stdHead(x, state), lt = { household: 'Household needs', child: 'Child care', debt: 'Debt', death: 'Death-related needs', dread: 'Additional expense needs (dread)' };
     var mlab = { household: 'Income portion p.m.', child: 'Income portion p.m.', debt: 'Monthly instalment', death: 'Income portion p.m.', dread: 'Monthly', other: 'Monthly' };
+    /* Studio 3.10.8 (audit 4): on a POLICY, a benefit line (another insurer's) shows N/A in a pillar no line of the policy has (never an empty box); a quote's table is unchanged */
+    var polNone = {}; if (x && !x.kind) ['life', 'sev', 'lsd', 'ip'].forEach(function (pid) { polNone[pid] = !activeLines(x).some(function (l) { return STD_KEYS[pid].some(function (k) { var v = cellVal(l, pid, k, x); return isNum(v) || (typeof v === 'string' && v.trim() && v !== 'N/A'); }); }); });
     var rows = stdRows(x).map(function (l) {
       var cells = {};
       ['life', 'sev', 'lsd', 'ip'].forEach(function (pid) {
-        if (stdNA(l, pid)) { cells[pid] = { na: true }; return; }
+        if (stdNA(l, pid) || (l.type === 'other' && polNone[pid])) { cells[pid] = { na: true }; return; }
         var c = {}, nas = 0; STD_KEYS[pid].forEach(function (k) { var v = cellVal(l, pid, k, x); if (v === 'N/A') nas++; c[k] = v === 'N/A' ? (k === 'monthly' && l.type === 'debt' && l.paidBy === 'spouse' ? 'N/A' : null) : v; });          /* Studio 3.7 (item 5): a debt the spouse pays shows its instalment as N/A */
         if (nas && nas === STD_KEYS[pid].length) { cells[pid] = { na: true }; return; }          /* Studio 3.5: a cell the rule makes N/A (a household income protector printed R0, or none on the policy) shows N/A, never an empty white box */
         if (pid === 'ip' && l.type === 'debt' && isNum(c.monthly) && c.monthly > 0) c.instalment = true;
@@ -868,7 +870,9 @@
     if (bm && same <= 1) return { use: 'business', type: bizTypeOf(bm.type), definite: true, why: 'the Fact Find lists it under business policies' };
     /* the Fix Skills chat's correction (08/12): the Fact Find's personal risk list alone settles nothing (every policy is listed there and its rows hold no owner); personal without asking ONLY when the schedule names the client as owner */
     var h = (state && state.header) || {}, me = [h.fname, h.sname].map(function (x) { return norm(String(x || '').split(/\s+/)[0]); }).filter(Boolean), ow = norm(own);
-    if (it.src && it.src.kind === 'schedule' && own && h.sname && ow.indexOf(norm(h.sname)) >= 0 && (!me[0] || ow.indexOf(me[0]) >= 0)) return { use: 'personal', definite: true, why: 'its schedule names you as the owner' };
+    var ownW = String(own).toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(function (x) { return x && !/^(mr|mrs|ms|miss|dr|prof)$/.test(x); }), fnW = String(h.fname || '').toLowerCase().split(/\s+/)[0] || '';
+    var byInitial = !!fnW && ownW.some(function (x) { return x === fnW || (x.length === 1 && x === fnW.charAt(0)); });          /* Studio 3.10.8 (audit 4): a schedule printing the owner as "MRS L VOSS" names the client by her initial */
+    if (it.src && it.src.kind === 'schedule' && own && h.sname && ow.indexOf(norm(h.sname)) >= 0 && (!me[0] || ow.indexOf(me[0]) >= 0 || byInitial)) return { use: 'personal', definite: true, why: 'its schedule names you as the owner' };
     return { use: 'personal', definite: false, why: it.src && it.src.kind === 'astute' ? 'known only from the Astute report: no owner shown' : it.src && it.src.kind === 'schedule' ? 'its schedule does not show the owner' : 'only the Fact Find lists it (no owner shown)' };
   }
   /* Studio 3.10 (Paul, item 12): every document carries the date it was DONE. A goal analysis report (RGAR / EGAR): its own date (read from the report, else the date in its file name), never the load date;
@@ -1101,7 +1105,16 @@
     if (!it.figSrc.some(function (x) { return x.kind === src.kind; })) it.figSrc.push(src);
   }
   var FIG_RANK = { schedule: 3, letter: 2, astute: 1, oldfig: 0 };
-  function figWinner(cands) { return cands.slice().sort(function (a, b) { return (figKey(b.date) - figKey(a.date)) || ((FIG_RANK[b.kind] || 0) - (FIG_RANK[a.kind] || 0)); })[0] || null; }
+  function figWinner(cands, valOf) {
+    var srt = function (arr) { return arr.slice().sort(function (a, b) { return (figKey(b.date) - figKey(a.date)) || ((FIG_RANK[b.kind] || 0) - (FIG_RANK[a.kind] || 0)); }); };
+    var list = srt(cands), w = list[0] || null; if (!w || !valOf) return w;
+    /* Studio 3.10.8 (Paul 14:02, his choice A): a classic overview's figure that only REPEATS an older source's figure is not newer information: when an Astute report or a schedule dated after that older source has a different figure, that one wins */
+    if (w.kind === 'oldfig') {
+      var wv = valOf(w), copyOf = list.filter(function (c) { return c !== w && c.kind !== 'oldfig' && String(valOf(c)) === String(wv); }).map(function (c) { return figKey(c.date); });
+      if (copyOf.length) { var oldest = Math.min.apply(null, copyOf), newer = list.filter(function (c) { return c.kind !== 'oldfig' && String(valOf(c)) !== String(wv) && figKey(c.date) > oldest; }); if (newer.length) return srt(newer)[0]; }
+    }
+    return w;
+  }
   function figShow(k, v) { return k === 'waiting' || k === 'aciText' ? String(v) : k === 'aci' || k === 'abi' ? v + '%' : k === 'ip' ? fmtR2(v) + ' p.m.' : fmtR2(v); }
   function settleLatest(state, it) {
     if (!it || it.kind || !Array.isArray(it.figSrc) || !it.figSrc.length) return 0;
@@ -1110,7 +1123,7 @@
     var mine = it.st === 'confirmed' && it.by === 'person', own = ownCoverLines(it), one = own.length === 1 ? own[0] : null, cur = figSnap(it), n = 0, win = {}, diff = [];
     FIG_KEYS.forEach(function (kk) {
       var k = kk[0], cands = srcs.filter(function (x) { return figOk(k, x.v[k]); }); if (!cands.length) return;
-      var w = figWinner(cands); win[k] = { kind: w.kind, date: w.date };
+      var w = figWinner(cands, function (x) { return x.v[k]; }); win[k] = { kind: w.kind, date: w.date };
       var vals = cands.map(function (x) { return x.v[k]; }), differs = vals.some(function (v) { return String(v) !== String(vals[0]); });
       if (differs) diff.push({ what: kk[1], key: k, list: cands.map(function (x) { return { kind: x.kind, date: x.date, v: x.v[k], used: x === w }; }) });
       var have = cur[k]; if (w.kind === 'schedule' || String(have) === String(w.v[k])) return;          // the schedule's own figures are already on the policy (with its fee, its settled lines)
@@ -1128,7 +1141,7 @@
     var names = {}; srcs.forEach(function (x) { (x.v.extras || []).forEach(function (e) { if (e && String(e.name || '').trim()) names[lowl(e.name)] = e.name; }); });
     Object.keys(names).forEach(function (nk) {
       var cands = srcs.filter(function (x) { return (x.v.extras || []).some(function (e) { return lowl(e.name) === nk && (figOk('x', e.monthly) || figOk('x', e.lump)); }); }); if (!cands.length) return;
-      var w = figWinner(cands), we = w.v.extras.filter(function (e) { return lowl(e.name) === nk; })[0], amt = function (e) { return e ? (isNum(e.monthly) ? e.monthly : e.lump) : null; };
+      var amt = function (e) { return e ? (isNum(e.monthly) ? e.monthly : e.lump) : null; }, w = figWinner(cands, function (x) { return amt(x.v.extras.filter(function (e) { return lowl(e.name) === nk; })[0]); }), we = w.v.extras.filter(function (e) { return lowl(e.name) === nk; })[0];
       var vals = cands.map(function (x) { return amt(x.v.extras.filter(function (e) { return lowl(e.name) === nk; })[0]); });
       if (vals.some(function (v) { return v !== vals[0]; })) diff.push({ what: names[nk], key: 'x:' + nk, list: cands.map(function (x, i) { return { kind: x.kind, date: x.date, v: vals[i], used: x === w, pm: isNum(we.monthly) }; }) });
       it.extras = Array.isArray(it.extras) ? it.extras : [];
@@ -1137,7 +1150,7 @@
       else if (amt(ex) !== amt(we) && !(ex.st === 'confirmed' && ex.by === 'person')) { ex.monthly = isNum(we.monthly) ? we.monthly : null; ex.lump = isNum(we.lump) ? we.lump : null; ex.src = { kind: w.kind, date: w.date, file: w.file || '' }; ex.st = 'verify'; n++; }
     });
     it.figWin = win; if (diff.length) it.figDiff = diff; else delete it.figDiff;
-    var lw = win.life || win.premium || win.ip; if (lw && lw.kind !== 'schedule') it.latestSrc = lw; else delete it.latestSrc;
+    var lw = win.life || win.premium || win.ip; if (lw) it.latestSrc = lw; else delete it.latestSrc;          /* Studio 3.10.8 (audit 3): the row names the winning source and its date, the schedule too ("Schedule 19/03/2026"), never the day it was read */
     return n;
   }
   function settleLatestAll(state) { var n = 0; active(state && state.blocks && state.blocks.policies && state.blocks.policies.items).forEach(function (it) { if (!isLegacyItem(it)) n += settleLatest(state, it); }); return n; }
@@ -1833,7 +1846,7 @@
     return 'These are ' + best.y + ' benefits (the newest group statement found, dated ' + best.t + '); a ' + startYear(state) + ' statement will replace them.';
   }
   function schedWord(it) {
-    if (it && it.latestSrc && it.latestSrc.kind && it.latestSrc.kind !== 'schedule') return ({ astute: 'Astute', oldfig: 'Classic overview', letter: 'Anniversary letter' }[it.latestSrc.kind] || 'Document') + (it.latestSrc.date ? ' ' + it.latestSrc.date : '');          /* Studio 3.10.8 (Paul 13:04): the latest-dated source */
+    if (it && it.latestSrc && it.latestSrc.kind) return ({ schedule: 'Schedule', astute: 'Astute', oldfig: 'Classic overview', letter: 'Anniversary letter' }[it.latestSrc.kind] || 'Document') + (it.latestSrc.date ? ' ' + it.latestSrc.date : '');          /* Studio 3.10.8 (Paul 13:04): the latest-dated source */
     var s = (it && it.src) || {};
     if (s.kind === 'astute') return 'Astute' + (s.date ? ' ' + s.date : '');
     if (s.kind === 'schedule') return s.docDate ? 'Schedule ' + s.docDate : 'Schedule date not printed';

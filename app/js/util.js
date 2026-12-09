@@ -120,7 +120,7 @@
     return { first: w.slice(0, i).join(' '), last: w.slice(i).join(' ') };
   }
   /* Risk Application 2.0 (Paul 09/12 13:38): the Title from the Fact Find: a man Mr (whatever his status); a woman Divorced Ms, Married (every form, civil union) Mrs, Single Miss; the gender from the Fact Find's box, else the SA ID
-     number (digits 7 to 10: 0000-4999 female, 5000-9999 male). A widowed, separated, life-partner or unknown woman: no Title, and the note says why (Paul has not ruled on those). Returns { title, note }. */
+     number (digits 7 to 10: 0000-4999 female, 5000-9999 male). Separated and Widowed are Mrs (Paul 13:40); a life-partner or unknown-status woman: no Title and a note. Returns { title, note }. */
   var TITLE_MARRIED = /^(married|customary marriage|civil union)/i;
   function titleFor(gender, marital, idno) {
     var g = /^m(ale)?$/i.test(String(gender || '').trim()) ? 'Male' : /^f(emale)?$/i.test(String(gender || '').trim()) ? 'Female' : sexFromSaId(idno);
@@ -128,7 +128,7 @@
     if (g === 'Male') return { title: 'Mr', note: '' };
     if (g !== 'Female') return { title: '', note: 'Title not set: gender not known' };
     if (/^divorced/i.test(m)) return { title: 'Ms', note: '' };
-    if (TITLE_MARRIED.test(m)) return { title: 'Mrs', note: '' };
+    if (TITLE_MARRIED.test(m) || /^(separated|widowed)/i.test(m)) return { title: 'Mrs', note: '' };          // Paul 13:40: Separated and Widowed are Mrs
     if (/^single/i.test(m)) return { title: 'Miss', note: '' };
     return { title: '', note: 'Title not set: marital status ' + (m || 'not known') };
   }
