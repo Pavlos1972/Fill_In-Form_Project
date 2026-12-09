@@ -957,7 +957,7 @@
   function legRowBtns(lg) {
     if (!lg) return '';
     var lp = 'blocks.other.items.' + state.blocks.other.items.indexOf(lg);
-    return lg.plan ? vb(lp) + '<button type="button" class="lnk rmsched" data-delsched="' + lp + '" title="' + esc(RM_SCHED_TIP) + '">Remove policy schedule</button>' : '<button type="button" class="x legup" data-upi="' + lp + '|other">Upload policy schedule&hellip;</button>';
+    return lg.plan ? vb(lp) + '<button type="button" class="lnk rmsched" data-delsched="' + lp + '" title="' + esc(RM_SCHED_TIP) + '">Remove policy schedule</button>' : '<button type="button" class="dvbtn legup" data-upi="' + lp + '|other">Upload policy schedule&hellip;</button>';
   }
   function otherBlock() {
     var rows = otherRows();

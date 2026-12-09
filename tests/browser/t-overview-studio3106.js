@@ -38,8 +38,8 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.app.go('other')); await p.waitForTimeout(300);
     let row = await willRow();
     ok(/Upload policy schedule/.test(row), '(2) "Upload policy schedule..." on the Will row itself: ' + row);
-    const vis = await p.evaluate(() => { const bt = document.querySelector('#main table.oth tr.pol button.legup'); return !!(bt && bt.checkVisibility()); });
-    ok(vis, '(2) the button is visible without See more');
+    const vis = await p.evaluate(() => { const bt = document.querySelector('#main table.oth tr.pol button.legup'); return !!(bt && bt.checkVisibility() && bt.classList.contains('dvbtn') && getComputedStyle(bt).borderTopStyle === 'solid'); });
+    ok(vis, '(2) the button is visible without See more, an outlined button like View policy schedule');
     await p.screenshot({ path: out + '/s3106-will.png', fullPage: true });
     /* attach a schedule (the reading's result), then View and Remove on the row */
     await p.evaluate(plan => { const s = OV.app.state, it = s.blocks.other.items.filter(i => i.key === 'legacy' && !i.removed)[0]; OV.docs.applyOther(s, it, plan, 'CL PS - PN90005678 - 05.02.26 - (L Voss).pdf'); OV.app.go('policies'); OV.app.go('other'); }, PLAN); await p.waitForTimeout(400);

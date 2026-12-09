@@ -90,9 +90,9 @@ srv.listen(0, async () => {
   await pg.evaluate(() => __card('Retirement Goal Analysis Report').querySelector('.see').click()); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => !!__card('Retirement Goal Analysis Report').querySelector('.grid [data-p$=".currentValuePm"]')), '3. See more opens the report\'s boxes');
   await go('other');
-  const o = await pg.evaluate(() => ({ text: document.querySelector('#main').textContent, badges: [...document.querySelectorAll('#main .badge.ff')].map(x => x.textContent), ups: [...document.querySelectorAll('#main [data-upi]')].map(x => x.getAttribute('data-upi')), cards: document.querySelectorAll('#main .qcard').length }));
+  const o = await pg.evaluate(() => ({ text: document.querySelector('#main').textContent, badges: [...document.querySelectorAll('#main .badge.ff')].map(x => x.textContent), ups: [...document.querySelectorAll('#main [data-upi]:not(.legup)')].map(x => x.getAttribute('data-upi')), cards: document.querySelectorAll('#main .qcard').length }));
   ok(!/waiting for document/.test(o.text) && o.badges.length >= 1 && o.badges.every(t => t === 'Fact Find') && /From the Fact Find \(there is no document for this\)/.test(await pg.evaluate(() => document.querySelector('#main .badge.ff').title)), '4. block 11 says it is from the Fact Find (short badge since Studio 3.0) and never "waiting for document": ' + JSON.stringify(o.badges));
-  ok(o.ups.length === 0 && /a legacy protection plan is the only document read here/.test(o.text), '4. no upload on this page: a legacy protection plan is the only document read here, and this client has none (Studio 3.0, spec 7.5: no empty legacy row): ' + JSON.stringify(o.ups));
+  ok(o.ups.length === 0 && /a legacy protection plan is the only document read here/.test(o.text), '4. no upload on this page apart from the Will row\'s Upload policy schedule (Studio 3.10.6): a legacy protection plan is the only document read here, and this client has none (Studio 3.0, spec 7.5: no empty legacy row): ' + JSON.stringify(o.ups));
   await pg.click('#main .badge.ff >> nth=0'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => OV.app.state.blocks.other.items.filter(i => i.st === 'confirmed').length === 1), '4. a click on "from Fact Find" confirms it');
 
