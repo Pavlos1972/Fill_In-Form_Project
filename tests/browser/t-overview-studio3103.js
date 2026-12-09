@@ -101,7 +101,7 @@ srv.listen(0, async () => {
     /* item 2: the Risk Application */
     await p.goto(addr + 'short-risk.html'); await p.waitForTimeout(700); if (await p.$('#restoreDraft')) await p.click('#restoreNew').catch(() => {});
     await p.evaluate(t => SR.app.loadFactFindText(t, 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json'), factFindText()); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => ['1.8', '1.9'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
+    ok(await p.evaluate(() => ['1.8', '1.9', '2.0'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
     await p.evaluate(() => { const g = document.querySelector('#nav [data-page="family"]'); g && g.click(); }); await p.waitForTimeout(300);
     const btn = await p.$('[data-addspouse]');
     ok(!!btn && /Add spouse/.test(await btn.innerText()), 'item 2: "Add spouse" beside "Add beneficiary"');
