@@ -522,3 +522,9 @@
 .pres .ptw.totcov, .pres .totcov { border: 2px solid #2E9E57; border-radius: 14px; margin-top: 14px; overflow: hidden; }
 .pres .totcov th { background: #E7F6EC; color: #1f6b3b; } .pres .totcov th.tch { text-align: left; }
 .pres .totcov tr.grand td { background: #FCEBDD; font-weight: 700; } .pres .totcov tr.totnote td { font-size: 12px; color: #6b7a86; }
+/* Studio 3.10.10 (Discovery): own items, never in a total */
+.pres tr.ownrow td { background: #f4f0fb; text-align: left; }
+.pres .ownlbl { display: inline-block; font-size: 12px; font-weight: 700; color: #5b3c8c; margin-right: 8px; }
+.pres .ownchip { display: inline-block; font-size: 12px; color: #4a2f75; background: #fff; border: 1px solid #cdbbe9; border-radius: 10px; padding: 1px 8px; margin: 2px 4px 2px 0; }
+.pres .ownchip.amb { color: #8a5300; background: #fff4dc; border-color: #f0c66a; font-weight: 700; }
+.pres .bizbadge { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; background: #1f6fb2; border-radius: 10px; padding: 1px 8px; margin-left: 6px; }

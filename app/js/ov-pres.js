@@ -70,7 +70,7 @@
     /* Studio 3.9.2: a Where-you-are-now section shows only when it holds something */
     if (id === 'policies') return calc.policies(state).length > 0;
     if (id === 'group') return calc.groupItems(state).some(function (g) { return g.kind === 'risk'; });
-    if (id === 'investments') return calc.discretionary(state).length > 0;
+    if (id === 'investments') return calc.discretionary(state).length > 0 || (calc.investFromRisk ? calc.investFromRisk(state).length > 0 : false);          /* Studio 3.10.10 (row 12): an endowment from the Fact Find's risk list is named there */
     if (id === 'retire') return calc.retirementFunds(state).length > 0;
     if (id === 'needs') return !!calc.fnaShown(state);
     if (id === 'other') return otherHolds(state);

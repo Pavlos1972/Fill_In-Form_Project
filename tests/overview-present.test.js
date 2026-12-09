@@ -169,7 +169,7 @@ test('the quote table is the PDF\'s: totals always, the premium bar says "Monthl
   assert.ok(/td\(r\.termNA \? '<span class=\"na\">N\/A<\/span>' : esc\(r\.term\), 'l term'\)/.test(js) && /tt = termText\(l, x, state\)/.test(cj), 'the whole term is printed (it wraps), in the standard words (Studio 3.0 spec 4.2)');
   assert.ok(/calc\.fmtAci/.test(js) && /AC\(it\)|calc\.fmtAci\(it\)/.test(js) && /calc\.stdTable\(c, state\(\)\)/.test(js) && /T\.aci \? '<span class="a aci"/.test(js) && /'aci', ' rowspan="' \+ n \+ '"'/.test(js), 'the ACI is ONE merged cell in the document\'s words');
   const q = { aci: 10 }; assert.strictEqual(calc.fmtAci(q), '10% fixed'); q.aciText = '7.5% + age adjuster'; assert.strictEqual(calc.fmtAci(q), '7.5% + age adjuster'); assert.strictEqual(calc.fmtAci({ aci: null }), '');
-  assert.ok(/r\.chip \? '<small class="cov">' \+ esc\(r\.chip\)/.test(js) && /chip: l\.type === 'other' \? '' : accText\(l\)/.test(app('js/ov-calc.js')) && /'Standalone'/.test(app('js/ov-calc.js')), 'the cover type is shown under every need (Standalone unless the document says accelerated)');
+  assert.ok(/r\.chip \? '<small class="cov">' \+ esc\(r\.chip\)/.test(js) && /chip: l\.type === 'other' \? (?:''|\(x && !x\.kind && \/discovery\/i[^\n]*?: ''\)) : accText\(l\)/.test(app('js/ov-calc.js')) && /'Standalone'/.test(app('js/ov-calc.js')), 'the cover type is shown under every need (Standalone unless the document says accelerated)');
   assert.ok(/r\.wait\.na \? '<span class="na">N\/A<\/span>'/.test(js), 'a child line shows N/A for the waiting period (the store makes it so)');
   assert.ok(/th\('Need'\) \+ th\('Group risk benefits'\) \+ th\('Investments'\) \+ th\('Retirement & pension funds'\) \+ th\('Current cover'\) \+ th\('Shortfall'\)/.test(js) && /td\(v\(sf\.short\[p\]\), 'sf'\)/.test(js), 'Studio 3.0 (spec 7.6): the shortfall is Need | Group benefits | Investments | Retirement funds | Current cover | Shortfall, the shortfall in red (td.sf)');
   assert.ok(/empty\('No group benefits in place\.'\)/.test(js), 'Studio 3.0 (spec 7.2): no group benefits: one line');
@@ -285,7 +285,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.[123456789])?)$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10))?)$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {
