@@ -127,3 +127,46 @@ test('the Studio has Open all / Close all above the policy sections; the changed
   const h = app('overview.html');
   ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui'].forEach(n => assert.ok(h.indexOf(n + '.js?v=20261209i') >= 0, n));
 });
+
+/* ---------- the Fix Skills chat's two faults from Paul's laptop on 3.10.9 (added to 3.10.10) ---------- */
+function jointLib(s) {
+  s.factFind = s.factFind || {}; s.factFind.facts = s.factFind.facts || {};
+  const it = { id: 'pj10', lines: [] }; s.blocks.policies.items.push(it);
+  docs.applyPolicy(s, it, { insurer: 'Liberty', product: 'Lifestyle Protector', policyNo: '912345600', scheduleDate: '01/03/2026', premium: 2345.67, joint: { lives: ['MRS L VOSS', 'MR P VOSS'] }, lines: [
+    { type: 'other', label: 'Cover', lifeAssured: 'MRS L VOSS', life: { lump: 1500000 }, ip: { monthly: 12000 } },
+    { type: 'other', label: 'Cover', lifeAssured: 'MR P VOSS', life: { lump: 2000000 }, ip: { monthly: 20000 } }],
+    extras: [{ name: 'Retrenchment Protector', monthly: 6000, lifeAssured: 'MRS L VOSS' }, { name: 'Retrenchment Protector', monthly: 9000, lifeAssured: 'MR P VOSS' }] }, 'Liberty PS - 912345600 - 01.03.26 - (L Voss).pdf');
+  check.settleAll(s); return it;
+}
+const myIp = it => calc.ownLines(it).filter(l => l.ip && calc.isNum(l.ip.monthly)).map(l => l.ip.monthly);
+
+test('(Fault A) a classic overview listing the SPOUSE\'s joint row first (its block-level income protector taken from that first row): the client keeps her own figure, no check', () => {
+  const s = base(), it = jointLib(s);
+  docs.applyOldFigures(s, { date: '05/12/2026', blocks: [{ kind: 'policy', insurer: 'Liberty', number: '912345600', ip: 20000, extras: [{ name: 'Retrenchment Protector', monthly: 6000, life: 'Joint Life Cover - Mrs L Voss' }],
+    totalFor: { life: 'Mrs L Voss', ip: 12000 } }] }, 'WR Overview - 05.12.26 - (Voss, Lena).pdf', '05/12/2026'); check.settleAll(s);
+  assert.deepStrictEqual(myIp(it), [12000], 'her own income protector, never the spouse\'s first row: ' + JSON.stringify(myIp(it)));
+  assert.ok(!check.run(s, { ran: true }).problems.some(p => p.id === 'latest.diff' && p.row === it.id), 'no check: the overview agrees once the client\'s own row is taken');
+});
+
+test('(Fault A) a classic overview is a cross-check: with the schedule on file, a different overview figure (dated later, the client\'s own row) never wins; the amber check shows both', () => {
+  const s = base(), it = jointLib(s);
+  docs.applyOldFigures(s, { date: '05/12/2026', blocks: [{ kind: 'policy', insurer: 'Liberty', number: '912345600', rows: [
+    { life: 'Joint Life Cover - Mr P Voss', figures: [2000000, 20000], ip: 20000, extras: [] }, { life: 'Joint Life Cover - Mrs L Voss', figures: [1500000, 12345], ip: 12345, extras: [] }] }] }, 'WR Overview - 05.12.26 - (Voss, Lena).pdf', '05/12/2026'); check.settleAll(s);
+  assert.deepStrictEqual(myIp(it), [12000], 'the schedule wins: ' + JSON.stringify(myIp(it)));
+  const p = check.run(s, { ran: true }).problems.filter(x => x.id === 'latest.diff' && x.row === it.id)[0];
+  assert.ok(p && /R12,000\.00/.test(p.message) && /R12,345\.00/.test(p.message), 'one amber check with both values: ' + (p && p.message));
+});
+
+test('(Fault B) a Liberty policy\'s Waiting, ACI and ABI cells: "1 month" only, the cover increase is the ABI (5%), never "Cover increase" or "waiting period" in a cell', () => {
+  const s = base(), it = { id: 'pl10', lines: [] }; s.blocks.policies.items.push(it);
+  docs.applyPolicy(s, it, { insurer: 'Liberty', product: 'Lifestyle Protector', policyNo: '912345611', premium: 1500, aciText: 'Cover Increase 5 %',
+    lines: [{ type: 'other', label: 'Cover', life: { lump: 1000000 }, ip: { monthly: 10000 }, waiting: '1 Month waiting period; 24 Months waiting period' }] }, 'Liberty PS - 912345611 - (L Voss).pdf');
+  const T = calc.stdTable(it, s), r = T.rows[0];
+  assert.strictEqual(r.wait.v, '1 month', 'the income protector\'s own period, number and unit only');
+  assert.ok(!it.aciText && it.abi === 5, 'the cover increase went to the ABI: ' + JSON.stringify([it.aciText, it.abi]));
+  assert.strictEqual(r.abi.v, 5); assert.ok(!T.aci, 'no ACI words in the ACI cell (Not on document)');
+  it.lines[0].waiting = '3 Months waiting period'; it.aciText = 'Each year with age and as the cover grows'; assert.strictEqual(calc.stdTable(it, s).rows[0].wait.v, '3 months'); assert.strictEqual(calc.stdTable(it, s).aci, 'Age rated');
+  it.aciText = '10% fixed per year'; assert.strictEqual(calc.stdTable(it, s).aci, '10%');
+  const s2 = base(), it2 = { id: 'pl11', insurer: 'Liberty', policyNo: '912345612', aciText: 'Cover Increase 5 %', lines: [{ type: 'other', label: 'Cover', life: { lump: 1 }, ip: { monthly: 1 }, waiting: '1 Month waiting period' }], src: { kind: 'schedule' }, st: 'verify' }; s2.blocks.policies.items.push(it2);
+  assert.strictEqual(calc.abiVal(it2.lines[0], it2), 5, 'a file saved before: the cover increase reads as the ABI');
+});

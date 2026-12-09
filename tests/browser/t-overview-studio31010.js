@@ -18,6 +18,9 @@ if (OVn.docs.applyPayback) OVn.docs.applyPayback(s0, { policyNo: '400111222', da
 const bz = { id: 'p-biz', lines: [] }; s0.blocks.policies.items.push(bz);
 OVn.docs.applyPolicy(s0, bz, { insurer: 'Discovery Life', product: 'Business Life Plan', policyNo: '400555666', premium: 950, owner: 'Voss Joinery (Pty) Ltd', ownerType: 'Company', assuranceType: 'Key Person',
   lines: [{ type: 'other', label: 'Business Life Plan', life: { lump: 2500000 } }], premiumSteps: [{ from: '01/07/2027', premium: 1050 }] }, 'Discovery Business Life Plan - 400555666.pdf');
+const lb = { id: 'p-lib', lines: [] }; s0.blocks.policies.items.push(lb);          /* Fault B (Paul's laptop): clutter in the Waiting / ACI / ABI cells */
+OVn.docs.applyPolicy(s0, lb, { insurer: 'Liberty', product: 'Lifestyle Protector', policyNo: '912345611', premium: 1500, aciText: 'Cover Increase 5 %', owner: 'Mrs L Voss',
+  lines: [{ type: 'other', label: 'Cover', life: { lump: 1000000 }, ip: { monthly: 10000 }, waiting: '1 Month waiting period; 24 Months waiting period' }] }, 'Liberty PS - 912345611 - (L Voss).pdf');
 s0.blocks.policies.items.push({ id: 'ff-endow', insurer: 'Discovery', product: 'Endowment', policyNo: '400777888', lines: [], st: 'ff', src: { kind: 'factfind' }, premium: 500 });
 OVn.check.settleAll(s0);
 const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(s0));
@@ -45,6 +48,8 @@ srv.listen(0, async () => {
     const opened = await p.evaluate(() => OV.app.isOpen('p-disc')); await p.click('[data-openall="pol|0"]'); await p.waitForTimeout(300);
     const closed = await p.evaluate(() => OV.app.isOpen('p-disc'));
     ok(opened === true && closed === false, '(14) Open all opens every card, Close all closes them: ' + JSON.stringify([opened, closed]));
+    const FB = await p.evaluate(() => { const t = [...document.querySelectorAll('#main table.pols tbody.plines')].filter(b => /Lifestyle Protector|912345611/.test((b.previousElementSibling || b).innerText + b.innerText)); const cells = [...document.querySelectorAll('#main table.pols td')].map(c => c.innerText.trim()); return { bad: cells.filter(x => /waiting period|cover increase/i.test(x) && x.length < 60), wait: cells.filter(x => /^1 month$/.test(x)).length }; });
+    ok(!FB.bad.length && FB.wait >= 1, '(Fault B) the Studio cells: "1 month", no "waiting period" or "Cover increase" in a cell: ' + JSON.stringify(FB));
     await p.evaluate(() => OV.app.go('biz:main')); await p.waitForTimeout(400);
     const B = await p.evaluate(() => { const x = document.querySelector('#main .bizbadge'); return x ? x.innerText : ''; });
     ok(/Business - Keyman/.test(B) && /Voss Joinery \(Pty\) Ltd/.test(B), '(7) the blue business badge with the owner company: ' + B);
@@ -57,9 +62,12 @@ srv.listen(0, async () => {
     ok(/incl\. Paid-up/.test(pdf), '(4) the PDF: incl. Paid-up');
     ok(/Business - Keyman \(Voss Joinery \(Pty\) Ltd\)|Business - Keyman/.test(pdf), '(7) the PDF: the business badge');
     ok(/an endowment is shown here/.test(pdf), '(12) the PDF: the endowment under Investments');
+    ok(!/waiting period; 24|Cover Increase 5/.test(pdf), '(Fault B) the PDF: no clutter in the cells');
     await p.evaluate(async () => { OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 400)); const t = [...document.querySelectorAll('[data-act="poltab"]')].filter(x => /400111222/.test(x.innerText))[0]; if (t) t.click(); await new Promise(r => setTimeout(r, 400)); });
     const pr = await p.evaluate(() => { const sl = document.querySelector('#pSlide') || document.querySelector('#pres'); return { t: sl.innerText, own: sl.querySelectorAll('tr.ownrow .ownchip').length }; });
     ok(pr.own >= 3 && /Cover Integrator/.test(pr.t) && /incl\. Paid-up/.test(pr.t), '(3, 4, 6) the Presentation: parts, paid-up and the own items: ' + JSON.stringify([pr.own]));
+    await p.evaluate(async () => { const t = [...document.querySelectorAll('[data-act="poltab"]')].filter(x => /912345611/.test(x.innerText))[0]; if (t) t.click(); await new Promise(r => setTimeout(r, 400)); });
+    { const fbp = await p.evaluate(() => { const sl = document.querySelector('#pSlide') || document.querySelector('#pres'); return [...sl.querySelectorAll('td')].map(c => c.innerText.trim()); }); ok(fbp.includes('1 month') && !fbp.some(x => /waiting period|cover increase/i.test(x) && x.length < 60), '(Fault B) the Presentation cells'); }
     await p.evaluate(async () => { OV.present.go('business'); await new Promise(r => setTimeout(r, 400)); });
     ok(await p.evaluate(() => { const sl = document.querySelector('#pSlide') || document.querySelector('#pres'); const x = sl.querySelector('.bizbadge'); return !!x && /Voss Joinery/.test(x.innerText); }), '(7) the Presentation: the business badge with the company');
     await p.evaluate(async () => { OV.present.go('investments'); await new Promise(r => setTimeout(r, 400)); });

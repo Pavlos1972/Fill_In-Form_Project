@@ -122,7 +122,8 @@ test('(latest) a newer Astute report beats an older schedule figure by figure: c
   assert.match(probs[0].message, /Premium: Schedule 19\/03: R1,000\.00, Astute 26\/11: R1,100\.00 \(used\)/);
   /* this review's own classic overview, dated later, with a different income protector: it wins that figure */
   docs.applyOldFigures(s, { date: '07/12/2026', blocks: [{ kind: 'policy', insurer: 'Liberty', number: '987650001', ip: 10600, extras: [] }] }, 'Client Overview 2026.pdf', '07/12/2026'); check.settleAll(s);
-  assert.strictEqual(it.lines.filter(x => !x.removed)[0].ip.monthly, 10600, 'the December overview wins the income protector');
+  assert.strictEqual(it.lines.filter(x => !x.removed)[0].ip.monthly, 10500, 'Studio 3.10.10 (Fault A): the classic overview is a cross-check; with a schedule on file it never wins: the newer Astute figure stays');
+  assert.match(check.run(s, { ran: true }).problems.filter(p => p.id === 'latest.diff' && p.row === it.id)[0].message, /R10,600\.00/, 'the overview\'s figure is shown in the amber check');
   assert.strictEqual(it.lines.filter(x => !x.removed)[0].life.lump, 1050000, 'the overview printed no life cover: Astute stays');
   assert.ok(!check.run(s, { ran: true }).problems.some(p => p.id === 'anniv' && p.row === it.id), 'a source after the 01/11 anniversary: no anniversary check');
 });
@@ -154,7 +155,7 @@ test('(audit 2) a classic overview that only REPEATS the older schedule\'s figur
   docs.applyAstutePolicies(s, { policies: [{ insurer: 'Liberty', policyNo: '987650001', life: 1050000, premium: 1100, extras: [{ name: 'Guaranteed Dependant Protector', lump: 210000 }], page: 3 }] }, 'Astute 26.11.26.pdf', '26/11/2026');
   docs.applyOldFigures(s, { date: '07/12/2026', blocks: [{ kind: 'policy', insurer: 'Liberty', number: '987650001', ip: 10600, extras: [{ name: 'Guaranteed Dependant Protector', lump: 200000 }] }] }, 'Client Overview 2026.pdf', '07/12/2026'); check.settleAll(s);
   assert.strictEqual(it.extras.filter(e => e.name === 'Guaranteed Dependant Protector')[0].lump, 210000, 'the overview only repeats the March figure: Astute wins');
-  assert.strictEqual(it.lines.filter(x => !x.removed)[0].ip.monthly, 10600, 'a new figure in the overview still wins by date');
+  assert.strictEqual(it.lines.filter(x => !x.removed)[0].ip.monthly, 10000, 'Studio 3.10.10 (Fault A): with a schedule on file the overview never wins: the schedule\'s figure stays');
 });
 
 test('(audit 3) the row names the winning source and its date, the schedule too, never the day it was read', () => {
