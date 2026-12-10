@@ -2054,8 +2054,8 @@
   /* Studio 3.10.11 (item 11): every child line of a quote is checked against the quote's own text (each child's figures by name); same figures for two children is a check */
   function childrenAfterRead(q, file) {
     if (!q || !calc.activeLines(q).some(function (l) { return l.type === 'child'; })) return Promise.resolve('');
-    var textP = /\.pdf$/i.test(file && file.name || '') && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 12); }).catch(function () { return ''; }) : Promise.resolve('');
-    return textP.then(function (t) { var nfix = D.fixChildren(q, String(t || '')); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
+    var pdf = /\.pdf$/i.test(file && file.name || '') && OV.view, textP = pdf && OV.view.pdfLines ? Promise.resolve().then(function () { return OV.view.pdfLines(file, 30); }).catch(function () { return ''; }) : pdf && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 30); }).catch(function () { return ''; }) : Promise.resolve('');          /* the page's own text layer, cells joined by " | " (the shape childFigsFromText reads) */
+    return textP.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; var nfix = D.fixChildren(q, String(t || '')); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
   }
   function balanceAfterRead(q, file) {
     if (!q || !(calc.balanceApplies(q) || calc.lineQuoteCheck(q))) return Promise.resolve('');

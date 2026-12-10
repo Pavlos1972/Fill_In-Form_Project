@@ -610,6 +610,25 @@
     var re = new RegExp('Child:?\\s+([A-Z][A-Za-z\'-]+)[^\\n]{0,160}?' + CH_AMT + '\\s+or\\s+' + CH_AMT + '\\s*\\/\\s*' + CH_AMT + '\\s*(?:p\\.?m\\.?\\s*)?monthly', 'g'), m;
     while ((m = re.exec(t))) { var k = m[1].toLowerCase(); if (!out[k]) out[k] = { lsd: num(m[2]), life: num(m[3]), monthly: num(m[4]) }; }
     var ls = t.split(/\r?\n/);
+    /* the real text layer (OV.view.pdfLines, cells joined by " | "): (1) a detail page: "Child | <Name> <Surname> | ..." and, below it, the FIRST year row "... | R<permanent> or | R<death> or" with the next line
+       "R<monthly> monthly | R<monthly> monthly" (later year rows are projections); (2) "About the cover": "Child: | <Name> | R<monthly> monthly | R<monthly> monthly", the two lump sums on a line of their own above it */
+    var amts = function (l) { return (String(l).match(/R\s?\d{1,3}(?:[ ,\u00a0]?\d{3})*(?:[.,]\d{2})?/g) || []).map(function (x) { return num(x.replace(/^R\s?/, '')); }); };
+    ls.forEach(function (l, i) {
+      var c = /^\s*Child\s*\|\s*([A-Z][A-Za-z'-]+)/.exec(l); if (!c || out[c[1].toLowerCase()]) return;
+      for (var j = i + 1; j < Math.min(ls.length, i + 25); j++) {
+        if (/^\s*Child\s*:?\s*\|/.test(ls[j])) break;
+        if (/R\s?[\d ,]+(?:[.,]\d{2})?\s+or\s*\|\s*R\s?[\d ,]+(?:[.,]\d{2})?\s+or/.test(ls[j])) {
+          var m2 = /(R\s?[\d ,]+(?:[.,]\d{2})?)\s+or\s*\|\s*(R\s?[\d ,]+(?:[.,]\d{2})?)\s+or/.exec(ls[j]), mo = /(R\s?[\d ,]+(?:[.,]\d{2})?)\s+monthly/.exec(ls[j + 1] || '');
+          out[c[1].toLowerCase()] = { lsd: num(m2[1].replace(/^R\s?/, '')), life: num(m2[2].replace(/^R\s?/, '')), monthly: mo ? num(mo[1].replace(/^R\s?/, '')) : null }; break;
+        }
+      }
+    });
+    ls.forEach(function (l, i) {
+      var c = /^\s*Child:\s*\|\s*([A-Z][A-Za-z'-]+)\s*\|/.exec(l); if (!c || out[c[1].toLowerCase()]) return;
+      var mo = /(R\s?[\d ,]+(?:[.,]\d{2})?)\s+monthly/.exec(l), lumps = null;
+      for (var j = i - 1; j >= Math.max(0, i - 8); j--) { if (/^\s*Child:/.test(ls[j])) break; var a = amts(ls[j]); if (a.length === 2 && a.every(function (v) { return v >= 1000; }) && !/monthly|[A-Za-z]{3,}/.test(ls[j].replace(/R\s?[\d ,.]+/g, ''))) { lumps = a; break; } }
+      if (lumps) out[c[1].toLowerCase()] = { lsd: lumps[0], life: lumps[1], monthly: mo ? num(mo[1].replace(/^R\s?/, '')) : null };
+    });
     ls.forEach(function (l, i) {
       var c = /^\s*Child:\s*([A-Z][A-Za-z'-]+)/.exec(l); if (!c || out[c[1].toLowerCase()] || i === 0) return;
       var f = new RegExp(CH_AMT + '\\s+or\\s+' + CH_AMT + '\\s*\\/\\s*' + CH_AMT).exec(ls[i - 1]); if (f) out[c[1].toLowerCase()] = { lsd: num(f[1]), life: num(f[2]), monthly: num(f[3]) };
@@ -622,7 +641,7 @@
     kids.forEach(function (l) {
       var nm = String(l.name || '').trim().split(/\s+/)[0].toLowerCase(), f = nm && figs[nm]; if (!f) return;
       var fix = [], set = function (pid, k, v) { if (!calc.isNum(v)) return; var c = l[pid] && typeof l[pid] === 'object' ? l[pid] : null; if (!c || !(k in c)) return; if (calc.isNum(c[k]) && Math.abs(c[k] - v) < 0.01) return; fix.push({ k: pid + '.' + k, was: c[k], now: v }); c[k] = v; };
-      set('life', 'lump', f.life); set('lsd', 'lump', f.lsd); set('life', 'monthly', f.monthly); set('lsd', 'monthly', f.monthly);
+      set('life', 'lump', f.life); set('lsd', 'lump', f.lsd); if (f.monthly != null) { set('life', 'monthly', f.monthly); set('lsd', 'monthly', f.monthly); }
       if (fix.length) { l.childFix = fix; l.st = 'verify'; delete l.match; n++; }
     });
     return n;

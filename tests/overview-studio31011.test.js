@@ -188,6 +188,23 @@ test('(11) each child keeps its OWN figures: the quote\'s text (figures line abo
   assert.ok(/childrenAfterRead\(r\.quote, file\)/.test(app('js/ov-ui.js')), '(b) every quote read is checked against its text');
 });
 
+test('(11, the real text layer) childFigsFromText reads the pdfLines shape of the detail page (first year row, the monthly on the next line) and of "About the cover" (lumps above "Child: | <name>")', () => {
+  const DETAIL = (nm, sn, perm, death, mon, perm2, death2) => ['Child | ' + nm + ' ' + sn + ' | Age at which cover ceases at end of | 24 years', 'calendar year', 'Date of birth | 21 June 2011 | Tertiary education step-up % | 0%', 'Yearly cover and pay-out increase | 5%',
+    'Date | Age next | Total monthly | Cover for an illness or injury with a financial impact:', 'premium', 'That you can | That\'s permanent | That\'s caused', 'recover from | by death',
+    '1 March 2023 | 39 | R150.00 | R0 monthly | ' + perm + ' or | ' + death + ' or', '- | (0%) | ' + mon + ' monthly | ' + mon + ' monthly', '- | -', '1 March 2024 | 40 | R165.00 | R0 monthly | ' + perm2 + ' or | ' + death2 + ' or'];
+  const T = DETAIL('Anna', 'Smith', 'R900,000', 'R1,000,000', 'R6,000', 'R870,000', 'R960,000').concat(DETAIL('Ben', 'Smith', 'R950,000', 'R1,100,000', 'R6,500', 'R920,000', 'R1,050,000')).join('\n');
+  assert.deepStrictEqual(docs.childFigsFromText(T), { anna: { lsd: 900000, life: 1000000, monthly: 6000 }, ben: { lsd: 950000, life: 1100000, monthly: 6500 } }, 'the first year row only, never the projections');
+  const ABOUT = ['R900,000 | R1,000,000', 'R60.00 | R85.00', 'Childcare needs | R0 | R0.00', 'lump-sum or | lump-sum or', 'Child: | Anna | R6,000 monthly | R6,000 monthly'].join('\n');
+  assert.deepStrictEqual(docs.childFigsFromText(ABOUT), { anna: { lsd: 900000, life: 1000000, monthly: 6000 } }, '"About the cover": the lumps above, the monthly on the Child: line');
+  const s = base(), kid = (nm) => ({ type: 'child', name: nm, sname: 'Smith', life: { lump: 1100000, monthly: 6500 }, lsd: { lump: 950000, monthly: 6500 }, ip: { monthly: 0 } });
+  const q = docs.applyQuote(s, 'svFna', { insurer: 'BrightRock', number: '987650002', date: '05/12/2026', premium: 1500, lines: [kid('Anna'), kid('Ben')] }, 'BR Serv FNA - 987650002 - R1500.00 - 05.12.26 - (L Voss).pdf').quote;
+  assert.strictEqual(docs.fixChildren(q, T), 1);
+  const A = calc.activeLines(q).filter(l => l.name === 'Anna')[0], B = calc.activeLines(q).filter(l => l.name === 'Ben')[0];
+  assert.deepStrictEqual([A.life.lump, A.lsd.lump, A.life.monthly, A.lsd.monthly], [1000000, 900000, 6000, 6000], 'Anna gets her own figures from the real text shape');
+  assert.deepStrictEqual([B.life.lump, B.lsd.lump, B.life.monthly], [1100000, 950000, 6500], 'Ben keeps his');
+  assert.ok(/OV\.view\.pdfLines\(file, 30\)/.test(app('js/ov-ui.js')), 'the check after a reading uses the page\'s own text layer (pdfLines)');
+});
+
 test('versions: Studio 3.10.11, reader 3.10.11, Risk Application 2.3, Investment Application 2.1; the changed scripts carry new tags', () => {
   assert.strictEqual(schema.pageVersion, '3.10.11'); assert.strictEqual(docs.READER, '3.10.11');
   assert.strictEqual(require(APP + '/js/sr-schema.js').version, '2.3'); assert.strictEqual(require(APP + '/js/cs-schema.js').version, '2.1');
