@@ -543,7 +543,7 @@
     setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); setText(doc, INK, 8.5, false); doc.text(t('worked out from ' + calc.quoteId(q)), M + 24, y + 5); y += 8;
     var rows = [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector (R p.m.)']].map(function (r) {
       var k = r[0], life = k === 'life', v = function (n) { return k === 'ip' ? PM(n) : A(n); };
-      return [{ content: r[1], styles: { halign: 'left', fontStyle: 'bold' } }, right(v(s.fna[k])), right(s.group[k] ? v(s.group[k]) : '-'), right(life && s.pi.gross ? A(s.pi.gross) : '-'), right(life && s.rf.value ? A(s.rf.value) : '-'), right(v(s.cover[k])), right(v(s.short[k]), { fontStyle: 'bold', fillColor: ORANGE })];
+      return [{ content: r[1], styles: { halign: 'left', fontStyle: 'bold' } }, right(v(s.fna[k])), right(s.group[k] ? v(s.group[k]) : 'N/A'), right(life && s.pi.gross ? A(s.pi.gross) : 'N/A'), right(life && s.rf.value ? A(s.rf.value) : 'N/A'), right(v(s.cover[k])), right(v(s.short[k]), { fontStyle: 'bold', fillColor: ORANGE })];
     });
     y = table(doc, y, { head: [['Pillar', 'Need', 'Group risk benefits', 'Investments', 'Retirement & pension funds', 'Current cover', 'Shortfall']], colw: [55, 36, 36, 36, 38, 36, 36], align: ['left'], body: rows });
     y = note(doc, y + 1, 'Worked out from the ' + calc.quoteId(q) + '. Your investments and retirement funds count towards the life cover shortfall; your group benefits count towards their own cover. Your personal risk policies are not counted.');

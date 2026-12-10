@@ -465,10 +465,6 @@
 
   /* ---------- the lines of a quote or a policy ---------- */
   /* A line the checks flag (it differs from the Fact Find): the problems about it, as one text for the hover and the amber mark. */
-  /* The reasons a line is to be checked, in the words for the line (the missing bank, the debt that is only in the quote ...). */
-  var SRC_IDS = { oldfig: 1, oldmatch: 1, 'src.note': 1 };          /* Studio 3.5 (Paul): where a figure came from is never written on a quote or policy, only in the Checks panel */
-  function lineWhy(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.short || p.message; }).join(' '); }
-  function lineFlag(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.message; }).join(' '); }
   /* The red references a quote's terms put on a PILLAR (derived from the terms: +10% loading, Exclusion 3*): in the Loadings and exclusions row under the totals, never on a line (Paul, 25 November). */
   function refSmall(r) { return '<small class="rednote ref" title="' + (r.kind === 'loading' ? 'A premium loading from the insurer' : 'An exclusion from the insurer') + '">' + esc(r.text) + '</small>'; }
   /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE, drawn from calc.stdTable for every policy schedule, FNA, servicing quote and new quote ----------
@@ -488,7 +484,7 @@
     var inpR = function (path, kind, cls, ph) { if (!ro) return inp(path, kind, cls, ph); var v = store.pathGet(state, path); return roShow(v, kind, path); };
     var inpShowR = function (path, kind, cls, shown, title) { if (!ro) return inpShow(path, kind, cls, shown, title); return roShow(shown, kind, path); };
     var need = '<b>' + esc(r.need) + '</b>';
-    if (l.type === 'child') need += '<div class="two">' + inpR(p + '.name', 'text', '', 'Name') + inpR(p + '.sname', 'text', '', 'Surname') + '</div>';
+    if (l.type === 'child') need += '<div class="two' + (ro ? ' cname' : '') + '">' + inpR(p + '.name', 'text', '', 'Name') + inpR(p + '.sname', 'text', '', 'Surname') + '</div>';
     else if (l.type === 'debt') need += '<div class="two">' + inpR(p + '.debt', 'text', '', 'Debt') + inpR(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '') + (r.payNote ? '<small class="paynote">' + esc(r.payNote) + '</small>' : '');          /* Studio 3.5.4 (item 5); Studio 3.7 (item 5): who pays it */
     else if (l.type === 'other' && !c.kind) need = '<b class="jneed' + (r.other ? ' jother' : '') + '">' + esc(r.need) + '</b>' + (ro ? '<small class="pdesc">' + esc(calc.isJoint(c) ? (l.label || c.product || '') : (r.sub || l.label || c.product || '')) + '</small>' : inp(p + '.label', 'text', '', 'Description'));          /* Studio 3.10.9 (audit fault 2): the life's name in bold, the product or benefit small under it, as on the joint card and in the mock-up */
     else if (l.type === 'other') need = (calc.isJoint(c) ? '<b class="jneed' + (r.other ? ' jother' : '') + '">' + esc(r.need) + '</b>' : '') + (ro ? '<b class="qlabel">' + esc(l.label || '') + '</b>' : inp(p + '.label', 'text', '', 'Description'));          /* Studio 3.10.11 (item 9): a quote's benefit line names its benefit as plain text too */          /* Studio 3.10 (item 2): a joint policy's row names the life it covers */
@@ -505,11 +501,11 @@
       if (cell.xben) x += cell.xben.map(function (t) { return '<small class="xbenip">' + esc(t) + '</small>'; }).join('');          /* Studio 3.10.7: the Retrenchment Protector under its life's income protector */          /* Studio 3.10.5 (item 4): green once the cession letter is on file */          /* Studio 3.9.2: the note in red */
       return '<td class="c">' + x + '</td>';
     }
-    var flag = lineFlag(l.id);
+    /* Studio 3.10.12 (item 4, Paul's GO 10/12: "No amber tint on lines either, only in the Checks panel"): a need line shows only what the document prints: no check text, no amber tint, no check tooltip, no "to check" chip; every check is in the Checks panel, once */
     var sp = T.retrCol && r.other;          /* Studio 3.10.8: on a joint policy the other life's row is greyed and never counted */
     if (sp) need += '<small class="spnote">Joint life - not counted in ' + esc(T.client || 'the client') + '\'s totals</small>';          /* Studio 3.10.9 (item 1) */
     else if (T.retrCol && calc.isJoint(c)) need += '<small class="selfnote">Joint life - counted for ' + esc(T.client || 'the client') + '</small>';
-    return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + (sp ? ' spouse' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td>' +
+    return '<tr data-row="' + p + '" class="ln' + (sp ? ' spouse' : '') + '"><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '"></small></td>' +
       (r.termNA ? NA_TD : '<td>' + inpShowR(p + '.term', 'text', 'term', r.term) + '</td>') + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
       (T.retrCol ? (calc.isNum(r.retr) ? '<td class="c retr" data-retr="' + (r.other ? 'other' : 'self') + '"><span class="a">' + esc(calc.retrText(r.retr).replace(/ p\.m\.$/, '')) + '</span><small class="pm">p.m.</small></td>' : '<td class="c retr"><span class="na">N/A</span></td>') : '') +
       (r.wait.na ? NA_TD : '<td>' + inpShowR(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
@@ -519,7 +515,15 @@
   }
   /* Studio 3.10.11 (item 8): a CLOSED card shows ONE row of the client's totals (the Policy total row; a quote's Total covers and its premium) under the column headings */
   function closedTotRows(c, T, isPolicy) {
-    var full = stdTotRowsHTML(c, T, null, isPolicy), out = '', m = /<tr class="tot lump covers[\s\S]*?<\/tr>/.exec(full); if (m) out += m[0].replace('<tr class="tot lump covers', '<tr class="tot lump covers closedtot');
+    var full = stdTotRowsHTML(c, T, null, isPolicy), out = '', m = /<tr class="tot lump covers[\s\S]*?<\/tr>/.exec(full);
+    /* Studio 3.10.12 (item 5): the closed row also shows the Waiting period, ACI and ABI (each value once, as the open card shows it), not only the covers and the premium */
+    var once = function (vals) { var seen = {}, outv = []; vals.forEach(function (v) { if (v !== '' && v != null && !seen[v]) { seen[v] = 1; outv.push(v); } }); return outv; };
+    var lst = function (vals) { var u = once(vals); return u.length ? u.map(function (v) { return '<span class="a ro">' + esc(v) + '</span>'; }).join('') : '<span class="na">N/A</span>'; };
+    var waits = lst(T.rows.filter(function (r) { return !r.wait.na && !r.other; }).map(function (r) { return dispIn(r.wait.v, 'text', '') ; }));
+    var abis = lst(T.rows.filter(function (r) { return !r.abi.na && !r.other; }).map(function (r) { return r.abi.v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : dispIn(r.abi.v, 'pct', ''); }));
+    var aci = T.aci ? '<span class="a ro">' + esc(T.aci) + '</span>' : '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>';
+    var wa = '<td class="c cwait">' + waits + '</td><td class="c caci">' + aci + '</td><td class="c cabi">' + abis + '</td>';
+    if (m) out += m[0].replace('<tr class="tot lump covers', '<tr class="tot lump covers closedtot').replace(T.retrCol && isPolicy ? '<td colspan="3"></td>' : '<td colspan="4"></td>', wa + (T.retrCol && isPolicy ? '' : '<td></td>'));
     if (!isPolicy || !T.retrCol) { var pm2 = /<tr class="tot prem"[\s\S]*?<\/tr>/.exec(full); if (pm2) out += pm2[0]; }
     return out;
   }
@@ -865,7 +869,7 @@
     var jn = calc.jointNotes(state, L), age = ageOf({}) ? ' (Age ' + ageOf({}) + ')' : '';          /* Studio 3.10 (item 2) */
     /* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): ONE Total covers row at the BOTTOM, below the last policy card: a heading row, the client's own figures across every personal risk policy (the Retrenchment protector in
        its own column, never added to the income protector; the spouse's figures never added), and a note under it. The Capital Legacy plan is never here. */
-    return '<tr class="tothead"><th colspan="2" class="tch">' + esc(calc.totalCoversHeading(state, L, biz)) + '</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th class="retrh">' + esc(calc.RETR_LABEL) + '</th><th colspan="3"></th><th>Premium</th></tr>' +
+    return '<tr class="tothead"><th colspan="2" class="tch">' + esc(calc.totalCoversHeading(state, L, biz)) + '</th><th>Life cover</th><th>Severe illness</th><th>Lump sum disability' + age + '</th><th>Income protector' + age + '</th><th class="retrh">' + esc(calc.RETR_LABEL) + '</th><th class="twait"><svg class="hg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg>Waiting period</th><th>ACI</th><th>ABI</th><th>Premium</th></tr>' +          /* Studio 3.10.12 (Fix Skills chat, Paul's uniformity rule): the headings in words, as in the Presentation; the cells under them stay empty */
       '<tr class="tot grand" data-totcov="1"><td colspan="2">' + (biz ? 'Total business cover' : calc.TOTAL_COVERS) + '</td><td class="c">' + amt(st.life) + '</td><td class="c">' + amt(st.sev) + '</td><td class="c">' + amt(st.lsd) + '</td><td class="c">' + pm(st.ip) + '</td><td class="c retr" data-retrtot="1">' + pm(st.retr) + '</td><td colspan="3"></td><td class="c">' + (calc.isNum(pt.premium.all) ? '<span class="a">' + RP(pt.premium.all) + '</span>' : '') + '</td></tr>' +
       '<tr class="totnote"><td colspan="11"><small>' + esc(calc.totalCoversNote(state, L)) + '</small></td></tr>' + (jn.length ? '<tr class="jnote"><td colspan="11"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>' : '');
   }
@@ -1062,7 +1066,7 @@
   function shortfallTable() {
     var s = calc.shortfall(state); if (!s.has) return '';
     var rows = [['life', 'Life cover', R], ['sev', 'Severe illness', R], ['lsd', 'Lump sum disability', R], ['ip', 'Income protector (R p.m.)', R]];
-    var none = '<span class="none">&ndash;</span>', sf = '<div class="ovw"><table class="ovt sf"><thead><tr><th>Pillar</th><th>Need</th><th>Group risk benefits</th><th>Investments</th><th>Retirement &amp; pension funds</th><th>Current cover</th><th>Shortfall</th></tr></thead><tbody>' + rows.map(function (r) {
+    var none = '<span class="na">N/A</span>', sf = '<div class="ovw"><table class="ovt sf"><thead><tr><th>Pillar</th><th>Need</th><th>Group risk benefits</th><th>Investments</th><th>Retirement &amp; pension funds</th><th>Current cover</th><th>Shortfall</th></tr></thead><tbody>' + rows.map(function (r) {
       var k = r[0], life = k === 'life';
       return '<tr><td>' + r[1] + '</td><td class="c">' + (k === 'ip' ? pm(s.fna[k]) : amt(s.fna[k])) + '</td><td class="c">' + (s.group[k] ? (k === 'ip' ? pm(s.group[k]) : amt(s.group[k])) : none) + '</td><td class="c">' + (life && s.pi.gross ? amt(s.pi.gross) : none) + '</td><td class="c">' + (life && s.rf.value ? amt(s.rf.value) : none) + '</td><td class="c">' + (k === 'ip' ? pm(s.cover[k]) : amt(s.cover[k])) + '</td><td class="c"><b class="a sfv">' + (k === 'ip' ? R(s.short[k]) + ' p.m.' : R(s.short[k])) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>';
@@ -1430,7 +1434,8 @@
     if (!el) return false;
     el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1700); if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); return true;
   }
-  function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
+  function redraw() { if (!loading) store.dedupeQuotes(state);          /* Studio 3.10.12 (item 2): one quote per CP number after every Load and re-read */
+    last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
   var POL_PCT = [15, 11, 11, 9, 11, 10, 6, 9, 5, 5, 8];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
@@ -1448,14 +1453,26 @@
       });
     });
   }
+  function textW(n) { var r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().width; }
   function fitTables() {
     syncGrid();          // Studio 3.3 (item 2)
     [].forEach.call(document.querySelectorAll('#main .ovt td.c'), function (td) {
       var nums = [].slice.call(td.querySelectorAll('.a')); if (!nums.length) return;
       nums.forEach(function (n) { n.style.fontSize = ''; });
+      nums = nums.filter(function (n) { return n.getClientRects().length; }); if (!nums.length || !td.clientWidth) return;          /* Studio 3.10.12: a hidden figure is never measured */
       var cs = getComputedStyle(td), room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), fs = parseFloat(getComputedStyle(nums[0]).fontSize) || 13;
-      var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room + 0.5; };
+      var wide = function (n) { var w = textW(n), pm = n.nextElementSibling;          /* Studio 3.10.12 (golden audit F): the TEXT's width; a figure shown as a block (item 1) is as wide as its cell, so its box never looked too wide */ if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room - 1; };
       while (fs > 9 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
+    });
+    /* Studio 3.10.12 (golden audit C, F, H): in a BrightRock standard table (policy card and quote) every figure of the COVER columns (life, severe illness, lump sum disability, income protector, retrenchment) in the lines has one size, and in the totals rows one size: the smallest any of their cells needs */
+    [].forEach.call(document.querySelectorAll('#main table.ovt.std'), function (t) {
+      var hr = [].slice.call(t.querySelectorAll('thead tr:last-child th, tr.phd th')).filter(function (h) { return /^(Life cover|Severe illness|Lump sum disability|Income protector|Retrenchment protector)/.test(h.textContent.trim()); }).map(function (h) { var r = h.getBoundingClientRect(); return [r.left, r.right]; });
+      var inCover = function (n) { var td = n.closest('td'), r = td.getBoundingClientRect(), x = (r.left + r.right) / 2; return hr.some(function (h) { return x > h[0] && x < h[1]; }); };
+      [[].slice.call(t.querySelectorAll('tr.ln td.c .a')), [].slice.call(t.querySelectorAll('tr.tot td.c .a'))].forEach(function (nums) {
+        nums = nums.filter(function (n) { return /\d/.test(n.textContent) && n.getClientRects().length && inCover(n); }); if (nums.length < 2) return;
+        var fs = Math.min.apply(null, nums.map(function (n) { return parseFloat(getComputedStyle(n).fontSize) || 13; }));
+        nums.forEach(function (n) { if ((parseFloat(getComputedStyle(n).fontSize) || 13) !== fs) n.style.fontSize = fs + 'px'; });
+      });
     });
     fitInputs();
   }
@@ -1477,7 +1494,7 @@
     document.querySelectorAll('[data-row]').forEach(function (el) {
       var o = store.pathGet(state, el.getAttribute('data-row')); if (!o) return;
       el.classList.remove('s-empty', 's-ff', 's-verify', 's-confirmed'); el.classList.add('s-' + (o.st || 'empty'));
-      var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR', o);
+      var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR', o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
     });
     document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { el.textContent = calc.statusText(q, state); el.className = 'statusbadge s-' + calc.statusClass(q, state); } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q, state); });          // Studio 3.0 (spec 8 part 1)
@@ -1546,7 +1563,7 @@
   }
   var linkT = null;
   function paintWhy() {
-    document.querySelectorAll('[data-why]').forEach(function (el) { var t = lineWhy(el.getAttribute('data-why')), tr = el.closest('tr'); el.textContent = t; if (tr) tr.classList.toggle('ffdiff', !!t); });
+    document.querySelectorAll('[data-why]').forEach(function (el) { el.textContent = ''; });          /* Studio 3.10.12 (item 4): never a check under a line */
   }
   function drawMeta() {
     var ff = state.factFind, from = ff && ff.file ? '<div>Filled from the Fact Find <b>' + esc(ff.file) + '</b>' + (ff.changed ? ' <span class="chg">(' + ff.changed + ' changed since)</span>' : '') + '</div>' : '<div>Not filled from a Fact Find yet.</div>';
@@ -1901,7 +1918,8 @@
      Resolves { msg, warn } or { unknown: true, file }. A BrightRock quote that was read gets its change moment pay-out by itself (the guide "BR CMPO - <CP number>" is looked for and read). */
   function intakeOne(file, o) {
     o = o || {}; if (file.wrTarget && !o.target) o = Object.assign({}, o, { target: file.wrTarget });                 // the legacy plan's own item is the target of a statement found in its policy folder
-    var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
+    var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);
+    if (cls && cls.block === 'cmp' && block !== 'cmp' && (D.QUOTE_OF[block] || block === 'policies')) { block = 'cmp'; o = Object.assign({}, o, { block: 'cmp' }); delete o.replaces; }          /* Studio 3.10.12 (item 2, WR Skills Fixes 2: a CMPO file was loaded as a second servicing quote): a change moment pay-out guide is never a quote or a schedule; it goes to the quote (or policy) with the same number */          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
     if (block === 'group' && o.block !== 'group' && D.personalOwner(state, {}, file.name)) block = 'policies';          /* Studio 3.10 (Paul, item 1): its name carries a personal policy's number, or names a personal policy's insurer with no scheme word */
     if (!block) return Promise.resolve({ unknown: true, file: file });
     cls = cls || { number: '', date: '' };
@@ -2179,7 +2197,7 @@
     (o.notes || []).forEach(function (n) { log.push(n); });                                                 // what the policy folders said about the Fact Find (round 1.5): kept with the last load's messages
     if (o.counted) delete o.counted; else beginSearch(o.block ? [navBlockOf(o.block)].filter(Boolean) : null, o.block ? 'Waiting for the document' : 'Waiting for the documents');          // a load that started with the folder search has counted already
     var ended = false, finish = function () { if (ended) return; ended = true; return endSearch(); };
-    var isGuide = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name); return o.block === 'cmp' || (!o.block && c && c.block === 'cmp'); };
+    var isGuide = function (f) { var c = D.classify(f.name); return o.block === 'cmp' || !!(c && c.block === 'cmp'); };          /* Studio 3.10.12 (item 2, the real cause): a file NAMED as a pay-out guide ("BR CMPO - <CP>") is a guide in EVERY load, also a load of one block or a file of a policy folder: read after the quotes, attached to its quote, never read as a quote */
     var isEmail = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o)); return o.block === 'bremail' || (!o.block && c && c.block === 'bremail'); };
     var astuteOf = function (f) { return D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')); };
     var isAstute = function (f) { if (f.wrBlock) return false; var c = astuteOf(f); return o.block === 'astute' || (!o.block && c && c.block === 'astute'); };

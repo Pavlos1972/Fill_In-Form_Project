@@ -47,7 +47,7 @@ test('A: NO reference text on any quote or policy (no Use buttons, no "old docum
   const ui = app('js/ov-ui.js'), all = ui + app('js/ov-check.js') + app('js/ov-docs.js') + app('js/ov-pdf.js') + app('js/ov-present.js');
   assert.ok(!/data-oldpick|useOldFigure|old documents differ/.test(all), 'the pick-list code is gone');
   assert.ok(/function viaNote\(\) \{ return ''; \}/.test(ui), 'no note under a figure');
-  assert.ok(/!SRC_IDS\[p\.id\]/.test(ui), 'no source words under a need');
+  assert.ok(!/lineWhy\(|lineFlag\(/.test(ui), 'no source words under a need (Studio 3.10.12: no check words under a need at all)');
   const s = marsh(), p = policy(s), pde = ofType(p, 'death'), q = fna(s), qde = ofType(q, 'death'); pde.life.monthly = null; qde.life.monthly = null;
   docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500 }, { kind: 'fna', number: '110000001', deathIncomePortion: 48500 }] }, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
   const lines = check.run(s, { ran: true }).problems.filter(x => x.id === 'oldfig');

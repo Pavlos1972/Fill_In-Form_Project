@@ -1962,7 +1962,9 @@
     var kids = lines.filter(function (l) { return l.type === 'child'; }), seen = {}, pairs = [], missing = [];
     (ffKids || []).forEach(function (c) {
       var nm = norm(c.name + ' ' + c.sname), l = kids.filter(function (x) { return !seen[x.id] && norm((x.name || '') + ' ' + (x.sname || '')) === nm; })[0], loose = false;
-      if (!l && norm(c.name)) { l = kids.filter(function (x) { return !seen[x.id] && norm(x.name) === norm(c.name); })[0]; loose = !!l; }
+      if (!l && norm(c.name)) { var first = function (n) { return norm(n).split(' ')[0] || ''; };          /* Studio 3.10.12 (item 4): the quote prints the first name only, the Fact Find also a middle name: the SAME child when first name and surname agree (no check) */
+        l = kids.filter(function (x) { return !seen[x.id] && first(x.name) && first(x.name) === first(c.name) && norm(x.sname || c.sname) === norm(c.sname || x.sname); })[0];
+        if (!l) { l = kids.filter(function (x) { return !seen[x.id] && norm(x.name) === norm(c.name); })[0]; loose = !!l; } }
       if (!l) { missing.push(c); return; }
       seen[l.id] = 1; pairs.push({ line: l, ff: c, loose: loose });
     });

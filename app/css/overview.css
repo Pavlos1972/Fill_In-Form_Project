@@ -100,7 +100,8 @@
 .ovt input.amt { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ovt input + input { margin-top: 3px; }
 .ovt input.isna { color: var(--muted); background: var(--surface-2); }
-.ovt tr.ln.s-ff td:not(.x), .ovt tr.ln.s-verify td:not(.x) { background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface)); }
+/* Studio 3.10.12 (item 4, Paul): a need line is never tinted amber; its checks are in the Checks panel only */
+.ovt tr.ln.s-ff:not(.spouse) > td, .ovt tr.ln.s-verify:not(.spouse) > td { background: transparent; }
 .ovt tr.removed td { background: var(--surface-2); }
 .ovt .xbtn { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
 .ovt .xbtn:hover { color: var(--bad); }
@@ -143,8 +144,6 @@ dialog#restoreDraft .grow { flex: 1; }
 @media (max-width: 720px) { .nav .legend { display: none; } }
 
 /* a line that differs from the Fact Find is marked amber (hover for what differs) */
-.ovt tr.ffdiff > td { background: #fff7e0; }
-.ovt tr.ffdiff > td:first-child { box-shadow: inset 4px 0 0 #e0a800; }
 
 /* See more / See less (22 November): a folded item shows only its heading; an item's detail opens directly under its row */
 .see { font: inherit; font-size: 12.5px; background: var(--surface); color: var(--accent); border: 1px solid var(--brand); border-radius: 999px; padding: 3px 12px; cursor: pointer; white-space: nowrap; }
@@ -658,8 +657,8 @@ table.pcards tbody.plines input, table.pcards tbody.plines select { padding-left
 table.pcards tbody.plines input.notdoc { font-size: 10.5px; text-overflow: clip; }
 table.pcards tr.phd > th:not(:first-child) { text-align: right; }
 /* Studio 3.10.9: the card grid's widths: a debt's name and the waiting period fit (the Retrenchment column needs less) */
-.ovt.pols.pcards col.s-need { width: 15%; } .ovt.pols.pcards col.s-term { width: 11%; } .ovt.pols.pcards col.s-retr { width: 6%; } .ovt.pols.pcards col.s-wait { width: 9%; }
-.ovt.pols.pcards col.s-life, .ovt.pols.pcards col.s-lsd { width: 11%; } .ovt.pols.pcards col.s-sev { width: 9%; } .ovt.pols.pcards col.s-prem { width: 8%; } .ovt.pols.pcards td.c { padding-left: 3px; padding-right: 3px; } .ovt.pols.pcards td.c small.pm { display: block; }          /* Studio 3.10.10 (the retest of 71d691c): the cover columns wider (a figure of millions about its normal size; Need, Term and Waiting keep their room) */
+.ovt.pols.pcards col.s-need { width: 12%; } .ovt.pols.pcards col.s-term { width: 8%; } .ovt.pols.pcards col.s-retr { width: 10%; } .ovt.pols.pcards col.s-wait { width: 8%; } .ovt.pols.pcards col.s-life, .ovt.pols.pcards col.s-lsd { width: 12%; } .ovt.pols.pcards col.s-sev { width: 10%; }          /* Studio 3.10.12 (Paul: the Retrenchment protector heading never bleeds into Waiting period; never broken inside a word, 3.10.9): its column wider */
+.ovt.pols.pcards col.s-prem { width: 8%; } .ovt.pols.pcards td.c { padding-left: 3px; padding-right: 3px; } .ovt.pols.pcards td.c small.pm { display: block; }          /* Studio 3.10.10 (the retest of 71d691c): the cover columns wider (a figure of millions about its normal size; Need, Term and Waiting keep their room) */
 table.pcards tr.phd > th:last-child { text-align: center; }
 table.pcards tr.phd > th:nth-child(-n+2) { text-align: left; }
 
@@ -680,3 +679,10 @@ small.pnote { color: #555; }
 .openall { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 8px; }
 .openall button { font-size: 12px; }
 small.bname { display: block; color: #5a646c; font-size: 10.5px; line-height: 1.2; overflow-wrap: normal; word-break: normal; white-space: normal; margin-top: 1px; }          /* Studio 3.10.11 (item 2): the benefit's name under its amount */
+.ovt tr.ln > td.c:not(.retr):not(.aci1c):not(.prem1c) > span { display: block; }          /* Studio 3.10.12 (item 1): in a need line's cell the lump sum is on its own line and the monthly figure on the line under it (then its label), as plain text */
+.ovt tr.closedtot td.cwait span, .ovt tr.closedtot td.caci span, .ovt tr.closedtot td.cabi span { display: block; white-space: normal; font-size: 12px; font-weight: 600; line-height: 1.3; padding: 0; overflow-wrap: normal; }          /* Studio 3.10.12 (item 5): each value of the closed row on its own line, inside its own column */
+
+/* Studio 3.10.12 (golden audit, WR Skills Fixes 2): in a quote's table p.m. sits under its figure, as on the policy card, so the income protector figure keeps the size of the other columns (C); a child's name and surname on one line, as in the Presentation and the PDF (B) */
+.ovt.qlines td.c small.pm { display: block; margin-left: 0; }
+.ovt td.need .two.cname { display: block; }
+.ovt td.need .two.cname > span + span { margin-left: 0.3em; }

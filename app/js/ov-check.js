@@ -311,7 +311,8 @@
     var notes = emptyNotes(state, opts);
     /* Studio 3.5.3 (item 2, Paul): a check Paul has accepted leaves the card, the count and the dot; it stays only in the Checks panel as "accepted by Paul". It is kept by its words, which carry its figures, so it comes back
        by itself when the figures change (a new reading, other lines) and never on a reload or a second Load of the same figures. */
-    var acc = (state.settings && state.settings.accepted) || {}, live = [], accd = [];
+    var acc = (state.settings && state.settings.accepted) || {}, live = [], accd = [], once = {};
+    out = out.filter(function (p) { var k = [p.id, p.block, p.where, p.message].join('|'); if (once[k]) return false; once[k] = 1; return true; });          /* Studio 3.10.12 (item 4): every check in the Checks panel ONCE (the same words about the same document are one check) */
     out.forEach(function (p) { var a = acc[checkKey(p)]; if (a) { p.accepted = a; accd.push(p); } else live.push(p); });
     return { problems: live, accepted: accd, dots: dots(state, live, notes), notes: notes, byBlock: byBlock(live), matched: matched };
   }

@@ -82,7 +82,7 @@ test('a line where the Fact Find and the quote agree is checked by the page (gre
   store.setPath(s, 'blocks.fna.quotes.0.lines.' + q.lines.indexOf(kid) + '.name', 'Amy', 'text');
   assert.ok(kid.st === 'confirmed' && kid.by === 'person' && kid.match === undefined, 'a person\'s typing ends the page\'s automatic check (the tick becomes "checked")');
   const back = store.fromJSON(store.toJSON(s)); assert.strictEqual(back.blocks.fna.quotes[0].lines.filter(l => l.debt === 'Home loan')[0].match, 'factfind', 'the match is saved');
-  const ui = app('js/ov-ui.js'); assert.ok(/o\.match === 'factfind'/.test(ui) && /class="tickok"/.test(ui), 'the screen draws the tick'); assert.ok(/data-why=/.test(ui) && /lineWhy\(l\.id\)/.test(ui), 'and the reason on the line');
+  const ui = app('js/ov-ui.js'); assert.ok(/o\.match === 'factfind'/.test(ui) && /class="tickok"/.test(ui), 'the screen draws the tick'); assert.ok(!/lineWhy\(/.test(ui), 'Studio 3.10.12 (Paul): the reason is NOT on the line, only in the Checks panel');
 });
 
 test('two policies of one insurer (two Liberty policies): the schedule goes to its own policy by the policy number, then the premium', () => {
@@ -140,7 +140,7 @@ test('quotes are read before their pay-out guides in a bulk load; a guide is loo
 });
 
 test('the contract: revision g, the page version 0.92, the layout still 0.1; new keys are only the line\'s match', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = filled(), q = read(s, [{ type: 'child', name: 'Amy', sname: 'Client', life: { lump: 1, monthly: 5000 } }]); check.autoMatch(s, q);
   const j = JSON.parse(store.toJSON(s)); assert.strictEqual(j.blocks.fna.quotes[0].lines[0].match, 'factfind');
   assert.ok(/Revision g/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');

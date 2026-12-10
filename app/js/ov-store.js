@@ -871,18 +871,23 @@
      The extra copy is dropped from the file; a "replaced by" link to it is pointed at the copy that stays. Returns how many copies were dropped. */
   function dedupeQuotes(state) {
     var dropped = 0, score = function (q) { return (q.cmp ? 1000 : 0) + calc.activeLines(q).filter(function (l) { return l.st !== 'ff' && l.st !== 'empty'; }).length * 10 + calc.activeLines(q).length + (q.st === 'confirmed' ? 5 : 0) + (q.policyNo ? 3 : 0); };
-    schema.QUOTE_KINDS.forEach(function (k) {
-      var b = state.blocks[schema.blockOfQuote[k]], at = {}, keep = [];
-      (b.quotes || []).forEach(function (q) {
-        var key = q.removed ? '' : (q.counterOf ? 'c' : '') + numKey(q.number);
-        if (!key) { keep.push(q); return; }
-        if (at[key] === undefined) { at[key] = keep.length; keep.push(q); return; }
-        var cur = keep[at[key]], win = score(q) > score(cur) ? q : cur, lose = win === q ? cur : q;
-        if (win.status === 'pending' && lose.status !== 'pending') ['status', 'uw', 'second', 'terms', 'repl', 'counterOf', 'offer'].forEach(function (k) { if (lose[k] !== undefined && lose[k] !== null) win[k] = lose[k]; });          // the copy that is dropped had the adviser's choices: they stay
-        keep[at[key]] = win; dropped++;
-        (b.quotes || []).forEach(function (x) { if (x.replacedBy === lose.id) x.replacedBy = win.id; if (x.counterOf === lose.id) x.counterOf = win.id; });
+    /* Studio 3.10.12 (item 2, WR Skills Fixes 2): ONE quote per CP number, always. A servicing quote is one quote whichever servicing kind it was filed under (a re-read can file the same CP under another kind),
+       so the servicing kinds are compared together; the new-business kinds likewise. Run on opening a file, after a Load and after a re-read. */
+    [schema.SV_KINDS, schema.NB_KINDS].forEach(function (kinds) {
+      var at = {}, keep = {}, all = [];
+      kinds.forEach(function (k) { var bid = schema.blockOfQuote[k]; keep[bid] = []; (state.blocks[bid].quotes || []).forEach(function (q) { all.push({ q: q, b: bid }); }); });
+      var won = {};
+      all.forEach(function (e) {
+        var q = e.q, key = q.removed ? '' : (q.counterOf ? 'c' : '') + numKey(q.number);
+        if (!key) { keep[e.b].push(q); return; }
+        if (at[key] === undefined) { at[key] = e; keep[e.b].push(q); return; }
+        var cur = at[key], win = score(q) > score(cur.q) ? e : cur, lose = win === e ? cur : e;
+        if (win.q.status === 'pending' && lose.q.status !== 'pending') ['status', 'uw', 'second', 'terms', 'repl', 'counterOf', 'offer'].forEach(function (k) { if (lose.q[k] !== undefined && lose.q[k] !== null) win.q[k] = lose.q[k]; });          // the copy that is dropped had the adviser's choices: they stay
+        if (win !== cur) { var i = keep[cur.b].indexOf(cur.q); if (i >= 0) keep[cur.b].splice(i, 1); keep[e.b].push(q); at[key] = e; }
+        won[lose.q.id] = win.q.id; dropped++;
       });
-      b.quotes = keep;
+      Object.keys(keep).forEach(function (bid) { state.blocks[bid].quotes = keep[bid]; });
+      all.forEach(function (e) { var x = e.q; if (won[x.replacedBy]) x.replacedBy = won[x.replacedBy]; if (won[x.counterOf]) x.counterOf = won[x.counterOf]; });
     });
     return dropped;
   }
