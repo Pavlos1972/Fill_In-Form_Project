@@ -36,9 +36,22 @@
 
 - Flaw 10 (Paul's "Yes", 21:04): the newest document wins over a value only ticked, never over one Paul typed; a note in Checks. NEXT release, not 3.10.15.
 
+## Exact app state (for the retest and the merge)
+
+- App commit: **`e08cc22`** (the commit after it changes records only, no app file). Full suites on `e08cc22`: unit 1,844 pass; browser 4,101 checks, 0 scripts failed.
+- Both goldens (`tests/golden/`) and `tests/browser/t-overview-studio352.js` are byte-identical to `ba47cc3`. `tests/overview-studio352.test.js` equals `ba47cc3` except its version and `?v=` pins (widened to 3.10.15 / `20261210e`; the `ba47cc3` file would fail on any new version).
+- App functions that differ from `ba47cc3`:
+  - `ov-calc.js`: NEW `insurerKey`, `subjectOf`, `acceptKey`, `stableAcceptKey`, `otherSrc`, `unprintedOf`; CHANGED `fixIncomePortions`, `checkPrinted`, `balanceSentence` (G3 filter only); exports.
+  - `ov-check.js`: CHANGED `checkKey`; NEW `wordsKey`; CHANGED `run` (the `debt.gone` / `debt.ffname` notes, the G3 filter, H's key reading); exports.
+  - `ov-docs.js`: NEW `firstObject`, `readErr`, `addUsage`, `noFig`, `termWord`; CHANGED the line prompt (G2 null sentence), `parseReply`, `readWithClaude`, `applyQuote` and `applyPolicy` (G1 `tradeName` only), `keepPerson` (F, G2, G4), `keepItem` (G1).
+  - `ov-store.js`: CHANGED `acceptCheck`, `fromJSON` (H).
+  - `ov-ui.js`: CHANGED `keysOf` (H), `progStart`, `progEnd`, the bar-state list, `intakeOne` (A), the bar's note after a read (G3).
+  - Also: `ov-schema.js` `PAGE_VERSION`; `overview.html` `?v=20261210e`; `css/overview.css` the amber `kept` bar (A).
+- NOT touched: `stdTable` (the death income portion rule and red "needed", policies and quotes), `applyOldFigures`, `settleOldFigs` (does not exist), `incomeTotals` (does not exist), `fillInstalments` and the debt instalment order, the Spouse / Joint rules. `READER` 3.10.14. No `payout` key. Contract zz = item H only.
+
 ## What I was doing
 
-- B/C withdrawal and D narrowing done, both suites run, ONE "READY FOR RETEST" sent with the final commit. Waiting for the Fix Skills chat's retest of A, D-H, then Paul's own typed "merge".
+- READY FOR RETEST sent for `e08cc22`. **STOPPED (Paul's decision 21:20): build nothing new until WR Skills Fixes 1 sends a plan Paul has approved. Only WR Skills Fixes 1 relays about the Studio; ignore any later message signed WR Skills Fixes 2.**
 
 ## Next in the queue (nothing built until Paul says)
 
