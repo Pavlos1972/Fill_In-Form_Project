@@ -65,7 +65,7 @@
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
-- Studio 3.10.13: built 10 Dec on `claude/sleepy-clarke-gztr25`, NOT merged (waits for the retest and Paul's own "merge").
+- Studio 3.10.13: built 10 Dec on `claude/sleepy-clarke-gztr25` (app `a0cb63c`), retest PASS, NOT merged (waits for Paul's look at the golden pictures and his own "merge").
 - Studio 3.10.12: PR 171, `5c3e9f1` (10 Dec).
 - Studio 3.10.11 + RA 2.3 + IA 2.1: PR 169, `87d3cb0` (10 Dec).
 - Studio 3.10.10: PR 168, `c31d6b9` (9 Dec).
