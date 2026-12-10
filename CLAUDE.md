@@ -45,6 +45,8 @@
 31. **Use `gh api` REST only** (GraphQL and `gh pr` / `gh issue` are refused).
 32. **Never put `cat >` before a heredoc with an empty path; never put a trailing `//` comment mid-expression** (lessons: `docs/HISTORY.md` 5b).
 33. **Personal risk policies, rules by policy type**: `docs/HISTORY.md` section 5a, proved by `tests/browser/t-overview-rules3109.js`.
+34. **Tests check the visible layout, not only the figures** (root cause of 3.10.12: 3.10.11's tests checked figures while the lump sum and the monthly figure ran together on screen): a layout change gets a test that measures where things sit, and the BrightRock standard table gets a locked golden once Paul approves its look.
+35. **A need line shows only what the document prints:** every check, tint and chip only in the Checks panel, once (Paul, 10 Dec).
 
 ## The release routine (full steps: `docs/HISTORY.md` section 4)
 
@@ -55,7 +57,7 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.11, data contract revision vv |
+| Client Overview Studio | 3.10.11 released; 3.10.12 built on `claude/sleepy-clarke-gztr25`, NOT merged; data contract revision vv |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 169, `87d3cb0` (10 December), published (run 48509545419) |
 | Installed on Paul's laptop | Studio 3.10.11, 85 files, fingerprint `33c7ca29971882c3` (10 December) |
@@ -63,6 +65,7 @@
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
+- Studio 3.10.12: built 10 Dec, NOT merged (golden of item 6 waits for Paul's yes).
 - Studio 3.10.11 + RA 2.3 + IA 2.1: PR 169, `87d3cb0` (10 Dec).
 - Studio 3.10.10: PR 168, `c31d6b9` (9 Dec).
 - Studio 3.10.9 + RA 2.2 + IA 2.0: PR 167, `b0e1396` (9 Dec).
@@ -72,7 +75,7 @@
 
 ## Open queue (nothing is built until Paul says)
 
-- **Studio 3.10.12 (Chat 5's first job):** brief from WR Skills Fixes 2 received 10 Dec (six items, incl. a locked golden layout of the BrightRock standard table that Paul approves first; detail in `docs/HISTORY.md` section 0). Explained back; NOT built until Paul's GO.
+- **Studio 3.10.12 (Chat 5's first job):** items 1 to 5 BUILT on Paul's GO (10 Dec); item 6 (locked golden layout of the BrightRock standard table) PROPOSED as pictures, locked only after Paul's yes; then the Fix Skills chat retests; merge on Paul's own typed merge. Detail: `docs/HISTORY.md` section 0.
 - **This handover itself** (records-only pull request; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.

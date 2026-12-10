@@ -465,10 +465,6 @@
 
   /* ---------- the lines of a quote or a policy ---------- */
   /* A line the checks flag (it differs from the Fact Find): the problems about it, as one text for the hover and the amber mark. */
-  /* The reasons a line is to be checked, in the words for the line (the missing bank, the debt that is only in the quote ...). */
-  var SRC_IDS = { oldfig: 1, oldmatch: 1, 'src.note': 1 };          /* Studio 3.5 (Paul): where a figure came from is never written on a quote or policy, only in the Checks panel */
-  function lineWhy(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.short || p.message; }).join(' '); }
-  function lineFlag(id) { return ((last && last.problems) || []).filter(function (p) { return p.line === id && !SRC_IDS[p.id]; }).map(function (p) { return p.message; }).join(' '); }
   /* The red references a quote's terms put on a PILLAR (derived from the terms: +10% loading, Exclusion 3*): in the Loadings and exclusions row under the totals, never on a line (Paul, 25 November). */
   function refSmall(r) { return '<small class="rednote ref" title="' + (r.kind === 'loading' ? 'A premium loading from the insurer' : 'An exclusion from the insurer') + '">' + esc(r.text) + '</small>'; }
   /* ---------- Studio 3.4 (Paul, 2 December): THE STANDARD TABLE, drawn from calc.stdTable for every policy schedule, FNA, servicing quote and new quote ----------
@@ -505,11 +501,11 @@
       if (cell.xben) x += cell.xben.map(function (t) { return '<small class="xbenip">' + esc(t) + '</small>'; }).join('');          /* Studio 3.10.7: the Retrenchment Protector under its life's income protector */          /* Studio 3.10.5 (item 4): green once the cession letter is on file */          /* Studio 3.9.2: the note in red */
       return '<td class="c">' + x + '</td>';
     }
-    var flag = lineFlag(l.id);
+    /* Studio 3.10.12 (item 4, Paul's GO 10/12: "No amber tint on lines either, only in the Checks panel"): a need line shows only what the document prints: no check text, no amber tint, no check tooltip, no "to check" chip; every check is in the Checks panel, once */
     var sp = T.retrCol && r.other;          /* Studio 3.10.8: on a joint policy the other life's row is greyed and never counted */
     if (sp) need += '<small class="spnote">Joint life - not counted in ' + esc(T.client || 'the client') + '\'s totals</small>';          /* Studio 3.10.9 (item 1) */
     else if (T.retrCol && calc.isJoint(c)) need += '<small class="selfnote">Joint life - counted for ' + esc(T.client || 'the client') + '</small>';
-    return '<tr data-row="' + p + '" class="ln' + (flag ? ' ffdiff' : '') + (sp ? ' spouse' : '') + '"' + (flag ? ' title="' + esc(flag) + '"' : '') + '><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '">' + esc(lineWhy(l.id)) + '</small></td>' +
+    return '<tr data-row="' + p + '" class="ln' + (sp ? ' spouse' : '') + '"><td class="need">' + stb(p) + need + '<small class="why" data-why="' + l.id + '"></small></td>' +
       (r.termNA ? NA_TD : '<td>' + inpShowR(p + '.term', 'text', 'term', r.term) + '</td>') + pillar('life') + pillar('sev') + pillar('lsd') + pillar('ip') +
       (T.retrCol ? (calc.isNum(r.retr) ? '<td class="c retr" data-retr="' + (r.other ? 'other' : 'self') + '"><span class="a">' + esc(calc.retrText(r.retr).replace(/ p\.m\.$/, '')) + '</span><small class="pm">p.m.</small></td>' : '<td class="c retr"><span class="na">N/A</span></td>') : '') +
       (r.wait.na ? NA_TD : '<td>' + inpShowR(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
@@ -519,7 +515,15 @@
   }
   /* Studio 3.10.11 (item 8): a CLOSED card shows ONE row of the client's totals (the Policy total row; a quote's Total covers and its premium) under the column headings */
   function closedTotRows(c, T, isPolicy) {
-    var full = stdTotRowsHTML(c, T, null, isPolicy), out = '', m = /<tr class="tot lump covers[\s\S]*?<\/tr>/.exec(full); if (m) out += m[0].replace('<tr class="tot lump covers', '<tr class="tot lump covers closedtot');
+    var full = stdTotRowsHTML(c, T, null, isPolicy), out = '', m = /<tr class="tot lump covers[\s\S]*?<\/tr>/.exec(full);
+    /* Studio 3.10.12 (item 5): the closed row also shows the Waiting period, ACI and ABI (each value once, as the open card shows it), not only the covers and the premium */
+    var once = function (vals) { var seen = {}, outv = []; vals.forEach(function (v) { if (v !== '' && v != null && !seen[v]) { seen[v] = 1; outv.push(v); } }); return outv; };
+    var lst = function (vals) { var u = once(vals); return u.length ? u.map(function (v) { return '<span class="a ro">' + esc(v) + '</span>'; }).join('') : '<span class="na">N/A</span>'; };
+    var waits = lst(T.rows.filter(function (r) { return !r.wait.na && !r.other; }).map(function (r) { return dispIn(r.wait.v, 'text', '') ; }));
+    var abis = lst(T.rows.filter(function (r) { return !r.abi.na && !r.other; }).map(function (r) { return r.abi.v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : dispIn(r.abi.v, 'pct', ''); }));
+    var aci = T.aci ? '<span class="a ro">' + esc(T.aci) + '</span>' : '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>';
+    var wa = '<td class="c cwait">' + waits + '</td><td class="c caci">' + aci + '</td><td class="c cabi">' + abis + '</td>';
+    if (m) out += m[0].replace('<tr class="tot lump covers', '<tr class="tot lump covers closedtot').replace(T.retrCol && isPolicy ? '<td colspan="3"></td>' : '<td colspan="4"></td>', wa + (T.retrCol && isPolicy ? '' : '<td></td>'));
     if (!isPolicy || !T.retrCol) { var pm2 = /<tr class="tot prem"[\s\S]*?<\/tr>/.exec(full); if (pm2) out += pm2[0]; }
     return out;
   }
@@ -1430,7 +1434,8 @@
     if (!el) return false;
     el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1700); if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); return true;
   }
-  function redraw() { last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
+  function redraw() { if (!loading) store.dedupeQuotes(state);          /* Studio 3.10.12 (item 2): one quote per CP number after every Load and re-read */
+    last = check.run(state, runOpts()); if (OV.view) OV.view.invalidate(); drawNav(); drawMain(true); refreshChrome(); }
   /* An amount never touches or runs into the next column (round 2, 23 November): where a figure of a table is wider than its cell, its type is made smaller (down to 9px) until it fits. */
   var STD_PCT = [15, 11, 12, 11, 12, 10, 9, 6, 5, 9];          /* the standard table's widths (overview.css .ovt.std col) */
   var POL_PCT = [15, 11, 11, 9, 11, 10, 6, 9, 5, 5, 8];          /* Studio 3.10.9: the card grid */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (overview.css .ovt.pols col) */
@@ -1477,7 +1482,7 @@
     document.querySelectorAll('[data-row]').forEach(function (el) {
       var o = store.pathGet(state, el.getAttribute('data-row')); if (!o) return;
       el.classList.remove('s-empty', 's-ff', 's-verify', 's-confirmed'); el.classList.add('s-' + (o.st || 'empty'));
-      var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR', o);
+      var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR', o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
     });
     document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { el.textContent = calc.statusText(q, state); el.className = 'statusbadge s-' + calc.statusClass(q, state); } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q, state); });          // Studio 3.0 (spec 8 part 1)
@@ -1546,7 +1551,7 @@
   }
   var linkT = null;
   function paintWhy() {
-    document.querySelectorAll('[data-why]').forEach(function (el) { var t = lineWhy(el.getAttribute('data-why')), tr = el.closest('tr'); el.textContent = t; if (tr) tr.classList.toggle('ffdiff', !!t); });
+    document.querySelectorAll('[data-why]').forEach(function (el) { el.textContent = ''; });          /* Studio 3.10.12 (item 4): never a check under a line */
   }
   function drawMeta() {
     var ff = state.factFind, from = ff && ff.file ? '<div>Filled from the Fact Find <b>' + esc(ff.file) + '</b>' + (ff.changed ? ' <span class="chg">(' + ff.changed + ' changed since)</span>' : '') + '</div>' : '<div>Not filled from a Fact Find yet.</div>';

@@ -1,0 +1,51 @@
+'use strict';
+/* Client Overview Studio 3.10.12 (brief from WR Skills Fixes 2, Paul's GO 10/12). INVENTED clients only: Lena Voss (the fixture), invented children, numbers and file names.
+   Each test fails on 3.10.11 (OV_APP=<a copy of 3.10.11> npm test proves it). The layout items (1, 3, 5) are proved in the browser: tests/browser/t-overview-studio31012.js.
+   (2) one quote per CP number, across the servicing kinds, on opening and after a re-read;
+   (4) a first-name-only child on the quote and a Fact Find name with a middle name are the SAME child; every check once in the Checks panel; nothing printed under a line. */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const APP = process.env.OV_APP || path.join(__dirname, '..', 'app');
+const util = require(APP + '/js/util.js'); global.FF = { util };
+const schema = require(APP + '/js/ov-schema.js'), calc = require(APP + '/js/ov-calc.js'), store = require(APP + '/js/ov-store.js'), docs = require(APP + '/js/ov-docs.js'), check = require(APP + '/js/ov-check.js');
+const OV = { schema, calc, store, docs, check };
+const LV = require('./fixtures/lena-voss.js');
+const app = f => fs.readFileSync(path.join(APP, f), 'utf8');
+const clone = x => JSON.parse(JSON.stringify(x));
+function base(ff) { const s = LV.build(OV, ff || clone(LV.FF)); check.settleAll(s); return s; }
+const SV = n => schema.blockOfQuote[n];
+const quote = (no, kind) => ({ insurer: 'BrightRock', number: no, date: '05/12/2026', premium: 1500, kind: kind, lines: [{ type: 'household', life: { lump: 900000, monthly: 6000 } }] });
+const svAll = s => schema.SV_KINDS.reduce((a, k) => a.concat((s.blocks[SV(k)].quotes || []).filter(q => !q.removed)), []);
+
+test('(2) ONE quote per CP number: the same servicing quote filed under two servicing kinds (a re-read) is kept once, on opening the saved file and after the re-read', () => {
+  const s = base();
+  docs.applyQuote(s, SV('svchange'), quote('100000001', 'svchange'), 'BR Serv Change - 100000001 - R1500.00 - 05.12.26 - (L Voss).pdf');
+  const q2 = store.addQuote(s, 'svincrease'); Object.assign(q2, clone(quote('100000001', 'svincrease')), { id: q2.id, kind: 'svincrease' }); q2.lines = clone(svAll(s)[0].lines);
+  assert.strictEqual(svAll(s).filter(q => q.number === '100000001').length, 2, 'the set-up: the same CP under two servicing kinds');
+  const opened = store.fromJSON(JSON.parse(JSON.stringify(store.toJSON(s))));
+  assert.strictEqual(svAll(opened).filter(q => q.number === '100000001').length, 1, 'on opening the saved file: one quote for CP 100000001');
+  assert.strictEqual(store.dedupeQuotes(s), 1, 'after the re-read (the same clean-up): one copy dropped');
+  assert.strictEqual(svAll(s).filter(q => q.number === '100000001').length, 1, 'one quote for CP 100000001');
+  assert.ok(/store\.dedupeQuotes\(state\)/.test(app('js/ov-ui.js')), 'the screen runs it after every Load and re-read');
+});
+
+test('(4) a child the quote names by the first name only and the Fact Find with a middle name is the SAME child (first name + surname): no check; every check once; nothing printed under a line', () => {
+  const ff = clone(LV.FF); ff.l.kids = [{ d: { name: 'Anna Marie', sname: 'Voss', cost: 'R 2 400.00' } }];
+  const s = base(ff);
+  const kid = { type: 'child', name: 'Anna', sname: 'Voss', life: { lump: 300000, monthly: 2400 }, lsd: { lump: 180000, monthly: 2400 }, ip: { monthly: 0 } };
+  const lines = [{ id: 'k1', type: 'child', name: 'Anna', sname: 'Voss' }], m = calc.matchChildren(lines, [{ name: 'Anna Marie', sname: 'Voss' }]);
+  assert.strictEqual(m.pairs.length, 1, 'matched'); assert.strictEqual(m.pairs[0].loose, false, 'a sure match, not a loose one'); assert.strictEqual(m.extra.length + m.missing.length, 0, 'not "in the quote, not in the Fact Find"');
+  docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000002', date: '05/12/2026', premium: 1500, lines: [{ type: 'household', life: { lump: 900000, monthly: 6000 } }, kid] }, 'BR FNA - 100000002 - R1500.00 - 05.12.26 - (L Voss).pdf');
+  check.settleAll(s); const P = check.run(s, { ran: true }).problems;
+  const mine = P.filter(p => p.id === 'quote.children' && /100000002/.test(p.where)); assert.strictEqual(mine.length, 0, 'no child check on this quote: ' + JSON.stringify(mine.map(p => p.message)));
+  const keys = P.map(p => [p.id, p.block, p.where, p.message].join('|')); assert.strictEqual(new Set(keys).size, keys.length, 'every check once');
+  const ui = app('js/ov-ui.js'); assert.ok(!/lineWhy\(|lineFlag\(|ffdiff/.test(ui), 'no check words, tint or tooltip on a line');
+  const css = app('css/overview.css'); assert.ok(!/tr\.ffdiff|tr\.ln\.s-verify td:not\(\.x\) \{ background: color-mix/.test(css) && /tr\.ln\.s-verify:not\(\.spouse\) > td \{ background: transparent; \}/.test(css), 'no amber tint on a line (Paul: only in the Checks panel)');
+});
+
+test('versions: Studio 3.10.12 (the reader stays 3.10.11: no reading changed); the changed files carry new tags', () => {
+  assert.strictEqual(schema.pageVersion, '3.10.12'); assert.strictEqual(docs.READER, '3.10.11');
+  const h = app('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210b') >= 0, f));
+});

@@ -4,6 +4,14 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.12: 10 December 2026 (the brief from WR Skills Fixes 2, Paul's GO)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed. No saved-file key changed (contract revision vv). Display only, plus the duplicate clean-up.**
+- `store.dedupeQuotes` compares all servicing kinds together (and all new-business kinds together): one quote per CP number; the screen runs it after every Load and re-read (`redraw`), as well as on opening.
+- `calc.matchChildren`: first name + surname match (a middle name on one side only is the same child). `check.run`: every check once (same id, block, document and words).
+- `stdRowHTML`: no check text, tint, tooltip or *to check* chip on a need line (`lineWhy`, `lineFlag` removed; the empty `small.why` placeholder kept so the locked quote golden's markup is unchanged); `closedTotRows`: Waiting period, ACI and ABI cells (`cwait`, `caci`, `cabi`).
+- Page 3.10.12 (reader stays 3.10.11); tags `20261210b` for `overview.css`, `ov-schema.js`, `ov-calc.js`, `ov-store.js`, `ov-check.js`, `ov-ui.js`.
+
 ## Client Overview Studio 3.10.11, Risk Application 2.3 and Investment Application 2.1: 10 December 2026 (Paul's GO 10/12 09:34 and 09:37)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed.** The hand-over between the pages (`handover.js`): the old record is removed before a new one is written; a page takes it once and uses the full record only for the client the latest who record names (`take`, `put`); the Fact Find says when it could not pass the client over in full.
