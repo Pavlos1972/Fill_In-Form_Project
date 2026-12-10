@@ -72,7 +72,7 @@
 
 ## Open queue (nothing is built until Paul says)
 
-- **Studio 3.10.12 (Chat 5's first job):** Paul's new faults on 3.10.11 (a layout regression from item 9, a duplicated servicing quote); the brief comes from WR Skills Fixes 2. Nothing built in Chat 4.
+- **Studio 3.10.12 (Chat 5's first job):** brief from WR Skills Fixes 2 received 10 Dec (six items, incl. a locked golden layout of the BrightRock standard table that Paul approves first; detail in `docs/HISTORY.md` section 0). Explained back; NOT built until Paul's GO.
 - **This handover itself** (records-only pull request; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.
