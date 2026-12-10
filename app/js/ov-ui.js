@@ -427,7 +427,7 @@
     return '<button type="button" class="badge verify chk' + (short ? ' short' : '') + '" data-chkrow="' + path + '" title="' + esc(ps.map(function (p) { return (p.where ? p.where + ': ' : '') + p.message; }).join('\n')) + '">' + esc(t) + '</button>' + okBtn(ps, short);
   }
   /* Studio 3.5.3 (item 2, Paul): every amber "To check" has an Accept tick; once Paul accepts it, it leaves the card and the page's count and stays only in the Checks panel as accepted by Paul */
-  function keysOf(ps) { return encodeURIComponent(JSON.stringify(ps.map(check.checkKey))); }
+  function keysOf(ps) { return encodeURIComponent(JSON.stringify(ps.map(check.wordsKey))); }
   function okBtn(ps, short) { return state.newer || !ps.length ? '' : '<button type="button" class="chkok' + (short ? ' short' : '') + '" data-chkok="' + keysOf(ps) + '" title="Accept: Paul has checked this. It goes from the card and the count, and stays in the Checks panel as accepted by Paul (it comes back only if the figures change)." aria-label="Accept this check">&#10003;' + (short ? '' : ' Accept') + '</button>'; }
   function acceptKeys(enc, on) { var ks = []; try { ks = JSON.parse(decodeURIComponent(enc)); } catch (e) { ks = []; } ks.forEach(function (k) { store.acceptCheck(state, k, on); }); return ks.length; }
   function badgeHTML(path, st, short, o) {
@@ -2096,7 +2096,7 @@
     return textP.then(function (t) {
       var r = check.findBalanceMistake(state, q, String(t || '')); check.settleAll(state);
       var fx = calc.activeLines(q).filter(function (l) { return l.fixed; }).length;
-      if (calc.lineQuoteCheck(q)) return fx ? fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected from the Fact Find or the quote (named in Checks).' : (q.printCheck && q.printCheck.length ? q.printCheck.length + ' income portion(s) not printed on the quote (named in Checks).' : '');
+      if (calc.lineQuoteCheck(q)) return fx ? fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected from the Fact Find or the quote (named in Checks).' : (calc.unprintedOf(q, q.printCheck).length ? calc.unprintedOf(q, q.printCheck).length + ' income portion(s) not printed on the quote (named in Checks).' : '');
       return r && r.ok ? (fx ? 'It did not balance; ' + fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected (named in Checks) and it balances now.' : '') : 'It does not balance: ' + (r ? r.sentence : '');
     });
   }

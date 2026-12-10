@@ -1,6 +1,6 @@
 # WR Fact Find: START HERE (for Claude)
 
-> **For any history (a version, a decision, a relay, a lesson), search `docs/HISTORY.md`, do not read it whole.** It holds the whole of the old CLAUDE.md, word for word, as of 10 December 2026. A new chat reads `docs/HANDOVER-TO-CHAT-7.md` next.
+> **For any history (a version, a decision, a relay, a lesson), search `docs/HISTORY.md`, do not read it whole.** It holds the whole of the old CLAUDE.md, word for word, as of 10 December 2026. A new chat reads `docs/HANDOVER-TO-CHAT-7.md` next; after a compaction the builder reads `docs/STATE.md` (rule 36).
 > **Rule: each release adds ONE line to the version list below; its details go into `docs/HISTORY.md` (top of section 0), never into this file.** Relays: the detail in `docs/HISTORY.md`; a line here only if the queue or a rule changes.
 
 ## Who and how
@@ -47,6 +47,7 @@
 33. **Personal risk policies, rules by policy type**: `docs/HISTORY.md` section 5a, proved by `tests/browser/t-overview-rules3109.js`.
 34. **Tests check the visible layout, not only the figures** (root cause of 3.10.12: 3.10.11's tests checked figures while the lump sum and the monthly figure ran together on screen): a layout change gets a test that measures where things sit, and the BrightRock standard table has a locked golden of its look (Paul's yes, 10 Dec; rule 6).
 35. **A need line shows only what the document prints:** every check, tint and chip only in the Checks panel, once (Paul, 10 Dec).
+36. **No more frequent handovers; the builder stays (Paul, 10 Dec 19:39):** at about 80-85% context write everything a successor needs into `docs/STATE.md` (version, open items, decisions, where things are, what you were doing) and commit it, then compact and CONTINUE in the same chat from the summary and `docs/STATE.md`, without re-reading everything; a new chat only if this one truly stops working, and only with Paul's word.
 
 ## The release routine (full steps: `docs/HISTORY.md` section 4)
 
@@ -57,11 +58,11 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.14 released; 3.10.15 built by Chat 7, not merged (no contract change; revision yy) |
+| Client Overview Studio | 3.10.14 released; 3.10.15 built by Chat 7, not merged (contract revision zz: the keys inside `settings.accepted`) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 174, `ba47cc3` (10 December), published (run 48588995428) |
 | Installed on Paul's laptop | Studio 3.10.14, 85 files, fingerprint `1f12b0c486925b4d` (10 December) |
-| Tests | 1,832 unit tests; browser suite 4,085 checks, 0 scripts failed (on `862679a`, the app merged as Studio 3.10.14) |
+| Tests | 1,832 unit tests; browser suite 4,085 checks, 0 scripts failed (on `862679a`, the app merged as Studio 3.10.14). On Chat 7's 3.10.15 build: 1,846 unit tests, browser suite 4,104 checks, 0 scripts failed |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
@@ -79,7 +80,7 @@
 
 - **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). Becomes Studio 3.10.13 (Paul chose A), with items added 10 Dec 15:21: (1) ACI and ABI both from the Premium structure (pattern = ACI, cover increase = ABI) in the Astute report, classic overview and schedule; (2) no Retrenchment protector column on an all-BrightRock table, N/A on a BrightRock row in a mixed table; (3) the Personal or business pop-up uses the document's label first, shows number or product and cover, has Cancel. Paul's GO 10 Dec; items (4) comments and the item 1 fix added on his GO: RELEASED as Studio 3.10.13 (PR 172, `f46bad5`).
 - **Studio 3.10.14, the BrightRock policy fee** (Paul's rule 10 Dec 17:12): the premium is the printed "Total premium (including the policy fee)", never +R20 on top; the readers return including, excluding and fee; red check when including is not excluding + fee or not the file name's premium; an old saved premium is never topped up again. Explained back by Chat 6; the Fix Skills chat agreed and cleared new keys `premIncl` / `premExcl` (contract revision yy); Paul's GO 10 Dec: BUILT on Chat 6's branch `claude/inspiring-newton-9u2isq`; retest PASSED; Paul's "merge": RELEASED as Studio 3.10.14 (PR 174, `ba47cc3`); the Fix Skills chat renews client-overview-skill for ww, xx and yy.
-- **Studio 3.10.15** (Paul's GO 10 Dec 19:11, the Fix Skills chat's full audit of a real Load): A reader failure (first balanced JSON, one retry, amber "Saved figures kept"), B death need R0 from an older overview, C Total income protected counting a debt instalment, D stale instalment on a debt the Fact Find no longer lists, E debt name note, F no new checks from an unchanged re-read (cause: `keepPerson`). BUILT by Chat 7 on `claude/wonderful-volta-fm3hql` (details `docs/HISTORY.md` section 0); two questions for Paul (B: a real overview figure on a read policy; C: debts with no printed monthly total); waiting for the Fix Skills chat's retest, then Paul's own typed "merge".
+- **Studio 3.10.15** (Paul's GO 10 Dec 19:11, the Fix Skills chat's full audit of a real Load): A reader failure (first balanced JSON, one retry, amber "Saved figures kept"), B death need R0 from an older overview, C Total income protected counting a debt instalment, D stale instalment on a debt the Fact Find no longer lists, E debt name note, F no new checks from an unchanged re-read (cause: `keepPerson`); G1-G4 (insurer names, death income portion null, "not printed" only for the quote's own figures, death-term wording) and H (ticks by a stable key, contract revision zz) added by the Fix Skills chat under the same GO. BUILT by Chat 7 on `claude/wonderful-volta-fm3hql` (details `docs/HISTORY.md` section 0); two questions for Paul (B: a real overview figure on a read policy; C: debts with no printed monthly total); waiting for the Fix Skills chat's retest, then Paul's own typed "merge".
 - **The handover to Chat 6**: merged (PR 173, `f87de6c`).
 - **The handover to Chat 7** (`docs/HANDOVER-TO-CHAT-7.md`, records only, on Chat 6's branch, asked by the Fix Skills chat 10 Dec; holds the 3.10.15 brief; stays open until after 3.10.15; a records-only pull request only on Paul's word; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
@@ -93,7 +94,7 @@
 
 - `app/js/`: Fact Find `schema.js` (boxes, `version`), `calc.js`, `tax.js`, `validate.js`, `autoprio.js`, `store.js`, `actions.js`, `summary.js`, `worked.js`, `pdf.js`, `ui.js`, `util.js`, `build.js`; voice `voice.js`, `voice-ai.js`, `listen.js`, `lookup.js`, `timer.js`, `logkeep.js`; applications `sr-*.js`, `cs-*.js`; Studio `ov-*.js` (+ `css/overview.css`, `present.css`, `view.css`); shared `folders.js`, `folders-ui.js`, `handover.js`, `review.js`, `filesync.js`.
 - `tests/*.test.js` (`npm test`), `tests/browser/` (`run.sh`; the golden in `tests/golden/`); `.github/workflows/` `tests.yml`, `pages.yml`.
-- `docs/`: `FORM-CHANGES.md` (ids and lists log), `OVERVIEW-DATA-CONTRACT.md`, `PROJECT-CLIENT-OVERVIEW.md`, `OVERVIEW-CONTENT-STANDARD.md`, `HISTORY.md` (everything before 10 Dec 2026), `HANDOVER-TO-CHAT-5.md`, `HANDOVER-TO-CHAT-6.md`, `HANDOVER-TO-CHAT-7.md`.
+- `docs/`: `FORM-CHANGES.md` (ids and lists log), `OVERVIEW-DATA-CONTRACT.md`, `PROJECT-CLIENT-OVERVIEW.md`, `OVERVIEW-CONTENT-STANDARD.md`, `HISTORY.md` (everything before 10 Dec 2026), `HANDOVER-TO-CHAT-5.md`, `HANDOVER-TO-CHAT-6.md`, `HANDOVER-TO-CHAT-7.md`, `STATE.md` (the builder's own state, rule 36).
 
 **The rules below were set earlier by Paul and stay exactly as written.**
 

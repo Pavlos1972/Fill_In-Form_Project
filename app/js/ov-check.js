@@ -17,7 +17,8 @@
   /* Checks that stay in the Checks panel as notes but never hold a block's dot or a quote's row amber (Paul, 23 November: only real line differences, a missing pay-out guide or missing figures do): the quote's income against the client's net income,
      an increase that differs from the standard settings, a premium above the budget. */
   var NOTE_IDS = { 'fna.income': 1, standards: 1, budget: 1, 'src.note': 1 };          // Studio 3.5: where a figure came from the current Fact Find is said, never counted
-  function checkKey(p) { return [p.id, p.where || '', p.message].join('|'); }
+  function checkKey(p) { return calc.acceptKey(p.id, p.where || '', p.message); }
+  function wordsKey(p) { return [p.id, p.where || '', p.message].join('|'); }          // the Accept button carries the check's words (as before 3.10.15: the locked goldens hold this markup); store.acceptCheck keeps it under the stable key          /* Studio 3.10.15 (item H): a stable key (calc.acceptKey); older keys are read through calc.stableAcceptKey */
   function realOnes(problems) { return (problems || []).filter(function (p) { return !NOTE_IDS[p.id]; }); }
   /* Studio 3.5.3 (item 2): a "printed total" that is the figure of ONE line (other lines having figures in that column too) is not a total: the reading took a need's figure (the household's monthly) for the schedule's total */
   function lineFigure(owner, pid, k, v) {
@@ -309,7 +310,7 @@
       if (same) { ROW = ow.o.id; add('child.same', ow.block, ow.where, 'The child lines ' + kids.map(function (k) { return k.name; }).filter(Boolean).join(' and ') + ' have exactly the same figures: each child\u2019s own figures should be checked against the quote.', null, 'Two children, one set of figures'); }
     });
     oldOwners.forEach(function (ow) {          /* Studio 3.10.7 (Paul 10:36, rule 2): an income portion of a BrightRock quote that is not printed on the quote, named */
-      (Array.isArray(ow.o.printCheck) ? ow.o.printCheck : []).forEach(function (u) { var l = calc.activeLines(ow.o).filter(function (x) { return x.id === u.line; })[0]; if (!l) return; ROW = ow.o.id;
+      calc.unprintedOf(ow.o, ow.o.printCheck).forEach(function (u) {          /* Studio 3.10.15 (item G3): never a figure from the e-mail or the classic overview */ var l = calc.activeLines(ow.o).filter(function (x) { return x.id === u.line; })[0]; if (!l) return; ROW = ow.o.id;
         add('quote.printed', ow.block, ow.where, (l.label || l.type) + ': the ' + ({ life: 'life cover', lsd: 'lump sum disability', ip: 'income protector' }[u.pillar]) + ' income portion ' + calc.fmtR2(u.v) + ' is not printed on the quote: check it against the quote.', l.id, 'Not printed on the quote'); });
     });
     oldOwners.forEach(function (ow) {          /* Studio 3.10.7: a figure corrected from the quote's own text, amber until ticked */
@@ -327,7 +328,8 @@
     var notes = emptyNotes(state, opts);
     /* Studio 3.5.3 (item 2, Paul): a check Paul has accepted leaves the card, the count and the dot; it stays only in the Checks panel as "accepted by Paul". It is kept by its words, which carry its figures, so it comes back
        by itself when the figures change (a new reading, other lines) and never on a reload or a second Load of the same figures. */
-    var acc = (state.settings && state.settings.accepted) || {}, live = [], accd = [], once = {};
+    var acc0 = (state.settings && state.settings.accepted) || {}, acc = {}, live = [], accd = [], once = {};
+    Object.keys(acc0).forEach(function (k) { var sk = calc.stableAcceptKey(k); if (!acc[sk]) acc[sk] = acc0[k]; });          /* Studio 3.10.15 (item H): a tick saved under the full words (before 3.10.15) is read by its stable key */
     out = out.filter(function (p) { var k = [p.id, p.block, p.where, p.message].join('|'); if (once[k]) return false; once[k] = 1; return true; });          /* Studio 3.10.12 (item 4): every check in the Checks panel ONCE (the same words about the same document are one check) */
     out.forEach(function (p) { var a = acc[checkKey(p)]; if (a) { p.accepted = a; accd.push(p); } else live.push(p); });
     return { problems: live, accepted: accd, dots: dots(state, live, notes), notes: notes, byBlock: byBlock(live), matched: matched };
@@ -644,5 +646,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { checkKey: checkKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, findBalanceMistake: findBalanceMistake, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { checkKey: checkKey, wordsKey: wordsKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, findBalanceMistake: findBalanceMistake, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });

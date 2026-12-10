@@ -1,5 +1,5 @@
 'use strict';
-/* Client Overview Studio 3.10.15 (Paul's GO 10/12 19:11: "Make this work ... It needs to work"): the Fix Skills chat's full audit of a real Load of a file saved on 3.10.13, items A to F.
+/* Client Overview Studio 3.10.15 (Paul's GO 10/12 19:11: "Make this work ... It needs to work"): the Fix Skills chat's full audit of a real Load of a file saved on 3.10.13, items A to F, and G and H (the Fix Skills chat, same GO).
    INVENTED client ("Client T"), invented numbers, banks, towns and figures only: no real client data. Every test here fails on ba47cc3 (Studio 3.10.14). Run on an older app with OV_APP=<dir>/app. */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -153,6 +153,73 @@ test('F: a once-more re-read that changes nothing adds no check and doubles none
   const R2 = READ(); R2.lines[0].life.monthly = 4500; R2.lines[3].debt = 'Car - Model Y'; R2.lines[3].bank = 'Bank Y';
   docs.applyPolicy(s, it, R2, FILE); check.settleAll(s);
   assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'reread.diff' && /4,500/.test(x.message)), 'a figure the document gives that differs from the ticked one is still named');
+});
+
+/* ---------- G and H (the Fix Skills chat, same GO): a re-read that changes nothing real makes no check; Paul's tick survives a change of wording format or count ---------- */
+const QFILE = 'BR Shortfall Quote - 100000071.pdf';
+const QREAD = (o) => Object.assign({ insurer: 'BrightRock Life Ltd', number: '100000071', date: '01/12/2026', premium: 900,
+  lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'death', life: { lump: 600000, monthly: null }, term: 'Pays out: On/Own death' }] }, o || {});
+const QTEXT = 'Child Kid One R500 000.00 or R4 000.00 monthly. Death-related needs R600 000.00. Pays out: On/Own death.';
+const quoteG = () => {
+  const { s } = build(), q = docs.applyQuote(s, 'shortfallQuote', QREAD(), QFILE).quote;
+  docs.applyBrEmail(s, { quotes: [{ number: 'CP 100000071', deathIncomePortion: 12000 }] }, 'BrightRock e-mail 01.12.26.eml');
+  q.st = 'confirmed'; q.by = 'person'; q.lines.forEach(l => { l.st = 'confirmed'; l.by = 'person'; });
+  calc.checkPrinted(q, QTEXT); check.settleAll(s); return { s, q };
+};
+const gChecks = s => check.run(s, { ran: true }).problems.filter(x => x.id === 'reread.diff' || x.id === 'quote.printed');
+
+test('G1: one insurer under its printed names (BrightRock = BrightRock Life Ltd = BrightRock Life Limited) is stored as one name and never a check when read again', () => {
+  const { s, q } = quoteG();
+  assert.strictEqual(q.insurer, 'BrightRock', 'one consistent name');
+  assert.strictEqual(calc.insurerKey('BrightRock Life Limited'), calc.insurerKey('BrightRock'));
+  assert.strictEqual(calc.insurerKey('Liberty Group Ltd'), calc.insurerKey('Liberty'));
+  assert.notStrictEqual(calc.insurerKey('Old Mutual'), calc.insurerKey('Sanlam'));
+  const k = docs.applyQuote(s, 'shortfallQuote', QREAD({ insurer: 'BrightRock Life Limited' }), QFILE).quote; check.settleAll(s);
+  assert.strictEqual(k.insurer, 'BrightRock'); assert.ok(!(k.keptDiff && k.keptDiff.insurer), 'no "read again gives" for the insurer');
+  /* a file saved before 3.10.15 holds the long name, ticked by Paul: read again with the short one, still no check */
+  k.insurer = 'BrightRock Life Ltd'; docs.applyQuote(s, 'shortfallQuote', QREAD({ insurer: 'BrightRock' }), QFILE); check.settleAll(s);
+  assert.ok(!gChecks(s).some(x => /insurer/.test(x.message)), gChecks(s).map(x => x.message).join(' | '));
+});
+
+test('G2 and G4: a re-read that finds no death-related income portion (null, R0, "Not found") or words the death term another way ("On your death") keeps Paul\'s figure and makes no check; the reader is told null, never 0', () => {
+  for (const v of [null, 0, 'Not found']) {
+    const { s, q } = quoteG(), de = () => calc.activeLines(q).filter(l => l.type === 'death')[0];
+    assert.strictEqual(de().life.monthly, 12000);
+    docs.applyQuote(s, 'shortfallQuote', QREAD({ insurer: 'BrightRock', lines: [QREAD().lines[0], { type: 'death', life: { lump: 600000, monthly: v }, term: 'On your death' }] }), QFILE); calc.checkPrinted(q, QTEXT); check.settleAll(s);
+    assert.strictEqual(de().life.monthly, 12000, 'Paul\'s figure stays (' + v + ')');
+    assert.deepStrictEqual(gChecks(s).map(x => x.message), [], 'no check after a re-read that changes nothing real (' + v + ')');
+  }
+  assert.ok(/death-related line null when the document does not print its income portion, never 0/.test(src('js/ov-docs.js')), 'the reader is asked for null');
+});
+
+test('G3: an income portion from the BrightRock e-mail or the classic overview is never "not printed on the quote"; a printed amount that really changes still makes the check', () => {
+  const { s, q } = quoteG();
+  assert.deepStrictEqual(gChecks(s).map(x => x.message), [], 'the e-mail\'s R12,000.00 is not named');
+  assert.ok(!(calc.unprintedOf(q, q.printCheck) || []).length);
+  /* a figure the quote does print, read again with another amount: the "read again gives" check names it */
+  docs.applyQuote(s, 'shortfallQuote', QREAD({ lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4500 } }, QREAD().lines[1]] }), QFILE); check.settleAll(s);
+  assert.ok(gChecks(s).some(x => x.id === 'reread.diff' && /4,500/.test(x.message)), 'a real printed-amount change is still a check');
+  /* and a figure on no source at all that the quote does not print is still named */
+  const c = calc.activeLines(q).filter(l => l.type === 'child')[0]; c.life.monthly = 4400; calc.checkPrinted(q, 'nothing printed here R1.00'); check.settleAll(s);
+  assert.ok(gChecks(s).some(x => x.id === 'quote.printed' && /4,400/.test(x.message)));
+});
+
+test('H: Paul\'s Accept tick is kept by the check, its place and a stable subject: it survives a change of number format or count, an older key is read and moved on Open, Undo takes it away, and it comes back when a figure really changes', () => {
+  const { s } = build(), p = pol(s), gone = st => check.run(st, { ran: true }).problems.filter(x => x.id === 'debt.gone');
+  const g = gone(s)[0]; assert.ok(g && /R300,000\.00/.test(g.message));
+  assert.strictEqual(calc.subjectOf('Car: R12,000.00 is not printed (3 lines)'), calc.subjectOf('Car: R12 000 is not printed (4 lines)'), 'number format and count left out');
+  assert.notStrictEqual(calc.subjectOf('Car: R12,000.00'), calc.subjectOf('Car: R12,500.00'), 'a real figure still counts');
+  /* a tick saved before 3.10.15 under the full words, in another number format */
+  s.settings.accepted = { [g.id + '|' + g.where + '|' + g.message.replace('R300,000.00', 'R300 000')]: { by: 'Paul', at: '01/12/2026' } };
+  assert.strictEqual(gone(s).length, 0, 'the older tick is read');
+  assert.ok(check.run(s, { ran: true }).accepted.some(x => x.id === 'debt.gone' && x.accepted.at === '01/12/2026'));
+  const o = reopen(s); assert.ok(Object.keys(o.settings.accepted).every(k => k.indexOf('k2|') === 0), 'moved to the stable key on Open');
+  assert.strictEqual(gone(o).length, 0, 'still accepted after Save and Open');
+  store.acceptCheck(o, check.checkKey(g), false); assert.strictEqual(gone(o).length, 1, 'Undo'); assert.ok(!o.settings.accepted);
+  store.acceptCheck(o, check.wordsKey(g)); assert.strictEqual(gone(o).length, 0, 'the Accept button\'s key (the check\'s words) is kept under the stable key');
+  assert.ok(Object.keys(o.settings.accepted).every(k => k.indexOf('k2|') === 0));
+  pol(o).lines.filter(l => l.debt === 'Car - Model X')[0].life.lump = 350000;
+  assert.strictEqual(gone(o).length, 1, 'a real change of the figure: the check comes back');
 });
 
 test('3.10.15: the version, the reader and the cache tags', () => {
