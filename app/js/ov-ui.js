@@ -1906,7 +1906,8 @@
      Resolves { msg, warn } or { unknown: true, file }. A BrightRock quote that was read gets its change moment pay-out by itself (the guide "BR CMPO - <CP number>" is looked for and read). */
   function intakeOne(file, o) {
     o = o || {}; if (file.wrTarget && !o.target) o = Object.assign({}, o, { target: file.wrTarget });                 // the legacy plan's own item is the target of a statement found in its policy folder
-    var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
+    var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);
+    if (cls && cls.block === 'cmp' && block !== 'cmp' && (D.QUOTE_OF[block] || block === 'policies')) { block = 'cmp'; o = Object.assign({}, o, { block: 'cmp' }); delete o.replaces; }          /* Studio 3.10.12 (item 2, WR Skills Fixes 2: a CMPO file was loaded as a second servicing quote): a change moment pay-out guide is never a quote or a schedule; it goes to the quote (or policy) with the same number */          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
     if (block === 'group' && o.block !== 'group' && D.personalOwner(state, {}, file.name)) block = 'policies';          /* Studio 3.10 (Paul, item 1): its name carries a personal policy's number, or names a personal policy's insurer with no scheme word */
     if (!block) return Promise.resolve({ unknown: true, file: file });
     cls = cls || { number: '', date: '' };
@@ -2184,7 +2185,7 @@
     (o.notes || []).forEach(function (n) { log.push(n); });                                                 // what the policy folders said about the Fact Find (round 1.5): kept with the last load's messages
     if (o.counted) delete o.counted; else beginSearch(o.block ? [navBlockOf(o.block)].filter(Boolean) : null, o.block ? 'Waiting for the document' : 'Waiting for the documents');          // a load that started with the folder search has counted already
     var ended = false, finish = function () { if (ended) return; ended = true; return endSearch(); };
-    var isGuide = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name); return o.block === 'cmp' || (!o.block && c && c.block === 'cmp'); };
+    var isGuide = function (f) { var c = D.classify(f.name); return o.block === 'cmp' || !!(c && c.block === 'cmp'); };          /* Studio 3.10.12 (item 2, the real cause): a file NAMED as a pay-out guide ("BR CMPO - <CP>") is a guide in EVERY load, also a load of one block or a file of a policy folder: read after the quotes, attached to its quote, never read as a quote */
     var isEmail = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o)); return o.block === 'bremail' || (!o.block && c && c.block === 'bremail'); };
     var astuteOf = function (f) { return D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')); };
     var isAstute = function (f) { if (f.wrBlock) return false; var c = astuteOf(f); return o.block === 'astute' || (!o.block && c && c.block === 'astute'); };
