@@ -165,7 +165,7 @@
   }
   window.addEventListener('keydown', function (e) { if (tvEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeTerms(); } }, true);
 
-  var POL_W = [15, 11, 11, 9, 11, 10, 6, 9, 5, 5, 8];          /* Studio 3.10.9: the same shares as the Studio card grid */          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
+  var POL_W = [14, 9, 11, 9, 11, 10, 9, 9, 5, 5, 8];          /* Studio 3.10.12 (Paul, golden proposal: the Retrenchment protector heading never bleeds into Waiting period): its column wider */          /* Studio 3.10.9: the same shares as the Studio card grid */          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
 
   /* ---------- a quote: its tabs ---------- */
   var KIND = { fna: 'FNA', shortfall: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', svfna: 'Servicing FNA quote', svshortfall: 'Servicing shortfall quote', svreduced: 'Servicing reduced quote', svincrease: 'Straight increase', svreduction: 'Straight reduction' };
@@ -396,14 +396,14 @@
       var it = e.item, tt = calc.totals(it), lines = calc.activeLines(it), has = lines.length, bn = it.benefits || {}, bd = function (k) { return bn[k] ? '<small class="bdesc">' + esc(bn[k]) + '</small>' : ''; };
       var su = calc.policySummary(it);          /* Studio 3.5.2 (item 3): the row is the policy's own Total covers; an income protector of R0 or none is N/A */
       return '<tr' + (has ? ' data-act="pol" data-i="' + i + '"' : '') + '>' + tickCell('<b>' + esc(calc.polName(it)) + '</b>' + (function () { var bb = calc.bizBadge(s, it); return bb ? '<span class="bizbadge">' + esc(bb.text + (bb.owner ? ' \u00b7 ' + bb.owner : '')) + '</span>' : ''; })() + '<small>' + esc([calc.policyTypeLabel(s, it, true), it.product, calc.polStart(it), calc.schedWord(it)].filter(Boolean).join('  |  ')) + '</small>' + (calc.ratesOf(s, it) ? '<small class="red rates">' + esc(calc.ratesOf(s, it).label) + '</small>' : '') + pnote + vp(idxOf('policies', 'items', it)), it, 2) +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns */
-        td((has ? A(su.life) : A(null)) + bd('life'), '', 'life') + td((has ? A(su.sev) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(su.lsd) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(su.ip) : A(null)) + bd('ip'), '', 'ip') + td(has ? PM(su.retr) : A(null), '', 'retr') + td(esc((has && su.wait) || '-'), '', 'wait') + td(AC(it), '', 'aci')          /* Studio 3.4: the document's words, clamped, the whole wording on hover */ + td(calc.abiList(it) ? '<span class="a abil">' + esc(calc.abiList(it)).replace(/ \/ /g, ' /&#8203; ') + '</span>' : PC(it.abi), '', 'abi') + td(AP(it.premium) + (calc.isJoint(it) && it.joint.premium !== 'perLife' ? '<small class="jprem">joint premium</small>' : calc.insuredOnly(it) ? '<small class="jprem">' + esc(calc.insuredPremium(it)) + '</small>' : ''), '', 'prem')          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>' + otherLifeRow(it);
+        td((has ? A(su.life) : A(null)) + bd('life'), '', 'life') + td((has ? A(su.sev) : A(null)) + bd('sev'), '', 'sev') + td((has ? A(su.lsd) : A(null)) + bd('lsd'), '', 'lsd') + td((has ? PM(su.ip) : A(null)) + bd('ip'), '', 'ip') + td(has ? PM(su.retr) : A(null), '', 'retr') + td(esc((has && su.wait) || '-'), '', 'wait') + td(AC(it), '', 'aci')          /* Studio 3.4: the document's words, clamped, the whole wording on hover */ + td(calc.abiList(it) ? calc.abiList(it).split(' / ').filter(function (v, k, a) { return a.indexOf(v) === k; }).map(function (v) { return '<span class="a abil abv">' + esc(v) + '</span>'; }).join('') : PC(it.abi), '', 'abi')          /* Studio 3.10.12 (golden audit G): each ABI once, one under the other, as on the Studio's closed card */ + td(AP(it.premium) + (calc.isJoint(it) && it.joint.premium !== 'perLife' ? '<small class="jprem">joint premium</small>' : calc.insuredOnly(it) ? '<small class="jprem">' + esc(calc.insuredPremium(it)) + '</small>' : ''), '', 'prem')          /* Studio 3.1: the same ABI list as the Studio and the PDF */ + '</tr>' + otherLifeRow(it);
     }).join('');
     /* Studio 3.10.8 (Paul's approved mock-up, 09/12 12:45): ONE Total covers row at the BOTTOM of the page, below the last policy: a heading, the client's own figures (the Retrenchment protector in its own column) and a note */
     var st = calc.policySummaryTotals(s, L);
     var totRows = '<tr class="tot grand" data-totcov="1"><td class="l" colspan="2">' + (biz ? 'Total business cover' : calc.TOTAL_COVERS) + '</td>' + td(A(st.life), '', 'life') + td(A(st.sev), '', 'sev') + td(A(st.lsd), '', 'lsd') + td(PM(st.ip), '', 'ip') + td(PM(st.retr), '', 'retr') + '<td></td><td></td><td></td>' + td(AP(pt.premium.all), '', 'prem') + '</tr>' +
       '<tr class="totnote"><td class="l" colspan="11"><small>' + esc(calc.totalCoversNote(s, L)) + '</small></td></tr>';
     var jn = calc.jointNotes(s, L); if (jn.length) totRows += '<tr class="jnote"><td class="l" colspan="11"><small>Total premium ' + esc(jn.join('; ')) + '.</small></td></tr>';          /* Studio 3.10 (item 2) */
-    var totTbl = tbl(POL_W, th(calc.totalCoversHeading(s, L, biz), '', 'l tch', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector', 'ip') + th(calc.RETR_LABEL, 'retr') + th('', 'wait') + th('', 'aci') + th('', 'abi') + th('Premium', '', 'prem'), totRows, 'pols totcov');          /* Studio 3.10.9 (item 4): the same eleven columns as every policy table */
+    var totTbl = tbl(POL_W, th(calc.totalCoversHeading(s, L, biz), '', 'l tch', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector', 'ip') + th(calc.RETR_LABEL, 'retr') + th('Waiting period', 'wait') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), totRows, 'pols totcov');          /* Studio 3.10.12 (golden audit I): the headings in words, as in the table above */          /* Studio 3.10.9 (item 4): the same eleven columns as every policy table */
     /* Studio 3.2 (item 6): every BrightRock policy shows ALL its lines on the slide, with its totals, without a click (the PDF prints the same) */
     var lineTabs = ps0.filter(function (e) { return (/bright/i.test(e.item.insurer || '') && calc.activeLines(e.item).some(function (l) { return l.type !== 'other'; })) || calc.isJoint(e.item); })          /* Studio 3.10 (item 2): a joint policy shows both lives' rows */.map(function (e) {
       var it = e.item, pi = ps0.indexOf(e); return policyCard(it, vp(idxOf('policies', 'items', it))) + gridLinesTable(it, it.ipAge || age) + termsLeft(it) + (cmpView(it) ? '<p class="pnote"><button type="button" class="psub" data-act="pcmp" data-i="' + pi + '">Your change moment pay-out</button></p>' : '');          /* Studio 3.9.1 (Paul's ruling 15:48): the pay-out is one click away, behind the policy's own sub-tab, not under its lines */
@@ -579,13 +579,24 @@
     [].forEach.call(sl.querySelectorAll('.ptbl td'), function (cell) {
       var nums = [].slice.call(cell.querySelectorAll('.a:not(.aci)')); if (!nums.length) return;
       nums.forEach(function (n) { n.style.fontSize = ''; });
+      nums = nums.filter(function (n) { return n.getClientRects().length; }); if (!nums.length || !cell.clientWidth) return;          /* Studio 3.10.12: a hidden figure is never measured (it has no width) */
       var cs = getComputedStyle(cell), room = cell.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), fs = parseFloat(getComputedStyle(nums[0]).fontSize) || 17.5;
       var wide = function (n) {
-        var w = Math.max(n.getBoundingClientRect().width, n.scrollWidth);
-        if (n.classList.contains('pmv') && n.nextElementSibling) w = n.getBoundingClientRect().width + n.nextElementSibling.getBoundingClientRect().width + 4;          // "R25,000" and its "p.m." are one line
-        return w > room + 0.5;
+        var rg = document.createRange(); rg.selectNodeContents(n); var w = rg.getBoundingClientRect().width;          /* Studio 3.10.12 (golden audit F): the text's own width */
+        if (n.classList.contains('pmv') && n.nextElementSibling && getComputedStyle(n.nextElementSibling).display !== 'block') w += n.nextElementSibling.getBoundingClientRect().width + 4;          // "R25,000" and its "p.m." are one line (in a BrightRock table p.m. sits under the figure: golden audit H)
+        return w > room - 1;
       };
       while (fs > 10 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
+    });
+    /* Studio 3.10.12 (golden audit H): in a BrightRock table (a policy's lines, the policies, a quote's lines) every figure of the lines has one size and every figure of the totals rows has one size, the smallest any of their cells needs, as on the Studio */
+    [].forEach.call(sl.querySelectorAll('.ptbl.std, .ptbl.pols'), function (t) {
+      var rows = [].slice.call(t.querySelectorAll('tbody tr'));
+      [rows.filter(function (r) { return !/\btot\b/.test(r.className); }), rows.filter(function (r) { return /\btot\b/.test(r.className); })].forEach(function (rs) {
+        var nums = []; rs.forEach(function (r) { [].push.apply(nums, [].slice.call(r.querySelectorAll('td .a:not(.aci):not(.abil)')).filter(function (n) { return /R\s?[\d,]/.test(n.textContent) && n.getClientRects().length && !n.classList.contains('red'); })); });
+        if (nums.length < 2) return;
+        var fs = Math.min.apply(null, nums.map(function (n) { return parseFloat(getComputedStyle(n).fontSize) || 17.5; }));
+        nums.forEach(function (n) { if ((parseFloat(getComputedStyle(n).fontSize) || 17.5) !== fs) n.style.fontSize = fs + 'px'; });
+      });
     });
   }
   function fit() {

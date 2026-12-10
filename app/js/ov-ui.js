@@ -1453,19 +1453,24 @@
       });
     });
   }
+  function textW(n) { var r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().width; }
   function fitTables() {
     syncGrid();          // Studio 3.3 (item 2)
     [].forEach.call(document.querySelectorAll('#main .ovt td.c'), function (td) {
       var nums = [].slice.call(td.querySelectorAll('.a')); if (!nums.length) return;
       nums.forEach(function (n) { n.style.fontSize = ''; });
+      nums = nums.filter(function (n) { return n.getClientRects().length; }); if (!nums.length || !td.clientWidth) return;          /* Studio 3.10.12: a hidden figure is never measured */
       var cs = getComputedStyle(td), room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), fs = parseFloat(getComputedStyle(nums[0]).fontSize) || 13;
-      var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room + 0.5; };
+      var wide = function (n) { var w = textW(n), pm = n.nextElementSibling;          /* Studio 3.10.12 (golden audit F): the TEXT's width; a figure shown as a block (item 1) is as wide as its cell, so its box never looked too wide */ if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room - 1; };
       while (fs > 9 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
     });
-    [].forEach.call(document.querySelectorAll('#main .ovt.qlines tr.tot'), function (tr) {          /* Studio 3.10.12 (golden audit C): a quote table's totals row prints every figure at one size, the smallest any of its cells needs */
-      var nums = [].slice.call(tr.querySelectorAll('td.c .a')); if (nums.length < 2) return;
-      var fs = Math.min.apply(null, nums.map(function (n) { return parseFloat(getComputedStyle(n).fontSize) || 13; }));
-      nums.forEach(function (n) { if ((parseFloat(getComputedStyle(n).fontSize) || 13) !== fs) n.style.fontSize = fs + 'px'; });
+    /* Studio 3.10.12 (golden audit C, F, H): in a BrightRock standard table (policy card and quote) every figure of the lines has one size, and every figure of the totals rows has one size: the smallest any of their cells needs */
+    [].forEach.call(document.querySelectorAll('#main table.ovt.std'), function (t) {
+      [[].slice.call(t.querySelectorAll('tr.ln td.c .a')), [].slice.call(t.querySelectorAll('tr.tot td.c .a'))].forEach(function (nums) {
+        nums = nums.filter(function (n) { return /\d/.test(n.textContent) && n.getClientRects().length; }); if (nums.length < 2) return;
+        var fs = Math.min.apply(null, nums.map(function (n) { return parseFloat(getComputedStyle(n).fontSize) || 13; }));
+        nums.forEach(function (n) { if ((parseFloat(getComputedStyle(n).fontSize) || 13) !== fs) n.style.fontSize = fs + 'px'; });
+      });
     });
     fitInputs();
   }
