@@ -130,7 +130,7 @@ test('3.10.14 (d): a BrightRock quote or schedule read by an older reader is rea
 
 test('3.10.14: versions (Studio 3.10.14, reader 3.10.14), the contract names revision yy with premIncl and premExcl, the changed scripts carry new tags, the red check is drawn red', () => {
   const fs = require('fs'), app = f => fs.readFileSync(path.join(APP, f), 'utf8');
-  assert.ok(/^3\.10\.1[45]$/.test(schema.pageVersion), 'Studio 3.10.14 or 3.10.15'); assert.strictEqual(schema.version, '0.1'); assert.ok(/^3\.10\.1[45]$/.test(docs.READER)); assert.strictEqual(docs.READS.premFee, '3.10.14');
+  assert.ok(/^3\.10\.1[45]$/.test(schema.pageVersion), 'Studio 3.10.14 or 3.10.15'); assert.strictEqual(schema.version, '0.1'); assert.strictEqual(docs.READER, '3.10.14'); assert.strictEqual(docs.READS.premFee, '3.10.14');
   const h = app('overview.html'); ['css/overview.css', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js', 'js/ov-schema.js'].forEach(f => assert.ok((h.indexOf(f + '?v=20261210d') >= 0 || h.indexOf(f + '?v=20261210e') >= 0), f));
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'); assert.ok(/Revision yy/.test(c) && /premIncl/.test(c) && /premExcl/.test(c), 'the contract');
   assert.ok(/x\.severity === 'red' \? 'red' : 'amber'/.test(app('js/ov-ui.js')) && /\.checks button\.red \{/.test(app('css/overview.css')), 'the Checks panel draws a red check red');

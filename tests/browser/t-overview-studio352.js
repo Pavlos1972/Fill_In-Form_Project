@@ -95,9 +95,8 @@ srv.listen(0, async () => {
   await p.click('#main [data-see="' + pid + '"]'); await p.waitForTimeout(300);
   const ln = await p.evaluate(id => { const t = document.querySelector('#main tbody.plines[data-plines="' + id + '"]'); const rows = [...t.rows].filter(r => r.classList.contains('ln')), wi = [...t.querySelector('tr.phd').cells].findIndex(c => /Waiting period/.test(c.textContent));          /* Studio 3.10.8: a policy's table has the Retrenchment column before Waiting period */
     const d = rows.filter(r => /Death-related/.test(r.cells[0].textContent))[0], h = rows.filter(r => /Household/.test(r.cells[0].textContent))[0];
-    const lab = d && d.cells[2].querySelector('small.sm'); return { cell: d ? d.cells[2].textContent.replace(/\s+/g, ' ').trim() : null, lab: lab ? lab.textContent : null, red: lab ? getComputedStyle(lab).color : null, wait: h ? h.cells[wi].textContent.trim() : null, waitInputs: h ? h.cells[wi].querySelectorAll('input,select').length : -1 }; }, pid);
-  /* Studio 3.10.15 (item B, Paul's GO 10 Dec 19:11): on a BrightRock POLICY a death-related need the schedule prints as a lump sum only shows its income portion N/A, never the red "needed" (that stays on a quote) */
-  ok(ln.lab !== 'Income portion p.m. needed' && /N\/A/.test(ln.cell || ''), 'item 4 (3.10.15 item B): the policy\'s death-related line with a lump sum and no income portion: N/A, no red "needed": ' + JSON.stringify(ln));
+    const lab = d && d.cells[2].querySelector('small.sm'); return { lab: lab ? lab.textContent : null, red: lab ? getComputedStyle(lab).color : null, wait: h ? h.cells[wi].textContent.trim() : null, waitInputs: h ? h.cells[wi].querySelectorAll('input,select').length : -1 }; }, pid);
+  ok(ln.lab === 'Income portion p.m. needed' && /rgb\((1[5-9]\d|2\d\d), [0-9]{1,2}, [0-9]{1,2}/.test(ln.red), 'item 4: the death-related line with a lump sum and no income portion: "Income portion p.m. needed" in red: ' + JSON.stringify(ln));
   ok(ln.wait === 'N/A' && ln.waitInputs === 0, 'item 5: the household income protector is N/A, so its waiting period is N/A (no box): ' + JSON.stringify(ln));
   await p.screenshot({ path: out + '/s352-policy.png', fullPage: false });
 
@@ -108,7 +107,7 @@ srv.listen(0, async () => {
   const pres = await p.evaluate(async () => { const r = document.querySelector('#pSlide table.pols tbody tr'), ip = r ? r.cells[4].textContent.trim() : null;
     OV.present.go('policies', undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001')); await new Promise(x => setTimeout(x, 300)); const need = document.querySelector('#pSlide small.need');
     return { ip: ip, need: need ? need.textContent : null, red: need ? getComputedStyle(need).color : null }; });
-  ok(pres.ip && /^N\/A/.test(pres.ip) && pres.need === null, 'items 3 and 4 in the Presentation (3.10.15 item B: no red "needed" on a policy): ' + JSON.stringify(pres));
+  ok(pres.ip && /^N\/A/.test(pres.ip) && pres.need === 'Income portion p.m. needed', 'items 3 and 4 in the Presentation: ' + JSON.stringify(pres));
   for (const tab of ['policies', 'needs', 'servicing']) {
     /* Studio 3.10.2 (item 3): on Your risk policy the BrightRock table (and its Key points switch) is on the policy's own sub-tab */
     await p.evaluate(t => t === 'policies' ? OV.present.go(t, undefined, OV.calc.policies(OV.app.state).findIndex(e => e.item.policyNo === '700000001')) : OV.present.go(t), tab); await p.waitForTimeout(300);

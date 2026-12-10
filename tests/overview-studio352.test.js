@@ -47,9 +47,7 @@ test('item 3: a policy\'s row in the policies summary has N/A under Income prote
 
 test('item 4: a Death-related line with a lump sum and no income portion (blank or R0) is labelled "Income portion p.m. needed" in red, on the screen, in the PDF and in the Presentation', () => {
   const s = marsh(), p = policy(s);
-  /* Studio 3.10.15 (item B, the Fix Skills chat's audit): the red "needed" is a QUOTE rule (kind fna); on a current POLICY (no kind) the same line shows its income portion as N/A, never red */
-  const mk = (m, pol) => { const q = { insurer: 'BrightRock', kind: pol ? undefined : 'fna', lines: [store.newLine('death', { life: { lump: 250000, monthly: m } })] }; return calc.stdTable(q, s).rows[0]; };
-  [null, 0].forEach(m => { const r = mk(m, true); assert.ok(!r.mneed && r.mlabel === 'Income portion p.m.' && r.cells.life.monthly === 'N/A', 'a policy: N/A, no red, monthly ' + m); });
+  const mk = m => { const q = { insurer: 'BrightRock', lines: [store.newLine('death', { life: { lump: 250000, monthly: m } })] }; return calc.stdTable(q, s).rows[0]; };
   [null, 0, calc.NO_INFO].forEach(m => { const r = mk(m); assert.ok(r.mneed, 'monthly ' + m); assert.strictEqual(r.mlabel, 'Income portion p.m. needed'); });
   assert.ok(!mk(1500).mneed && mk(1500).mlabel === 'Income portion p.m.', 'an income portion there: the plain label');
   assert.ok(/small class="sm' \+ \(r\.mneed && pid === 'life' \? ' need'/.test(app('js/ov-ui.js')));

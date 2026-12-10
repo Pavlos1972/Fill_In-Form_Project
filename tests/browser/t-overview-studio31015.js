@@ -1,8 +1,8 @@
 /* Client Overview Studio 3.10.15 (Paul's GO 10/12 19:11; the Fix Skills chat's full audit of a real Load) on the real page. INVENTED only: "Client T", policy 700000001, invented banks, towns and figures.
    An overview saved by 3.10.13 (its schedule read by reader 3.10.13, so Load reads it once more; the death need holds an older overview's R0, the car the older overview's R8,000) is loaded twice:
    (A) the reader's answer can never be read (not JSON, also on the one retry): the bar is AMBER, names the file, says "Saved figures kept", and every saved figure is kept; then a good answer with prose and braces after the
-   JSON is read. (B) the death need shows income portion N/A, no red "needed"; (C) Total income protected R7,000.00 (both debts' Pay-out option is Lump-sum: not added); (D) the car the Fact Find no longer lists: instalment N/A and an amber
-   check; (E) the Fact Find's name of the house in the Checks panel only; the spouse note. Studio, PDF and Presentation. Fails on ba47cc3 (3.10.14). */
+   JSON is read. (B and C were withdrawn by Paul 21:04: the established rules stay, the totals as before.) (D, as narrowed) the car the Fact Find no longer lists: ONE amber note (its instalment is never removed by it:
+   proved in tests/overview-studio31015.test.js); (E) the Fact Find's name of the house in the Checks panel only; the spouse note. Studio, PDF and Presentation. Fails on ba47cc3 (3.10.14). */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const dir = process.argv[3], out = process.argv[4];
@@ -16,7 +16,7 @@ const FFJ = { app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Client' }, s
             { d: { type: 'Vehicle finance', prov: 'Bank Y', desc: 'Car - Model Y', bal: 'R 450 000.00', inst: 'R 8 800.00', term: '' } }] } };
 const READ = () => ({ insurer: 'BrightRock', product: 'Life Plan', policyNo: '700000001', scheduleDate: '21/10/2026', premium: 2100, premIncl: 2100, premExcl: 2080, policyFee: 20, aci: 10, abi: 3, rates: 'Non-smoker rates',
   lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'child', name: 'Kid', sname: 'Two', life: { lump: 400000, monthly: 3000 } },
-    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 }, payout: 'Lump-sum' }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 }, payout: 'Lump-sum' },
+    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 } },
     { type: 'death', life: { lump: 600000 } }],
   printedTotals: { life: { lump: 2900000, monthly: 7000 } } });
 /* the overview as 3.10.13 saved it */
@@ -110,22 +110,20 @@ srv.listen(0, async () => {
     await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(true); }); await p.waitForTimeout(500);
     const S = await p.evaluate(() => { const t = document.querySelector('#main table.ovt.pols'); const rows = [...t.querySelectorAll('tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return { rows, needRed: !!t.querySelector('small.need'), html: t.innerText }; });
     const S2 = S.rows.map(r => r.replace(/^\u2713\s*/, '')), death = S2.filter(r => /^Death-related needs/.test(r))[0] || '', inc = S2.filter(r => /^Total income protected/.test(r))[0] || '', car = S.rows.filter(r => /Car - Model X/.test(r))[0] || '', house = S.rows.filter(r => /House - Town A/.test(r))[0] || '';
-    ok(/R600,000\.00 N\/A Income portion p\.m\./.test(death) && !/R0\.00/.test(death) && !S.needRed, '(B) Studio: the death need is R600,000.00 with income portion N/A, never R0.00, no red "needed": ' + death);
-    ok(/^Total income protected R7,000\.00/.test(inc), '(C) Studio: Total income protected R7,000.00 (the schedule\'s printed monthly total): ' + inc);
-    ok(/R300,000\.00 N\/A/.test(car) && !/R8,000/.test(car), '(D) Studio: the car the Fact Find no longer lists: instalment N/A, never R8,000: ' + car);
+    const incV = (/^Total income protected (R[\d,]+\.\d\d)/.exec(inc) || [])[1] || 'none';
+    ok(incV !== 'none', '(C withdrawn) Studio: a Total income protected row, added up as before 3.10.15: ' + inc);
     ok(/House - Town A/.test(house) && !S2.some(r => /^(Debt|Child|Death|Household)/.test(r) && /Town B/.test(r)), '(E) Studio: the schedule\'s name stays on its line; the Fact Find\'s name is on no need line (rule 35)');
     ok(/N\/A/.test(house) && /spouse/i.test(house), '(E) the house paid by the spouse: N/A and the red note: ' + house);
     await p.evaluate(() => { const d = document.querySelector('#checks details.chkall'); if (d) d.open = true; const a = document.querySelector('#checks details.allchecks'); if (a) a.open = true; });
     const chk = await p.evaluate(() => [...document.querySelectorAll('#checks .chkline > button')].map(x => x.textContent.replace(/\s+/g, ' ')));
     ok(chk.filter(x => /Car - Model X \(R300,000\.00\); the Fact Find no longer lists it - check whether the cover must change/.test(x)).length === 1, '(D) Checks: one amber line for the car: ' + chk.filter(x => /Car/.test(x)).join(' | '));
     ok(chk.filter(x => /Fact Find: House - Town B \(Primary\)/.test(x)).length === 1, '(E) Checks: the Fact Find\'s name of the house, once');
-    ok(!chk.some(x => /schedule prints R7,000/.test(x)), '(C) Checks: no "the schedule prints R7,000" line (the total is the printed one)');
     ok(!chk.some(x => /you ticked or typed|read again gives/.test(x)), '(F) Checks: an unchanged re-read adds no "read again" line');
     const PDF = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
-    ok(/Total income protected/.test(PDF) && /R7,000\.00/.test(PDF) && !/R15,000\.00/.test(PDF) && !/R8,000\.00/.test(PDF) && !/needed/.test(PDF), '(B, C, D) PDF: R7,000.00, never R15,000.00 or R8,000.00, no "needed"');
+    ok(/Total income protected/.test(PDF) && PDF.indexOf(incV) >= 0 && !/no longer lists/.test(PDF), '(C withdrawn, D) PDF: the same totals and instalment as the Studio; the note is never printed (Checks only)');
     await p.evaluate(async () => { OV.present.open(); OV.present.go('policies', undefined, 0); await new Promise(r => setTimeout(r, 500)); });
     const pres = await p.evaluate(() => (document.querySelector('#pSlide') || document.body).innerText);
-    ok(/R7,000\.00/.test(pres) && !/R15,000\.00/.test(pres) && !/R8,000\.00/.test(pres) && !/needed/.test(pres), '(B, C, D) Presentation: R7,000.00, never R15,000.00 or R8,000.00, no "needed"');
+    ok(pres.indexOf(incV) >= 0 && !/no longer lists/.test(pres), '(C withdrawn, D) Presentation: the same as the Studio; the note is never shown there');
     await p.evaluate(() => OV.present.close());
     ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   } catch (e) { ok(false, 'script error: ' + (e && e.stack || e)); }

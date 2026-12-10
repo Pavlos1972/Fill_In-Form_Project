@@ -132,7 +132,7 @@
       '"abi": n (only when the quote prints ONE annual benefit increase for the whole quote), "baseIncrease": n (the yearly BASE benefit increase printed once for the whole quote, e.g. 3; never the yearly premium increase), "servicing": true | false (true when the quote is for a policy the client already has, a review or servicing quote; false for new business), "disabilityAge": n (the age lump sum disability and the income protector run to), "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } }. ' +
       'Each need (household, each child, each debt, death-related needs, additional expense needs / dread) is one line; the monthly figure printed under a lump sum is "monthly". A child line has the child\'s name and surname; a debt line the debt\'s name and the bank. ' +
       'EACH CHILD HAS ITS OWN FIGURES (Studio 3.10.11): on "About the cover" a child\'s figures line is printed just ABOVE its "Child: <name>" line, and the detail pages repeat it per child as "Child <name> <surname> ... R<permanent> or R<death> / R<monthly> monthly"; tie each child\'s figures to THAT child\'s name and check them against its detail page; never give two children one set of figures. ' +
-      'For a household, child or death-related line give the lump sum in life.lump and, in life.monthly, the INCOME PORTION p.m. printed with it (0 when the lump sum is 0; for the death-related line null when the document does not print its income portion, never 0: a BrightRock quote does not print it). For a debt line give the debt cover in life.lump and the debt\'s MONTHLY INSTALMENT in life.monthly. For a debt line also give "payout": "lump" or "monthly", the debt need\'s Pay-out option exactly as the document prints it (BrightRock prints "Pay-out option: Lump-sum" or monthly), or null when the document does not print it. The additional expense needs (dread) line has ONLY a severe illness amount, in sev.lump: leave its life cover empty. ' +
+      'For a household, child or death-related line give the lump sum in life.lump and, in life.monthly, the INCOME PORTION p.m. printed with it (0 when the lump sum is 0; for the death-related line null when the document does not print its income portion, never 0: a BrightRock quote does not print it). For a debt line give the debt cover in life.lump and the debt\'s MONTHLY INSTALMENT in life.monthly. The additional expense needs (dread) line has ONLY a severe illness amount, in sev.lump: leave its life cover empty. ' +
       'A debt line has ONE instalment: give it in life.monthly AND, when the quote prints it, in lsd.monthly too (the same figure). For another insurer\'s quote whose ACI wording is long, also give "aciPoints": ONE to THREE very short points (at most 40 characters each); never a paragraph. ' +
       'Never copy a figure from anywhere but the quote; write null for a figure the quote does not print. ' +
       'EVERY need line (household, each child, each debt, death-related needs, additional expense needs / dread) says whether its cover is ACCELERATED ("accelerated": true: it is paid out of, and reduces, the life cover) or STANDALONE ("accelerated": false: a separate benefit on top of the life cover); BrightRock prints it in brackets after the need\'s name, for example HOUSEHOLD (Standalone), CHILD CARE - name (Standalone), DEATH RELATED NEEDS (WOL - Standalone), ADDITIONAL EXPENSE NEEDS (DREAD) (Standalone): copy it exactly; when the quote does not say, write null. ' +
@@ -281,7 +281,7 @@
     var t = schema.lineTypesById[l.type] ? l.type : 'other', out = store.newLine(t, { label: s(l.label) || schema.lineTypesById[t].l });
     if (s(l.term)) out.term = s(l.term);
     if (t === 'child') { out.name = s(l.name) || ''; out.sname = s(l.sname) || ''; }
-    if (t === 'debt') { out.debt = s(l.debt) || ''; out.bank = s(l.bank) || ''; var po = payoutOf(l.payout); if (po) out.payout = po; }          // Studio 3.10.15 (item C, contract zz): the debt's printed Pay-out option
+    if (t === 'debt') { out.debt = s(l.debt) || ''; out.bank = s(l.bank) || ''; }
     if (['household', 'child', 'debt', 'death', 'dread', 'other'].indexOf(t) >= 0) out.accelerated = l.accelerated === true || /^accelerated$/i.test(String(l.accelerated || '')) ? true : l.accelerated === false || /^stand ?alone$/i.test(String(l.accelerated || '')) ? false : null;          // every need line, as the quote prints it in brackets (round 4, fault 11)
     [['life', ['lump', 'monthly']], ['sev', ['lump']], ['lsd', ['lump', 'monthly']], ['ip', ['monthly']]].forEach(function (p) {
       if (out[p[0]] === 'N/A') return;
@@ -321,14 +321,13 @@
   }
   /* Studio 3.9.2 (the Fix Skills chat's STOP, Paul: "nothing may be missing"): a document read by an OLDER reader lacks what the current reader reads (a policy's terms and rates: termsCheck; a BrightRock quote's own terms page:
      printedTerms). Load from client folder reads such a document again (ticked, never skipped as "already loaded"). */
-  var READER = '3.10.15';          /* Studio 3.10.15 (item C as corrected): each debt need's printed Pay-out option (payout) */          /* Studio 3.10.14: a BrightRock premium's three printed figures (premIncl, premExcl, policyFee) */          /* Studio 3.10.13: the Premium structure (premiumStructure) is a new field */          /* Studio 3.9.3: the READER's own version, not the page's: it moves only when what a reading takes from a document changes (3.9.2: terms, a quote's own terms page; 3.9.3: the smoker status in any form).
+  var READER = '3.10.14';          /* Studio 3.10.14: a BrightRock premium's three printed figures (premIncl, premExcl, policyFee) */          /* Studio 3.10.13: the Premium structure (premiumStructure) is a new field */          /* Studio 3.9.3: the READER's own version, not the page's: it moves only when what a reading takes from a document changes (3.9.2: terms, a quote's own terms page; 3.9.3: the smoker status in any form).
      Each field asks only for the reader that first read it: a document an older reader read is read again only when its item lacks THAT field, so a document already read with its rates is never read (or paid for) again. */
-  var READS = { terms: '3.9.2', rates: '3.9.3', extras: '3.10.7', joint: '3.10.7', discovery: '3.10.10', benefits: '3.10.11', premStructure: '3.10.13', premFee: '3.10.14', payout: '3.10.15' };          /* Studio 3.10.7: a reading that asks for a NEW field moves READER and names the field here, or a document read before is never read again for it (the Retrenchment Protector was missed this way) */
+  var READS = { terms: '3.9.2', rates: '3.9.3', extras: '3.10.7', joint: '3.10.7', discovery: '3.10.10', benefits: '3.10.11', premStructure: '3.10.13', premFee: '3.10.14' };          /* Studio 3.10.7: a reading that asks for a NEW field moves READER and names the field here, or a document read before is never read again for it (the Retrenchment Protector was missed this way) */
   function verKey(v) { var p = String(v || '').split('.').map(function (x) { return parseInt(x, 10) || 0; }); return (p[0] || 0) * 1e6 + (p[1] || 0) * 1e3 + (p[2] || 0); }
   /* a document read by a reader at least as new as min (default: the current reader) is never stale for that field (a quote whose document has no terms page has no printedTerms, and must not be read, and paid for, at every Load) */
   function readNow(state, file, min) { var f = String(file || ''), m = verKey(min || READER); return !!(state && f && (state.documents || []).some(function (d) { return d && d.how === 'read' && d.reader && verKey(d.reader) >= m && d.file === f; })); }
   function feeStale(x) { return calc.feeApplies(x) && !calc.feeRead(x) && !x.feeTyped && x.feeIn !== true; }          /* Studio 3.10.14: a BrightRock premium not yet read as including / excluding / fee (never one Paul typed, or one from a report) */
-  function payoutStale(x) { return /bright/i.test(String(x && x.insurer || '')) && calc.activeLines(x).some(function (l) { return l.type === 'debt' && !l.payout; }); }          /* Studio 3.10.15 (item C): a BrightRock document with a debt line whose Pay-out option was never read: read once more for it */
   function noRates(x) { return !calc.normRates(x && x.rates); }
   function stalePolicy(it, state) {
     if (!(it && !it.removed && it.src && it.src.file && it.src.kind !== 'astute')) return false;
@@ -337,13 +336,12 @@
       || (!!state && /discovery/i.test(String(it.insurer || '')) && it.src.kind === 'schedule' && !readNow(state, it.src.file, READS.discovery))
       || (!!state && it.src.kind === 'schedule' && calc.isOtherInsurer(it) && !['life', 'sev', 'lsd', 'ip'].some(function (k) { return it.benefits && s(it.benefits[k]); }) && !readNow(state, it.src.file, READS.benefits))
       || (!!state && it.src.kind === 'schedule' && !s(it.aciText) && !calc.isNum(it.aci) && !readNow(state, it.src.file, READS.premStructure))
-      || (!!state && feeStale(it) && !readNow(state, it.src.file, READS.premFee))
-      || (!!state && it.src.kind === 'schedule' && payoutStale(it) && !readNow(state, it.src.file, READS.payout));          /* Studio 3.10.14 (Paul 10/12 17:12): a BrightRock schedule read before 3.10.14 is read once more for its premium including the policy fee */          /* Studio 3.10.13 (item 1; the retest of 8287caf): a schedule read before 3.10.13 whose ACI is empty (after the clean-up; an ABI does not stop it) is read again ONCE for its Premium structure */          /* Studio 3.10.11 (item 2): a schedule read with no benefit names is read again ONCE for them */          /* Studio 3.10.10: a Discovery schedule read before is read again ONCE for its parts, own items and loadings */          /* Studio 3.10.7: extras and joint lives: a schedule read by an older reader is read again ONCE */
+      || (!!state && feeStale(it) && !readNow(state, it.src.file, READS.premFee));          /* Studio 3.10.14 (Paul 10/12 17:12): a BrightRock schedule read before 3.10.14 is read once more for its premium including the policy fee */          /* Studio 3.10.13 (item 1; the retest of 8287caf): a schedule read before 3.10.13 whose ACI is empty (after the clean-up; an ABI does not stop it) is read again ONCE for its Premium structure */          /* Studio 3.10.11 (item 2): a schedule read with no benefit names is read again ONCE for them */          /* Studio 3.10.10: a Discovery schedule read before is read again ONCE for its parts, own items and loadings */          /* Studio 3.10.7: extras and joint lives: a schedule read by an older reader is read again ONCE */
   }
   function staleQuote(q, state) {
     if (!(q && !q.removed && !q.counterOf && /bright/i.test(q.insurer || '') && quoteRead(q))) return false;
     var f = q.src && q.src.file;
-    return (!q.printedTerms && !readNow(state, f, READS.terms)) || (noRates(q) && !readNow(state, f, READS.rates)) || (!!state && feeStale(q) && !readNow(state, f, READS.premFee)) || (!!state && payoutStale(q) && !readNow(state, f, READS.payout));          /* Studio 3.10.14; 3.10.15 (item C) */
+    return (!q.printedTerms && !readNow(state, f, READS.terms)) || (noRates(q) && !readNow(state, f, READS.rates)) || (!!state && feeStale(q) && !readNow(state, f, READS.premFee));          /* Studio 3.10.14 */
   }
   function staleFiles(state) {
     var out = {};
@@ -699,7 +697,6 @@
       if (Object.keys(kept).length) { nl.childKept = kept; nl.st = 'verify'; delete nl.match; }
     });
   }
-  function payoutOf(v) { var t = String(v == null ? '' : v).toLowerCase(); return /lump/.test(t) ? 'lump' : /month/.test(t) ? 'monthly' : null; }
   function noFig(v) { return v === undefined || v === null || v === '' || v === 0 || /^\s*(not\s+(found|printed|on\s+(the\s+)?document|supplied)|n\/?a)\s*$/i.test(String(v)); }
   function termWord(v) { var t = String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').trim(); if (/^(pays\s*out:?\s*)?(on|own|on\s+your|upon)(\s*\/\s*(on|own))?\s+death$/.test(t)) return 'death'; return t; }
   function keepPerson(oldLines, newLines) {
@@ -717,7 +714,6 @@
         if (k === 'term' && termWord(o) === termWord(f)) { cellSet(nl, k, o); return; }          /* item G4: "On death" = "Own death" = "Pays out: On/Own death" = "On your death": the same term, never a check */
         if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
       ['debt', 'bank', 'label', 'accelerated'].forEach(function (k) { if (ol[k] != null && ol[k] !== '') nl[k] = ol[k]; });
-      if (nl.type === 'debt' && !nl.payout && ol.payout) nl.payout = ol.payout;          // Studio 3.10.15 (item C): a pay-out option read before stays when a re-read gives none
       nl.st = 'confirmed'; nl.by = 'person'; delete nl.match;
     });
   }
@@ -1772,9 +1768,6 @@
     out.readLocal = true;
     return out;
   }
-  /* Studio 3.10.15 (item B, the Fix Skills chat's audit: a BrightRock death need shown R0.00 + red "needed", the R0 taken from the newest older overview): an overview's R0 is never a figure; it never fills a death-related income
-     portion (a current policy's stays N/A, a quote's stays missing for its e-mail or Paul). A real figure in the block with the item's own number still fills a missing one (Paul's 3.10.2 rule, item 1). */
-  function ffGoneLine(state, o, l) { var ff = (state.factFind && state.factFind.facts && state.factFind.facts.debts) || []; return !!ff.length && !o.kind && l.type === 'debt' && !calc.matchDebts(calc.activeLines(o), ff).pairs.some(function (p) { return p.line === l; }); }
   function applyOldFigures(state, data, file, fileDate) {
     data = data || {}; var d = dmy(data.date) || fileDate || '', word = oldWord(file), filled = [], blocks = Array.isArray(data.blocks) ? data.blocks : [];
     var pols = calc.active(state.blocks.policies.items), fnas = [], qs = [];
@@ -1802,7 +1795,6 @@
            Fact Find is checked; it fills the box only when the Fact Find has none for this debt, and then it replaces the quote's own figure (the quote's recover-from cover is never the instalment). An older Fact Find PDF keeps the old rule. */
         if (l.type === 'debt' && !isFF(file)) {
           l.ovInst = { v: v, file: String(file), date: d };
-          if (ffGoneLine(state, ow.o, l)) return;          /* Studio 3.10.15 (item D, the Fix Skills chat's audit): an older overview's instalment NEVER fills a debt the current Fact Find no longer lists (a stale R8,000 on a car that was sold); it is kept on the line (ovInst) only */
           var ffHas = l.oldsrc && ['life.monthly', 'lsd.monthly'].some(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind === 'factfind-json'; });
           if (ffHas || l.paidBy === 'spouse') return;
           keys.forEach(function (key) {
@@ -1817,7 +1809,6 @@
           if (did) { if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); }
           return;
         }
-        if (l.type === 'death' && v === 0) return;          /* Studio 3.10.15 (item B): an overview's R0 is no figure */
         keys.forEach(function (key) {
           if (!oldMissing(l, key, d, file, !!ow.o.kind)) return;          /* Studio 3.10 (item 4): only a MISSING figure is looked up; a policy's printed R0 stays N/A (Paul's 3.8.1 ruling) */
           var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};

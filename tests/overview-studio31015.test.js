@@ -1,5 +1,5 @@
 'use strict';
-/* Client Overview Studio 3.10.15 (Paul's GO 10/12 19:11: "Make this work ... It needs to work"): the Fix Skills chat's full audit of a real Load of a file saved on 3.10.13, items A to F, and G and H (the Fix Skills chat, same GO).
+/* Client Overview Studio 3.10.15 (Paul's GO 10/12 19:11: "Make this work ... It needs to work"): the Fix Skills chat's full audit of a real Load of a file saved on 3.10.13, items A, D (narrowed), E, F, G and H (B and C withdrawn by Paul 21:04).
    INVENTED client ("Client T"), invented numbers, banks, towns and figures only: no real client data. Every test here fails on ba47cc3 (Studio 3.10.14). Run on an older app with OV_APP=<dir>/app. */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -59,7 +59,7 @@ test('A4: a failed re-read names the file and the reason; a document read before
   assert.ok(/The saved figures are kept \(read on an earlier Load\)\./.test(ui), 'the Load summary says so');
 });
 
-/* ---------- B to F: Client T's BrightRock policy 700000001 (the shape of the real Load, every name and figure invented) ---------- */
+/* ---------- D to F: Client T's BrightRock policy 700000001 (the shape of the real Load, every name and figure invented) ---------- */
 const FFJ = () => ({ app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Client' }, sname: { v: 'T' }, net: { v: 'R 40 000.00' }, ip_age: { v: '65' }, has_risk: { v: 'Yes' } },
   l: { risk: [{ d: { prov: 'BrightRock', spend: 'R 2 100.00', broker: 'Paul K', pno: '700000001' } }],
     kids: [{ d: { name: 'Kid', sname: 'One', cost: 'R 4 000.00' } }, { d: { name: 'Kid', sname: 'Two', cost: 'R 3 000.00' } }],
@@ -67,7 +67,7 @@ const FFJ = () => ({ app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Clien
             { d: { type: 'Vehicle finance', prov: 'Bank Y', desc: 'Car - Model Y', bal: 'R 450 000.00', inst: 'R 8 800.00', term: '' } }] } });
 const READ = () => ({ insurer: 'BrightRock', product: 'Life Plan', policyNo: '700000001', premium: 2100, premIncl: 2100, premExcl: 2080, policyFee: 20, aci: 10, abi: 3,
   lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'child', name: 'Kid', sname: 'Two', life: { lump: 400000, monthly: 3000 } },
-    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 }, payout: 'Lump-sum' }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 }, payout: 'Lump-sum' },
+    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 } },
     { type: 'death', life: { lump: 600000 } }],
   printedTotals: { life: { lump: 2900000, monthly: 7000 } } });
 const OLDOV = { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 0, debts: [{ name: 'Car - Model X', bank: 'Bank X', instalment: 8000 }] }] };
@@ -81,70 +81,22 @@ const reopen = s => { const o = store.fromJSON(store.toJSON(s)); check.settleAll
 const pol = s => calc.active(s.blocks.policies.items).filter(x => x.policyNo === '700000001')[0];
 const rowOf = (T, f) => T.rows.filter(f)[0];
 
-test('B: the read policy\'s death need with a lump sum and no printed monthly shows income portion N/A with no red "needed"; the older overview\'s R0 is never taken (also from a file saved with it)', () => {
-  const { s } = build(), p = pol(s), T = calc.stdTable(p, s), r = rowOf(T, x => x.type === 'death');
-  assert.strictEqual(r.cells.life.lump, 600000); assert.strictEqual(r.cells.life.monthly, 'N/A', 'N/A, never R0.00');
-  assert.ok(!r.mneed && r.mlabel === 'Income portion p.m.', 'no red "needed" on a policy');
-  const de = p.lines.filter(l => l.type === 'death')[0];
-  assert.ok(!(de.oldsrc && de.oldsrc['life.monthly']), 'the overview\'s R0 did not fill it');
-  /* a file saved on 3.10.13 holds the R0 with the overview as its source: the next Load takes it out */
-  de.life.monthly = 0; de.oldsrc = { 'life.monthly': { file: 'WR Overview - 01.06.25 - (T, Client).xlsx', date: '01/06/2025' } };
-  const o = reopen(s), od = pol(o).lines.filter(l => l.type === 'death')[0];
-  assert.strictEqual(od.life.monthly, null); assert.ok(!od.oldsrc);
-  assert.ok(!check.run(o, { ran: true }).problems.some(x => x.id === 'oldfig' && /Death-related/.test(x.message)), 'no "taken from the newest overview" line for it');
-  /* a quote keeps the 3.5.2 rule: red "needed" */
-  const q = { insurer: 'BrightRock', kind: 'fna', lines: [store.newLine('death', { life: { lump: 600000, monthly: null } })] };
-  assert.ok(calc.stdTable(q, s).rows[0].mneed);
-});
-
-test('C (as corrected by the Fix Skills chat): a debt whose printed Pay-out option is Lump-sum shows its instalment under the line but is not in Total income protected (R7,000: the children); the option is read and kept', () => {
-  const { s } = build(), p = pol(s), T = calc.stdTable(p, s), inc = T.totals.filter(t => t.key === 'income')[0];
-  assert.deepStrictEqual(p.lines.filter(l => l.type === 'debt' && !l.removed).map(l => l.payout), ['lump', 'lump'], 'the Pay-out option is stored per debt line');
-  assert.strictEqual(inc.life, 7000);
-  assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'totals.printed' && x.row === p.id), 'the shown total is the printed one');
-  /* the Fact Find's instalment of a matched debt shows under its line, still not added */
-  const car = p.lines.filter(l => l.debt === 'Car - Model X')[0]; car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
-  assert.strictEqual(car.life.monthly, 8800, 'the Fact Find\'s instalment on the line');
-  assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === car).cells.life.monthly, 8800, 'shown under the line');
-  assert.strictEqual(calc.stdTable(p, s).totals.filter(t => t.key === 'income')[0].life, 7000, 'not in Total income protected');
-  assert.strictEqual(pol(reopen(s)).lines.filter(l => l.debt === 'Car - Model Y')[0].payout, 'lump', 'kept through Save and Open');
-  /* a Pay-out option that is not known: counted as before, no new check */
-  p.lines.forEach(l => { delete l.payout; }); assert.strictEqual(calc.stdTable(p, s).totals.filter(t => t.key === 'income')[0].life, 15800);
-  assert.ok(!check.run(s, { ran: true }).problems.some(x => /pay-?out option/i.test(x.message)));
-  assert.ok(/"payout": "lump" or "monthly"/.test(src('js/ov-docs.js')), 'the reader is asked for it');
-});
-
-test('C: a BrightRock FNA with one Lump-sum debt and one monthly debt balances (the monthly debt counts, the lump-sum one does not); all debts monthly still balance as before (rule 3.2)', () => {
-  const s = store.blank(), ln = (t, o) => Object.assign({ type: t }, o);
-  const q = docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000072', premium: 1200, lines: [
-    ln('household', { life: { lump: 0, monthly: 0 }, lsd: { lump: 3000000, monthly: 6300 }, ip: { monthly: 17300 } }),
-    ln('child', { name: 'Kid', sname: 'One', life: { lump: 600000, monthly: 5000 }, lsd: { lump: 600000, monthly: 5000 } }),
-    ln('child', { name: 'Kid', sname: 'Two', life: { lump: 500000, monthly: 4000 }, lsd: { lump: 500000, monthly: 4000 } }),
-    ln('debt', { debt: 'Home loan - Town C', bank: 'Bank C', life: { lump: 400000, monthly: 2000 }, lsd: { lump: 400000, monthly: 2000 }, payout: 'monthly' }),
-    ln('debt', { debt: 'Car - Model Z', bank: 'Bank Z', life: { lump: 90000, monthly: 700 }, lsd: { lump: 90000, monthly: 700 }, payout: 'Lump-sum' }),
-    ln('death', { life: { lump: 700000, monthly: 6300 } })] }, 'BR FNA - 100000072.pdf').quote;
-  const b = calc.incomeBalance(q); assert.ok(b && b.ok, 'balances: ' + JSON.stringify(b && b.totals));
-  assert.deepStrictEqual(b.totals, { life: 17300, lsd: 17300, ip: 17300 });
-  const T = calc.stdTable(q, s); assert.strictEqual(T.totals.filter(t => t.key === 'income')[0].life, 17300);
-  assert.strictEqual(rowOf(T, x => x.line && x.line.debt === 'Car - Model Z').cells.life.monthly, 700, 'the lump-sum debt still shows its instalment');
-  assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'balance'), 'no balance check');
-  /* the Fix Skills chat's invented case: every debt monthly, 5,000 + 4,000 + 2,000 + 700 + 6,300 = 18,000 = IP 18,000 */
-  calc.activeLines(q).forEach(l => { if (l.type === 'debt') l.payout = 'monthly'; if (l.type === 'household') l.ip.monthly = 18000; });
-  assert.ok(calc.incomeBalance(q).ok, 'balances with both debts counted');
-  calc.activeLines(q).forEach(l => { if (l.type === 'debt') delete l.payout; });
-  assert.ok(calc.incomeBalance(q).ok, 'and with the option not known (today\'s behaviour)');
-});
-
-test('D: a policy debt the Fact Find no longer lists has NO instalment (N/A), never the older overview\'s R8,000, and an amber check names it; on a quote nothing changes', () => {
+/* Items B and C were WITHDRAWN by Paul (21:04, relayed by the Fix Skills chat): the death-related income portion comes from the classic overview's whole-of-life section or Lizelle's e-mail, else the red "Income portion p.m.
+   needed" (policies too); a debt's Monthly instalment is what the client pays the bank, from the Fact Find (the classic overview the second reference), and counts as before. Those rules stay exactly as on ba47cc3. */
+test('D (as narrowed by Paul 21:04): a policy debt the Fact Find no longer lists gets ONE amber note naming it; its instalment is NOT removed (the classic overview stays the second reference) and the totals are as before', () => {
   const { s } = build(), p = pol(s), car = p.lines.filter(l => l.debt === 'Car - Model X')[0];
-  assert.strictEqual(car.life.monthly, 'N/A'); assert.ok(!('ffGone' in car), 'no new saved key');
-  const r = rowOf(calc.stdTable(p, s), x => x.line === car); assert.strictEqual(r.cells.life.monthly, 'N/A');
   const ms = check.run(s, { ran: true }).problems.filter(x => x.id === 'debt.gone').map(x => x.message);
   assert.deepStrictEqual(ms, ['The policy covers Car - Model X (R300,000.00); the Fact Find no longer lists it - check whether the cover must change.']);
-  /* a file saved on 3.10.13 with the overview's R8,000 on it: the next Load makes it N/A again */
-  car.life.monthly = 8000; car.oldsrc = { 'life.monthly': { file: 'WR Overview - 01.06.25 - (T, Client).xlsx', date: '01/06/2025' } };
-  const oc = pol(reopen(s)).lines.filter(l => l.debt === 'Car - Model X')[0];
-  assert.strictEqual(oc.life.monthly, 'N/A'); assert.ok(!oc.oldsrc);
+  assert.strictEqual(car.life.monthly, 8000, 'the classic overview\'s instalment stays (Paul\'s order: the Fact Find, then the overview)');
+  assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === car).cells.life.monthly, 8000);
+  const pol2 = pol(reopen(s)); assert.strictEqual(pol2.lines.filter(l => l.debt === 'Car - Model X')[0].life.monthly, 8000, 'and after Save and Open');
+  assert.strictEqual(check.run(reopen(s), { ran: true }).problems.filter(x => x.id === 'debt.gone').length, 1, 'still one note, never doubled');
+  /* matched again: the note goes, the Fact Find's instalment comes first */
+  car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
+  assert.strictEqual(car.life.monthly, 8800); assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'debt.gone'));
+  /* a quote is not judged this way (a servicing quote may add a new debt the Fact Find does not have yet) */
+  const q = docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000073', lines: [{ type: 'debt', debt: 'Boat - Model Q', bank: 'Bank Q', life: { lump: 50000, monthly: 900 } }] }, 'BR FNA - 100000073.pdf').quote; check.settleAll(s);
+  assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'debt.gone' && x.row === q.id));
 });
 
 test('E: the schedule\'s debt name stays; the Fact Find\'s name of the matched debt is one small amber note in the Checks panel; the spouse-paid rule still works through the match', () => {
@@ -248,19 +200,8 @@ test('H: Paul\'s Accept tick is kept by the check, its place and a stable subjec
   assert.strictEqual(gone(o).length, 1, 'a real change of the figure: the check comes back');
 });
 
-test('C (reader move): a BrightRock schedule or quote with a debt line whose Pay-out option was never read is read ONCE more on the next Load; once read by 3.10.15 (or with every option known) it is not read again', () => {
-  const { s } = build(), p = pol(s);
-  s.documents = [{ file: FILE, how: 'read', reader: '3.10.14' }];
-  p.lines.forEach(l => { delete l.payout; });
-  assert.ok(docs.stalePolicy(p, s), 'read before 3.10.15, an option missing: read once more');
-  s.documents = [{ file: FILE, how: 'read', reader: '3.10.15' }];
-  assert.ok(!docs.stalePolicy(p, s), 'read by 3.10.15 already: never again (the schedule may simply not print it)');
-  s.documents = [{ file: FILE, how: 'read', reader: '3.10.14' }]; p.lines.forEach(l => { if (l.type === 'debt') l.payout = 'lump'; });
-  assert.ok(!docs.stalePolicy(p, s), 'every option known: not read for it');
-});
-
 test('3.10.15: the version, the reader and the cache tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.15'); assert.strictEqual(docs.READER, '3.10.15', 'the reader moves to 3.10.15: each debt\'s Pay-out option'); assert.strictEqual(docs.READS.payout, '3.10.15');
+  assert.strictEqual(schema.pageVersion, '3.10.15'); assert.strictEqual(docs.READER, '3.10.14', 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
   const h = src('overview.html');
   ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0, f));
 });
