@@ -41,6 +41,16 @@
     { id: 'review:goals', group: 'review', title: 'Investments & goals', blocks: ['proposed', 'goals'] },
     { id: 'biz:main', group: 'biz', title: 'Business cover', blocks: [] }
   ];
+  /* Studio 3.10.13 (item 4, Paul 10/12 15:27): a small comments box under every section; the key in the saved file (sectionComments), the Studio page, the Presentation tab and the PDF page it belongs to */
+  var SECTIONS = [
+    { key: 'policies', page: 'policies', tab: 'policies' }, { key: 'group', page: 'group', tab: 'group' }, { key: 'investments', page: 'investments', tab: 'investments' },
+    { key: 'retire', page: 'now:retire', tab: 'retirement' }, { key: 'other', page: 'other', tab: 'other' }, { key: 'needs', page: 'now:needs', tab: 'needs' },
+    { key: 'servicing', page: 'review:servicing', tab: 'servicing' }, { key: 'newq', page: 'review:new', tab: 'newq' }, { key: 'goals', page: 'review:goals', tab: 'invgoals' },
+    { key: 'business', page: 'biz:main', tab: 'business' }
+  ];
+  function sectionOfPage(id) { return SECTIONS.filter(function (x) { return x.page === id; })[0] || null; }
+  function sectionOfTab(id) { return SECTIONS.filter(function (x) { return x.tab === id; })[0] || null; }
+  function sectionComment(state, key) { var c = state && state.sectionComments; return c && typeof c[key] === 'string' ? c[key].replace(/\s+$/, '') : ''; }
   var MENU_GROUPS = [{ id: 'now', title: 'Where the client is now' }, { id: 'review', title: 'This review' }, { id: 'biz', title: 'Business' }];
   var pagesById = {}; PAGES.forEach(function (p) { pagesById[p.id] = p; });
   /* The page a block is drawn on (the FNA block's quote is on New policy quotes; a last FNA of an earlier year shows on Needs & shortfall). */
@@ -198,7 +208,7 @@
   }
   function yearOf(state) { var ry = state && state.header && +state.header.reviewYear; if (ry) return String(ry); var d = parseDMY(state && state.header && state.header.overviewDate) || parseDMY(todayDMY()); return String(d.y); }          // Studio 3.6: a next review started early carries its own review year
 
-  return { PAGES: PAGES, MENU_GROUPS: MENU_GROUPS, pagesById: pagesById, pageOfBlock: pageOfBlock, NEED_BLOCKS: NEED_BLOCKS, version: VERSION, pageVersion: PAGE_VERSION, released: 'December 2026', APP_ID: APP_ID, PILLARS: PILLARS, PILLAR_SHORT: PILLAR_SHORT, GROUPS: GROUPS, groupsById: groupsById, BLOCKS: BLOCKS, blocksById: blocksById, blockOfQuote: blockOfQuote, QUOTE_KINDS: QUOTE_KINDS, NB_KINDS: NB_KINDS, SV_KINDS: SV_KINDS, isServicingKind: isServicingKind, SV_MEANING: SV_MEANING, INSURERS: INSURERS,
+  return { SECTIONS: SECTIONS, sectionOfPage: sectionOfPage, sectionOfTab: sectionOfTab, sectionComment: sectionComment, PAGES: PAGES, MENU_GROUPS: MENU_GROUPS, pagesById: pagesById, pageOfBlock: pageOfBlock, NEED_BLOCKS: NEED_BLOCKS, version: VERSION, pageVersion: PAGE_VERSION, released: 'December 2026', APP_ID: APP_ID, PILLARS: PILLARS, PILLAR_SHORT: PILLAR_SHORT, GROUPS: GROUPS, groupsById: groupsById, BLOCKS: BLOCKS, blocksById: blocksById, blockOfQuote: blockOfQuote, QUOTE_KINDS: QUOTE_KINDS, NB_KINDS: NB_KINDS, SV_KINDS: SV_KINDS, isServicingKind: isServicingKind, SV_MEANING: SV_MEANING, INSURERS: INSURERS,
     STATUS: STATUS, statusLabel: statusLabel, UW: UW, uwLabel: uwLabel, UW_ISSUED: UW_ISSUED, UW_DECLINED: UW_DECLINED, LEGACY_STATUS: LEGACY_STATUS, TERM_BENEFITS: TERM_BENEFITS, LOADING_KINDS: LOADING_KINDS, loadingKindLabel: loadingKindLabel, BROKER_RECORD: BROKER_RECORD, NEED_GROUPS: NEED_GROUPS, COLUMN_GROUPS: COLUMN_GROUPS, needGroupById: needGroupById, columnGroupById: columnGroupById, cellOf: cellOf, cellsBenefit: cellsBenefit,BENEFIT_PILLARS: BENEFIT_PILLARS, LINE_TYPES: LINE_TYPES, lineTypesById: lineTypesById, STANDARDS: STANDARDS, PROPOSED_TYPES: PROPOSED_TYPES, CONTRIBUTIONS: CONTRIBUTIONS,
     contributionLabel: contributionLabel, OTHER_KEYS: OTHER_KEYS, FIGURES: FIGURES, GROUP_KINDS: GROUP_KINDS, PAID_BY: PAID_BY, ST_LABEL: ST_LABEL, fileName: fileName, sitamahName: sitamahName, yearOf: yearOf, reviewYear: reviewYear, clientName: clientName,
     clientFull: clientFull, parseDMY: parseDMY, todayDMY: todayDMY, safeName: safeName };

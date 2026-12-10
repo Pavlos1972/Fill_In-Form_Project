@@ -5,6 +5,8 @@
       (1) the schedule's Premium structure "AGE / LIFE COVER RATED, Cover Increase 5 %": ACI "Age rated" and ABI 5% on the Studio (closed and open), in the PDF and in the Presentation;
       (2) the table is mixed (BrightRock and Insurer X): the Retrenchment protector column stays, N/A on the BrightRock rows.
    B. (2) Lena's own all-BrightRock overview: no Retrenchment protector heading or cell on the Studio (closed and open), in the Presentation or in the PDF.
+   C. (4) Paul 10/12 15:27 (GO 10/12): a comments box under every section: the invented "Test comment for section X" shows under its section on the Studio, in the PDF and in the Presentation;
+      it survives Save and Open; emptied, it shows nothing anywhere and is not saved.
    Fails on 5c3e9f1 (3.10.12). */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -117,6 +119,47 @@ srv.listen(0, async () => {
     ok(!/Retrenchment/i.test(PB), '(2) the Presentation, all BrightRock: no Retrenchment protector');
     await q.evaluate(() => OV.present.close());
     await c2.close();
+    /* ---------- C: (4) a comments box under every section ---------- */
+    const c3 = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./answer-type.js')(c3);
+    const r = await c3.newPage(); r.on('pageerror', e => errs.push(String(e))); r.on('dialog', x => x.accept());
+    await r.goto(addr + 'overview.html'); await r.waitForTimeout(900); if (await r.$('#restoreDraft')) await r.click('#restoreNew');
+    await r.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 10.12.26.json'), STATE_B); await r.waitForTimeout(400);
+    const SECS = await r.evaluate(() => (OV.schema.SECTIONS || []).map(x => ({ key: x.key, page: x.page, tab: x.tab })));
+    ok(SECS.length === 10, '(4) ten sections have a comments box: ' + SECS.map(x => x.key).join(', '));
+    const TXT = k => 'Test comment for section ' + k;
+    for (const x of SECS) {
+      await r.evaluate(pg => OV.app.go(pg), x.page); await r.waitForTimeout(150);
+      const box = await r.$('#main textarea[data-cmt="' + x.key + '"]');
+      ok(!!box, '(4) Studio ' + x.page + ': a comments box at the bottom of the section');
+      if (box) await box.fill(TXT(x.key) + '\nsecond line');
+    }
+    const PDF = (await r.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
+    const at = SECS.map(x => PDF.indexOf(TXT(x.key)));
+    ok(at.every(i => i >= 0), '(4) the PDF prints every comment: ' + JSON.stringify(SECS.map((x, i) => [x.key, at[i] >= 0])));
+    ok(at.every((v, i) => !i || v > at[i - 1]), '(4) the PDF: each comment under its own section, in the menu order');
+    await r.evaluate(async () => { OV.present.open(); await new Promise(z => setTimeout(z, 400)); });
+    for (const x of SECS) {
+      const got = await r.evaluate(async t => { const btn = document.querySelector('[data-act="tab"][data-tab="' + t + '"]'); if (!btn) return { btn: false }; btn.click(); await new Promise(z => setTimeout(z, 300)); const c = document.querySelector('#pres .pcmt'); return { btn: true, key: c && c.getAttribute('data-pcmt'), text: c ? c.innerText : '' }; }, x.tab);
+      ok(got.btn && got.key === x.key && got.text.includes(TXT(x.key)) && /second line/.test(got.text), '(4) Presentation ' + x.tab + ': the comment at the bottom of its tab: ' + JSON.stringify(got));
+    }
+    await r.evaluate(() => OV.present.close());
+    await r.evaluate(() => OV.app.go('policies')); await r.waitForTimeout(200);
+    await r.screenshot({ path: out + '/s31013-comment.png', fullPage: true });
+    /* Save and Open */
+    const SAVED = await r.evaluate(() => OV.store.toJSON(OV.app.state));
+    ok(JSON.parse(SAVED).sectionComments && JSON.parse(SAVED).sectionComments.policies === TXT('policies') + '\nsecond line', '(4) saved in the Overview file');
+    await r.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 10.12.26.json'), SAVED); await r.waitForTimeout(400);
+    await r.evaluate(() => OV.app.go('group')); await r.waitForTimeout(150);
+    ok((await r.$eval('#main textarea[data-cmt="group"]', e => e.value)) === TXT('group') + '\nsecond line', '(4) read back on Open');
+    /* empty: nothing anywhere */
+    await r.fill('#main textarea[data-cmt="group"]', '');
+    const PDF2 = (await r.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
+    ok(!PDF2.includes(TXT('group')) && (PDF2.match(/\(Comments\)|Comments/g) || []).length === (PDF.match(/\(Comments\)|Comments/g) || []).length - 1, '(4) emptied: the PDF prints neither the comment nor its heading');
+    await r.evaluate(async () => { OV.present.open(); await new Promise(z => setTimeout(z, 300)); const b = document.querySelector('[data-act="tab"][data-tab="group"]'); if (b) b.click(); await new Promise(z => setTimeout(z, 300)); });
+    ok(!(await r.$('#pres .pcmt[data-pcmt="group"]')), '(4) emptied: the Presentation shows nothing for it');
+    await r.evaluate(() => OV.present.close());
+    ok(!('group' in (JSON.parse(await r.evaluate(() => OV.store.toJSON(OV.app.state))).sectionComments || {})), '(4) emptied: not saved');
+    await c3.close();
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'ran: ' + e.message); } finally { await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all pass'); process.exit(bad ? 1 : 0); }
 });

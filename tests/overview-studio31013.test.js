@@ -176,3 +176,20 @@ test('(1, Load) a policy schedule read before 3.10.13 with no ACI and no ABI is 
   s.documents.push({ id: 'd2', file: F, block: 'policies', how: 'read', at: '2026-12-10T10:00:00.000Z', reader: '3.10.13' });
   assert.ok(!docs.stalePolicy(it, s), 'read by 3.10.13: never again');
 });
+
+/* (4) Paul 10/12 15:27 (his GO 10/12): a small comments box under every section, shown under that section in the PDF and the Presentation; empty shows nothing; saved (contract revision xx) */
+test('(4) the comments of every section are saved and read back; an empty one is not saved; the Studio, the PDF and the Presentation draw them', () => {
+  assert.deepStrictEqual(schema.SECTIONS.map(x => x.key), ['policies', 'group', 'investments', 'retire', 'other', 'needs', 'servicing', 'newq', 'goals', 'business'], 'every section of the Studio');
+  const s = base(); schema.SECTIONS.forEach(x => { s.sectionComments[x.key] = 'Test comment for section ' + x.key + '\nsecond line'; }); s.sectionComments.group = '   ';
+  const j = JSON.parse(store.toJSON(s));
+  assert.strictEqual(j.sectionComments.policies, 'Test comment for section policies\nsecond line', 'kept as typed, several lines');
+  assert.ok(!('group' in j.sectionComments), 'an empty comment is not saved');
+  const back = store.fromJSON(JSON.stringify(j));
+  assert.deepStrictEqual(back.sectionComments, j.sectionComments, 'read back on Open');
+  assert.ok(!back._extra || !('sectionComments' in back._extra), 'a known key, never kept as an unknown one');
+  const none = base(); assert.ok(!('sectionComments' in JSON.parse(store.toJSON(none))), 'no comment: the saved file gains no key');
+  assert.strictEqual(schema.sectionComment(back, 'group'), '', 'empty shows nothing');
+  assert.ok(/function commentHTML\(pid\)/.test(app('js/ov-ui.js')) && /commentHTML\(cur\) \+ pagerHTML\(\)/.test(app('js/ov-ui.js')), 'the Studio: a box at the bottom of every section');
+  assert.ok(/function commentPDF\(doc, y, state, id\)/.test(app('js/ov-pdf.js')), 'the PDF: under the section');
+  assert.ok(/function commentP\(st\)/.test(app('js/ov-present.js')), 'the Presentation: at the bottom of the tab');
+});

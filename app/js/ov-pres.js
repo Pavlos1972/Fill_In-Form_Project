@@ -90,7 +90,9 @@
     return ['medical', 'will', 'shortterm'].some(function (k) { return sentenceFor(state, k) !== W.notDiscussed; });
   }
   function fnaBackground(state) { return !!calc.fnaShown(state); }          /* Studio 3.8 (Paul, item 9) */
-  function blockOn(state, id) { return hasContent(state, id); }
+  function blockOn(state, id) { return hasContent(state, id) || cmtOn(state, id); }
+  /* Studio 3.10.13 (item 4): a section with a comment is shown (its first block opens the tab) */
+  function cmtOn(state, id) { var t = TABS.filter(function (x) { return x.id === TAB_OF[id]; })[0], sec = t && schema.sectionOfTab(t.id); return !!(sec && schema.sectionComment(state, sec.key) && t.blocks[0] === id && !t.blocks.some(function (b) { return hasContent(state, b); })); }
   function tabOn(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return !!t && t.blocks.some(function (b) { return blockOn(state, b); }); }
   function firstBlock(state, tabId) { var t = TABS.filter(function (x) { return x.id === tabId; })[0]; return t ? (t.blocks.filter(function (b) { return blockOn(state, b); })[0] || null) : null; }
   function tabBlocks(state, blockId) { var t = TABS.filter(function (x) { return x.id === TAB_OF[blockId]; })[0]; return t ? t.blocks.filter(function (b) { return blockOn(state, b); }) : []; }

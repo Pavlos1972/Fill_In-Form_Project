@@ -556,10 +556,15 @@
 
   /* ---------- drawing ---------- */
   function slide() { return $('#pSlide'); }
+  /* Studio 3.10.13 (item 4, Paul 10/12 15:27): the section's comment at the bottom of its tab; nothing when it is empty */
+  function commentP(st) {
+    var sec = schema.sectionOfTab(P.TAB_OF[ps.tab] || ps.tab), v = sec ? schema.sectionComment(st, sec.key) : '';
+    return v ? '<div class="pcmt" data-pcmt="' + sec.key + '"><b>Comments</b><p>' + esc(v).replace(/\r?\n/g, '<br>') + '</p></div>' : '';
+  }
   function render() {
     var sl = slide(), b = tabBlock(), st = state(); drawn = []; ps.at = null;
     root.classList.toggle('onmap', ps.tab === 'map');
-    sl.className = 'pslide' + (ps.tab === 'map' ? ' pmap' : ''); sl.innerHTML = '<div class="pin">' + (ps.tab === 'map' ? mapView() : VIEWS[ps.tab](b)) + '</div>';
+    sl.className = 'pslide' + (ps.tab === 'map' ? ' pmap' : ''); sl.innerHTML = '<div class="pin">' + (ps.tab === 'map' ? mapView() : VIEWS[ps.tab](b) + commentP(st)) + '</div>';
     /* Studio 3.0 (spec 15): the tabs in the menu's order, real buttons, under their headings; a tab with nothing to show is left off, never greyed. */
     var tabBtn = function (t) {
       if (!P.tabOn(st, t.id)) return '';

@@ -20,7 +20,7 @@
       factFind: null, documents: [], settings: { standards: clone(schema.STANDARDS), tolerance: 1.00 },
       blocks: { policies: { items: [] }, fna: { quotes: [] }, group: { items: [] }, shortfallQuote: { quotes: [] }, reduced: { quotes: [] }, comparative: { quotes: [] }, investments: { items: [] }, proposed: { items: [] }, goals: { items: [] }, other: { items: [] },
         svFna: { quotes: [] }, svShortfall: { quotes: [] }, svReduced: { quotes: [] }, svIncrease: { quotes: [] }, svReduction: { quotes: [] }, svChange: { quotes: [] } },
-      computed: null, history: [], ffClashes: [] };
+      computed: null, history: [], ffClashes: [], sectionComments: {} };
     s.blocks.other.items = schema.OTHER_KEYS.map(function (k) { return otherItem(k.key); });
     return s;
   }
@@ -801,9 +801,11 @@
   function toJSON(state) {
     state.modified = new Date().toISOString(); state.computed = computed(state);
     var out = Object.assign({}, state._extra || {}, state); delete out._extra; delete out.newer; delete out.dups; delete out.flattened;
+    var sc = {}; Object.keys(state.sectionComments || {}).forEach(function (k) { var v = state.sectionComments[k]; if (typeof v === 'string' && v.trim()) sc[k] = v; });          /* Studio 3.10.13 (item 4): only the filled comments are saved; none, no key */
+    if (Object.keys(sc).length) out.sectionComments = sc; else delete out.sectionComments;
     return JSON.stringify(out, null, 2);
   }
-  var KNOWN = { app: 1, schema: 1, created: 1, modified: 1, header: 1, factFind: 1, documents: 1, settings: 1, blocks: 1, computed: 1, history: 1, ffClashes: 1 };          // 3.6: history and ffClashes (contract revision ee)
+  var KNOWN = { app: 1, schema: 1, created: 1, modified: 1, header: 1, factFind: 1, documents: 1, settings: 1, blocks: 1, computed: 1, history: 1, ffClashes: 1, sectionComments: 1 };          // 3.10.13: sectionComments (contract revision xx)          // 3.6: history and ffClashes (contract revision ee)
   function normLine(l) {
     l = l && typeof l === 'object' ? l : {};
     var t = schema.lineTypesById[l.type] ? l.type : 'other';
@@ -838,6 +840,8 @@
     Object.keys(j).forEach(function (k) { if (!KNOWN[k]) other[k] = j[k]; });
     var RV = typeof FF !== 'undefined' && FF.review; s.history = RV ? RV.cleanHistory(j.history) : (Array.isArray(j.history) ? j.history.slice(-300) : []);          // Studio 3.6: the file's own change history
     s.ffClashes = (Array.isArray(j.ffClashes) ? j.ffClashes : []).filter(function (c) { return c && typeof c === 'object' && c.label; });
+    s.sectionComments = {};          /* Studio 3.10.13 (item 4): the comments under each section, as typed */
+    if (j.sectionComments && typeof j.sectionComments === 'object') schema.SECTIONS.forEach(function (x) { var v = j.sectionComments[x.key]; if (typeof v === 'string' && v.trim()) s.sectionComments[x.key] = v; });
     if (Object.keys(other).length) s._extra = other;
     if (parseFloat(j.schema) > parseFloat(schema.version)) s.newer = true;
     return s;

@@ -22,6 +22,7 @@
 .f .box { display: flex; min-width: 0; }
 .f input, .f select { width: 100%; min-width: 0; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .f.wide { grid-column: span 2; }
+.seccmt { margin-top: 22px; } .seccmt label { display: block; font-weight: 600; margin-bottom: 6px; } .seccmt label small { font-weight: 400; color: var(--muted, #667); } .seccmt textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }          /* Studio 3.10.13 (item 4) */
 .pagenav { display: flex; justify-content: space-between; gap: 10px; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); }
 
 /* the menu of blocks, one dot each */

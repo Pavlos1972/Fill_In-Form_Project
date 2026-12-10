@@ -1417,11 +1417,18 @@
     for (j = i + 1; j < order.length && !next; j++) if (ok(order[j])) next = order[j];
     return '<div class="pagenav"><span>' + (prev ? '<button type="button" class="btn small" data-block="' + prev + '">&lsaquo; Back: ' + esc(pageName(prev)) + '</button>' : '') + '</span><span>' + (next ? '<button type="button" class="btn small" data-block="' + next + '">Next: ' + esc(pageName(next)) + ' &rsaquo;</button>' : '') + '</span></div>';
   }
+  /* Studio 3.10.13 (item 4, Paul 10/12 15:27): a small comments box at the bottom of every section; what is typed shows under that section in the PDF and the Presentation (nothing when empty) */
+  function commentHTML(pid) {
+    var sec = schema.sectionOfPage(pid); if (!sec) return '';
+    var v = (state.sectionComments || {})[sec.key] || '';
+    return '<section class="seccmt" data-seccmt="' + sec.key + '"><label for="cmt-' + sec.key + '">Comments <small>(optional: shown under this section in the PDF and the Presentation; left empty, nothing is shown)</small></label>' +
+      '<textarea id="cmt-' + sec.key + '" data-cmt="' + sec.key + '" rows="3" placeholder="Any comment for this section"' + (state.newer ? ' disabled' : '') + '>' + esc(v) + '</textarea></section>';
+  }
   function drawMain(toTop) {
     if (cur !== pageOf(cur)) { want = cur; cur = pageOf(cur); }          // Studio 3.0: a block id (an old link, a check, the Progress walk) opens the page it is on
     var keepTop = $('#main').scrollTop, keepY = window.scrollY, title = pageName(cur);
     $('#main').innerHTML = (state.newer ? '<p class="bad-note">This file was made by a newer version of the Overview, so it is open read-only: nothing can be changed or saved here.</p>' : '') +
-      '<header><h2>' + esc(title) + '</h2></header>' + chkListHTML(cur) + pageNotes(cur) + blockHTML(cur) + pagerHTML();
+      '<header><h2>' + esc(title) + '</h2></header>' + chkListHTML(cur) + pageNotes(cur) + blockHTML(cur) + commentHTML(cur) + pagerHTML();
     paintStatuses(); fitTables(); paintView();
     if (toTop) $('#main').scrollTop = 0; else { $('#main').scrollTop = keepTop; window.scrollTo(0, keepY); }
     if (want) { var sec = document.querySelector('#main [data-sec="' + want + '"]'); want = null; if (sec && toTop) sec.scrollIntoView({ block: 'start' }); }
@@ -2766,6 +2773,11 @@
     Array.prototype.forEach.call(tr.querySelectorAll('small.sm'), function (sm) { sm.classList.toggle('need', need && sm.parentNode.querySelector('[data-p$=".life.monthly"]') !== null); sm.textContent = need && sm.classList.contains('need') ? 'Income portion p.m. needed' : 'Income portion p.m.'; });
     if (has) Array.prototype.forEach.call(tr.querySelectorAll('input.noinfo'), function (x) { if (x.getAttribute('data-p') === p) { x.classList.remove('noinfo'); x.removeAttribute('title'); } });
   }
+  $('#main').addEventListener('input', function (e) {          /* Studio 3.10.13 (item 4): a section's comment, kept as typed */
+    var c = e.target && e.target.getAttribute && e.target.getAttribute('data-cmt'); if (!c || state.newer) return;
+    state.sectionComments = state.sectionComments || {}; if (e.target.value.trim()) state.sectionComments[c] = e.target.value; else delete state.sectionComments[c];
+    dirty = true; onDisk = false; saveDraft(); refreshChromeSoft();
+  });
   $('#main').addEventListener('input', function (e) {
     var el = e.target; if (el.tagName === 'SELECT' || !typed(el)) return;
     paintComputed(); paintStatuses(); saveDraft(); refreshChromeSoft();

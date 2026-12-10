@@ -57,7 +57,7 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.12 released; 3.10.13 built on the branch, not merged; data contract revision ww (3.10.13) |
+| Client Overview Studio | 3.10.12 released; 3.10.13 built on the branch, not merged; data contract revision xx (3.10.13) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 171, `5c3e9f1` (10 December), published (run 48545196584) |
 | Installed on Paul's laptop | Studio 3.10.12, 85 files, fingerprint `87b57ee905fff1e5` (10 December) |

@@ -82,7 +82,8 @@
   function goalsHold(state) { return calc.shownProposed(state).length > 0 || calc.active(state.blocks.goals.items).some(function (g) { return g.requested; }); }
   function seqOf(state) {
     return schema.PAGES.filter(function (p) {
-      if (p.group === 'now' || p.id === 'now:needs') return true;          // Studio 3.9: Needs & shortfall always prints, now at the top of This review
+      if (p.group === 'now' || p.id === 'now:needs') return true;
+      if (schema.sectionComment(state, PDF_PAGE[p.id])) return true;          /* Studio 3.10.13 (item 4): a section with a comment is printed */          // Studio 3.9: Needs & shortfall always prints, now at the top of This review
       if (p.id === 'review:servicing') return svQuotes(state).length > 0;
       if (p.id === 'review:new') return nbQuotes(state).length > 0;
       if (p.id === 'review:goals') return goalsHold(state);
@@ -587,7 +588,15 @@
     if (id === 'cover') return cover(doc, state, H, measuring, pages);
     var b = seqOf(state).filter(function (x) { return x.id === id; })[0] || { id: id, title: id };
     tabRow(doc, id, pages, measuring);
-    return PAGES[id](doc, state, b);
+    return commentPDF(doc, PAGES[id](doc, state, b), state, id);
+  }
+  /* Studio 3.10.13 (item 4, Paul 10/12 15:27): the section's comment under its last table; nothing when it is empty */
+  function commentPDF(doc, y, state, id) {
+    var v = schema.sectionComment(state, id); if (!v) return y;
+    y += 6; setText(doc, DEEP, 11, true); doc.text(t('Comments'), M, y + 4); y += 7;
+    setText(doc, INK, 9.5, false);
+    var lines = []; v.split(/\r?\n/).forEach(function (p) { lines = lines.concat(doc.splitTextToSize ? doc.splitTextToSize(t(p) || ' ', CW) : [t(p)]); });
+    doc.text(lines, M, y + 3); return y + 3 + 4.6 * lines.length + 1;
   }
   /* The pages there are: the cover and every block whose page has something to say (ov-calc.js pageShown); no[i] is the page number of tab i, 0 for a page that is left out. */
   function pagesOf(state) {
