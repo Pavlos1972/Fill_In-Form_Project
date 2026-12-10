@@ -17,7 +17,7 @@
 3. **Explain back first (question vs build):** explain back in one short table, build on "build"; a small clear instruction may be built at once; the merge always waits.
 4. **No technical questions when the brief is clear:** decide and say so plainly; ask only what is Paul's.
 5. **Versions are compared as decimals** (after 4.9 comes 5.0; never 4.10).
-6. **The Client Overview quote table does not change without Paul's own word** (golden test `tests/browser/t-overview-golden.js`, golden `tests/golden/overview-quote-table.json`).
+6. **The Client Overview quote table does not change without Paul's own word** (golden test `tests/browser/t-overview-golden.js`, golden `tests/golden/overview-quote-table.json`); **nor does the BrightRock standard table** (policy schedule, FNA, servicing quote, new quote; Studio closed and open, Presentation, PDF), locked on Paul's word of 10 Dec (`tests/browser/t-overview-golden-std.js`, `tests/golden/overview-brightrock-standard.json`, pictures in `docs/golden-proposal-3.10.12/`).
 7. **No client names or private details anywhere** (repo, tests, commits, PRs, changes page, messages): invented only, also from screenshots and relays; grep before every commit.
 8. **New tests must fail on the old build**.
 9. **Say what you cannot see** (the live site, Paul's laptop); be honest about slips; never ask for a key; a visual question gets a mock-up.
@@ -45,7 +45,7 @@
 31. **Use `gh api` REST only** (GraphQL and `gh pr` / `gh issue` are refused).
 32. **Never put `cat >` before a heredoc with an empty path; never put a trailing `//` comment mid-expression** (lessons: `docs/HISTORY.md` 5b).
 33. **Personal risk policies, rules by policy type**: `docs/HISTORY.md` section 5a, proved by `tests/browser/t-overview-rules3109.js`.
-34. **Tests check the visible layout, not only the figures** (root cause of 3.10.12: 3.10.11's tests checked figures while the lump sum and the monthly figure ran together on screen): a layout change gets a test that measures where things sit, and the BrightRock standard table gets a locked golden once Paul approves its look.
+34. **Tests check the visible layout, not only the figures** (root cause of 3.10.12: 3.10.11's tests checked figures while the lump sum and the monthly figure ran together on screen): a layout change gets a test that measures where things sit, and the BrightRock standard table has a locked golden of its look (Paul's yes, 10 Dec; rule 6).
 35. **A need line shows only what the document prints:** every check, tint and chip only in the Checks panel, once (Paul, 10 Dec).
 
 ## The release routine (full steps: `docs/HISTORY.md` section 4)
@@ -65,7 +65,7 @@
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
-- Studio 3.10.12: built 10 Dec, NOT merged (golden of item 6 waits for Paul's yes).
+- Studio 3.10.12: built 10 Dec, NOT merged (item 6 golden locked and the quote golden rewritten on Paul's word, 10 Dec).
 - Studio 3.10.11 + RA 2.3 + IA 2.1: PR 169, `87d3cb0` (10 Dec).
 - Studio 3.10.10: PR 168, `c31d6b9` (9 Dec).
 - Studio 3.10.9 + RA 2.2 + IA 2.0: PR 167, `b0e1396` (9 Dec).
@@ -75,7 +75,7 @@
 
 ## Open queue (nothing is built until Paul says)
 
-- **Studio 3.10.12 (Chat 5's first job):** items 1 to 5 BUILT on Paul's GO (10 Dec); item 6 (locked golden layout of the BrightRock standard table) PROPOSED as pictures, locked only after Paul's yes; then the Fix Skills chat retests; merge on Paul's own typed merge. Detail: `docs/HISTORY.md` section 0.
+- **Studio 3.10.12 (Chat 5's first job):** items 1 to 5 BUILT on Paul's GO (10 Dec), plus the CMPO fix and the golden-proposal fixes A to I; item 6 LOCKED on Paul's yes (10 Dec) and the quote golden's screen and Presentation parts rewritten on his word; then the Fix Skills chat retests; merge on Paul's own typed merge. Detail: `docs/HISTORY.md` section 0.
 - **This handover itself** (records-only pull request; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.
