@@ -158,10 +158,34 @@ test('(10) a need line\'s own cover read back as an extra never lands in another
 
 test('(8, 9) every card opens closed: the heading, ONE totals row and the Loadings and exclusions strip; open: every line as plain text, never a typing box', () => {
   const ui = app('js/ov-ui.js');
-  assert.ok(/var ro = !!c;/.test(ui), '(9) the lines of every card are plain text');
+  assert.ok(/var ro = !!c && !c\.kind && cpath\.indexOf\('blocks\.policies\.'\) === 0;/.test(ui), '(9) a policy card\'s lines are plain text (a quote\'s table waits for Paul: the golden quote table)');
   assert.ok(/function closedTotRows\(c, T, isPolicy\)/.test(ui) && /closedtot/.test(ui), '(8) a closed card: one totals row');
   assert.ok(/shut = !isOpen\(it\.id\), body = shut \? ''/.test(ui), '(8) a closed policy card shows no need lines');
   assert.ok(/qcard folded[^\n]*closedTotalsTable\(q, false\)/.test(ui), '(8) a closed quote card: its totals row too');
+});
+
+test('(11) each child keeps its OWN figures: the quote\'s text (figures line above "Child: <name>", and the detail page per child) corrects a reply that gave both children the second child\'s figures; a re-read never overwrites a confirmed child silently', () => {
+  const TEXT = ['About the cover', 'R 150 000.00 or R 250 000.00 / R 2 100.00 monthly', 'Child: Amy', 'R 180 000.00 or R 300 000.00 / R 2 400.00 monthly', 'Child: Ben', '',
+    'Child Amy Voss - temporary and permanent needs R 150 000.00 or R 250 000.00 / R 2 100.00 monthly', 'Child Ben Voss - temporary and permanent needs R 180 000.00 or R 300 000.00 / R 2 400.00 monthly'].join('\n');
+  assert.deepStrictEqual(docs.childFigsFromText(TEXT), { amy: { lsd: 150000, life: 250000, monthly: 2100 }, ben: { lsd: 180000, life: 300000, monthly: 2400 } });
+  const s = base(), kid = (nm) => ({ type: 'child', name: nm, sname: 'Voss', life: { lump: 300000, monthly: 2400 }, lsd: { lump: 180000, monthly: 2400 }, ip: { monthly: 0 } });
+  const r = docs.applyQuote(s, 'svFna', { insurer: 'BrightRock', number: '987650001', date: '05/12/2026', premium: 1500, lines: [{ type: 'household', life: { lump: 900000, monthly: 6000 } }, kid('Amy'), kid('Ben')] }, 'BR Serv FNA - 987650001 - R1500.00 - 05.12.26 - (L Voss).pdf');
+  const q = r.quote, A = () => calc.activeLines(q).filter(l => l.type === 'child' && l.name === 'Amy')[0], B = () => calc.activeLines(q).filter(l => l.type === 'child' && l.name === 'Ben')[0];
+  check.settleAll(s);
+  assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'child.same'), '(c) two children with the same figures: a check');
+  assert.strictEqual(docs.fixChildren(q, TEXT), 1, 'one child line corrected');
+  assert.deepStrictEqual([A().life.lump, A().lsd.lump, A().life.monthly], [250000, 150000, 2100], 'Amy has her own figures');
+  assert.deepStrictEqual([B().life.lump, B().lsd.lump, B().life.monthly], [300000, 180000, 2400], 'Ben keeps his');
+  check.settleAll(s); const P = check.run(s, { ran: true }).problems;
+  assert.ok(P.some(p => p.id === 'child.text' && /Child Amy: life cover read as R ?300,000\.00; the quote.s own text prints R ?250,000\.00/.test(p.message)), '(b) an amber check names both figures');
+  assert.ok(!P.some(p => p.id === 'child.same'), 'no longer the same');
+  /* (d) the same file read again: the reply gives Amy Ben's figures again; Amy's earlier figures were confirmed by the Fact Find match */
+  A().match = 'factfind'; A().st = 'confirmed'; A().by = 'page'; delete A().childFix;
+  docs.applyQuote(s, 'svFna', { insurer: 'BrightRock', number: '987650001', date: '05/12/2026', premium: 1500, lines: [{ type: 'household', life: { lump: 900000, monthly: 6000 } }, kid('Amy'), kid('Ben')] }, 'BR Serv FNA - 987650001 - R1500.00 - 05.12.26 - (L Voss).pdf');
+  assert.deepStrictEqual([A().life.lump, A().lsd.lump], [250000, 150000], '(d) the confirmed figures are kept, never overwritten silently');
+  check.settleAll(s); assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'child.kept' && /R ?300,000\.00/.test(p.message) && /R ?250,000\.00/.test(p.message)), '(d) both shown in a check');
+  assert.ok(/EACH CHILD HAS ITS OWN FIGURES/.test(docs.promptFor('svFna') || docs.promptFor('fna')), '(a) the reading is told');
+  assert.ok(/childrenAfterRead\(r\.quote, file\)/.test(app('js/ov-ui.js')), '(b) every quote read is checked against its text');
 });
 
 test('versions: Studio 3.10.11, reader 3.10.11, Risk Application 2.3, Investment Application 2.1; the changed scripts carry new tags', () => {

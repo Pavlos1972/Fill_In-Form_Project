@@ -61,7 +61,7 @@ srv.listen(0, async () => {
   ok(L && L.n === 1, 'fault 1: one additional expense line (recognised by its label): ' + (L && L.n));
   ok(L && L.dread && L.dread[1].inputs === 0 && L.dread[1].text === 'N/A' && L.dread[3].inputs === 0 && L.dread[3].text === 'N/A' && L.dread[4].inputs === 0 && L.dread[4].text === 'N/A' && L.dread[5].inputs === 0 && L.dread[5].text === 'N/A',
     'fault 1: life cover, lump sum disability, income protector and waiting are plain N/A with no box: ' + JSON.stringify(L && L.dread));
-  ok(L && L.dread && L.dread[2].inputs > 0, 'fault 1: only severe illness holds its figure');
+  ok(L && L.dread && (L.dread[2].inputs > 0 || /R ?\d/.test(L.dread[2].text)), 'fault 1: only severe illness holds its figure (Studio 3.10.11 item 9: as plain text)');
   await p.evaluate(i => { const h = OV.app.state.blocks.policies.items[i].lines.filter(l => l.type === 'household')[0]; h.life = 'N/A'; OV.app.redraw(); }, pidx); await p.waitForTimeout(200);
   const hh = await p.evaluate(() => { const t = document.querySelector('#main tbody.plines[data-plines="' + document.querySelector('#main tr.pmore').dataset.dtl + '"]'), r = [...t.rows].filter(r => /Household needs/.test(r.cells[0].textContent))[0]; return { inputs: r.cells[1].querySelectorAll('input').length, text: r.cells[1].textContent.trim() }; });
   ok(hh.inputs === 0 && hh.text === 'N/A', 'fault 1b: the household line with no life cover has its term N/A, no box: ' + JSON.stringify(hh));

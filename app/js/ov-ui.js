@@ -484,7 +484,7 @@
   function stdRowHTML(cpath, c, T, r, k) {
     var l = r.line, i = (c.lines || []).indexOf(l), p = cpath + '.lines.' + i, n = T.rows.length;
     /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 2): a CLOSED policy card shows its figures as text, never input boxes (See more opens the boxes) */
-    var ro = !!c;          /* Studio 3.10.11 (item 9, Paul 10/12 09:58): the lines of every card (policies and quotes) are plain text, never typing boxes or drop-downs: lines come from the document only */
+    var ro = !!c && !c.kind && cpath.indexOf('blocks.policies.') === 0;          /* Studio 3.10.11 (item 9, Paul 10/12 09:58): a policy card's lines are plain text, never typing boxes or drop-downs (lines come from the document only). A QUOTE's table keeps its boxes until Paul says so: changing it changes the golden quote table (hard rule) */
     var inpR = function (path, kind, cls, ph) { if (!ro) return inp(path, kind, cls, ph); var v = store.pathGet(state, path); return roShow(v, kind, path); };
     var inpShowR = function (path, kind, cls, shown, title) { if (!ro) return inpShow(path, kind, cls, shown, title); return roShow(shown, kind, path); };
     var need = '<b>' + esc(r.need) + '</b>';
@@ -524,7 +524,7 @@
     return out;
   }
   function closedTotalsTable(c, isPolicy) {
-    var T = calc.stdTable(c, state);
+    c = JSON.parse(JSON.stringify(c)); var T = calc.stdTable(c, state);          // a copy: drawing a closed card never changes the quote's lines
     return '<div class="ovw"><table class="ovt lines std closedtab' + (isPolicy ? '' : ' qlines') + '">' + (T.retrCol ? POL_COLGROUP : STD_COLGROUP) + stdHeadHTML(T, null) + '<tbody>' + closedTotRows(c, T, isPolicy) + '</tbody></table></div>';
   }
   function stdTotRowsHTML(c, T, bal, isPolicy) {
@@ -1939,7 +1939,7 @@
       if (block === 'cmp' && !data) o = Object.assign({}, o, { cmpWhy: lwhy === 'scan' && read ? 'scankey' : lwhy || (read ? 'table' : 'scan') });          /* Studio 3.5.4 (item 3) */
       var r = put(file, block, cls, data, o);
       if (failure) { r.msg = file.name + ': ' + failure + ' It was recorded; type the figures from it.'; r.warn = true; }
-      var balP = r.quote && data ? balanceAfterRead(r.quote, file).then(function (m) { if (m) { r.msg += ' ' + m; r.warn = true; } }) : Promise.resolve();          /* Studio 3.10.7 */
+      var balP = r.quote && data ? childrenAfterRead(r.quote, file).then(function (m) { if (m) { r.msg += ' ' + m; r.warn = true; } return balanceAfterRead(r.quote, file); }).then(function (m) { if (m) { r.msg += ' ' + m; r.warn = true; } }) : Promise.resolve();          /* Studio 3.10.7 */
       var then = (r.quote || (r.item && block === 'policies' && /bright/i.test(r.item.insurer || '') && !r.item.cmp ? r.item : null)) && data ? autoGuide(r.quote || r.item, o).then(function (m) { if (m) { r.msg += ' ' + m.msg; if (m.warn) r.warn = true; } }) : Promise.resolve();
       return balP.then(function () { return then; }).then(function () { progEnd(nb, failure ? 'error' : data ? 'done' : 'recorded', failure ? 'Could not read it: ' + failure : notice); return r; });
     });
@@ -2051,6 +2051,12 @@
   function inflateRaw(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
   /* Studio 3.10.7 (Paul 09:54 and 09:57): an FNA that does not balance after it is read is checked by the ONE fixed rule (check.findBalanceMistake): its debts against the Fact Find, its income portions against its OWN text layer
      (read on this computer); only then is a line named. Resolves a message or ''. */
+  /* Studio 3.10.11 (item 11): every child line of a quote is checked against the quote's own text (each child's figures by name); same figures for two children is a check */
+  function childrenAfterRead(q, file) {
+    if (!q || !calc.activeLines(q).some(function (l) { return l.type === 'child'; })) return Promise.resolve('');
+    var textP = /\.pdf$/i.test(file && file.name || '') && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 12); }).catch(function () { return ''; }) : Promise.resolve('');
+    return textP.then(function (t) { var nfix = D.fixChildren(q, String(t || '')); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
+  }
   function balanceAfterRead(q, file) {
     if (!q || !(calc.balanceApplies(q) || calc.lineQuoteCheck(q))) return Promise.resolve('');
     var b = calc.incomeBalance(q); if (calc.balanceApplies(q) && (!b || b.ok)) return Promise.resolve('');
