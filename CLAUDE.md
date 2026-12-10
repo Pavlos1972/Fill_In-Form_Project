@@ -60,7 +60,7 @@
 | Client Overview Studio | 3.10.12 released; data contract revision vv |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 171, `5c3e9f1` (10 December), published (run 48545196584) |
-| Installed on Paul's laptop | Studio 3.10.11, 85 files, fingerprint `33c7ca29971882c3` (10 December) |
+| Installed on Paul's laptop | Studio 3.10.12, 85 files, fingerprint `87b57ee905fff1e5` (10 December) |
 | Tests | 1,809 unit tests; browser suite 4,015 checks, 0 scripts failed (on `fb33213`, Studio 3.10.12) |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
@@ -75,7 +75,7 @@
 
 ## Open queue (nothing is built until Paul says)
 
-- **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). NOT built: waits for Paul's GO.
+- **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). Becomes Studio 3.10.13 (Paul chose A). NOT built: waits for Paul's own GO.
 - **This handover itself** (records-only pull request; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.
