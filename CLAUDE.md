@@ -8,7 +8,7 @@
 - **Paul Kafentzis**, financial adviser, Wealth Revolution (FSP45946). Not a programmer. **Sitamah Nathoo** is his assistant (she reads the action points).
 - **The app:** static pages in `app/`: Fact Find `index.html`, Risk Application `short-risk.html`, Investment Application `capture-sheet.html`, Client Overview Studio `overview.html`. Website https://pavlos1972.github.io/Fill_In-Form_Project/ (from `main`) and an offline copy on Paul's laptop.
 - **The chats:** the **Fix Skills chat** (on Paul's side) relays Paul's decisions, retests on real files, renews the skills, installs releases. **Chat 4, Chat 5, then Chat 6** builds on its own branch. Messages go through Paul. **Only Paul's own typed "merge" merges.**
-- Repository `pavlos1972/fill_in-form_project`; push only to the branch your session gives you (Chat 4: `claude/exciting-lovelace-wsyaam`; Chat 5: `claude/sleepy-clarke-gztr25`).
+- Repository `pavlos1972/fill_in-form_project`; push only to the branch your session gives you (Chat 4: `claude/exciting-lovelace-wsyaam`; Chat 5: `claude/sleepy-clarke-gztr25`; Chat 6: `claude/inspiring-newton-9u2isq`).
 
 ## Paul's standing rules (one line each; the full wording is in `docs/HISTORY.md` section 3)
 
@@ -57,7 +57,7 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.13 released; data contract revision xx |
+| Client Overview Studio | 3.10.13 released; 3.10.14 built, not merged (contract revision yy) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 172, `f46bad5` (10 December), published (run 48572814588) |
 | Installed on Paul's laptop | Studio 3.10.13, 85 files, fingerprint `3043e29b62ec68a4` (10 December) |
@@ -77,7 +77,7 @@
 ## Open queue (nothing is built until Paul says)
 
 - **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). Becomes Studio 3.10.13 (Paul chose A), with items added 10 Dec 15:21: (1) ACI and ABI both from the Premium structure (pattern = ACI, cover increase = ABI) in the Astute report, classic overview and schedule; (2) no Retrenchment protector column on an all-BrightRock table, N/A on a BrightRock row in a mixed table; (3) the Personal or business pop-up uses the document's label first, shows number or product and cover, has Cancel. Paul's GO 10 Dec; items (4) comments and the item 1 fix added on his GO: RELEASED as Studio 3.10.13 (PR 172, `f46bad5`).
-- **Studio 3.10.14, the BrightRock policy fee** (Paul's rule 10 Dec 17:12): the premium is the printed "Total premium (including the policy fee)", never +R20 on top; the readers return including, excluding and fee; red check when including is not excluding + fee or not the file name's premium; an old saved premium is never topped up again. Explained back by Chat 6; the Fix Skills chat agreed and cleared new keys `premIncl` / `premExcl` (contract revision yy); waits for Paul's GO.
+- **Studio 3.10.14, the BrightRock policy fee** (Paul's rule 10 Dec 17:12): the premium is the printed "Total premium (including the policy fee)", never +R20 on top; the readers return including, excluding and fee; red check when including is not excluding + fee or not the file name's premium; an old saved premium is never topped up again. Explained back by Chat 6; the Fix Skills chat agreed and cleared new keys `premIncl` / `premExcl` (contract revision yy); Paul's GO 10 Dec: BUILT on Chat 6's branch `claude/inspiring-newton-9u2isq`, waiting for the Fix Skills chat's retest and Paul's merge.
 - **The handover to Chat 6** (`docs/HANDOVER-TO-CHAT-6.md`, records only, on Chat 5's branch; a records-only pull request only on Paul's word; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.

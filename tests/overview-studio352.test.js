@@ -75,8 +75,8 @@ test('item 6: the key points know whose table it is on every Presentation page (
 });
 
 test('the page is 3.5.2 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[23456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[23456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abc]))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abc]))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcd]))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcd]))').test(html), f + '.css'));
 });

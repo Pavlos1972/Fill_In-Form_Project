@@ -206,7 +206,7 @@ test('(11, the real text layer) childFigsFromText reads the pdfLines shape of th
 });
 
 test('versions: Studio 3.10.11, reader 3.10.11, Risk Application 2.3, Investment Application 2.1; the changed scripts carry new tags', () => {
-  assert.ok(['3.10.11', '3.10.12', '3.10.13'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.11', '3.10.13'].includes(docs.READER), docs.READER);
+  assert.ok(['3.10.11', '3.10.12', '3.10.13', '3.10.14'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.11', '3.10.13', '3.10.14'].includes(docs.READER), docs.READER);
   assert.strictEqual(require(APP + '/js/sr-schema.js').version, '2.3'); assert.strictEqual(require(APP + '/js/cs-schema.js').version, '2.1');
-  const h = app('overview.html'); ['ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view', 'handover', 'folders'].forEach(n => assert.ok((h.indexOf(n + '.js?v=20261210a') >= 0 || (h.indexOf(n + '.js?v=20261210b') >= 0 || h.indexOf(n + '.js?v=20261210c') >= 0)), n));
+  const h = app('overview.html'); ['ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view', 'handover', 'folders'].forEach(n => assert.ok((h.indexOf(n + '.js?v=20261210a') >= 0 || (h.indexOf(n + '.js?v=20261210b') >= 0 || (h.indexOf(n + '.js?v=20261210c') >= 0 || h.indexOf(n + '.js?v=20261210d') >= 0))), n));
 });

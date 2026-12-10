@@ -22,8 +22,8 @@ function wb(s, ff, day) { assert.ok(typeof store.ffWriteBack === 'function', 'th
 test('B: Save writes what the documents prove into a row nobody confirmed (amber) and puts number, start and cover in that row\'s own Notes, once', () => {
   const s = marsh(), ff = clone(DM.FF); ff.l.risk[0].d.spend = 'R 4 000.00'; ff.l.risk[0].st = 'heard';
   const r = wb(s, ff), j = JSON.parse(r.text), row = j.l.risk[0];
-  // Studio 3.10.2: + BrightRock policy fee (the schedule printed R4,850.00)
-  assert.strictEqual(row.d.spend, 'R 4 870.00', 'the schedule\'s premium'); assert.strictEqual(row.st, 'verify', 'amber in the Fact Find');
+  // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
+  assert.strictEqual(row.d.spend, 'R 4 850.00', 'the schedule\'s premium'); assert.strictEqual(row.st, 'verify', 'amber in the Fact Find');
   assert.match(row.d.notes, /^From Overview 03\/12: policy number 700000001; .*start 01\/05\/2023.*severe illness R500,000/);
   assert.ok(!/700000001/.test(String(j.f.n_cover && j.f.n_cover.v || '')), 'not in the page notes box');
   const again = wb(s, j, '04/12/2026'); assert.strictEqual(again.text, null, 'a second Save writes nothing new: the note is written only once');
@@ -32,10 +32,10 @@ test('B: what Paul typed or ticked is never replaced: a clash is an amber check 
   const s = marsh(), ff = clone(DM.FF); ff.l.risk[0].d.spend = 'R 4 000.00'; ff.l.risk[0].st = 'confirmed';
   const r = wb(s, ff), j = JSON.parse(r.text);
   assert.strictEqual(j.l.risk[0].d.spend, 'R 4 000.00', 'Paul\'s figure stays');
-  // Studio 3.10.2: + BrightRock policy fee (the schedule printed R4,850.00)
-  assert.strictEqual(r.clashes.length, 1); assert.strictEqual(r.clashes[0].ff, 4000); assert.strictEqual(r.clashes[0].ov, 4870);
+  // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
+  assert.strictEqual(r.clashes.length, 1); assert.strictEqual(r.clashes[0].ff, 4000); assert.strictEqual(r.clashes[0].ov, 4850);
   const m = check.run(s, { ran: true }).problems.filter(p => p.id === 'ffclash');
-  assert.strictEqual(m.length, 1); assert.match(m[0].message, /R4,000/); assert.match(m[0].message, /R4,870/);
+  assert.strictEqual(m.length, 1); assert.match(m[0].message, /R4,000/); assert.match(m[0].message, /R4,850/);          // Studio 3.10.14: never + the policy fee
 });
 test('B: R0, blank or Not on document never replaces a figure in the Fact Find', () => {
   const s = marsh(), ff = clone(DM.FF), cor = s.blocks.investments.items.filter(i => i.provider === 'Coronation')[0];
@@ -62,8 +62,8 @@ test('C: the Fact Find keeps a history of its own changes (what, old, new, when,
   const j = JSON.parse(wb(s, ff).text);
   assert.ok(Array.isArray(j.history) && j.history.length >= 2);
   const e = j.history.filter(h => /Premium|premium/.test(h.what))[0];
-  // Studio 3.10.2: + BrightRock policy fee (the schedule printed R4,850.00)
-  assert.ok(e && e.old === 'R 4 000.00' && /R 4 870.00/.test(e.new) && /Overview 03\/12\/2026/.test(e.from) && e.when);
+  // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
+  assert.ok(e && e.old === 'R 4 000.00' && /R 4 850.00/.test(e.new) && /Overview 03\/12\/2026/.test(e.from) && e.when);
 });
 test('C: the file names: "Fact Find (Audio to Text) - <first meeting> - (Name) - updated dd.mm.yy" and "WR Overview - (Surname, Name) - updated dd.mm.yy"', () => {
   assert.ok(R, 'review.js'); const j = clone(DM.FF);
@@ -114,7 +114,7 @@ test('the pages: no Update Fact Find button; Save writes the Fact Find; Start ne
   assert.ok(/function writeBackFF/.test(ui) && /writeBackFF\(\)/.test(ui.slice(ui.indexOf('function saveJson'))), 'Save writes the Fact Find');
   assert.ok(/>Start next review</.test(ov) && /id="btnNextReview"[^>]*>Start next review</.test(ix), 'Start next review on both pages');
   assert.ok(/js\/review\.js\?v=/.test(ov) && /js\/review\.js\?v=/.test(ix));
-  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13))?)$/);
+  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14))?)$/);
 });
 test('An Astute R0 never becomes the shown figure: a saved investment and fund whose document says 0 on the same day as the Fact Find show the Fact Find\'s figure, on open and on Load', () => {
   const s = marsh(), inv = s.blocks.investments.items.filter(i => i.provider === 'Coronation')[0];
