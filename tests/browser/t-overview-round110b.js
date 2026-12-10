@@ -127,7 +127,7 @@ srv.listen(0, async () => {
   /* ---- 3. a figure the adviser corrected is kept when the report is applied again ---- */
   await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400);
   const lumpSel = '[data-p="blocks.policies.items.' + iB + '.lines.0.life.lump"]';
-  await p.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), lumpSel); await p.fill(lumpSel, '900000'); await p.dispatchEvent(lumpSel, 'change'); await p.waitForTimeout(300);
+  await p.evaluate(i => { OV.store.setPath(OV.app.state, 'blocks.policies.items.' + i + '.lines.0.life.lump', '900000', 'money'); OV.app.redraw(); }, iB); await p.waitForTimeout(300);          /* Studio 3.10.11 (item 9): the lines are plain text; a figure typed in an older Studio is set through the store */
   ok((await st()).blocks.policies.items[iB].lines[0].life.lump === 900000 && (await st()).blocks.policies.items[iB].lines[0].by === 'person', '3. the adviser corrected Budget Insurance\'s life cover to R900,000');
   await p.evaluate(() => { window.__api = []; }); await p.click('#btnReadFolder'); await p.waitForSelector('dialog.fdlg[open] .flist'); await p.click('dialog.fdlg [data-yes]'); await waitDone(); await p.waitForTimeout(800);
   const after = (await st()).blocks.policies.items[iB];

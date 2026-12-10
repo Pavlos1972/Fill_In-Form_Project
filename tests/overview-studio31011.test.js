@@ -158,7 +158,7 @@ test('(10) a need line\'s own cover read back as an extra never lands in another
 
 test('(8, 9) every card opens closed: the heading, ONE totals row and the Loadings and exclusions strip; open: every line as plain text, never a typing box', () => {
   const ui = app('js/ov-ui.js');
-  assert.ok(/var ro = !!c && !c\.kind && cpath\.indexOf\('blocks\.policies\.'\) === 0;/.test(ui), '(9) a policy card\'s lines are plain text (a quote\'s table waits for Paul: the golden quote table)');
+  assert.ok(/var ro = !!c;/.test(ui), '(9) the lines of every card, policy or quote, are plain text (Paul: quotes too, golden rewritten once)');
   assert.ok(/function closedTotRows\(c, T, isPolicy\)/.test(ui) && /closedtot/.test(ui), '(8) a closed card: one totals row');
   assert.ok(/shut = !isOpen\(it\.id\), body = shut \? ''/.test(ui), '(8) a closed policy card shows no need lines');
   assert.ok(/qcard folded[^\n]*closedTotalsTable\(q, false\)/.test(ui), '(8) a closed quote card: its totals row too');

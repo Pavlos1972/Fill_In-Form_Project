@@ -47,18 +47,19 @@ srv.listen(0, async () => {
   await pg.screenshot({ path: out + '/seemore-policies.png' });
   await pg.click('table.pols button.see.open'); await pg.waitForTimeout(100);
   ok(await pg.evaluate(() => !document.querySelector('table.pols tr.pmore') && document.querySelector('table.pols button.see').textContent === 'See more'), '1. See less folds it again');
+  await pg.evaluate(() => { const b = document.querySelector('table.pols button.see'); if (b) b.click(); }); await pg.waitForTimeout(200);          /* Studio 3.10.11 (item 8): the ACI is on the open card */
   ok(await pg.evaluate(() => /CPI \+ 2%/.test(document.querySelector('table.pols tbody.plines .aci').textContent)), '1. the policy\'s ACI shows the schedule\'s own words (short enough to stay whole: Studio 3.10.9)');
 
   /* ---- 2. a quote: heading only when folded; open: no remove column, no add buttons, ABI with %, ACI words, child waiting N/A, R in every box ---- */
   await go('fna');
-  const f = await pg.evaluate(() => { const c = __card('100000001'); return { folded: c.classList.contains('folded'), title: c.querySelector('h3').textContent, table: !!c.querySelector('table'), see: c.querySelector('.see').textContent }; });
-  ok(f.folded && !f.table && /^BrightRock FNA CP 100000001 · 19\/11\/2026 · R2,900\.00 p\.m\.$/.test(f.title) && f.see === 'See more', '2. a folded quote shows only its heading (Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.): ' + JSON.stringify(f));
+  const f = await pg.evaluate(() => { const c = __card('100000001'); return { folded: c.classList.contains('folded'), title: c.querySelector('h3').textContent, table: !!c.querySelector('table:not(.closedtab)'), totrow: c.querySelectorAll('table.closedtab tr.closedtot').length, see: c.querySelector('.see').textContent }; });
+  ok(f.folded && !f.table && f.totrow === 1 && /^BrightRock FNA CP 100000001 · 19\/11\/2026 · R2,900\.00 p\.m\.$/.test(f.title) && f.see === 'See more', '2. a folded quote shows its heading and ONE totals row (Studio 3.10.11 item 8; Studio 3.0, spec 8: <Insurer> <kind> <number> · <date> · R<premium> p.m.): ' + JSON.stringify(f));
   await pg.evaluate(() => __card('100000001').querySelector('.see').click()); await pg.waitForTimeout(150);
   const q = await pg.evaluate(() => {
     const c = __card('100000001'), t = c.querySelector('table.lines'), heads = [...t.querySelectorAll('thead th')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
-    const abi = [...t.querySelectorAll('[data-p$=".abi"]')].map(i => i.value), money = [...t.querySelectorAll('input.amt[data-k="money"]')].map(i => i.value).filter(Boolean);
+    const abi = [...t.querySelectorAll('tr.ln')].map(r => r.cells[r.cells.length - (r.querySelector('td.prem1c') ? 2 : 1)].textContent.trim()).filter(v => /%$/.test(v) || /\d/.test(v)), money = [...t.querySelectorAll('tr.ln .a.ro.amt')].map(i => i.textContent.trim()).filter(v => v && !/%$/.test(v));          /* Studio 3.10.11 (item 9): the lines are plain text */
     const kid = [...t.querySelectorAll('tr.ln')].find(r => /Child care/.test(r.textContent)), debtRow = [...t.querySelectorAll('tr.ln')].find(r => /Debt/.test(r.textContent) || /Home loan/.test([...r.querySelectorAll('input')].map(i => i.value).join(' ')));
-    return { debtAbi: debtRow ? debtRow.cells[debtRow.cells.length - 1].textContent.trim() + (debtRow.cells[debtRow.cells.length - 1].querySelector('input') ? ' (box)' : '') : null, heads, xbtn: t.querySelectorAll('.xbtn').length, adders: c.querySelectorAll('.adders .addrow').length, abi, moneyOk: money.length > 5 && money.every(v => /^R[\d,.]+$/.test(v) || v === 'Not on document'), /* Studio 3.0 (spec 4.1): a figure the document did not print says Not on document */ aci: t.querySelector('tbody td .aci').textContent, kidWait: kid.cells[6].textContent.trim(),
+    return { debtAbi: debtRow ? debtRow.cells[debtRow.cells.length - 1].textContent.trim() + (debtRow.cells[debtRow.cells.length - 1].querySelector('input') ? ' (box)' : '') : null, heads, xbtn: t.querySelectorAll('.xbtn').length, adders: c.querySelectorAll('.adders .addrow').length, abi, money, moneyOk: money.length > 5 && money.every(v => /^R[\d,.]+$/.test(v) || v === 'Not on document'), /* Studio 3.0 (spec 4.1): a figure the document did not print says Not on document */ aci: t.querySelector('tbody td .aci').textContent, kidWait: kid.cells[6].textContent.trim(),
       totals: t.querySelector('tr.tot.lump').textContent, cols: t.querySelectorAll('colgroup col').length };
   });
   ok(q.heads.length === 10 && q.heads[8] === 'ABI' && q.heads[9] === 'Premium' && q.xbtn === 0 && q.cols === 10, '2. Studio 3.4: a quote\'s lines have the ten standard columns (ABI, then the merged Premium): no remove (X) column: ' + JSON.stringify(q.heads));
@@ -66,7 +67,7 @@ srv.listen(0, async () => {
   ok(q.abi.length >= 4 && q.abi.every(v => /%$/.test(v)) && q.abi.includes('3%') && q.abi.includes('5%') && q.debtAbi === 'N/A', '2. ABI always shows its % sign; a debt\'s ABI is N/A with no box (Studio 3.4): ' + JSON.stringify(q.abi) + ' / debt: ' + q.debtAbi);
   ok(q.aci === '7.5% + age rater', '2. the ACI copies the quote\'s own words: ' + q.aci);
   ok(q.kidWait === 'N/A', '2. a child care line\'s waiting period is N/A by default: ' + q.kidWait);
-  ok(q.moneyOk, '2. every rand amount in the boxes shows the R in front (a figure not on the document says so)');
+  ok(q.moneyOk, '2. every rand amount on the lines shows the R in front (a figure not on the document says so): ' + JSON.stringify(q.money));
   ok(await pg.evaluate(() => { const l = [...__card('100000001').querySelectorAll('table.lines tr.ln small.sm')].map(x => x.textContent); return l.includes('Income portion p.m.') && l.includes('Monthly instalment'); }), '2. the monthly figure under a lump sum says "Income portion p.m." (per month)');
   await pg.screenshot({ path: out + '/seemore-fna.png' });
   await go('reduced'); await pg.evaluate(() => __card('100000002').querySelector('.see').click()); await pg.waitForTimeout(150);

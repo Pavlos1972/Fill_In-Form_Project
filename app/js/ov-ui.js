@@ -484,7 +484,7 @@
   function stdRowHTML(cpath, c, T, r, k) {
     var l = r.line, i = (c.lines || []).indexOf(l), p = cpath + '.lines.' + i, n = T.rows.length;
     /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 2): a CLOSED policy card shows its figures as text, never input boxes (See more opens the boxes) */
-    var ro = !!c && !c.kind && cpath.indexOf('blocks.policies.') === 0;          /* Studio 3.10.11 (item 9, Paul 10/12 09:58): a policy card's lines are plain text, never typing boxes or drop-downs (lines come from the document only). A QUOTE's table keeps its boxes until Paul says so: changing it changes the golden quote table (hard rule) */
+    var ro = !!c;          /* Studio 3.10.11 (item 9, Paul 10/12 09:58, and his own word for quotes: "Yes, make quote lines plain text and rewrite the golden"): the lines of every card, policy or quote, are plain text, never typing boxes or drop-downs */
     var inpR = function (path, kind, cls, ph) { if (!ro) return inp(path, kind, cls, ph); var v = store.pathGet(state, path); return roShow(v, kind, path); };
     var inpShowR = function (path, kind, cls, shown, title) { if (!ro) return inpShow(path, kind, cls, shown, title); return roShow(shown, kind, path); };
     var need = '<b>' + esc(r.need) + '</b>';
