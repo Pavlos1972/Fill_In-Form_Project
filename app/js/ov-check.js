@@ -115,9 +115,10 @@
         if (tm && !tm.checked) add('terms.quote.unchecked', block, where, 'Terms not checked in this quote: its Underwriting terms page ' + (q.printedTerms && q.printedTerms.status === 'unreadable' ? 'could not be read' : 'has not been read yet (Replace quote reads it)') + '.');
         else if (tm && tm.missing.length) add('terms.missing', block, where, 'The policy\'s ' + tm.missing.join(', ') + (tm.missing.length > 1 ? ' are' : ' is') + ' not in this quote\'s Underwriting terms as the policy has ' + (tm.missing.length > 1 ? 'them' : 'it') + ': make sure they are included before it is loaded into the overview.');
         if (q.printedTotals) {
+          var tq = JSON.parse(JSON.stringify(t)), iq = calc.incomeTotals(q, t); ['life', 'lsd'].forEach(function (pid) { tq[pid].monthly = iq[pid]; });          /* Studio 3.10.15 (item C): a lump-sum debt is not in the quote's monthly total */
           schema.PILLARS.forEach(function (p) {
             var pt = q.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return;
-            p.keys.forEach(function (k) { if (differs(pt[k], t[p.id][k]) && !lineFigure(q, p.id, k, pt[k])) add('totals.printed', block, where, 'The quote prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(t[p.id][k]) + '.'); });
+            p.keys.forEach(function (k) { if (differs(pt[k], tq[p.id][k]) && !lineFigure(q, p.id, k, pt[k])) add('totals.printed', block, where, 'The quote prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(t[p.id][k]) + '.'); });
           });
         }
         if (isNum(q.disabilityAge) && isNum(h.disabilityAge) && q.disabilityAge !== h.disabilityAge) add('age', block, where, 'The quote covers disability to age ' + q.disabilityAge + '; the Fact Find says ' + h.disabilityAge + '.');
@@ -155,7 +156,7 @@
         { var rc = calc.ratesClash(state).filter(function (c) { return c.item === it; })[0]; if (rc) add('rates.ffdiff', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + rc.doc.toLowerCase() + '; the Fact Find says ' + rc.ff.toLowerCase() + '. The schedule is used.'); }          // Studio 3.9.3 (Paul 05/12, item 2): the Studio screen only, never the Presentation
         if (calc.readFromDoc(it) && !calc.ratesOf(state, it)) add('rates.missing', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'Smoker status not on the document (nor in the Fact Find).');          // Studio 3.9.1 (Paul 15:16)          // Studio 3.9 (the Fix Skills chat): a schedule page that could not be read: never the "no terms" line
         if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
-          var lt = calc.totals(it), it3 = calc.incomeTotals(it, lt); lt = JSON.parse(JSON.stringify(lt)); ['life', 'lsd'].forEach(function (pid) { lt[pid].monthly = it3[pid]; });          /* Studio 3.10.15 (item C): against the Total income protected the table shows (a debt's instalment the schedule's total does not hold is left out) */
+          var lt = calc.totals(it), it3 = calc.incomeTotals(it, lt); lt = JSON.parse(JSON.stringify(lt)); ['life', 'lsd'].forEach(function (pid) { lt[pid].monthly = it3[pid]; });          /* Studio 3.10.15 (item C): against the Total income protected the table shows (a lump-sum debt left out) */
           schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k]) && !lineFigure(it, p.id, k, pt[k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
         }
         if (!it.ffKey) return;

@@ -67,7 +67,7 @@ const FFJ = () => ({ app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Clien
             { d: { type: 'Vehicle finance', prov: 'Bank Y', desc: 'Car - Model Y', bal: 'R 450 000.00', inst: 'R 8 800.00', term: '' } }] } });
 const READ = () => ({ insurer: 'BrightRock', product: 'Life Plan', policyNo: '700000001', premium: 2100, premIncl: 2100, premExcl: 2080, policyFee: 20, aci: 10, abi: 3,
   lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'child', name: 'Kid', sname: 'Two', life: { lump: 400000, monthly: 3000 } },
-    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 } },
+    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 }, payout: 'Lump-sum' }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 }, payout: 'Lump-sum' },
     { type: 'death', life: { lump: 600000 } }],
   printedTotals: { life: { lump: 2900000, monthly: 7000 } } });
 const OLDOV = { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 0, debts: [{ name: 'Car - Model X', bank: 'Bank X', instalment: 8000 }] }] };
@@ -97,16 +97,42 @@ test('B: the read policy\'s death need with a lump sum and no printed monthly sh
   assert.ok(calc.stdTable(q, s).rows[0].mneed);
 });
 
-test('C: Total income protected equals the schedule\'s printed monthly total (R7,000: the children) and never adds a debt\'s instalment the schedule does not print; no amber "the schedule prints" check then', () => {
+test('C (as corrected by the Fix Skills chat): a debt whose printed Pay-out option is Lump-sum shows its instalment under the line but is not in Total income protected (R7,000: the children); the option is read and kept', () => {
   const { s } = build(), p = pol(s), T = calc.stdTable(p, s), inc = T.totals.filter(t => t.key === 'income')[0];
+  assert.deepStrictEqual(p.lines.filter(l => l.type === 'debt' && !l.removed).map(l => l.payout), ['lump', 'lump'], 'the Pay-out option is stored per debt line');
   assert.strictEqual(inc.life, 7000);
   assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'totals.printed' && x.row === p.id), 'the shown total is the printed one');
-  /* a debt instalment the Fact Find gives (the car matched again) is still left out when the printed total proves the schedule does not hold it */
+  /* the Fact Find's instalment of a matched debt shows under its line, still not added */
   const car = p.lines.filter(l => l.debt === 'Car - Model X')[0]; car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
   assert.strictEqual(car.life.monthly, 8800, 'the Fact Find\'s instalment on the line');
+  assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === car).cells.life.monthly, 8800, 'shown under the line');
   assert.strictEqual(calc.stdTable(p, s).totals.filter(t => t.key === 'income')[0].life, 7000, 'not in Total income protected');
-  /* with no printed monthly total nothing changes (the locked golden: Tess Tablet's debt counts) */
-  delete p.printedTotals; assert.strictEqual(calc.stdTable(p, s).totals.filter(t => t.key === 'income')[0].life, 15800);
+  assert.strictEqual(pol(reopen(s)).lines.filter(l => l.debt === 'Car - Model Y')[0].payout, 'lump', 'kept through Save and Open');
+  /* a Pay-out option that is not known: counted as before, no new check */
+  p.lines.forEach(l => { delete l.payout; }); assert.strictEqual(calc.stdTable(p, s).totals.filter(t => t.key === 'income')[0].life, 15800);
+  assert.ok(!check.run(s, { ran: true }).problems.some(x => /pay-?out option/i.test(x.message)));
+  assert.ok(/"payout": "lump" or "monthly"/.test(src('js/ov-docs.js')), 'the reader is asked for it');
+});
+
+test('C: a BrightRock FNA with one Lump-sum debt and one monthly debt balances (the monthly debt counts, the lump-sum one does not); all debts monthly still balance as before (rule 3.2)', () => {
+  const s = store.blank(), ln = (t, o) => Object.assign({ type: t }, o);
+  const q = docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000072', premium: 1200, lines: [
+    ln('household', { life: { lump: 0, monthly: 0 }, lsd: { lump: 3000000, monthly: 6300 }, ip: { monthly: 17300 } }),
+    ln('child', { name: 'Kid', sname: 'One', life: { lump: 600000, monthly: 5000 }, lsd: { lump: 600000, monthly: 5000 } }),
+    ln('child', { name: 'Kid', sname: 'Two', life: { lump: 500000, monthly: 4000 }, lsd: { lump: 500000, monthly: 4000 } }),
+    ln('debt', { debt: 'Home loan - Town C', bank: 'Bank C', life: { lump: 400000, monthly: 2000 }, lsd: { lump: 400000, monthly: 2000 }, payout: 'monthly' }),
+    ln('debt', { debt: 'Car - Model Z', bank: 'Bank Z', life: { lump: 90000, monthly: 700 }, lsd: { lump: 90000, monthly: 700 }, payout: 'Lump-sum' }),
+    ln('death', { life: { lump: 700000, monthly: 6300 } })] }, 'BR FNA - 100000072.pdf').quote;
+  const b = calc.incomeBalance(q); assert.ok(b && b.ok, 'balances: ' + JSON.stringify(b && b.totals));
+  assert.deepStrictEqual(b.totals, { life: 17300, lsd: 17300, ip: 17300 });
+  const T = calc.stdTable(q, s); assert.strictEqual(T.totals.filter(t => t.key === 'income')[0].life, 17300);
+  assert.strictEqual(rowOf(T, x => x.line && x.line.debt === 'Car - Model Z').cells.life.monthly, 700, 'the lump-sum debt still shows its instalment');
+  assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'balance'), 'no balance check');
+  /* the Fix Skills chat's invented case: every debt monthly, 5,000 + 4,000 + 2,000 + 700 + 6,300 = 18,000 = IP 18,000 */
+  calc.activeLines(q).forEach(l => { if (l.type === 'debt') l.payout = 'monthly'; if (l.type === 'household') l.ip.monthly = 18000; });
+  assert.ok(calc.incomeBalance(q).ok, 'balances with both debts counted');
+  calc.activeLines(q).forEach(l => { if (l.type === 'debt') delete l.payout; });
+  assert.ok(calc.incomeBalance(q).ok, 'and with the option not known (today\'s behaviour)');
 });
 
 test('D: a policy debt the Fact Find no longer lists has NO instalment (N/A), never the older overview\'s R8,000, and an amber check names it; on a quote nothing changes', () => {

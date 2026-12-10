@@ -132,7 +132,7 @@
       '"abi": n (only when the quote prints ONE annual benefit increase for the whole quote), "baseIncrease": n (the yearly BASE benefit increase printed once for the whole quote, e.g. 3; never the yearly premium increase), "servicing": true | false (true when the quote is for a policy the client already has, a review or servicing quote; false for new business), "disabilityAge": n (the age lump sum disability and the income protector run to), "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } }. ' +
       'Each need (household, each child, each debt, death-related needs, additional expense needs / dread) is one line; the monthly figure printed under a lump sum is "monthly". A child line has the child\'s name and surname; a debt line the debt\'s name and the bank. ' +
       'EACH CHILD HAS ITS OWN FIGURES (Studio 3.10.11): on "About the cover" a child\'s figures line is printed just ABOVE its "Child: <name>" line, and the detail pages repeat it per child as "Child <name> <surname> ... R<permanent> or R<death> / R<monthly> monthly"; tie each child\'s figures to THAT child\'s name and check them against its detail page; never give two children one set of figures. ' +
-      'For a household, child or death-related line give the lump sum in life.lump and, in life.monthly, the INCOME PORTION p.m. printed with it (0 when the lump sum is 0; for the death-related line null when the document does not print its income portion, never 0: a BrightRock quote does not print it). For a debt line give the debt cover in life.lump and the debt\'s MONTHLY INSTALMENT in life.monthly. The additional expense needs (dread) line has ONLY a severe illness amount, in sev.lump: leave its life cover empty. ' +
+      'For a household, child or death-related line give the lump sum in life.lump and, in life.monthly, the INCOME PORTION p.m. printed with it (0 when the lump sum is 0; for the death-related line null when the document does not print its income portion, never 0: a BrightRock quote does not print it). For a debt line give the debt cover in life.lump and the debt\'s MONTHLY INSTALMENT in life.monthly. For a debt line also give "payout": "lump" or "monthly", the debt need\'s Pay-out option exactly as the document prints it (BrightRock prints "Pay-out option: Lump-sum" or monthly), or null when the document does not print it. The additional expense needs (dread) line has ONLY a severe illness amount, in sev.lump: leave its life cover empty. ' +
       'A debt line has ONE instalment: give it in life.monthly AND, when the quote prints it, in lsd.monthly too (the same figure). For another insurer\'s quote whose ACI wording is long, also give "aciPoints": ONE to THREE very short points (at most 40 characters each); never a paragraph. ' +
       'Never copy a figure from anywhere but the quote; write null for a figure the quote does not print. ' +
       'EVERY need line (household, each child, each debt, death-related needs, additional expense needs / dread) says whether its cover is ACCELERATED ("accelerated": true: it is paid out of, and reduces, the life cover) or STANDALONE ("accelerated": false: a separate benefit on top of the life cover); BrightRock prints it in brackets after the need\'s name, for example HOUSEHOLD (Standalone), CHILD CARE - name (Standalone), DEATH RELATED NEEDS (WOL - Standalone), ADDITIONAL EXPENSE NEEDS (DREAD) (Standalone): copy it exactly; when the quote does not say, write null. ' +
@@ -281,7 +281,7 @@
     var t = schema.lineTypesById[l.type] ? l.type : 'other', out = store.newLine(t, { label: s(l.label) || schema.lineTypesById[t].l });
     if (s(l.term)) out.term = s(l.term);
     if (t === 'child') { out.name = s(l.name) || ''; out.sname = s(l.sname) || ''; }
-    if (t === 'debt') { out.debt = s(l.debt) || ''; out.bank = s(l.bank) || ''; }
+    if (t === 'debt') { out.debt = s(l.debt) || ''; out.bank = s(l.bank) || ''; var po = payoutOf(l.payout); if (po) out.payout = po; }          // Studio 3.10.15 (item C, contract zz): the debt's printed Pay-out option
     if (['household', 'child', 'debt', 'death', 'dread', 'other'].indexOf(t) >= 0) out.accelerated = l.accelerated === true || /^accelerated$/i.test(String(l.accelerated || '')) ? true : l.accelerated === false || /^stand ?alone$/i.test(String(l.accelerated || '')) ? false : null;          // every need line, as the quote prints it in brackets (round 4, fault 11)
     [['life', ['lump', 'monthly']], ['sev', ['lump']], ['lsd', ['lump', 'monthly']], ['ip', ['monthly']]].forEach(function (p) {
       if (out[p[0]] === 'N/A') return;
@@ -697,6 +697,7 @@
       if (Object.keys(kept).length) { nl.childKept = kept; nl.st = 'verify'; delete nl.match; }
     });
   }
+  function payoutOf(v) { var t = String(v == null ? '' : v).toLowerCase(); return /lump/.test(t) ? 'lump' : /month/.test(t) ? 'monthly' : null; }
   function noFig(v) { return v === undefined || v === null || v === '' || v === 0 || /^\s*(not\s+(found|printed|on\s+(the\s+)?document|supplied)|n\/?a)\s*$/i.test(String(v)); }
   function termWord(v) { var t = String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').trim(); if (/^(pays\s*out:?\s*)?(on|own|on\s+your|upon)(\s*\/\s*(on|own))?\s+death$/.test(t)) return 'death'; return t; }
   function keepPerson(oldLines, newLines) {
@@ -714,6 +715,7 @@
         if (k === 'term' && termWord(o) === termWord(f)) { cellSet(nl, k, o); return; }          /* item G4: "On death" = "Own death" = "Pays out: On/Own death" = "On your death": the same term, never a check */
         if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
       ['debt', 'bank', 'label', 'accelerated'].forEach(function (k) { if (ol[k] != null && ol[k] !== '') nl[k] = ol[k]; });
+      if (nl.type === 'debt' && !nl.payout && ol.payout) nl.payout = ol.payout;          // Studio 3.10.15 (item C): a pay-out option read before stays when a re-read gives none
       nl.st = 'confirmed'; nl.by = 'person'; delete nl.match;
     });
   }

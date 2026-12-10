@@ -1,7 +1,7 @@
 /* Client Overview Studio 3.10.15 (Paul's GO 10/12 19:11; the Fix Skills chat's full audit of a real Load) on the real page. INVENTED only: "Client T", policy 700000001, invented banks, towns and figures.
    An overview saved by 3.10.13 (its schedule read by reader 3.10.13, so Load reads it once more; the death need holds an older overview's R0, the car the older overview's R8,000) is loaded twice:
    (A) the reader's answer can never be read (not JSON, also on the one retry): the bar is AMBER, names the file, says "Saved figures kept", and every saved figure is kept; then a good answer with prose and braces after the
-   JSON is read. (B) the death need shows income portion N/A, no red "needed"; (C) Total income protected R7,000.00 (the schedule's printed monthly total); (D) the car the Fact Find no longer lists: instalment N/A and an amber
+   JSON is read. (B) the death need shows income portion N/A, no red "needed"; (C) Total income protected R7,000.00 (both debts' Pay-out option is Lump-sum: not added); (D) the car the Fact Find no longer lists: instalment N/A and an amber
    check; (E) the Fact Find's name of the house in the Checks panel only; the spouse note. Studio, PDF and Presentation. Fails on ba47cc3 (3.10.14). */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -16,7 +16,7 @@ const FFJ = { app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Client' }, s
             { d: { type: 'Vehicle finance', prov: 'Bank Y', desc: 'Car - Model Y', bal: 'R 450 000.00', inst: 'R 8 800.00', term: '' } }] } };
 const READ = () => ({ insurer: 'BrightRock', product: 'Life Plan', policyNo: '700000001', scheduleDate: '21/10/2026', premium: 2100, premIncl: 2100, premExcl: 2080, policyFee: 20, aci: 10, abi: 3, rates: 'Non-smoker rates',
   lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'child', name: 'Kid', sname: 'Two', life: { lump: 400000, monthly: 3000 } },
-    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 } },
+    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 }, payout: 'Lump-sum' }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 }, payout: 'Lump-sum' },
     { type: 'death', life: { lump: 600000 } }],
   printedTotals: { life: { lump: 2900000, monthly: 7000 } } });
 /* the overview as 3.10.13 saved it */

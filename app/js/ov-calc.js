@@ -1692,20 +1692,21 @@
   /* The totals a table shows: Studio 3.3 (item 1, Paul 02/12/2026): ALWAYS the lines of each column added up (income portions and instalments included, a figure filled from an old document too); a document's printed total
      never replaces the sum: it only feeds the amber check "the schedule prints X; the lines add up to Y" (ov-check.js). */
   function shownTotals(x) { return totals(x); }
-  /* Studio 3.10.15 (item C, the Fix Skills chat's audit: Total income protected R15,000 where the schedule prints R7,000 monthly): a debt line's Monthly instalment is the repayment to the bank (from the Fact Find), not a pay-out. On a
-     BrightRock POLICY whose schedule prints a monthly total that equals the need lines WITHOUT the debts, the debts' instalments are left out of Total income protected (the shown total is the printed one); any other case is the lines added up. A quote (its
-     debt is printed as a monthly pay-out: the FNA balance rule 3.2) and a policy with no printed monthly total are unchanged (the locked golden, rule 6). Returns { life, lsd, debtOut: { life, lsd } }. */
+  /* Studio 3.10.15 (item C as CORRECTED by the Fix Skills chat, contract revision zz): BrightRock prints, per debt need, its "Pay-out option" (Lump-sum or monthly), and its monthly equivalent EXCLUDES any debt cover selected as a
+     lump sum. So a debt line counts in Total income protected only when its pay-out option is monthly (l.payout "monthly"), or when the document's own printed monthly total includes it; a debt with l.payout "lump" shows its
+     instalment (Fact Find) under the line but is NOT added. Pay-out option not known (no l.payout): counted, as before (no check). Policies and quotes alike; the FNA balance rule uses the same totals.
+     Returns { life, lsd, debtOut: { life, lsd } } (debtOut: the instalments left out). */
+  function lumpDebt(l) { return !!l && l.type === 'debt' && !l.removed && l.payout === 'lump'; }
   function incomeTotals(x, t) {
     t = t || shownTotals(x); var out = { life: t.life.monthly, lsd: t.lsd.monthly, debtOut: {} };
-    if (!x || x.kind || !/bright/i.test(String(x.insurer || '')) || !x.printedTotals) return out;
+    if (!x || !/bright/i.test(String(x.insurer || ''))) return out;
     ['life', 'lsd'].forEach(function (pid) {
-      var pt = x.printedTotals[pid], pm = pt && typeof pt === 'object' ? pt.monthly : null; if (!isNum(pm)) return;
-      var debt = r2(ownLines(x).filter(function (l) { return l.type === 'debt' && !stdNA(l, pid); }).reduce(function (a, l) { var v = lineVal(l, pid, 'monthly'); return isNum(v) ? a + v : a; }, 0));
-      if (!debt) return;
-      var without = r2(t[pid].monthly - debt);
-      if (Math.abs(t[pid].monthly - pm) < 1 || Math.abs(without - pm) >= 1) return;
-      if (ownLines(x).some(function (l) { return l.type !== 'debt' && !l.removed && Math.abs((isNum(lineVal(l, pid, 'monthly')) ? lineVal(l, pid, 'monthly') : -1e9) - pm) < 0.005; })) return;          // the printed figure is ONE need line's own figure (the household's): not a total, the lines added up as Paul ruled in 3.5.3 (R53,550 + R15,100 = R68,650)          // the schedule's printed total holds the debts (a monthly pay-out on this policy), or it is neither: the lines added up, and the amber check says so
-      out[pid] = without; out.debtOut[pid] = debt;          // the schedule's printed monthly total is the need lines without the debts' instalments
+      if (!isNum(t[pid].monthly)) return;
+      var lump = r2(activeLines(x).filter(function (l) { return lumpDebt(l) && !stdNA(l, pid) && (x.kind || ownLines(x).indexOf(l) >= 0); }).reduce(function (a, l) { var v = lineVal(l, pid, 'monthly'); return isNum(v) ? a + v : a; }, 0));
+      if (!lump) return;
+      var pt = x.printedTotals && x.printedTotals[pid], pm = pt && typeof pt === 'object' ? pt.monthly : null;
+      if (isNum(pm) && Math.abs(t[pid].monthly - pm) < 1) return;          // the document's own monthly total includes it: counted
+      out[pid] = r2(t[pid].monthly - lump); out.debtOut[pid] = lump;
     });
     return out;
   }
@@ -1782,7 +1783,7 @@
     if (!balanceApplies(x)) return null;
     var lines = activeLines(x).filter(function (l) { return l.type === 'household' || l.type === 'child' || l.type === 'debt' || l.type === 'death'; });
     if (!lines.length) return null;
-    var t = shownTotals(x), tot = { life: r2(t.life.monthly || 0), lsd: r2(t.lsd.monthly || 0), ip: r2(t.ip.monthly || 0) };
+    var t = shownTotals(x), it = incomeTotals(x, t), tot = { life: r2(it.life || 0), lsd: r2(it.lsd || 0), ip: r2(t.ip.monthly || 0) };          // Studio 3.10.15 (item C): a lump-sum debt is not in the balance
     var name = function (l) { var tp = schema.lineTypesById[l.type] || {}; return l.type === 'debt' ? (l.debt || l.bank || 'a debt') : l.type === 'child' ? 'child care ' + ((l.name || '') + ' ' + (l.sname || '')).trim() : (tp.l || l.type).toLowerCase(); };
     var behind = { life: [], lsd: [], ip: [] }, missing = [];
     lines.forEach(function (l) {
