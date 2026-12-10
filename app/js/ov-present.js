@@ -165,7 +165,7 @@
   }
   window.addEventListener('keydown', function (e) { if (tvEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeTerms(); } }, true);
 
-  var POLNR_W = [13, 9, 13, 11, 13, 11, 9, 6, 6, 9];          /* Studio 3.10.13 (item 2): an all-BrightRock policies table has no Retrenchment protector column */
+  var POLNR_W = STD_W;          /* Studio 3.10.13 (item 2): an all-BrightRock policies table has no Retrenchment protector column: the quote tables' ten columns exactly (Paul's uniformity rule) */
   var POL_W = [12, 8, 12, 10, 12, 10, 10, 8, 5, 5, 8];          /* Studio 3.10.12 (Paul, golden proposal: the Retrenchment protector heading never bleeds into Waiting period): its column wider */          /* Studio 3.10.9: the same shares as the Studio card grid */          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
 
   /* ---------- a quote: its tabs ---------- */

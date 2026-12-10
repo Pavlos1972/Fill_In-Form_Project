@@ -204,7 +204,7 @@
     return rows;
   }
   var POL_W = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];
-  var POLNR_W = [50, 21, 33, 27, 33, 31, 19, 18, 15, 26];          /* Studio 3.10.13 (item 2): an all-BrightRock policies section has no Retrenchment protector column (the same 273 mm) */
+  var POLNR_W = STD_W;          /* Studio 3.10.13 (item 2): an all-BrightRock policies section has no Retrenchment protector column: it takes the quote tables' ten columns exactly (Paul's uniformity rule) */
   var POL_SUM = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];          /* Studio 3.10.8: the policies summary and its Total covers table keep the 71 mm name cell (the broker line on one line) */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (the same 273 mm) */
   function linesTable(doc, y, c, isPolicy, age) {
     var T1 = calc.stdTable(c, curState), body = stdBody(c), W = T1.retrCol ? POL_W : T1.pol ? POLNR_W : STD_W;
