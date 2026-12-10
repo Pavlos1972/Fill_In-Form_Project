@@ -142,6 +142,28 @@ test('(7) the hand-over never opens the last client: a refused write leaves no o
   assert.ok(/had no room to pass/.test(app('js/ui.js')), 'the Fact Find says so when the full hand-over could not be written');
 });
 
+test('(10) a need line\'s own cover read back as an extra never lands in another line\'s cell or on the Other benefits line; a Liberty extra still sits under its own income protector', () => {
+  const s = base(), br = calc.active(s.blocks.policies.items).filter(x => /bright/i.test(String(x.insurer || '')))[0];
+  assert.ok(br, 'the fixture has a BrightRock policy');
+  br.lines.push({ id: 'k1', type: 'child', name: 'Mia', sname: 'Voss', life: { lump: 'N/A' }, lsd: { lump: 'N/A' }, ip: { monthly: 4321 }, st: 'verify', by: 'page' });
+  br.extras = [{ name: 'Mia: temporary expenses needs cover', monthly: 4321 }, { name: 'Household temporary expenses needs cover', monthly: 30000 }, { name: 'Funeral Benefit', lump: 30000 }];
+  const T = calc.stdTable(br, s), hh = T.rows.filter(r => r.type === 'household')[0];
+  assert.ok(!(hh.cells.ip.xben || []).length, 'nothing under the household income protector but its own amount: ' + JSON.stringify(hh.cells.ip.xben));
+  assert.ok(!/temporary expenses/i.test(T.extras), 'the echoes are not on the Other benefits line: ' + T.extras);
+  assert.ok(/Funeral Benefit/.test(T.extras), 'a real extra benefit stays on the Other benefits line');
+  const it = liberty(s); it.extras = [{ name: 'Retrenchment Protector', monthly: 6000 }, { name: 'Guaranteed Dependant Protector', monthly: 2500 }];
+  const L = calc.stdTable(it, s), r = L.rows.filter(x => !x.other)[0];
+  assert.ok((r.cells.ip.xben || []).some(x => /Guaranteed Dependant Protector/.test(x)), 'a one-line policy\'s monthly extra stays under its own income protector');
+});
+
+test('(8, 9) every card opens closed: the heading, ONE totals row and the Loadings and exclusions strip; open: every line as plain text, never a typing box', () => {
+  const ui = app('js/ov-ui.js');
+  assert.ok(/var ro = !!c;/.test(ui), '(9) the lines of every card are plain text');
+  assert.ok(/function closedTotRows\(c, T, isPolicy\)/.test(ui) && /closedtot/.test(ui), '(8) a closed card: one totals row');
+  assert.ok(/shut = !isOpen\(it\.id\), body = shut \? ''/.test(ui), '(8) a closed policy card shows no need lines');
+  assert.ok(/qcard folded[^\n]*closedTotalsTable\(q, false\)/.test(ui), '(8) a closed quote card: its totals row too');
+});
+
 test('versions: Studio 3.10.11, reader 3.10.11, Risk Application 2.3, Investment Application 2.1; the changed scripts carry new tags', () => {
   assert.strictEqual(schema.pageVersion, '3.10.11'); assert.strictEqual(docs.READER, '3.10.11');
   assert.strictEqual(require(APP + '/js/sr-schema.js').version, '2.3'); assert.strictEqual(require(APP + '/js/cs-schema.js').version, '2.1');

@@ -78,7 +78,8 @@
       /* Studio 3.10.11 (item 1, Paul 10/12 09:34): View opens the NEWEST source of the live figures: a newer Astute report at that policy's page ("View Astute report"); the schedule when it is the newest or as new
          ("View policy schedule"); never a letter (an anniversary letter) or other paperwork */
       var fsrc = Array.isArray(o.figSrc) ? o.figSrc : [], snapS = fsrc.filter(function (x) { return x && x.kind === 'schedule' && x.file && !PAPER.test(x.file); })[0], snapA = fsrc.filter(function (x) { return x && x.kind === 'astute' && x.file; })[0];
-      if (snapA && (!snapS || dkey(snapA.date) > dkey(snapS.date))) { ref.name = String(snapA.file); ref.astute = true; ref.page = parseInt(snapA.page, 10) >= 1 ? parseInt(snapA.page, 10) : null; }
+      /* a schedule with no date stays (nothing to compare it with: the 3.10.8 rule) */
+      if (snapA && (snapS ? dkey(snapA.date) > dkey(snapS.date) : src.kind !== 'schedule')) { ref.name = String(snapA.file); ref.astute = true; ref.page = parseInt(snapA.page, 10) >= 1 ? parseInt(snapA.page, 10) : null; }
       else if (snapS) { ref.name = String(snapS.file); ref.astute = false; ref.page = null; }
       if (!ref.astute && PAPER.test(ref.name)) ref.name = '';
       if (block === 'other') { ref.insurer = String(o.company || ''); ref.product = String(o.product || ''); ref.policyNo = String(o.policyNo || ''); ref.label = ref.insurer || 'the legacy protection plan'; }

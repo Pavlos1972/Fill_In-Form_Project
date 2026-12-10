@@ -35,7 +35,7 @@ srv.listen(0, async () => {
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 10.12.26.json'), STATE); await p.waitForTimeout(400);
-    await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
+    await p.evaluate(() => OV.app.openAll(true)); await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
     const S = await p.evaluate(() => { const bodies = [...document.querySelectorAll('#main tbody.plines')].filter(x => /913579246/.test((x.previousElementSibling || x).innerText + x.innerText) || x.getAttribute('data-plines') === 'p-lib');
       const body = document.querySelector('#main tbody.plines[data-plines="p-lib"]') || bodies[0];
       return { names: body ? [...body.querySelectorAll('small.bname')].map(x => x.innerText.trim()) : [], aci: body ? (body.querySelector('[data-aci]') || {}).innerText || '' : '',
@@ -43,6 +43,17 @@ srv.listen(0, async () => {
     ok(S.names.includes('Absolute Protector Plus (OOD)') && S.names.includes('Living Lifestyle Plus (WOL)') && S.names.includes('Income Protector'), '(2) the Studio: the benefit names under the amounts: ' + JSON.stringify(S.names));
     ok(/age rated/i.test(S.aci), '(3) the ACI from the older schedule, never Not on document: ' + S.aci);
     ok(S.view.some(t => /View Astute report/.test(t)), '(1) View opens the newer Astute report: ' + JSON.stringify(S.view));
+    /* (8) closed: ONE totals row, no need lines; (9) open: every line plain text, never a typing box */
+    await p.evaluate(() => OV.app.openAll(false)); await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400);
+    const C = await p.evaluate(() => [...document.querySelectorAll('#main tbody.plines')].map(b => ({ id: b.getAttribute('data-plines'), lines: b.querySelectorAll('tr.ln').length })).concat([{ tot: document.querySelectorAll('#main tr.closedtot').length }]));
+    ok(C.filter(x => x.id).every(x => x.lines === 0) && C[C.length - 1].tot >= 2, '(8) every policy card opens closed: no need lines, one totals row each: ' + JSON.stringify(C));
+    await p.evaluate(() => OV.app.openAll(true)); await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400);
+    const O = await p.evaluate(() => { const rows = [...document.querySelectorAll('#main tbody.plines tr.ln')]; return { n: rows.length, boxes: rows.reduce((a, r) => a + r.querySelectorAll('input, select, textarea').length, 0), closed: document.querySelectorAll('#main tr.closedtot').length }; });
+    ok(O.n >= 5 && O.boxes === 0 && O.closed === 0, '(8, 9) open: every need line, as plain text (no input, select or textarea): ' + JSON.stringify(O));
+    await p.evaluate(() => OV.app.openAll(false)); await p.evaluate(() => OV.app.go('review:servicing')); await p.waitForTimeout(400);
+    const Q = await p.evaluate(() => { const q = [...document.querySelectorAll('#main article.qcard.folded')]; return { n: q.length, tab: q.filter(x => x.querySelector('table.closedtab tr.closedtot')).length }; });
+    ok(Q.n === 0 || Q.tab === Q.n, '(8) a closed quote card shows its one totals row: ' + JSON.stringify(Q));
+    await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(300);
     const pdf = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
     ok(/Absolute Protector Plus \(OOD\)/.test(pdf) && /Living Lifestyle Plus \(WOL\)/.test(pdf), '(2) the PDF: the benefit names');
     await p.evaluate(async () => { OV.present.open(); OV.present.go('map'); await new Promise(r => setTimeout(r, 500)); });

@@ -484,7 +484,7 @@
   function stdRowHTML(cpath, c, T, r, k) {
     var l = r.line, i = (c.lines || []).indexOf(l), p = cpath + '.lines.' + i, n = T.rows.length;
     /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 2): a CLOSED policy card shows its figures as text, never input boxes (See more opens the boxes) */
-    var ro = c && !c.kind && c.id && !isOpen(c.id) && cpath.indexOf('blocks.policies.') === 0;
+    var ro = !!c;          /* Studio 3.10.11 (item 9, Paul 10/12 09:58): the lines of every card (policies and quotes) are plain text, never typing boxes or drop-downs: lines come from the document only */
     var inpR = function (path, kind, cls, ph) { if (!ro) return inp(path, kind, cls, ph); var v = store.pathGet(state, path); return roShow(v, kind, path); };
     var inpShowR = function (path, kind, cls, shown, title) { if (!ro) return inpShow(path, kind, cls, shown, title); return roShow(shown, kind, path); };
     var need = '<b>' + esc(r.need) + '</b>';
@@ -517,6 +517,16 @@
       (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShowR(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
       (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + (T.premiumLabel ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : '') + (T.premiumOther ? '<small class="jprem">' + esc(T.premiumOther) + '</small>' : '') + '</td>' : '') + '</tr>';
   }
+  /* Studio 3.10.11 (item 8): a CLOSED card shows ONE row of the client's totals (the Policy total row; a quote's Total covers and its premium) under the column headings */
+  function closedTotRows(c, T, isPolicy) {
+    var full = stdTotRowsHTML(c, T, null, isPolicy), out = '', m = /<tr class="tot lump covers[\s\S]*?<\/tr>/.exec(full); if (m) out += m[0].replace('<tr class="tot lump covers', '<tr class="tot lump covers closedtot');
+    if (!isPolicy || !T.retrCol) { var pm2 = /<tr class="tot prem"[\s\S]*?<\/tr>/.exec(full); if (pm2) out += pm2[0]; }
+    return out;
+  }
+  function closedTotalsTable(c, isPolicy) {
+    var T = calc.stdTable(c, state);
+    return '<div class="ovw"><table class="ovt lines std closedtab' + (isPolicy ? '' : ' qlines') + '">' + (T.retrCol ? POL_COLGROUP : STD_COLGROUP) + stdHeadHTML(T, null) + '<tbody>' + closedTotRows(c, T, isPolicy) + '</tbody></table></div>';
+  }
   function stdTotRowsHTML(c, T, bal, isPolicy) {
     var bc = function (pid) { return bal && bal.red[pid] ? 'c unbal' : 'c'; }, cv = T.totals[0], iv = T.totals[1];
     var refs = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
@@ -547,7 +557,7 @@
   function compHTML(name, id) {
     var q;
     if (name === 'qtot') { q = store.findQuote(state, id); return q ? stdTotRowsHTML(q, calc.stdTable(q, state), calc.incomeBalance(q)) : ''; }          // Studio 3.4: the standard table's totals          // spec 4.4: the document's printed totals where it printed them
-    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? stdTotRowsHTML(po, calc.stdTable(po, state), calc.incomeBalance(po), true) : ''; }
+    if (name === 'ptot') { var po = calc.active(state.blocks.policies.items).filter(function (x) { return x.id === id; })[0]; return po ? (isOpen(po.id) ? stdTotRowsHTML(po, calc.stdTable(po, state), calc.incomeBalance(po), true) : closedTotRows(po, calc.stdTable(po, state), true)) : ''; }          /* Studio 3.10.11 (item 8): closed, ONE totals row */
     if (name === 'cmp') { q = store.findQuote(state, id); return q ? compareHTML(q) : ''; }
     if (name === 'svchg') { q = store.findQuote(state, id); return q ? svChangesHTML(q) : ''; }
     if (name === 'polrow') { var pe = calc.policies(state)[+id]; return pe ? polHeadHTML(pe) : ''; }
@@ -895,8 +905,9 @@
     var it = e.item, at = state.blocks.policies.items.indexOf(it), cpath = 'blocks.policies.items.' + at;
     if (at < 0) return '<tbody class="plines">' + policyRow(e, 0) + '</tbody>';          // a policy worked out from an accepted quote: its summary row (it has no lines of its own to edit)
     var T = calc.stdTable(it, state), hd = stdHeadHTML(T, it).replace('<thead><tr>', '<tr class="phd">').replace('</tr></thead>', '</tr>');
-    var body = T.rows.map(function (r, k) { return stdRowHTML(cpath, it, T, r, k); }).join('') || '<tr><td colspan="11" class="empty">No figures read yet.</td></tr>';
-    if (T.ownerRow) body += '<tr class="ln spouse owner" data-owner="1"><td class="need"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td colspan="9" class="c"><span class="na">' + esc(T.ownerRow.cell) + '</span></td><td class="c"><small class="jprem">' + esc(T.premiumLabel) + '</small></td></tr>';
+    var shut = !isOpen(it.id), body = shut ? '' : (T.rows.map(function (r, k) { return stdRowHTML(cpath, it, T, r, k); }).join('') || '<tr><td colspan="11" class="empty">No figures read yet.</td></tr>');          /* Studio 3.10.11 (item 8): a closed card shows no need lines, only its totals row */
+    if (shut && !calc.activeLines(it).length) body = '<tr><td colspan="11" class="empty">No figures read yet.</td></tr>';
+    if (T.ownerRow && !shut) body += '<tr class="ln spouse owner" data-owner="1"><td class="need"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td colspan="9" class="c"><span class="na">' + esc(T.ownerRow.cell) + '</span></td><td class="c"><small class="jprem">' + esc(T.premiumLabel) + '</small></td></tr>';
     var gone = (it.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, tl = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="11"><span class="gone">' + esc(l.label || tl.l) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
     var tot = calc.activeLines(it).length ? '<tbody data-comp="ptot|' + it.id + '">' + compHTML('ptot', it.id) + '</tbody>' : '';
     var gl = calc.guideLine(it), ced = T.rows.some(function (r) { return r.cells.ip && r.cells.ip.instalment; });
@@ -1129,7 +1140,7 @@
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
     var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
-    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + '</article>';
+    if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + (calc.activeLines(q).length ? closedTotalsTable(q, false) : '') + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : ''; })() + '</article>';          /* Studio 3.10.11 (item 8): closed = the heading, ONE totals row and the Loadings and exclusions strip */
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : 'ACI ' + calc.NOT_ON_DOC, calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     /* Studio 3.5.3 (item 3, Paul): the fold to correct a quote's details by hand is gone: a quote is never corrected by hand; everything comes from the document (Replace quote / Remove quote to change it) */
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +

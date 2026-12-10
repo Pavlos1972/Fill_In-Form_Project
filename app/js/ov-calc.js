@@ -310,7 +310,16 @@
   function totals(x) { return sumLines(ownLines(x)); }
   /* Studio 3.10.3 (Paul 08/12 15:46, item 6): the extra benefits of a policy (a Retrenchment Protector): each its own item, NEVER in Total covers, Total income protected, the shortfall or the comparison; one small line under the
      totals, "Other benefits (not in the totals): Retrenchment Protector R1,200.00 p.m. · 12 months". Each life's own on a joint policy (the other life's named). '' when there are none. */
-  function extrasOf(x) { return (x && Array.isArray(x.extras) ? x.extras : []).filter(function (e) { return e && String(e.name || '').trim(); }); }
+  function extrasOf(x) { return (x && Array.isArray(x.extras) ? x.extras : []).filter(function (e) { return e && String(e.name || '').trim() && !needEcho(x, e); }); }
+  /* Studio 3.10.11 (item 10, Paul 10/12 09:58): a need line's own cover read back as an "extra" (a child's "temporary expenses needs cover", the household's income protector) is not an extra benefit: it is already in its column on its
+     own line, so it is never placed under another line's amount nor listed again */
+  function needEcho(x, e) {
+    if (!x || !Array.isArray(x.lines)) return false;
+    var nm = String(e.name || ''), own = (x.lines || []).filter(function (l) { return l && !l.removed && l.type && l.type !== 'other'; });
+    if (!own.length) return false;
+    if (/needs?\s+cover|temporary\s+expenses|household|child\s*care|death[\s-]*related|additional\s+expense|instalment|debt\b/i.test(nm)) return true;
+    return own.some(function (l) { var n = String(l.name || l.label || '').trim(); return (n.length > 1 && nm.toLowerCase().indexOf(n.toLowerCase()) >= 0) || (isNum(e.monthly) && l.ip && isNum(l.ip.monthly) && Math.abs(l.ip.monthly - e.monthly) < 0.01); });
+  }
   function extraText(e) { return [e.name, isNum(e.monthly) ? fmtR2(e.monthly) + ' p.m.' : isNum(e.lump) ? fmtR2(e.lump) : '', e.period].filter(Boolean).join(' ') + (e.assured === 'other' && e.life ? ' (' + e.life + ')' : ''); }
   /* Studio 3.10.3 (Paul 08/12 15:51, item 6): the insurer's product guide is looked up ONLINE by client-overview-skill and written as productGuide { insurer, product, url, version, checked, benefits: [{ name, what, pays, period }] }
      on a policy or quote (contract revision oo); the Studio never browses. guideMissing: every benefit the schedule names (its extra benefits, and another insurer's benefit lines) that the guide does not list. */
@@ -338,7 +347,7 @@
     var placed = [];
     extrasOf(x).forEach(function (e) {
       if (!isNum(e.monthly) || (skip && skip.indexOf(e) >= 0)) return;
-      var oth = e.assured === 'other', r = rows.filter(function (rw) { return !!rw.other === oth && rw.cells.ip && !rw.cells.ip.na; })[0];
+      var oth = e.assured === 'other', r = rows.filter(function (rw) { return !!rw.other === oth && rw.type === 'other' && rw.cells.ip && !rw.cells.ip.na; })[0];          /* Studio 3.10.11 (item 10): only under a one-line policy's own income protector, never under a BrightRock need line (it stays on the Other benefits line) */
       if (!r) return;
       (r.cells.ip.xben = r.cells.ip.xben || []).push(xbenText(e)); placed.push(e);
     });

@@ -52,6 +52,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const direct = watch(await ctx.newPage()); await direct.goto('file://' + dir + '/overview.html'); await direct.waitForTimeout(500);
   ok(await direct.evaluate(() => OV.app.state.header.fname) === '' && !(await direct.evaluate(() => OV.app.state.factFind)), '2. opened on its own, the Overview stays blank even though a hand-over exists');
   for (const [page, sel, base] of [['short-risk.html', '#linkOV', 'overview.html'], ['capture-sheet.html', '#linkOV', 'overview.html']]) {
+    await ff.evaluate(() => FF.handover.send(FF.store.toJSON(FF.app.state), 'x'));          /* Studio 3.10.11 (item 7): a hand-over is used once; the Fact Find sends it again with every click of its link */
     const a = watch(await ctx.newPage()); await a.goto('file://' + dir + '/' + page + '?from=factfind'); await a.waitForTimeout(700);
     await a.evaluate(() => { document.querySelector('#otherForms').open = true; });
     const href = await a.evaluate(sel => { const l = document.querySelector(sel); l.addEventListener('click', e => e.preventDefault(), { once: true }); l.click(); return l.getAttribute('href'); }, sel);
