@@ -8,6 +8,8 @@
 
 ## The queue (nothing is built until Paul says)
 
+First job: Studio 3.10.12, brief comes from WR Skills Fixes 2 (queued in the MD file FORM-RELEASES.md, 10/12 11:35)
+
 The open queue is in `CLAUDE.md` ("Open queue"). Nothing on it is urgent; wait for Paul or the Fix Skills chat.
 
 ## Your first ten minutes

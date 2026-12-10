@@ -72,6 +72,7 @@
 
 ## Open queue (nothing is built until Paul says)
 
+- **Studio 3.10.12 (Chat 5's first job):** Paul's new faults on 3.10.11 (a layout regression from item 9, a duplicated servicing quote); the brief comes from WR Skills Fixes 2. Nothing built in Chat 4.
 - **This handover itself** (records-only pull request; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.
