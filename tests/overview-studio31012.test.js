@@ -47,5 +47,21 @@ test('(4) a child the quote names by the first name only and the Fact Find with 
 
 test('versions: Studio 3.10.12 (the reader stays 3.10.11: no reading changed); the changed files carry new tags', () => {
   assert.strictEqual(schema.pageVersion, '3.10.12'); assert.strictEqual(docs.READER, '3.10.11');
-  const h = app('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210b') >= 0, f));
+  const h = app('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210b') >= 0, f));
+});
+
+/* Golden-proposal audit A (WR Skills Fixes 2, on 07085a4): the FNA of the proposed golden must balance (a locked golden never holds a red
+   "Does not balance"). The proposal's invented fixture lives in the repository and balances in every set of lines; the render script uses it.
+   Fails on 07085a4 (neither file was in the repository; the scratch fixture had life 27,500 against LSD and IP 29,500). */
+test('Studio 3.10.12 golden audit A: the proposal fixture balances (life = LSD = IP income protected), and the render script uses it', () => {
+  const root = path.join(__dirname, '..');
+  const fx = path.join(root, 'tests', 'fixtures', 'tess-tablet.js'), rs = path.join(root, 'docs', 'golden-proposal-3.10.12', 'render.js');
+  assert.ok(fs.existsSync(fx), 'the fixture is in the repository'); assert.ok(fs.existsSync(rs), 'the render script is in the repository');
+  assert.ok(/tess-tablet\.js/.test(fs.readFileSync(rs, 'utf8')), 'the render script uses the shared fixture');
+  const FX = require(fx);
+  FX.args().slice(1).forEach((L, k) => {
+    const sum = (f) => L.reduce((a, l) => a + (l[f] && l[f].monthly || 0), 0);
+    assert.strictEqual(sum('life'), sum('lsd'), 'set ' + k + ': life ' + sum('life') + ' = LSD ' + sum('lsd'));
+    assert.strictEqual(sum('ip'), sum('lsd'), 'set ' + k + ': IP ' + sum('ip') + ' = LSD ' + sum('lsd'));
+  });
 });

@@ -480,7 +480,7 @@
     if (sub === 'fna') return out + linesTable(q, false, q.disabilityAge || s.header.disabilityAge);          /* Studio 3.9.2: status, rates, ACI and premium are in the heading card and the table; the Instalment Protector sentence is in the key points */
     var rows = PILL_ROW.map(function (r) {
       var p = r[0], life = p === 'life', v = function (n) { return p === 'ip' ? PM(n) : A(n); };
-      return '<tr data-pil="' + p + '">' + td('<b>' + (p === 'ip' ? 'Income protector (R p.m.)' : r[1]) + '</b>', 'l') + td(v(sf.fna[p])) + td(sf.group[p] ? v(sf.group[p]) : '<span class="none">&ndash;</span>') + td(life && sf.pi.gross ? A(sf.pi.gross) : '<span class="none">&ndash;</span>') + td(life && sf.rf.value ? A(sf.rf.value) : '<span class="none">&ndash;</span>') + td(v(sf.cover[p])) + td(v(sf.short[p]), 'sf') + '</tr>';
+      return '<tr data-pil="' + p + '">' + td('<b>' + (p === 'ip' ? 'Income protector (R p.m.)' : r[1]) + '</b>', 'l') + td(v(sf.fna[p])) + td(sf.group[p] ? v(sf.group[p]) : '<span class="na">N/A</span>') + td(life && sf.pi.gross ? A(sf.pi.gross) : '<span class="na">N/A</span>') + td(life && sf.rf.value ? A(sf.rf.value) : '<span class="na">N/A</span>') + td(v(sf.cover[p])) + td(v(sf.short[p]), 'sf') + '</tr>';
     }).join('');
     return out + tbl([20, 13, 13, 13, 14, 13, 14], th('', '', 'l') + th('Need') + th('Group risk benefits') + th('Investments') + th('Retirement & pension funds') + th('Current cover') + th('Shortfall'), rows) +
       note('Worked out from the ' + calc.quoteId(q) + '. Your investments and retirement funds count towards the life cover shortfall; your group benefits count towards their own cover. Your personal risk policies are not counted.');

@@ -681,3 +681,8 @@ small.pnote { color: #555; }
 small.bname { display: block; color: #5a646c; font-size: 10.5px; line-height: 1.2; overflow-wrap: normal; word-break: normal; white-space: normal; margin-top: 1px; }          /* Studio 3.10.11 (item 2): the benefit's name under its amount */
 .ovt tr.ln > td.c:not(.retr):not(.aci1c):not(.prem1c) > span { display: block; }          /* Studio 3.10.12 (item 1): in a need line's cell the lump sum is on its own line and the monthly figure on the line under it (then its label), as plain text */
 .ovt tr.closedtot td.cwait span, .ovt tr.closedtot td.caci span, .ovt tr.closedtot td.cabi span { display: block; white-space: normal; font-size: 12px; font-weight: 600; line-height: 1.3; padding: 0; overflow-wrap: normal; }          /* Studio 3.10.12 (item 5): each value of the closed row on its own line, inside its own column */
+
+/* Studio 3.10.12 (golden audit, WR Skills Fixes 2): in a quote's table p.m. sits under its figure, as on the policy card, so the income protector figure keeps the size of the other columns (C); a child's name and surname on one line, as in the Presentation and the PDF (B) */
+.ovt.qlines td.c small.pm { display: block; margin-left: 0; }
+.ovt td.need .two.cname { display: block; }
+.ovt td.need .two.cname > span + span { margin-left: 0.3em; }

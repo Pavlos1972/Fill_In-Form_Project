@@ -484,7 +484,7 @@
     var inpR = function (path, kind, cls, ph) { if (!ro) return inp(path, kind, cls, ph); var v = store.pathGet(state, path); return roShow(v, kind, path); };
     var inpShowR = function (path, kind, cls, shown, title) { if (!ro) return inpShow(path, kind, cls, shown, title); return roShow(shown, kind, path); };
     var need = '<b>' + esc(r.need) + '</b>';
-    if (l.type === 'child') need += '<div class="two">' + inpR(p + '.name', 'text', '', 'Name') + inpR(p + '.sname', 'text', '', 'Surname') + '</div>';
+    if (l.type === 'child') need += '<div class="two' + (ro ? ' cname' : '') + '">' + inpR(p + '.name', 'text', '', 'Name') + inpR(p + '.sname', 'text', '', 'Surname') + '</div>';
     else if (l.type === 'debt') need += '<div class="two">' + inpR(p + '.debt', 'text', '', 'Debt') + inpR(p + '.bank', 'text', '', 'Bank') + '</div>' + (r.bankNA ? '<small class="amberline banknk">Bank not known</small>' : '') + (r.payNote ? '<small class="paynote">' + esc(r.payNote) + '</small>' : '');          /* Studio 3.5.4 (item 5); Studio 3.7 (item 5): who pays it */
     else if (l.type === 'other' && !c.kind) need = '<b class="jneed' + (r.other ? ' jother' : '') + '">' + esc(r.need) + '</b>' + (ro ? '<small class="pdesc">' + esc(calc.isJoint(c) ? (l.label || c.product || '') : (r.sub || l.label || c.product || '')) + '</small>' : inp(p + '.label', 'text', '', 'Description'));          /* Studio 3.10.9 (audit fault 2): the life's name in bold, the product or benefit small under it, as on the joint card and in the mock-up */
     else if (l.type === 'other') need = (calc.isJoint(c) ? '<b class="jneed' + (r.other ? ' jother' : '') + '">' + esc(r.need) + '</b>' : '') + (ro ? '<b class="qlabel">' + esc(l.label || '') + '</b>' : inp(p + '.label', 'text', '', 'Description'));          /* Studio 3.10.11 (item 9): a quote's benefit line names its benefit as plain text too */          /* Studio 3.10 (item 2): a joint policy's row names the life it covers */
@@ -1066,7 +1066,7 @@
   function shortfallTable() {
     var s = calc.shortfall(state); if (!s.has) return '';
     var rows = [['life', 'Life cover', R], ['sev', 'Severe illness', R], ['lsd', 'Lump sum disability', R], ['ip', 'Income protector (R p.m.)', R]];
-    var none = '<span class="none">&ndash;</span>', sf = '<div class="ovw"><table class="ovt sf"><thead><tr><th>Pillar</th><th>Need</th><th>Group risk benefits</th><th>Investments</th><th>Retirement &amp; pension funds</th><th>Current cover</th><th>Shortfall</th></tr></thead><tbody>' + rows.map(function (r) {
+    var none = '<span class="na">N/A</span>', sf = '<div class="ovw"><table class="ovt sf"><thead><tr><th>Pillar</th><th>Need</th><th>Group risk benefits</th><th>Investments</th><th>Retirement &amp; pension funds</th><th>Current cover</th><th>Shortfall</th></tr></thead><tbody>' + rows.map(function (r) {
       var k = r[0], life = k === 'life';
       return '<tr><td>' + r[1] + '</td><td class="c">' + (k === 'ip' ? pm(s.fna[k]) : amt(s.fna[k])) + '</td><td class="c">' + (s.group[k] ? (k === 'ip' ? pm(s.group[k]) : amt(s.group[k])) : none) + '</td><td class="c">' + (life && s.pi.gross ? amt(s.pi.gross) : none) + '</td><td class="c">' + (life && s.rf.value ? amt(s.rf.value) : none) + '</td><td class="c">' + (k === 'ip' ? pm(s.cover[k]) : amt(s.cover[k])) + '</td><td class="c"><b class="a sfv">' + (k === 'ip' ? R(s.short[k]) + ' p.m.' : R(s.short[k])) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>';
@@ -1461,6 +1461,11 @@
       var cs = getComputedStyle(td), room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), fs = parseFloat(getComputedStyle(nums[0]).fontSize) || 13;
       var wide = function (n) { var w = n.getBoundingClientRect().width, pm = n.nextElementSibling; if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room + 0.5; };
       while (fs > 9 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
+    });
+    [].forEach.call(document.querySelectorAll('#main .ovt.qlines tr.tot'), function (tr) {          /* Studio 3.10.12 (golden audit C): a quote table's totals row prints every figure at one size, the smallest any of its cells needs */
+      var nums = [].slice.call(tr.querySelectorAll('td.c .a')); if (nums.length < 2) return;
+      var fs = Math.min.apply(null, nums.map(function (n) { return parseFloat(getComputedStyle(n).fontSize) || 13; }));
+      nums.forEach(function (n) { if ((parseFloat(getComputedStyle(n).fontSize) || 13) !== fs) n.style.fontSize = fs + 'px'; });
     });
     fitInputs();
   }
