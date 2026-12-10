@@ -77,8 +77,8 @@ srv.listen(0, async () => {
   const ovList = await ls(['NB', 'Marsh, Daniel', '1. Overview', names.year]);
   ok(ovList && ovList.includes(names.ov + '.json'), '1. the overview is in 1. Overview\\' + names.year + ' as ' + names.ov + ': ' + (ovList || []).join(' | '));
   const clash = await p.evaluate(() => OV.check.run(OV.app.state, { ran: true }).problems.filter(x => x.id === 'ffclash').map(x => x.message));
-  /* Studio 3.10.2: the schedule's premium includes the R20.00 BrightRock policy fee (R4,850 + R20) */
-  ok(clash.length === 1 && /R4,000/.test(clash[0]) && /R4,870/.test(clash[0]), '1. the clash is an amber check with both values: ' + clash.join(' / '));
+  /* Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here) */
+  ok(clash.length === 1 && /R4,000/.test(clash[0]) && /R4,850/.test(clash[0]), '1. the clash is an amber check with both values: ' + clash.join(' / '));
   ok(/Fact Find/.test(await toast()), '1. the message says the Fact Find was updated: ' + (await toast()).slice(0, 160));
   await p.screenshot({ path: out + '/s36-saved.png', clip: { x: 0, y: 0, width: 1440, height: 400 } });
   await p.evaluate(() => OV.app.save()); await p.waitForTimeout(700);

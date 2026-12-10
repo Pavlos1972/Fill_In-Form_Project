@@ -4,6 +4,14 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.14: 10 December 2026 (Paul's rule 10/12 17:12 and his GO)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed. Overview contract revision yy: two optional keys on a BrightRock policy item and quote, `premIncl` and `premExcl` (the printed totals including and excluding the policy fee); `premium` is the printed total including the fee, never + R20.00 (revision nn's adding withdrawn); `feeAssumed` no longer written.**
+- The reading (prompts): a BrightRock quote and policy schedule return `premIncl`, `premExcl`, `policyFee` and `premium` (the including total), never a fee added or subtracted. Reader 3.10.14 (`READS.premFee`): a BrightRock document read by an older reader is read once more on the next Load.
+- `calc.readFee`, `calc.feeChecks`, `calc.filePremium`; `calc.settleFee` never adds (it only takes back an earlier Studio's R20.00 when the file name's premium proves it); `calc.exFee` = the printed excluding total (for comparisons only); `calc.alignPremiums` compares a letter's figures with the premium as printed.
+- Checks: `premium.check` (red: including is not excluding + fee; the file name's premium differs by more than R0.05; an excluding total with no fee printed) and `premium.reread` (amber: a premium an earlier Studio topped up, with no premium in the file name). A check carries `severity` `red` or `amber`.
+- Page 3.10.14 (reader 3.10.14); tags `20261210d` for every Studio script and style sheet that had `20261210c`, and `ov-docs.js`.
+
 ## Client Overview Studio 3.10.13: 10 December 2026 (Paul's GO: "GO, and yes, rewrite the BrightRock golden for item 2")
 
 - **No id, list, box or choice of the Fact Find or the two applications changed. Overview contract revision ww: one optional key, `aciFrom` on a current policy (where an ACI filled from a classic overview came from). Revision xx: one optional top-level key, `sectionComments` (item 4).**

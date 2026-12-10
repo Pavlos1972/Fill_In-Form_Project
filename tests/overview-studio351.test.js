@@ -121,10 +121,10 @@ test('(16:18) an opened policy\'s detail opens below the Total row (policies, in
 });
 
 test('the page is 3.5.1 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[123456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[123456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abc]))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abc]))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcd]))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcd]))').test(html), f + '.css'));
 });
 
 test('(16:23) does it have a change moment pay-out: the document\'s own statement (has / none / not stated) is read and decides the one line; a missing guide never says "does not have"', () => {

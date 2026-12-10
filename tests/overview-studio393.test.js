@@ -137,7 +137,7 @@ test('(5) the panel has NO voice: no microphone, speech or dictation code; the S
 });
 
 test('version 3.9.3', () => {
-  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.(?:[123456789]|10|11|12|13))?$/);
+  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14))?$/);
 });
 
 /* The Fix Skills chat's pre-test of 3.9.3 (a real scanned Cover Summary): its ONLY smoker text is the life assured's line on page 1, "Name: <name> (male, non-smoker)". */
@@ -158,6 +158,7 @@ test('(2, fix) a policy or quote read by an OLDER reader with no rates is read a
   const D = OV.docs, s = LV.build(OV), p = pol(s), q = sv(s), F = 'BR Cover Summary - 21.10.26.pdf', G = 'BR Serv Shortfall - x.pdf';
   p.src = Object.assign({}, p.src || {}, { kind: 'schedule', file: F }); p.termsCheck = { status: 'printed' }; delete p.rates;
   q.src = { file: G }; (q.lines || []).forEach(l => { l.st = 'verify'; }); q.printedTerms = { status: 'none', cells: [], exclusions: [] }; q.rates = '';
+  p.premIncl = p.premium; p.premExcl = null; q.premIncl = q.premium; q.premExcl = null;          // Studio 3.10.14: already read for its premium including the policy fee (that reason to read again is tested in overview-studio31014)
   s.documents = [{ id: 'd1', file: F, block: 'policies', how: 'read', at: '2026-12-04T18:55:00.000Z', reader: '3.9.2' }, { id: 'd2', file: G, block: 'svShortfall', how: 'read', at: '2026-12-04T18:55:00.000Z', reader: '3.9.2' }];
   assert.ok(D.stalePolicy(p, s), 'the policy read by 3.9.2 with its terms but no rates is read again');
   assert.ok(D.staleQuote(q, s), 'the same for a quote');
@@ -169,5 +170,5 @@ test('(2, fix) a policy or quote read by an OLDER reader with no rates is read a
   delete p.rates; q.rates = '';
   s.documents.push({ id: 'd3', file: F, block: 'policies', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER }, { id: 'd4', file: G, block: 'svShortfall', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER });
   assert.ok(!D.stalePolicy(p, s) && !D.staleQuote(q, s), 'read by this reader and still no rates (the document says nothing): not read again at every Load');
-  assert.ok(/^3\.(9\.3|10\.7|10\.10|10\.11|10\.13)$/.test(D.READER));
+  assert.ok(/^3\.(9\.3|10\.7|10\.10|10\.11|10\.13|10\.14)$/.test(D.READER));
 });

@@ -40,8 +40,8 @@ srv.listen(0, async () => {
     ok(await p.evaluate(() => !!document.querySelector('#pres:not([hidden])') && !!document.querySelector('.appov')), 'the Presentation stays open underneath (no tab or screen change)');
     const sr = fr ? await fr.evaluate(() => { const f = SR.app.state.f; return { fname: f.fname.v, sname: f.sname.v, insurer: f.insurer.v, quote: f.quote.v, name: f.quote_name.v, premium: f.premium.v, st: f.quote.st }; }) : {};
     ok(sr.fname === LV.FF.f.fname.v && sr.sname === LV.FF.f.sname.v, 'filled from the Fact Find (the client): ' + JSON.stringify(sr));
-    /* Studio 3.10.2: the BrightRock quote's premium carries the R20.00 policy fee into the application (3,150.50 + 20) */
-    ok(sr.insurer === 'Brightrock' && sr.quote === '130000502' && sr.name === 'BrightRock FNA CP 130000502, 20/11/2026' && /3 170\.50/.test(sr.premium) && sr.st === 'verify', 'filled from the quote (insurer, CP number, the quote\'s name and type, premium), amber to verify');
+    /* Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here) */
+    ok(sr.insurer === 'Brightrock' && sr.quote === '130000502' && sr.name === 'BrightRock FNA CP 130000502, 20/11/2026' && /3 150\.50/.test(sr.premium) && sr.st === 'verify', 'filled from the quote (insurer, CP number, the quote\'s name and type, premium), amber to verify');
     await p.screenshot({ path: out + '/s40-risk-application.png' });
     /* Save works as on its own page */
     await fr.evaluate(() => {

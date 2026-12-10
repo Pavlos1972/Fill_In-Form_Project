@@ -43,16 +43,16 @@ test('item 1: the FNA the Needs & shortfall page is worked from carries its CP n
 
 test('item 1: every quote heading reads "<Insurer> <kind> CP <number> · <date>"; another insurer\'s number is "Quote <number>"', () => {
   const s = marsh(), q = s.blocks.fna.quotes[0];
-  // Studio 3.10.2: + BrightRock policy fee
-  assert.match(calc.quoteHeading(q, s), /^BrightRock FNA CP 110000001 · 10\/12\/2025 · R10,420\.00 p\.m\.$/);
+  // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
+  assert.match(calc.quoteHeading(q, s), /^BrightRock FNA CP 110000001 · 10\/12\/2025 · R10,400\.00 p\.m\.$/);
   assert.strictEqual(calc.cpRef({ insurer: 'Other Co', number: '55' }), 'Quote 55');
   assert.strictEqual(calc.quoteId({ insurer: 'BrightRock', kind: 'reduced' }), 'BrightRock Reduced CP number not on file · date not on file', 'a missing number or date is said, never left out');
 });
 
 test('item 2: a servicing quote names its own CP number and date AND the policy it is on, on all three outputs', () => {
   const s = marsh(), q = svChange(s);
-  // Studio 3.10.2: + BrightRock policy fee
-  assert.strictEqual(calc.quoteHeading(q, s), 'BrightRock Servicing change CP 120000002 · 05/11/2026 · on BrightRock policy 700000001 · R6,140.00 p.m.');
+  // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
+  assert.strictEqual(calc.quoteHeading(q, s), 'BrightRock Servicing change CP 120000002 · 05/11/2026 · on BrightRock policy 700000001 · R6,120.00 p.m.');
   assert.ok(pageText(s, 'servicing').includes('BrightRock Servicing change CP 120000002 · 05/11/2026 · on BrightRock policy 700000001'), 'the PDF');
   assert.ok(/calc\.quoteHeading\(q, state\)/.test(app('js/ov-ui.js')) && /calc\.quoteHeading\(q, state\(\)\)/.test(app('js/ov-present.js')) && /calc\.quoteHeading\(q, state\)/.test(app('js/ov-pdf.js')), 'the Studio, the Presentation and the PDF pass the overview so the policy is found');
   const loose = Object.assign({}, q, { onPolicy: { insurer: 'BrightRock', number: '' } });
@@ -79,7 +79,7 @@ test('item 4 (Paul 11:12): a Studio reading\'s cost is taken off the Fact Find\'
 });
 
 test('the page is 3.5.5, the layout stays 0.1; the changed files carry new tags; the quote table is untouched (its code did not change)', () => {
-  assert.ok(/^3\.(5\.[56]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[56]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:2026120(?:3[bcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abc])').test(html), f));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:2026120(?:3[bcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcd])').test(html), f));
 });

@@ -24,8 +24,8 @@ const FILES = {
 
 /* the state, built in Node from the invented fixture */
 const s = DM.build(OVn);
-/* Studio 3.10.2: settling adds the R20.00 BrightRock policy fee to the schedule's premium (R4,870); the Fact Find says the same here, so the policy row is checked by the page and the printed total stays the ONE check on it */
-(s.factFind.facts.risk || []).forEach(r => { if (r.ffKey === s.blocks.policies.items[0].ffKey) r.spend = s.blocks.policies.items[0].premium + 20; });
+/* Studio 3.10.14 (Paul 10/12 17:12): the schedule's premium stays as saved (3.10.2 added R20.00 here, and this line matched the Fact Find to it); the Fact Find says the same, so the policy row is checked by the page and the printed total stays the ONE check on it */
+(s.factFind.facts.risk || []).forEach(r => { if (r.ffKey === s.blocks.policies.items[0].ffKey) r.spend = s.blocks.policies.items[0].premium; });
 OVn.check.settleAll(s);
 const B = s.blocks, pol = B.policies.items[0], fna = B.fna.quotes[0];
 fna.cmpFile = 'BR CMPO - 110000001.pdf';

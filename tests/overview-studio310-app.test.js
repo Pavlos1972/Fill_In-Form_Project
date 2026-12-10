@@ -33,8 +33,8 @@ test('ONLY a new quote pending or accepted has an Application: never a servicing
 
 test('what the button hands to the form: insurer, quote number, the quote\'s name and type, premium or contribution, start date (no existing policy number)', () => {
   const { s, f } = withFna('accepted'); f.startDate = '01/01/2027';
-  // Studio 3.10.2: + BrightRock policy fee
-  assert.deepStrictEqual(calc.appQuote(s, f), { app: 'risk', insurer: 'BrightRock', number: '130000502', name: 'BrightRock FNA CP 130000502, 20/11/2026', premium: 3170.5, startDate: '01/01/2027' });
+  // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
+  assert.deepStrictEqual(calc.appQuote(s, f), { app: 'risk', insurer: 'BrightRock', number: '130000502', name: 'BrightRock FNA CP 130000502, 20/11/2026', premium: 3150.5, startDate: '01/01/2027' });
   const it = store.newProposed(); it.type = 'Retirement annuity (RA)'; it.provider = 'Old Mutual'; it.quote = 'Q7788'; it.contribution = 'monthly'; it.monthly = 2500; s.blocks.proposed.items.push(it);
   const q = calc.appQuote(s, it);
   assert.strictEqual(q.app, 'invest'); assert.strictEqual(q.insurer, 'Old Mutual'); assert.strictEqual(q.number, 'Q7788'); assert.strictEqual(q.amount, 2500); assert.strictEqual(q.contribution, 'monthly'); assert.match(q.name, /Old Mutual Retirement annuity \(RA\) quote Q7788/);
@@ -66,5 +66,5 @@ test('the hand-over of a quote: kept for the page that opens (?quote=1), read on
   assert.match(app('js/ov-ui.js'), /data-appq/); assert.match(app('js/ov-present.js'), /data-act="appq"/); assert.ok(!/appFor|appbtn/.test(app('js/ov-pdf.js')), 'no button in the PDF');
   assert.match(app('js/ov-ui.js'), /short-risk\.html' : 'capture-sheet\.html'\) \+ '\?from=factfind&quote=1/, 'the real forms open, filled from the Fact Find and the quote');
   ['js/sr-ui.js', 'js/cs-ui.js'].forEach(f => assert.match(app(f), /loadFromQuote/, f));
-  assert.match(schema.pageVersion, /^3\.10(?:\.(?:[123456789]|10|11|12|13))?$/);
+  assert.match(schema.pageVersion, /^3\.10(?:\.(?:[123456789]|10|11|12|13|14))?$/);
 });
