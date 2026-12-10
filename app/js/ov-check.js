@@ -540,6 +540,7 @@
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
     n += calc.settlePolicyTerms(state);
     n += calc.settleLatestAll(state);
+    calc.active(state.blocks.policies.items).forEach(function (x) { n += calc.settleAciAbi(x); });          /* Studio 3.10.13 (item 1, Paul's rule): the Premium structure gives the ACI, the cover increase the ABI, also in a file saved before (after the latest-dated source has settled) */
     n += calc.linkFfRows(state);          /* Studio 3.10.11 (item 6): a Fact Find row with no number joins its one schedule, or is an amber note */          // Studio 3.10.8 (Paul 13:04): per figure the latest-dated source of each current policy wins, also in a file saved before          // Studio 3.9: a current policy's loadings and exclusions from its own documents
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check

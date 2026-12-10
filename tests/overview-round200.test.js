@@ -175,7 +175,7 @@ test('the Type of servicing moves a quote (and its counter offers) to the block 
 test('a schedule the Fact Find does not list is added and marked; when the Fact Find gets the policy it joins that row (no copy)', () => {
   const ui = app('js/ov-ui.js');
   assert.ok(/!item && block === 'policies' && data/.test(ui) && /notInFF: true/.test(ui) && /D\.applyPolicy\(state, item, data, name\)/.test(ui) && /Not in the Fact Find - add it there too/.test(ui), 'put() adds it, applies the schedule and says so');
-  assert.ok(/it\.notInFF \? '<b class="rednote">Not in the Fact Find - add it there too<\/b>/.test(ui), 'the policy row carries the red mark');
+  assert.ok(/(?:it\.notInFF|calc\.notInFF\(state, it\)) \? '<b class="rednote">Not in the Fact Find - add it there too<\/b>/.test(ui), 'the policy row carries the red mark');
   const s = fresh(); store.addItem(s, 'policies', { id: 'sch-1', ffKey: null, notInFF: true, wr: true, insurer: 'Hollard', product: 'Life plan', policyNo: 'H-1', premium: 300, lines: [], st: 'verify', src: null, by: 'page', removed: false });
   const before = s.blocks.policies.items.length, J = JSON.parse(JSON.stringify(FFJ)); J.l.risk.push({ d: { prov: 'Hollard', spend: 'R 320.00', broker: 'Paul K' } });
   store.fillFromFactFind(s, JSON.stringify(J), 'ff2.json');
@@ -213,7 +213,7 @@ test('the PDF and the Presentation put the pages and tabs under the same four he
 });
 
 test('the page is 2.0 or later (the layout stays 0.1), the contract says revision p with the new keys, the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12))?)$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
+  assert.ok(/^(2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13))?)$/.test(schema.pageVersion), 'the page is 2.0 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.9'), 'compared as decimals');
   const html = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210)[a-z]').test(html), f));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210)[a-z]').test(html), f + '.css'));

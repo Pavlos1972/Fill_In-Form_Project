@@ -1,0 +1,122 @@
+/* Client Overview Studio 3.10.13 (Paul's GO 10/12) on the real page. INVENTED only: the fixture client Lena Voss, "Insurer X", policy numbers 9000000xx, invented file names and figures.
+   A. A real Load (the reading stood in for, as the other scripts do) of a Fact Find with FIVE numberless, premiumless Insurer X rows and four Insurer X schedules:
+      (0) every schedule is added by its own number, never "more than one item could be this one ... Use the Upload button"; the business schedule is keyman;
+      (3) ONE Personal or business question, for the leftover row only: it names the row's product (its Fact Find notes) and has a Cancel button that closes it and changes nothing;
+      (1) the schedule's Premium structure "AGE / LIFE COVER RATED, Cover Increase 5 %": ACI "Age rated" and ABI 5% on the Studio (closed and open), in the PDF and in the Presentation;
+      (2) the table is mixed (BrightRock and Insurer X): the Retrenchment protector column stays, N/A on the BrightRock rows.
+   B. (2) Lena's own all-BrightRock overview: no Retrenchment protector heading or cell on the Studio (closed and open), in the Presentation or in the PDF.
+   Fails on 5c3e9f1 (3.10.12). */
+const { chromium } = require(process.argv[2] + '/playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const dir = process.argv[3], out = process.argv[4];
+const LV = require('../fixtures/lena-voss.js');
+global.FF = { util: require(path.resolve(dir) + '/js/util.js') }; global.window = global.window || global;
+const OVn = { schema: require(path.resolve(dir) + '/js/ov-schema.js'), calc: require(path.resolve(dir) + '/js/ov-calc.js'), store: require(path.resolve(dir) + '/js/ov-store.js'), docs: require(path.resolve(dir) + '/js/ov-docs.js'), check: require(path.resolve(dir) + '/js/ov-check.js') };
+const clone = x => JSON.parse(JSON.stringify(x));
+const X = 'Insurer X';
+const FFJ = clone(LV.FF);
+FFJ.l.risk = FFJ.l.risk.concat(['Keyman Cover', 'Life Plan Alpha', 'Life Plan Beta', 'Life Plan Gamma', 'Income Cover Delta 15000 pm'].map(n => ({ d: { prov: X, spend: '', broker: 'Other broker', notes: n } })));
+const SCHED = [
+  ['900000001', 'X Business Keyman Life PS - 900000001 - 02.03.26.pdf', 'Keyman Cover'],
+  ['900000002', 'X Personal Life PS - 900000002 - 02.03.26.pdf', 'Life Plan Alpha'],
+  ['900000003', 'X Personal Life PS - 900000003 - 02.03.26.pdf', 'Life Plan Beta'],
+  ['900000004', 'X Personal Life PS - 900000004 - 02.03.26.pdf', 'Life Plan Gamma']
+];
+const READ = {};
+SCHED.forEach(([no, , product]) => { READ['SCHED-' + no] = { insurer: X, product: product, policyNo: no, doc: '01/03/2020', premium: 400 + Number(no.slice(-1)), lines: [{ type: 'other', label: product, life: { lump: 1000000 + Number(no.slice(-1)) } }] }; });
+READ['SCHED-900000002'].premiumStructure = 'AGE\nLIFE COVER RATED\nCover Increase 5 %';          // Paul's case: "AGE" over "LIFE COVER RATED" on two lines, the cover increase beside it
+/* B: Lena's own overview (one BrightRock policy) */
+const sB = LV.build(OVn, clone(LV.FF)); OVn.check.settleAll(sB);
+const STATE_B = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(sB));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };
+const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, dd) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); r.end(dd); }); });
+let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
+const init = R => {
+  window.__read = R; window.__dlgs = [];
+  const real = window.fetch.bind(window);
+  window.fetch = (url, opt) => {
+    if (String(url).indexOf('api.anthropic.com') < 0) return real(url, opt);
+    const body = JSON.parse(opt.body), txt = atob(body.messages[0].content[0].source.data);
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(window.__read[txt] || {}) }], usage: { input_tokens: 5, output_tokens: 5 } }) });
+  };
+  /* every Personal or business question is recorded (its text and buttons) and answered with Cancel */
+  new MutationObserver(() => { const d = document.querySelector('dialog.ptypedlg[open]'); if (d && !d.dataset.seen) { d.dataset.seen = '1'; window.__dlgs.push({ text: d.innerText, btns: [...d.querySelectorAll('[data-pt]')].map(b => b.getAttribute('data-pt') + ':' + b.innerText.trim()) });
+    setTimeout(() => { const c = d.querySelector('[data-pt="cancel"]'); if (c) c.click(); else d.dispatchEvent(new Event('cancel')), d.close(); }, 30); } }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+};
+/* the policies tables on the Studio: headings and Retrenchment cells */
+const studioRetr = () => ({ heads: [...document.querySelectorAll('#main th')].filter(h => /Retrenchment/i.test(h.innerText)).length, cells: [...document.querySelectorAll('#main td.retr')].map(c => c.innerText.trim()) });
+srv.listen(0, async () => {
+  const addr = 'http://localhost:' + srv.address().port + '/';
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
+  const errs = [];
+  try {
+    /* ---------- A ---------- */
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await ctx.addInitScript(init, READ);
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', x => x.accept());
+    await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
+    await p.evaluate(() => FF.lookup.saveSettings(Object.assign({}, FF.lookup.getSettings(), { apiKey: 'sk-test-key' })));
+    await p.evaluate(t => OV.app.fillFactFindText(t, 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json'), JSON.stringify(FFJ)); await p.waitForTimeout(300);
+    const before = await p.evaluate(() => OV.app.state.blocks.policies.items.filter(i => !i.removed && /insurer x/i.test(i.insurer || '')).length);
+    ok(before === 5, 'A. the set-up: five numberless Insurer X rows from the Fact Find: ' + before);
+    await p.evaluate(S => OV.app.ingest(S.map(([no, name]) => new File(['SCHED-' + no], name, { type: 'application/pdf' })), { block: 'policies' }), SCHED);
+    await p.waitForTimeout(1500);
+    const L = await p.evaluate(() => {
+      const st = OV.app.state, X = st.blocks.policies.items.filter(i => !i.removed && /insurer x/i.test(i.insurer || ''));
+      return { toast: (document.querySelector('#toast') || {}).textContent || '', log: document.body.innerText.match(/more than one item could be this one[^\n]*/g) || [],
+        pols: X.filter(i => i.policyNo).map(i => ({ no: i.policyNo, ff: !!i.ffKey, notInFF: !!i.notInFF, type: OV.calc.policyTypeOf(st, i) })), left: X.filter(i => !i.policyNo).map(i => ({ type: i.policyType || null })) };
+    });
+    ok(!L.log.length && !/Upload button/.test(L.toast), '(0) no schedule is refused as "more than one item could be this one ... Use the Upload button": ' + JSON.stringify(L.log.concat(/Upload button/.test(L.toast) ? [L.toast] : [])));
+    ok(L.pols.map(x => x.no).sort().join(',') === '900000001,900000002,900000003,900000004', '(0) four policies, each under its own number: ' + JSON.stringify(L.pols));
+    ok(L.pols.every(x => x.ff && !x.notInFF), '(0) each schedule joined a Fact Find row (none is "Not in the Fact Find")');
+    ok((L.pols.filter(x => x.no === '900000001')[0] || {}).type === 'keyman', '(0) the Business Keyman schedule is a keyman policy');
+    const D = (await p.evaluate(() => window.__dlgs)).filter(d => /Insurer X/.test(d.text));          // Lena's own BrightRock row has no schedule here: it is asked about as before
+    ok(D.length === 1, '(3) ONE Insurer X Personal or business question (the leftover row only; the four schedules settle themselves by their labels): ' + D.length + ' ' + JSON.stringify(D.map(d => d.text.slice(0, 120))));
+    ok(D.length >= 1 && /Income Cover Delta/.test(D[0].text) && /no policy number/.test(D[0].text), '(3) the question names the row by its Fact Find product and cover: ' + JSON.stringify(D[0] && D[0].text.slice(0, 200)));
+    ok(D.length >= 1 && D[0].btns.some(x => /^cancel:Cancel$/.test(x)), '(3) the question has a Cancel button: ' + JSON.stringify(D[0] && D[0].btns));
+    ok(L.left.length === 1 && L.left[0].type === null, '(3) Cancel changed nothing: the leftover row has no type chosen: ' + JSON.stringify(L.left));
+    ok(!(await p.$('dialog.ptypedlg[open]')), '(3) Cancel closed the question');
+    /* (1) and the mixed table (2) on the Studio */
+    await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400);
+    const cardOf = () => { const t = [...document.querySelectorAll('#main tbody')].filter(x => /900000002/.test(x.innerText))[0]; let txt = ''; for (let e = t; e && !(e !== t && /900000003|900000001|900000004|700700001/.test(e.innerText)); e = e.nextElementSibling) txt += ' ' + e.innerText; return txt.replace(/\s+/g, ' '); };
+    for (const open of [false, true]) {
+      await p.evaluate(o => OV.app.openAll(o), open); await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(400);
+      const c = await p.evaluate(cardOf), R = await p.evaluate(studioRetr);
+      ok(/Age rated/i.test(c) && /\b5\s?%/.test(c), '(1) Studio ' + (open ? 'open' : 'closed') + ': ACI "Age rated" and ABI 5% on the policy: ' + c.slice(0, 260));
+      ok(R.heads >= 1 && R.cells.length >= 1, '(2) Studio ' + (open ? 'open' : 'closed') + ': the mixed table keeps the Retrenchment protector column: ' + JSON.stringify(R));
+    }
+    /* the edit boxes: the ACI and ABI the policy holds */
+    const E = await p.evaluate(() => { const it = OV.app.state.blocks.policies.items.filter(i => i.policyNo === '900000002')[0]; return { aci: it.aciText || '', abi: it.abi }; });
+    ok(/age rated/i.test(E.aci) && Number(E.abi) === 5, '(1) the policy holds ACI "Age rated" and ABI 5 (what the edit boxes show): ' + JSON.stringify(E));
+    const pdf = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
+    ok(/Age rated/i.test(pdf), '(1) the PDF prints "Age rated"');
+    ok(/Retrenchment protector/.test(pdf), '(2) the PDF of a mixed overview keeps the Retrenchment protector heading');
+    await p.evaluate(async () => { OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 500)); });
+    const P1 = await p.evaluate(async () => { const t = [...document.querySelectorAll('[data-act="poltab"]')].filter(x => /900000002/.test(x.innerText))[0]; if (t) t.click(); await new Promise(r => setTimeout(r, 400)); return document.querySelector('#pres').innerText.replace(/\s+/g, ' '); });
+    ok(/Age rated/i.test(P1) && /\b5\s?%/.test(P1), '(1) the Presentation: ACI "Age rated" and ABI 5%');
+    await p.evaluate(() => OV.present.close());
+    await p.screenshot({ path: out + '/s31013-mixed.png', fullPage: true });
+    await ctx.close();
+    /* ---------- B ---------- */
+    const c2 = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./answer-type.js')(c2);
+    const q = await c2.newPage(); q.on('pageerror', e => errs.push(String(e))); q.on('dialog', x => x.accept());
+    await q.goto(addr + 'overview.html'); await q.waitForTimeout(900); if (await q.$('#restoreDraft')) await q.click('#restoreNew');
+    await q.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 10.12.26.json'), STATE_B); await q.waitForTimeout(400);
+    for (const open of [false, true]) {
+      await q.evaluate(o => OV.app.openAll(o), open); await q.evaluate(() => OV.app.go('policies')); await q.waitForTimeout(400);
+      const R = await q.evaluate(studioRetr), cols = await q.evaluate(() => [...document.querySelectorAll('#main table.pcards')].map(t => t.querySelectorAll('colgroup col').length));
+      ok(R.heads === 0 && R.cells.length === 0, '(2) Studio ' + (open ? 'open' : 'closed') + ', all BrightRock: no Retrenchment protector heading or cell: ' + JSON.stringify(R));
+      ok(cols.length && cols.every(n => n === 10), '(2) Studio ' + (open ? 'open' : 'closed') + ': the card grid has ten columns: ' + JSON.stringify(cols));
+    }
+    const dot = await q.evaluate(() => [...document.querySelectorAll('#main tr.totnote')].map(r => r.innerText.trim()));
+    ok(dot.every(t => t && t !== '.'), '(2) the Total covers note is not left as a lone "." when it has nothing to say: ' + JSON.stringify(dot));
+    await q.screenshot({ path: out + '/s31013-brightrock.png', fullPage: true });
+    const pdfB = (await q.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
+    ok(!/Retrenchment protector/.test(pdfB), '(2) the PDF, all BrightRock: no Retrenchment protector');
+    await q.evaluate(async () => { OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 500)); });
+    const PB = await q.evaluate(async () => { const out = []; const tabs = [...document.querySelectorAll('[data-act="poltab"]')]; out.push(document.querySelector('#pres').innerText); for (const t of tabs) { t.click(); await new Promise(r => setTimeout(r, 300)); out.push(document.querySelector('#pres').innerText); } return out.join(' '); });
+    ok(!/Retrenchment/i.test(PB), '(2) the Presentation, all BrightRock: no Retrenchment protector');
+    await q.evaluate(() => OV.present.close());
+    await c2.close();
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+  } catch (e) { ok(false, 'ran: ' + e.message); } finally { await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all pass'); process.exit(bad ? 1 : 0); }
+});

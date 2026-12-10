@@ -21,7 +21,7 @@ test('the standard table: ten columns in Paul\'s order, one ACI and one premium 
   assert.deepStrictEqual(T.rows.map(r => r.type), ['household', 'debt', 'death', 'dread'], 'household, a line per debt, death-related, additional expense');
   assert.strictEqual(T.aci, calc.fmtAci(p)); assert.ok(!/base/i.test(T.aci || ''), 'never the base increase');
   assert.deepStrictEqual(T.totals.map(t => t.label), ['Policy total', 'Total income protected'], 'Studio 3.10.8 (Paul\'s mock-up): a policy\'s first totals row is Policy total');
-  assert.strictEqual(T.retrCol, true, 'Studio 3.10.8: a policy has the Retrenchment column (a quote does not)');
+  assert.strictEqual(T.pol, true, 'Studio 3.10.8: a policy has the policy layout (a quote does not)'); assert.strictEqual(T.retrCol, calc.sectionRetr(s, false), 'Studio 3.10.13 (item 2): the Retrenchment column only when a policy of the section is not BrightRock');
   assert.strictEqual(T.totals[0].life, calc.shownTotals(p).life.lump);
   for (const f of ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js']) { assert.ok(/calc\.stdTable\(/.test(app(f)), f + ' draws from the one model'); assert.ok(!/Total lump sum/.test(app(f)), f + ' never says Total lump sum'); }
 });

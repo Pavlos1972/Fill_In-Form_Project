@@ -57,7 +57,7 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.12 released; data contract revision vv |
+| Client Overview Studio | 3.10.12 released; 3.10.13 built on the branch, not merged; data contract revision ww (3.10.13) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 171, `5c3e9f1` (10 December), published (run 48545196584) |
 | Installed on Paul's laptop | Studio 3.10.12, 85 files, fingerprint `87b57ee905fff1e5` (10 December) |
@@ -65,6 +65,7 @@
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
+- Studio 3.10.13: built 10 Dec on `claude/sleepy-clarke-gztr25`, NOT merged (waits for the retest and Paul's own "merge").
 - Studio 3.10.12: PR 171, `5c3e9f1` (10 Dec).
 - Studio 3.10.11 + RA 2.3 + IA 2.1: PR 169, `87d3cb0` (10 Dec).
 - Studio 3.10.10: PR 168, `c31d6b9` (9 Dec).
@@ -75,7 +76,7 @@
 
 ## Open queue (nothing is built until Paul says)
 
-- **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). Becomes Studio 3.10.13 (Paul chose A), with items added 10 Dec 15:21: (1) ACI and ABI both from the Premium structure (pattern = ACI, cover increase = ABI) in the Astute report, classic overview and schedule; (2) no Retrenchment protector column on an all-BrightRock table, N/A on a BrightRock row in a mixed table; (3) the Personal or business pop-up uses the document's label first, shows number or product and cover, has Cancel. Explained back; NOT built: waits for Paul's own GO.
+- **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). Becomes Studio 3.10.13 (Paul chose A), with items added 10 Dec 15:21: (1) ACI and ABI both from the Premium structure (pattern = ACI, cover increase = ABI) in the Astute report, classic overview and schedule; (2) no Retrenchment protector column on an all-BrightRock table, N/A on a BrightRock row in a mixed table; (3) the Personal or business pop-up uses the document's label first, shows number or product and cover, has Cancel. Paul's GO 10 Dec ("GO, and yes, rewrite the BrightRock golden for item 2"): BUILT on the branch, waits for the retest and Paul's own "merge".
 - **This handover itself** (records-only pull request; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.

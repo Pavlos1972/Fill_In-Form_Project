@@ -127,8 +127,8 @@
         var cell = r.cells[pid]; if (cell.na) return right('N/A', { textColor: MUTED });
         return { content: '', ov: { p: pid, lump: cell.lump, monthly: cell.monthly, label: r.mneed && pid !== 'life' ? 'Income portion p.m.' : r.mlabel, need: r.mneed && pid === 'life', protector: !!cell.instalment, bname: cell.bname || '', xben: cell.xben || null, cede: cell.cede || null, pay: pid === 'life' ? r.payNote : '' }, styles: { minCellHeight: tall + (r.payNote ? 8 : 0) } };          /* Studio 3.7 (item 5): who pays the debt, in red under the life cover instalment */
       };
-      var sp = T.retrCol && r.other, grey = sp ? { textColor: MUTED, fillColor: [250, 251, 252] } : null;          /* Studio 3.10.8: the other life's row of a joint policy is greyed and never counted */
-      var row = [{ content: t(need + (sp ? '\nJoint life - not counted in ' + (T.client || 'the client') + '\'s totals' : T.retrCol && calc.isJoint(c) ? '\nJoint life - counted for ' + (T.client || 'the client') : '')),          /* Studio 3.10.9 (item 1) */ styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall, textColor: sp ? MUTED : INK } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip')];
+      var sp = T.pol && r.other, grey = sp ? { textColor: MUTED, fillColor: [250, 251, 252] } : null;          /* Studio 3.10.8: the other life's row of a joint policy is greyed and never counted */
+      var row = [{ content: t(need + (sp ? '\nJoint life - not counted in ' + (T.client || 'the client') + '\'s totals' : T.pol && calc.isJoint(c) ? '\nJoint life - counted for ' + (T.client || 'the client') : '')),          /* Studio 3.10.9 (item 1) */ styles: { halign: 'left', fontStyle: 'bold', minCellHeight: tall, textColor: sp ? MUTED : INK } }, (r.termNA ? { content: 'N/A', styles: { halign: 'left', textColor: MUTED } } : { content: t(r.term), styles: { halign: 'left' } }), pill('life'), pill('sev'), pill('lsd'), pill('ip')];
       if (T.retrCol) row.push(calc.isNum(r.retr) ? right(PM(r.retr), grey || undefined) : right('N/A', { textColor: MUTED }));          /* Studio 3.10.8 (Paul's approved mock-up): the Retrenchment column of a policy */
       row.push(r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-'));
       if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontSize: FS.small, textColor: T.aci ? INK : AMBERTXT } });          /* Studio 3.4: the small font keeps whole words in the narrow ACI column */
@@ -184,7 +184,7 @@
   function totalRows(c, bal, isPolicy) {
     var T = calc.stdTable(c, curState), cv = T.totals[0], iv = T.totals[1];
     var N = T.ncol || 10;          /* Studio 3.10.8: a policy's table has the Retrenchment column */
-    var polP = isPolicy && T.retrCol;          /* Studio 3.10.9 (the mock-up): a policy's premium sits in its Policy total row */
+    var polP = isPolicy && T.pol;          /* Studio 3.10.9 (the mock-up): a policy's premium sits in its Policy total row */
     var tot = function (label, cells, fill, reds, prem) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (x, i) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), prem != null ? [{ content: '', colSpan: 3, styles: { fillColor: fill } }, { content: t(prem), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill } }] : [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
     var red = bal && !bal.ok ? [bal.red.life, false, bal.red.lsd, bal.red.ip] : null;          // Studio 3.2 (item 10): the income balance rule
     var rows = [T.show.covers && tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), PM(cv.ip)].concat(T.retrCol ? [PM(cv.retr)] : []), ORANGE, null, polP ? (T.ownerRow ? T.premiumLabel : AP(T.premium)) : null), T.show.income && tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)].concat(T.retrCol ? [''] : []), ORANGE, red)].filter(Boolean);          /* Studio 3.10.3 (item 7) */
@@ -204,9 +204,10 @@
     return rows;
   }
   var POL_W = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];
+  var POLNR_W = [50, 21, 33, 27, 33, 31, 19, 18, 15, 26];          /* Studio 3.10.13 (item 2): an all-BrightRock policies section has no Retrenchment protector column (the same 273 mm) */
   var POL_SUM = [46, 19, 30, 24, 31, 29, 26, 17, 16, 11, 24];          /* Studio 3.10.8: the policies summary and its Total covers table keep the 71 mm name cell (the broker line on one line) */          /* Studio 3.10.8: a policy table's widths, with the Retrenchment column (the same 273 mm) */
   function linesTable(doc, y, c, isPolicy, age) {
-    var body = stdBody(c), W = calc.stdTable(c, curState).retrCol ? POL_W : STD_W;
+    var T1 = calc.stdTable(c, curState), body = stdBody(c), W = T1.retrCol ? POL_W : T1.pol ? POLNR_W : STD_W;
     if (body.length || !isPolicy) body = body.concat(totalRows(c, calc.incomeBalance(c), isPolicy));          // spec 4.4: every table has its totals rows
     var T0 = calc.stdTable(c, curState);
     if (T0.ownerRow && body.length) body.splice(T0.rows.length, 0, [{ content: t(T0.ownerRow.name + '\n' + T0.ownerRow.note), styles: { halign: 'left', fontStyle: 'bold', textColor: MUTED } }, { content: t(T0.ownerRow.cell), colSpan: W.length - 1, styles: { halign: 'center', textColor: MUTED, fillColor: [250, 251, 252] } }]);          /* Studio 3.10.9 (item 8) */
@@ -395,10 +396,11 @@
     };
     /* Studio 3.10.9 (Paul's approved mock-up, 09/12 16:26): ONE CARD PER POLICY, no summary table: heading (insurer + number, start, rates in red), what it covers and the broker, the figures table with its Policy total,
        the loadings and exclusions, the details (the Studio's See more panel, printed open: the PDF is the full record) and the pay-out; the one TOTAL COVERS table below the last card. Every table shares POL_W. */
+    var RT = calc.sectionRetr(state, !!list), NC = RT ? 11 : 10;          /* Studio 3.10.13 (item 2): ONE rule for the section */
     var st = calc.policySummaryTotals(state, list), F = function (s, al) { return { content: t(s), styles: { halign: al || 'right', fontStyle: 'bold', fillColor: ORANGE } }; };
-    var totRows = [[{ content: t(list ? 'Total business cover' : calc.TOTAL_COVERS), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, F(A(st.life)), F(A(st.sev)), F(A(st.lsd)), F(PM(st.ip)), F(PM(st.retr)), { content: '', colSpan: 3, styles: { fillColor: ORANGE } }, F(AP(pt.premium.all))]];          /* the same columns as the policy tables above: every total under its pillar */
-    totRows.push([{ content: t(calc.totalCoversNote(state, list)), colSpan: 11, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);
-    var jn = calc.jointNotes(state, list); if (jn.length) totRows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: 11, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */
+    var totRows = [[{ content: t(list ? 'Total business cover' : calc.TOTAL_COVERS), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, F(A(st.life)), F(A(st.sev)), F(A(st.lsd)), F(PM(st.ip))].concat(RT ? [F(PM(st.retr))] : [], [{ content: '', colSpan: 3, styles: { fillColor: ORANGE } }, F(AP(pt.premium.all))])];          /* the same columns as the policy tables above: every total under its pillar */
+    if (calc.totalCoversNote(state, list)) totRows.push([{ content: t(calc.totalCoversNote(state, list)), colSpan: NC, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);
+    var jn = calc.jointNotes(state, list); if (jn.length) totRows.push([{ content: t('Total premium ' + jn.join('; ') + '.'), colSpan: NC, styles: { halign: 'left', fontSize: FS.small, textColor: MUTED } }]);          /* Studio 3.10 (item 2) */
     var sn = state.header && state.header.sname, lives = function (it) { if (calc.isJoint(it)) { var nm = calc.jointNames(it, state); return calc.lifeName(nm.self, sn) + ' and ' + calc.lifeName(nm.other, sn); } if (calc.insuredOnly(it)) return calc.lifeShort(state, it) + ' insured, owned by ' + it.insuredOnly.owner; return calc.lifeShort(state, it) + '\'s own life'; };
     ps.forEach(function (e, k) {
       var it = e.item, rpp = calc.ratesOf(state, it), j = calc.isJoint(it);
@@ -418,7 +420,7 @@
         y = table(doc, y + 2, { head: [[{ content: 'Details', colSpan: 4, styles: { halign: 'left' } }]], colw: [CW * 0.17, CW * 0.33, CW * 0.17, CW * 0.33], align: ['left', 'left', 'left', 'left'], body: DR }); }
       y = cmpTable(doc, y + 4, it, state);                                                // a BrightRock policy whose pay-out guide is on file shows it under its lines
     });
-    y = table(doc, y + 6, { head: [[{ content: t(calc.totalCoversHeading(state, list, !!list)), colSpan: 2, styles: { halign: 'left' } }].concat(['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector', calc.RETR_LABEL].map(function (h) { return { content: h, styles: { halign: 'right' } }; }), [{ content: '', colSpan: 3 }, { content: 'Premium', styles: { halign: 'right' } }])], colw: POL_SUM, align: ['left', 'left'], body: totRows });          /* Studio 3.10.8: its own table, below the last policy */
+    y = table(doc, y + 6, { head: [[{ content: t(calc.totalCoversHeading(state, list, !!list)), colSpan: 2, styles: { halign: 'left' } }].concat(['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector'].concat(RT ? [calc.RETR_LABEL] : []).map(function (h) { return { content: h, styles: { halign: 'right' } }; }), [{ content: '', colSpan: 3 }, { content: 'Premium', styles: { halign: 'right' } }])], colw: RT ? POL_SUM : POLNR_W, align: ['left', 'left'], body: totRows });          /* Studio 3.10.8: its own table, below the last policy */
     return y;
   }
   /* Round 2.9: Retirement funds (rulebook section 5): Fund / Start date / Value / Date (year in brackets when older) / Contributions / Rate of return, with a total. */
