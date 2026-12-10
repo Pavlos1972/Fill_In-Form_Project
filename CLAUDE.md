@@ -61,7 +61,7 @@
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 172, `f46bad5` (10 December), published (run 48572814588) |
 | Installed on Paul's laptop | Studio 3.10.13, 85 files, fingerprint `3043e29b62ec68a4` (10 December) |
-| Tests | 1,820 unit tests; browser suite 4,075 checks, 0 scripts failed (on `a0cb63c`, Studio 3.10.13 built, not merged) |
+| Tests | 1,832 unit tests; browser suite 4,085 checks, 0 scripts failed (on `862679a`, Studio 3.10.14 built, not merged) |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
