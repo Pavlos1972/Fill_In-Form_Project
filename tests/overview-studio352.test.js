@@ -47,7 +47,9 @@ test('item 3: a policy\'s row in the policies summary has N/A under Income prote
 
 test('item 4: a Death-related line with a lump sum and no income portion (blank or R0) is labelled "Income portion p.m. needed" in red, on the screen, in the PDF and in the Presentation', () => {
   const s = marsh(), p = policy(s);
-  const mk = m => { const q = { insurer: 'BrightRock', lines: [store.newLine('death', { life: { lump: 250000, monthly: m } })] }; return calc.stdTable(q, s).rows[0]; };
+  /* Studio 3.10.15 (item B, the Fix Skills chat's audit): the red "needed" is a QUOTE rule (kind fna); on a current POLICY (no kind) the same line shows its income portion as N/A, never red */
+  const mk = (m, pol) => { const q = { insurer: 'BrightRock', kind: pol ? undefined : 'fna', lines: [store.newLine('death', { life: { lump: 250000, monthly: m } })] }; return calc.stdTable(q, s).rows[0]; };
+  [null, 0].forEach(m => { const r = mk(m, true); assert.ok(!r.mneed && r.mlabel === 'Income portion p.m.' && r.cells.life.monthly === 'N/A', 'a policy: N/A, no red, monthly ' + m); });
   [null, 0, calc.NO_INFO].forEach(m => { const r = mk(m); assert.ok(r.mneed, 'monthly ' + m); assert.strictEqual(r.mlabel, 'Income portion p.m. needed'); });
   assert.ok(!mk(1500).mneed && mk(1500).mlabel === 'Income portion p.m.', 'an income portion there: the plain label');
   assert.ok(/small class="sm' \+ \(r\.mneed && pid === 'life' \? ' need'/.test(app('js/ov-ui.js')));
@@ -75,8 +77,8 @@ test('item 6: the key points know whose table it is on every Presentation page (
 });
 
 test('the page is 3.5.2 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[23456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[23456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcd]))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcd]))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcde]))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[fgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|20261210[abcde]))').test(html), f + '.css'));
 });

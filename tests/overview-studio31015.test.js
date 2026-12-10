@@ -1,0 +1,162 @@
+'use strict';
+/* Client Overview Studio 3.10.15 (Paul's GO 10/12 19:11: "Make this work ... It needs to work"): the Fix Skills chat's full audit of a real Load of a file saved on 3.10.13, items A to F.
+   INVENTED client ("Client T"), invented numbers, banks, towns and figures only: no real client data. Every test here fails on ba47cc3 (Studio 3.10.14). Run on an older app with OV_APP=<dir>/app. */
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('path');
+const fs = require('fs');
+const APP = process.env.OV_APP || path.join(__dirname, '..', 'app');
+const util = require(APP + '/js/util.js'); global.FF = { util };
+const schema = require(APP + '/js/ov-schema.js');
+const calc = require(APP + '/js/ov-calc.js');
+const store = require(APP + '/js/ov-store.js');
+const docs = require(APP + '/js/ov-docs.js');
+const check = require(APP + '/js/ov-check.js');
+const src = f => fs.readFileSync(path.join(APP, f), 'utf8');
+
+/* ---------- A: the reader's answer ---------- */
+const reply = list => { const calls = []; const f = async (url, opt) => { const body = JSON.parse(opt.body); calls.push(body); const r = list[Math.min(calls.length - 1, list.length - 1)]; return { ok: true, status: 200, json: async () => r }; }; f.calls = calls; return f; };
+const txt = (t, stop) => ({ content: [{ type: 'text', text: t }], stop_reason: stop || 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } });
+const GOOD = '{"insurer":"BrightRock","policyNo":"700000001","lines":[{"type":"death","life":{"lump":600000}}]}';
+const go = f => docs.readWithClaude({ apiKey: 'k', model: 'm', base64: 'QUJD', mediaType: 'application/pdf', block: 'policies', fetch: f });
+
+test('A1: the FIRST BALANCED JSON object is read: JSON followed by prose holding braces, a fenced answer, a "{...}" in a sentence before it, a "}" inside a string', () => {
+  assert.deepStrictEqual(docs.parseReply(GOOD + '\n\nNote: the {exclusions} are on page 4 }'), JSON.parse(GOOD), 'prose with braces after the JSON');
+  assert.deepStrictEqual(docs.parseReply('```json\n' + GOOD + '\n```'), JSON.parse(GOOD), 'fenced');
+  assert.deepStrictEqual(docs.parseReply('I read the {scanned} pages: ' + GOOD), JSON.parse(GOOD), 'a braced word before it');
+  assert.deepStrictEqual(docs.parseReply('{"a":"x } y { z","b":[1,{"c":2}]} trailing }'), { a: 'x } y { z', b: [1, { c: 2 }] }, 'braces inside a string');
+  assert.throws(() => docs.parseReply(GOOD.slice(0, 60)), e => e.why === 'cut' && /cut off/.test(e.message), 'an answer that never closes was cut off');
+  assert.throws(() => docs.parseReply('{"a": nonsense}'), e => e.why === 'json' && /could not be read as figures/.test(e.message), 'not JSON');
+  assert.throws(() => docs.parseReply('I could not read it'), e => e.why === 'none');
+});
+
+test('A2: an answer cut off at max_tokens is asked again ONCE with 16000 and "return only the JSON"; the second answer is used and both readings are counted', async () => {
+  const f = reply([txt(GOOD.slice(0, 70), 'max_tokens'), txt(GOOD)]);
+  const r = await go(f);
+  assert.deepStrictEqual(r.data, JSON.parse(GOOD));
+  assert.strictEqual(f.calls.length, 2, 'asked twice');
+  assert.deepStrictEqual([f.calls[0].max_tokens, f.calls[1].max_tokens], [8000, 16000]);
+  assert.ok(/Return ONLY the JSON object/.test(JSON.stringify(f.calls[1].messages)) && !/Return ONLY the JSON object/.test(JSON.stringify(f.calls[0].messages)));
+  assert.deepStrictEqual(r.usage, { input_tokens: 200, output_tokens: 100 }, 'both calls are paid for, so both are counted');
+});
+
+test('A3: any other answer that cannot be read is asked again ONCE before an error; a second failure names the reason; a good answer never asks twice', async () => {
+  const f1 = reply([txt('Here it is: {"insurer": BrightRock}'), txt(GOOD)]);
+  assert.deepStrictEqual((await go(f1)).data, JSON.parse(GOOD)); assert.strictEqual(f1.calls.length, 2); assert.strictEqual(f1.calls[1].max_tokens, 8000);
+  const f2 = reply([txt('{"a": nonsense}')]);
+  await assert.rejects(go(f2), e => e.why === 'json' && /not JSON/.test(e.message)); assert.strictEqual(f2.calls.length, 2, 'once more, never a third time');
+  const f3 = reply([txt(GOOD.slice(0, 50), 'max_tokens')]);
+  await assert.rejects(go(f3), e => e.why === 'cut' && /cut off/.test(e.message)); assert.strictEqual(f3.calls.length, 2);
+  const f4 = reply([txt(GOOD)]); await go(f4); assert.strictEqual(f4.calls.length, 1, 'a good answer: one call');
+});
+
+test('A4: a failed re-read names the file and the reason; a document read before keeps its saved figures and the bar is amber ("Saved figures kept"), never red', () => {
+  const ui = src('js/ov-ui.js'), css = src('css/overview.css');
+  assert.ok(/hadRead = failure && \(state\.documents \|\| \[\]\)\.some\(function \(d\) \{ return d && d\.how === 'read' && d\.file === file\.name; \}\)/.test(ui), 'a document read on an earlier Load');
+  assert.ok(/progEnd\(nb, failure \? \(hadRead \? 'kept' : 'error'\)/.test(ui) && /'Not read again: ' \+ file\.name \+ ': ' \+ failure \+ ' Saved figures kept\.'/.test(ui) && /'Could not read it: ' \+ file\.name \+ ': ' \+ failure/.test(ui));
+  assert.ok(/p\.st = p\.errs \? 'error' : p\.kept \? 'kept'/.test(ui), 'the bar has an amber state');
+  assert.ok(/\.nav \.prog\.kept i \{ background: #e0a800; \}/.test(css), 'drawn amber');
+  assert.ok(/The saved figures are kept \(read on an earlier Load\)\./.test(ui), 'the Load summary says so');
+});
+
+/* ---------- B to F: Client T's BrightRock policy 700000001 (the shape of the real Load, every name and figure invented) ---------- */
+const FFJ = () => ({ app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Client' }, sname: { v: 'T' }, net: { v: 'R 40 000.00' }, ip_age: { v: '65' }, has_risk: { v: 'Yes' } },
+  l: { risk: [{ d: { prov: 'BrightRock', spend: 'R 2 100.00', broker: 'Paul K', pno: '700000001' } }],
+    kids: [{ d: { name: 'Kid', sname: 'One', cost: 'R 4 000.00' } }, { d: { name: 'Kid', sname: 'Two', cost: 'R 3 000.00' } }],
+    debts: [{ d: { type: 'Home loan', prov: 'Bank B', desc: 'House - Town B (Primary)', bal: 'R 1 100 000.00', sinst: 'R 9 000.00', payer: 'Spouse', term: '' } },
+            { d: { type: 'Vehicle finance', prov: 'Bank Y', desc: 'Car - Model Y', bal: 'R 450 000.00', inst: 'R 8 800.00', term: '' } }] } });
+const READ = () => ({ insurer: 'BrightRock', product: 'Life Plan', policyNo: '700000001', premium: 2100, premIncl: 2100, premExcl: 2080, policyFee: 20, aci: 10, abi: 3,
+  lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'child', name: 'Kid', sname: 'Two', life: { lump: 400000, monthly: 3000 } },
+    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 } },
+    { type: 'death', life: { lump: 600000 } }],
+  printedTotals: { life: { lump: 2900000, monthly: 7000 } } });
+const OLDOV = { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 0, debts: [{ name: 'Car - Model X', bank: 'Bank X', instalment: 8000 }] }] };
+const FILE = 'BrightRock PS - 700000001.pdf';
+const build = () => {
+  const s = store.blank(); store.fillFromFactFind(s, JSON.stringify(FFJ()), 'ff.json');
+  const it = calc.active(s.blocks.policies.items).filter(x => /bright/i.test(x.insurer))[0];
+  docs.applyPolicy(s, it, READ(), FILE); docs.applyOldFigures(s, OLDOV, 'WR Overview - 01.06.25 - (T, Client).xlsx', '01/06/2025'); check.settleAll(s); return { s, it };
+};
+const reopen = s => { const o = store.fromJSON(store.toJSON(s)); check.settleAll(o); return o; };
+const pol = s => calc.active(s.blocks.policies.items).filter(x => x.policyNo === '700000001')[0];
+const rowOf = (T, f) => T.rows.filter(f)[0];
+
+test('B: the read policy\'s death need with a lump sum and no printed monthly shows income portion N/A with no red "needed"; the older overview\'s R0 is never taken (also from a file saved with it)', () => {
+  const { s } = build(), p = pol(s), T = calc.stdTable(p, s), r = rowOf(T, x => x.type === 'death');
+  assert.strictEqual(r.cells.life.lump, 600000); assert.strictEqual(r.cells.life.monthly, 'N/A', 'N/A, never R0.00');
+  assert.ok(!r.mneed && r.mlabel === 'Income portion p.m.', 'no red "needed" on a policy');
+  const de = p.lines.filter(l => l.type === 'death')[0];
+  assert.ok(!(de.oldsrc && de.oldsrc['life.monthly']), 'the overview\'s R0 did not fill it');
+  /* a file saved on 3.10.13 holds the R0 with the overview as its source: the next Load takes it out */
+  de.life.monthly = 0; de.oldsrc = { 'life.monthly': { file: 'WR Overview - 01.06.25 - (T, Client).xlsx', date: '01/06/2025' } };
+  const o = reopen(s), od = pol(o).lines.filter(l => l.type === 'death')[0];
+  assert.strictEqual(od.life.monthly, null); assert.ok(!od.oldsrc);
+  assert.ok(!check.run(o, { ran: true }).problems.some(x => x.id === 'oldfig' && /Death-related/.test(x.message)), 'no "taken from the newest overview" line for it');
+  /* a quote keeps the 3.5.2 rule: red "needed" */
+  const q = { insurer: 'BrightRock', kind: 'fna', lines: [store.newLine('death', { life: { lump: 600000, monthly: null } })] };
+  assert.ok(calc.stdTable(q, s).rows[0].mneed);
+});
+
+test('C: Total income protected equals the schedule\'s printed monthly total (R7,000: the children) and never adds a debt\'s instalment the schedule does not print; no amber "the schedule prints" check then', () => {
+  const { s } = build(), p = pol(s), T = calc.stdTable(p, s), inc = T.totals.filter(t => t.key === 'income')[0];
+  assert.strictEqual(inc.life, 7000);
+  assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'totals.printed' && x.row === p.id), 'the shown total is the printed one');
+  /* a debt instalment the Fact Find gives (the car matched again) is still left out when the printed total proves the schedule does not hold it */
+  const car = p.lines.filter(l => l.debt === 'Car - Model X')[0]; car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
+  assert.strictEqual(car.life.monthly, 8800, 'the Fact Find\'s instalment on the line');
+  assert.strictEqual(calc.stdTable(p, s).totals.filter(t => t.key === 'income')[0].life, 7000, 'not in Total income protected');
+  /* with no printed monthly total nothing changes (the locked golden: Tess Tablet's debt counts) */
+  delete p.printedTotals; assert.strictEqual(calc.stdTable(p, s).totals.filter(t => t.key === 'income')[0].life, 15800);
+});
+
+test('D: a policy debt the Fact Find no longer lists has NO instalment (N/A), never the older overview\'s R8,000, and an amber check names it; on a quote nothing changes', () => {
+  const { s } = build(), p = pol(s), car = p.lines.filter(l => l.debt === 'Car - Model X')[0];
+  assert.strictEqual(car.life.monthly, 'N/A'); assert.ok(!('ffGone' in car), 'no new saved key');
+  const r = rowOf(calc.stdTable(p, s), x => x.line === car); assert.strictEqual(r.cells.life.monthly, 'N/A');
+  const ms = check.run(s, { ran: true }).problems.filter(x => x.id === 'debt.gone').map(x => x.message);
+  assert.deepStrictEqual(ms, ['The policy covers Car - Model X (R300,000.00); the Fact Find no longer lists it - check whether the cover must change.']);
+  /* a file saved on 3.10.13 with the overview's R8,000 on it: the next Load makes it N/A again */
+  car.life.monthly = 8000; car.oldsrc = { 'life.monthly': { file: 'WR Overview - 01.06.25 - (T, Client).xlsx', date: '01/06/2025' } };
+  const oc = pol(reopen(s)).lines.filter(l => l.debt === 'Car - Model X')[0];
+  assert.strictEqual(oc.life.monthly, 'N/A'); assert.ok(!oc.oldsrc);
+});
+
+test('E: the schedule\'s debt name stays; the Fact Find\'s name of the matched debt is one small amber note in the Checks panel; the spouse-paid rule still works through the match', () => {
+  const { s } = build(), p = pol(s), house = p.lines.filter(l => /House/.test(l.debt))[0];
+  assert.strictEqual(house.debt, 'House - Town A', 'the schedule\'s name');
+  const ms = check.run(s, { ran: true }).problems.filter(x => x.id === 'debt.ffname');
+  assert.strictEqual(ms.length, 1); assert.match(ms[0].message, /House - Town A: Fact Find: House - Town B \(Primary\) \(Bank B\)\./);
+  assert.strictEqual(house.paidBy, 'spouse'); assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === house).cells.life.monthly, 'N/A');
+  assert.ok(/spouse/i.test(rowOf(calc.stdTable(p, s), x => x.line === house).payNote), 'the red "paid by spouse" note');
+});
+
+test('F: a once-more re-read that changes nothing adds no check and doubles none (Load, re-read, Save and Open); a line Paul ticked keeps its Fact Find instalment when the schedule is read again (the schedule never prints it): no "you ticked ...; the document read again gives nothing" check; a real difference still is one', () => {
+  {
+  const { s, it } = build(), key = p => p.id + '|' + p.where + '|' + p.message, before = check.run(s, { ran: true }).problems.map(key).sort();
+  assert.strictEqual(new Set(before).size, before.length, 'no check twice');
+  docs.applyPolicy(s, it, READ(), FILE); docs.applyOldFigures(s, OLDOV, 'WR Overview - 01.06.25 - (T, Client).xlsx', '01/06/2025'); check.settleAll(s);
+  const after = check.run(s, { ran: true }).problems.map(key).sort();
+  assert.deepStrictEqual(after, before, 'the same checks after the re-read');
+  assert.deepStrictEqual(check.run(reopen(s), { ran: true }).problems.map(key).sort(), before, 'and after Save and Open');
+  assert.strictEqual(check.settleAll(s), 0, 'a second settle changes nothing');
+  }
+  const { s, it } = build(), p = pol(s), key = x => x.id + '|' + x.message;
+  p.lines.forEach(l => { if (!l.removed) { l.st = 'confirmed'; l.by = 'person'; } });
+  const car = p.lines.filter(l => l.debt === 'Car - Model X')[0]; car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
+  assert.strictEqual(car.life.monthly, 8800);
+  const R = READ(); R.lines[3].debt = 'Car - Model Y'; R.lines[3].bank = 'Bank Y';
+  const load = () => { docs.applyPolicy(s, it, JSON.parse(JSON.stringify(R)), FILE); docs.applyOldFigures(s, OLDOV, 'WR Overview - 01.06.25 - (T, Client).xlsx', '01/06/2025'); check.settleAll(s); return check.run(s, { ran: true }).problems.map(key).sort(); };          // a Load reads the schedule and the older overview again
+  const first = load();
+  assert.ok(!first.some(k => /^reread\.diff/.test(k)), 'no read-again check: ' + first.filter(k => /^reread/.test(k)).join(' | '));
+  assert.deepStrictEqual(load(), first, 'a second Load adds nothing');
+  assert.strictEqual(pol(s).lines.filter(l => l.debt === 'Car - Model Y')[0].life.monthly, 8800, 'the instalment stays');
+  const R2 = READ(); R2.lines[0].life.monthly = 4500; R2.lines[3].debt = 'Car - Model Y'; R2.lines[3].bank = 'Bank Y';
+  docs.applyPolicy(s, it, R2, FILE); check.settleAll(s);
+  assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'reread.diff' && /4,500/.test(x.message)), 'a figure the document gives that differs from the ticked one is still named');
+});
+
+test('3.10.15: the version, the reader and the cache tags', () => {
+  assert.strictEqual(schema.pageVersion, '3.10.15'); assert.strictEqual(docs.READER, '3.10.14', 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
+  const h = src('overview.html');
+  ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0, f));
+});

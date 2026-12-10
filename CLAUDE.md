@@ -8,7 +8,7 @@
 - **Paul Kafentzis**, financial adviser, Wealth Revolution (FSP45946). Not a programmer. **Sitamah Nathoo** is his assistant (she reads the action points).
 - **The app:** static pages in `app/`: Fact Find `index.html`, Risk Application `short-risk.html`, Investment Application `capture-sheet.html`, Client Overview Studio `overview.html`. Website https://pavlos1972.github.io/Fill_In-Form_Project/ (from `main`) and an offline copy on Paul's laptop.
 - **The chats:** the **Fix Skills chat** (on Paul's side) relays Paul's decisions, retests on real files, renews the skills, installs releases. **Chat 4, Chat 5, Chat 6, then Chat 7** builds on its own branch. Messages go through Paul. **Only Paul's own typed "merge" merges.**
-- Repository `pavlos1972/fill_in-form_project`; push only to the branch your session gives you (Chat 4: `claude/exciting-lovelace-wsyaam`; Chat 5: `claude/sleepy-clarke-gztr25`; Chat 6: `claude/inspiring-newton-9u2isq`).
+- Repository `pavlos1972/fill_in-form_project`; push only to the branch your session gives you (Chat 4: `claude/exciting-lovelace-wsyaam`; Chat 5: `claude/sleepy-clarke-gztr25`; Chat 6: `claude/inspiring-newton-9u2isq`; Chat 7: `claude/wonderful-volta-fm3hql`).
 
 ## Paul's standing rules (one line each; the full wording is in `docs/HISTORY.md` section 3)
 
@@ -57,7 +57,7 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.14 released; data contract revision yy |
+| Client Overview Studio | 3.10.14 released; 3.10.15 built by Chat 7, not merged (no contract change; revision yy) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 174, `ba47cc3` (10 December), published (run 48588995428) |
 | Installed on Paul's laptop | Studio 3.10.14, 85 files, fingerprint `1f12b0c486925b4d` (10 December) |
@@ -79,7 +79,7 @@
 
 - **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). Becomes Studio 3.10.13 (Paul chose A), with items added 10 Dec 15:21: (1) ACI and ABI both from the Premium structure (pattern = ACI, cover increase = ABI) in the Astute report, classic overview and schedule; (2) no Retrenchment protector column on an all-BrightRock table, N/A on a BrightRock row in a mixed table; (3) the Personal or business pop-up uses the document's label first, shows number or product and cover, has Cancel. Paul's GO 10 Dec; items (4) comments and the item 1 fix added on his GO: RELEASED as Studio 3.10.13 (PR 172, `f46bad5`).
 - **Studio 3.10.14, the BrightRock policy fee** (Paul's rule 10 Dec 17:12): the premium is the printed "Total premium (including the policy fee)", never +R20 on top; the readers return including, excluding and fee; red check when including is not excluding + fee or not the file name's premium; an old saved premium is never topped up again. Explained back by Chat 6; the Fix Skills chat agreed and cleared new keys `premIncl` / `premExcl` (contract revision yy); Paul's GO 10 Dec: BUILT on Chat 6's branch `claude/inspiring-newton-9u2isq`; retest PASSED; Paul's "merge": RELEASED as Studio 3.10.14 (PR 174, `ba47cc3`); the Fix Skills chat renews client-overview-skill for ww, xx and yy.
-- **Studio 3.10.15** (Paul's GO 10 Dec 19:11, the Fix Skills chat's full audit of a real Load): A reader failure (parse / cut-off, retry), B death need R0 from an older overview, C Total income protected counts a debt instalment, D stale instalment on a debt the Fact Find no longer lists, E debt name note, F no new checks from an unchanged re-read. Chat 6's context was tight: handed to Chat 7 as its first job (full brief in `docs/HANDOVER-TO-CHAT-7.md`). Not built.
+- **Studio 3.10.15** (Paul's GO 10 Dec 19:11, the Fix Skills chat's full audit of a real Load): A reader failure (first balanced JSON, one retry, amber "Saved figures kept"), B death need R0 from an older overview, C Total income protected counting a debt instalment, D stale instalment on a debt the Fact Find no longer lists, E debt name note, F no new checks from an unchanged re-read (cause: `keepPerson`). BUILT by Chat 7 on `claude/wonderful-volta-fm3hql` (details `docs/HISTORY.md` section 0); two questions for Paul (B: a real overview figure on a read policy; C: debts with no printed monthly total); waiting for the Fix Skills chat's retest, then Paul's own typed "merge".
 - **The handover to Chat 6**: merged (PR 173, `f87de6c`).
 - **The handover to Chat 7** (`docs/HANDOVER-TO-CHAT-7.md`, records only, on Chat 6's branch, asked by the Fix Skills chat 10 Dec; holds the 3.10.15 brief; stays open until after 3.10.15; a records-only pull request only on Paul's word; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.

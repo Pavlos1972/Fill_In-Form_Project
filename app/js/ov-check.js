@@ -154,7 +154,7 @@
         { var rc = calc.ratesClash(state).filter(function (c) { return c.item === it; })[0]; if (rc) add('rates.ffdiff', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + rc.doc.toLowerCase() + '; the Fact Find says ' + rc.ff.toLowerCase() + '. The schedule is used.'); }          // Studio 3.9.3 (Paul 05/12, item 2): the Studio screen only, never the Presentation
         if (calc.readFromDoc(it) && !calc.ratesOf(state, it)) add('rates.missing', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'Smoker status not on the document (nor in the Fact Find).');          // Studio 3.9.1 (Paul 15:16)          // Studio 3.9 (the Fix Skills chat): a schedule page that could not be read: never the "no terms" line
         if (it.printedTotals && typeof it.printedTotals === 'object' && calc.activeLines(it).length) {          // Studio 3.1 (spec 4.4): a schedule's printed total that differs from its lines by more than R1
-          var lt = calc.totals(it);
+          var lt = calc.totals(it), it3 = calc.incomeTotals(it, lt); lt = JSON.parse(JSON.stringify(lt)); ['life', 'lsd'].forEach(function (pid) { lt[pid].monthly = it3[pid]; });          /* Studio 3.10.15 (item C): against the Total income protected the table shows (a debt's instalment the schedule's total does not hold is left out) */
           schema.PILLARS.forEach(function (p) { var pt = it.printedTotals[p.id]; if (!pt || typeof pt !== 'object') return; p.keys.forEach(function (k) { if (differs(pt[k], lt[p.id][k]) && !lineFigure(it, p.id, k, pt[k])) add('totals.printed', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'The schedule prints ' + fmtR(pt[k]) + ' for ' + p.l.toLowerCase() + (k === 'monthly' ? ' (monthly)' : '') + '; the lines add up to ' + fmtR(lt[p.id][k]) + '.'); }); });
         }
         if (!it.ffKey) return;
@@ -206,6 +206,20 @@
     /* Studio 3.5 (Paul 14:57): a figure taken from the newest overview or the newest old Fact Find stays to check until the adviser ticks its line; one from the current Fact Find is said as a note */
     var oldOwners = calc.active(state.blocks.policies.items).map(function (it) { return { o: it, block: 'policies', where: calc.nameNo(it.insurer, it.policyNo) || 'A policy' }; });
     schema.QUOTE_KINDS.forEach(function (k) { var b = schema.blockOfQuote[k]; calc.quotes(state, b).forEach(function (q) { oldOwners.push({ o: q, block: b, where: qLabel(q) }); }); });
+    /* Studio 3.10.15 (items D and E, the Fix Skills chat's audit): a current BrightRock policy's debt line against the current Fact Find. No matching Fact Find debt (its instalment N/A, set by fillInstalments): amber, the cover is named and Paul
+       decides whether it must change. A matched debt the Fact Find names differently: the schedule's name stays on the table, the Fact Find's name is one small amber note here only (rule 35). */
+    var ffDebtsNow = (facts && facts.debts) || [];
+    if (ffDebtsNow.length) calc.active(state.blocks.policies.items).forEach(function (it) {
+      if (!/bright/i.test(String(it.insurer || ''))) return;
+      var where = calc.nameNo(it.insurer, it.policyNo) || 'A policy', lines = calc.activeLines(it), pairs = calc.matchDebts(lines, ffDebtsNow).pairs;
+      lines.forEach(function (l) {
+        if (l.type !== 'debt') return;
+        var p = pairs.filter(function (x) { return x.line === l; })[0], lump = calc.lineVal(l, 'life', 'lump');
+        if (!p) { ROW = it.id; add('debt.gone', 'policies', where, 'The policy covers ' + (l.debt || 'a debt') + (calc.isNum(lump) ? ' (' + fmtR(lump) + ')' : '') + '; the Fact Find no longer lists it - check whether the cover must change.', l.id, 'Not in the Fact Find'); return; }
+        var ffName = String(p.ff.desc || p.ff.type || '').trim();
+        if (ffName && l.debt && norm(ffName) !== norm(l.debt) && !calc.sameDebtName(ffName, l.debt)) { ROW = it.id; add('debt.ffname', 'policies', where, (l.debt || 'Debt') + ': Fact Find: ' + ffName + (p.ff.prov ? ' (' + p.ff.prov + ')' : '') + '.', l.id, 'Fact Find: ' + ffName); }
+      });
+    });
     /* Studio 3.10.5 (Paul 08/12 18:39, item 4): cession letters (amber): a letter whose bank or ceded amount does not match a debt line of its policy; a letter whose policy is not on this overview; a debt line to be ceded with no letter */
     calc.active(state.blocks.policies.items).forEach(function (it) {
       var where = calc.nameNo(it.insurer, it.policyNo) || 'A policy', debts = calc.activeLines(it).filter(function (l) { return l.type === 'debt'; });
@@ -461,6 +475,20 @@
      one instalment) of every BrightRock policy and quote, with ONE source kept (`oldsrc`, named only in the Checks panel). Then the newest overview, then the newest old Fact Find (ov-docs.js applyOldFigures). No other quote is a source. */
   /* Studio 3.7 (Paul, 04/12/2026, item 5): who pays a debt, from the Fact Find's Payer. Spouse: the client pays nothing, so the monthly instalment of life cover and lump sum disability is N/A (with the red note "Monthly instalment paid
      by spouse"), never counted, never missing. Joint (50/50): the client's half shows (the Fact Find's own instalment is already the client's half) with the red note "50% of instalment paid by spouse". Returns 1 when the line changed. */
+  /* Studio 3.10.15 (item D, the Fix Skills chat's audit: a stale R8,000 instalment on a car the Fact Find no longer lists, from an older overview): a current policy's debt line that matches no debt of the current Fact Find has
+     NO Monthly instalment (N/A, never an older overview's figure; check.run says "the Fact Find no longer lists it"). A line that matches again takes the Fact Find's instalment (below). No new saved key. Returns 1 when it changed something. */
+  function goneSettle(l, d) {
+    if (!l || l.type !== 'debt' || l.paidBy === 'spouse') return 0;
+    var ch = 0;
+    ['life', 'lsd'].forEach(function (pid) {
+      var c = l[pid]; if (!c || typeof c !== 'object') return;
+      if (d) { if (c.monthly === 'N/A' && !calc.isNum(d.inst)) { c.monthly = null; ch = 1; } return; }          // matched again with no Fact Find instalment: the usual sources fill it
+      if (c.monthly === 'N/A') return;
+      ch = 1; c.monthly = 'N/A'; if (l.oldsrc) { delete l.oldsrc[pid + '.monthly']; if (!Object.keys(l.oldsrc).length) delete l.oldsrc; } if (l.via) { delete l.via[pid + '.monthly']; if (!Object.keys(l.via).length) delete l.via; }
+      if (l.fixed) { delete l.fixed[pid + '.monthly']; if (!Object.keys(l.fixed).length) delete l.fixed; }
+    });
+    return ch;
+  }
   function payerSettle(l, d) {
     var po = d ? calc.payerOf(d) : { who: '' }, want = po.who, was = l.paidBy || '', ch = 0;          // Studio 3.9 (Paul 14:29): who pays is read from ALL the debt's boxes, not the Payer box alone
     if (want) { if (was !== want) { l.paidBy = want; ch = 1; } } else if (was) { delete l.paidBy; ch = 1; }
@@ -497,6 +525,7 @@
       calc.matchDebts(lines, ffDebts).pairs.forEach(function (p) { ffOf[p.line.id] = p.ff; });
       lines.forEach(function (l) {
         if (l.type === 'debt') n += payerSettle(l, ffOf[l.id]);          // Studio 3.7 (item 5)
+        if (l.type === 'debt' && !q.kind) n += goneSettle(l, ffOf[l.id]);          /* Studio 3.10.15 (item D): a current POLICY only (a quote may add a new debt the Fact Find does not have yet, with its own printed instalment; "in the quote, not in the Fact Find" says it) */
         if (l.type !== 'debt' || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst) || l.paidBy === 'spouse') return;
         var did = false;
         ['life', 'lsd'].forEach(function (pid) {
@@ -533,10 +562,24 @@
     });
     return n;
   }
+  /* Studio 3.10.15 (item B, the Fix Skills chat's audit of a file saved on 3.10.13): an R0 an older overview put into a death-related income portion is taken out again on every Load (a current policy then shows N/A; a quote
+     the missing figure). A figure Paul typed or ticked is never touched. */
+  function settleOldFigs(state) {
+    var n = 0, isOv = function (src) { return !!src && src.kind !== 'factfind-json'; };
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (o) {
+      calc.activeLines(o).forEach(function (l) {
+        if (l.type !== 'death' || !l.oldsrc || !isOv(l.oldsrc['life.monthly']) || (l.st === 'confirmed' && l.by === 'person')) return;
+        if (!(l.life && typeof l.life === 'object' && l.life.monthly === 0)) return;
+        l.life.monthly = null; delete l.oldsrc['life.monthly']; if (!Object.keys(l.oldsrc).length) delete l.oldsrc; n++;
+      });
+    });
+    return n;
+  }
   function settleAll(state) {
     var n = 0;
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
+    n += settleOldFigs(state);          /* Studio 3.10.15 (item B): also in a file saved before */
     n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before

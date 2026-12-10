@@ -115,7 +115,7 @@ test('two debts with the same name (two vehicle loans) are matched by the debt c
 test('a Follow-Up Summary Notes with nothing for the five covers is "Read: nothing new", not a red error; a real failure puts its own message on the bar', () => {
   const ui = app('js/ov-ui.js');
   assert.ok(/block === 'followup'\) \{ notice = 'Read: nothing new for these covers'; data = \{ items: \{\} \}/.test(ui), 'not an error');
-  assert.ok(/failure \? 'Could not read it: ' \+ failure : notice/.test(ui), 'the real message is on the bar');
+  assert.ok(/failure \? (?:\(hadRead \? 'Not read again: ' \+ file\.name \+ ': ' \+ failure \+ ' Saved figures kept\.' : )?'Could not read it: ' \+ (?:file\.name \+ ': ' \+ )?failure\)? : notice/.test(ui), 'the real message is on the bar');          // Studio 3.10.15 (item A): it names the file too; a failed re-read keeps the saved figures (amber)
   assert.ok(/\.nav \.prog\.error \{ height: auto/.test(app('css/overview.css')), 'and it is shown in full');
   assert.ok(/class="allchecks loadlog"><summary>/.test(ui) && /<details class="chkall"/.test(ui), '0.93: what the last load said, and the whole Checks card, are folded (closed)');
 });
@@ -154,6 +154,6 @@ test('the Presentation\'s current policies table is roomy: its own class, taller
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

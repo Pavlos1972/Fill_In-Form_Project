@@ -4,6 +4,16 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.15: 10 December 2026 (Paul's GO 19:11; the Fix Skills chat's full audit of a real Load)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed. No overview contract key added or changed (no contract revision); the reader stays 3.10.14.** A display rule and the checks only.
+- Reading: `docs.parseReply` takes the first balanced JSON object (string-aware) and says why it failed (`why`: `none` / `cut` / `json`); `docs.readWithClaude` asks again once (16000 tokens and "return only the JSON" when cut off at `max_tokens`; 8000 otherwise) and adds both calls' usage.
+- `calc.incomeTotals(x)`: Total income protected of a BrightRock policy leaves out the debts' instalments when the schedule's printed monthly total equals the lines without them. `calc.stdTable`: a current policy's death need with no income portion shows N/A; `mneed` (red "needed") only on a quote; a current policy's debt instalment stored as N/A shows N/A.
+- Checks: `debt.gone` (amber: a current BrightRock policy's debt the Fact Find no longer lists; its instalment N/A) and `debt.ffname` (amber: the Fact Find's name of a matched debt). `totals.printed` on a policy compares with the shown Total income protected.
+- Settling on every Load: `check.settleOldFigs` (an overview's R0 in a death-related income portion is taken out), `goneSettle` in `check.fillInstalments`. `docs.applyOldFigures`: an overview's R0 never fills a death-related income portion; an overview's instalment never fills a debt the current Fact Find no longer lists. `docs.keepPerson`: a ticked line keeps a figure the document never gives without a `keptDiff`.
+- The progress bar has an amber state `kept` (a failed re-read of a document read before; saved figures kept).
+- Page 3.10.15 (reader 3.10.14); tags `20261210e` for every Studio script and style sheet that had `20261210d`.
+
 ## Client Overview Studio 3.10.14: 10 December 2026 (Paul's rule 10/12 17:12 and his GO)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed. Overview contract revision yy: two optional keys on a BrightRock policy item and quote, `premIncl` and `premExcl` (the printed totals including and excluding the policy fee); `premium` is the printed total including the fee, never + R20.00 (revision nn's adding withdrawn); `feeAssumed` no longer written.**

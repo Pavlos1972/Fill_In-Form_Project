@@ -203,11 +203,31 @@
   function promptFor(block, ctx) {
     return 'You read insurance documents for a South African financial adviser. ' + RULES + '\n\n' + SPECS[SPEC_OF[block]] + (ctx && ctx.clientNote ? '\n\n' + ctx.clientNote : '');
   }
-  /* The first JSON object in the reply (the model may fence it). */
+  /* Studio 3.10.15 (item A, the Fix Skills chat's audit of a real Load): the FIRST BALANCED JSON object in the reply (string-aware brace matching), never first "{" to last "}": a reply with a sentence after the JSON that holds a brace
+     was not read. The model may fence it. A failure carries why: 'none' (no object at all), 'cut' (the object never closes: the answer was cut off), 'json' (an object that is not valid JSON). */
+  function firstObject(t) {
+    var a = t.indexOf('{');
+    while (a >= 0) {
+      var depth = 0, inStr = false, esc = false, i;
+      for (i = a; i < t.length; i++) {
+        var ch = t.charAt(i);
+        if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') inStr = true; else if (ch === '{') depth++; else if (ch === '}') { depth--; if (depth === 0) break; }
+      }
+      if (depth !== 0 || i >= t.length) return { cut: true };
+      var cand = t.slice(a, i + 1);
+      try { return { obj: JSON.parse(cand) }; } catch (e) { var nx = t.indexOf('{', i + 1); if (nx < 0) return { bad: true }; a = nx; }          // a "{...}" in a sentence before the JSON is not the figures: try the next object after it (never one nested inside it)
+    }
+    return { none: true };
+  }
+  function readErr(msg, why) { var e = new Error(msg); e.why = why; return e; }
   function parseReply(text) {
-    var t = String(text || '').replace(/```(?:json)?/gi, ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a < 0 || b <= a) throw new Error('Claude did not give anything that could be read.');
-    try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { throw new Error('Claude\'s answer could not be read as figures. Try again, or type them in.'); }
+    var t = String(text || '').replace(/```(?:json)?/gi, '');
+    if (t.indexOf('{') < 0) throw readErr('Claude did not give anything that could be read.', 'none');
+    var r = firstObject(t);
+    if (r.obj !== undefined) return r.obj;
+    if (r.cut) throw readErr('Claude\'s answer was cut off before the figures ended. Try again, or type them in.', 'cut');
+    throw readErr('Claude\'s answer could not be read as figures (not JSON). Try again, or type them in.', 'json');
   }
   function friendly(status, body) {
     var msg = body && body.error && body.error.message ? body.error.message : '';
@@ -225,15 +245,27 @@
     var content = Array.isArray(o.images) && o.images.length ? o.images.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mediaType || 'image/jpeg', data: im.base64 } }; }).concat([{ type: 'text', text: 'These are the pages of ONE scanned document, one picture per page, each turned upright (a page may still be upside down: read it either way). ' + promptFor(o.block, o.ctx) }])          /* Studio 3.10.9 (audit fault 9): a scan with no text layer, read as pictures */
       : o.base64 ? [{ type: kind, source: { type: 'base64', media_type: o.mediaType || 'application/pdf', data: o.base64 } }, { type: 'text', text: promptFor(o.block, o.ctx) }]
       : [{ type: 'text', text: promptFor(o.block, o.ctx) + (o.text ? '\n\n' + (o.textLabel || 'THE NOTES') + ':\n' + o.text : '') }];                    // the Fact Find's notes are sent as text, no document
-    var body = { model: o.model, max_tokens: 8000, messages: [{ role: 'user', content: content }] };
-    return doFetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': API_VERSION, 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (j) {
-        if (!res.ok) throw new Error(friendly(res.status, j));
-        if (j.stop_reason === 'refusal') throw new Error('Claude could not read this document.');
-        var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join(' ');
-        return { data: parseReply(text), usage: j.usage || null };
-      });
-    }, function () { throw new Error('Could not reach Anthropic. Check the internet connection.'); });
+    /* Studio 3.10.15 (item A): an answer cut off at max_tokens is asked again once with 16000 and "return only the JSON"; any other answer that cannot be read is asked again ONCE before an error. The error says why (e.why). */
+    var ONLY = 'Return ONLY the JSON object: no words before or after it, no fences.';
+    function call(maxTok, strict) {
+      var c = strict ? content.slice(0, -1).concat([{ type: 'text', text: content[content.length - 1].text + '\n\n' + ONLY }]) : content;
+      var body = { model: o.model, max_tokens: maxTok, messages: [{ role: 'user', content: c }] };
+      return doFetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': API_VERSION, 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (!res.ok) throw new Error(friendly(res.status, j));
+          if (j.stop_reason === 'refusal') throw new Error('Claude could not read this document.');
+          var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join(' ');
+          try { return { data: parseReply(text), usage: j.usage || null }; }
+          catch (e) { if (j.stop_reason === 'max_tokens') { e = readErr('Claude\'s answer was cut off before the figures ended (too long). Try again, or type them in.', 'cut'); } e.retry = true; e.usage = j.usage || null; throw e; }
+        });
+      }, function () { throw new Error('Could not reach Anthropic. Check the internet connection.'); });
+    }
+    function addUsage(a, b) { if (!a) return b; if (!b) return a; var u = {}; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { if (typeof (a[k] || 0) === 'number' && typeof (b[k] || 0) === 'number') u[k] = (a[k] || 0) + (b[k] || 0); }); return u; }
+    return call(8000, false).catch(function (e) {
+      if (!e || !e.retry) throw e;
+      var first = e.usage;
+      return call(e.why === 'cut' ? 16000 : 8000, true).then(function (r) { r.usage = addUsage(first, r.usage); r.retried = e.why; return r; }, function (e2) { if (e2 && e2.retry) { e2.retried = true; e2.usage = addUsage(first, e2.usage); } throw e2; });
+    });
   }
 
   /* ---------- putting what was read into the overview ---------- */
@@ -670,7 +702,11 @@
     (newLines || []).forEach(function (nl) {
       var key = function (l) { return [l.type, l.assured || '', l.type === 'debt' ? lnorm(l.debt || '') : ''].join('|'); };
       var ol = mine.filter(function (l) { return used.indexOf(l) < 0 && key(l) === key(nl); })[0]; if (!ol) return; used.push(ol);
-      KEEP_CELLS.forEach(function (k) { var o = cellGet(ol, k), f = cellGet(nl, k); if (o === undefined || o === null || o === '') return; if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
+      KEEP_CELLS.forEach(function (k) { var o = cellGet(ol, k), f = cellGet(nl, k); if (o === undefined || o === null || o === '') return;
+        /* Studio 3.10.15 (item F, the Fix Skills chat's audit: a re-read that changed nothing added checks): a figure that is not the document's (a debt's Monthly instalment comes from the Fact Find; a figure an overview or the
+           Fact Find filled) is kept with no "read again gives" check: the document never gave it, so it cannot differ */
+        if ((nl.type === 'debt' && /\.monthly$/.test(k)) || (ol.oldsrc && ol.oldsrc[k]) || (ol.via && ol.via[k])) { cellSet(nl, k, o); if (ol.oldsrc && ol.oldsrc[k]) { nl.oldsrc = nl.oldsrc || {}; nl.oldsrc[k] = ol.oldsrc[k]; } return; }
+        if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
       ['debt', 'bank', 'label', 'accelerated'].forEach(function (k) { if (ol[k] != null && ol[k] !== '') nl[k] = ol[k]; });
       nl.st = 'confirmed'; nl.by = 'person'; delete nl.match;
     });
@@ -1726,6 +1762,9 @@
     out.readLocal = true;
     return out;
   }
+  /* Studio 3.10.15 (item B, the Fix Skills chat's audit: a BrightRock death need shown R0.00 + red "needed", the R0 taken from the newest older overview): an overview's R0 is never a figure; it never fills a death-related income
+     portion (a current policy's stays N/A, a quote's stays missing for its e-mail or Paul). A real figure in the block with the item's own number still fills a missing one (Paul's 3.10.2 rule, item 1). */
+  function ffGoneLine(state, o, l) { var ff = (state.factFind && state.factFind.facts && state.factFind.facts.debts) || []; return !!ff.length && !o.kind && l.type === 'debt' && !calc.matchDebts(calc.activeLines(o), ff).pairs.some(function (p) { return p.line === l; }); }
   function applyOldFigures(state, data, file, fileDate) {
     data = data || {}; var d = dmy(data.date) || fileDate || '', word = oldWord(file), filled = [], blocks = Array.isArray(data.blocks) ? data.blocks : [];
     var pols = calc.active(state.blocks.policies.items), fnas = [], qs = [];
@@ -1753,6 +1792,7 @@
            Fact Find is checked; it fills the box only when the Fact Find has none for this debt, and then it replaces the quote's own figure (the quote's recover-from cover is never the instalment). An older Fact Find PDF keeps the old rule. */
         if (l.type === 'debt' && !isFF(file)) {
           l.ovInst = { v: v, file: String(file), date: d };
+          if (ffGoneLine(state, ow.o, l)) return;          /* Studio 3.10.15 (item D, the Fix Skills chat's audit): an older overview's instalment NEVER fills a debt the current Fact Find no longer lists (a stale R8,000 on a car that was sold); it is kept on the line (ovInst) only */
           var ffHas = l.oldsrc && ['life.monthly', 'lsd.monthly'].some(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind === 'factfind-json'; });
           if (ffHas || l.paidBy === 'spouse') return;
           keys.forEach(function (key) {
@@ -1767,6 +1807,7 @@
           if (did) { if (!(l.st === 'confirmed' && l.by === 'person')) { l.st = 'verify'; delete l.match; } filled.push(l); }
           return;
         }
+        if (l.type === 'death' && v === 0) return;          /* Studio 3.10.15 (item B): an overview's R0 is no figure */
         keys.forEach(function (key) {
           if (!oldMissing(l, key, d, file, !!ow.o.kind)) return;          /* Studio 3.10 (item 4): only a MISSING figure is looked up; a policy's printed R0 stays N/A (Paul's 3.8.1 ruling) */
           var p = key.split('.'); if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {};

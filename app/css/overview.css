@@ -188,6 +188,9 @@ dialog#restoreDraft .grow { flex: 1; }
 .nav .prog.error { height: auto; min-height: 15px; }                                                    /* a failure says why, in full, under the block's name (round 3) */
 .nav .prog.error em { white-space: normal; line-height: 1.25; padding: 2px 6px; overflow: visible; text-overflow: clip; }
 .nav .prog.error i { background: var(--bad); }
+.nav .prog.kept { height: auto; min-height: 15px; }                                                     /* Studio 3.10.15 (item A): a failed re-read with the saved figures kept: amber, says why, in full */
+.nav .prog.kept em { white-space: normal; line-height: 1.25; padding: 2px 6px; overflow: visible; text-overflow: clip; color: #4a3a00; font-weight: 600; }
+.nav .prog.kept i { background: #e0a800; }
 /* a line the page checked because the Fact Find and the quote agree: a small green tick; the reason on a line that is to be checked */
 .tickok { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
 .ovt small.why { color: var(--warn); font-weight: 600; }
