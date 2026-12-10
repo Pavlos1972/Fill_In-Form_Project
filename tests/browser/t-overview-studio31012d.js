@@ -53,6 +53,12 @@ srv.listen(0, async () => {
     f = await pg.evaluate(fitScan, sel);
     ok(!f.length, 'Studio ' + nm + ' (open): every text inside its own cell: ' + JSON.stringify(f.slice(0, 6)));
   }
+  /* the Studio's own TOTAL COVERS heading row names Waiting period (with its hourglass), ACI and ABI, as the Presentation does; the cells under them stay empty */
+  await go('policies');
+  const TH = await pg.evaluate(() => { const r = document.querySelector('#main tr.tothead'); if (!r) return null; const hs = [...r.children], t = r.nextElementSibling, wi = hs.findIndex(h => /Waiting period/.test(h.innerText));
+    return { heads: hs.map(h => h.innerText.trim().replace(/\s+/g, ' ')), hg: wi >= 0 && !!hs[wi].querySelector('svg.hg'), under: t ? [...t.children].map(c => c.innerText.trim()) : [] }; });
+  ok(TH && TH.heads.includes('Waiting period') && TH.heads.includes('ACI') && TH.heads.includes('ABI') && TH.hg, 'Studio TOTAL COVERS heading row: Waiting period (with the hourglass), ACI and ABI in words: ' + JSON.stringify(TH && TH.heads));
+  ok(TH && TH.under.length >= 2 && TH.under[TH.under.length - 2] === '', 'Studio TOTAL COVERS: the cells under Waiting period, ACI and ABI stay empty: ' + JSON.stringify(TH && TH.under));
   await pg.click('#btnPresent'); await pg.waitForTimeout(400);
   for (const [id, nm] of [['policies', 'policy'], ['fna', 'FNA'], ['svShortfall', 'servicing quote'], ['shortfallQuote', 'new quote']]) {
     await pg.evaluate(i => OV.present.go(i), id); await pg.waitForTimeout(500);
