@@ -892,10 +892,16 @@
     a.addEventListener('click', function (e) {
       if (!(window.FF && FF.handover)) return;
       /* Fact Find 6.2 (linked opening): the Client Overview gets THIS client's current files; an unsaved change here is saved first by itself (so the overview never reads an older Fact Find from the folder) */
-      if (sel === '#linkOV' && dirty && fileHandle) { e.preventDefault(); var w = window.open('about:blank', '_blank'), href = a.getAttribute('href'); saveJson().then(function () { FF.handover.send(store.toJSON(state), fileBase || currentBase()); if (w) w.location.href = href; else window.open(href, '_blank'); }); return; }
-      FF.handover.send(store.toJSON(state), fileBase || currentBase());
+      if (sel === '#linkOV' && dirty && fileHandle) { e.preventDefault(); var w = window.open('about:blank', '_blank'), href = a.getAttribute('href'); saveJson().then(function () { handOff(); if (w) w.location.href = href; else window.open(href, '_blank'); }); return; }
+      handOff();
     });
   });
+  /* Studio 3.10.11 (item 7): when the browser refuses the full hand-over (it is short of room), say so: the page that opens finds this client's files in the folder by name */
+  function handOff() {
+    var ok = FF.handover.send(store.toJSON(state), fileBase || currentBase()), nm = [state.f.fname && state.f.fname.v, state.f.sname && state.f.sname.v].filter(Boolean).join(' ');
+    if (!ok && nm) toast('The browser had no room to pass ' + nm + '\u2019s Fact Find over in full: the page that opens finds ' + nm + '\u2019s files in the connected folders by name.', 9000);
+    return ok;
+  }
   document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('sqd')) sqdOpen = e.target.open; if (e.target.classList && e.target.classList.contains('fold')) foldOpen[e.target.dataset.fold] = e.target.open; }, true);
   document.addEventListener('input', function (e) {                                                       // the first key typed in the action points makes them the adviser's own
     var t = e.target; if (!t.dataset) return;
@@ -3426,7 +3432,7 @@
   redraw();
   /* Fact Find 6.1 (Client Overview Studio 3.0, spec 13.1): opened from the Studio's Other forms, the page opens THAT client's Fact Find. When it has another client open (unsaved changes kept from the last visit), it asks first;
      the open one is saved first. The same client's unsaved changes are offered back as before. */
-  var HFS = window.FF && FF.handover, FROM = HFS && HFS.wantsStudio && HFS.wantsStudio(window) ? (HFS.peekFull() || (HFS.peekWho && HFS.peekWho(HFS.KEY_FF) ? { who: HFS.peekWho(HFS.KEY_FF).who, text: null, name: '' } : null)) : null; if (HFS && HFS.stripStudio) HFS.stripStudio(window);          // 6.2.1: when the full hand-over did not fit in the browser, who it was for still came through
+  var HFS = window.FF && FF.handover, FROM = HFS && HFS.wantsStudio && HFS.wantsStudio(window) ? (HFS.take ? HFS.take(HFS.KEY_FF) : (HFS.peekFull() || (HFS.peekWho && HFS.peekWho(HFS.KEY_FF) ? { who: HFS.peekWho(HFS.KEY_FF).who, text: null, name: '' } : null))) : null;          /* Studio 3.10.11 (item 7) */ if (HFS && HFS.stripStudio) HFS.stripStudio(window);          // 6.2.1: when the full hand-over did not fit in the browser, who it was for still came through
   function openFromStudio() {
     /* Fact Find 6.2 (linked opening): THIS client's current Fact Find from the folder (with its file, so Save goes back to it), already updated by the Studio; the text the Studio left is the fallback */
     var FU = window.FF && FF.foldersUI;

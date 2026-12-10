@@ -237,6 +237,26 @@
      year, the year itself for something older (an FNA that was not redone says so). Nothing is ever "not discussed": an area with nothing to say is left off and named in one small line. */
   var SV_IDS = ['svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction'];
   function yearChip(state, date) { var d = schema.parseDMY(date), yr = +schema.reviewYear(state); return !d ? null : d.y >= yr ? { text: 'NEW \u00b7 ' + d.y, kind: 'new' } : { text: String(d.y), kind: 'old' }; }          // the year of THIS review (its meeting, else the Fact Find's date, else the overview's): a quote of that year or later belongs to it
+  /* Studio 3.10.11 (item 4): the year of the newest source document behind a front card */
+  function yOf(d) { var p = schema.parseDMY(d); if (p) return p.y; var m = /(\d{1,2})\D(\d{1,2})\D((?:19|20)\d{2})/.exec(String(d || '')); return m ? +m[3] : 0; }
+  function maxY(list) { return list.reduce(function (a, d) { var y = yOf(d); return y > a ? y : a; }, 0); }
+  function ffYear(state) { var h = state && state.factFind && state.factFind.facts && state.factFind.facts.header; return yOf(h && h.date) || 0; }
+  function polDates(it) { var d = [it.src && it.src.date, it.src && it.src.docDate]; (Array.isArray(it.figSrc) ? it.figSrc : []).forEach(function (x) { if (x && (x.kind === 'schedule' || x.kind === 'astute')) d.push(x.date); }); if (it.latestSrc) d.push(it.latestSrc.date); return d; }
+  function cardYear(state, id) {
+    var d = [], q = function (b) { calc.shownQuotes(state, b).forEach(function (x) { d.push(x.date); }); };
+    if (id === 'policies') calc.riskItems(state).forEach(function (it) { if (!calc.isBusiness || !calc.isBusiness(state, it)) d = d.concat(polDates(it)); });
+    else if (id === 'group') calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).forEach(function (g) { d.push(g.statementDate, g.valueSource && g.valueSource.date); });
+    else if (id === 'investments') calc.discretionary(state).forEach(function (i) { d.push(i.valueDate, i.valueSource && i.valueSource.date); });
+    else if (id === 'retirement') calc.retirementFunds(state).forEach(function (f) { d.push(f.date); });
+    else if (id === 'other') return ffYear(state);
+    else if (id === 'needs') { var fs = calc.fnaShown(state); if (fs) d.push(fs.quote.date); }
+    else if (/^sv:/.test(id)) SV_BLOCKS.forEach(q);
+    else if (id === 'fna') q('fna'); else if (id === 'shortfallQuote') q('shortfallQuote'); else if (id === 'reduced') q('reduced'); else if (id === 'comparative') q('comparative');
+    else if (id === 'proposed') calc.shownProposed(state).forEach(function (p) { d.push(p.date, p.src && p.src.date); });
+    else if (id === 'goals') calc.active(state.blocks.goals && state.blocks.goals.items).forEach(function (g) { d.push(g.date); });
+    else if (id === 'business') { var bz = calc.business(state); (bz.policies || []).forEach(function (p) { d = d.concat(p && p.item ? polDates(p.item) : [p && p.date]); }); }
+    return maxY(d);
+  }
   function capital(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
   /* Studio 3.0 (spec 15): the front page tells the true story of THIS review in plain sentences, with NO figures on the cards (Paul, answer j): where you are now, this review, the business, also in place. A card opens its
      tab when there is one. */
@@ -275,9 +295,10 @@
     /* C. the business */
     var bz = calc.business(state);
     if (bz.shown) sections.push({ id: 'business', title: 'Business', cards: [card('business', bz.name || 'Your business', 'policies', (bz.policies.length ? capital(words(bz.policies.length)) + ' business ' + (bz.policies.length === 1 ? 'policy' : 'policies') + ' in place' : 'No business policy is recorded') + (bz.quotes.length ? '; ' + words(bz.quotes.length) + ' business ' + (bz.quotes.length === 1 ? 'quote' : 'quotes') + ' asked for this review.' : '.'), 'business')] });
-    /* Studio 3.4 (item 10; Paul, 2 December): if one card shows its year, every card does; a card with no dated document of its own carries this review's year */
+    /* Studio 3.10.11 (item 4, Paul 10/12 09:34): EVERY card shows the year of its newest source document, the year only (3.4 showed the chips only when one card had an older year, so a review with nothing old had none):
+       older than this review amber, this review plain. A card with no dated document carries the Fact Find's year (medical aid, will and short-term come from the Fact Find), else this review's year. */
     var all = []; sections.forEach(function (sc) { all = all.concat(sc.cards); });
-    if (all.some(function (c) { return c.chip; })) all.forEach(function (c) { if (!c.chip) c.chip = { text: String(yr), kind: 'cur' }; });
+    all.forEach(function (c) { var y = cardYear(state, c.id) || ffYear(state) || yr; c.chip = { text: String(y), kind: y < yr ? 'old' : 'cur' }; });
     return { heading: heading(state), sections: sections, left: left.length && !rv.length ? 'Nothing was quoted in this review.' : '' };
   }
   function heading(state) {

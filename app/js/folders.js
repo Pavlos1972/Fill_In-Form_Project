@@ -556,7 +556,9 @@
   /* Of some files, the NEWEST (by dateKey; a tie on the date goes to the one whose name says summary, schedule or statement; a tie that is still a tie is SAID and nothing is picked: tied lists them). Returns { file, tie, tied }. */
   function newestOf(files) {
     var c = (files || []).filter(function (f) { return f && f.role !== 'manual'; }).map(function (f) { var k = f.key || dateKey(f.name, f.rel); return { f: f, s: k.sort, w: /summary|schedule|statement/.test(norm(f.name)) ? 2 : 1, strong: SCHEDULE_NAME.test(norm(f.name)) }; });
-    if (c.some(function (x) { return x.strong; })) c = c.filter(function (x) { return x.strong; });                  // a file whose name says schedule, summary, statement, policy ... is chosen before one that says nothing (a letter of 2026 is not a newer schedule than the schedule of 2025)
+    if (c.some(function (x) { return x.strong; })) c = c.filter(function (x) { return x.strong; });
+    var paper = function (x) { var nn = norm(x.f.name); return /letter|notice|welcome/.test(nn) || (/anniversary/.test(nn) && !/schedule|summary|statement/.test(nn)); };          /* Studio 3.10.11 (item 1, Paul 10/12): an anniversary letter or other paperwork is never the newest schedule while a schedule is there */
+    if (c.some(function (x) { return !paper(x); })) c = c.filter(function (x) { return !paper(x); });                  // a file whose name says schedule, summary, statement, policy ... is chosen before one that says nothing (a letter of 2026 is not a newer schedule than the schedule of 2025)
     if (!c.length) return { file: null, tie: false, tied: [] };
     c.sort(function (a, b) { return b.s - a.s || b.w - a.w; });
     var top = c[0], tied = c.filter(function (x) { return x.s === top.s && x.w === top.w; });
@@ -644,7 +646,7 @@
   }
   var DOC_FILE = /\.(pdf|png|jpe?g)$/i;
   /* A file in a policy folder that is NOT a schedule or a statement: acceptance letters, applications, cancellations, claims, medical reports, ROA, RAR, questionnaires, e-mails, quotes and so on, the Astute report (read from its own folder). */
-  var NOT_SCHEDULE = /accept|applic|cancel|claim|medical|(^|[^a-z])forms?([^a-z]|$)|change ?of ?details|plan details change|letter|premium increase|(^|[^a-z])roa([^a-z]|$)|(^|[^a-z])rar([^a-z]|$)|questionnaire|e-?mail|correspond|quote|proposal|comparative|counter|consent|invoice|receipt|(^|[^a-z])fna([^a-z]|$)|cmpo|change[ _-]?moment|follow[ _-]?up|astute|transfer|section ?14|tax ?cert|irp5|it3/;
+  var NOT_SCHEDULE = /accept|applic|cancel|claim|medical|(^|[^a-z])forms?([^a-z]|$)|change ?of ?details|plan details change|letter|premium increase|(^|[^a-z])roa([^a-z]|$)|(^|[^a-z])rar([^a-z]|$)|questionnaire|e-?mail|correspond|quote|proposal|comparative|counter|consent|invoice|receipt|(^|[^a-z])fna([^a-z]|$)|notice|anniversary letter|cmpo|change[ _-]?moment|follow[ _-]?up|astute|transfer|section ?14|tax ?cert|irp5|it3/;
   var SCHEDULE_NAME = /schedule|summary|s(a)?tatement|valuation|certificate|benefit|policy|annual|portfolio|(^|[^a-z])(ps|is|irr)([^a-z]|$)/;          // PS = policy schedule, IS = investment statement, IRR = investment report; "satatement" is how one real file spells it
   var SKIP_DIR = /accept|applic|cancel|claim|medical|(^|[^a-z])roa([^a-z]|$)|(^|[^a-z])rar([^a-z]|$)|questionnaire|notes|e-?mail|correspond|comparative|quotes?|counter|consent/;
   var YEAR_DIR = /^(19|20)\d{2}(?!\d)/;

@@ -257,7 +257,7 @@
 .pres .pcard .ct .cth { flex: 1 1 auto; min-width: 0; }
 .pres .pyr { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .pres .pyr.new { background: #E4F5E8; color: #1e7e34; }
-.pres .pyr.old { background: #EEF1F3; color: #5b6770; }
+.pres .pyr.old { background: #FDE8CF; color: #8A4B0F; }          /* Studio 3.10.11 (item 4): a year older than this review is amber */
 .pres .pleft { margin: 8px 10px 0; font-size: 13px; color: var(--muted); }
 .pres .pmap .pcard { padding: 11px 16px 10px; }
 .pres .pmap .pcard .ct { min-height: 0; }
@@ -528,3 +528,4 @@
 .pres .ownchip { display: inline-block; font-size: 12px; color: #4a2f75; background: #fff; border: 1px solid #cdbbe9; border-radius: 10px; padding: 1px 8px; margin: 2px 4px 2px 0; }
 .pres .ownchip.amb { color: #8a5300; background: #fff4dc; border-color: #f0c66a; font-weight: 700; }
 .pres .bizbadge { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; background: #1f6fb2; border-radius: 10px; padding: 1px 8px; margin-left: 6px; }
+.pres small.bname { display: block; color: #5a646c; font-size: 11.5px; line-height: 1.2; font-weight: 400; white-space: normal; overflow-wrap: normal; }          /* Studio 3.10.11 (item 2) */

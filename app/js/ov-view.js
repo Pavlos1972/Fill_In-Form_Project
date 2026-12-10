@@ -14,6 +14,8 @@
   var BLOCK_ROLE = { policies: 'schedule', fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'quote', svFna: 'quote', svShortfall: 'quote', svReduced: 'quote', svIncrease: 'quote', svReduction: 'quote', svChange: 'quote', group: 'statement', investments: 'statement', proposed: 'quote', goals: 'report', other: 'schedule' };
   /* A BrightRock policy is shown by its POLICY SUMMARY SCHEDULE, never by the long owner's manual (about 78 pages): a file whose name says one of these words is never opened for it. (The file names are my guess: one table.) */
   var MANUAL = /manual|owner|terms|conditions|policy ?document|policy ?wording|contract|brochure/i;
+  var PAPER = /letter|anniversary|notice|welcome|cession|e-?mail|\.msg$|\.eml$/i;          /* Studio 3.10.11 (item 1): paperwork, never a policy schedule */
+  function dkey(d) { var m = /(\d{1,2})\D(\d{1,2})\D(\d{2,4})/.exec(String(d || '')); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); }
   var STOP = { the: 1, and: 1, life: 1, insurance: 1, assurance: 1, limited: 1, ltd: 1, pty: 1, company: 1, group: 1, investments: 1, investment: 1, holdings: 1, financial: 1, services: 1, policy: 1, cover: 1 };
   var ALIAS = { brightrock: ['br'], 'bright rock': ['br'], 'old mutual': ['om'], oldmutual: ['om'], discovery: ['disc'], liberty: ['lib'], sanlam: ['san'], momentum: ['mom'], metropolitan: ['met'] };
 
@@ -73,6 +75,12 @@
     if (role === 'schedule') {
       ref.name = src.kind === 'schedule' || src.kind === 'astute' ? String(src.file || '') : '';
       if (src.kind === 'astute') { ref.astute = true; ref.page = parseInt(src.page, 10) >= 1 ? parseInt(src.page, 10) : null; }          // round 1.1: the row's figures came from the Astute report
+      /* Studio 3.10.11 (item 1, Paul 10/12 09:34): View opens the NEWEST source of the live figures: a newer Astute report at that policy's page ("View Astute report"); the schedule when it is the newest or as new
+         ("View policy schedule"); never a letter (an anniversary letter) or other paperwork */
+      var fsrc = Array.isArray(o.figSrc) ? o.figSrc : [], snapS = fsrc.filter(function (x) { return x && x.kind === 'schedule' && x.file && !PAPER.test(x.file); })[0], snapA = fsrc.filter(function (x) { return x && x.kind === 'astute' && x.file; })[0];
+      if (snapA && (!snapS || dkey(snapA.date) > dkey(snapS.date))) { ref.name = String(snapA.file); ref.astute = true; ref.page = parseInt(snapA.page, 10) >= 1 ? parseInt(snapA.page, 10) : null; }
+      else if (snapS) { ref.name = String(snapS.file); ref.astute = false; ref.page = null; }
+      if (!ref.astute && PAPER.test(ref.name)) ref.name = '';
       if (block === 'other') { ref.insurer = String(o.company || ''); ref.product = String(o.product || ''); ref.policyNo = String(o.policyNo || ''); ref.label = ref.insurer || 'the legacy protection plan'; }
       else { ref.insurer = String(o.insurer || ''); ref.product = String(o.product || ''); ref.policyNo = String(o.policyNo || ''); ref.required = true; ref.label = [ref.insurer || 'Policy', ref.policyNo].filter(Boolean).join(' '); }
       ref.bright = /bright/i.test(ref.insurer) && block !== 'other';
@@ -106,6 +114,7 @@
     var lowName = String(ref.name || '').toLowerCase(), exact = ref.name ? files.filter(function (f) { return K(f).low === lowName; }) : [];
     var sawManual = null;
     if (exact.length > 1) exact = sameName(exact, ref);                                         // round 1.5: two policy folders may both hold "Policy Schedule.pdf": the one in THIS item's folder (its policy number, else its insurer) is the right one
+    if (exact.length && ref.role === 'schedule' && !ref.astute && PAPER.test(exact[0].name)) exact = [];          /* Studio 3.10.11 (item 1) */
     if (exact.length) {
       if (ref.bright && ref.role === 'schedule' && K(exact[0]).manual) sawManual = exact[0].name;
       else return { file: exact[0], how: 'name' };
@@ -117,6 +126,7 @@
       if (taken[k.low]) return;                                                                  // another item's own file
       if (ref.role === 'schedule') {
         if (ref.bright && manual) { if ((hasP(k) || hitN(k.p, wIns)) && !sawManual) sawManual = f.name; return; }
+        if (PAPER.test(k.low)) return;          /* Studio 3.10.11 (item 1): a letter or other paperwork is never the policy schedule */
         var num = hasP(k), who = hitN(k.p, wIns);
         if (!num && !who) return;
         if (!num && dp && k.runs.some(function (r) { return dp.indexOf(r) < 0; })) return;       // another policy's schedule
@@ -595,7 +605,7 @@
   }
 
   return {
-    VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, cessionList: cessionList, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
+    PAPER: PAPER, VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, cessionList: cessionList, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
     NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, pdfLines: pdfLines, pageImagesUpright: pageImagesUpright, inkTurn: inkTurn, cp500: cp500, isEbcdic: isEbcdic, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

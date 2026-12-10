@@ -175,11 +175,11 @@ test('walkPolicy: Servicing\'s schedules are candidates, its other documents are
 
 /* ---------- 4. the wiring ---------- */
 test('the page is 1.7, no key is added, tickPlan asks the one function, and the tags are new', () => {
-  assert.ok(/^(1\.[789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10))?)$/.test(schema.pageVersion), 'page 1.7, or 1.8 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.6'), 'compared as decimals');
+  assert.ok(/^(1\.[789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11))?)$/.test(schema.pageVersion), 'page 1.7, or 1.8 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.6'), 'compared as decimals');
   const ui = app('js/ov-ui.js'), fo = app('js/folders.js'), html = app('overview.html');
   assert.ok(/F\.ageQuotes \? F\.ageQuotes\(entries\)/.test(ui) && !/var ruled = function/.test(ui) && !/var oldNo/.test(ui), 'tickPlan has no copy of the rule');
   assert.ok(/function ageQuotes\(entries\)/.test(fo) && /ageQuotes: ageQuotes/.test(fo));
-  ['ov-schema', 'ov-docs', 'ov-ui', 'folders', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[uvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z])').test(html), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124[uvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z])/.test(app(f)) && /folders-ui\.js\?v=(?:20261124[uvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209)[a-z])/.test(app(f)), f));
+  ['ov-schema', 'ov-docs', 'ov-ui', 'folders', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[uvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210)[a-z])').test(html), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261124[uvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210)[a-z])/.test(app(f)) && /folders-ui\.js\?v=(?:20261124[uvw]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210)[a-z])/.test(app(f)), f));
   assert.ok(!/ageQuotes/.test(app('js/ov-store.js') + app('js/ov-calc.js')), 'the saved file and its sums are untouched');
 });

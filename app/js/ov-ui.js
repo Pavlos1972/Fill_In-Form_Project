@@ -500,6 +500,7 @@
       if ('monthly' in cell && cell.monthly === 'N/A') x += '<span class="na">N/A</span><small class="sm">' + esc(r.mlabel) + '</small>';          // Studio 3.7 (item 5): paid by the spouse
       else if ('monthly' in cell) x += (cell.monthly === calc.NO_INFO ? '<input type="text" data-p="' + p + '.' + pid + '.monthly" data-k="money" class="amt noinfo" value="" placeholder="' + calc.NO_INFO + '" title="' + calc.NO_INFO + '" autocomplete="off"' + (state.newer ? ' disabled' : '') + '>' : inpR(p + '.' + pid + '.monthly', 'money')) +
         (pid === 'ip' ? '<small class="pm">p.m.</small>' : '<small class="sm' + (r.mneed && pid === 'life' ? ' need' : '') + '">' + esc(pid === 'life' || !r.mneed ? r.mlabel : 'Income portion p.m.') + '</small>') + viaNote(l, pid, p);
+      if (cell.bname) x += '<small class="bname">' + esc(cell.bname) + '</small>';          /* Studio 3.10.11 (item 2): the benefit's name under its amount */
       if (cell.instalment) x += '<small class="ip red">Instalment Protector</small>' + cedeBadge(cell.cede, p, 'studio');
       if (cell.xben) x += cell.xben.map(function (t) { return '<small class="xbenip">' + esc(t) + '</small>'; }).join('');          /* Studio 3.10.7: the Retrenchment Protector under its life's income protector */          /* Studio 3.10.5 (item 4): green once the cession letter is on file */          /* Studio 3.9.2: the note in red */
       return '<td class="c">' + x + '</td>';
@@ -818,7 +819,7 @@
     return new Promise(function (resolve) {
       var dlg = document.createElement('dialog'), done = false; dlg.className = 'fdlg ptypedlg';
       var name = [calc.tradeName(it.insurer) || it.insurer || 'A policy', it.policyNo].filter(Boolean).join(' ') + (it.product ? ' (' + it.product + ')' : '');
-      dlg.innerHTML = '<h3>Personal or business policy?</h3><p>Is ' + esc(name) + ' a personal policy or a business policy (keyman / buy and sell / contingent liability)?</p><p class="foot">' + esc(calc.policyUse(state, it).why || '') + '</p>' +
+      dlg.innerHTML = '<h3>Personal or business policy?</h3><p>' + esc(name) + ': ' + esc(calc.policyUse(state, it).why || 'it is not clear whether this is personal or business') + '.</p><p class="foot">Is it a personal policy or a business policy (keyman / buy and sell / contingent liability)?</p>' +          /* Studio 3.10.11 (item 5): the question names insurer, policy number and why */
         '<div class="fbtns ptbtns"><button type="button" class="btn small" data-pt="personal">Personal</button><button type="button" class="btn small" data-pt="keyman">Business - keyman</button><button type="button" class="btn small" data-pt="buysell">Business - buy and sell</button><button type="button" class="btn small" data-pt="contingent">Business - contingent liability</button></div>';
       document.body.appendChild(dlg);
       function end() { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(); }
@@ -840,6 +841,7 @@
     var list = state.blocks.policies.items || [], out = '';
     list.forEach(function (it, i) {
       var p = 'blocks.policies.items.' + i;
+      if (!biz && !it.removed && it.ffAmbig) out += '<p class="amberline ffambig" data-ffambig="' + p + '">' + esc(calc.ffAmbigNote(it)) + '</p>';          /* Studio 3.10.11 (item 6): an amber note, never a question */
       if (!!biz !== calc.isBusiness(state, it)) return;          // Studio 3.10.1: a business policy's notices show on Business cover
       if (it.removed && fresh(p)) out += '<p class="gone" data-notice="' + p + '">' + esc(calc.polName(it)) + ' removed from the Overview. <button type="button" class="lnk" data-undo="' + p + '">Undo</button></p>';
       if (!it.removed && schedUndo[p] && fresh(p + '.schedule')) out += '<p class="gone" data-notice="' + p + '.schedule">The policy schedule of ' + esc(calc.polName(it)) + ' was removed; the policy stays listed. <button type="button" class="lnk" data-undosched="' + p + '">Undo</button></p>';
@@ -2880,7 +2882,7 @@
     askPolicyTypes: askPolicyTypes, setPolicyType: setPolicyType, openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, lastScan: function () { return lastScan; }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();
   var HO = null, HF = window.FF && FF.handover;
-  if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? (HF.peek() || (HF.peekWho && HF.peekWho(HF.KEY) ? { who: HF.peekWho(HF.KEY).who, text: null, name: '' } : null)) : null; HF.stripFlag(window); }          // 3.6.1: when the full hand-over did not fit in the browser, who it was for still came through
+  if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? (HF.take ? HF.take(HF.KEY) : (HF.peek() || (HF.peekWho && HF.peekWho(HF.KEY) ? { who: HF.peekWho(HF.KEY).who, text: null, name: '' } : null))) : null;          /* Studio 3.10.11 (item 7, Paul 10/12 09:37): the full hand-over only when it is for the client the Fact Find last named (else that client from the folder); read once */ HF.stripFlag(window); }          // 3.6.1: when the full hand-over did not fit in the browser, who it was for still came through
   var ofm = $('#otherForms'); if (ofm) ofm.addEventListener('click', handOver, true);          // Studio 3.0 (spec 13.1): every form opens THIS client
   function hoWho(ho) { return [ho.who && ho.who.fname, ho.who && ho.who.sname].filter(Boolean).join(' ') || 'the client'; }
   /* Studio 3.6 (linked opening, Paul 03/12/2026): from the Fact Find's Other forms the page opens THIS client's newest overview from the folder at once (no picker), links the client's current Fact Find, and when that Fact Find is next year's

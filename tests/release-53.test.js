@@ -234,7 +234,7 @@ test('5. handover: the page opened from the Fact Find knows it (?from=factfind) 
 test('5. both applications read the hand-over like "Load from Fact Find" (amber, never over typed boxes) and ask before replacing another client\'s unsaved work', () => {
   ['js/sr-ui.js', 'js/cs-ui.js'].forEach(f => {
     const u = app(f);
-    assert.match(u, /HF\.wants\(window\) \? HF\.peek\(\) : null/, f); assert.match(u, /store\.loadFromFactFind\(state, ho\.text/, f);
+    assert.match(u, /HF\.wants\(window\) \? (?:HF\.peek\(\)|\(HF\.take \? HF\.take\(HF\.KEY\) : HF\.peek\(\)\)) : null/, f);          /* Studio 3.10.11 (item 7): the hand-over is taken once */ assert.match(u, /store\.loadFromFactFind\(state, ho\.text/, f);
     assert.match(u, /other = !!HO && !HF\.sameClient\(HO\.who, restored\.f\.fname\.v, restored\.f\.sname\.v\)/, f);
     assert.match(u, /Start a new application for/, f); assert.match(u, /HF\.bindMenu\(document\)/, f);
   });
