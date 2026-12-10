@@ -62,7 +62,7 @@
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 174, `ba47cc3` (10 December), published (run 48588995428) |
 | Installed on Paul's laptop | Studio 3.10.14, 85 files, fingerprint `1f12b0c486925b4d` (10 December) |
-| Tests | 1,832 unit tests; browser suite 4,085 checks, 0 scripts failed (on `862679a`, the app merged as Studio 3.10.14). On Chat 7's 3.10.15 build: 1,847 unit tests, browser suite 4,104 checks, 0 scripts failed |
+| Tests | 1,832 unit tests; browser suite 4,085 checks, 0 scripts failed (on `862679a`, the app merged as Studio 3.10.14). On Chat 7's 3.10.15 build: 1,848 unit tests, browser suite 4,104 checks, 0 scripts failed |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 

@@ -248,8 +248,19 @@ test('H: Paul\'s Accept tick is kept by the check, its place and a stable subjec
   assert.strictEqual(gone(o).length, 1, 'a real change of the figure: the check comes back');
 });
 
+test('C (reader move): a BrightRock schedule or quote with a debt line whose Pay-out option was never read is read ONCE more on the next Load; once read by 3.10.15 (or with every option known) it is not read again', () => {
+  const { s } = build(), p = pol(s);
+  s.documents = [{ file: FILE, how: 'read', reader: '3.10.14' }];
+  p.lines.forEach(l => { delete l.payout; });
+  assert.ok(docs.stalePolicy(p, s), 'read before 3.10.15, an option missing: read once more');
+  s.documents = [{ file: FILE, how: 'read', reader: '3.10.15' }];
+  assert.ok(!docs.stalePolicy(p, s), 'read by 3.10.15 already: never again (the schedule may simply not print it)');
+  s.documents = [{ file: FILE, how: 'read', reader: '3.10.14' }]; p.lines.forEach(l => { if (l.type === 'debt') l.payout = 'lump'; });
+  assert.ok(!docs.stalePolicy(p, s), 'every option known: not read for it');
+});
+
 test('3.10.15: the version, the reader and the cache tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.15'); assert.strictEqual(docs.READER, '3.10.14', 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
+  assert.strictEqual(schema.pageVersion, '3.10.15'); assert.strictEqual(docs.READER, '3.10.15', 'the reader moves to 3.10.15: each debt\'s Pay-out option'); assert.strictEqual(docs.READS.payout, '3.10.15');
   const h = src('overview.html');
   ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0, f));
 });

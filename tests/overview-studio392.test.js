@@ -115,6 +115,7 @@ test('a document already read by THIS version is never read again, even when it 
   const s = LV.build(OV), q = OV.calc.allQuotes(s)[0];
   q.src = { file: 'BR Serv Shortfall - n.pdf' }; (q.lines || []).forEach(l => { l.st = 'verify'; }); delete q.printedTerms;
   q.premIncl = q.premium; q.premExcl = null;          // Studio 3.10.14: already read for its premium including the policy fee (that reason to read again is tested in overview-studio31014)
+  (q.lines || []).forEach(l => { if (l.type === 'debt') l.payout = 'monthly'; });          // Studio 3.10.15: already read for each debt's Pay-out option (tested in overview-studio31015)
   s.documents = [{ id: 'd1', file: 'BR Serv Shortfall - n.pdf', block: 'svShortfall', how: 'read', at: '2026-12-04T17:00:00.000Z' }];
   assert.ok(OV.docs.staleQuote(q, s), 'read by an older reader (no reader version): stale');
   s.documents.push({ id: 'd2', file: 'BR Serv Shortfall - n.pdf', block: 'svShortfall', how: 'read', at: '2026-12-04T17:30:00.000Z', reader: '3.9.2' });

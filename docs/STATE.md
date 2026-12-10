@@ -16,7 +16,7 @@
 | Released | Studio 3.10.14 (PR 174, `ba47cc3`); Fact Find 6.6; RA 2.3; IA 2.1 |
 | Building | **Studio 3.10.15** (Paul's GO 19:11): items A-F (commit `7f50b75`), then G1-G4 and H (the Fix Skills chat's relay, same GO), on this branch, NOT merged |
 | Contract | revision zz, cleared by the Fix Skills chat: the format of the keys inside `settings.accepted` (H) and the optional debt-line key `payout` "lump" / "monthly" (C) |
-| Reader | 3.10.14 in the C commit; the move to 3.10.15 (so saved readings get the pay-out option) is a SEPARATE commit on top, kept or dropped on Paul's word via the Fix Skills chat |
+| Reader | 3.10.14 in the C commit (`a9c8964`); 3.10.15 in the SEPARATE commit on top (`READS.payout`: only BrightRock documents with a debt line lacking `payout`, read once more), kept or dropped (git revert of that one commit) on Paul's word via the Fix Skills chat |
 | Tags | `?v=20261210e`; `PAGE_VERSION` 3.10.15 |
 
 ## Studio 3.10.15 in one table (full record: `docs/HISTORY.md`, top of section 0)
