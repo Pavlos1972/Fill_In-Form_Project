@@ -105,9 +105,9 @@ test('(5) a current policy\'s ACI cell is short as printed ("Age rated"), the fu
 test('(3, 4) the Studio draws one card per policy in ONE grid: heading, figures, Policy total, Loadings and exclusions, the details BELOW (See more); no summary rows; TOTAL COVERS on the same eleven columns', () => {
   const ui = app('js/ov-ui.js');
   assert.match(ui, /function polHeadHTML\(e\)/); assert.match(ui, /function polBodyHTML\(e\)/);
-  assert.ok(ui.includes("hd + body + gone + '</tbody>' + tot + '<tbody class=\"pafter\"><tr class=\"pterms\"><td colspan=\"11\">' + termsBlockHTML(it) + '</td></tr>' + more"), 'figures, Policy total, then the terms, then the details');
+  assert.ok((ui.includes("hd + body + gone + '</tbody>' + tot + '<tbody class=\"pafter\"><tr class=\"pterms\"><td colspan=\"11\">' + termsBlockHTML(it) + '</td></tr>' + more") || ui.includes("hd + body + gone + '</tbody>' + tot + '<tbody class=\"pafter\"><tr class=\"pterms\"><td colspan=\"' + NC + '\">' + termsBlockHTML(it) + '</td></tr>' + more")), 'figures, Policy total, then the terms, then the details');
   assert.ok(!/policyRow\(e, i\) \+ '<\/tbody>' \+ pendNote/.test(ui), 'no one-line summary row per policy');
-  assert.match(app('js/ov-present.js'), /tbl\(POL_W, th\(calc\.totalCoversHeading/, 'the Presentation\'s TOTAL COVERS on the policy grid');
+  assert.match(app('js/ov-present.js'), /tbl\((?:POL_W|PW), th\(calc\.totalCoversHeading/, 'the Presentation\'s TOTAL COVERS on the policy grid');
   assert.match(app('js/ov-pdf.js'), /ONE CARD PER POLICY, no summary table/);
 });
 
@@ -129,5 +129,5 @@ test('(10) a woman with a blank marital status is Ms; versions 3.10.9, Risk Appl
   assert.deepStrictEqual(util.titleFor('Female', '', ''), { title: 'Ms', note: '' });
   assert.ok(['2.2', '2.3'].includes(require(APP + '/js/sr-schema.js').version));
   assert.ok(['2.0', '2.1'].includes(require(APP + '/js/cs-schema.js').version));
-  assert.ok(['3.10.9', '3.10.10', '3.10.11', '3.10.12'].includes(schema.pageVersion));
+  assert.ok(['3.10.9', '3.10.10', '3.10.11', '3.10.12', '3.10.13'].includes(schema.pageVersion));
 });

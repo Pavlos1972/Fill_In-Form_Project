@@ -4,7 +4,8 @@
    Kept as a GOLDEN, compared byte for byte (ids normalised): the Studio's tables closed and open (their markup, inline sizes included, and where
    each column starts as a share of the table: the look, not only the figures, CLAUDE.md rule 34), the Presentation's tables and the PDF's text of
    each table. Any change to that table fails here unless Paul approves it. To write a new golden (only on Paul's own word):
-   GOLDEN=write node tests/browser/t-overview-golden-std.js <playwright dir> <app dir> <out dir>. */
+   GOLDEN=write node tests/browser/t-overview-golden-std.js <playwright dir> <app dir> <out dir>.
+   Studio 3.10.13 (Paul's own words 10/12: "yes, rewrite the BrightRock golden for item 2"): the policy-schedule part rewritten (BrightRock has no Retrenchment protector column; pictures docs/golden-3.10.13/); FNA, servicing and new quote parts unchanged. */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const dir = process.argv[3], out = process.argv[4];

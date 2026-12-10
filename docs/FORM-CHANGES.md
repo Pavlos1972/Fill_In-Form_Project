@@ -4,6 +4,16 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.13: 10 December 2026 (Paul's GO: "GO, and yes, rewrite the BrightRock golden for item 2")
+
+- **No id, list, box or choice of the Fact Find or the two applications changed. Overview contract revision ww: one optional key, `aciFrom` on a current policy (where an ACI filled from a classic overview came from). Revision xx: one optional top-level key, `sectionComments` (item 4).**
+- Item 4 (Paul 10/12, GO): `sectionComments` { policies, group, investments, retire, other, needs, servicing, newq, goals, business: text } (only filled ones saved; none, no key); `schema.SECTIONS`; the Studio's `commentHTML`, the PDF's `commentPDF` (a section with a comment is printed), the Presentation's `commentP` (`pres.blockOn`: a section with only a comment is shown).
+- The reading (prompts, not saved): a policy schedule and an Astute report return `premiumStructure` (the Premium structure text) and the Astute `abi`; the rule: the pattern is the ACI, the cover increase is the ABI. Reader 3.10.13 (`READS.premStructure`): a schedule read before 3.10.13 whose ACI is empty is read again once (an ABI does not stop it). `calc.settleLatest` cleans every `figSrc` snapshot by the same rule (a cover increase in `v.aciText` goes to `v.abi`) and treats the ACI words as a figure (the retest of `8287caf`); display and reading only, no key changed.
+- `docs.matchItem(items, data, getName, block)`: a policy schedule whose insurer's candidates are all numberless Fact Find rows is added by its own number (never *ambiguous*); a premium match never takes an item carrying another number. `calc.linkFfRows` joins by product words, business with business only; `calc.ffAmbigNotes`: one amber note per insurer.
+- `calc.stdTable` returns `pol` (policy layout) and `retrCol` (the Retrenchment column) apart; `calc.sectionRetr`: the column only when a policy of the section is not BrightRock (display only).
+- The Personal or business question names the row (`calc.askName`) and has a Cancel button (display only).
+- Page 3.10.13 (reader 3.10.13); tags `20261210c` for every Studio script and style sheet.
+
 ## Client Overview Studio 3.10.12: 10 December 2026 (the brief from WR Skills Fixes 2, Paul's GO)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed. No saved-file key changed (contract revision vv). Display only, plus the duplicate clean-up.**

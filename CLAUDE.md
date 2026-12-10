@@ -57,15 +57,16 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.11 released; 3.10.12 built on `claude/sleepy-clarke-gztr25`, NOT merged; data contract revision vv |
+| Client Overview Studio | 3.10.12 released; 3.10.13 built on the branch, not merged; data contract revision xx (3.10.13) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
-| Last merge | PR 169, `87d3cb0` (10 December), published (run 48509545419) |
-| Installed on Paul's laptop | Studio 3.10.11, 85 files, fingerprint `33c7ca29971882c3` (10 December) |
-| Tests | 1,809 unit tests; browser suite 4,015 checks, 0 scripts failed (on `fb33213`, Studio 3.10.12, not merged) |
+| Last merge | PR 171, `5c3e9f1` (10 December), published (run 48545196584) |
+| Installed on Paul's laptop | Studio 3.10.12, 85 files, fingerprint `87b57ee905fff1e5` (10 December) |
+| Tests | 1,820 unit tests; browser suite 4,075 checks, 0 scripts failed (on `a0cb63c`, Studio 3.10.13 built, not merged) |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
-- Studio 3.10.12: built 10 Dec, NOT merged (item 6 golden locked and the quote golden rewritten on Paul's word, 10 Dec).
+- Studio 3.10.13: built 10 Dec on `claude/sleepy-clarke-gztr25` (app `a0cb63c`), retest PASS, NOT merged (waits for Paul's look at the golden pictures and his own "merge").
+- Studio 3.10.12: PR 171, `5c3e9f1` (10 Dec).
 - Studio 3.10.11 + RA 2.3 + IA 2.1: PR 169, `87d3cb0` (10 Dec).
 - Studio 3.10.10: PR 168, `c31d6b9` (9 Dec).
 - Studio 3.10.9 + RA 2.2 + IA 2.0: PR 167, `b0e1396` (9 Dec).
@@ -75,7 +76,7 @@
 
 ## Open queue (nothing is built until Paul says)
 
-- **Studio 3.10.12 (Chat 5's first job):** items 1 to 5 BUILT on Paul's GO (10 Dec), plus the CMPO fix and the golden-proposal fixes A to I; item 6 LOCKED on Paul's yes (10 Dec) and the quote golden's screen and Presentation parts rewritten on his word; then the Fix Skills chat retests; merge on Paul's own typed merge. Detail: `docs/HISTORY.md` section 0.
+- **Five numberless rows of one insurer** (Fact Find rows with no policy number and no premium make every schedule of that insurer "ambiguous" on Load; in 3.10.11 already): explained back 10 Dec (fix: add the schedule by its own number, then `linkFfRows` joins by product words, one amber note for leftovers). Becomes Studio 3.10.13 (Paul chose A), with items added 10 Dec 15:21: (1) ACI and ABI both from the Premium structure (pattern = ACI, cover increase = ABI) in the Astute report, classic overview and schedule; (2) no Retrenchment protector column on an all-BrightRock table, N/A on a BrightRock row in a mixed table; (3) the Personal or business pop-up uses the document's label first, shows number or product and cover, has Cancel. Paul's GO 10 Dec ("GO, and yes, rewrite the BrightRock golden for item 2"): BUILT on the branch, waits for the retest and Paul's own "merge".
 - **This handover itself** (records-only pull request; the Fix Skills chat checks line for line; Paul merges).
 - An untouched *Other broker* on the Fact Find's risk / group / retirement / investment LIST rows shows *Another broker* (a list row keeps one status). Not built.
 - ACI and ABI columns kept in the policy summary and cards (my choice, 3.10.8): Paul to say if they go.
