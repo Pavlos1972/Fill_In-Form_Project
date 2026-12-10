@@ -68,7 +68,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('policies'); }); await p.waitForTimeout(250);
   const pl = await p.evaluate(() => document.querySelector('#pres').innerText);
   ok(!/\bDOC\b/.test(pl) && /BrightRock 700000001/.test(pl), '12. the policy row says Start, never DOC, with the trade name and number');
-  ok(/\d+% \/ \d+%/.test(pl.replace(/\u200b/g, '')), '8. the Presentation\'s policy row shows the same ABI list');          // Studio 3.2: the list may wrap at its slashes (zero-width spaces)
+  const abiP = await p.evaluate(() => [...document.querySelectorAll('#pres td[data-pil=abi]')].map(c => c.innerText.trim()).filter(x => /%/.test(x)));
+  ok(abiP.length && abiP.every(x => /\d+%/.test(x) && !/\//.test(x) && new Set(x.split(/\s+/)).size === x.split(/\s+/).length), '8. the Presentation\'s policy row shows its ABI values, each once (Studio 3.10.12, golden audit G: no "5% / 5%" list): ' + JSON.stringify(abiP));          // Studio 3.2 showed the list with slashes
   await p.screenshot({ path: out + '/s31-pres-policies.png' });
   await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(250);
   ok(!/Other broker/.test(await p.evaluate(() => document.querySelector('#pres').innerText)), '11. Another broker, never Other broker');

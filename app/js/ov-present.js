@@ -165,7 +165,7 @@
   }
   window.addEventListener('keydown', function (e) { if (tvEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeTerms(); } }, true);
 
-  var POL_W = [14, 9, 11, 9, 11, 10, 9, 9, 5, 5, 8];          /* Studio 3.10.12 (Paul, golden proposal: the Retrenchment protector heading never bleeds into Waiting period): its column wider */          /* Studio 3.10.9: the same shares as the Studio card grid */          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
+  var POL_W = [12, 8, 12, 10, 12, 10, 10, 8, 5, 5, 8];          /* Studio 3.10.12 (Paul, golden proposal: the Retrenchment protector heading never bleeds into Waiting period): its column wider */          /* Studio 3.10.9: the same shares as the Studio card grid */          /* Studio 3.10.8 (Paul's approved mock-up): a policy's table has the Retrenchment column */
 
   /* ---------- a quote: its tabs ---------- */
   var KIND = { fna: 'FNA', shortfall: 'Shortfall quote', reduced: 'Reduced quote', comparative: 'Comparative quote', svfna: 'Servicing FNA quote', svshortfall: 'Servicing shortfall quote', svreduced: 'Servicing reduced quote', svincrease: 'Straight increase', svreduction: 'Straight reduction' };
@@ -588,11 +588,11 @@
       };
       while (fs > 10 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
     });
-    /* Studio 3.10.12 (golden audit H): in a BrightRock table (a policy's lines, the policies, a quote's lines) every figure of the lines has one size and every figure of the totals rows has one size, the smallest any of their cells needs, as on the Studio */
+    /* Studio 3.10.12 (golden audit H): in a BrightRock table (a policy's lines, the policies, a quote's lines) every figure of the COVER columns has one size in the lines and one size in the totals rows, the smallest any of their cells needs, as on the Studio */
     [].forEach.call(sl.querySelectorAll('.ptbl.std, .ptbl.pols'), function (t) {
       var rows = [].slice.call(t.querySelectorAll('tbody tr'));
       [rows.filter(function (r) { return !/\btot\b/.test(r.className); }), rows.filter(function (r) { return /\btot\b/.test(r.className); })].forEach(function (rs) {
-        var nums = []; rs.forEach(function (r) { [].push.apply(nums, [].slice.call(r.querySelectorAll('td .a:not(.aci):not(.abil)')).filter(function (n) { return /R\s?[\d,]/.test(n.textContent) && n.getClientRects().length && !n.classList.contains('red'); })); });
+        var nums = []; rs.forEach(function (r) { [].push.apply(nums, [].slice.call(r.querySelectorAll('td[data-pil=life] .a, td[data-pil=sev] .a, td[data-pil=lsd] .a, td[data-pil=ip] .a, td[data-pil=retr] .a')).filter(function (n) { return /R\s?[\d,]/.test(n.textContent) && n.getClientRects().length && !n.classList.contains('red'); })); });
         if (nums.length < 2) return;
         var fs = Math.min.apply(null, nums.map(function (n) { return parseFloat(getComputedStyle(n).fontSize) || 17.5; }));
         nums.forEach(function (n) { if ((parseFloat(getComputedStyle(n).fontSize) || 17.5) !== fs) n.style.fontSize = fs + 'px'; });

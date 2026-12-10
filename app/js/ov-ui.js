@@ -1464,10 +1464,12 @@
       var wide = function (n) { var w = textW(n), pm = n.nextElementSibling;          /* Studio 3.10.12 (golden audit F): the TEXT's width; a figure shown as a block (item 1) is as wide as its cell, so its box never looked too wide */ if (pm && pm.classList.contains('pm') && getComputedStyle(pm).display !== 'block') w += pm.getBoundingClientRect().width + 3;          /* Studio 3.10.10: on a policy card p.m. sits under the figure */ return w > room - 1; };
       while (fs > 9 && nums.some(wide)) { fs -= 0.5; nums.forEach(function (n) { n.style.fontSize = fs + 'px'; }); }
     });
-    /* Studio 3.10.12 (golden audit C, F, H): in a BrightRock standard table (policy card and quote) every figure of the lines has one size, and every figure of the totals rows has one size: the smallest any of their cells needs */
+    /* Studio 3.10.12 (golden audit C, F, H): in a BrightRock standard table (policy card and quote) every figure of the COVER columns (life, severe illness, lump sum disability, income protector, retrenchment) in the lines has one size, and in the totals rows one size: the smallest any of their cells needs */
     [].forEach.call(document.querySelectorAll('#main table.ovt.std'), function (t) {
+      var hr = [].slice.call(t.querySelectorAll('thead tr:last-child th, tr.phd th')).filter(function (h) { return /^(Life cover|Severe illness|Lump sum disability|Income protector|Retrenchment protector)/.test(h.textContent.trim()); }).map(function (h) { var r = h.getBoundingClientRect(); return [r.left, r.right]; });
+      var inCover = function (n) { var td = n.closest('td'), r = td.getBoundingClientRect(), x = (r.left + r.right) / 2; return hr.some(function (h) { return x > h[0] && x < h[1]; }); };
       [[].slice.call(t.querySelectorAll('tr.ln td.c .a')), [].slice.call(t.querySelectorAll('tr.tot td.c .a'))].forEach(function (nums) {
-        nums = nums.filter(function (n) { return /\d/.test(n.textContent) && n.getClientRects().length; }); if (nums.length < 2) return;
+        nums = nums.filter(function (n) { return /\d/.test(n.textContent) && n.getClientRects().length && inCover(n); }); if (nums.length < 2) return;
         var fs = Math.min.apply(null, nums.map(function (n) { return parseFloat(getComputedStyle(n).fontSize) || 13; }));
         nums.forEach(function (n) { if ((parseFloat(getComputedStyle(n).fontSize) || 13) !== fs) n.style.fontSize = fs + 'px'; });
       });
