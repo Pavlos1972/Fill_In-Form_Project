@@ -1,7 +1,7 @@
 /* Client Overview Studio 3.10.2 (Paul's GO 08/12 12:37 and 12:42, relayed by the Fix Skills chat) on the real page, over the INVENTED client Lena Voss with a second (invented) personal policy and an invented
    Capital Legacy plan:
    item 1: a classic overview PDF made here (rows of cells, the real layout, invented figures) is read by the page's own PDF reader and fills the policy's and the servicing quote's death-related income portion;
-   item 2: every BrightRock premium includes the policy fee, with the line under Monthly premium on the Studio, the PDF and the Presentation;
+   item 2: every BrightRock premium includes the policy fee (Studio 3.10.14: as printed; a saved premium is never topped up with R20.00);
    item 3: Your risk policy has four sub-tabs (All policies, each policy, Capital Legacy), each drawn at a readable size at 1280x720; a row click and the arrow keys move between them. Fails on 3.10.1. Screenshots s3102-*. */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -64,12 +64,12 @@ srv.listen(0, async () => {
     ok((rx.pol.debts || []).length === 1 && rx.pol.debts[0].instalment === 8000 && (rx.fna.debts || []).length === 1 && rx.fna.debts[0].instalment === 8000, 'item 1 (Excel rows): each debt\'s instalment is the row after (Accelerated), never the premium: ' + JSON.stringify([rx.pol.debts, rx.fna.debts]));
     await p.evaluate(() => OV.app.render && OV.app.render());
 
-    /* item 2: the policy fee */
+    /* item 2: the policy fee. Studio 3.10.14 (Paul 10/12 17:12) REPLACES 3.10.2's item 2: a BrightRock premium is the printed total including the fee, never + R20.00, and a saved premium is never topped up */
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(300);
     await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
     const st2 = await main();
-    ok(/R2,320\.00/.test(st2), 'item 2: the BrightRock policy premium is R2,300.00 + R20.00 policy fee = R2,320.00 on the Studio');
-    ok(/includes BrightRock policy fee R20\.00/.test(st2) && /R20\.00 assumed/.test(st2), 'item 2: the line under Monthly premium, amber "assumed" when the document does not print the fee');
+    ok(/R2,300\.00/.test(st2) && !/R2,320\.00/.test(st2), 'item 2 (3.10.14): the BrightRock policy premium stays R2,300.00 as saved, never + R20.00 on the Studio');
+    ok(!/assumed/.test(st2), 'item 2 (3.10.14): never the false "R20.00 assumed" note');
     ok(!/R660\.00/.test(st2) && /R640\.00/.test(st2), 'item 2: another insurer\'s premium has no BrightRock fee');
     await p.screenshot({ path: out + '/s3102-studio.png', fullPage: true });
     const pdf = await p.evaluate(() => { const d = OV.app.makePdf(); return d.output('datauristring').length; });
@@ -90,7 +90,7 @@ srv.listen(0, async () => {
       if (i < 2) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400); }
     }
     ok(/Total/.test(seen[0].txt) && !/Death-related needs/.test(seen[0].txt), 'item 3: All policies is the summary and its Total row');
-    ok(/Death-related needs/.test(seen[1].txt) && /includes BrightRock policy fee R20\.00/.test(seen[1].txt) && !/880011223/.test(seen[1].txt.replace(/Liberty 880011223/, '')), 'item 3: the BrightRock sub-tab shows only that policy with its full table and the fee line');
+    ok(/Death-related needs/.test(seen[1].txt) && !/assumed/.test(seen[1].txt) && /R2,300\.00/.test(seen[1].txt) && !/880011223/.test(seen[1].txt.replace(/Liberty 880011223/, '')), 'item 3: the BrightRock sub-tab shows only that policy with its full table and its premium as saved (3.10.14: never + R20.00)');
     ok(/Lifestyle Protector|880011223/.test(seen[2].txt), 'item 3: the Liberty sub-tab');
     ok(!seen[3] || !/Capital Legacy - estate protection/.test(seen[3].txt), 'item 3 (Studio 3.10.5): no Capital Legacy sub-tab');
     await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);

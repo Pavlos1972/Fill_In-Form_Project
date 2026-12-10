@@ -70,13 +70,13 @@ srv.listen(0, async () => {
     /* the policy */
     await p.evaluate(() => OV.present.go('policies', undefined, 0)); await p.waitForTimeout(400);
     let H = await head();
-    /* Studio 3.10.2: the schedule's premium includes the R20.00 BrightRock policy fee (R2,300 + R20) */
-    ok(H && /^BrightRock Policy schedule · /.test(H.title) && !/Disability to age/.test(H.meta) && /Broker on record/.test(H.meta) && /R2,320\.00/.test(H.prem) && /smoker rates/i.test(H.rates) && /^Loadings & exclusions \(5\)$/.test(H.terms) && H.view, 'the policy heading card: ' + JSON.stringify(H));
+    /* Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here) */
+    ok(H && /^BrightRock Policy schedule · /.test(H.title) && !/Disability to age/.test(H.meta) && /Broker on record/.test(H.meta) && /R2,300\.00/.test(H.prem) && /smoker rates/i.test(H.rates) && /^Loadings & exclusions \(5\)$/.test(H.terms) && H.view, 'the policy heading card: ' + JSON.stringify(H));
     let st = await slideTxt();
     ok(!/Rates: /.test(st) && !(await p.$('#pSlide .qdet')), 'the policy: no grey detail line (its facts are in the card and the table)');
-    /* Studio 3.10.2: under "Monthly premium" only the line "includes BrightRock policy fee R20.00" may follow (never the Studio's "assumed" wording, never the rates) */
+    /* Studio 3.10.2: under "Monthly premium" only a policy-fee line may follow (never the rates); Studio 3.10.14: a saved premium with no reading of its fee shows none, and never + R20.00 */
     /* Studio 3.10.9 (the mock-up): a POLICY's premium sits in its Policy total row; the only total-premium row left is the fee line on its own */
-    ok(await p.evaluate(() => { const fee = [...document.querySelectorAll('#pSlide tr[data-keys="total-premium"] td')].map(td => td.innerText.trim().replace(/\s+/g, ' ')); const pt = document.querySelector('#pSlide tr.tot.ptotal'); return fee.every(x => /^(?:Monthly premium\s*\u00b7?\s*)?includes BrightRock policy fee R20\.00$/.test(x)) && !!pt && /R2,320\.00/.test(pt.cells[pt.cells.length - 1].innerText); }), 'the bar says just "Monthly premium" (a policy: the premium in its Policy total row, the fee line alone)');
+    ok(await p.evaluate(() => { const fee = [...document.querySelectorAll('#pSlide tr[data-keys="total-premium"] td')].map(td => td.innerText.trim().replace(/\s+/g, ' ')); const pt = document.querySelector('#pSlide tr.tot.ptotal'); return fee.every(x => /^(?:Monthly premium\s*\u00b7?\s*)?includes BrightRock policy fee R20\.00$/.test(x)) && !!pt && /R2,300\.00/.test(pt.cells[pt.cells.length - 1].innerText); }), 'the bar says just "Monthly premium" (a policy: the premium in its Policy total row, the fee line alone)');
     ok(await p.evaluate(() => { const e = document.querySelector('#pSlide small.ipced'); return !!e && /Instalment Protector, (?:to be )?ceded to /.test(e.innerText) && getComputedStyle(e).color === 'rgb(179, 38, 30)'; }), 'the debt\'s income protector cell: "Instalment Protector, ceded to the bank" in red');
     ok(!/if you are retrenched/.test(st), 'the Instalment Protector sentence is not under the table');
     await p.screenshot({ path: out + '/s392-policy.png' });

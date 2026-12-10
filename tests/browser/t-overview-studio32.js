@@ -88,7 +88,7 @@ function xlsx() {
   ok(/These are 2025 benefits/.test(gtxt), '4. the PDF\'s group page says which year the benefits are');
   const ptxt = cp.execFileSync('pdftotext', ['-f', String(pp), '-l', String(pp), '-layout', file, '-']).toString(), prem = ptxt.split('\n').filter(l => /^\s*Policy total\b/.test(l)).pop() || '';          /* Studio 3.10.9: a policy's premium sits at the right end of its Policy total row (no Monthly premium row for a policy) */
   /* Studio 3.10.2: the bar says the premium includes the R20.00 BrightRock policy fee (R4,850 + R20) */
-  ok(/Policy total\s.*\s{20,}R4,870\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
+  ok(/Policy total\s.*\s{20,}R4,850\.00\s*$/.test(prem), '3. the PDF\'s policy table has its premium at the right end ("' + prem.replace(/\s+/g, ' ').trim() + '")');
 
   /* item 10 (Paul, 09:42): the BrightRock income balance rule. A fresh Daniel Marsh: balanced first; then the FNA loses its debt instalment and the policy its death-related income portion; the servicing change keeps its own totals */
   const fresh = async (mod) => p.evaluate(([src, ff, mod]) => {
