@@ -7,6 +7,8 @@
    B. (2) Lena's own all-BrightRock overview: no Retrenchment protector heading or cell on the Studio (closed and open), in the Presentation or in the PDF.
    C. (4) Paul 10/12 15:27 (GO 10/12): a comments box under every section: the invented "Test comment for section X" shows under its section on the Studio, in the PDF and in the Presentation;
       it survives Save and Open; emptied, it shows nothing anywhere and is not saved.
+   D. (the Fix Skills chat's retest of 8287caf) a policy whose schedule was read before 3.10.13 (snapshot: the cover increase as the ACI) and a newer Astute report "AGE RATED": after Open and the Load,
+      ACI Age rated and ABI 5% on the Studio (closed and open), the edit box, the PDF and the Presentation. Fails on 8287caf.
    Fails on 5c3e9f1 (3.10.12). */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -30,6 +32,14 @@ READ['SCHED-900000002'].premiumStructure = 'AGE\nLIFE COVER RATED\nCover Increas
 /* B: Lena's own overview (one BrightRock policy) */
 const sB = LV.build(OVn, clone(LV.FF)); OVn.check.settleAll(sB);
 const STATE_B = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(sB));
+/* D (the retest of 8287caf): a policy whose schedule was read BEFORE 3.10.13: the cover increase was taken as the ACI, on the policy and in the schedule's snapshot */
+const sD = LV.build(OVn, clone(LV.FF)); OVn.check.settleAll(sD);
+const FD = 'X Personal Life PS - 900000021 - 19.03.26.pdf', itD = OVn.store.addItem(sD, 'policies', { id: 'p21', ffKey: null, notInFF: true, lines: [] });
+OVn.docs.applyPolicy(sD, itD, { insurer: X, product: 'Life Plan', policyNo: '900000021', doc: '01/03/2020', premium: 401, date: '19/03/2026', lines: [{ type: 'other', label: 'Life Plan', life: { lump: 1000001 } }] }, FD);
+itD.aci = 5; itD.aciText = 'Cover Increase 5 %'; itD.abi = 5; (itD.figSrc || []).forEach(x => { if (x.kind === 'schedule') Object.assign(x.v, { aci: 5, aciText: 'Cover Increase 5 %', abi: 5 }); });
+sD.documents = [{ id: 'd21', file: FD, block: 'policies', how: 'read', at: '2026-12-09T09:00:00.000Z', reader: '3.10.11' }];
+const STATE_D = (j => typeof j === 'string' ? j : JSON.stringify(j))(OVn.store.toJSON(sD));
+READ['ASTUTE-21'] = { reportDate: '26/11/2026', policies: [{ insurer: X, policyNo: '900000021', premiumStructure: 'AGE RATED', abi: 5, life: 1000001, premium: 401, page: 3 }] };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, dd) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); r.end(dd); }); });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
@@ -160,6 +170,30 @@ srv.listen(0, async () => {
     await r.evaluate(() => OV.present.close());
     ok(!('group' in (JSON.parse(await r.evaluate(() => OV.store.toJSON(OV.app.state))).sectionComments || {})), '(4) emptied: not saved');
     await c3.close();
+    /* ---------- D: the retest of 8287caf (item 1): Open, then a Load of the newer Astute report ---------- */
+    const c4 = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await c4.addInitScript(init, READ); await require('./answer-type.js')(c4);
+    const d = await c4.newPage(); d.on('pageerror', e => errs.push(String(e))); d.on('dialog', x => x.accept());
+    await d.goto(addr + 'overview.html'); await d.waitForTimeout(900); if (await d.$('#restoreDraft')) await d.click('#restoreNew');
+    await d.evaluate(() => FF.lookup.saveSettings(Object.assign({}, FF.lookup.getSettings(), { apiKey: 'sk-test-key' })));
+    await d.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 10.12.26.json'), STATE_D); await d.waitForTimeout(400);
+    await d.evaluate(() => OV.app.ingest([new File(['ASTUTE-21'], 'Astute CCP Report - 26.11.26 - (L Voss).pdf', { type: 'application/pdf' })], { block: 'astute' })); await d.waitForTimeout(1200);
+    const DI = await d.evaluate(() => { const it = OV.app.state.blocks.policies.items.filter(i => i.policyNo === '900000021')[0]; return { aci: it.aciText, aciN: it.aci, abi: it.abi, fs: (it.figSrc || []).map(x => [x.kind, x.date, x.v && x.v.aciText, x.v && x.v.aci, x.v && x.v.abi]), msg: (document.querySelector('#toast') || {}).textContent }; });
+    ok(DI.aci === 'Age rated' && DI.abi === 5, 'D. after Open and the Load: ACI Age rated, ABI 5 (never Not on document): ' + JSON.stringify(DI));
+    const cardD = () => { const t = [...document.querySelectorAll('#main tbody')].filter(x => /900000021/.test(x.innerText))[0]; let txt = ''; for (let e = t; e && !(e !== t && /700700001/.test(e.innerText)); e = e.nextElementSibling) txt += ' ' + e.innerText; return txt.replace(/\s+/g, ' '); };
+    for (const open of [false, true]) {
+      await d.evaluate(o => OV.app.openAll(o), open); await d.evaluate(() => OV.app.go('policies')); await d.waitForTimeout(400);
+      const c = await d.evaluate(cardD);
+      ok(/Age rated/i.test(c) && /\b5\s?%/.test(c) && !/Not on document/i.test(c.split('900000021')[1] || ''), 'D. Studio ' + (open ? 'open' : 'closed') + ': ACI Age rated, ABI 5%: ' + c.slice(0, 200));
+    }
+    await d.evaluate(() => { const b = [...document.querySelectorAll('#main button.see')].filter(x => /900000021/.test((x.closest('tbody') || document.body).innerText))[0]; if (b && !b.classList.contains('open')) b.click(); }); await d.waitForTimeout(300);
+    const box = await d.evaluate(() => { const i = OV.app.state.blocks.policies.items.findIndex(x => x.policyNo === '900000021'); const e = document.querySelector('#main input[data-p="blocks.policies.items.' + i + '.aciText"]'); return e ? e.value : null; });
+    ok(/age rated/i.test(box || ''), 'D. the ACI edit box: ' + JSON.stringify(box));
+    const pdfD = (await d.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
+    ok(/Age rated/i.test(pdfD), 'D. the PDF prints Age rated');
+    await d.evaluate(async () => { OV.present.open(); OV.present.go('policies'); await new Promise(z => setTimeout(z, 400)); const t = [...document.querySelectorAll('[data-act="poltab"]')].filter(x => /900000021/.test(x.innerText))[0]; if (t) t.click(); await new Promise(z => setTimeout(z, 400)); });
+    const PD = await d.evaluate(() => document.querySelector('#pres').innerText.replace(/\s+/g, ' '));
+    ok(/Age rated/i.test(PD) && /\b5\s?%/.test(PD), 'D. the Presentation: ACI Age rated, ABI 5%');
+    await d.evaluate(() => OV.present.close()); await c4.close();
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'ran: ' + e.message); } finally { await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all pass'); process.exit(bad ? 1 : 0); }
 });

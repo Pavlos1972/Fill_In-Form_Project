@@ -193,3 +193,33 @@ test('(4) the comments of every section are saved and read back; an empty one is
   assert.ok(/function commentPDF\(doc, y, state, id\)/.test(app('js/ov-pdf.js')), 'the PDF: under the section');
   assert.ok(/function commentP\(st\)/.test(app('js/ov-present.js')), 'the Presentation: at the bottom of the tab');
 });
+
+/* The Fix Skills chat's retest of 8287caf (item 1 fault; Paul's GO 10/12): a policy whose schedule was read BEFORE 3.10.13 keeps the schedule's old snapshot (aci 5, aciText "Cover Increase 5 %", abi 5);
+   a newer Astute report gives "AGE RATED", abi 5. After the Load the ACI must be Age rated and the ABI 5, never Not on document. Fails on 8287caf. */
+function oldSchedule() {
+  const s = base(), F = 'X Personal Life PS - 900000021 - 19.03.26.pdf';
+  const it = store.addItem(s, 'policies', { id: 'p21', ffKey: null, notInFF: true, lines: [] });
+  docs.applyPolicy(s, it, Object.assign(schedData('900000021', 'Life Plan'), { date: '19/03/2026' }), F);
+  /* what a 3.10.12 reading left behind: the cover increase taken as the ACI, on the policy and in the schedule's snapshot */
+  it.aci = 5; it.aciText = 'Cover Increase 5 %'; it.abi = 5;
+  (it.figSrc || []).forEach(x => { if (x.kind === 'schedule') Object.assign(x.v, { aci: 5, aciText: 'Cover Increase 5 %', abi: 5 }); });
+  s.documents = [{ id: 'd21', file: F, block: 'policies', how: 'read', at: '2026-12-09T09:00:00.000Z', reader: '3.10.11' }];
+  return { s, it, F };
+}
+test('(1, retest of 8287caf) an old schedule snapshot "Cover Increase 5 %" and a newer Astute "AGE RATED": ACI Age rated, ABI 5 after the Load; the snapshots are cleaned; the schedule is read once more only while its ACI is empty', () => {
+  const { s, it, F } = oldSchedule();
+  assert.ok((it.figSrc || []).some(x => x.kind === 'schedule'), 'the set-up: the schedule snapshot');
+  docs.applyAstutePolicies(s, { policies: [{ insurer: X, policyNo: '900000021', premiumStructure: 'AGE RATED', abi: 5, life: 1000001, premium: 401, page: 3 }] }, 'Astute CCP Report - 26.11.26.pdf', '26/11/2026');
+  check.settleAll(s);
+  assert.strictEqual(it.aciText, 'Age rated', 'ACI Age rated (got ' + JSON.stringify([it.aciText, it.aci]) + ')');
+  assert.strictEqual(it.abi, 5, 'ABI 5');
+  const sch = it.figSrc.filter(x => x.kind === 'schedule')[0].v;
+  assert.ok(!/cover increase/i.test(String(sch.aciText || '')) && sch.aci == null && sch.abi === 5, 'the schedule snapshot is cleaned: the cover increase is the ABI, never the ACI: ' + JSON.stringify({ aci: sch.aci, aciText: sch.aciText, abi: sch.abi }));
+  check.settleAll(s); assert.strictEqual(it.aciText, 'Age rated', 'a second pass keeps it');
+  /* with no Astute report: the schedule read before 3.10.13 whose ACI is empty after the clean-up is read once more */
+  const o = oldSchedule(); check.settleAll(o.s);
+  assert.ok(!o.it.aciText && o.it.aci == null && o.it.abi === 5, 'the cover increase is the ABI, the ACI is empty: ' + JSON.stringify([o.it.aciText, o.it.aci, o.it.abi]));
+  assert.ok(docs.stalePolicy(o.it, o.s), 'read once more for its Premium structure (ABI 5 does not stop it)');
+  o.s.documents.push({ id: 'd22', file: o.F, block: 'policies', how: 'read', at: '2026-12-10T10:00:00.000Z', reader: '3.10.13' });
+  assert.ok(!docs.stalePolicy(o.it, o.s), 'read by 3.10.13: never again');
+});

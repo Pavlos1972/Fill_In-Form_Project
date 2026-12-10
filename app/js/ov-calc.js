@@ -1384,6 +1384,7 @@
   function figShow(k, v) { return k === 'waiting' || k === 'aciText' ? String(v) : k === 'aci' || k === 'abi' ? v + '%' : k === 'ip' ? fmtR2(v) + ' p.m.' : fmtR2(v); }
   function settleLatest(state, it) {
     if (!it || it.kind || !Array.isArray(it.figSrc) || !it.figSrc.length) return 0;
+    it.figSrc.forEach(function (x) { if (x && x.v && typeof x.v === 'object') settleAciAbi(x.v); });          /* Studio 3.10.13 (the retest of 8287caf): every saved reading follows Paul's rule too (a cover increase read as the ACI before 3.10.13 is the ABI), so an old snapshot never wins the ACI with a cover increase */
     var srcs = it.figSrc.filter(function (x) { return x && x.v && figKey(x.date); }); if (!srcs.length) return 0;
     if (it.src && it.src.kind === 'schedule' && !srcs.some(function (x) { return x.kind === 'schedule'; })) { delete it.figWin; delete it.figDiff; delete it.latestSrc; return 0; }          // a schedule with no date (none printed, none in its file name): nothing to compare it with, it stays
     var typedIt = function (k) { return !!(it.typed && (it.typed[k] || (k === 'aci' && it.typed.aciText))); }, own = ownCoverLines(it), one = own.length === 1 ? own[0] : null, cur = figSnap(it), n = 0, win = {}, diff = [];
@@ -1391,12 +1392,14 @@
     var oth = it.joint ? activeLines(it).filter(function (l) { return l.assured === 'other'; }) : [], othV = function (k) { var t = null; oth.forEach(function (l) { var pid = k, ck = k === 'ip' ? 'monthly' : 'lump', c = l[pid]; if (c && typeof c === 'object' && isNum(c[ck])) t = r2((t || 0) + c[ck]); }); return t; };
     var spouseFig = function (x, k) { return x.kind === 'oldfig' && oth.length && ['life', 'sev', 'lsd', 'ip'].indexOf(k) >= 0 && isNum(othV(k)) && String(othV(k)) === String(x.v[k]) && String(ownRef(k)) !== String(x.v[k]); };
     var ownRef = function (k) { var sc = srcs.filter(function (x) { return x.kind === 'schedule' && figOk(k, x.v[k]); })[0]; return sc ? sc.v[k] : cur[k]; };
+    /* Studio 3.10.13 (the retest of 8287caf): the ACI is a figure in words too ("Age rated"): a source holding the ACI words is a candidate, and its words are the value compared */
+    var fv = function (x, k) { return k === 'aci' && figOk('aciText', x.v.aciText) ? x.v.aciText : x.v[k]; };
     FIG_KEYS.forEach(function (kk) {
-      var k = kk[0], cands = srcs.filter(function (x) { return figOk(k, x.v[k]) && !spouseFig(x, k); }); if (!cands.length) return;
-      var w = figWinner(cands, function (x) { return x.v[k]; }); win[k] = { kind: w.kind, date: w.date };
-      var vals = cands.map(function (x) { return x.v[k]; }), differs = vals.some(function (v) { return String(v) !== String(vals[0]); });
-      if (differs) diff.push({ what: kk[1], key: k, list: cands.map(function (x) { return { kind: x.kind, date: x.date, v: x.v[k], used: x === w }; }) });
-      var have = cur[k]; if (String(have) === String(w.v[k])) return;
+      var k = kk[0], cands = srcs.filter(function (x) { return (figOk(k, x.v[k]) || (k === 'aci' && figOk('aciText', x.v.aciText))) && !spouseFig(x, k); }); if (!cands.length) return;
+      var w = figWinner(cands, function (x) { return fv(x, k); }); win[k] = { kind: w.kind, date: w.date };
+      var vals = cands.map(function (x) { return fv(x, k); }), differs = vals.some(function (v) { return String(v) !== String(vals[0]); });
+      if (differs) diff.push({ what: kk[1], key: k, list: cands.map(function (x) { return { kind: x.kind, date: x.date, v: fv(x, k), used: x === w }; }) });
+      var have = k === 'aci' && figOk('aciText', w.v.aciText) ? it.aciText : cur[k]; if (String(have) === String(fv(w, k))) return;
       /* the schedule's own figures are already on the policy (with its fee, its settled lines), UNLESS the policy still holds another source's figure (a file saved by 3.10.9, where a later classic overview had won): then the schedule's figure goes back (the retest of 71d691c) */
       /* Studio 3.10.10 (the retest of f934f81): on Load the overview is read again and its new snapshot replaces the old one, so no source holds the line's stale figure any more; a cover figure on a one-line policy still takes the schedule's (the schedule wins) */
       var coverK = ['life', 'sev', 'lsd', 'ip', 'waiting'].indexOf(k) >= 0;
@@ -1408,7 +1411,7 @@
         one.st = 'verify'; delete one.match; n++;
       } else {
         if (typedIt(k)) { if (diff.length && diff[diff.length - 1].key === k) diff[diff.length - 1].kept = 'typed'; return; }
-        it[k] = w.v[k]; if (k === 'aci' && figOk('aciText', w.v.aciText)) it.aciText = w.v.aciText; if (k === 'premium') { it.feeIn = true; delete it.feeAssumed; } n++;          // a report's or overview's premium is the full premium paid
+        it[k] = k === 'aci' && !figOk('aci', w.v.aci) ? null : w.v[k]; if (k === 'aci' && figOk('aciText', w.v.aciText)) it.aciText = w.v.aciText; if (k === 'premium') { it.feeIn = true; delete it.feeAssumed; } n++;          // a report's or overview's premium is the full premium paid
       }
     });
     /* the extra benefits (a Guaranteed Dependant Protector, a Retrenchment Protector): each by its name, the latest-dated source that names it */
