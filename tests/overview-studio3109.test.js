@@ -127,7 +127,7 @@ test('(6) another insurer: the terms choice (Not read yet / Standard rates / Loa
 
 test('(10) a woman with a blank marital status is Ms; versions 3.10.9, Risk Application 2.2, Investment Application 2.0', () => {
   assert.deepStrictEqual(util.titleFor('Female', '', ''), { title: 'Ms', note: '' });
-  assert.strictEqual(require(APP + '/js/sr-schema.js').version, '2.2');
-  assert.strictEqual(require(APP + '/js/cs-schema.js').version, '2.0');
-  assert.ok(['3.10.9', '3.10.10'].includes(schema.pageVersion));
+  assert.ok(['2.2', '2.3'].includes(require(APP + '/js/sr-schema.js').version));
+  assert.ok(['2.0', '2.1'].includes(require(APP + '/js/cs-schema.js').version));
+  assert.ok(['3.10.9', '3.10.10', '3.10.11'].includes(schema.pageVersion));
 });

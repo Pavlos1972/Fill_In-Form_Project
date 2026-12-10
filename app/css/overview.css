@@ -679,3 +679,4 @@ small.pnote { color: #555; }
 .bizbadge .bo { font-weight: 400; opacity: .9; }
 .openall { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 8px; }
 .openall button { font-size: 12px; }
+small.bname { display: block; color: #5a646c; font-size: 10.5px; line-height: 1.2; overflow-wrap: normal; word-break: normal; white-space: normal; margin-top: 1px; }          /* Studio 3.10.11 (item 2): the benefit's name under its amount */

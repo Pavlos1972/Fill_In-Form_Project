@@ -35,7 +35,7 @@ srv.listen(0, async () => {
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 09.12.26.json'), STATE); await p.waitForTimeout(400);
-    await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
+    await p.evaluate(() => OV.app.openAll(true)); await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);          /* Studio 3.10.11 (item 8): every card opens closed */
     const S = await p.evaluate(() => { const m = document.querySelector('#main'); return { t: m.innerText, own: [...m.querySelectorAll('tr.ownrow .ownchip')].map(x => ({ t: x.innerText, a: x.classList.contains('amb') })), lbl: (m.querySelector('tr.ownrow .ownlbl') || {}).innerText || '',
       oa: !!m.querySelector('[data-openall="pol|1"]') && !!m.querySelector('[data-openall="pol|0"]'), endow: /400777888/.test(m.innerText) }; });
     ok(/Basic Fund R ?600,000\.00 \+ Financial Integrator R ?250,000\.00 \+ Cover Integrator R ?150,000\.00/.test(S.t), '(3) the life cover parts small under the total');
@@ -51,6 +51,7 @@ srv.listen(0, async () => {
     /* the retest of 71d691c: a cover figure of millions keeps (about) the normal size in its cell, never shrunk to 10px */
     const SZ = await p.evaluate(() => [...document.querySelectorAll('#main table.pols td.c .a')].filter(a => /^R ?\d,\d{3},\d{3}\.\d{2}$/.test(a.innerText.trim())).map(a => parseFloat(getComputedStyle(a).fontSize)));
     ok(SZ.length && Math.min.apply(null, SZ) >= 11.5, '(retest) a life cover of millions at (about) its normal size: ' + JSON.stringify(SZ));
+    await p.evaluate(() => { OV.app.openAll(true); }); await p.waitForTimeout(300);
     const FB = await p.evaluate(() => { const t = [...document.querySelectorAll('#main table.pols tbody.plines')].filter(b => /Lifestyle Protector|912345611/.test((b.previousElementSibling || b).innerText + b.innerText)); const cells = [...document.querySelectorAll('#main table.pols td')].map(c => c.innerText.trim()); return { bad: cells.filter(x => /waiting period|cover increase/i.test(x) && x.length < 60), wait: cells.filter(x => /^1 month$/.test(x)).length }; });
     ok(!FB.bad.length && FB.wait >= 1, '(Fault B) the Studio cells: "1 month", no "waiting period" or "Cover increase" in a cell: ' + JSON.stringify(FB));
     await p.evaluate(() => OV.app.go('biz:main')); await p.waitForTimeout(400);

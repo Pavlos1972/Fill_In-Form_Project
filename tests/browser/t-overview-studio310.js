@@ -74,7 +74,7 @@ srv.listen(0, async () => {
     const asked = p.evaluate(() => OV.app.askPolicyTypes());
     await p.waitForSelector('dialog.ptypedlg[open]', { timeout: 5000 });
     const q = await p.evaluate(() => document.querySelector('dialog.ptypedlg').innerText.replace(/\s+/g, ' '));
-    ok(/Is Liberty 660011 \(Whole Life\) a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(q), '(10) the question for the Astute-only policy, in Paul\'s words');
+    ok(/Is Liberty 660011 \(Whole Life\) a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(q) || (/Liberty 660011 \(Whole Life\): /.test(q) && /Is it a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(q)), '(10) the question for the Astute-only policy, in Paul\'s words (Studio 3.10.11: insurer, number and why first)');
     ok(await p.evaluate(() => ['Personal', 'Business - keyman', 'Business - buy and sell', 'Business - contingent liability'].every(l => [...document.querySelectorAll('dialog.ptypedlg button')].some(b => b.innerText.trim() === l))), '(10) the four buttons');
     await p.click('dialog.ptypedlg [data-pt="keyman"]'); await asked; await p.waitForTimeout(200);
     ok(await p.evaluate(() => OV.app.state.blocks.policies.items.filter(x => x.id === 'pastute')[0].policyType === 'keyman' && OV.calc.useAsks(OV.app.state).length === 0), '(10) the answer is saved; nothing more is asked');

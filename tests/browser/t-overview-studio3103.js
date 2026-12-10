@@ -28,7 +28,7 @@ srv.listen(0, async () => {
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 01.12.26.json'), STATE); await p.waitForTimeout(400);
-    ok(await p.evaluate(() => /^3\.10\.(?:[3-9]|10)$/.test(OV.schema.pageVersion)), 'page 3.10.3 or later');
+    ok(await p.evaluate(() => /^3\.10\.(?:[3-9]|10|11)$/.test(OV.schema.pageVersion)), 'page 3.10.3 or later');
     await p.click('[data-block="now:needs"]'); await p.waitForTimeout(300); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
     const sel = 'input[data-p^="blocks.fna.quotes.0.lines."][data-p$=".life.monthly"]';
     const lab = () => p.evaluate(s => { const els = Array.from(document.querySelectorAll(s)).filter(e => e.closest('tr') && e.closest('tr').querySelector('small.sm')); const tr = els.map(e => e.closest('tr')).find(t => /needed/.test(t.innerText)) || (window.__tr || null); if (tr) window.__tr = tr; return tr ? { text: tr.querySelector('small.sm').textContent, need: tr.querySelector('small.sm').classList.contains('need'), p: (tr.querySelector(s) || {}).getAttribute && tr.querySelector(s).getAttribute('data-p') } : null; }, sel);
@@ -101,7 +101,7 @@ srv.listen(0, async () => {
     /* item 2: the Risk Application */
     await p.goto(addr + 'short-risk.html'); await p.waitForTimeout(700); if (await p.$('#restoreDraft')) await p.click('#restoreNew').catch(() => {});
     await p.evaluate(t => SR.app.loadFactFindText(t, 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json'), factFindText()); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => ['1.8', '1.9', '2.0', '2.1', '2.2'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
+    ok(await p.evaluate(() => ['1.8', '1.9', '2.0', '2.1', '2.2', '2.3'].includes(SR.schema.version)), 'Risk Application 1.8 or later');
     await p.evaluate(() => { const g = document.querySelector('#nav [data-page="family"]'); g && g.click(); }); await p.waitForTimeout(300);
     const btn = await p.$('[data-addspouse]');
     ok(!!btn && /Add spouse/.test(await btn.innerText()), 'item 2: "Add spouse" beside "Add beneficiary"');

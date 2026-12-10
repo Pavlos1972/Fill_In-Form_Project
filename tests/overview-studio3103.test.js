@@ -142,7 +142,7 @@ test('3.10.3 item 4b correction (Paul 14:48): investment proposals are never set
 
 const SR = { schema: require(APP + '/js/sr-schema.js'), store: require(APP + '/js/sr-store.js') };
 test('Risk Application 1.8 item 2: "Add spouse" adds a beneficiary row from the Fact Find\'s spouse (amber, relation Spouse), only when the Fact Find has a spouse, never twice (fails on 1.7)', () => {
-  assert.ok(['1.8', '1.9', '2.0', '2.1', '2.2'].includes(SR.schema.version));
+  assert.ok(['1.8', '1.9', '2.0', '2.1', '2.2', '2.3'].includes(SR.schema.version));
   const st = SR.store.blank();
   assert.strictEqual(SR.store.spouseOf(st), null, 'no Fact Find: no button');
   const ff = { app: 'wr-fact-find', f: { fname: { v: 'Lena' }, sname: { v: 'Voss' }, sp_name: { v: 'Tomas' } }, l: {} };
@@ -170,7 +170,7 @@ test('item 3: a path that would pass the Windows limit is saved under a shorter 
 });
 
 test('3.10.3: the page is 3.10.3', () => {
-  assert.ok(/^3\.10\.(?:[3-9]|10)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
+  assert.ok(/^3\.10\.(?:[3-9]|10|11)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
 });
 
 /* ---------- the Fix Skills chat's test of a5947ea: two faults, and item 4c (Paul 08/12 15:22) ---------- */

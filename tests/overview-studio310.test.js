@@ -204,7 +204,7 @@ test('item 11: the Type of policy box, the label on the row in the PDF and on th
   const ui = app('js/ov-ui.js'), pres = app('js/ov-present.js'), pdf = app('js/ov-pdf.js'), st = app('js/ov-store.js');
   assert.deepStrictEqual(calc.POLICY_TYPES.map(o => o.l), ['Personal cover', 'Business - Keyman', 'Business - Buy and sell', 'Business - Contingent liability', 'Business - other']);
   assert.ok(/lab\('Type of policy', ptypeSel\(p, it\)\)/.test(ui) && /data-ptype/.test(ui) && /askPolicyTypes/.test(ui), 'the Studio has the box, its change and the question');
-  assert.ok(/Is ' \+ esc\(name\) \+ ' a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(ui), 'the question in Paul\'s words');
+  assert.ok(/Is ' \+ esc\(name\) \+ ' a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(ui) || (/esc\(name\) \+ ': ' \+ esc\(calc\.policyUse\(state, it\)\.why/.test(ui) && /Is it a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(ui)), 'the question in Paul\'s words (Studio 3.10.11: it names insurer, policy number and why first)');
   assert.ok(/policyTypeLabel\(curState, it, true\)/.test(pdf) && /policyTypeLabel\(s, it, true\)/.test(pres), 'the label in the PDF and the Presentation (never "ask Paul" there)');
   assert.ok(/filter\(function \(it\) \{ return !calc\.isBusiness\(state, it\); \}\)/.test(st), 'the write-back leaves a business policy out of personal risk');
   const { s } = withPolicy({ purpose: 'keyman' }); const txt = pdfText(s);
@@ -236,4 +236,4 @@ test('item 12: a quote, a schedule and a statement each show their own dates', (
   const txt = pdfText(s); assert.ok(/Statement 30\/06\/20\d\d|\d\d\/\d\d\/20\d\d/.test(txt), 'the statement dates are printed');
 });
 
-test('version 3.10', () => { assert.match(schema.pageVersion, /^3\.10(?:\.(?:[123456789]|10))?$/); });
+test('version 3.10', () => { assert.match(schema.pageVersion, /^3\.10(?:\.(?:[123456789]|10|11))?$/); });

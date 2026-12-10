@@ -107,6 +107,6 @@ test('item 9: a Capital Legacy will number, start date and premium from an older
 });
 
 test('the page is 3.7 or later, the layout stays 0.1; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.[789](\.[12])?$|^3\.9\.[134]$|^3\.10(?:\.(?:[123456789]|10))?$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[abcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk])').test(app('overview.html')), f));
+  assert.ok(/^3\.[789](\.[12])?$|^3\.9\.[134]$|^3\.10(?:\.(?:[123456789]|10|11))?$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[abcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|20261210a)').test(app('overview.html')), f));
 });

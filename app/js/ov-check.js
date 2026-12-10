@@ -281,6 +281,17 @@
       if (ow.o.keptDiff) Object.keys(ow.o.keptDiff).forEach(function (k) { say('', k, ow.o.keptDiff[k]); });
       calc.activeLines(ow.o).forEach(function (l) { if (l.keptDiff) Object.keys(l.keptDiff).forEach(function (k) { say((l.debt || l.label || l.type) + ':', k, l.keptDiff[k]); }); });
     });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.11 (item 11, Paul 10/12 10:04): each child's own figures */
+      var F = function (v) { return v == null || v === '' ? 'nothing' : calc.isNum(v) ? calc.fmtR2(v) : String(v); }, W = function (k) { return k.replace('life.lump', 'life cover').replace('lsd.lump', 'lump sum disability').replace('life.monthly', 'income portion (life cover)').replace('lsd.monthly', 'income portion (lump sum disability)'); };
+      calc.activeLines(ow.o).forEach(function (l) {
+        if (l.type !== 'child') return; var who = 'Child ' + (l.name || '');
+        (l.childFix || []).forEach(function (x) { ROW = ow.o.id; add('child.text', ow.block, ow.where, who + ': ' + W(x.k) + ' read as ' + F(x.was) + '; the quote\u2019s own text prints ' + F(x.now) + ' for this child (the text\u2019s figure is used).', null, 'Child figures corrected from the quote'); });
+        if (l.childKept) Object.keys(l.childKept).forEach(function (k) { var d = l.childKept[k]; ROW = ow.o.id; add('child.kept', ow.block, ow.where, who + ': ' + W(k) + ': the quote read again gives ' + F(d.doc) + '; the earlier reading, which the Fact Find confirmed, gave ' + F(d.kept) + ' (kept: compare with the quote).', null, 'Read again: child figures differ'); });
+      });
+      var kids = calc.activeLines(ow.o).filter(function (l) { return l.type === 'child'; }), sig = function (l) { return ['life', 'lsd'].map(function (pid) { var c = l[pid] || {}; return [c.lump, c.monthly].join('/'); }).join('|'); };
+      var same = kids.length > 1 && kids.some(function (a, i) { return kids.some(function (b, j) { return j > i && String(a.name || '').toLowerCase() !== String(b.name || '').toLowerCase() && sig(a) === sig(b) && /[1-9]/.test(sig(a)) && !(a.match === 'factfind' && b.match === 'factfind'); }); });          // the Fact Find giving both children the same costs explains it
+      if (same) { ROW = ow.o.id; add('child.same', ow.block, ow.where, 'The child lines ' + kids.map(function (k) { return k.name; }).filter(Boolean).join(' and ') + ' have exactly the same figures: each child\u2019s own figures should be checked against the quote.', null, 'Two children, one set of figures'); }
+    });
     oldOwners.forEach(function (ow) {          /* Studio 3.10.7 (Paul 10:36, rule 2): an income portion of a BrightRock quote that is not printed on the quote, named */
       (Array.isArray(ow.o.printCheck) ? ow.o.printCheck : []).forEach(function (u) { var l = calc.activeLines(ow.o).filter(function (x) { return x.id === u.line; })[0]; if (!l) return; ROW = ow.o.id;
         add('quote.printed', ow.block, ow.where, (l.label || l.type) + ': the ' + ({ life: 'life cover', lsd: 'lump sum disability', ip: 'income protector' }[u.pillar]) + ' income portion ' + calc.fmtR2(u.v) + ' is not printed on the quote: check it against the quote.', l.id, 'Not printed on the quote'); });
@@ -527,7 +538,8 @@
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
     n += calc.settlePolicyTerms(state);
-    n += calc.settleLatestAll(state);          // Studio 3.10.8 (Paul 13:04): per figure the latest-dated source of each current policy wins, also in a file saved before          // Studio 3.9: a current policy's loadings and exclusions from its own documents
+    n += calc.settleLatestAll(state);
+    n += calc.linkFfRows(state);          /* Studio 3.10.11 (item 6): a Fact Find row with no number joins its one schedule, or is an amber note */          // Studio 3.10.8 (Paul 13:04): per figure the latest-dated source of each current policy wins, also in a file saved before          // Studio 3.9: a current policy's loadings and exclusions from its own documents
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { (x.lines || []).forEach(calc.settleOldv); });          // Studio 3.5: no old pick lists          // round 1.3: the letter's premiums win a cent of rounding, also in a file the skill built
     ['svIncrease', 'svReduction', 'svChange'].forEach(function (b) {          // Studio 3.0 (spec 9): a straight servicing quote goes to the kind its lines say; the file name's guess is kept (nameKind) for the check
       (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {

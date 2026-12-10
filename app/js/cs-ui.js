@@ -431,12 +431,12 @@
   redraw();
   /* The Fact Find the adviser came from (5.3): clicking this page's link in the Fact Find's "Other forms" menu left the client in this browser (handover.js). It fills this application the way "Load from Fact Find" does
      (amber "verify", typed boxes never overwritten). Unsaved work for another client is not replaced without asking; for the same client the restored work just gets its empty boxes filled. */
-  var HO = null, HF = window.FF && FF.handover;
+  var HO = null, HOwho = null, HOkept = null, HF = window.FF && FF.handover;
   var HQ = null;          /* Studio 4.0: opened from a NEW quote's Application button (?quote=1): the quote's own details fill the boxes after the client */
-  if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? HF.peek() : null; if (HF.wantsQuote && HF.wantsQuote(window)) { HQ = HF.peekQuote(); HF.clearQuote(); HF.stripQuote(window); } HF.stripFlag(window); }
+  if (HF) { HF.bindMenu(document); HO = HF.wants(window) ? (HF.take ? HF.take(HF.KEY) : HF.peek()) : null; if (HO && !HO.text) { HOwho = HO; HO = null; } HOkept = HO;          /* Studio 3.10.11 (item 7): a hand-over is used once, and only when it is for the client the Fact Find last named */ if (HF.wantsQuote && HF.wantsQuote(window)) { HQ = HF.peekQuote(); HF.clearQuote(); HF.stripQuote(window); } HF.stripFlag(window); }
   ['#linkSR', '#linkOV'].forEach(function (sel) {                                                          // the other application and the Client Overview: they open filled from the Fact Find too, when that Fact Find is for this client
     var a = HF && $(sel); if (!a) return;
-    a.addEventListener('click', function () { var h = HF.peek(); a.href = a.getAttribute('data-base') + (h && HF.sameClient(h.who, state.f.fname.v, state.f.sname.v) ? '?from=factfind' : ''); });
+    a.addEventListener('click', function () { var h = HF.peek() || HOkept, ok = h && HF.sameClient(h.who, state.f.fname.v, state.f.sname.v); if (ok && h === HOkept && HF.put) ok = HF.put(h); a.href = a.getAttribute('data-base') + (ok ? '?from=factfind' : ''); });
   });
   function hoWho(ho) { return [ho.who && ho.who.fname, ho.who && ho.who.sname].filter(Boolean).join(' ') || 'the client'; }
   function fromFactFind(ho) {
@@ -466,6 +466,7 @@
     var back = HF.unpark(DRAFT_KEY, HO.who);          // this client's kept work comes back; another client's unsaved work is kept in its place
     if (back) { try { var bs = store.fromJSON(back.text); if (restored) HF.park(DRAFT_KEY, store.toJSON(restored), restoredBase, draftWho(restored)); restored = bs; restoredBase = back.file || ''; draftHold = true; } catch (e) { /* the kept copy could not be read: left as it was */ } }
   }
+  if (HOwho) toast('The Fact Find asked for ' + hoWho(HOwho) + ', but its details did not come through (the browser was short of room): use Load from Fact Find.', 9000);
   if (HO && !restored) fromFactFind(HO);
   else if (HQ && !restored) fromQuote();
   if (restored) {

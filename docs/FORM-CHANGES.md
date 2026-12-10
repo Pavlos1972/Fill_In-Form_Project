@@ -4,6 +4,15 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.11, Risk Application 2.3 and Investment Application 2.1: 10 December 2026 (Paul's GO 10/12 09:34 and 09:37)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed.** The hand-over between the pages (`handover.js`): the old record is removed before a new one is written; a page takes it once and uses the full record only for the client the latest who record names (`take`, `put`); the Fact Find says when it could not pass the client over in full.
+- **Overview contract revision vv: optional `ffAmbig` on a policy; `term`, `rates`, `benefits` in a `figSrc` snapshot; `benefits` holds the printed benefit name.**
+- View opens the newest source (`OV.view.refFor`, `PAPER`), `folders.newestOf` / `NOT_SCHEDULE` never take a letter; `docs.benefitShort` and the Liberty reader's names, `stdTable` `bname` (Studio, PDF, Presentation); `calc.settleStable`; `pres.story` year chips (`cardYear`); `calc.policyUse` file-name words; `calc.linkFfRows`, `ffAmbigNote`. READER 3.10.11 (`READS.benefits`).
+- Items 8 to 10 (Paul 10/12 09:58): a closed card shows one totals row (`closedTotRows`, `closedTotalsTable`; policies and quotes); the lines of every card are plain text (`stdRowHTML` `ro`); `calc.needEcho` keeps a need line's own cover out of the extras, `placeExtras` only under a one-line policy's income protector.
+- Item 11 (Paul 10/12 10:04): `docs.childFigsFromText`, `docs.fixChildren` (after every quote reading: `childrenAfterRead`), `docs.keepMatchedChildren` (a re-read keeps a Fact-Find-confirmed child line); checks `child.text`, `child.kept`, `child.same`; the quote prompt names each child's own figures. Item 9 applies to quote cards too on Paul's own word (10/12): the golden quote table's SCREEN part rewritten once (boxes and drop-downs to plain text, no figure changed; PDF and Presentation unchanged).
+- Page 3.10.11, Risk Application 2.3, Investment Application 2.1; tags `20261210a`.
+
 ## Client Overview Studio 3.10.10: 9 December 2026 (Studio 3.10.9 to 3.10.10; Discovery policy schedules, Paul's GO)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed.**

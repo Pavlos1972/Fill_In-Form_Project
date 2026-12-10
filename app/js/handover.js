@@ -24,6 +24,7 @@
     try {
       var slimmed = slim(factFindJson), j = JSON.parse(slimmed), ff = function (id) { return j.f && j.f[id] && j.f[id].v ? String(j.f[id].v).trim() : ''; };
       if (!ff('fname') && !ff('sname')) { ls.removeItem(KEY); return false; }                          // nothing about a client yet: nothing to hand over
+      try { ls.removeItem(KEY); } catch (e0) { /* nothing to remove */ }                                // Studio 3.10.11 (item 7): the old hand-over goes FIRST, so a refused write can never leave another client's behind
       sendWho(KEY, { fname: ff('fname'), sname: ff('sname') }, win);                                   // 6.2.1: who it is first, in a record too small to be refused (the page that opens knows its client even when the full hand-over did not fit)
       ls.setItem(KEY, JSON.stringify({ at: Date.now(), name: String(name || ''), who: { fname: ff('fname'), sname: ff('sname') }, text: slimmed }));
       return true;
@@ -56,6 +57,7 @@
   function sendFull(factFindJson, name, win) {
     var ls = store(win); if (!ls) return false;
     try { var j = JSON.parse(factFindJson), ff = function (id) { return j.f && j.f[id] && j.f[id].v ? String(j.f[id].v).trim() : ''; };
+      try { ls.removeItem(KEY_FF); } catch (e0) { /* nothing to remove */ }          // Studio 3.10.11 (item 7)
       sendWho(KEY_FF, { fname: ff('fname'), sname: ff('sname') }, win);
       ls.setItem(KEY_FF, JSON.stringify({ at: Date.now(), name: String(name || ''), who: { fname: ff('fname'), sname: ff('sname') }, text: factFindJson })); return true; } catch (e) { return false; }
   }
@@ -73,6 +75,21 @@
     var ls = store(win); if (!ls) return null;
     try { var r = JSON.parse(ls.getItem((key || KEY) + '-who') || 'null'); if (!r || !r.who) return null; if ((now || Date.now()) - r.at > MAX) return null; return r; } catch (e) { return null; }
   }
+  /* Studio 3.10.11 (item 7, Paul 10/12 09:37): the hand-over a page opened from another one may use. The full record is used ONLY when it is for the client the latest who record names; when they differ (a full write that the
+     browser refused left an older client's record behind) only the who record is used, so the page opens THAT client's files from the folder and never the stale text. Read once: both records are removed when taken.
+     key: KEY (the Fact Find's) or KEY_FF (the Studio's). Returns { at, name, who, text } (text null when only who came through), or null. */
+  function take(key, win, now) {
+    key = key || KEY; var ls = store(win); if (!ls) return null;
+    var full = null, w = peekWho(key, win, now);
+    try { var r = JSON.parse(ls.getItem(key) || 'null'); if (r && r.text && (now || Date.now()) - r.at <= MAX) full = r; } catch (e) { full = null; }
+    var out = null;
+    if (full && (!w || (sameClient(w.who, full.who && full.who.fname, full.who && full.who.sname) && (full.at || 0) >= (w.at || 0) - 5000))) out = full;
+    else if (w && w.who && (w.who.fname || w.who.sname)) out = { at: w.at, who: w.who, text: null, name: '', whoOnly: true };
+    try { ls.removeItem(key); ls.removeItem(key + '-who'); } catch (e) { /* storage unavailable */ }
+    return out;
+  }
+  /* put back a hand-over a page took (an application passes it on to the other application from its own Other forms menu) */
+  function put(rec, key, win) { var ls = store(win); if (!ls || !rec || !rec.text) return false; key = key || KEY; try { ls.removeItem(key); sendWho(key, rec.who, win); ls.setItem(key, JSON.stringify({ at: Date.now(), name: rec.name || '', who: rec.who, text: rec.text })); return true; } catch (e) { return false; } }
   /* Studio 4.0 (Paul's GO 04/12 14:50, corrected 14:54): the Application button of a NEW quote in the Studio and the Presentation. The Studio leaves the Fact Find (send, above) AND the quote's own details for the application that opens
      (?from=factfind&quote=1); it fills the client from the Fact Find as always, then the quote's boxes. q: { app: 'risk' | 'invest', insurer, number, name, premium, startDate, product, contribution, amount }. Kept for an hour, read once. */
   var KEY_Q = 'wr-handover-quote';
@@ -110,5 +127,5 @@
     if (hit && ls) { try { if (all.length) ls.setItem(key + '-parked', JSON.stringify(all)); else ls.removeItem(key + '-parked'); } catch (e) { /* storage unavailable */ } }
     return hit;
   }
-  return { park: park, unpark: unpark, parkedAll: parkedAll, sendQuote: sendQuote, peekQuote: peekQuote, clearQuote: clearQuote, wantsQuote: wantsQuote, stripQuote: stripQuote, KEY_Q: KEY_Q, sendWho: sendWho, peekWho: peekWho, sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
+  return { take: take, put: put, park: park, unpark: unpark, parkedAll: parkedAll, sendQuote: sendQuote, peekQuote: peekQuote, clearQuote: clearQuote, wantsQuote: wantsQuote, stripQuote: stripQuote, KEY_Q: KEY_Q, sendWho: sendWho, peekWho: peekWho, sendFull: sendFull, peekFull: peekFull, clearFull: clearFull, wantsStudio: wantsStudio, stripStudio: stripStudio, KEY_FF: KEY_FF, send: send, peek: peek, clear: clear, sameClient: sameClient, wants: wants, stripFlag: stripFlag, bindMenu: bindMenu, slim: slim, KEY: KEY, MAX: MAX };
 });

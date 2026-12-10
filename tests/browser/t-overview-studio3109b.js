@@ -30,19 +30,19 @@ srv.listen(0, async () => {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 09.12.26.json'), STATE); await p.waitForTimeout(400);
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
+    await p.evaluate(() => { const bt = [...document.querySelectorAll('#main [data-see="p-ex"]')][0]; if (bt) bt.click(); }); await p.waitForTimeout(400);          /* Studio 3.10.11 (item 8): every card opens closed; See more shows its lines */
     const card = () => p.evaluate(() => { const bd = [...document.querySelectorAll('#main tbody.plines')].filter(x => /555000111/.test((x.previousElementSibling && x.previousElementSibling.innerText) || '') || x.getAttribute('data-plines') === 'p-ex')[0]; if (!bd) return null;
-      const r = bd.querySelector('tr.ln'), tds = [...r.children]; return { name: (r.querySelector('td.need b') || {}).innerText, desc: (r.querySelector('td.need small.pdesc') || {}).innerText, inputs: r.querySelectorAll('input, select').length,
+      const r = bd.querySelector('tr.ln'); if (!r) return null; const tds = [...r.children]; return { name: (r.querySelector('td.need b') || {}).innerText, desc: (r.querySelector('td.need small.pdesc') || {}).innerText, inputs: r.querySelectorAll('input, select').length,
         term: tds[1].innerText.trim(), aci: (r.querySelector('td.aci1c') || {}).innerText, abi: tds[tds.length - 2].innerText.trim(), headBreak: (() => { const th = bd.querySelector('tr.phd th.retrh'); if (!th) return 'none'; const cs = getComputedStyle(th); return cs.overflowWrap + '/' + cs.wordBreak; })() }; });
     let c = await card();
     ok(c && c.name === 'Mrs L Voss' && /Whole Life Plan/.test(c.desc || ''), '(2) the life\'s name in bold, the product small under it: ' + JSON.stringify(c && [c.name, c.desc]));
-    ok(c && c.inputs === 0, '(2) no input boxes in a closed card\'s figure cells: ' + (c && c.inputs));
+    ok(c && c.inputs === 0, '(2) no input boxes in the card\'s figure cells: ' + (c && c.inputs));
     ok(c && c.term === 'Whole of life (WOL)', '(3) Whole Life shows Whole of life (WOL): ' + (c && c.term));
     ok(c && c.aci.trim() === 'Age rated', '(4) the ACI short, the full wording on hover: ' + (c && c.aci));
     ok(c && c.abi === '3.5%', '(5) ABI 3.5%: ' + (c && c.abi));
     ok(c && c.headBreak === 'normal/normal', '(6) the Retrenchment protector heading wraps between words only: ' + (c && c.headBreak));
-    await p.evaluate(() => { const bt = [...document.querySelectorAll('#main [data-see="p-ex"]')][0]; if (bt) bt.click(); }); await p.waitForTimeout(400);
     c = await card();
-    ok(c && c.inputs > 0, '(2) See more opens the boxes: ' + (c && c.inputs));
+    ok(c && c.inputs === 0, '(2, Studio 3.10.11 item 9) the open card\'s lines are never boxes: ' + (c && c.inputs));
     const ced = await p.evaluate(() => { const e = document.querySelector('#main [data-dtl="p-ex"] .cedeon'); return e ? e.innerText : ''; });
     ok(/^Ceded \(1 cession letter on file\)$/.test(ced), '(8) the Cession box says Ceded: ' + ced);
     await p.screenshot({ path: out + '/s3109b-card.png', fullPage: false });

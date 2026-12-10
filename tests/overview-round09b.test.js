@@ -183,7 +183,7 @@ test('the client\'s folder listing includes the Follow-Up Summary Notes of "2. F
 /* ---------- 7. a description under each benefit amount ---------- */
 test('the policy reading asks for a very short description of life cover, severe illness, lump sum disability and income protector, for any insurer; the policy keeps all four', () => {
   const p = docs.promptFor('policies'); ['"life"', '"sev"', '"lsd"', '"ip"'].forEach(k => assert.ok(p.indexOf(k) >= 0, k));
-  assert.match(p, /ONE or TWO short lines/); assert.match(p, /Living Lifestyle Plus/); assert.match(p, /Absolute Protector Plus/); assert.match(p, /OOD \(own occupation\)/); assert.match(p, /first 24 months/); assert.match(p, /whole of life or term/);
+  assert.match(p, /NAME of each benefit exactly as the schedule prints it/);          /* Studio 3.10.11 (item 2): the benefit's printed name, short (was one or two lines of description) */ assert.match(p, /Living Lifestyle Plus/); assert.match(p, /Absolute Protector Plus/); assert.match(p, /OOD \(own occupation\)/); assert.match(p, /first 24 months/); assert.match(p, /whole of life or term/);
   const s = withFF({ risk: [{ d: { prov: 'Test Insurer', spend: 'R 900.00', broker: 'Other broker' } }] }), it = s.blocks.policies.items[0];
   docs.applyPolicy(s, it, { insurer: 'Test Insurer', premium: 900, benefits: { life: 'Whole of life', sev: 'Living Lifestyle Plus, standalone, whole of life', lsd: 'Absolute Protector Plus, OOD, to age 65', ip: 'After 24 months, to age 65' }, lines: [{ type: 'other', label: 'Cover', life: { lump: 500000 }, sev: { lump: 100000 } }] }, 's.pdf');
   assert.deepStrictEqual(it.benefits, { life: 'Whole of life', sev: 'Living Lifestyle Plus, standalone, whole of life', lsd: 'Absolute Protector Plus, OOD, to age 65', ip: 'After 24 months, to age 65' });
@@ -212,7 +212,7 @@ test('the Presentation\'s tables: a figure never runs into the next column (it i
 
 /* ---------- the contract ---------- */
 test('the contract: revision j, the page version 0.92, the layout still 0.1; new: benefits.sev, match "quote", src.kind "followup"', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision j/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });
 

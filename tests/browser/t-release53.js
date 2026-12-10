@@ -166,6 +166,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
       localStorage.setItem('wr-short-risk-draft', JSON.stringify({ app: 'wr-short-risk', schema: '1.5', f: { fname: { v: 'Piet', st: 'confirmed' }, sname: { v: 'Botha', st: 'confirmed' } }, l: {} }));
       localStorage.setItem('wr-short-risk-draft-file', ''); localStorage.setItem('wr-short-risk-draft-dirty', '1');
     });
+    await ff.evaluate(() => FF.handover.send(FF.store.toJSON(FF.app.state), 'x'));          /* Studio 3.10.11 (item 7): a hand-over is used once; the Fact Find sends it again with every click of its link */
     await other.goto('file://' + dir + '/short-risk.html?from=factfind'); await other.waitForTimeout(700);
     const q = await other.evaluate(() => { const d = document.getElementById('restoreDraft'); return d && d.open ? d.textContent : ''; });
     ok(/Anna Maria Kuiper/.test(q) && /Piet Botha/.test(q) && /Start a new application for Anna Maria Kuiper/.test(q), '6. unsaved work for another client is asked about, not replaced: ' + q.slice(0, 120));

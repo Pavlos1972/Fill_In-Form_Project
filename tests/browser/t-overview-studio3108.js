@@ -48,6 +48,7 @@ srv.listen(0, async () => {
       return { heads, polIdx, dtlIdx, gi, last: kids.length - 1, nGrand: grand.length, nTotCov: totCov.length, cards, jretr: jrow ? ((jrow.querySelector('td.retr') || {}).innerText || '').trim() : '', jlife: jrow ? jrow.cells[2].innerText.trim() + ' ' + ((jrow.cells[2].querySelector('input') || {}).value || '') : '',
         grandCells: grand[0] ? [...grand[0].cells].map(c => c.innerText.replace(/\s+/g, ' ').trim()) : [], tothead: (t.querySelector('tr.tothead th.tch') || {}).innerText || '', note: (t.querySelector('tr.totnote') || {}).innerText || '', page: document.querySelector('#main').innerText };
     });
+    await p.evaluate(() => { OV.app.openAll(true); OV.app.go('policies'); }); await p.waitForTimeout(400);          /* Studio 3.10.11 (item 8): every card opens closed */
     let d = await D();
     ok(d.heads.join(' | ').replace(/ \(?Age \d+\)?/g, '') === 'Need | Term | Life cover | Severe illness | Lump sum disability | Income protector | Retrenchment protector | Waiting period | ACI | ABI | Premium', '(A) the card columns (3.10.9: one grid, no summary table): ' + d.heads.join(' | '));
     ok(/R6,000\.00/.test(d.jretr) && /1,500,000\.00/.test(d.jlife), '(A) the joint row: Lena\'s life and her Retrenchment protector in its own column: ' + d.jlife + ' / ' + d.jretr);
