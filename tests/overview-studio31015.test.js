@@ -81,7 +81,7 @@ const reopen = s => { const o = store.fromJSON(store.toJSON(s)); check.settleAll
 const pol = s => calc.active(s.blocks.policies.items).filter(x => x.policyNo === '700000001')[0];
 const rowOf = (T, f) => T.rows.filter(f)[0];
 
-/* Items B and C were WITHDRAWN by Paul (21:04, relayed by the Fix Skills chat): the death-related income portion comes from the classic overview's whole-of-life section or Lizelle's e-mail, else the red "Income portion p.m.
+/* Items B and C were WITHDRAWN by Paul (21:04, relayed by the Fix Skills chat): the death-related income portion comes from the classic overview's whole-of-life section or the consultant's e-mail, else the red "Income portion p.m.
    needed" (policies too); a debt's Monthly instalment is what the client pays the bank, from the Fact Find (the classic overview the second reference), and counts as before. Those rules stay exactly as on ba47cc3. */
 test('D (as narrowed by Paul 21:04): a policy debt the Fact Find no longer lists gets ONE amber note naming it; its instalment is NOT removed (the classic overview stays the second reference) and the totals are as before', () => {
   const { s } = build(), p = pol(s), car = p.lines.filter(l => l.debt === 'Car - Model X')[0];

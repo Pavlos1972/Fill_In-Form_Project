@@ -24,7 +24,7 @@
 | Item | State | Where |
 |---|---|---|
 | A | first balanced JSON; one retry; error names file and reason; a failed re-read of a document read before: amber "Saved figures kept" | `ov-docs.js` `firstObject`, `parseReply`, `readWithClaude`; `ov-ui.js`; `overview.css` |
-| B | WITHDRAWN (Paul 21:04): death income portion from the classic overview's WOL section or Lizelle's e-mail, else red "needed", policies too: as on `ba47cc3` | none |
+| B | WITHDRAWN (Paul 21:04): death income portion from the classic overview's WOL section or the consultant's e-mail, else red "needed", policies too: as on `ba47cc3` | none |
 | C | WITHDRAWN (Paul 21:04): a debt's instalment is what the client pays the bank, from the Fact Find, counted as before; no `payout`, no reader move | none |
 | D | narrowed: one amber `debt.gone` note when a policy covers a debt the Fact Find no longer lists; the instalment is never removed (Fact Find first, the classic overview second, a difference amber) | `ov-check.js` |
 | E | `debt.ffname` amber note in Checks only | `ov-check.js` |
