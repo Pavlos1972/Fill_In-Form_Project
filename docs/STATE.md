@@ -10,6 +10,15 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
+## NOW (11 December, before the compaction)
+
+- **3.10.21**: RETEST PASSED on `0d60390` (WR Skills Fixes 1; choices approved). Waiting for Paul's own typed "merge" (then the release routine: PR via gh api, Tests on the head sha, squash with that sha, resync `git merge -s ours origin/main`, Publish deploy success, ZIP, records, FOR THE FIX SKILLS CHAT block).
+- **ORDER (Paul's rule 37):** 3.10.22 is NOT committed or pushed on `claude/wonderful-volta-fm3hql` until Paul types "merge" for 3.10.21 and its release routine is done. Meanwhile code is written on the LOCAL unpushed branch `wip-31022` (worktree `scratchpad/wip31022`); after the 3.10.21 release, bring it onto the branch, run the tests, push, post READY FOR RETEST.
+- **NEXT: BUILD 3.10.22** (items A-F; approved; brief in `docs/HISTORY.md` section 0, row "3.10.22 QUEUED"). Post the commit with "FROM CHAT 7 - ... READY FOR RETEST". Each test on an invented client and failing on 3.10.21 (make `scratchpad/old31021` from `0d60390`).
+  - Where to look: (A) `ov-ui.js` intake / `isEmail` / `ingest` (the existing "Paste BrightRock email" box and the death income portion via e-mail, 3.10.15 items B/C history), `folders.js` listing (Comparative Quotes year folders), a local .msg text reader (OLE file: scan UTF-16LE / ASCII runs for the line shape); (B) `calc.feeChecks` / `filePremium`; (C) `ov-ui.js` `saveJsonNow` rename (3.10.17 (a), `askWrite` added in 3.10.20); (D) `ov-docs.js` `draftClientText`, `cleanClientText`; (E) `ov-pres.js` / `ov-present.js` other-page tiles (gap cover, broker line); (F) `ov-docs.js` debt-line matching (3.10.16 item B4 `debt name from the Fact Find`, 3.10.15 D/E).
+- 3.10.21 facts: tags `20261211f`, PAGE_VERSION 3.10.21, READER 3.10.18; unit 1,907; browser 4,190 on `b04d40f`. For 3.10.22: tags `20261211g`, widen pins (`|20|21)` -> `|20|21|22)`, `1[abcdef])`, `20261211[def]`, the `h.indexOf(... '20261211f')` chains, the pageVersion lists).
+- The HISTORY.md real-name question stays with Paul (leave it).
+
 ## Current state (11 December 2026, 3.10.17 released; 3.10.18 built)
 
 | Item | State |
@@ -47,7 +56,9 @@ Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-
 
 ## (was) Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
 
-## 3.10.20 RETEST PASSED on `cfd97ad` (WR Skills Fixes 1): WAITING FOR PAUL'S OWN TYPED "merge". 3.10.21 explain-back + defaults APPROVED (offerExpires = contract eee). Paul's answer A (16:51): balance sentence Studio only, ADDED to 3.10.20 (new commit, retest again before the merge).
+## RELEASED: Studio 3.10.20 (PR 180, squash `ac4f6f8`, 11 Dec; Tests run 48807469141 on `b325900`; Publish run 48808466569 deploy success; ZIP made; resynced). NEXT: build 3.10.21 (counter offers, items 1-10, defaults approved; offerExpires = contract eee). Open: Paul's word on the client name in `docs/HISTORY.md` ~line 90.
+
+## (was) 3.10.20 RETEST PASSED on `cfd97ad` (WR Skills Fixes 1): WAITING FOR PAUL'S OWN TYPED "merge". 3.10.21 explain-back + defaults APPROVED (offerExpires = contract eee). Paul's answer A (16:51): balance sentence Studio only, ADDED to 3.10.20 (new commit, retest again before the merge).
 
 ## Studio 3.10.20 BUILT (11 Dec; WR Skills Fixes 1 cleared the start after installing 3.10.19 at 16:08, fingerprint `6819f0bed4fcd06f`). Waiting for its retest, then Paul's own typed "merge". No key, READER 3.10.18, page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present).
 

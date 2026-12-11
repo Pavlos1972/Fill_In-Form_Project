@@ -243,6 +243,7 @@
     var n = '', kind = '';
     setText(doc, INK, FS.sub, true);
     var ex = headWithRates(doc, t(calc.quoteHeading(q, state)), calc.ratesOf(state, q), M + bw + 5, y + 5.6);          /* Studio 3.10 (item 9): the heading wraps whole words inside the page; the red rates go beside it or onto the next line, never off the page */          /* Studio 3.9.1 (Paul 15:16): the rates in red beside the number */          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
+    if (q.counterOf && state && calc.parentOf(state, q)) { setText(doc, q.status === 'notaccepted' ? RED : DEEP, FS.sub, true); doc.text(t(calc.counterBadge(state, q)), M + 1, y + 13 + ex); return y + 17 + ex; }          // Studio 3.10.21 (item 7): the counter offer's own badge, on a line of its own
     if (got && !refused) { setText(doc, DEEP, FS.sub, true); doc.text(t(got.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received'), M + 1, y + 13 + ex); return y + 17 + ex; }          // said on a line of its own: beside the long badge it ran off the page
     return y + 12 + ex;
   }
@@ -326,8 +327,10 @@
   /* The head of a counter offer (round 1.2): what it is, the letter, its expiry, the premium before and after, and what the letter says beyond the terms. */
   function counterHead(doc, y, state, q) {
     var root = calc.parentOf(state, q); if (!root) return y;
-    var off = q.offer || {}, pr = calc.counterPremium(state, q), parts = ['Counter offer to ' + calc.quoteRef(root), off.expires ? 'the revised proposal expires ' + off.expires : ''].filter(Boolean);
+    var off = q.offer || {}, pr = calc.counterPremium(state, q), parts = ['Counter offer to ' + calc.quoteRef(root), off.expires ? 'the revised proposal expires ' + off.expires : calc.NO_EXPIRY];
     y = note(doc, y, parts.join('   |   '), DEEP);
+    y = note(doc, y, calc.counterReplaces(state, q), INK);          // Studio 3.10.21 (item 10): why it replaces the signed quote; before / after per pillar
+    calc.counterBeforeAfter(state, q).forEach(function (r) { y = note(doc, y, r.label + ':   before ' + r.before + '   |   after ' + r.after, r.changed ? RED : INK); });
     if (pr && calc.isNum(pr.before) && calc.isNum(pr.after)) y = note(doc, y, 'Premium: before ' + A(pr.before) + ' p.m.   |   after ' + A(pr.after) + ' p.m.   |   difference ' + calc.fmtDiff(pr.diff) + (calc.isNum(pr.pct) ? ' (' + (pr.pct > 0 ? '+' : pr.pct < 0 ? '-' : '') + Math.abs(pr.pct) + '%)' : ''), INK);
     /* Studio 3.10.19 (item u): the letter's raw notes stay on the Studio */
     return y;
@@ -446,7 +449,8 @@
     if (!sv) y = replLines(doc, y + 2, state, q);
     return y;
   }
-  function chainOf(state, q, block) { return [q].concat(calc.counterOffers(state, q).filter(function (c) { return calc.shownQuotes(state, block).indexOf(c) >= 0; })); }
+  function chainOf(state, q, block) { var live = calc.replacedBy(state, q); if (live) return [live];          // Studio 3.10.21 (item 10): only the live counter offer, never the quote it replaces
+    return [q].concat(calc.counterOffers(state, q).filter(function (c) { return calc.shownQuotes(state, block).indexOf(c) >= 0; })); }
   function servicingPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), by = {}, order = [];
     svQuotes(state).forEach(function (q) { var pol = calc.servicingPolicy(state, q), k = pol ? pol.id : 'none'; if (!by[k]) { by[k] = { pol: pol, qs: [] }; order.push(k); } by[k].qs.push(q); });

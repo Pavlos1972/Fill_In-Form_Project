@@ -93,7 +93,7 @@ test('the terms survive Save and Open; the screen, the PDF and the Presentation 
   const back = store.fromJSON(store.toJSON(s)); check.settleAll(back);
   assert.strictEqual(pol(back).terms.exclusions.length, 5); assert.strictEqual(pol(back).termsCheck.status, 'printed');
   ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/policyTermLabels/.test(app(f)) && /policyTerms(?:Shown)?\(/.test(app(f)), f + ' draws the labels and the block'));
-  assert.ok(/^3\.9(\.[1234])?$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20))?$/.test(schema.pageVersion));
+  assert.ok(/^3\.9(\.[1234])?$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21))?$/.test(schema.pageVersion));
   assert.ok(/Revision ii/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')));
 });
 

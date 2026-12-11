@@ -539,3 +539,11 @@
 .pres .inshort { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
 .pres .hcard .inshort { order: 5; }
 .pres small.inshort, .pres .inshort.row { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+/* Studio 3.10.21 (item 10): the counter offer for the client (why it replaces the signed quote, before / after per pillar, the exclusions in plain words, the expiry) and its front page card */
+.pcounter { margin: 10px 0 4px; }
+.pcounter .cwhy { font-weight: 600; }
+.pcounter .cba { margin: 6px 0; }
+.pcounter .cba tr.chg td { color: var(--bad); font-weight: 600; }
+.pcounter .cexcl { margin: 6px 0 4px 18px; padding: 0; }
+.pcounter .cexcl li { margin: 2px 0; }
+.pcard.pcounterc { border-color: var(--warn); }

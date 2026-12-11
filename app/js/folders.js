@@ -437,14 +437,21 @@
   async function counterOfferDocuments(client) {
     var out = [], bad = out.unreadable = [], skip = function (label, e) { bad.push({ path: label, why: failWhy(e) }); }, isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n); };
     async function listDirs(dir) { try { return (await rawListDirs(dir)).filter(function (d) { return dir === client.handle || !deadMarked(d.name); }); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3; round 2.4: a marked sub-folder is ignored
-    async function files(dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
+    async function files(dir, rel, year) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push(year ? { name: e[0], rel: rel, handle: e[1], year: year } : { name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
+    /* Studio 3.10.21 (item 1): a Counter Offer Letter folder may hold year folders ("2024", "2026"): its own files and the NEWEST year's are read; an older year is history (already part of the policy), never loaded */
+    var older = out.olderYears = [];
+    async function counterDir(dir, rel) {
+      await files(dir, rel);
+      var ys = (await listDirs(dir)).filter(function (d) { return /^(19|20)\d\d$/.test(String(d.name).trim()); }).sort(function (a, b) { return +b.name.trim() - +a.name.trim(); });
+      if (ys.length) { await files(ys[0].handle, rel.concat([ys[0].name]), +ys[0].name.trim()); ys.slice(1).forEach(function (y) { older.push(rel.concat([y.name]).join(' \\ ')); }); }
+    }
     var kids = await listDirs(client.handle);
     for (var i = 0; i < kids.length; i++) {
       var k = kids[i];
-      if (COUNTER_FOLDER.test(norm(k.name))) { await files(k.handle, [k.name]); continue; }
+      if (COUNTER_FOLDER.test(norm(k.name))) { await counterDir(k.handle, [k.name]); continue; }
       if (isStandard(k.name) || deadMarked(k.name)) continue;
       var inner = await listDirs(k.handle);
-      for (var j = 0; j < inner.length; j++) if (COUNTER_FOLDER.test(norm(inner[j].name))) await files(inner[j].handle, [k.name, inner[j].name]);
+      for (var j = 0; j < inner.length; j++) if (COUNTER_FOLDER.test(norm(inner[j].name))) await counterDir(inner[j].handle, [k.name, inner[j].name]);
     }
     return out;
   }

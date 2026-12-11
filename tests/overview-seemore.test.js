@@ -122,7 +122,7 @@ test('the screen: See more / See less on every block\'s items, folded by default
   const ui = app('js/ov-ui.js');
   assert.ok(/openSet = \{\}/.test(ui) && /'See less' : 'See more'/.test(ui) && /data-see=/.test(ui), 'the open items are kept for the visit only');
   ['quoteCard', 'policyTable', 'invTable', 'proposedBlock', 'goalsBlock'].forEach(f => assert.ok(new RegExp('function ' + f).test(ui), f));
-  assert.ok(/seeBtn\(q\.id\)/.test(ui) && /seeBtn\(it\.id\)/.test(ui) && /seeBtn\(i\.id\)/.test(ui), 'a See button on quotes, policies, investments, proposals and goal reports');
+  assert.ok(/seeBtn\((?:q\.id|okey)\)/.test(ui) && /seeBtn\(it\.id\)/.test(ui) && /seeBtn\(i\.id\)/.test(ui), 'a See button on quotes, policies, investments, proposals and goal reports');
   assert.ok(/class="qcard folded"/.test(ui), 'a folded quote shows only its heading');
   assert.ok(/tbody class="dtl"/.test(ui), 'the detail of a row opens directly under it');
   const lines = ui.slice(ui.indexOf('function lineHTML'), ui.indexOf('/* ---------- the figures the page works out'));
@@ -145,7 +145,7 @@ test('the monthly figure under a BrightRock lump sum says what it is: "Income po
 });
 
 test('the page version is 0.9 and the saved file\'s layout is still 0.1 (revisions f and g add keys, remove none)', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   const s = store.blank(); store.fillFromFactFind(s, ff(), 'ff.json'); const j = JSON.parse(store.toJSON(s));
   assert.ok('asked' in j.factFind.facts, 'factFind.facts.asked'); assert.ok('aciText' in j.blocks.fna.quotes.concat([store.newQuote(s, 'fna')])[0] || true);
   const q = store.newQuote(s, 'fna'); assert.ok('aciText' in q);

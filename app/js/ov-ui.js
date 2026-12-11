@@ -405,7 +405,7 @@
   function markRemoved(path) { recent[path] = Date.now(); setTimeout(sweepNotices, NOTICE_MS + 150); }
   /* Studio 3.2 (item 1): every See more card and fold starts CLOSED: on load, on a restored or opened file and when the page changes; the adviser opens what he wants */
   function closeAll() { openSet = {}; keepOpen = {}; }
-  function isOpen(key) { return openSet[key] === undefined ? openDefault : !!openSet[key]; }
+  function isOpen(key) { return openSet[key] === undefined ? (/^rep:/.test(key) ? false : openDefault) : !!openSet[key]; }          // Studio 3.10.21: a quote replaced by its counter offer stays folded until See more
   /* A fold inside a card (Correct by hand, Add the underwriter's e-mail) keeps the way the adviser left it across a redraw (typing in it redraws the page); `dflt` is what it does until he has touched it. */
   var keepOpen = {}, allOpen = false, uwText = {}, uwMsg = {}, uwPending = null;
   function foldOpen(key, dflt) { return keepOpen[key] !== undefined ? keepOpen[key] : (allOpen || !!dflt); }                 // folded unless the adviser (or a document just read) opened it
@@ -700,7 +700,7 @@
     if (q.counterOf) return counterTermsBlock(q, p);
     if (calc.declined(q)) return declineBlock(q, p);
     var u = calc.uwOf(q); if (!u || u === 'pending') return '';
-    if (u !== 'standard' && calc.counterOffers(state, q).length && !((q.terms && q.terms.loadings || []).length + (q.terms && q.terms.exclusions || []).length)) return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4><p class="foot">The insurer’s terms are on the counter offer below.</p></div>';
+    if (u !== 'standard' && calc.counterOffers(state, q).length && !((q.terms && q.terms.loadings || []).length + (q.terms && q.terms.exclusions || []).length)) return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4><p class="foot">The insurer’s terms are on the counter offer.</p></div>';
     if (u === 'standard') return '<div class="uwblock"><h4>Underwriting outcome</h4><p class="uwline">Accepted at standard rates.</p></div>';
     return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4>' + termTables(q, p, u, false) + '</div>';
   }
@@ -1118,7 +1118,13 @@
   }
 
   /* ---------- This review: Servicing quotes (grouped by current policy) and New policy quotes (FNA, Shortfall, Reduced, Comparative) ---------- */
-  function cardOf(x) { var list = state.blocks[x.block].quotes || []; return quoteCard(x.q, list.indexOf(x.q), x.block) + calc.counterOffers(state, x.q).filter(function (c) { return calc.shownQuotes(state, x.block).indexOf(c) >= 0; }).map(function (c) { return quoteCard(c, list.indexOf(c), x.block); }).join(''); }
+  /* Studio 3.10.21 (item 7, Paul's yes 16:37): a counter offer the client has not turned down is the LIVE quote: its card on top; the quote it replaces folded and greyed under it ('Replaced by counter offer CP <n>', See more), never deleted.
+     Turned down: the original on top again, the counter offer under it with its red badge (as before). */
+  function cardOf(x) {
+    var list = state.blocks[x.block].quotes || [], shown = calc.shownQuotes(state, x.block), cs = calc.counterOffers(state, x.q).filter(function (c) { return shown.indexOf(c) >= 0; }), live = calc.replacedBy(state, x.q);
+    if (!live || cs.indexOf(live) < 0) return quoteCard(x.q, list.indexOf(x.q), x.block) + cs.map(function (c) { return quoteCard(c, list.indexOf(c), x.block); }).join('');
+    return quoteCard(live, list.indexOf(live), x.block) + '<div class="replacedq" data-replacedby="' + esc(live.id) + '">' + quoteCard(x.q, list.indexOf(x.q), x.block, live) + cs.filter(function (c) { return c !== live; }).map(function (c) { return quoteCard(c, list.indexOf(c), x.block, live); }).join('') + '</div>';
+  }
   function removedNotes(ids) { return ids.map(function (id) { var list = state.blocks[id].quotes || []; return list.filter(function (q) { return q.removed; }).map(function (q) { var path = 'blocks.' + id + '.quotes.' + list.indexOf(q); return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join(''); }).join(''); }
   function servicingPage() {
     var groups = svPolicies();
@@ -1180,12 +1186,22 @@
     return draw ? draw() : '';
   }
 
-  function quoteCard(q, i, bid) {
+  /* Studio 3.10.21 (item 7): the badge of a quote card: the quote a live counter offer replaces says so; a counter offer says its own state (waiting for signature, with the expiry) */
+  function badgeOf(q) {
+    var root = calc.parentOf(state, q) || q, live = calc.replacedBy(state, root), repBy = live && live !== q ? live : null, cb = q.counterOf ? calc.counterBadge(state, q) : '';
+    if (repBy) return { text: calc.replacedBadge(repBy), cls: 'replaced' };
+    if (cb && !calc.dead(q)) return { text: cb, cls: q.status === 'accepted' ? 'accepted' : 'counterwait' };
+    return { text: cb || calc.statusText(q, state), cls: calc.statusClass(q, state) };
+  }
+  function quoteCard(q, i, bid, repBy) {
     /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
        (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
-    var p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(q.id), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
-    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + '<span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) + ab(p) +
-      '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
+    var okey = repBy ? 'rep:' + q.id : q.id, p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(okey), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
+    var bg = badgeOf(q), badge = '<span class="statusbadge s-' + esc(bg.cls) + '" data-statusfor="' + p + '">' + esc(bg.text) + '</span>';          // Studio 3.10.21 (item 7)
+    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.counterOf && q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
+      '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
+    var cban = q.counterOf && !repBy ? calc.counterBanner(state, q) : '';
+    if (cban) head += '<p class="cobanner" data-cobanner="' + esc(q.id) + '">' + esc(cban) + '</p>';          // Studio 3.10.21 (item 8): the banner at the top of the live counter offer's card
     var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
     if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + (calc.activeLines(q).length ? closedTotalsTable(q, false) : '') + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : ''; })() + '</article>';          /* Studio 3.10.11 (item 8): closed = the heading, ONE totals row and the Loadings and exclusions strip */
@@ -1561,7 +1577,7 @@
       el.classList.remove('s-empty', 's-ff', 's-verify', 's-confirmed'); el.classList.add('s-' + (o.st || 'empty'));
       var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR', o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
     });
-    document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { el.textContent = calc.statusText(q, state); el.className = 'statusbadge s-' + calc.statusClass(q, state); } });
+    document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { var bg = q.kind ? badgeOf(q) : { text: calc.statusText(q, state), cls: calc.statusClass(q, state) }; el.textContent = bg.text; el.className = 'statusbadge s-' + bg.cls; } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q, state); });          // Studio 3.0 (spec 8 part 1)
     document.querySelectorAll('[data-tickfor]').forEach(function (el) { var o = store.pathGet(state, el.getAttribute('data-tickfor')); if (o) el.innerHTML = bkIcon(o, o.key); });
   }
@@ -2319,6 +2335,7 @@
         if (count && aiOn() && !aiKey().apiKey) toastLink(count + (count === 1 ? ' document was' : ' documents were') + ' recorded, not read: reading needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000);
         else toast((count ? count + (count === 1 ? ' document' : ' documents') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.') + (same ? ' ' + same + (same === 1 ? ' was' : ' were') + ' already there (each quote is kept once).' : ''), 7000);
         refreshChrome();                                                                                 // the Checks panel lists what needs a look; there is no pop-up
+        if (o.autoCounter) { var prev = lastLog; return autoCounters().then(function (lg) { if (lg && lg.length) lastLog = (prev || []).concat(lg); }); }          /* Studio 3.10.21 */
       }).then(null, function (e) { finish(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
   }
   /* Studio 3.10.5 (Paul 08/12 18:39, item 4): BrightRock's cession confirmation letters, read from their own text on this computer (no key, nothing sent); a letter with no text layer is named and left (its page images need the key). */
@@ -2644,7 +2661,7 @@
           { var here = {}; res.files.forEach(function (f) { here[f.name] = true; }); var gone = {}; (state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !here[d.file] && d.block !== 'factfind') gone[d.file] = true; });
             Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); }); }          /* Studio 3.10.7 (Paul 10:41) */
           var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
-          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess });
+          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess, autoCounter: true });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });
       }).catch(function (e) { abandonSearch(); toast('Something went wrong while listing the documents (' + ((e && e.message) || e) + ').', 8000); });
     }
@@ -2732,7 +2749,20 @@
         else toast((count ? count + (count === 1 ? ' counter offer file' : ' counter offer files') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + (last ? ' into ' + check.qTitle(last) : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.'), 8000);
         refreshChrome();
         if (last) { var el = document.querySelector('[data-counter="' + last.id + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
+        return log;
       }).then(null, function (e) { endSearch(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
+  }
+  /* Studio 3.10.21 (items 1, 2; Paul's word): after a Load from the client's folder the counter offers load by themselves: every live policy folder's Counter Offer Letter folder (the newest year), each letter with its counter
+     offer quote into the quote it belongs to (docs.counterPlan: its CP, else the servicing quote on that policy, said in Checks). Resolves the messages for the last load's list. */
+  function autoCounters() {
+    var FU = window.FF && FF.foldersUI, F = window.FF && FF.folders; if (!FU || !FU.counterFiles || state.newer) return Promise.resolve([]);
+    return FU.counterFiles({ sname: state.header.sname, fname: state.header.fname }, {}).then(function (res) {
+      if (!res || res.reason || !res.files || !res.files.length) return [];
+      var pl = D.counterPlan(state, res.files, { policyOf: function (rel) { return F && F.parsePolicyFolder ? F.parsePolicyFolder((rel || [])[0] || '').number : ''; } }), out = [];
+      var notes = pl.notes.concat((res.olderYears || []).map(function (y) { return { msg: y + ': an older year of counter offers, history (already part of the policy): not loaded.', warn: false }; }));
+      out = out.concat(notes);
+      return pl.plans.reduce(function (pr, x) { return pr.then(function () { return openPicked(x.files).then(function (op) { if (!op.files.length) return; return ingestCounter(op.files, x.root, res.files).then(function (lg) { out = out.concat(lg || []); }); }); }); }, Promise.resolve()).then(function () { return out; });
+    }).catch(function () { return []; });
   }
   function addCounter(qpath) {
     if (state.newer) return;

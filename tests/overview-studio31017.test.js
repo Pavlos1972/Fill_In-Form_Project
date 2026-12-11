@@ -173,7 +173,7 @@ test('(g) the classic overview\'s debt instalment is the monthly instalment only
 });
 
 test('3.10.17: the page, the reader and the tags', () => {
-  assert.ok(['3.10.17', '3.10.18', '3.10.19', '3.10.20'].includes(schema.pageVersion), schema.pageVersion);
+  assert.ok(['3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21'].includes(schema.pageVersion), schema.pageVersion);
   const h = src('overview.html');
-  ['ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'folders-ui'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=20261211[bcde]'), f));
+  ['ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'folders-ui'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=20261211[bcdef]'), f));
 });

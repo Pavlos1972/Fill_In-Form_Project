@@ -62,6 +62,13 @@
 .statusbadge.s-accepted { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
 .statusbadge.s-notaccepted, .statusbadge.s-declined, .statusbadge.s-medical { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
 .statusbadge.s-underwriting { background: var(--accent-soft); color: var(--accent); border-color: var(--brand); }
+/* Studio 3.10.21 (items 7, 8): the live counter offer (amber badge, the banner) and the quote it replaces (folded, greyed) */
+.statusbadge.s-counterwait { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.statusbadge.s-replaced { background: var(--adv-soft); color: var(--adv); border-color: var(--adv); }
+.cobanner { margin: 0; padding: 8px 14px; background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--warn); font-weight: 600; font-size: 13px; }
+.replacedq { margin: -4px 0 14px 22px; }
+.replacedq > .qcard { opacity: .62; filter: grayscale(.8); }
+.replacedq > .qcard:not(.folded) { opacity: .85; }
 .addrow { font: inherit; font-size: 13px; background: var(--surface); color: var(--accent); border: 1px dashed var(--brand); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
 .addrow:hover { background: var(--accent-soft); }
 .addrow.big { margin: 10px 0; padding: 8px 14px; font-size: 14px; }

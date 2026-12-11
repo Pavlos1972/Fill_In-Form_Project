@@ -127,6 +127,17 @@
         if (q.counterOf && q.offer) { var cpm = calc.counterPremium(state, q), po = q.offer, pw = calc.premiumWarning(state, q);
           if (pw) add('counter.premium', block, where, pw);                                                    // round 1.3 (Paul): the revised Cover Proposal must match the letter exactly: any difference, even a cent, names both figures
           if (cpm && cpm.prev && isNum(po.origPremium) && isNum(cpm.prev.premium) && Math.abs(cpm.prev.premium - po.origPremium) > 0.05 && Math.abs(calc.exFee(cpm.prev) - po.origPremium) > 0.05) add('counter.premium', block, where, 'The letter\'s original premium (' + fmtR(po.origPremium) + ') is not the premium of the quote before it (' + fmtR(cpm.prev.premium) + '): the letter\'s figure is the one shown as the premium before.'); }          // a cent on the before side is rounding
+        if (q.counterOf && calc.parentOf(state, q)) {          /* Studio 3.10.21 (items 2, 4, 9): a counter offer tied without its original on file; waiting for the client's signature; its terms against the policy's current terms */
+          var crt = calc.parentOf(state, q), dg = function (v) { return String(v == null ? '' : v).replace(/\D/g, ''); }, oN = dg(q.offer && q.offer.originalNumber);
+          if (oN && oN !== dg(crt.number) && !calc.allQuotes(state).some(function (x) { return dg(x.number) === oN; })) { var tp = calc.isServicing(crt) ? calc.servicingPolicy(state, crt) : null; add('counter.tie', block, where, 'Counter offer CP ' + oN + ' not on file; tied to ' + (calc.isServicing(crt) ? 'servicing quote' : 'quote') + ' CP ' + (crt.number || '?') + (calc.isServicing(crt) ? ' on policy ' + ((tp && tp.policyNo) || (crt.onPolicy && crt.onPolicy.number) || '?') : '') + '.'); }
+          if (q.status !== 'accepted' && q.status !== 'notaccepted' && !calc.dead(crt)) { var cx = calc.counterExpiry(q); add('counter.wait', block, where, 'Counter offer waiting for the client\'s signature, ' + (cx ? 'expires ' + cx : calc.NO_EXPIRY.charAt(0).toLowerCase() + calc.NO_EXPIRY.slice(1)) + '.'); }
+          var cch = !calc.dead(q) && calc.counterChanges(state, q);
+          if (cch && cch.base === 'policy') {
+            var cpn = (cch.policy && cch.policy.policyNo) || (crt.onPolicy && crt.onPolicy.number) || '?';
+            if (!cch.baseKnown) add('counter.vspolicy', block, where, 'Counter offer CP ' + (calc.counterNo(q) || '?') + ': the current terms of policy ' + cpn + ' are not on file, so they cannot be compared. The counter offer: ' + (cch.none ? 'standard terms' : cch.pillars.map(function (x) { return x.label + ': ' + x.after.loadings.map(function (l) { return l.text; }).concat(x.after.exclusions.map(function (e) { return e.text; })).join(', '); }).join('; ')) + '.');
+            else if (!cch.none) add('counter.vspolicy', block, where, 'Counter offer CP ' + (calc.counterNo(q) || '?') + ' against the current terms of policy ' + cpn + ': ' + cch.pillars.map(function (x) { return x.text; }).join('; ') + '. Both are shown; check which is right.');
+          }
+        }
         if (q.cmp && q.cmp.number && q.number && norm(q.cmp.number) !== norm(q.number)) add('cmp.match', block, where, 'The change moment pay-out is for CP ' + q.cmp.number + ', not for this quote (CP ' + q.number + ').');
       });
     });

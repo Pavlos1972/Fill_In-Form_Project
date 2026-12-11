@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.21: 11 December 2026 (WR Skills Fixes 1, Paul's word; items 7-10 on Paul's yes 16:37)
+
+- No key added, removed or renamed (contract unchanged, revision ddd): the expiry is the existing `offer.expires` (revision n), the tie and the replaced state are worked out, never stored. `READER` stays 3.10.18. No Fact Find id or list changes; `js/folders.js` and `js/folders-ui.js` (shared) only list a Counter Offer Letter folder's newest year (the Fact Find and the applications do not use that walk).
+- Display: the live counter offer (badge, banner, the original folded under it), the front page card and the counter offer view in the Presentation and the PDF; three amber checks `counter.tie`, `counter.wait`, `counter.vspolicy`.
+
 ## Client Overview Studio 3.10.20: 11 December 2026 (WR Skills Fixes 1, after the 3.10.19 merge)
 
 - No key added, removed or renamed (contract unchanged, revision ddd); `READER` stays 3.10.18. No Fact Find id or list changes; the Fact Find, the Risk Application and the Investment Application are unchanged.

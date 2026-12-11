@@ -67,7 +67,7 @@ srv.listen(0, async () => {
   ok(/The insurer has sent a counter offer for this more affordable cover, and we.ll go through it with you\./.test(card), '4b. the Overview page\u2019s reduced quote card says what stands: "' + card + '"');
   await p.screenshot({ path: out + '/r16-overview-cards.png' });
   await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(500);
-  await p.click('#pres .pchip[data-act=q][data-i="1"]'); await p.waitForTimeout(600);
+  await p.evaluate(() => { const c = document.querySelector('#pres .pchip[data-act=q][data-i="1"]'); if (c) c.click(); });          /* Studio 3.10.21 (item 10): the replaced original is not shown to the client, so the counter offer may be the only quote (no chips) */ await p.waitForTimeout(600);
   const pg = await p.evaluate(() => [...document.querySelectorAll('#pres .ptbl tr[data-label]')].map(r => ({ label: r.getAttribute('data-label'), cells: [...r.children].slice(2, 6).map(td => ({ refs: [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('|'), main: [...td.childNodes].filter(n => !(n.nodeType === 1 && /ref|foot|bd|via|rednote|bdesc/.test(n.className || ''))).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() })) })));
   ok(pg.length === 5, '5. the Presentation draws the five lines: ' + pg.map(g => g.label).join(' / '));
   ok(pg.every(g => g.cells.every(c => !c.refs)) && await p.evaluate(() => document.querySelectorAll('#pres .ptbl tr[data-label] small.rednote.ref').length === 0), '5. NO red reference on any line of the Presentation\u2019s table');
