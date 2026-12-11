@@ -61,7 +61,7 @@
 | Client Overview Studio | 3.10.16 released (11 December; contract revision aaa: `docDebt`, `docName`, `age`, `ovFigs`, `docWins`, `statements[].booklet`) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 176, `1e05e57` (11 December), published (run 48769916370) |
-| Installed on Paul's laptop | Studio 3.10.15, 85 files, fingerprint `fc3bf52e3ead46b4` (11 December, 11:00 Athens) |
+| Installed on Paul's laptop | Studio 3.10.16, 85 files, fingerprint `f263daa0c8a95002` (11 December, 11:12 UTC; live site PAGE_VERSION 3.10.16) |
 | Tests | 1,852 unit tests; browser suite 4,114 checks, 0 scripts failed (on `843ff84`, the app merged as Studio 3.10.16; Tests run 48769758494 on `ce98394`: success) |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
