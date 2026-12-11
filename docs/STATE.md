@@ -10,7 +10,7 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## 3.10.22 RELEASED (PR 182, squash `a3c586b`, 11 Dec; Tests 48842327856 on `b3c6930`; fresh Publish run 48842729955 deploy success; ZIP sent). FREEZE IS NOW IN FORCE.
+## 3.10.22 RELEASED (PR 182, squash `a3c586b`, 11 Dec; Tests 48842327856 on `b3c6930`; fresh Publish run 48842729955 deploy success; ZIP sent). FREEZE IS NOW IN FORCE. INSTALLED on Paul's laptop (fingerprint `b65b6b88db0eef7e` = release; live site 3.10.22). STAND BY: no new work until WR Skills Fixes 1's audit of a real Load and Save shows something WRONG.
 
 ## FREEZE after 3.10.22 (Paul, 11 Dec 19:18; CLAUDE.md rule 38)
 
