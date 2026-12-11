@@ -136,7 +136,7 @@ test('(h, j) a credit life plan, or a policy the spouse owns, read by an OLDER r
   const sp = pol({ insurer: 'Example Life', product: 'Life Plan', owner: 'Spouse W', src: { kind: 'schedule', file: 'Spouse.pdf' }, terms: [{ x: 1 }], termsCheck: true, aci: 5, rates: 'non-smoker', benefits: { life: 'Life cover' } });
   const mine = pol({ insurer: 'Example Life', product: 'Life Plan', owner: 'Client W', src: { kind: 'schedule', file: 'Mine.pdf' }, termsCheck: true, aci: 5, rates: 'non-smoker', benefits: { life: 'Life cover' } });
   s.documents = ['DPP.pdf', 'Spouse.pdf', 'Mine.pdf'].map(f => ({ file: f, block: 'policies', how: 'read', reader: '3.10.16' }));
-  assert.strictEqual(docs.READER, '3.10.17');
+  assert.ok(['3.10.17', '3.10.18'].includes(docs.READER), docs.READER);
   assert.ok(docs.stalePolicy(cl, s), 'the credit life plan is read again');
   assert.ok(docs.stalePolicy(sp, s), 'the spouse-owned policy is read again');
   assert.ok(!docs.stalePolicy(mine, s), 'the client\'s own policy is not read again for this');

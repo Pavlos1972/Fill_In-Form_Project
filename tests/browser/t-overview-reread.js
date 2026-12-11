@@ -99,8 +99,8 @@ srv.listen(0, async () => {
         readers: s.documents.filter(d => /^20/.test(d.at) && d.at > '2026-12-04').map(d => d.reader), log: OV.app.lastLog().map(x => x.msg || x).join(' | ') }; }, CP);
     ok(A.n === 5 && A.tc === 'printed' && /Non-smoker/.test(A.rates || ''), 'the policy now holds its five exclusions and its rates: ' + JSON.stringify([A.n, A.tc, A.rates]));
     ok(A.pt.every(x => x === 'printed') && A.match.every(x => x === 'all'), 'each servicing quote\'s own terms are read and compared with the policy: ' + JSON.stringify([A.pt, A.match]));
-    ok(A.readers.length >= 4 && A.readers.every(r => /^3\.(9\.[23]|10\.(?:7|10|11|12|13|14|15|16|17))$/.test(r)), 'every document read now keeps the reader version that read it: ' + JSON.stringify(A.readers));
-    ok(/Re-read with 3\.(9\.[23]|10\.(?:7|10|11|12|13|14|15|16|17)): 4 documents/.test(A.log), 'the load says how many documents were re-read: ' + A.log.slice(0, 300));
+    ok(A.readers.length >= 4 && A.readers.every(r => /^3\.(9\.[23]|10\.(?:7|10|11|12|13|14|15|16|17|18))$/.test(r)), 'every document read now keeps the reader version that read it: ' + JSON.stringify(A.readers));
+    ok(/Re-read with 3\.(9\.[23]|10\.(?:7|10|11|12|13|14|15|16|17|18)): 4 documents/.test(A.log), 'the load says how many documents were re-read: ' + A.log.slice(0, 300));
     /* Studio 3.10.7 (Paul 10:41, standing rule): a SECOND Load reads everything again (no "already read" skip); Paul's ticked row and typed value are kept, a different fresh figure is an amber check with both */
     await p.evaluate(() => { const s = OV.app.state, i = s.blocks.policies.items.indexOf(OV.calc.active(s.blocks.policies.items)[0]);
       OV.store.setPath(s, 'blocks.policies.items.' + i + '.lines.0.life.lump', '950000', 'money'); OV.store.setPath(s, 'blocks.policies.items.' + i + '.premium', '2345', 'money'); OV.check.settleAll(s); OV.app.redraw(); window.__api = []; window.__prem = OV.calc.active(s.blocks.policies.items)[0].premium; });

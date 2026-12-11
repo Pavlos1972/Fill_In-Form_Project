@@ -514,7 +514,7 @@
       (T.retrCol ? (calc.isNum(r.retr) ? '<td class="c retr" data-retr="' + (r.other ? 'other' : 'self') + '"><span class="a">' + esc(calc.retrText(r.retr).replace(/ p\.m\.$/, '')) + '</span><small class="pm">p.m.</small></td>' : '<td class="c retr"><span class="na">N/A</span></td>') : '') +
       (r.wait.na ? NA_TD : '<td>' + inpShowR(p + '.waiting', 'text', 'wait', r.wait.v) + '</td>') +
       (k === 0 ? '<td class="c aci1c" rowspan="' + n + '"><span class="aci" data-aci="' + c.id + '"' + (T.aciFull && T.aciFull !== T.aci ? ' title="' + esc(T.aciFull) + '"' : '') + '>' + (T.aci ? esc(T.aci) : '<span class="notdoc">' + calc.NOT_ON_DOC + '</span>') + '</span></td>' : '') +
-      (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : '<td>' + inpShowR(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.5.1: never a box that cuts its words */ +
+      (r.abi.na ? NA_TD : r.abi.v === calc.NOT_ON_DOC ? '<td class="c"><span class="na notdoc">' + calc.NOT_ON_DOC + '</span></td>' : calc.isAbiWord(r.abi.v) ? '<td class="c"><span class="word abiw">' + esc(r.abi.v) + '</span></td>' : '<td>' + inpShowR(p + '.abi', 'pct', '', r.abi.v) + '</td>')          /* Studio 3.10.18 (item q): the increase in words */          /* Studio 3.5.1: never a box that cuts its words */ +
       (k === 0 ? '<td class="c prem1c" rowspan="' + n + '">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + (T.premiumLabel ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : '') + (T.premiumOther ? '<small class="jprem">' + esc(T.premiumOther) + '</small>' : '') + '</td>' : '') + '</tr>';
   }
   /* Studio 3.10.11 (item 8): a CLOSED card shows ONE row of the client's totals (the Policy total row; a quote's Total covers and its premium) under the column headings */
@@ -524,7 +524,7 @@
     var once = function (vals) { var seen = {}, outv = []; vals.forEach(function (v) { if (v !== '' && v != null && !seen[v]) { seen[v] = 1; outv.push(v); } }); return outv; };
     var lst = function (vals) { var u = once(vals); return u.length ? u.map(function (v) { return '<span class="a ro">' + esc(v) + '</span>'; }).join('') : '<span class="na">N/A</span>'; };
     var waits = lst(T.rows.filter(function (r) { return !r.wait.na && !r.other; }).map(function (r) { return dispIn(r.wait.v, 'text', '') ; }));
-    var abis = lst(T.rows.filter(function (r) { return !r.abi.na && !r.other; }).map(function (r) { return r.abi.v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : dispIn(r.abi.v, 'pct', ''); }));
+    var abis = lst(T.rows.filter(function (r) { return !r.abi.na && !r.other; }).map(function (r) { return r.abi.v === calc.NOT_ON_DOC ? calc.NOT_ON_DOC : calc.isAbiWord(r.abi.v) ? r.abi.v : dispIn(r.abi.v, 'pct', ''); }));
     var aci = T.aci ? '<span class="a ro">' + esc(T.aci) + '</span>' : '<span class="na notdoc">' + calc.NOT_ON_DOC + '</span>';
     var wa = '<td class="c cwait">' + waits + '</td><td class="c caci">' + aci + '</td><td class="c cabi">' + abis + '</td>';
     if (m) out += m[0].replace('<tr class="tot lump covers', '<tr class="tot lump covers closedtot').replace(T.pol && isPolicy ? '<td colspan="3"></td>' : '<td colspan="4"></td>', wa + (T.pol && isPolicy ? '' : '<td></td>'));
@@ -803,7 +803,7 @@
   function ychip(date, why) { var y = calc.olderYear(state, date); return y ? ' <span class="ychip" title="' + esc(why || ('From ' + y + ', not this review')) + '">' + y + '</span>' : ''; }
   /* Where a figure came from and its date (spec 5.2): "Statement 22/10/2026", "Astute 25/11/2026", "Fact Find 20/11/2026", with the year chip when it is from an earlier year. */
   function srcText(s, fallbackDate) {
-    var k = s && s.kind, d = (s && s.date) || fallbackDate || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k === 'schedule' || k === 'group' ? 'Statement' : k === 'proposal' ? 'Quote' : (k ? 'Document' : '');
+    var k = s && s.kind, d = (s && s.date) || fallbackDate || '', w = k === 'letter' ? 'Welcome letter' : k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k === 'schedule' || k === 'group' ? 'Statement' : k === 'proposal' ? 'Quote' : (k ? 'Document' : '');
     return w ? esc(w + (d ? ' ' + d : '')) + ychip(d) : '<span class="none">&ndash;</span>';
   }
   function polSrc(it) {
@@ -991,8 +991,8 @@
   }
   function invRow(i) {
     var at = state.blocks.investments.items.indexOf(i), p = 'blocks.investments.items.' + at, vs = i.valueSource || {};
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(i) + ' <b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small>' + bkText(i) + '<span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + (i.policyNo ? esc(i.policyNo) : '<span class="none nof">Not on file</span>') + '</td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none nof">Not on file</span>') +
-      '</td><td class="c">' + amt(i.gross) + '</td><td>' + srcText(vs, i.valueDate) + pickHTML(i, p, ['gross', 'monthly']) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + RP(i.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) + '</td><td class="c">' + rorShow(i) + '</td></tr>';
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(i) + ' <b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small>' + (calc.letterText(i) ? '<small class="d lettr">' + esc(calc.letterText(i)) + '</small>' : '') + bkText(i) + '<span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + (i.policyNo ? esc(i.policyNo) : '<span class="none nof">Not on file</span>') + '</td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none nof">Not on file</span>') +
+      '</td><td class="c">' + (i.letter && !calc.isNum(i.gross) ? '<span class="na notdoc">' + calc.NOT_ON_FILE + '</span>' : amt(i.gross)) + '</td><td>' + srcText(vs, i.valueDate)          /* Studio 3.10.18 (item l): a plan known from its welcome letter: the value is Not on file */ + pickHTML(i, p, ['gross', 'monthly']) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + RP(i.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) + '</td><td class="c">' + rorShow(i) + '</td></tr>';
   }
   function invTots() { var pi = calc.personalInvestments(state), sh = calc.invShow(pi), nof = '<span class="na notdoc">' + calc.NOT_ON_FILE + '</span>'; return '<tr class="tot grand"><td>Total</td><td></td><td></td><td class="c">' + (calc.isNum(sh.gross) ? amt(sh.gross) : nof) + '</td><td></td><td class="c">' + (calc.isNum(sh.monthly) ? '<span class="a">' + RP(sh.monthly) + '</span><small class="pm">p.m.</small>' : nof) + '</td><td></td></tr>'; }          // Studio 3.10.17 (e): never R0.00 for nothing
   function invTable() {
@@ -1907,6 +1907,10 @@
       var riskTxt = rk ? (pg.filled ? 'the group risk benefits of ' + (rk.provider || 'the scheme') + ' are filled in from it' : 'attached to the group risk benefits of ' + (rk.provider || 'the scheme') + ' (another document holds the actual risk figures)') : '';
       res.msg = name + ': ' + (pg.role === 'both' ? 'a combined statement: ' + riskTxt + ', and ' + fundTxt(fd) + ' (the same document is attached to both)' : pg.role === 'fund' ? fundTxt(fd) : riskTxt) + '; amber until checked.';
       if (pg.added) res.warn = true;
+    } else if (data && !o.target && (block === 'policies' || block === 'investments') && D.isInvestLetter(data, cls)) {          /* Studio 3.10.18 (item l): a welcome letter of an investment plan always registers an item */
+      var lt = D.applyLetter(state, data, name); block = 'investments';
+      if (lt.none) { res.msg = name + ': a welcome letter, read, but no item could be made from it (no contract number found in it): check it; it is named in Checks.'; res.warn = true; }
+      else { res.item = lt.item; res.msg = name + ': a welcome letter: ' + (lt.item.provider || 'the plan') + ' ' + (lt.item.policyNo || '') + ' is ' + (lt.added ? 'added to Investments (not in the Fact Find: added and marked)' : 'filled in under Investments') + '; its value is not on file. Amber until it is checked.'; if (lt.added) res.warn = true; }
     } else {
       var item = o.target || D.matchItem(listOf(block), data, nameOf(block), block);
       if (item && item.ambiguous) { res.msg = name + ': more than one item could be this one (' + item.ambiguous.map(function (x) { return (x.insurer || x.provider || 'item') + (x.policyNo ? ' ' + x.policyNo : '') + (calc.isNum(x.premium) ? ' R' + x.premium : ''); }).join(', ') + '). Use the Upload button on the right item.'; res.warn = true; }
@@ -2323,7 +2327,7 @@
        others are listed unticked with the reason. A kind is ruled by year when one of its files sits in a year folder (comparative quotes always: since 1.5, by the folder's year or the name's); a kind with NO year folder anywhere is ruled by the DATE IN THE NAME (round 1.7, Paul's answer of 25 November: only the newest dated one is ticked, none dated = all ticked): see F.ageQuotes. */
     var QKIND = { fna: 1, shortfallQuote: 1, reduced: 1, comparative: 1, proposed: 1, cmp: 1, goals: 1, svFna: 1, svShortfall: 1, svReduced: 1, svIncrease: 1, svReduction: 1, svChange: 1 };
     var inCq = function (f) { return (f.rel || []).some(function (r) { return /comparative quotes?/.test(F.norm(r)); }); };                  // the rule is about the FOLDER too: a file under Comparative Quotes whose name says "RA quote" is a proposal by its name and a comparative quote by its place
-    var kindOf = function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); if (!c || c.viaReview) return null; if (c.block === 'cmp') return 'cmp'; if (schema.blocksById[c.block] && schema.blocksById[c.block].servicing) return c.block; if (inCq(f)) return 'comparative'; return QKIND[c.block] ? c.block : null; };          // round 2.0: a servicing quote is ruled per policy, never by the Comparative Quotes folder it sits in          // a guide has no date of its own (it only follows its quote); a document that is a quote only because it sits in a Review folder is not a kind of its own
+    var kindOf = function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); if (!c || c.viaReview || c.listOnly) return null; if (c.block === 'cmp') return 'cmp'; if (schema.blocksById[c.block] && schema.blocksById[c.block].servicing) return c.block; if (inCq(f)) return 'comparative'; return QKIND[c.block] ? c.block : null; };          // round 2.0: a servicing quote is ruled per policy, never by the Comparative Quotes folder it sits in          // a guide has no date of its own (it only follows its quote); a document that is a quote only because it sits in a Review folder is not a kind of its own
     var nkOf = function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')), n = c && c.number ? (F && F.numKey ? F.numKey(c.number) : c.number) : ''; return n && n.length >= 5 ? n : ''; };
     var entries = [];
     others.forEach(function (f) {
@@ -2352,7 +2356,7 @@
       if (gc && gc.block === 'group' && !(F && F.isManual && F.isManual(f.name))) return true;          // Studio 3.7 (Paul, 04/12/2026, item 1): EVERY group-related document is read (benefit statements, fund booklets and statements, Group Risk Benefits analyses); the page decides which holds the risk figures
       if (f.group != null) { var g = groups[f.group], pr = plan && plan.live ? plan.live[f.group] : null; return !!(g && g.block && f.role !== 'manual' && g.pick && g.pick.file === f && (g.special === 'legacy' || !(pr && pr.ff === 'none')));          /* Studio 3.10.1: a Capital Legacy folder's newest plan schedule is always read (its card is not part of any total) */ }          // a policy the Fact Find does not list would be read and then refused (this page follows the Fact Find), so it is not ticked: the chip says why
       var c = D.classify(f.name, (f.rel || []).join(' \\ '));
-      var base = !!(c && !c.viaReview && (c.block !== 'followup' || f === tickFu) && (c.block !== 'astute' || !tickAs.best || f === tickAs.best));          // a document that is a quote only because it sits in a Review folder (1.6) is listed as one and left for the adviser to tick: nothing says it IS a quote
+      var base = !!(c && !c.viaReview && !c.listOnly && (c.block !== 'followup' || f === tickFu) && (c.block !== 'astute' || !tickAs.best || f === tickAs.best));          // a document that is a quote only because it sits in a Review folder (1.6) is listed as one and left for the adviser to tick: nothing says it IS a quote
       if (base && F && F.isManual && F.isManual(f.name)) return false;                                         // the owner's manual is never ticked, wherever it is found
       if (base && past.has(f)) return false;                                                                   // Studio 3.4 (fault 8): only quotes of THIS review (the latest FNA keeps its own rule)
       if (base && older.has(f)) return false;                                                                  // an older year's quote (round 1.6: every kind, the latest year folder first)
@@ -2360,7 +2364,7 @@
       /* Studio 3.7 (Paul, 04/12/2026, item 4): a quote of THIS review is always loaded and ticked, also when the Fact Find did not ask for it (it is marked amber "not asked for in the Fact Find"); replaces round 2.2's unticked list */
       return base && (!kn.tick.has(f) || kn.tick.get(f));
     });
-    { var rs = rereadSet(); res.files.forEach(function (f, i) { if (rs[f.name]) tick[i] = true; }); }          /* Studio 3.9.2: a document read by an older reader is always ticked to be read again */
+    { var rs = rereadSet(); res.files.forEach(function (f, i) { var lc = D.classify(f.name, (f.rel || []).join(' \\ ')); if (rs[f.name] && !(lc && lc.listOnly)) tick[i] = true; }); }          /* Studio 3.10.18 (item o): a strategy summary is never ticked, also when an older Load read it */          /* Studio 3.9.2: a document read by an older reader is always ticked to be read again */
     /* Studio 3.2 (item 4): the Group benefits page is never empty when a statement exists: when no group statement is ticked, the newest found is (a statement of this year first, else the newest of any year) */
     var grp = res.files.filter(function (f) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); return c && c.block === 'group' && !(F && F.isManual && F.isManual(f.name)); });
     if (grp.length && !grp.some(function (f) { return tick[res.files.indexOf(f)]; })) { var gk = function (f) { var k = F && F.dateKey ? F.dateKey(f.name, f.rel) : null; return k ? (k.sort || 0) : 0; }; tick[res.files.indexOf(grp.slice().sort(function (x, y) { return gk(y) - gk(x); })[0])] = true; }
@@ -2423,7 +2427,7 @@
     var restNot = [], restAsked = rest;          // Studio 3.7 (item 4): a quote of this review the Fact Find did not ask for is listed with the others, ticked
     var rowOf2 = function (x) {
       var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ '));
-      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (!c && D.clPaperwork && D.clPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'Capital Legacy e-mail (paperwork, not read): not ticked' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; not asked for in the Fact Find: loaded all the same and marked amber' : ''), '', '', false);
+      html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (c && c.listOnly ? '; listed only, not read (an investment strategy or portfolio summary is never a quote)' : '') + (!c && D.clPaperwork && D.clPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'Capital Legacy e-mail (paperwork, not read): not ticked' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; not asked for in the Fact Find: loaded all the same and marked amber' : ''), '', '', false);
     };
     restAsked.forEach(rowOf2);
     var anyAsked = restAsked.some(function (x) { var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ ')); return c && schema.blocksById[c.block] && schema.blocksById[c.block].need; });
@@ -2550,6 +2554,7 @@
     if (state.newer) return;
     var FU = window.FF && FF.foldersUI;
     if (!FU || !FU.clientFiles) { $('#docIn').click(); return; }
+    loadedAt = Math.max(loadedAt, Date.now()); ffSeen = Math.max(ffSeen, loadedAt);          /* Studio 3.10.18 (item p): a Load sets the page's opened time: a save told before it is not "news" */
     rereadAll = true;          /* Studio 3.10.7 (Paul 10:41, standing rule): every Load READS EVERYTHING AGAIN with the current reader, whatever was read before; what Paul ticked or typed is kept (docs.keepPerson) */
     unopened = {}; beginSearch();                                                                         // every block waits: none says "nothing found" before its search is over
     var w = null;
@@ -3010,13 +3015,14 @@
   }
   function syncFrom(rec) {
     if (!FS.sameWho(rec.who, ovWho()) || draftHold) return;
+    /* Studio 3.10.18 (item p): only a real save of THIS client made in another tab AFTER this page opened (or loaded) the client; never while a Load reads; never an earlier session's record found on focus */
     if (rec.kind === 'overview') {
-      if (rec.at <= loadedAt || rec.at <= syncSeen) return; syncSeen = rec.at;
+      if (!FS.wants(rec, { openedAt: loadedAt, seen: syncSeen, loading: loading > 0 })) return; syncSeen = rec.at;
       var go = function () { reloadOv(rec); };
       if (dirty) { FS.bar(document, rec, 'This client\u2019s overview', go); return; } go(); return;
     }
     if (rec.kind === 'factfind') {
-      if (rec.at <= ffSeen || rec.by === 'overview' && rec.tab === FS.TAB) return; ffSeen = rec.at;
+      if (!FS.wants(rec, { openedAt: Math.max(loadedAt, ffSeen), seen: ffSeen, loading: loading > 0 })) return; ffSeen = rec.at;          // the Fact Find: opened when linked
       var relink = function () { if (rec.handle && rec.handle.getFile) ffHandle = rec.handle; linkFactFind(false).then(function (r) { if (r) toast('Updated by ' + FS.byText(rec.by) + ': ' + r.name + ' was saved there at ' + FS.timeText(rec.at) + ' and is linked here again.', 8000); }); };
       if (dirty) { FS.bar(document, rec, 'This client\u2019s Fact Find', relink); return; } relink();
     }

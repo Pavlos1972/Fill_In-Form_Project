@@ -57,17 +57,31 @@
   /* The plain words of who saved: "the Overview" or "the Fact Find". */
   function byText(by) { return by === 'overview' ? 'the Overview' : 'the Fact Find'; }
   function timeText(at) { var d = new Date(at); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+  /* Studio 3.10.18 (item p): the date and the time of a save, "11/12/2026 at 15:40" (the bar said only the time). */
+  function whenText(at) { var d = new Date(at), p2 = function (n) { return (n < 10 ? '0' : '') + n; }; return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() + ' at ' + timeText(at); }
+  /* Studio 3.10.18 (item p): is a save told by another tab one this page answers? Only a save made AFTER this page opened the client (openedAt: when it opened, saved or loaded the client; 0 = never opened, then
+     nothing is answered), never while a Load is reading (loading), never an earlier session's record found on focus, never this page's own. seen: the newest save already answered. */
+  function wants(rec, page) {
+    page = page || {};
+    if (!rec || !rec.at || rec.tab === TAB) return false;
+    if (page.loading) return false;
+    if (!(+page.openedAt > 0) || rec.at <= +page.openedAt) return false;
+    if (+page.seen > 0 && rec.at <= +page.seen) return false;
+    return true;
+  }
+  /* The words of the bar: who saved, what, the date and time, and the file's name. */
+  function barText(rec, what) { return 'Updated by ' + byText(rec.by) + ' - reload. ' + what + ' was saved there on ' + whenText(rec.at) + (rec.name ? ' (' + rec.name + ')' : '') + '. You have unsaved changes here: reloading shows the saved file and drops them.'; }
   /* The bar a tab with unsaved changes shows when the same client's file was saved in another tab: "Updated by the Overview at 15:40 - reload". Nothing changes until the adviser clicks. */
   function bar(doc, rec, what, onReload) {
     doc = doc || document; var old = doc.getElementById('syncBar'); if (old) old.remove();
     var b = doc.createElement('div'); b.id = 'syncBar'; b.className = 'syncbar'; b.setAttribute('role', 'alert');
     var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-    b.innerHTML = '<span><b>Updated by ' + esc(byText(rec.by)) + ' - reload.</b> ' + esc(what) + ' was saved there at ' + timeText(rec.at) + '. You have unsaved changes here: reloading shows the saved file and drops them.</span>' +
+    b.innerHTML = '<span><b>Updated by ' + esc(byText(rec.by)) + ' - reload.</b> ' + esc(what) + ' was saved there on ' + esc(whenText(rec.at)) + (rec.name ? ' (' + esc(rec.name) + ')' : '') + '. You have unsaved changes here: reloading shows the saved file and drops them.</span>' +
       '<button type="button" class="btn small" id="syncReload">Reload</button><button type="button" class="btn ghost small" id="syncKeep">Keep mine</button>';
     doc.body.appendChild(b);
     b.querySelector('#syncReload').addEventListener('click', function () { b.remove(); onReload(); });
     b.querySelector('#syncKeep').addEventListener('click', function () { b.remove(); });
     return b;
   }
-  return { bar: bar, record: record, savedAt: savedAt, draftStale: draftStale, decide: decide, listen: listen, sameWho: sameWho, keyOf: keyOf, byText: byText, timeText: timeText, TAB: TAB, KEY: KEY, LAST: LAST, CHAN: CHAN };
+  return { bar: bar, record: record, savedAt: savedAt, draftStale: draftStale, decide: decide, listen: listen, sameWho: sameWho, keyOf: keyOf, byText: byText, timeText: timeText, whenText: whenText, wants: wants, barText: barText, TAB: TAB, KEY: KEY, LAST: LAST, CHAN: CHAN };
 });

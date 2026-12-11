@@ -133,7 +133,7 @@
       if (T.retrCol) row.push(calc.isNum(r.retr) ? right(PM(r.retr), grey || undefined) : right('N/A', { textColor: MUTED }));          /* Studio 3.10.8 (Paul's approved mock-up): the Retrenchment column of a policy */
       row.push(r.wait.na ? right('N/A', { textColor: MUTED }) : right(r.wait.v || '-'));
       if (k === 0) row.push({ content: t(T.aci || calc.NOT_ON_DOC), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontSize: FS.small, textColor: T.aci ? INK : AMBERTXT } });          /* Studio 3.4: the small font keeps whole words in the narrow ACI column */
-      row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT, fontSize: FS.small } : undefined));
+      row.push(r.abi.na ? right('N/A', { textColor: MUTED }) : calc.isAbiWord(r.abi.v) ? right(r.abi.v) : right(PC(r.abi.v), r.abi.v === calc.NOT_ON_DOC ? { textColor: AMBERTXT, fontSize: FS.small } : undefined));          /* Studio 3.10.18 (item q) */
       if (k === 0) row.push({ content: t(AP(T.premium) + (T.premiumLabel ? '\nJoint premium' : '') + (T.premiumOther ? '\n(per life)' : '')), rowSpan: n, styles: { halign: 'center', valign: 'middle', fontStyle: 'bold' } });          /* Studio 3.10 (item 9): the long joint label is a full-width row under the table, never squeezed into the narrow premium cell */
       return row;
     });

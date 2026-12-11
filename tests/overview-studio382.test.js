@@ -46,6 +46,6 @@ test('the will or legacy plan number the Overview holds from a document reaches 
 });
 
 test('the page is 3.8.2; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.(8\.2|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17))?)$/.test(schema.pageVersion));
-  ['ov-schema', 'ov-store'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[defghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[ab]))').test(app('overview.html')), f));
+  assert.ok(/^3\.(8\.2|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18))?)$/.test(schema.pageVersion));
+  ['ov-schema', 'ov-store'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[defghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abc]))').test(app('overview.html')), f));
 });

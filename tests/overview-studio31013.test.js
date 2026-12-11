@@ -73,18 +73,15 @@ test('(0b) the Load fills all four schedules by number; the rows are joined by p
   assert.deepStrictEqual(calc.useAsks(s).filter(i => /insurer\s*x/i.test(i.insurer)).map(i => i.policyNo || 'row'), ['row'], 'only the leftover row is asked about (the four schedules settle themselves)');
 });
 
-test('(0c) leftovers that cannot be told apart are ONE amber note per insurer, never a question, and the schedules are never "Not in the Fact Find"', () => {
+test('(0c) Studio 3.10.18 (item m): rows with ONLY the insurer are each taken by one schedule; the row left over has no schedule (no amber "cannot tell" note, never a blank duplicate beside a schedule)', () => {
   const s = base(ffFive(['', '', '']));
   ['900000002', '900000003'].forEach(no => load(s, no));
   check.settleAll(s);
   const rows = xItems(s).filter(i => !i.policyNo);
-  assert.strictEqual(rows.length, 3, 'three numberless rows, two schedules with the same product: none can be told');
-  assert.ok(rows.every(r => r.ffAmbig), 'each is held back from the tables');
-  const notes = calc.ffAmbigNotes(s);
-  assert.strictEqual(notes.length, 1, 'ONE amber note for Insurer X: ' + JSON.stringify(notes));
-  assert.ok(/3 Insurer X policies with no policy number/.test(notes[0].text) && /2 Insurer X schedules are on file/.test(notes[0].text), notes[0].text);
-  assert.ok(!calc.useAsks(s).some(i => !i.policyNo && /insurer\s*x/i.test(i.insurer)), 'never a question');
-  assert.ok(xItems(s).filter(i => i.policyNo).every(i => !calc.notInFF(s, i)), 'the schedules are not marked "Not in the Fact Find": the Fact Find lists Insurer X');
+  assert.strictEqual(rows.length, 1, 'three empty rows, two schedules: two rows are taken, one is left (the Fact Find lists a third policy)');
+  assert.ok(!rows.some(r => r.ffAmbig), 'nothing is held back');
+  assert.strictEqual(calc.ffAmbigNotes(s).length, 0, 'no "cannot be told" note');
+  assert.ok(xItems(s).filter(i => i.policyNo).every(i => i.ffKey && !calc.notInFF(s, i)), 'each schedule carries a Fact Find row');
   assert.ok(/calc\.ffAmbigNotes\(state\)/.test(app('js/ov-ui.js')) && /calc\.notInFF\(state, it\)/.test(app('js/ov-ui.js')), 'the screen draws the one note and asks calc for the chip');
 });
 
@@ -166,7 +163,7 @@ test('(3) the question names the policy number, else the Fact Find row\'s produc
 });
 
 test('(1, Load) a policy schedule read before 3.10.13 with no ACI and no ABI is read again ONCE for its Premium structure; one with an ACI is not', () => {
-  assert.ok(['3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.premStructure, '3.10.13');
+  assert.ok(['3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.premStructure, '3.10.13');
   const s = base(), F = 'X Personal Life PS - 900000031 - 02.03.26.pdf';
   const it = store.addItem(s, 'policies', { id: 'p31', ffKey: null, notInFF: true, lines: [] }); docs.applyPolicy(s, it, schedData('900000031', 'Life Plan'), F);
   it.aciText = null; it.aci = null; it.abi = null; it.benefits = { life: 'Life Plan' }; it.termsCheck = true; it.rates = 'Standard rates';
