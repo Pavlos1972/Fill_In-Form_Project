@@ -22,7 +22,9 @@
 | Tests | 1,871 unit; browser 4,121 checks, 0 scripts failed. `t-overview-round096` check 7 can fail on timing in the full run (passes alone) |
 | Branch | resynced with main (`git merge -s ours`), records up to date |
 
-## NOW: Studio 3.10.18 BUILT, RETEST PASSED on `6444903` (WR Skills Fixes 1, 11 Dec: 1,888 unit, both goldens, six real Overviews 0 figure differences; (i-2) and (t) show only after Paul's next Load + Save). WAITING FOR PAUL'S OWN TYPED "merge" (app unchanged since `6444903`; only records commits after it)
+## RELEASED: Studio 3.10.18 (PR 178, squash `f1aea02`, 11 Dec; Tests run 48790356363 on `8c7b3a4`; Publish run 48790500658 deploy success; ZIP made; resynced). Next: (u) for 3.10.19, waiting for Paul's two answers.
+
+## (was) Studio 3.10.18 BUILT, RETEST PASSED on `6444903` (WR Skills Fixes 1, 11 Dec: 1,888 unit, both goldens, six real Overviews 0 figure differences; (i-2) and (t) show only after Paul's next Load + Save). WAITING FOR PAUL'S OWN TYPED "merge" (app unchanged since `6444903`; only records commits after it)
 
 | Item | Where it is built |
 |---|---|
