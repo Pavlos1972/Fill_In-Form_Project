@@ -66,7 +66,7 @@ test('the screen, the PDF and the Presentation all ask the one function; the not
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js'), c = app('js/ov-calc.js');
   assert.ok(/live = calc\.shownQuotes\(state, b\.id\)/.test(ui) && /calc\.hiddenQuotes\(state, b\.id\)/.test(ui) && /calc\.earlierOf\(state, q\)/.test(ui), 'the screen');
   assert.ok(/calc\.(mainQuotes|reviewQuotes)\(state, b\.id\)/.test(pdf) && /calc\.earlierOf\(state, q\)/.test(pdf), 'the PDF (Studio 3.0: through calc.mainQuotes, which asks calc.quotes)');
-  assert.ok(/var qs = calc\.shownQuotes\(state\(\), b\.id\)/.test(pr), 'the Presentation');          // Studio 3.0 (spec 7.6): an earlier FNA is the last FNA on Needs & shortfall, with its own sentence there
+  assert.ok(/var qs = calc\.(?:shownQuotes|clientQuotes)\(state\(\), b\.id\)/.test(pr), 'the Presentation');          // Studio 3.0 (spec 7.6): an earlier FNA is the last FNA on Needs & shortfall, with its own sentence there
   assert.ok(/mainQuotes\(state, 'fna'\)\.concat\(mainQuotes\(state, 'svFna'\)\)/.test(c) && /fs = fnaShown\(state\)/.test(c), 'the shortfall (Studio 3.0: the FNA shown, through calc.quotes)');
 });
 
@@ -202,9 +202,9 @@ test('the page draws the sections, a year chip on a card and the small line; the
 });
 
 test('the page is 2.4 (the decimal after 2.3), the layout stays 0.1, the changed scripts carry new tags, the contract says revision r', () => {
-  assert.ok(/^(2\.[456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcde]))))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcde]))))').test(html), f + '.css'));
+  assert.ok(/^(2\.[456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.3'), 'compared as decimals');
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdef]))))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(20261130b|20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdef]))))').test(html), f + '.css'));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision r/.test(contract) && /blocks\.<id>\.needed` is gone/.test(contract) && /latest FNA/.test(contract), 'the contract says revision r');
   const j = JSON.parse(store.toJSON(fresh())); assert.ok(!JSON.stringify(j.blocks).includes('"needed"'), 'a new file carries no needed key');

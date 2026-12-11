@@ -11,7 +11,7 @@ const code = f => app(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '
 
 test('the layout is still 0.1, the saved file gains no key, the changed scripts have new tags', () => {
   const schema = require('../app/js/ov-schema.js');
-  assert.ok(/^(0\.9[89]|1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20))?)$/.test(schema.pageVersion), 'the page version moves on (1.0 now)'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(0\.9[89]|1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21))?)$/.test(schema.pageVersion), 'the page version moves on (1.0 now)'); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
   ['ov-schema', 'ov-ui', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211)[a-z])').test(h), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211)[a-z])/.test(app(f)), f));

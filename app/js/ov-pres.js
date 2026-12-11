@@ -292,6 +292,8 @@
     var np = calc.shownProposed(state).length; if (np) rv.push(card('proposed', 'Investments & goals', 'investments', (np === 1 ? 'One investment quote' : capital(words(np)) + ' investment quotes') + ' this review.', 'invgoals'));
     var gt = sentenceFor(state, 'goals'), gd = calc.active(state.blocks.goals && state.blocks.goals.items).map(function (g) { return g.date; }).filter(Boolean).sort(function (a, b) { var x = schema.parseDMY(a), y = schema.parseDMY(b); return (y ? y.y * 1e4 + y.m * 100 + y.d : 0) - (x ? x.y * 1e4 + x.m * 100 + x.d : 0); })[0];
     if (gt === W.goals.done || gt === W.goals.asked || /^A goal analysis was done for you in /.test(gt)) rv.push(card('goals', 'Goal analysis', 'goals', gt, 'invgoals', gd ? yearChip(state, gd) : null));          // Studio 3.10 (item 12): the year the report was done
+    /* Studio 3.10.21 (item 10): a counter offer waiting for the client gets its own card under This review; it opens the counter offer */
+    SV_BLOCKS.concat(['fna', 'shortfallQuote', 'reduced', 'comparative']).forEach(function (id) { var cq = calc.clientQuotes(state, id); calc.shownQuotes(state, id).forEach(function (q) { var c = calc.replacedBy(state, q); if (!c || cq.indexOf(c) < 0) return; var o = card('counter:' + c.id, 'Revised terms', 'policies', (calc.tradeName(c.insurer || q.insurer) || 'The insurer') + ' has reviewed your application and offered revised terms. Here is what changes for you.', calc.isServicing(q) ? 'servicing' : 'newq'); o.go = { b: id, i: cq.indexOf(c) }; o.counter = true; rv.unshift(o); }); });
     if (rv.length) sections.push({ id: 'review', title: 'This review', cards: rv });
     if (rv.length === (fs ? 1 : 0)) left.push('quotes');
     /* C. the business */

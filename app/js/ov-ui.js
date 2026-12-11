@@ -405,7 +405,7 @@
   function markRemoved(path) { recent[path] = Date.now(); setTimeout(sweepNotices, NOTICE_MS + 150); }
   /* Studio 3.2 (item 1): every See more card and fold starts CLOSED: on load, on a restored or opened file and when the page changes; the adviser opens what he wants */
   function closeAll() { openSet = {}; keepOpen = {}; }
-  function isOpen(key) { return openSet[key] === undefined ? openDefault : !!openSet[key]; }
+  function isOpen(key) { return openSet[key] === undefined ? (/^rep:/.test(key) ? false : openDefault) : !!openSet[key]; }          // Studio 3.10.21: a quote replaced by its counter offer stays folded until See more
   /* A fold inside a card (Correct by hand, Add the underwriter's e-mail) keeps the way the adviser left it across a redraw (typing in it redraws the page); `dflt` is what it does until he has touched it. */
   var keepOpen = {}, allOpen = false, uwText = {}, uwMsg = {}, uwPending = null;
   function foldOpen(key, dflt) { return keepOpen[key] !== undefined ? keepOpen[key] : (allOpen || !!dflt); }                 // folded unless the adviser (or a document just read) opened it
@@ -1118,7 +1118,13 @@
   }
 
   /* ---------- This review: Servicing quotes (grouped by current policy) and New policy quotes (FNA, Shortfall, Reduced, Comparative) ---------- */
-  function cardOf(x) { var list = state.blocks[x.block].quotes || []; return quoteCard(x.q, list.indexOf(x.q), x.block) + calc.counterOffers(state, x.q).filter(function (c) { return calc.shownQuotes(state, x.block).indexOf(c) >= 0; }).map(function (c) { return quoteCard(c, list.indexOf(c), x.block); }).join(''); }
+  /* Studio 3.10.21 (item 7, Paul's yes 16:37): a counter offer the client has not turned down is the LIVE quote: its card on top; the quote it replaces folded and greyed under it ('Replaced by counter offer CP <n>', See more), never deleted.
+     Turned down: the original on top again, the counter offer under it with its red badge (as before). */
+  function cardOf(x) {
+    var list = state.blocks[x.block].quotes || [], shown = calc.shownQuotes(state, x.block), cs = calc.counterOffers(state, x.q).filter(function (c) { return shown.indexOf(c) >= 0; }), live = calc.replacedBy(state, x.q);
+    if (!live || cs.indexOf(live) < 0) return quoteCard(x.q, list.indexOf(x.q), x.block) + cs.map(function (c) { return quoteCard(c, list.indexOf(c), x.block); }).join('');
+    return quoteCard(live, list.indexOf(live), x.block) + '<div class="replacedq" data-replacedby="' + esc(live.id) + '">' + quoteCard(x.q, list.indexOf(x.q), x.block, live) + cs.filter(function (c) { return c !== live; }).map(function (c) { return quoteCard(c, list.indexOf(c), x.block, live); }).join('') + '</div>';
+  }
   function removedNotes(ids) { return ids.map(function (id) { var list = state.blocks[id].quotes || []; return list.filter(function (q) { return q.removed; }).map(function (q) { var path = 'blocks.' + id + '.quotes.' + list.indexOf(q); return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join(''); }).join(''); }
   function servicingPage() {
     var groups = svPolicies();
@@ -1180,12 +1186,15 @@
     return draw ? draw() : '';
   }
 
-  function quoteCard(q, i, bid) {
+  function quoteCard(q, i, bid, repBy) {
     /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
        (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
-    var p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(q.id), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
-    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + '<span class="statusbadge s-' + esc(calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(calc.statusText(q, state)) + '</span>' + stb(p) + vb(p) + ab(p) +
-      '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(q.id) + '</header>';
+    var okey = repBy ? 'rep:' + q.id : q.id, p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(okey), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
+    var cb = q.counterOf ? calc.counterBadge(state, q) : '', badge = repBy ? '<span class="statusbadge s-replaced" data-statusfor="' + p + '">' + esc(calc.replacedBadge(repBy)) + '</span>' : '<span class="statusbadge s-' + esc(cb && !calc.dead(q) ? (q.status === 'accepted' ? 'accepted' : 'counterwait') : calc.statusClass(q, state)) + '" data-statusfor="' + p + '">' + esc(cb || calc.statusText(q, state)) + '</span>';          // Studio 3.10.21 (item 7)
+    var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.counterOf && q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
+      '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
+    var cban = q.counterOf && !repBy ? calc.counterBanner(state, q) : '';
+    if (cban) head += '<p class="cobanner" data-cobanner="' + esc(q.id) + '">' + esc(cban) + '</p>';          // Studio 3.10.21 (item 8): the banner at the top of the live counter offer's card
     var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
     if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + (calc.activeLines(q).length ? closedTotalsTable(q, false) : '') + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : ''; })() + '</article>';          /* Studio 3.10.11 (item 8): closed = the heading, ONE totals row and the Loadings and exclusions strip */

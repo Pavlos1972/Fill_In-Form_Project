@@ -1514,6 +1514,7 @@
     var src = function (page) { var x = srcOf('counteroffer', file); x.page = calc.isNum(n(page)) ? n(page) : null; return x; };
     var c = counterFor(state, root, data.revisedNumber || o.number, String(file || '')), off = c.offer = c.offer && typeof c.offer === 'object' ? c.offer : {};
     off.letter = String(file || ''); off.originalNumber = s(data.originalNumber) || off.originalNumber || null; off.revisedNumber = s(data.revisedNumber) || off.revisedNumber || null;
+    if (!off.originalNumber || !off.revisedNumber) { var crn = counterRole(String(file || '').replace(/^.*[\\\/]/, '')); if (crn.role === 'letter' && crn.numbers.length > 1) { off.originalNumber = off.originalNumber || crn.numbers[0]; off.revisedNumber = off.revisedNumber || crn.numbers[crn.numbers.length - 1]; } }          // Studio 3.10.21: 'BR COL - <original CP> <revised CP> - (...)' names both numbers
     if (data.origPremium !== undefined) off.origPremium = n(data.origPremium); if (data.revPremium !== undefined) off.revPremium = n(data.revPremium);
     off.expires = dmy(data.expires) || off.expires || null; off.notes = s(data.notes) || off.notes || null; off.readAt = today();
     if (o.signed) off.signed = String(o.signed);

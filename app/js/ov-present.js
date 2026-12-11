@@ -233,7 +233,8 @@
     if (calc.isServicing(q)) { var no = String((pol && pol.policyNo) || o.number || '').trim(); meta.push(pol || no ? 'changes ' + [calc.tradeName((pol && pol.insurer) || o.insurer || q.insurer), 'policy', no || 'number not on file'].filter(Boolean).join(' ') : 'not tied to a current policy'); }
     if (q.startDate) meta.push('starts ' + q.startDate);          // Studio 3.9.4 (Paul 05/12, item 1b): no disability age on the heading card's dated line (the column headings still say Age 65)
     var qt = calc.quoteTerms(s, q);
-    return hcard({ cls: calc.statusClass(q, s), badge: calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id,
+    var cbg = q.counterOf ? calc.counterBadge(s, q) : '';
+    return hcard({ cls: cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, s), badge: cbg || (calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s)), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id,
       premium: q.premium, rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
   }
   function policyCard(it, view, back) {
@@ -245,7 +246,7 @@
   /* The terms line under the table only where neither the button nor the green label can say it: terms not checked (the amber line stays). */
   function termsLeft(it, T0) { var T = T0 || calc.policyTermsShown(it); return (T.has || (T.standard && !T.warn)) ? '' : termsView(it, T); }
   /* Studio 3.9.2 (item 4): the servicing kind switcher only when there is more than one servicing quote, as a compact "1 of 3" selector */
-  function svList() { var out = []; P.TABS.filter(function (t) { return t.id === 'servicing'; })[0].blocks.forEach(function (id) { if (!P.blockOn(state(), id)) return; calc.shownQuotes(state(), id).forEach(function (q, i) { out.push({ b: id, i: i, q: q }); }); }); return out; }
+  function svList() { var out = []; P.TABS.filter(function (t) { return t.id === 'servicing'; })[0].blocks.forEach(function (id) { if (!P.blockOn(state(), id)) return; calc.clientQuotes(state(), id).forEach(function (q, i) { out.push({ b: id, i: i, q: q }); }); }); return out; }
   function svSwitch(b, q) {
     if (P.TAB_OF[b.id] !== 'servicing') return '';
     var L = svList(); if (L.length < 2) return '';
@@ -254,7 +255,8 @@
     return '<span class="svsw" data-uni="svswitch">' + btn(at - 1, '&lsaquo;', 'Previous servicing quote') + '<b>' + (at + 1) + ' of ' + L.length + '</b>' + btn(at + 1, '&rsaquo;', 'Next servicing quote') + '</span>';
   }
   function quoteHead(q, right) {          // Studio 3.0 (spec 8 parts 1 and 2): the kind chip and "<Insurer> <kind> <number> · <date> · R<premium> p.m."
-    return '<div class="qhead" data-uni="head">' + stBadge(q.id, calc.statusClass(q, state()), calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q, state())) + '<span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q, state())) + '</span>' + ratesTag(q) + (right || '') + '</div>';
+    var cbg = q.counterOf ? calc.counterBadge(state(), q) : '';
+    return '<div class="qhead" data-uni="head">' + stBadge(q.id, cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, state()), cbg || (calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q, state()))) + '<span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q, state())) + '</span>' + ratesTag(q) + (right || '') + '</div>';
   }
   function cmpView(q) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, the grey band over Today / Projected / Pay-out date, the rows as printed (amounts as printed, a date only where the guide prints one), the guide's own lines */
     var m = q.cmp, H = '<h3 class="plines cmph">' + esc(calc.cmpHeading(state())) + '</h3>';
@@ -282,7 +284,7 @@
     return tbl([22, 16, 16, 16, 16, 14], th('', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector p.m.', 'ip') + th('Monthly premium'),
       row(esc(calc.compareLabels(state(), q).now), c.view.now) + row(esc(calc.compareLabels(state(), q).quote), c.view.quote) + row('Difference', c.view.diff, true) + (c.after ? row(esc(c.after.label), c.view.after) : '')) + (c.notes && c.notes.length ? '<p class="pnote jnote"><small>What you have now ' + esc(c.notes.join('; ')) + '.</small></p>' : '');
   }
-  function currentQuote(b) { var qs = calc.quotes(state(), b.id); return qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; }
+  function currentQuote(b) { var qs = calc.clientQuotes(state(), b.id); return qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; }
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
   function svIntro(q) {
     var pol = calc.servicingPolicy(state(), q);
@@ -295,12 +297,12 @@
     return '<h3 class="psvh">What changes</h3>' + (c.sentences.length ? '<ul class="psvchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : note('Nothing changed on any need.'));
   }
   function quotesView(b, more) {
-    var qs = calc.shownQuotes(state(), b.id);
+    var qs = calc.clientQuotes(state(), b.id);          // Studio 3.10.21 (item 10): the quote a live counter offer replaces is never shown to the client
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
     var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!cmpView(q), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
     var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '')) + '</button>'; }).join('') + '</span>' : '';
     var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
-    var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteCard(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath)) + apb(qpath), chips + svSwitch(b, q));
+    var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteCard(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath) + (q.counterOf && q.offer && q.offer.letter ? vp(qpath + '.letter') : '')) + apb(qpath), chips + svSwitch(b, q));          // Studio 3.10.21 (item 5): View quote and View letter on a counter offer
     out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + (more || '') + '</span>');
     if (sub === 'cmp') return out + cmpView(q);
     if (sub === 'cmpr') return out + compareView(q) + (sv ? svChanges(q) : '');
@@ -308,7 +310,7 @@
     var age0 = q.disabilityAge || state().header.disabilityAge;
     out += (sv ? svIntro(q) : '') + linesTable(q, false, age0);          // spec 8 parts 3 to 5; Studio 3.9.2: the detail line's facts are all in the heading card and the table
     { var qt = calc.quoteTerms(state(), q); if (qt) out += termsLeft(qt.item || { id: 'q-' + q.id }, qt); }
-    if (q.counterOf) out += counterPrem(q);
+    if (q.counterOf) out += counterPrem(q) + counterClient(q);
     return out;          /* Studio 3.9.2: the Instalment Protector sentence is in the Income protector key points; the cell says "Instalment Protector, ceded to the bank" in red */
   }
   /* The insurer's terms, and which of the client's policies a quote replaces (round 1.1): the same words as the screen and the PDF. */
@@ -317,10 +319,19 @@
     if (!pr || !calc.isNum(pr.before) || !calc.isNum(pr.after)) return '';
     return 'Premium: before ' + calc.fmtR(pr.before) + ' p.m.   |   after ' + calc.fmtR(pr.after) + ' p.m.   |   difference ' + calc.fmtDiff(pr.diff) + (calc.isNum(pr.pct) ? ' (' + (pr.pct > 0 ? '+' : pr.pct < 0 ? '\u2212' : '') + Math.abs(pr.pct) + '%)' : '');
   }
+  /* Studio 3.10.21 (item 10): the counter offer for the client: one line why it replaces the signed quote, a before / after table per pillar, each exclusion in plain words, the premium, the expiry date */
+  function counterClient(q) {
+    if (!calc.parentOf(state(), q)) return '';
+    var ba = calc.counterBeforeAfter(state(), q), ex = calc.counterExpiry(q), sm = calc.termsSummary(q, { client: true });
+    var h = '<div class="pcounter" data-counterview="' + esc(q.id) + '"><p class="pnote cwhy">' + esc(calc.counterReplaces(state(), q)) + '</p>';
+    if (ba.length) h += '<table class="ptbl cba"><thead><tr><th class="l">Benefit</th><th class="l">Before</th><th class="l">After</th></tr></thead><tbody>' + ba.map(function (r) { return '<tr' + (r.changed ? ' class="chg"' : '') + '><td class="l"><b>' + esc(r.label) + '</b></td><td class="l">' + esc(r.before) + '</td><td class="l">' + esc(r.after) + '</td></tr>'; }).join('') + '</tbody></table>';
+    if (sm.exclusions.length) h += '<ul class="cexcl">' + sm.exclusions.map(function (e) { return '<li><b>' + esc(e.label) + (e.benefit ? ' (' + esc(e.benefit) + ')' : '') + ':</b> ' + esc(e.what || 'the wording is in the letter') + '</li>'; }).join('') + '</ul>';
+    return h + '<p class="pnote cexp">' + esc(ex ? 'This offer expires on ' + ex + '.' : calc.NO_EXPIRY + '.') + '</p></div>';
+  }
   function counterPrem(q) { var t = premP(calc.counterPremium(state(), q)); return t ? '<p class="cprem">' + esc(t) + '</p>' : ''; }
   function counterView(q) {
     var root = calc.parentOf(state(), q); if (!root) return '';
-    var off = q.offer || {}, h = '<div class="uwv counterv"><h4>Counter offer to ' + esc(calc.quoteRef(root)) + '</h4>' + (off.expires ? '<p class="uwok">The revised proposal expires ' + esc(off.expires) + '.</p>' : '') + counterPrem(q);
+    var off = q.offer || {}, h = '<div class="uwv counterv"><h4>Counter offer to ' + esc(calc.quoteRef(root)) + '</h4>' + '<p class="uwok">' + esc(off.expires ? 'The revised proposal expires ' + off.expires + '.' : calc.NO_EXPIRY + '.') + '</p>' + counterPrem(q);
     /* Studio 3.10.19 (item u): the letter's raw notes stay on the Studio, never on the Presentation */
     return h + '</div>';
   }
@@ -554,6 +565,7 @@
       return '<section class="psec" data-sec="' + sc.id + '"><h3 class="pst">' + esc(sc.title) + '</h3><div class="pcards">' + sc.cards.map(function (c) {
         var chip = c.chip ? '<span class="pyr ' + c.chip.kind + '">' + esc(c.chip.text) + '</span>' : '', stl = ' style="--i:' + (n++) + '"';
         var inner = '<span class="pico">' + ico(c.icon) + '</span><span class="ct"><span class="cth">' + esc(c.head) + '</span>' + chip + '</span><span class="cs">' + esc(c.text) + '</span>';
+        if (c.go) return '<button type="button" class="pcard bright pcounterc" data-act="cq" data-b="' + esc(c.go.b) + '" data-i="' + c.go.i + '"' + stl + '>' + inner + '</button>';          // Studio 3.10.21 (item 10): opens the counter offer itself
         return c.opens ? '<button type="button" class="pcard bright" data-act="tab" data-tab="' + c.opens + '"' + stl + '>' + inner + '</button>' : '<div class="pcard soft"' + stl + '>' + inner + '</div>';
       }).join('') + '</div></section>';
     }).join('');
@@ -857,8 +869,9 @@
       if (!act && hd) { setPil(hd.getAttribute('data-pil'), true); return; }
       if (!act && !tr) return;
       if (act === 'ffpanel') { if (!ff.open) openFF(); return; }
-      if (ff.open && (act === 'tab' || act === 'blk' || act === 'svgo') && !closeFF()) return;          // another tab closes the panel (blocked while typed changes are not saved)
+      if (ff.open && (act === 'tab' || act === 'blk' || act === 'svgo' || act === 'cq') && !closeFF()) return;          // another tab closes the panel (blocked while typed changes are not saved)
       if (act === 'tab') { var tb = P.firstBlock(state(), el.getAttribute('data-tab')); if (tb) go(tb); }
+      else if (act === 'cq') go(el.getAttribute('data-b'), +el.getAttribute('data-i') || 0);          // Studio 3.10.21 (item 10)
       else if (act === 'blk') go(el.getAttribute('data-b'));
       else if (act === 'svgo') go(el.getAttribute('data-b'), +el.getAttribute('data-i'));          // Studio 3.9.2
       else if (act === 'keys') setKeys(!ps.keys);
