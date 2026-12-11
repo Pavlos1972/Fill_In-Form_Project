@@ -58,14 +58,15 @@
 | Item | State |
 |---|---|
 | Fact Find | 6.6 (BUILD 6.6) |
-| Client Overview Studio | 3.10.20 BUILT (no key, reader 3.10.18; waiting for the retest, then Paul's typed "merge"); 3.10.19 RELEASED (11 December, PR 179, `71f08ce`; contract revision ddd: `clientText`, `clientTextApproved`; reader 3.10.18); 3.10.18 released (11 December, PR 178, `f1aea02`; contract revision ccc: `abiText` for all, `letter`, `premiumTerm`, `escalation`, `extras[].premium`, `unplaced`; reader 3.10.18); 3.10.17 released (11 December; contract revision bbb: `creditLife`, `creditFacility`, `creditLender`, `premiumRate`, `creditFor`, `movedFrom`, `premiumFrom`, `spouseOwn`, `docvOld`; reader 3.10.17) |
+| Client Overview Studio | 3.10.20 RELEASED (11 December, PR 180, `ac4f6f8`; no key, reader 3.10.18); 3.10.19 released (11 December, PR 179, `71f08ce`; contract revision ddd: `clientText`, `clientTextApproved`; reader 3.10.18); 3.10.18 released (11 December, PR 178, `f1aea02`; contract revision ccc: `abiText` for all, `letter`, `premiumTerm`, `escalation`, `extras[].premium`, `unplaced`; reader 3.10.18); 3.10.17 released (11 December; contract revision bbb: `creditLife`, `creditFacility`, `creditLender`, `premiumRate`, `creditFor`, `movedFrom`, `premiumFrom`, `spouseOwn`, `docvOld`; reader 3.10.17) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
-| Last merge | PR 179, `71f08ce` (11 December), Tests run 48797004398 on `754f3b4`, Publish run 48797156936, deploy success |
+| Last merge | PR 180, `ac4f6f8` (11 December), Tests run 48807469141 on `b325900`, Publish run 48808466569, deploy success |
 | Installed on Paul's laptop | Studio 3.10.19, 85 files, fingerprint `6819f0bed4fcd06f` (11 December 16:08; live site PAGE_VERSION 3.10.19) |
 | Tests | 1,900 unit tests (3.10.20 branch; 1,895 at 3.10.19); browser suite 4,159 checks, 0 scripts failed (3.10.20 branch build); 4,140 on `48bd8a8` (merged as Studio 3.10.19) |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
 
+- Studio 3.10.20: PR 180, `ac4f6f8` (11 Dec).
 - Studio 3.10.19: PR 179, `71f08ce` (11 Dec).
 - Studio 3.10.18: PR 178, `f1aea02` (11 Dec).
 - Studio 3.10.17: PR 177, `3a77cf7` (11 Dec).
