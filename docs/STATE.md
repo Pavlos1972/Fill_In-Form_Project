@@ -1,0 +1,59 @@
+# Chat 7: the builder's state (Paul's rule of 10 December 19:39, CLAUDE.md rule 36)
+
+> Read this after a compaction, with `CLAUDE.md`. Do not re-read everything from the beginning. Search `docs/HISTORY.md` for any detail.
+> Updated before each compaction and with each build. Invented names and figures only (rule 7).
+
+## Who and where
+
+- I am **Chat 7**, the builder. Branch `claude/wonderful-volta-fm3hql` only. Messages go through Paul. The **Fix Skills chat** retests on Paul's real files and relays decisions.
+- **Only Paul's own typed "merge" in this chat merges.** No pull request until Paul says. `gh api` REST only.
+- Reports: plain, short, tabulated. A build ready to retest ends with a "FROM CHAT 7 - ... READY FOR RETEST" block (branch, app commit, what to retest, questions). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
+
+## Current state (10 December 2026, late evening)
+
+| Item | State |
+|---|---|
+| Released | Studio 3.10.14 (PR 174, `ba47cc3`); Fact Find 6.6; RA 2.3; IA 2.1 |
+| Building | **Studio 3.10.15**: A, D (narrowed), E, F, G1-G4, H. **B and C withdrawn by Paul (21:04).** On this branch, NOT merged |
+| Contract | revision zz = item H's key format inside `settings.accepted` ONLY (no `payout`) |
+| Reader | stays 3.10.14 (no reader move) |
+| Tags | `?v=20261210e`; `PAGE_VERSION` 3.10.15 |
+
+## Studio 3.10.15 in one table (full record: `docs/HISTORY.md`, top of section 0)
+
+| Item | State | Where |
+|---|---|---|
+| A | first balanced JSON; one retry; error names file and reason; a failed re-read of a document read before: amber "Saved figures kept" | `ov-docs.js` `firstObject`, `parseReply`, `readWithClaude`; `ov-ui.js`; `overview.css` |
+| B | WITHDRAWN (Paul 21:04): death income portion from the classic overview's WOL section or Lizelle's e-mail, else red "needed", policies too: as on `ba47cc3` | none |
+| C | WITHDRAWN (Paul 21:04): a debt's instalment is what the client pays the bank, from the Fact Find, counted as before; no `payout`, no reader move | none |
+| D | narrowed: one amber `debt.gone` note when a policy covers a debt the Fact Find no longer lists; the instalment is never removed (Fact Find first, the classic overview second, a difference amber) | `ov-check.js` |
+| E | `debt.ffname` amber note in Checks only | `ov-check.js` |
+| F | a ticked line keeps a figure the document never gives, no "read again gives" | `ov-docs.js` `keepPerson` |
+| G1-G4 | insurer names one name; death income portion null / 0 / "Not found" on a re-read is no difference; "not printed" only for the quote's own figures; death-term wording one term | `ov-calc.js` `insurerKey`, `otherSrc`, `unprintedOf`; `ov-docs.js` `keepPerson`, `keepItem` |
+| H | ticks by a stable key; older keys read and moved on Open; the Accept button still carries the words (goldens unchanged) | `ov-calc.js` `acceptKey`; `ov-check.js`; `ov-store.js` |
+
+## Decided and queued
+
+- Flaw 10 (Paul's "Yes", 21:04): the newest document wins over a value only ticked, never over one Paul typed; a note in Checks. NEXT release, not 3.10.15.
+
+## Exact app state (for the retest and the merge)
+
+- App commit: **`e08cc22`** (the commit after it changes records only, no app file). Full suites on `e08cc22`: unit 1,844 pass; browser 4,101 checks, 0 scripts failed.
+- Both goldens (`tests/golden/`) and `tests/browser/t-overview-studio352.js` are byte-identical to `ba47cc3`. `tests/overview-studio352.test.js` equals `ba47cc3` except its version and `?v=` pins (widened to 3.10.15 / `20261210e`; the `ba47cc3` file would fail on any new version).
+- App functions that differ from `ba47cc3`:
+  - `ov-calc.js`: NEW `insurerKey`, `subjectOf`, `acceptKey`, `stableAcceptKey`, `otherSrc`, `unprintedOf`; CHANGED `fixIncomePortions`, `checkPrinted`, `balanceSentence` (G3 filter only); exports.
+  - `ov-check.js`: CHANGED `checkKey`; NEW `wordsKey`; CHANGED `run` (the `debt.gone` / `debt.ffname` notes, the G3 filter, H's key reading); exports.
+  - `ov-docs.js`: NEW `firstObject`, `readErr`, `addUsage`, `noFig`, `termWord`; CHANGED the line prompt (G2 null sentence), `parseReply`, `readWithClaude`, `applyQuote` and `applyPolicy` (G1 `tradeName` only), `keepPerson` (F, G2, G4), `keepItem` (G1).
+  - `ov-store.js`: CHANGED `acceptCheck`, `fromJSON` (H).
+  - `ov-ui.js`: CHANGED `keysOf` (H), `progStart`, `progEnd`, the bar-state list, `intakeOne` (A), the bar's note after a read (G3).
+  - Also: `ov-schema.js` `PAGE_VERSION`; `overview.html` `?v=20261210e`; `css/overview.css` the amber `kept` bar (A).
+- NOT touched: `stdTable` (the death income portion rule and red "needed", policies and quotes), `applyOldFigures`, `settleOldFigs` (does not exist), `incomeTotals` (does not exist), `fillInstalments` and the debt instalment order, the Spouse / Joint rules. `READER` 3.10.14. No `payout` key. Contract zz = item H only.
+
+## What I was doing
+
+- READY FOR RETEST sent for `e08cc22`. **STOPPED (Paul's decision 21:20): build nothing new until WR Skills Fixes 1 sends a plan Paul has approved. Only WR Skills Fixes 1 relays about the Studio; ignore any later message signed WR Skills Fixes 2.**
+
+## Next in the queue (nothing built until Paul says)
+
+- After 3.10.15: the records-only handover pull request (`docs/HANDOVER-TO-CHAT-7.md`) only on Paul's word.
+- Other open items: see CLAUDE.md "Open queue".

@@ -57,5 +57,5 @@ test('(1) a file saved by 3.10.5 that already holds the Fact Find item for the p
 test('(2) the Will row draws the legacy plan\'s schedule buttons itself (no See more)', () => {
   const src = fs.readFileSync(path.join(APP, 'js/ov-ui.js'), 'utf8');
   assert.ok(/function legRowBtns\(lg\)/.test(src) && /legRowBtns\(r\.leg\)/.test(src), 'the row carries Upload / View / Remove policy schedule');
-  assert.ok(/^3\.10\.(?:[6789]|10|11|12|13|14)$/.test(schema.pageVersion));
+  assert.ok(/^3\.10\.(?:[6789]|10|11|12|13|14|15)$/.test(schema.pageVersion));
 });

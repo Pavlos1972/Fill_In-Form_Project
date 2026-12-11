@@ -132,7 +132,7 @@
       '"abi": n (only when the quote prints ONE annual benefit increase for the whole quote), "baseIncrease": n (the yearly BASE benefit increase printed once for the whole quote, e.g. 3; never the yearly premium increase), "servicing": true | false (true when the quote is for a policy the client already has, a review or servicing quote; false for new business), "disabilityAge": n (the age lump sum disability and the income protector run to), "lines": [ ' + LINE + ' ], "printedTotals": { "life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n } } }. ' +
       'Each need (household, each child, each debt, death-related needs, additional expense needs / dread) is one line; the monthly figure printed under a lump sum is "monthly". A child line has the child\'s name and surname; a debt line the debt\'s name and the bank. ' +
       'EACH CHILD HAS ITS OWN FIGURES (Studio 3.10.11): on "About the cover" a child\'s figures line is printed just ABOVE its "Child: <name>" line, and the detail pages repeat it per child as "Child <name> <surname> ... R<permanent> or R<death> / R<monthly> monthly"; tie each child\'s figures to THAT child\'s name and check them against its detail page; never give two children one set of figures. ' +
-      'For a household, child or death-related line give the lump sum in life.lump and, in life.monthly, the INCOME PORTION p.m. printed with it (0 when the lump sum is 0). For a debt line give the debt cover in life.lump and the debt\'s MONTHLY INSTALMENT in life.monthly. The additional expense needs (dread) line has ONLY a severe illness amount, in sev.lump: leave its life cover empty. ' +
+      'For a household, child or death-related line give the lump sum in life.lump and, in life.monthly, the INCOME PORTION p.m. printed with it (0 when the lump sum is 0; for the death-related line null when the document does not print its income portion, never 0: a BrightRock quote does not print it). For a debt line give the debt cover in life.lump and the debt\'s MONTHLY INSTALMENT in life.monthly. The additional expense needs (dread) line has ONLY a severe illness amount, in sev.lump: leave its life cover empty. ' +
       'A debt line has ONE instalment: give it in life.monthly AND, when the quote prints it, in lsd.monthly too (the same figure). For another insurer\'s quote whose ACI wording is long, also give "aciPoints": ONE to THREE very short points (at most 40 characters each); never a paragraph. ' +
       'Never copy a figure from anywhere but the quote; write null for a figure the quote does not print. ' +
       'EVERY need line (household, each child, each debt, death-related needs, additional expense needs / dread) says whether its cover is ACCELERATED ("accelerated": true: it is paid out of, and reduces, the life cover) or STANDALONE ("accelerated": false: a separate benefit on top of the life cover); BrightRock prints it in brackets after the need\'s name, for example HOUSEHOLD (Standalone), CHILD CARE - name (Standalone), DEATH RELATED NEEDS (WOL - Standalone), ADDITIONAL EXPENSE NEEDS (DREAD) (Standalone): copy it exactly; when the quote does not say, write null. ' +
@@ -203,11 +203,31 @@
   function promptFor(block, ctx) {
     return 'You read insurance documents for a South African financial adviser. ' + RULES + '\n\n' + SPECS[SPEC_OF[block]] + (ctx && ctx.clientNote ? '\n\n' + ctx.clientNote : '');
   }
-  /* The first JSON object in the reply (the model may fence it). */
+  /* Studio 3.10.15 (item A, the Fix Skills chat's audit of a real Load): the FIRST BALANCED JSON object in the reply (string-aware brace matching), never first "{" to last "}": a reply with a sentence after the JSON that holds a brace
+     was not read. The model may fence it. A failure carries why: 'none' (no object at all), 'cut' (the object never closes: the answer was cut off), 'json' (an object that is not valid JSON). */
+  function firstObject(t) {
+    var a = t.indexOf('{');
+    while (a >= 0) {
+      var depth = 0, inStr = false, esc = false, i;
+      for (i = a; i < t.length; i++) {
+        var ch = t.charAt(i);
+        if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') inStr = true; else if (ch === '{') depth++; else if (ch === '}') { depth--; if (depth === 0) break; }
+      }
+      if (depth !== 0 || i >= t.length) return { cut: true };
+      var cand = t.slice(a, i + 1);
+      try { return { obj: JSON.parse(cand) }; } catch (e) { var nx = t.indexOf('{', i + 1); if (nx < 0) return { bad: true }; a = nx; }          // a "{...}" in a sentence before the JSON is not the figures: try the next object after it (never one nested inside it)
+    }
+    return { none: true };
+  }
+  function readErr(msg, why) { var e = new Error(msg); e.why = why; return e; }
   function parseReply(text) {
-    var t = String(text || '').replace(/```(?:json)?/gi, ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a < 0 || b <= a) throw new Error('Claude did not give anything that could be read.');
-    try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { throw new Error('Claude\'s answer could not be read as figures. Try again, or type them in.'); }
+    var t = String(text || '').replace(/```(?:json)?/gi, '');
+    if (t.indexOf('{') < 0) throw readErr('Claude did not give anything that could be read.', 'none');
+    var r = firstObject(t);
+    if (r.obj !== undefined) return r.obj;
+    if (r.cut) throw readErr('Claude\'s answer was cut off before the figures ended. Try again, or type them in.', 'cut');
+    throw readErr('Claude\'s answer could not be read as figures (not JSON). Try again, or type them in.', 'json');
   }
   function friendly(status, body) {
     var msg = body && body.error && body.error.message ? body.error.message : '';
@@ -225,15 +245,27 @@
     var content = Array.isArray(o.images) && o.images.length ? o.images.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mediaType || 'image/jpeg', data: im.base64 } }; }).concat([{ type: 'text', text: 'These are the pages of ONE scanned document, one picture per page, each turned upright (a page may still be upside down: read it either way). ' + promptFor(o.block, o.ctx) }])          /* Studio 3.10.9 (audit fault 9): a scan with no text layer, read as pictures */
       : o.base64 ? [{ type: kind, source: { type: 'base64', media_type: o.mediaType || 'application/pdf', data: o.base64 } }, { type: 'text', text: promptFor(o.block, o.ctx) }]
       : [{ type: 'text', text: promptFor(o.block, o.ctx) + (o.text ? '\n\n' + (o.textLabel || 'THE NOTES') + ':\n' + o.text : '') }];                    // the Fact Find's notes are sent as text, no document
-    var body = { model: o.model, max_tokens: 8000, messages: [{ role: 'user', content: content }] };
-    return doFetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': API_VERSION, 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (j) {
-        if (!res.ok) throw new Error(friendly(res.status, j));
-        if (j.stop_reason === 'refusal') throw new Error('Claude could not read this document.');
-        var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join(' ');
-        return { data: parseReply(text), usage: j.usage || null };
-      });
-    }, function () { throw new Error('Could not reach Anthropic. Check the internet connection.'); });
+    /* Studio 3.10.15 (item A): an answer cut off at max_tokens is asked again once with 16000 and "return only the JSON"; any other answer that cannot be read is asked again ONCE before an error. The error says why (e.why). */
+    var ONLY = 'Return ONLY the JSON object: no words before or after it, no fences.';
+    function call(maxTok, strict) {
+      var c = strict ? content.slice(0, -1).concat([{ type: 'text', text: content[content.length - 1].text + '\n\n' + ONLY }]) : content;
+      var body = { model: o.model, max_tokens: maxTok, messages: [{ role: 'user', content: c }] };
+      return doFetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': o.apiKey, 'anthropic-version': API_VERSION, 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (!res.ok) throw new Error(friendly(res.status, j));
+          if (j.stop_reason === 'refusal') throw new Error('Claude could not read this document.');
+          var text = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join(' ');
+          try { return { data: parseReply(text), usage: j.usage || null }; }
+          catch (e) { if (j.stop_reason === 'max_tokens') { e = readErr('Claude\'s answer was cut off before the figures ended (too long). Try again, or type them in.', 'cut'); } e.retry = true; e.usage = j.usage || null; throw e; }
+        });
+      }, function () { throw new Error('Could not reach Anthropic. Check the internet connection.'); });
+    }
+    function addUsage(a, b) { if (!a) return b; if (!b) return a; var u = {}; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { if (typeof (a[k] || 0) === 'number' && typeof (b[k] || 0) === 'number') u[k] = (a[k] || 0) + (b[k] || 0); }); return u; }
+    return call(8000, false).catch(function (e) {
+      if (!e || !e.retry) throw e;
+      var first = e.usage;
+      return call(e.why === 'cut' ? 16000 : 8000, true).then(function (r) { r.usage = addUsage(first, r.usage); r.retried = e.why; return r; }, function (e2) { if (e2 && e2.retry) { e2.retried = true; e2.usage = addUsage(first, e2.usage); } throw e2; });
+    });
   }
 
   /* ---------- putting what was read into the overview ---------- */
@@ -348,7 +380,7 @@
     o = o || {}; data = data || {};
     var rt1 = o.counterOf ? store.findQuote(state, o.counterOf) : null; if (/bright/i.test(s(data.insurer) || (rt1 && rt1.insurer) || '')) glyphs(data);
     var kind = QUOTE_OF[block], src = srcOf('quote', file), q = store.newQuote(state, kind), read = !!(data.lines && data.lines.length);
-    if (s(data.insurer)) q.insurer = s(data.insurer);
+    if (s(data.insurer)) q.insurer = calc.tradeName(s(data.insurer));          /* Studio 3.10.15 (item G1): one consistent name for the insurer (BrightRock, never BrightRock Life Ltd on one reading and BrightRock on the next) */
     q.number = s(data.number) || ''; q.date = dmy(data.date); { var qr = smokerRates(data); if (qr) q.rates = qr; }
     if (data.aci !== undefined) q.aci = n(data.aci);
     if (s(data.aciText)) q.aciText = s(data.aciText); cmpStatusOf(q, data);
@@ -554,7 +586,7 @@
     var before = JSON.parse(JSON.stringify({ lines: item.lines || [], st: item.st, by: item.by, premium: item.premium, feeIn: item.feeIn, feeAssumed: item.feeAssumed, feeTyped: item.feeTyped, policyNo: item.policyNo, doc: item.doc, aciText: item.aciText, abi: item.abi, product: item.product }));          /* Studio 3.10.7 (Paul 10:41): what Paul ticked or typed, before the fresh reading */
     if (state && state.blocks && state.blocks.group) unplaceGroup(state, file);          /* Studio 3.10 (item 1): one document is never in both */
     var src = srcOf('schedule', file); if (item) delete item.noSchedule;          /* Studio 3.10 (item 8): a schedule read again ends "No policy schedule on file" */
-    ['insurer', 'product', 'policyNo'].forEach(function (k) { if (s(data[k])) item[k] = s(data[k]); });
+    ['insurer', 'product', 'policyNo'].forEach(function (k) { if (s(data[k])) item[k] = k === 'insurer' ? calc.tradeName(s(data[k])) : s(data[k]); });          /* Studio 3.10.15 (item G1) */
     ['owner', 'purpose'].forEach(function (k) { if (s(data[k])) item[k] = s(data[k]); });          /* Studio 3.10 (item 10): who owns it and what it is for decide personal or business */
     if (s(data.quoteNo)) item.quoteNo = String(s(data.quoteNo)).replace(/\D/g, '');
     if (s(data.broker)) item.docBroker = s(data.broker);          /* Studio 3.5.3 (item 4): the broker the schedule names */
@@ -665,12 +697,22 @@
       if (Object.keys(kept).length) { nl.childKept = kept; nl.st = 'verify'; delete nl.match; }
     });
   }
+  function noFig(v) { return v === undefined || v === null || v === '' || v === 0 || /^\s*(not\s+(found|printed|on\s+(the\s+)?document|supplied)|n\/?a)\s*$/i.test(String(v)); }
+  function termWord(v) { var t = String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').trim(); if (/^(pays\s*out:?\s*)?(on|own|on\s+your|upon)(\s*\/\s*(on|own))?\s+death$/.test(t)) return 'death'; return t; }
   function keepPerson(oldLines, newLines) {
     var mine = (oldLines || []).filter(function (l) { return l && !l.removed && l.st === 'confirmed' && l.by === 'person'; }), used = [];
     (newLines || []).forEach(function (nl) {
       var key = function (l) { return [l.type, l.assured || '', l.type === 'debt' ? lnorm(l.debt || '') : ''].join('|'); };
       var ol = mine.filter(function (l) { return used.indexOf(l) < 0 && key(l) === key(nl); })[0]; if (!ol) return; used.push(ol);
-      KEEP_CELLS.forEach(function (k) { var o = cellGet(ol, k), f = cellGet(nl, k); if (o === undefined || o === null || o === '') return; if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
+      KEEP_CELLS.forEach(function (k) { var o = cellGet(ol, k), f = cellGet(nl, k); if (o === undefined || o === null || o === '') return;
+        /* Studio 3.10.15 (item F, the Fix Skills chat's audit: a re-read that changed nothing added checks): a figure that is not the document's (a debt's Monthly instalment comes from the Fact Find; a figure an overview or the
+           Fact Find filled) is kept with no "read again gives" check: the document never gave it, so it cannot differ */
+        if ((nl.type === 'debt' && /\.monthly$/.test(k)) || (ol.oldsrc && ol.oldsrc[k]) || (ol.via && ol.via[k])) { cellSet(nl, k, o); if (ol.oldsrc && ol.oldsrc[k]) { nl.oldsrc = nl.oldsrc || {}; nl.oldsrc[k] = ol.oldsrc[k]; } if (ol.via && ol.via[k]) { nl.via = nl.via || {}; nl.via[k] = ol.via[k]; } return; }
+        /* Studio 3.10.15 (item G2, the Fix Skills chat): a BrightRock quote does not print the death-related income portion (it comes from the BrightRock e-mail or the classic overview): a re-read that finds nothing there
+           (null, R0, "Not found") is no difference and no check; Paul's figure stays */
+        if (k === 'life.monthly' && nl.type === 'death' && noFig(f)) { cellSet(nl, k, o); return; }
+        if (k === 'term' && termWord(o) === termWord(f)) { cellSet(nl, k, o); return; }          /* item G4: "On death" = "Own death" = "Pays out: On/Own death" = "On your death": the same term, never a check */
+        if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
       ['debt', 'bank', 'label', 'accelerated'].forEach(function (k) { if (ol[k] != null && ol[k] !== '') nl[k] = ol[k]; });
       nl.st = 'confirmed'; nl.by = 'person'; delete nl.match;
     });
@@ -678,7 +720,7 @@
   function keepItem(old, x, keys) {
     if (!old || !(old.st === 'confirmed' && old.by === 'person')) return;
     var topUp = function (o, f) { var fee = calc.isNum(x.policyFee) ? x.policyFee : calc.BR_FEE; return calc.isBR(x) && !old.feeTyped && calc.isNum(old.feeIn) && calc.isNum(o) && calc.isNum(f) && Math.round(old.feeIn * 100) === Math.round(o * 100) && Math.abs(o - fee - f) <= 0.05 + 1e-9; };          /* Studio 3.10.14: a premium an earlier Studio topped up with the policy fee is not Paul's figure: the document's comes back */
-    keys.forEach(function (k) { var o = old[k], f = x[k]; if (o === undefined || o === null || o === '') return; if (k === 'premium' && topUp(o, f)) return; if (!sameVal(o, f)) { x.keptDiff = x.keptDiff || {}; x.keptDiff[k] = { kept: o, doc: f == null ? null : f }; x[k] = o; if (k === 'premium') { if (old.feeIn) x.feeIn = old.feeIn; else delete x.feeIn; if (old.feeAssumed) x.feeAssumed = old.feeAssumed; if (old.feeTyped) x.feeTyped = true; } } });          // a kept premium keeps its fee state (the fee is never added twice)
+    keys.forEach(function (k) { var o = old[k], f = x[k]; if (o === undefined || o === null || o === '') return; if (k === 'premium' && topUp(o, f)) return; if (k === 'insurer' && calc.insurerKey(o) === calc.insurerKey(f)) { x[k] = calc.tradeName(o) || o; return; } if (!sameVal(o, f)) { x.keptDiff = x.keptDiff || {}; x.keptDiff[k] = { kept: o, doc: f == null ? null : f }; x[k] = o; if (k === 'premium') { if (old.feeIn) x.feeIn = old.feeIn; else delete x.feeIn; if (old.feeAssumed) x.feeAssumed = old.feeAssumed; if (old.feeTyped) x.feeTyped = true; } } });          // a kept premium keeps its fee state (the fee is never added twice)
   }
   /* Studio 3.10.1 (Paul 08/12 11:21): the plan of a legacy schedule, kept on block 11's legacy item as item.plan: never a policy, never in a total */
   function legacyPlan(data, file) {

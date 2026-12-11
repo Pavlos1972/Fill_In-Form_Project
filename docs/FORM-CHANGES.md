@@ -4,6 +4,17 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.15: 10 December 2026 (Paul's GO 19:11; the Fix Skills chat's full audit of a real Load)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed. No overview contract key added or removed; contract revision zz (items H): the format of the keys INSIDE `settings.accepted` (stable `k2|id|where|subject`; older `id|where|message` keys still read and moved on Open); the reader stays 3.10.14.** A display rule and the checks only.
+- Reading: `docs.parseReply` takes the first balanced JSON object (string-aware) and says why it failed (`why`: `none` / `cut` / `json`); `docs.readWithClaude` asks again once (16000 tokens and "return only the JSON" when cut off at `max_tokens`; 8000 otherwise) and adds both calls' usage.
+- Items B and C WITHDRAWN by Paul (21:04): `calc.stdTable`, the totals, `docs.applyOldFigures` and the death-related income portion are exactly as on 3.10.14 (the red "needed" on policies too). The corrected item C (a debt's Pay-out option, key `payout`, reader 3.10.15) was built and withdrawn before release: no `payout` key, no reader move.
+- Checks: `debt.gone` (amber note: a current BrightRock policy's debt the Fact Find no longer lists; its instalment is NOT removed; item D as narrowed by Paul) and `debt.ffname` (amber: the Fact Find's name of a matched debt).
+- `docs.keepPerson`: a ticked line keeps a figure the document never gives (a debt's Monthly instalment, a figure an overview or the Fact Find filled) with no "read again gives" check (item F).
+- Items G and H (the Fix Skills chat, same GO): `calc.insurerKey` (G1: one insurer under its printed names; a read quote's and policy's insurer stored as `calc.tradeName`); `docs.keepPerson` (G2: a re-read death-related income portion of null, 0 or "Not found" is no difference; G4: death-term wordings are one term; a kept figure keeps its `via` source); the quote reader's prompt asks null, never 0, for a death-related income portion not printed; `calc.otherSrc` / `calc.unprintedOf` (G3: a figure from the e-mail, an overview or the Fact Find is never "not printed on the quote", in the `quote.printed` check, the balance sentence and the bar's note); `calc.subjectOf` / `calc.acceptKey` / `calc.stableAcceptKey`, `check.checkKey` (the stable key), `check.wordsKey` (the Accept button still carries the check's words, so the locked goldens' markup is unchanged), `store.acceptCheck`, `store.fromJSON` (H: acceptance by a stable key).
+- The progress bar has an amber state `kept` (a failed re-read of a document read before; saved figures kept).
+- Page 3.10.15 (reader 3.10.14); tags `20261210e` for every Studio script and style sheet that had `20261210d`.
+
 ## Client Overview Studio 3.10.14: 10 December 2026 (Paul's rule 10/12 17:12 and his GO)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed. Overview contract revision yy: two optional keys on a BrightRock policy item and quote, `premIncl` and `premExcl` (the printed totals including and excluding the policy fee); `premium` is the printed total including the fee, never + R20.00 (revision nn's adding withdrawn); `feeAssumed` no longer written.**

@@ -75,7 +75,8 @@
   }
   function acceptCheck(state, key, on) {
     state.settings = state.settings || {}; var a = state.settings.accepted = state.settings.accepted || {};
-    if (on === false) delete a[key]; else a[key] = { by: 'Paul', at: schema.todayDMY() };
+    var sk = calc.stableAcceptKey(key);          /* Studio 3.10.15 (item H): kept under the stable key; Undo also takes away a tick saved under the older full words */
+    if (on === false) Object.keys(a).forEach(function (k) { if (calc.stableAcceptKey(k) === sk) delete a[k]; }); else { var was = null; Object.keys(a).forEach(function (k) { if (k !== sk && calc.stableAcceptKey(k) === sk) { was = was || a[k]; delete a[k]; } }); a[sk] = a[sk] || was || { by: 'Paul', at: schema.todayDMY() }; }
     if (!Object.keys(a).length) delete state.settings.accepted; return true;
   }
   function accept(state, path) { var o = pathGet(state, path); if (o && typeof o === 'object') { o.st = 'confirmed'; o.by = 'person'; return true; } return false; }
@@ -825,7 +826,7 @@
     Object.keys(s.header).forEach(function (k) { if (j.header && j.header[k] !== undefined) s.header[k] = j.header[k]; });
     s.factFind = j.factFind && typeof j.factFind === 'object' ? j.factFind : null;
     s.documents = (Array.isArray(j.documents) ? j.documents : []).filter(function (d) { return d && typeof d === 'object'; }).map(function (d) { return { id: d.id || uid('d'), file: String(d.file || ''), block: String(d.block || ''), how: d.how === 'read' ? 'read' : 'name', at: String(d.at || ''), reader: d.reader ? String(d.reader) : undefined }; });          // Studio 3.9.2: the reader version (absent: an older reader)
-    if (j.settings) { if (j.settings.standards) s.settings.standards = Object.assign(clone(schema.STANDARDS), j.settings.standards); if (typeof j.settings.tolerance === 'number') s.settings.tolerance = j.settings.tolerance; if (j.settings.accepted && typeof j.settings.accepted === 'object') s.settings.accepted = clone(j.settings.accepted); }          /* Studio 3.5.3: the checks Paul accepted */
+    if (j.settings) { if (j.settings.standards) s.settings.standards = Object.assign(clone(schema.STANDARDS), j.settings.standards); if (typeof j.settings.tolerance === 'number') s.settings.tolerance = j.settings.tolerance; if (j.settings.accepted && typeof j.settings.accepted === 'object') { s.settings.accepted = {}; Object.keys(j.settings.accepted).forEach(function (k) { var sk = calc.stableAcceptKey(k); if (!s.settings.accepted[sk]) s.settings.accepted[sk] = clone(j.settings.accepted[k]); }); } }          /* Studio 3.10.15 (item H): older full-words keys moved to the stable key on Open */          /* Studio 3.5.3: the checks Paul accepted */
     var other = {};
     Object.keys(s.blocks).forEach(function (b) {
       var src = (j.blocks && j.blocks[b]) || {};

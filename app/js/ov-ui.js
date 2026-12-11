@@ -427,7 +427,7 @@
     return '<button type="button" class="badge verify chk' + (short ? ' short' : '') + '" data-chkrow="' + path + '" title="' + esc(ps.map(function (p) { return (p.where ? p.where + ': ' : '') + p.message; }).join('\n')) + '">' + esc(t) + '</button>' + okBtn(ps, short);
   }
   /* Studio 3.5.3 (item 2, Paul): every amber "To check" has an Accept tick; once Paul accepts it, it leaves the card and the page's count and stays only in the Checks panel as accepted by Paul */
-  function keysOf(ps) { return encodeURIComponent(JSON.stringify(ps.map(check.checkKey))); }
+  function keysOf(ps) { return encodeURIComponent(JSON.stringify(ps.map(check.wordsKey))); }
   function okBtn(ps, short) { return state.newer || !ps.length ? '' : '<button type="button" class="chkok' + (short ? ' short' : '') + '" data-chkok="' + keysOf(ps) + '" title="Accept: Paul has checked this. It goes from the card and the count, and stays in the Checks panel as accepted by Paul (it comes back only if the figures change)." aria-label="Accept this check">&#10003;' + (short ? '' : ' Accept') + '</button>'; }
   function acceptKeys(enc, on) { var ks = []; try { ks = JSON.parse(decodeURIComponent(enc)); } catch (e) { ks = []; } ks.forEach(function (k) { store.acceptCheck(state, k, on); }); return ks.length; }
   function badgeHTML(path, st, short, o) {
@@ -1673,17 +1673,17 @@
   function startTicker() { if (!progT) progT = setInterval(tick, 350); }
   function progStart(id) {
     if (!id) return; var p = prog[id] || (prog[id] = { pct: 0, busy: 0, errs: 0, recorded: 0 });
-    if (!p.busy) { p.errs = 0; p.recorded = 0; p.pct = 6; p.err = ''; p.ok = ''; p.title = ''; }
+    if (!p.busy) { p.errs = 0; p.recorded = 0; p.kept = 0; p.keptText = ''; p.pct = 6; p.err = ''; p.ok = ''; p.title = ''; }
     p.busy = (p.busy || 0) + 1; p.st = 'reading'; p.text = 'Reading the document…'; paintProg(id);
     startTicker();
   }
   function progStep(id, pct, text) { var p = prog[id]; if (!p || p.st !== 'reading') return; if (pct > p.pct) p.pct = pct; if (text) p.text = text; paintProg(id); }
   function progEnd(id, how, text) {                                                                     // how: done | recorded | error; text: what the bar says instead of the usual (the real message of a failure)
     var p = prog[id]; if (!p) return;
-    if (how === 'error') { p.errs++; if (text) p.err = text; } else if (how === 'recorded') p.recorded++; else if (text) p.ok = text;
+    if (how === 'error') { p.errs++; if (text) p.err = text; } else if (how === 'kept') { p.kept = (p.kept || 0) + 1; if (text) p.keptText = text; } else if (how === 'recorded') p.recorded++; else if (text) p.ok = text;          /* Studio 3.10.15 (item A): kept = a re-read failed, the saved figures stay (amber, never red) */
     p.busy = Math.max(0, p.busy - 1); if (p.busy) return;
-    p.pct = 100; p.st = p.errs ? 'error' : p.recorded ? 'recorded' : 'done'; p.title = p.errs ? (p.err || '') : '';
-    p.text = p.errs ? (p.err || 'Could not read it: see the Checks panel') : p.recorded ? 'Recorded, not read (add your key in Settings)' : (p.ok || 'Downloaded and populated'); paintProg(id);
+    p.pct = 100; p.st = p.errs ? 'error' : p.kept ? 'kept' : p.recorded ? 'recorded' : 'done'; p.title = p.errs ? (p.err || '') : p.kept ? (p.keptText || '') : '';
+    p.text = p.errs ? (p.err || 'Could not read it: see the Checks panel') : p.kept ? p.keptText : p.recorded ? 'Recorded, not read (add your key in Settings)' : (p.ok || 'Downloaded and populated'); paintProg(id);
   }
   function progClear() { prog = {}; unopened = {}; ran = false; finished = {}; loading = 0; deferred = false; searchedAll = false; checkTimers.forEach(clearTimeout); checkTimers = []; if (progT) { clearInterval(progT); progT = null; } document.querySelectorAll('[data-prog]').forEach(function (el) { el.hidden = true; }); }
 
@@ -1735,7 +1735,7 @@
     o = o || {};
     if (loading) { deferred = true; return Promise.resolve(); }                                            // a search is running: the blocks finish when it has ended, never before
     checkTimers.forEach(clearTimeout); checkTimers = []; if (o.search || o.explicit) ran = true;
-    var all = allIds(), shows = function (id) { var p = prog[id]; return !!p && (p.st === 'reading' || p.st === 'done' || p.st === 'recorded' || p.st === 'error'); };
+    var all = allIds(), shows = function (id) { var p = prog[id]; return !!p && (p.st === 'reading' || p.st === 'done' || p.st === 'recorded' || p.st === 'kept' || p.st === 'error'); };
     all.forEach(function (id) { if (shows(id)) finished[id] = true; });                                    // a block that shows a document read has searched: it keeps its bar
     last = check.run(state, runOpts()); paintDots();
     var ids = all.filter(function (id) { var bd = schema.blocksById[id]; return !shows(id) && !(bd && bd.servicing && !calc.quotes(state, id).length); });          // round 2.0: an empty servicing block has nothing to check and no verdict to give
@@ -1968,11 +1968,12 @@
       if (block === 'policies' && data && !o.block && /group|fund|benefit statement|membership/i.test(String(data.docKind || '')) && !D.personalOwner(state, data, file.name)) { progEnd(nb, 'done', 'A group or fund statement: read again as one'); return intakeOne(file, Object.assign({}, o, { block: 'group' })); }          /* Studio 3.8 (Paul, item 1): a document read as a policy schedule that says it is a group benefit or fund statement goes to Group risk benefits */
       progStep(nb, 80, 'Filling it in…');
       if (block === 'cmp' && !data) o = Object.assign({}, o, { cmpWhy: lwhy === 'scan' && read ? 'scankey' : lwhy || (read ? 'table' : 'scan') });          /* Studio 3.5.4 (item 3) */
+      var hadRead = failure && (state.documents || []).some(function (d) { return d && d.how === 'read' && d.file === file.name; });          /* Studio 3.10.15 (item A): a document read before whose re-read failed: its saved figures are kept (put() changes nothing without data) */
       var r = put(file, block, cls, data, o);
-      if (failure) { r.msg = file.name + ': ' + failure + ' It was recorded; type the figures from it.'; r.warn = true; }
+      if (failure) { r.msg = file.name + ': ' + failure + (hadRead ? ' The saved figures are kept (read on an earlier Load).' : ' It was recorded; type the figures from it.'); r.warn = true; }
       var balP = r.quote && data ? childrenAfterRead(r.quote, file).then(function (m) { if (m) { r.msg += ' ' + m; r.warn = true; } return balanceAfterRead(r.quote, file); }).then(function (m) { if (m) { r.msg += ' ' + m; r.warn = true; } }) : Promise.resolve();          /* Studio 3.10.7 */
       var then = (r.quote || (r.item && block === 'policies' && /bright/i.test(r.item.insurer || '') && !r.item.cmp ? r.item : null)) && data ? autoGuide(r.quote || r.item, o).then(function (m) { if (m) { r.msg += ' ' + m.msg; if (m.warn) r.warn = true; } }) : Promise.resolve();
-      return balP.then(function () { return then; }).then(function () { progEnd(nb, failure ? 'error' : data ? 'done' : 'recorded', failure ? 'Could not read it: ' + failure : notice); return r; });
+      return balP.then(function () { return then; }).then(function () { progEnd(nb, failure ? (hadRead ? 'kept' : 'error') : data ? 'done' : 'recorded', failure ? (hadRead ? 'Not read again: ' + file.name + ': ' + failure + ' Saved figures kept.' : 'Could not read it: ' + file.name + ': ' + failure) : notice); return r; });
     });
   }
   /* A quote read from the client's folder is compared with the Fact Find's rows the checks already know (each child by name and surname and her childcare amount; each debt by name, bank and instalment): what differs is flagged amber
@@ -2095,7 +2096,7 @@
     return textP.then(function (t) {
       var r = check.findBalanceMistake(state, q, String(t || '')); check.settleAll(state);
       var fx = calc.activeLines(q).filter(function (l) { return l.fixed; }).length;
-      if (calc.lineQuoteCheck(q)) return fx ? fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected from the Fact Find or the quote (named in Checks).' : (q.printCheck && q.printCheck.length ? q.printCheck.length + ' income portion(s) not printed on the quote (named in Checks).' : '');
+      if (calc.lineQuoteCheck(q)) return fx ? fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected from the Fact Find or the quote (named in Checks).' : (calc.unprintedOf(q, q.printCheck).length ? calc.unprintedOf(q, q.printCheck).length + ' income portion(s) not printed on the quote (named in Checks).' : '');
       return r && r.ok ? (fx ? 'It did not balance; ' + fx + (fx === 1 ? ' figure was' : ' figures were') + ' corrected (named in Checks) and it balances now.' : '') : 'It does not balance: ' + (r ? r.sentence : '');
     });
   }
