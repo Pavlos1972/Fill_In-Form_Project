@@ -306,9 +306,9 @@
     var f = await findInOpen(r, info, say);
     if (f.slow) return { reason: 'slow-find' };
     if (!f.clients.length) return { reason: f.broken.some(function (b) { return b.top; }) ? 'stale' : 'client', skipped: f.skipped, broken: f.broken };
-    say('list'); var files = [], unreadable = [];
-    for (var c = 0; c < f.clients.length; c++) { var fs = await race(F.counterOfferDocuments(f.clients[c]), T.list); if (fs === SLOW) return { reason: 'slow-list' }; (fs.unreadable || []).forEach(function (x) { unreadable.push(x); }); fs.forEach(function (x) { x.base = f.clients[c].parts; x.rootKey = f.clients[c].rootKey; }); files = files.concat(fs); }
-    return { label: f.clients[0].parts.join(' \\ '), files: files, skipped: f.skipped, broken: f.broken, unreadable: unreadable };
+    say('list'); var files = [], unreadable = [], olderYears = [];
+    for (var c = 0; c < f.clients.length; c++) { var fs = await race(F.counterOfferDocuments(f.clients[c]), T.list); if (fs === SLOW) return { reason: 'slow-list' }; (fs.unreadable || []).forEach(function (x) { unreadable.push(x); }); (fs.olderYears || []).forEach(function (x) { olderYears.push(x); }); fs.forEach(function (x) { x.base = f.clients[c].parts; x.rootKey = f.clients[c].rootKey; }); files = files.concat(fs); }
+    return { label: f.clients[0].parts.join(' \\ '), files: files, skipped: f.skipped, broken: f.broken, unreadable: unreadable, olderYears: olderYears };          /* Studio 3.10.21: older year folders, history */
   }
   /* The adviser picks the client's OWN folder in the browser's folder window (a click behind it, a button the adviser presses: 0.99 never opens it by itself): choosing it is the permission, so Chrome asks nothing else. For when Chrome will not ask about the connected folders. No starting folder is passed (a stored folder is the thing Chrome may not be answering about): Chrome opens the window where it was last used. Resolves { label, files, picked: true } or { reason: 'cancelled' | 'unsupported' | 'error' | 'slow-list', why }. */
   async function pickClientFolder() {

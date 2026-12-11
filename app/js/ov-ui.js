@@ -2319,6 +2319,7 @@
         if (count && aiOn() && !aiKey().apiKey) toastLink(count + (count === 1 ? ' document was' : ' documents were') + ' recorded, not read: reading needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000);
         else toast((count ? count + (count === 1 ? ' document' : ' documents') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.') + (same ? ' ' + same + (same === 1 ? ' was' : ' were') + ' already there (each quote is kept once).' : ''), 7000);
         refreshChrome();                                                                                 // the Checks panel lists what needs a look; there is no pop-up
+        if (o.autoCounter) { var prev = lastLog; return autoCounters().then(function (lg) { if (lg && lg.length) lastLog = (prev || []).concat(lg); }); }          /* Studio 3.10.21 */
       }).then(null, function (e) { finish(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
   }
   /* Studio 3.10.5 (Paul 08/12 18:39, item 4): BrightRock's cession confirmation letters, read from their own text on this computer (no key, nothing sent); a letter with no text layer is named and left (its page images need the key). */
@@ -2644,7 +2645,7 @@
           { var here = {}; res.files.forEach(function (f) { here[f.name] = true; }); var gone = {}; (state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !here[d.file] && d.block !== 'factfind') gone[d.file] = true; });
             Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); }); }          /* Studio 3.10.7 (Paul 10:41) */
           var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
-          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess });
+          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess, autoCounter: true });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });
       }).catch(function (e) { abandonSearch(); toast('Something went wrong while listing the documents (' + ((e && e.message) || e) + ').', 8000); });
     }
@@ -2732,7 +2733,20 @@
         else toast((count ? count + (count === 1 ? ' counter offer file' : ' counter offer files') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + (last ? ' into ' + check.qTitle(last) : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.'), 8000);
         refreshChrome();
         if (last) { var el = document.querySelector('[data-counter="' + last.id + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
+        return log;
       }).then(null, function (e) { endSearch(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
+  }
+  /* Studio 3.10.21 (items 1, 2; Paul's word): after a Load from the client's folder the counter offers load by themselves: every live policy folder's Counter Offer Letter folder (the newest year), each letter with its counter
+     offer quote into the quote it belongs to (docs.counterPlan: its CP, else the servicing quote on that policy, said in Checks). Resolves the messages for the last load's list. */
+  function autoCounters() {
+    var FU = window.FF && FF.foldersUI, F = window.FF && FF.folders; if (!FU || !FU.counterFiles || state.newer) return Promise.resolve([]);
+    return FU.counterFiles({ sname: state.header.sname, fname: state.header.fname }, {}).then(function (res) {
+      if (!res || res.reason || !res.files || !res.files.length) return [];
+      var pl = D.counterPlan(state, res.files, { policyOf: function (rel) { return F && F.parsePolicyFolder ? F.parsePolicyFolder((rel || [])[0] || '').number : ''; } }), out = [];
+      var notes = pl.notes.concat((res.olderYears || []).map(function (y) { return { msg: y + ': an older year of counter offers, history (already part of the policy): not loaded.', warn: false }; }));
+      out = out.concat(notes);
+      return pl.plans.reduce(function (pr, x) { return pr.then(function () { return openPicked(x.files).then(function (op) { if (!op.files.length) return; return ingestCounter(op.files, x.root, res.files).then(function (lg) { out = out.concat(lg || []); }); }); }); }, Promise.resolve()).then(function () { return out; });
+    }).catch(function () { return []; });
   }
   function addCounter(qpath) {
     if (state.newer) return;
