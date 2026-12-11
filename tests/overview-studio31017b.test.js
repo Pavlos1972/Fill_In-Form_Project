@@ -101,7 +101,7 @@ test('(j) a policy owned and life-assured by the spouse is marked as the spouse\
   assert.ok(!/Client W insured/.test(h));
   s.blocks.policies.items.push(it);
   const t = calc.policyTotals(s);
-  assert.ok(!(t.life && t.life.lump), 'not in the client\'s totals: ' + JSON.stringify(t.life));
+  assert.ok(!(t.all.life && t.all.life.lump), 'not in the client\'s totals: ' + JSON.stringify(t.all.life));          /* Studio 3.10.18: was t.life (no such key, never failed) */
   assert.match(src('js/ov-ui.js'), /calc\.spouseOwnText\(it\)/, 'the Studio heading uses it');
 });
 
@@ -136,7 +136,7 @@ test('(h, j) a credit life plan, or a policy the spouse owns, read by an OLDER r
   const sp = pol({ insurer: 'Example Life', product: 'Life Plan', owner: 'Spouse W', src: { kind: 'schedule', file: 'Spouse.pdf' }, terms: [{ x: 1 }], termsCheck: true, aci: 5, rates: 'non-smoker', benefits: { life: 'Life cover' } });
   const mine = pol({ insurer: 'Example Life', product: 'Life Plan', owner: 'Client W', src: { kind: 'schedule', file: 'Mine.pdf' }, termsCheck: true, aci: 5, rates: 'non-smoker', benefits: { life: 'Life cover' } });
   s.documents = ['DPP.pdf', 'Spouse.pdf', 'Mine.pdf'].map(f => ({ file: f, block: 'policies', how: 'read', reader: '3.10.16' }));
-  assert.strictEqual(docs.READER, '3.10.17');
+  assert.ok(['3.10.17', '3.10.18'].includes(docs.READER), docs.READER);
   assert.ok(docs.stalePolicy(cl, s), 'the credit life plan is read again');
   assert.ok(docs.stalePolicy(sp, s), 'the spouse-owned policy is read again');
   assert.ok(!docs.stalePolicy(mine, s), 'the client\'s own policy is not read again for this');

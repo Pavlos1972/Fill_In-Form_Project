@@ -5,56 +5,56 @@
 
 ## Who and where
 
-- I am **Chat 7**, the builder. Branch `claude/wonderful-volta-fm3hql` only. Messages go through Paul. The **Fix Skills chat** retests on Paul's real files and relays decisions.
-- **Only Paul's own typed "merge" in this chat merges.** No pull request until Paul says. `gh api` REST only.
-- Reports: plain, short, tabulated. A build ready to retest ends with a "FROM CHAT 7 - ... READY FOR RETEST" block (branch, app commit, what to retest, questions). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
+- I am **Chat 7**, the builder. Branch `claude/wonderful-volta-fm3hql` only. Only **the Fix Skills chat (WR Skills Fixes 1)** relays to me; messages go through Paul.
+- **Only Paul's own typed "merge" in this chat merges.** No pull request until then. `gh api` REST only (GraphQL, `gh pr` refused).
+- Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
+- A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## Current state (11 December 2026)
+## Current state (11 December 2026, 3.10.17 released; 3.10.18 built)
 
 | Item | State |
 |---|---|
-| Released | **Studio 3.10.16** (PR 176, `1e05e57`, 11 Dec, Paul's own typed "merge"; Publish run 48769916370 deploy success); Fact Find 6.6; RA 2.3; IA 2.1 |
-| Installed | Studio 3.10.16 on Paul's laptop (11 Dec 11:12 UTC, fingerprint `f263daa0c8a95002`, 85 files) |
-| Building | **Studio 3.10.17**: items (a)-(g) BUILT and pushed (`c98e6e3`); items (h)-(k) BUILT (contract revision bbb, reader 3.10.17; `tests/overview-studio31017b.test.js`); READY FOR RETEST reported; waiting for the Fix Skills chat's retest, then Paul's own typed "merge". (Earlier plan, done:) items (h)-(k) into the same release (the Fix Skills chat, Paul's GO 13:23 / 13:25; text in CLAUDE.md Open queue). Plan: (h) `classify` credit-life names -> policies; investments/group data that is credit life -> read again as policies (as the policies->group re-read in `intakeOne`); policy prompt told (benefits as words, premium rate per R1000, `creditLife`); word cells shown as words; link to the FF debt; saved investment item moved to policies on open with one amber check (contract revision bbb if keys added). (i) newest dated source wins for a fund value (Astute over an older statement, amber both; Preserver = preservation). (j) spouse-owned + spouse-assured policy: one item, heading as printed. (k) `ffWriteBack`: such a policy never a new FF risk row (one From Overview note line); report rows already added. Tests for each must fail on 1e05e57 (`old31016` in the scratchpad). Then records, full suites, commit, report to the Fix Skills chat, stop |
-| Contract | revision aaa released (3.10.16); revision bbb on the branch (3.10.17 items (h), (i), (j)) |
-| Reader | 3.10.17 on the branch (3.10.16 released) |
-| Tags | `?v=20261211b`; `PAGE_VERSION` 3.10.17 on the branch |
+| Released | **Studio 3.10.17** (PR 177, squash `3a77cf7`, 11 Dec; Tests run 48779709602 on `5045dae`; Publish run 48779921378 deploy success; ZIP sent). Fact Find 6.6; RA 2.3; IA 2.1 |
+| Installed | Studio 3.10.17 on Paul's laptop (from `3a77cf7`, fingerprint `9d4d7f53ac5d484d`, 85 files; live PAGE_VERSION 3.10.17) |
+| Contract | revision **bbb** (3.10.17: `creditLife`, `creditFacility`, `creditLender`, `premiumRate`, `creditFor`, `movedFrom`, `premiumFrom`, `spouseOwn`, group `docvOld`) |
+| Reader | `READER` 3.10.17; `READS` has `creditLife`, `spouseOwn` = 3.10.17 (`ov-docs.js` ~line 330) |
+| Tags | `?v=20261211b`; `PAGE_VERSION` 3.10.17 (`ov-schema.js`) |
+| Tests | 1,871 unit; browser 4,121 checks, 0 scripts failed. `t-overview-round096` check 7 can fail on timing in the full run (passes alone) |
+| Branch | resynced with main (`git merge -s ours`), records up to date |
 
-## Studio 3.10.15 in one table (full record: `docs/HISTORY.md`, top of section 0)
+## NOW: Studio 3.10.18 BUILT, RETEST PASSED on `6444903` (WR Skills Fixes 1, 11 Dec: 1,888 unit, both goldens, six real Overviews 0 figure differences; (i-2) and (t) show only after Paul's next Load + Save). WAITING FOR PAUL'S OWN TYPED "merge" (app unchanged since `6444903`; only records commits after it)
 
-| Item | State | Where |
-|---|---|---|
-| A | first balanced JSON; one retry; error names file and reason; a failed re-read of a document read before: amber "Saved figures kept" | `ov-docs.js` `firstObject`, `parseReply`, `readWithClaude`; `ov-ui.js`; `overview.css` |
-| B | WITHDRAWN (Paul 21:04): death income portion from the classic overview's WOL section or the consultant's e-mail, else red "needed", policies too: as on `ba47cc3` | none |
-| C | WITHDRAWN (Paul 21:04): a debt's instalment is what the client pays the bank, from the Fact Find, counted as before; no `payout`, no reader move | none |
-| D | narrowed: one amber `debt.gone` note when a policy covers a debt the Fact Find no longer lists; the instalment is never removed (Fact Find first, the classic overview second, a difference amber) | `ov-check.js` |
-| E | `debt.ffname` amber note in Checks only | `ov-check.js` |
-| F | a ticked line keeps a figure the document never gives, no "read again gives" | `ov-docs.js` `keepPerson` |
-| G1-G4 | insurer names one name; death income portion null / 0 / "Not found" on a re-read is no difference; "not printed" only for the quote's own figures; death-term wording one term | `ov-calc.js` `insurerKey`, `otherSrc`, `unprintedOf`; `ov-docs.js` `keepPerson`, `keepItem` |
-| H | ticks by a stable key; older keys read and moved on Open; the Accept button still carries the words (goldens unchanged) | `ov-calc.js` `acceptKey`; `ov-check.js`; `ov-store.js` |
+| Item | Where it is built |
+|---|---|
+| (l) welcome letters | `ov-docs.js` `WELCOME` in `classify` (`letter: true`), `isInvestLetter`, `applyLetter`, `unplacedSet`; `ov-ui.js` intake branch before the generic match; `ov-check.js` `letter.old`, `doc.unplaced`; `calc.letterText`; invRow shows Not on file |
+| (m) bare FF rows | `calc.linkFfRows` (the `bare` pass); test (0c) in overview-studio31013 changed to the new rule |
+| (n) R0 extras | `ov-docs.js` `EXTRA_LINE`, `splitExtraLines`, `extras[].premium`, `EXTRA_P`; `calc.extraText` shows the premium |
+| (o) strategy summary | `ov-docs.js` `STRATEGY` -> `listOnly`; `ov-ui.js` never ticked (also rereadSet); `applyQuote` merges a numberless quote of the same file |
+| (p) sync bar | `filesync.js` `wants`, `whenText`, `barText`; `ov-ui.js` `syncFrom` asks `FS.wants`; Load sets `loadedAt` |
+| (q) abiText | `ov-docs.js` `setAbiText`, `abiWordsOf`, `astutePs`; `calc.abiWords`, `abiVal`, `abiList`, `isAbiWord`; cells in ov-ui / ov-pdf / ov-present |
+| (r) Afrikaans | `calc.AF_EN` (ONE table), `toEnglish`, `englishData` (run in `readWithClaude`); LANGUAGE rule in `RULES` |
+| (s) Astute re-read | `READS.fundNewest` '3.10.17' in `staleFiles` |
+| (i-2) preserver fund | `ov-docs.js` `fundNoKey`, `applyAstuteGroup` (fund match by number, no leading zeros), `applyAstute` `toGroup` |
+| comparison N/A | `calc.compare`: N/A in life / sev / lsd / ip on the view rows (copies); PDF, Presentation and Studio already print 'N/A' |
+| (t) credit life into FF | `ov-store.js` `creditRow` inside `ffWriteBack` (`movedInv` taken out at the end) |
+| guard (two lives, owned by spouse) | `calc.ownerIsOther`, `ownerPays`, `insuredPremium`, `jointPremium`, `policyTotals`; `ov-pdf.js` premium line. (j-2) WITHDRAWN |
 
-## Decided and queued
+Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html AND index.html), contract revision ccc. Tests: `tests/overview-studio31018.test.js` (17, all fail on old31017), `tests/browser/t-overview-studio31018.js` (in run.sh). Old app for checks: `git archive 3a77cf7 app | tar -x -C <scratch>/old31017`.
 
-- Flaw 10 (Paul's "Yes", 21:04): the newest document wins over a value only ticked, never over one Paul typed; a note in Checks. NEXT release, not 3.10.15.
+## NEXT: Studio 3.10.19, item (u) (Paul's GO 11/12 14:37; QUEUED, do NOT build until the Fix Skills chat has my explain-back table and Paul approves; explain back right after 3.10.18 is posted)
 
-## Exact app state (for the retest and the merge)
+My explain-back (posted 11 Dec with 3.10.18): optional `clientText` per policy / quote, drafted on Save from the cover's own figures and wording; amber on the Studio with an Approve tick; only approved text in the Presentation / PDF (unapproved: nothing, never the raw note); Studio keeps raw notes; every page that prints notes; contract revision ddd (+ reader if a reading drafts it); tests on an invented client with messy notes, fail on 3.10.18, plus a layout check.
+OPEN QUESTIONS FOR PAUL (WR Skills Fixes 1 relays the answers; do NOT start (u) before): (1) draft from the figures only (my choice, cheaper) or from a Claude reading? (2) when Paul edits an approved text, does it stay approved?
 
-- App commit: **`e08cc22`** (the commit after it changes records only, no app file). Full suites on `e08cc22`: unit 1,844 pass; browser 4,101 checks, 0 scripts failed.
-- Both goldens (`tests/golden/`) and `tests/browser/t-overview-studio352.js` are byte-identical to `ba47cc3`. `tests/overview-studio352.test.js` equals `ba47cc3` except its version and `?v=` pins (widened to 3.10.15 / `20261210e`; the `ba47cc3` file would fail on any new version).
-- App functions that differ from `ba47cc3`:
-  - `ov-calc.js`: NEW `insurerKey`, `subjectOf`, `acceptKey`, `stableAcceptKey`, `otherSrc`, `unprintedOf`; CHANGED `fixIncomePortions`, `checkPrinted`, `balanceSentence` (G3 filter only); exports.
-  - `ov-check.js`: CHANGED `checkKey`; NEW `wordsKey`; CHANGED `run` (the `debt.gone` / `debt.ffname` notes, the G3 filter, H's key reading); exports.
-  - `ov-docs.js`: NEW `firstObject`, `readErr`, `addUsage`, `noFig`, `termWord`; CHANGED the line prompt (G2 null sentence), `parseReply`, `readWithClaude`, `applyQuote` and `applyPolicy` (G1 `tradeName` only), `keepPerson` (F, G2, G4), `keepItem` (G1).
-  - `ov-store.js`: CHANGED `acceptCheck`, `fromJSON` (H).
-  - `ov-ui.js`: CHANGED `keysOf` (H), `progStart`, `progEnd`, the bar-state list, `intakeOne` (A), the bar's note after a read (G3).
-  - Also: `ov-schema.js` `PAGE_VERSION`; `overview.html` `?v=20261210e`; `css/overview.css` the amber `kept` bar (A).
-- NOT touched: `stdTable` (the death income portion rule and red "needed", policies and quotes), `applyOldFigures`, `settleOldFigs` (does not exist), `incomeTotals` (does not exist), `fillInstalments` and the debt instalment order, the Spouse / Joint rules. `READER` 3.10.14. No `payout` key. Contract zz = item H only.
+(u) Client-facing wording in the Presentation and the PDF: never raw notes, source tags, duplicates or internal checks; ONE short client-facing summary per cover, an optional key (e.g. `clientText`), written on Save; amber on the Studio until Paul approves it, only approved text reaches the Presentation / PDF; the Studio keeps the raw notes; the same for every Presentation page that prints notes; contract revision; tests on an invented client with messy notes.
 
-## What I was doing
+After "merge": the release routine (PR, Tests on the exact head, squash with sha, resync, Publish deploy success, ZIP "WR Fact Find - Version 3.10.18.zip", FOR THE FIX SKILLS CHAT block naming filesync.js as shared with the Fact Find page).
 
-- READY FOR RETEST sent for `e08cc22`. **STOPPED (Paul's decision 21:20): build nothing new until WR Skills Fixes 1 sends a plan Paul has approved. Only WR Skills Fixes 1 relays about the Studio; ignore any later message signed WR Skills Fixes 2.**
+## Rules that bite most often
 
-## Next in the queue (nothing built until Paul says)
-
-- After 3.10.15: the records-only handover pull request (`docs/HANDOVER-TO-CHAT-7.md`) only on Paul's word.
-- Other open items: see CLAUDE.md "Open queue".
+- Goldens never change without Paul's word (rule 6); the BrightRock standard table likewise.
+- New tests must fail on the old build (rule 8); layout changes need a layout test (rule 34).
+- No client names or figures anywhere (rule 7). Never say "live" before the deploy step succeeds (rule 10).
+- Merge only the exact commit the Tests run passed on (rule 2); a "no artifact" Publish failure gets a FRESH run.
+- `folders-ui.js` is shared by all four pages: a change there is told to the Fix Skills chat (rule 13).
+- No `startIn` anywhere in `folders-ui.js` (round 0.97 / 0.98 tests).

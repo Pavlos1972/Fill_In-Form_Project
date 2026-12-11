@@ -57,7 +57,7 @@ test('the hand-over leaves who it is for in a few bytes, even when the browser r
 });
 
 test('the pages: both load filesync.js, keep the draft\'s time, record every save, follow the other tabs and never offer the same client\'s draft from the Fact Find', () => {
-  ['index.html', 'overview.html'].forEach(f => { assert.ok(/js\/filesync\.js\?v=20261203e/.test(app(f)), f); assert.ok(app(f).indexOf('filesync.js') < app(f).indexOf(f === 'index.html' ? 'js/ui.js' : 'js/ov-ui.js'), f + ': before the page script'); });
+  ['index.html', 'overview.html'].forEach(f => { assert.ok(/js\/filesync\.js\?v=(?:20261203e|20261211c)/.test(app(f)), f); assert.ok(app(f).indexOf('filesync.js') < app(f).indexOf(f === 'index.html' ? 'js/ui.js' : 'js/ov-ui.js'), f + ': before the page script'); });
   const ui = app('js/ui.js'), ov = app('js/ov-ui.js');
   [ui, ov].forEach((s, i) => {
     const n = i ? 'Studio' : 'Fact Find';
@@ -75,5 +75,5 @@ test('the pages: both load filesync.js, keep the draft\'s time, record every sav
 test('versions: Fact Find 6.2.1 (build 6.2.1 on all four pages), Studio page 3.6.1; no id or saved-file key changed', () => {
   const v = require('../app/js/schema.js').version; assert.ok(/^6\.(2\.1|3|4|5|6)$/.test(v)); assert.strictEqual(require('../app/js/build.js').BUILD, v);          // Fact Find 6.3 (Studio 3.9) followed
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="' + v + '">'), f));
-  assert.match(app('js/ov-schema.js'), /PAGE_VERSION = '3\.(6\.1|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17))?)'/);
+  assert.match(app('js/ov-schema.js'), /PAGE_VERSION = '3\.(6\.1|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18))?)'/);
 });

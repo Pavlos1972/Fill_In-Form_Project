@@ -110,13 +110,13 @@ test('(13) an EMPTY classic overview template (headings, no figures) gives no fi
 });
 
 test('a Discovery schedule read by an older reader (3.10.9) is read again ONCE; the reader is 3.10.10; the page is 3.10.10', () => {
-  assert.ok(['3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.discovery, '3.10.10');
+  assert.ok(['3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.discovery, '3.10.10');
   const s = base(), it = oldStyle(s);
   s.documents = [{ file: OLD, block: 'policies', how: 'read', reader: '3.10.9' }];
   assert.ok(docs.stalePolicy(it, s), 'read again once');
   s.documents.push({ file: OLD, block: 'policies', how: 'read', reader: docs.READER });
   assert.ok(!docs.stalePolicy(it, s), 'not read again by the same reader');
-  assert.ok(['3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17'].includes(schema.pageVersion), schema.pageVersion);
+  assert.ok(['3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18'].includes(schema.pageVersion), schema.pageVersion);
   const prompt = docs.promptFor('policies');
   ['lifeParts', 'paidUpPremium', 'ownItems', 'ownerType', 'assuranceType', 'premiumSteps', 'termsLines', 'brokerPrinted', 'Non-Integrated'].forEach(k => assert.ok(prompt.indexOf(k) >= 0, k));
   assert.ok(docs.promptFor('payback').indexOf('never cover') >= 0 || /NEVER cover/.test(docs.promptFor('payback')));
@@ -125,7 +125,7 @@ test('a Discovery schedule read by an older reader (3.10.9) is read again ONCE; 
 test('the Studio has Open all / Close all above the policy sections; the changed scripts carry new tags', () => {
   const ui = app('js/ov-ui.js'); assert.ok(/data-openall="' \+ \(biz \? 'biz' : 'pol'\) \+ '\|1">Open all</.test(ui) && /Close all/.test(ui));
   const h = app('overview.html');
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui'].forEach(n => assert.ok((h.indexOf(n + '.js?v=20261209i') >= 0 || h.indexOf(n + '.js?v=20261209j') >= 0 || (h.indexOf(n + '.js?v=20261209k') >= 0 || (h.indexOf(n + '.js?v=20261210a') >= 0 || (h.indexOf(n + '.js?v=20261210b') >= 0 || (h.indexOf(n + '.js?v=20261210c') >= 0 || (h.indexOf(n + '.js?v=20261210d') >= 0 || h.indexOf(n + '.js?v=20261210e') >= 0 || h.indexOf(n + '.js?v=20261211a') >= 0 || h.indexOf(n + '.js?v=20261211b') >= 0)))))), n));
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-present', 'ov-schema', 'ov-ui'].forEach(n => assert.ok((h.indexOf(n + '.js?v=20261209i') >= 0 || h.indexOf(n + '.js?v=20261209j') >= 0 || (h.indexOf(n + '.js?v=20261209k') >= 0 || (h.indexOf(n + '.js?v=20261210a') >= 0 || (h.indexOf(n + '.js?v=20261210b') >= 0 || (h.indexOf(n + '.js?v=20261210c') >= 0 || (h.indexOf(n + '.js?v=20261210d') >= 0 || h.indexOf(n + '.js?v=20261210e') >= 0 || h.indexOf(n + '.js?v=20261211a') >= 0 || h.indexOf(n + '.js?v=20261211b') >= 0 || h.indexOf(n + '.js?v=20261211c') >= 0)))))), n));
 });
 
 /* ---------- the Fix Skills chat's two faults from Paul's laptop on 3.10.9 (added to 3.10.10) ---------- */
