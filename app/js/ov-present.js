@@ -80,8 +80,8 @@
   function curTab() { var id = ps.tab === 'needs' ? 'needs' : ps.tab === 'retire' ? 'retirement' : P.TAB_OF[ps.tab]; return P.TABS.filter(function (t) { return t.id === id; })[0] || null; }
   function head(b, right) { var t = curTab(), sv = t ? t.id === 'servicing' : P.TAB_OF[b.id] === 'servicing';          /* Studio 3.9.2 (Paul: never "change"): every servicing page is headed "Servicing quotes", as its tab, with the servicing icon */
     /* Studio 3.10.16 (item 4): a page is headed with its TAB's label (Needs & shortfall, never "Servicing quotes" for the servicing FNA shown there; Your risk policy); a tab that holds several pages, each with its own button
-       (New policy quotes, Investments & goals), keeps each page's own name over those buttons */
-    var title = sv ? 'Servicing quotes' : t && (t.blocks.length === 1 || t.id === 'needs') ? t.l : b.title, icon = sv ? 'policies' : t && t.id === 'needs' && !IC[b.id] ? 'fna' : b.id;
+       (New policy quotes, Investments & goals), keeps each page's own name over those buttons; the Business page keeps the business's name after the label ("Business: <name>", nothing removed, rule 17) */
+    var title = sv ? 'Servicing quotes' : t && (t.blocks.length === 1 || t.id === 'needs') ? (b.id === 'business' && b.title && b.title !== 'Your business' ? t.l + ': ' + b.title : t.l) : b.title, icon = sv ? 'policies' : t && t.id === 'needs' && !IC[b.id] ? 'fna' : b.id;
     return '<div class="phead"><span class="pico">' + ico(icon) + '</span><h2 class="ptitle">' + esc(title) + '</h2>' + blockChips(b) + '<span class="sp"></span>' + (right || '') + '</div>'; }
   function empty(text) { return '<p class="pempty">' + esc(text) + '</p>'; }
   function note(text) { return '<p class="pnote">' + esc(text) + '</p>'; }

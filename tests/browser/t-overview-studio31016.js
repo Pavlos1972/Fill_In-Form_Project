@@ -45,7 +45,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     seen[t.id] = h.h;
     if (t.id === 'map') { ok(h.h === null, 'the front page has no page heading'); continue; }
     if (MULTI[t.id]) ok(h.chips > 1 && !!h.h && h.h !== t.l, t.l + ': a tab of ' + h.chips + ' pages keeps the page\'s own name over its buttons: "' + h.h + '" (button on: ' + h.on + ')');
-    else ok(h.h === t.l && h.svg, t.l + ': the page is headed with its tab\'s label, with an icon: "' + h.h + '"');
+    else ok((h.h === t.l || (t.id === 'business' && h.h.indexOf(t.l + ': ') === 0)) && h.svg, t.l + ': the page is headed with its tab\'s label, with an icon: "' + h.h + '"');
   }
   ok(seen.needs === 'Needs & shortfall', 'the servicing FNA under Needs & shortfall is headed "Needs & shortfall", never "Servicing quotes": "' + seen.needs + '"');
   ok(seen.policies === 'Your risk policy', 'Your risk policy, never "Personal risk policies": "' + seen.policies + '"');
