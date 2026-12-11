@@ -170,5 +170,5 @@ test('(2, fix) a policy or quote read by an OLDER reader with no rates is read a
   delete p.rates; q.rates = '';
   s.documents.push({ id: 'd3', file: F, block: 'policies', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER }, { id: 'd4', file: G, block: 'svShortfall', how: 'read', at: '2026-12-05T12:00:00.000Z', reader: D.READER });
   assert.ok(!D.stalePolicy(p, s) && !D.staleQuote(q, s), 'read by this reader and still no rates (the document says nothing): not read again at every Load');
-  assert.ok(/^3\.(9\.3|10\.7|10\.10|10\.11|10\.13|10\.14|10\.16)$/.test(D.READER));
+  assert.ok(/^3\.(9\.3|10\.7|10\.10|10\.11|10\.13|10\.14|10\.16|10\.17)$/.test(D.READER));
 });

@@ -29,6 +29,19 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(() => OV.present.go('retire')); await p.waitForTimeout(300);
   const pr = await p.evaluate(() => { const t = document.querySelector('#pSlide tr.tot'); return t ? t.innerText.replace(/\s+/g, ' ') : ''; });
   ok(pr && !/R0\.00/.test(pr) && /Not on file/.test(pr) && /N\/A/.test(pr), '(e) Presentation: the Total row says Not on file / N/A, never R0.00: ' + pr);
+  /* (h, j): the spouse's own policy names who is insured as printed; a credit life plan shows its printed premium rate as words */
+  await p.evaluate(() => { OV.present.close && OV.present.close(); });
+  await p.evaluate(() => {
+    const S = OV.app.state, mk = o => Object.assign({ id: 'x' + Math.random().toString(36).slice(2, 7), ffKey: null, notInFF: true, wr: null, insurer: '', product: '', policyNo: '', doc: '01/03/2020', broker: '', premium: null, aci: null, aciText: null, abi: null, ipAge: null, benefits: {}, cession: null, lines: [], cmp: null, st: 'verify', by: 'page', src: { kind: 'schedule', file: 'x.pdf' }, removed: false }, o);
+    S.blocks.policies.items.push(mk({ id: 'sp1', insurer: 'Example Life', product: 'Life Plan', policyNo: '99887766', premium: 650, spouseOwn: { owner: 'Spouse W', insured: 'Spouse W', beneficiary: 'Client W' }, lines: [{ id: 'l1', name: 'Life cover', life: { lump: 2000000 }, st: 'verify', by: 'page', assured: 'other' }] }));
+    S.blocks.policies.items.push(mk({ id: 'cl1', insurer: 'Example Bank A', product: 'Debt Protection Plan', policyNo: 'DP1234567', creditLife: true, premiumRate: 'R4.95 per R1000', benefits: { life: 'Outstanding balance of the credit card', lsd: 'Outstanding balance of the credit card', ip: 'Instalments for up to 12 months', sev: 'N/A' } }));
+    OV.app.redraw(); OV.app.go('policies'); OV.app.openAll && OV.app.openAll();
+  });
+  await p.waitForTimeout(400);
+  const hd = await p.evaluate(() => { const r = [...document.querySelectorAll('#main tr.pol.ph')].find(x => /99887766/.test(x.innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+  ok(/Spouse W insured and owner; Client W beneficiary/.test(hd) && !/Client W insured|W's own life/.test(hd), '(j) Studio: the spouse\'s policy heading names who is insured as printed: ' + hd);
+  const pm = await p.evaluate(() => document.querySelector('#main').innerText);
+  ok(/R4\.95 per R1000/.test(pm), '(h) Studio: the credit life premium shows as the printed rate');
   ok(errs.length === 0, 'no page error: ' + errs.join(' | '));
   await b.close();
   console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);

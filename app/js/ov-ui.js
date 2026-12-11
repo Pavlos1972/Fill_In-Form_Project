@@ -545,8 +545,14 @@
       (bal && !bal.ok ? '<tr class="tot balnote"><td colspan="' + N + '"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +
       (T.extras ? '<tr class="tot extras"><td colspan="' + N + '"><small class="xben">' + esc(T.extras) + '</small></td></tr>' : '') +          /* Studio 3.10.3 (item 6): extra benefits, never in a total */
       (T.premNote ? '<tr class="tot premnote"><td colspan="' + N + '"><small class="xben pnote">' + esc(T.premNote) + '</small></td></tr>' : '') +          /* Studio 3.10.10 (rows 4, 7): incl. Paid-up and the premium steps */
+      (isPolicy && c && c.creditLife ? '<tr class="tot credit"><td colspan="' + N + '"><small class="xben credit">' + esc(creditText(c)) + '</small></td></tr>' : '') +          /* Studio 3.10.17 (h): a credit life plan's benefits as words and its premium as printed */
       (T.own && T.own.length ? '<tr class="tot ownrow"><td colspan="' + N + '"><span class="ownlbl">' + esc(T.ownLabel) + '</span>' + T.own.map(function (o) { return '<span class="ownchip' + (o.amber ? ' amb' : '') + '">' + esc(o.text) + '</span>'; }).join('') + '</td></tr>' : '') +          /* Studio 3.10.10 (row 6): Discovery's own items, never in a total */
       (isPolicy && T.pol ? '' : '<tr class="tot prem"><td colspan="' + (N - 1) + '">Monthly premium' + (T.feeNote ? ' <small class="feeln' + (/assumed/.test(T.feeNote) ? ' amb' : '') + '">' + esc(T.feeNote) + '</small>' : '') + '</td><td class="c">' + (calc.isNum(T.premium) ? '<span class="a">' + RP(T.premium) + '</span>' : '<span class="none">&ndash;</span>') + '</td></tr>');
+  }
+  function creditText(c) {
+    var b = c.benefits || {}, w = calc.premWord(c);
+    return 'Credit life (a risk policy, never an investment): life cover and lump sum disability: ' + (b.life || 'outstanding balance of the credit agreement') + '; income: ' + (b.ip || 'instalments for up to 12 months') + '; severe illness: ' + (b.sev || 'N/A') +
+      (w ? '; premium as printed: ' + w : '') + (c.creditFor ? '; for the Fact Find debt: ' + c.creditFor : '') + (c.premiumFrom ? '; premium from the ' + c.premiumFrom : '') + '. Not counted in the cover totals.';
   }
   function linesTable(cpath, c, isPolicy, grid) {
     var T = calc.stdTable(c, state), kind = isPolicy ? 'ptot' : 'qtot';
@@ -819,7 +825,7 @@
     var b = it.benefits || {}, bd = function (k) { return b[k] ? '<small class="d bd">' + esc(b[k]) + '</small>' : ''; }, at = state.blocks.policies.items.indexOf(it), p = 'blocks.policies.items.' + at;
     return '<tr class="pol"' + (at >= 0 ? ' data-row="' + p + '"' : '') + '><td colspan="2">' + (at >= 0 ? stb(p) : '') + tick + ' <b>' + esc(calc.polName(it)) + '</b>' + '<small class="d ptype' + (calc.policyTypeOf(state, it) ? '' : ' amberline') + '">' + esc(calc.policyTypeLabel(state, it)) + '</small>' + (it.noSchedule ? '<small class="d amberline nosched">' + NO_SCHED + '</small>' : '') + (at >= 0 && !e.derived && !state.newer ? polRemoveBtns(p, it) : '') + '<small class="d">' + esc([it.product, calc.polStart(it)].filter(Boolean).join(' · ')) + (e.derived ? ' · from the accepted quote' : '') + '</small><small class="d src">' + esc(polSrc(it)) + '</small>' + (calc.ratesOf(state, it) ? '<small class="d rates red">' + esc(calc.ratesOf(state, it).label) + '</small>' : '') + bkText(it) + (at >= 0 ? '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span>' : '') + '</td>' +          /* Studio 3.4: a policy's name spans the standard table's Need and Term columns (a policy has no term of its own) */
       '<td class="c">' + (has ? amt(su.life) : amt(null)) + bd('life') + '</td><td class="c">' + (has ? amt(su.sev) : amt(null)) + bd('sev') + '</td><td class="c">' + (has ? amt(su.lsd) : amt(null)) + bd('lsd') + '</td><td class="c">' + (has ? pm(su.ip) : amt(null)) + bd('ip') + '</td>' + (NCOLI(it) === 11 ? '<td class="c retr" data-retr="self">' + (has ? pm(su.retr) : amt(null)) + '</td>' : '') +
-      '<td class="c">' + esc(has ? su.wait : '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : amt(null)) + '</td></tr>';
+      '<td class="c">' + esc(has ? su.wait : '') + '</td><td class="c">' + aciShow(it) + '</td><td class="c">' + abiSummary(it) + '</td><td class="c">' + (calc.isNum(it.premium) ? '<span class="a">' + RP(it.premium) + '</span>' : calc.premWord(it) ? '<span class="word prate">' + esc(calc.premWord(it)) + '</span>' : amt(null)) + '</td></tr>';          // 3.10.17 (h): a rate per R1000 as printed
   }
   /* Studio 3.10 (Paul, items 10 and 11): the Type of policy box; filled by the page when the rules are definite (amber until Paul chooses or ticks), empty when not (the question after a load asks) */
   function ptypeSel(p, it) {
@@ -899,6 +905,7 @@
     var sn = state.header && state.header.sname, cl = calc.lifeShort(state, it);
     if (calc.isJoint(it)) { var nm = calc.jointNames(it, state); return calc.lifeName(nm.self, sn) + ' and ' + calc.lifeName(nm.other, sn); }
     if (calc.insuredOnly(it)) return cl + ' insured, owned by ' + it.insuredOnly.owner;
+    if (calc.spouseOwnText(it)) return calc.spouseOwnText(it);          /* Studio 3.10.17 (j): never "<client> insured" on the spouse's own policy */
     return cl + '\'s own life';
   }
   function polHeadHTML(e) {
@@ -916,6 +923,7 @@
     var T = calc.stdTable(it, state), NC = T.ncol, hd = stdHeadHTML(T, it).replace('<thead><tr>', '<tr class="phd">').replace('</tr></thead>', '</tr>');
     var shut = !isOpen(it.id), body = shut ? '' : (T.rows.map(function (r, k) { return stdRowHTML(cpath, it, T, r, k); }).join('') || '<tr><td colspan="' + NC + '" class="empty">No figures read yet.</td></tr>');          /* Studio 3.10.11 (item 8): a closed card shows no need lines, only its totals row */
     if (shut && !calc.activeLines(it).length) body = '<tr><td colspan="' + NC + '" class="empty">No figures read yet.</td></tr>';
+    if (it.creditLife && !calc.activeLines(it).length) body = '<tr class="credit"><td colspan="' + NC + '" class="empty credit">' + esc(creditText(it)) + '</td></tr>';          /* Studio 3.10.17 (h): a credit life plan has no amounts to read: its benefits in words and its premium as printed */
     if (T.ownerRow && !shut) body += '<tr class="ln spouse owner" data-owner="1"><td class="need"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td colspan="' + (NC - 2) + '" class="c"><span class="na">' + esc(T.ownerRow.cell) + '</span></td><td class="c"><small class="jprem">' + esc(T.premiumLabel) + '</small></td></tr>';
     var gone = (it.lines || []).map(function (l, i) { var p = cpath + '.lines.' + i, tl = schema.lineTypesById[l.type] || schema.lineTypesById.other; return l.removed && fresh(p) ? '<tr class="removed" data-row="' + p + '" data-notice="' + p + '"><td colspan="' + NC + '"><span class="gone">' + esc(l.label || tl.l) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr>' : ''; }).join('');
     var tot = calc.activeLines(it).length ? '<tbody data-comp="ptot|' + it.id + '">' + compHTML('ptot', it.id) + '</tbody>' : '';
@@ -1966,6 +1974,7 @@
       }
       if (block === 'group' && data && o.block !== 'group' && D.personalOwner(state, data, file.name)) { progEnd(nb, 'done', 'A personal policy schedule: read again as one'); return intakeOne(file, Object.assign({}, o, { block: 'policies' })); }          /* Studio 3.10 (Paul, item 1): a personal policy is ALWAYS personal, wherever it sits */
       if (block === 'policies' && data && !o.block && /group|fund|benefit statement|membership/i.test(String(data.docKind || '')) && !D.personalOwner(state, data, file.name)) { progEnd(nb, 'done', 'A group or fund statement: read again as one'); return intakeOne(file, Object.assign({}, o, { block: 'group' })); }          /* Studio 3.8 (Paul, item 1): a document read as a policy schedule that says it is a group benefit or fund statement goes to Group risk benefits */
+      if ((block === 'investments' || block === 'group') && data && o.block !== block && calc.isCreditLife(data)) { progEnd(nb, 'done', 'A credit life policy: read again as a risk policy'); return intakeOne(file, Object.assign({}, o, { block: 'policies', target: null })); }          /* Studio 3.10.17 (h): credit life is a risk policy, never an investment or a fund */
       progStep(nb, 80, 'Filling it in…');
       if (block === 'cmp' && !data) o = Object.assign({}, o, { cmpWhy: lwhy === 'scan' && read ? 'scankey' : lwhy || (read ? 'table' : 'scan') });          /* Studio 3.5.4 (item 3) */
       var hadRead = failure && (state.documents || []).some(function (d) { return d && d.how === 'read' && d.file === file.name; });          /* Studio 3.10.15 (item A): a document read before whose re-read failed: its saved figures are kept (put() changes nothing without data) */

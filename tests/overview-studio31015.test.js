@@ -201,7 +201,7 @@ test('H: Paul\'s Accept tick is kept by the check, its place and a stable subjec
 });
 
 test('3.10.15: the version, the reader and the cache tags', () => {
-  assert.ok(['3.10.15', '3.10.16', '3.10.17'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.14', '3.10.16'].includes(docs.READER), 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
+  assert.ok(['3.10.15', '3.10.16', '3.10.17'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.14', '3.10.16', '3.10.17'].includes(docs.READER), 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
   const h = src('overview.html');
   ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0 || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0, f));
 });

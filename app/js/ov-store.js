@@ -477,16 +477,22 @@
       return (s0.kind === 'astute' ? 'Astute' : s0.kind === 'factfind' ? 'Fact Find' : s0.kind === 'schedule' ? 'Schedule' : 'Statement') + (s0.docDate || s0.date ? ' ' + (s0.docDate || s0.date) : ''); }
     function link(it, list, d) { var counts = {}, key = null; (j.l[list] || []).forEach(function (r) { key = ffKeyFor(list, r.d || {}, counts); }); it.ffKey = key; }
     /* personal risk policies */
-    var rows = ffRows(j, 'risk');
+    var rows = ffRows(j, 'risk'), spouseNotes = [];
     calc.riskItems(state).filter(function (it) { return !calc.isBusiness(state, it); }).forEach(function (it) {          // Studio 3.10 (item 10): a business policy is not written into the personal risk list
       if (!docRead(it)) return;
       var label = calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', src = wbSrc(it), t = calc.totals(it), r = rows.filter(function (x) { return x.key === it.ffKey; })[0], idx;
+      if (!r && it.spouseOwn) { spouseNotes.push(label); return; }          /* Studio 3.10.17 (k): the spouse's own policy is never a new row in the client's own risk list (one From Overview note line) */
       if (r) idx = r.idx; else if (it.notInFF || !it.ffKey) { idx = newRow('risk', { prov: calc.tradeName(it.insurer) || str(it.insurer), spend: realFig(it.premium) ? FF_MONEY(it.premium) : '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, 'risk'); it.notInFF = false; }
       else return;
       var ffDay = schema.parseDMY((j.f.date && j.f.date.v) || ''), dk = function (d) { return d ? d.y * 10000 + d.m * 100 + d.d : 0; }, sd = schema.parseDMY(it.scheduleDate || (it.src && (it.src.docDate || it.src.date)) || '');
       setFig('risk', idx, 'spend', label, 'Premium', it.premium, src, !!sd && dk(sd) >= dk(ffDay), calc.exFee(it));          /* Studio 3.8.2: a schedule dated on or after the Fact Find proves the premium */
       setNote('risk', idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.product ? 'product ' + it.product : '', it.doc ? 'start ' + it.doc : '', realFig(t.life.lump) ? 'life cover ' + calc.fmtR(t.life.lump) : '', realFig(t.sev.lump) ? 'severe illness ' + calc.fmtR(t.sev.lump) : '', realFig(t.lsd.lump) ? 'lump sum disability ' + calc.fmtR(t.lsd.lump) : '', realFig(t.ip.monthly) ? 'income protector ' + calc.fmtR(t.ip.monthly) + ' p.m.' : '', '(' + src + ')']);
     });
+    if (spouseNotes.length) {          /* Studio 3.10.17 (k): ONE line in the Personal & group risk cover notes (n_cover), written once, replaced when it changes */
+      var sline = 'From Overview ' + dm + ' (spouse\u2019s policies, not the client\u2019s): ' + spouseNotes.join('; ') + '.', sc = j.f.n_cover || { v: '', st: 'empty' }, sold = str(sc.v), SP = /^From Overview \d\d\/\d\d \(spouse\u2019s policies, not the client\u2019s\): /;
+      var skept = sold.split('\n').filter(function (l) { return l.trim() && !SP.test(l.trim()); }), sprev = sold.split('\n').filter(function (l) { return SP.test(l.trim()); })[0] || '';
+      if (sprev.replace(SP, '') !== sline.replace(SP, '')) { j.f.n_cover = { v: skept.concat([sline]).join('\n'), st: sc.st && sc.st !== 'empty' ? sc.st : 'verify' }; hist('Personal & group risk cover notes', sprev, sline); }
+    }
     /* retirement annuities and investments */
     calc.investments(state).forEach(function (it) {
       var ra = calc.isRA(it), list = ra ? 'ret_ra' : 'inv', fcol = ra ? 'contrib' : 'prem', vs = it.valueSource || {}, fromDoc = vs.kind && vs.kind !== 'factfind', proven = fromDoc || !!it.docv;
@@ -837,6 +843,7 @@
       /* round 2.4: a file saved by 2.2 or 2.3 may hold blocks.<id>.needed (the adviser's tick box). The tick boxes are gone and "needed" is derived, so the key is simply not read, and the next Save leaves it out. */
     });
     var order = schema.OTHER_KEYS.map(function (k) { return k.key; }); s.blocks.other.items.sort(function (a, b) { return order.indexOf(a.key) - order.indexOf(b.key); });
+    s.creditMoved = moveCreditLife(s);          // Studio 3.10.17 (h): not saved
     s.dups = dedupeQuotes(s);                                                                                  // not saved: how many extra copies of a quote were dropped on opening (the screen says so)
     s.flattened = 0; s.blocks.policies.items.forEach(function (it) { if (flattenPolicyLines(it)) s.flattened++; });
     Object.keys(j).forEach(function (k) { if (!KNOWN[k]) other[k] = j[k]; });
@@ -873,6 +880,42 @@
     Array.prototype.splice.apply(rest, [Math.min(at, rest.length), 0].concat(made)); item.lines = rest;
     return true;
   }
+  /* Studio 3.10.17 (j, the Fix Skills chat, Paul's GO 13:25): ONE item per insurer + policy number in Personal risk policies (a spouse's policy showed twice: the Fact Find's empty card and the schedule's). The item with lines and
+     figures stays; the other's Fact Find link is carried over when the one that stays has none; nothing Paul typed is lost (an item he typed in is never dropped). A spouse's own policy keeps its lines the other life's. Returns how many were merged. */
+  function onePolicyPerNumber(state) {
+    var B = state.blocks && state.blocks.policies; if (!B || !Array.isArray(B.items)) return 0;
+    var at = {}, drop = [], score = function (x) { return calc.activeLines(x).filter(function (l) { return ['life', 'sev', 'lsd', 'ip'].some(function (p) { var c = l[p]; return c && typeof c === 'object' && Object.keys(c).some(function (k) { return calc.isNum(c[k]); }); }); }).length * 10 + calc.activeLines(x).length + (calc.isNum(x.premium) ? 1 : 0); };
+    B.items.forEach(function (it) {
+      if (!it || it.removed) return; var k = calc.insurerKey(it.insurer) + '|' + numKey(it.policyNo); if (!numKey(it.policyNo) || !calc.insurerKey(it.insurer)) return;
+      if (at[k] === undefined) { at[k] = it; return; }
+      var cur = at[k], win = score(it) > score(cur) ? it : cur, lose = win === it ? cur : it;
+      if (lose.typed && Object.keys(lose.typed).length) return;          // something Paul typed: both stay
+      if (!win.ffKey && lose.ffKey) { win.ffKey = lose.ffKey; delete win.notInFF; }
+      ['spouseOwn', 'owner'].forEach(function (f) { if (lose[f] && !win[f]) win[f] = lose[f]; });
+      drop.push(lose); at[k] = win;
+    });
+    if (drop.length) B.items = B.items.filter(function (x) { return drop.indexOf(x) < 0; });
+    B.items.forEach(function (it) { if (it && it.spouseOwn && !it.joint) (it.lines || []).forEach(function (l) { if (l) l.assured = 'other'; }); });
+    return drop.length;
+  }
+  /* Studio 3.10.17 (h, the Fix Skills chat, Paul's GO 13:23, rule 4): a credit life / debt protection plan a file holds under Investments is a RISK policy: on opening it is moved to Personal risk policies (marked movedFrom:
+     'investments', one amber check), with its provider, product, number, start, broker and premium; never a fund value (a value or contribution it carried is dropped, the Fact Find's premium kept as from the Fact Find). */
+  function moveCreditLife(state) {
+    var inv = state.blocks && state.blocks.investments, pol = state.blocks && state.blocks.policies; if (!inv || !pol || !Array.isArray(inv.items)) return 0;
+    var moved = 0;
+    inv.items = inv.items.filter(function (it) {
+      if (!it || it.removed || !calc.isCreditLife({ product: it.product, provider: it.provider, name: it.name, kind: it.type })) return true;
+      var have = pol.items.filter(function (x) { return x && !x.removed && ((it.ffKey && x.ffKey === it.ffKey) || (numKey(it.policyNo) && numKey(x.policyNo) === numKey(it.policyNo))); })[0];
+      if (have) { have.creditLife = true; return false; }          // already under risk (a Fact Find row brought in again by a Load): one item only
+      var words = 'Outstanding balance of the credit agreement';
+      var p = { id: it.id || uid('p'), ffKey: it.ffKey || null, notInFF: !!it.notInFF, wr: it.wr == null ? null : it.wr, insurer: calc.tradeName(it.provider) || str(it.provider), product: str(it.product), policyNo: str(it.policyNo), doc: it.startDate || null, broker: it.broker || '', premium: null, aci: null, aciText: null, abi: null, ipAge: null,
+        benefits: { life: words, lsd: words, ip: 'Instalments for up to 12 months', sev: 'N/A' }, cession: null, lines: [], cmp: null, st: 'verify', by: 'page', src: it.src || null, removed: false, creditLife: true, movedFrom: 'investments' };
+      var pm = calc.isNum(it.premium) ? it.premium : (it.src && it.src.kind === 'factfind' && calc.isNum(it.monthly) ? it.monthly : null); if (calc.isNum(pm)) { p.premium = pm; p.premiumFrom = 'Fact Find'; }
+      if (it.statements) p.statements = it.statements; if (it.docBroker) p.docBroker = it.docBroker; if (it.brokerFolder) p.brokerFolder = it.brokerFolder;
+      pol.items.push(normRow(p)); moved++; return false;
+    });
+    return moved;
+  }
   /* Studio 3.10.17 (d, WR Skills Fixes 1: a Capital Legacy plan was stored twice in block "other", on the legacy item and on the Will item, under the same policy number): ONE item per policy number. The legacy item keeps the
      schedule's fields; the Will item keeps its provider and lets go of the copied number, start date and premium (never one Paul typed); the Will row still shows "Legacy plan <product> <number>" from the legacy item. Run on
      opening a file, on every Save and after every Load. Returns how many fields were let go. */
@@ -905,7 +948,7 @@
   /* A quote that is in a block twice (the same number: a document read twice, a folder listing the same file twice) is kept ONCE: the copy with the change moment pay-out, else with more lines, else the first one.
      The extra copy is dropped from the file; a "replaced by" link to it is pointed at the copy that stays. Returns how many copies were dropped. */
   function dedupeQuotes(state) {
-    oneLegacyItem(state);
+    oneLegacyItem(state); moveCreditLife(state); onePolicyPerNumber(state);          // 3.10.17 (h): also after every Load (a Fact Find row listed under investments)
     var dropped = dedupeById(state), score = function (q) { return (q.cmp ? 1000 : 0) + calc.activeLines(q).filter(function (l) { return l.st !== 'ff' && l.st !== 'empty'; }).length * 10 + calc.activeLines(q).length + (q.st === 'confirmed' ? 5 : 0) + (q.policyNo ? 3 : 0); };
     /* Studio 3.10.12 (item 2, WR Skills Fixes 2): ONE quote per CP number, always. A servicing quote is one quote whichever servicing kind it was filed under (a re-read can file the same CP under another kind),
        so the servicing kinds are compared together; the new-business kinds likewise. Run on opening a file, after a Load and after a re-read. */

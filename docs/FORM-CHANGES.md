@@ -4,9 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
-## Client Overview Studio 3.10.17: 11 December 2026 (Paul's GO 13:11; WR Skills Fixes 1's queued items (a)-(g))
+## Client Overview Studio 3.10.17: 11 December 2026 (Paul's GO 13:11; WR Skills Fixes 1's queued items (a)-(g); items (h)-(k) added on Paul's GO 13:23 and 13:25)
 
-- No id, list or saved-file key added, removed or renamed (contract revision aaa unchanged); the reader stays 3.10.16. Page 3.10.17, tags `20261211b` (ov-schema, ov-calc, ov-store, ov-check, ov-docs, ov-ui, ov-present, ov-pdf; `folders-ui.js` on all four pages).
+- Items (h)-(k): contract revision **bbb** (optional keys ADDED, none removed or renamed): on a policy `creditLife`, `creditFacility`, `creditLender`, `premiumRate`, `creditFor`, `movedFrom`, `premiumFrom`, `spouseOwn` {`owner`, `insured`, `beneficiary`}; on a group fund `docvOld`. The Fact Find write-back may write one line in `n_cover` ("From Overview dd/mm (spouse's policies, not the client's): ..."). New checks `credit.moved`, `source.newer`, `spouse.ffrow` (amber). The reader is 3.10.17 (`READS.creditLife`, `READS.spouseOwn`). No Fact Find id, list or sum changed.
+
+- Items (a)-(g): no id, list or saved-file key added, removed or renamed; items (h)-(k) add revision bbb (above). Page 3.10.17, tags `20261211b` (ov-schema, ov-calc, ov-store, ov-check, ov-docs, ov-ui, ov-present, ov-pdf; `folders-ui.js` on all four pages).
 - (a) Save renames the overview (and the linked Fact Find) in place to today's date: a connected folder waiting for Chrome's permission is asked once; with no folder and no browser move, the Save window offers today's name and the old file is removed (shared `folders-ui.js` `saveRenamed`).
 - (b) The re-read comparison normalises both sides (case, spacing, an insurer's name, a percentage as its number): the same value in another form is no "read again gives".
 - (c) One quote per id in a block (on opening and on every Save); a servicing quote moved to another kind is taken out of every block first.
