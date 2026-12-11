@@ -218,9 +218,12 @@
       return r;
     }, function (e) { render(); stSay('Status changed on the screen but NOT saved: ' + ((e && e.message) || 'the overview could not be written') + '.', true, e && e.prev && !prev ? { qid: qid, prev: e.prev } : null); return null; });
   }
+  /* Studio 3.10.19 (item u): the approved client text of the covers on a page, one line each under the table (never a raw note, source tag or check) */
+  function inShortList(list) { var li = (list || []).filter(function (x) { return x && calc.clientShown(x.item); }).map(function (x) { return '<li><b>' + esc(x.name) + '</b> ' + esc(calc.clientShown(x.item)) + '</li>'; }); return li.length ? '<ul class="inshortl" data-inshort="1">' + li.join('') + '</ul>' : ''; }
+  function inShortTail(html, list) { return html + inShortList(list); }
   function hcard(o) {
     return '<div class="hcard" data-uni="head"><div class="hcl">' + (o.back || '') + (o.qid ? stBadge(o.qid, o.cls, o.badge) : '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span>') + '<h3 class="htitle">' + esc(o.title) + '</h3>' +
-      (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
+      (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.say ? '<p class="inshort" data-uni="say">' + esc(o.say) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
       '<div class="hr"><b class="hprem">' + (calc.isNum(o.premium) ? esc(calc.fmtPrem(o.premium)) + ' <small>p.m.</small>' : '<span class="none">Premium not on file</span>') + '</b>' + (o.rates || '') + (o.terms || '') + '</div></div>';
   }
   function quoteCard(q, view, extra) {
@@ -237,7 +240,7 @@
     var s = state(), age0 = it.ipAge || it.disabilityAge || s.header.disabilityAge, bk = calc.brokerOf(it, 'policy');
     var meta = [calc.policyTypeLabel(s, it, true), it.product, calc.polStart(it), calc.schedWord(it),          /* Studio 3.10 (item 11): the type first */ bk && bk.text ? (bk.st === 'unknown' ? bk.text : 'Broker on record: ' + bk.text) : ''].filter(Boolean);          // Studio 3.9.4 (item 1b): no disability age; item 2: Broker on record: Paul Kafentzis
     return hcard({ back: back, cls: 'accepted', badge: 'Current policy', title: (calc.tradeName(it.insurer) || 'Policy') + ' Policy schedule \u00b7 ' + (String(it.policyNo || '').trim() || 'policy number not on file'), meta: meta, view: view, extra: (function () { var bb = calc.bizBadge(s, it); return bb ? '<span class="bizbadge">' + esc(bb.text + (bb.owner ? ' \u00b7 ' + bb.owner : '')) + '</span>' : ''; })() + (OV.view && OV.view.cessionList ? OV.view.cessionList(s, idxOf('policies', 'items', it), it, 'pres') : ''),          /* Studio 3.10.10 (row 7) */
-      premium: it.premium, rates: ratesTag(it), terms: termsBtn(calc.policyTermsShown(it), it.id) });          /* Studio 3.10.9 (item 6) */          /* Studio 3.10.5 (item 4) */
+      premium: it.premium, rates: ratesTag(it), terms: termsBtn(calc.policyTermsShown(it), it.id), say: calc.clientShown(it) });          /* Studio 3.10.19 (item u) */          /* Studio 3.10.9 (item 6) */          /* Studio 3.10.5 (item 4) */
   }
   /* The terms line under the table only where neither the button nor the green label can say it: terms not checked (the amber line stays). */
   function termsLeft(it, T0) { var T = T0 || calc.policyTermsShown(it); return (T.has || (T.standard && !T.warn)) ? '' : termsView(it, T); }
@@ -318,7 +321,7 @@
   function counterView(q) {
     var root = calc.parentOf(state(), q); if (!root) return '';
     var off = q.offer || {}, h = '<div class="uwv counterv"><h4>Counter offer to ' + esc(calc.quoteRef(root)) + '</h4>' + (off.expires ? '<p class="uwok">The revised proposal expires ' + esc(off.expires) + '.</p>' : '') + counterPrem(q);
-    if (off.notes) h += '<p class="rednote">' + esc('The letter also says: ' + off.notes) + '</p>';
+    /* Studio 3.10.19 (item u): the letter's raw notes stay on the Studio, never on the Presentation */
     return h + '</div>';
   }
   /* The underwriting decision of a counter offer (round 1.3, Paul 25 November): the same plain summary as the screen and the PDF (calc.termsSummary). Each exclusion's wording is in FULL and can be folded away with one click (open until the adviser
@@ -417,7 +420,7 @@
     }).join('');
     if (bar) lineTabs = '';          /* Studio 3.10.2 (item 3): each policy's full table is on its own sub-tab now (nothing removed) */
     return head(b, hb(!!lineTabs)) + bar + pre + tools('<span class="phint">Click a policy to see it on its own</span>') +          /* Studio 3.5.2 (item 6): the page shows every BrightRock policy's lines, so it has the Key points switch too */
-      tbl(PW, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + rth + th('Waiting period', 'wait') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols' + (biz ? ' bizpols' : '')) + lineTabs + totTbl + post;
+      tbl(PW, th('Policy', '', 'l', ' colspan="2"') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability' + ageH, 'lsd') + th('Income protector' + ageH, 'ip') + rth + th('Waiting period', 'wait') + th('ACI', 'aci') + th('ABI', 'abi') + th('Premium', '', 'prem'), rows, 'pols' + (biz ? ' bizpols' : '')) + lineTabs + totTbl + inShortList(ps0.map(function (e) { return { item: e.item, name: calc.polName(e.item) }; })) + post;
   }
   /* Studio 3.10.1: the Capital Legacy card and its own benefit table (never the four pillars, never in a total) */
   function legacyView(s) {
@@ -449,8 +452,8 @@
       var src = function (g) { var c = g[r[0]]; if (!(c && calc.isNum(c.amount) && c.amount > 0)) return '<span class="na">N/A</span>'; return c.from === 'astute' ? srcTxt({ kind: 'astute', date: c.date }) : vl(idxOf('group', 'items', g), srcTxt({ kind: 'group', date: g.statementDate })); };
       return '<tr data-keys="g-' + r[0] + '">' + td('<b>' + esc(r[1]) + '</b>', 'l') + td(lines(function (g) { var bb = calc.brokerOf(g); return '<i class="bkg ' + BKC[bb.st] + '" data-bk="' + bb.st + '" title="' + esc('Broker on record: ' + bb.text) + '">' + BKI[bb.st] + '</i> ' + esc(calc.tradeName(g.provider) || 'Group scheme'); }), 'l') + td(lines(cell)) + td(lines(ends)) + td(lines(function (g) { return r[0] === 'ip' ? esc(g.ipWaiting || '-') : '<span class="na">N/A</span>'; })) + td(lines(src), 'l') + '</tr>';
     }).join('');
-    var views = grpViews(gs);
-    return head(b) + (calc.groupYearNote(s) ? '<p class="pnote yearnote">' + esc(calc.groupYearNote(s)) + '</p>' : '') + (views ? '<p class="pnote grpviews">' + views + '</p>' : '') + (det.length ? '<ul class="cmplines grpdetail">' + det.join('') + '</ul>' : '') + tbl([22, 18, 16, 14, 12, 18], th('Benefit', '', 'l') + th('Provider', '', 'l') + th('Amount') + th('Ends at') + th('Waiting period') + th('Source and date', '', 'l'), rows);
+    var views = grpViews(gs), gsay = inShortList(gs.map(function (g) { return { item: g, name: calc.tradeName(g.provider) || 'Group scheme' }; }));          /* Studio 3.10.19 (item u) */
+    return head(b) + (calc.groupYearNote(s) ? '<p class="pnote yearnote">' + esc(calc.groupYearNote(s)) + '</p>' : '') + (views ? '<p class="pnote grpviews">' + views + '</p>' : '') + (det.length ? '<ul class="cmplines grpdetail">' + det.join('') + '</ul>' : '') + tbl([22, 18, 16, 14, 12, 18], th('Benefit', '', 'l') + th('Provider', '', 'l') + th('Amount') + th('Ends at') + th('Waiting period') + th('Source and date', '', 'l'), rows) + gsay;
   }
   /* Studio 3.9.2 (Paul's redesign, item 6): a View statement button for each provider, also when its statement holds no figures */
   function grpViews(gs) {
@@ -462,7 +465,7 @@
     var rows = items.map(function (i) {
       return '<tr>' + tickCell('<b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small>' + esc(i.product || '') + '</small>' + vp(idxOf('investments', 'items', i)), i) + td(esc(i.policyNo || 'Not on file'), 'c') + td(esc(i.startDate || 'Not on file'), 'c') + td(A(i.gross)) + td(vl(idxOf('investments', 'items', i), srcTxt(i.valueSource, i.valueDate)), 'l') + td(calc.isNum(i.monthly) ? PMP(i.monthly) : A(null)) + td(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '<small>' + esc(i.returnBasis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
     }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td>' + td(calc.isNum(calc.invShow(pi).gross) ? A(pi.gross) : '<span class="na notdoc">' + calc.NOT_ON_FILE + '</span>') + '<td></td>' + td(calc.isNum(calc.invShow(pi).monthly) ? PMP(pi.monthly) : '<span class="na notdoc">' + calc.NOT_ON_FILE + '</span>') + '<td></td></tr>';
-    return head(b) + ir + tbl([22, 12, 11, 13, 16, 13, 13], th('Investment', '', 'l') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Contribution p.m.') + th('Rate of return'), rows);
+    return head(b) + ir + inShortTail(tbl([22, 12, 11, 13, 16, 13, 13], th('Investment', '', 'l') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Contribution p.m.') + th('Rate of return'), rows), items.map(function (i) { return { item: i, name: calc.nameNo(i.provider, i.policyNo) || i.product || 'Investment' }; }));
   }
   function retireView() {
     var s = state(), fs = calc.retirementFunds(s), tt = calc.fundTotals(s), b = { id: 'retire', title: 'Retirement and pension / provident funds' }, poi = '<span class="na notdoc">POI needed</span>';
@@ -471,7 +474,7 @@
       var ee = calc.isNum(f.employee) ? PMP(f.employee) + (f.employeeFrom ? '<small class="d">' + esc(f.employeeFrom) + '</small>' : '') : (f.employerFund ? poi : A(null)), er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? PMP(f.employer) : poi);
       return '<tr>' + tickCell('<b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small>' + esc(f.product || '') + (f.administrator ? ' · administered by ' + esc(f.administrator) : '') + (f.employerFund ? ' · Through employer' : '') + (f.item && calc.isNum(f.item.deathBenefit) ? ' · Death benefit ' + calc.fmtR(f.item.deathBenefit) : '') + '</small>' + vp(idxOf(f.block, 'items', f.item)), f.item)          /* Studio 3.4 (item 12): every fund has its View button (its schedule or statement, or the Astute report at its page) */ + td(esc(f.type), 'c') + td(esc(f.policyNo || 'Not on file'), 'c') + td(esc(f.startDate || 'Not on file'), 'c') + td(A(f.value)) + td(vl(idxOf(f.block, 'items', f.item), srcTxt(f.source, f.date)), 'l') + td(ee + (f.words ? '<small class="wrapw cwords">' + esc(calc.contribLine(f.words)) + '</small>' : '')) + td(er) + td(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '<small>' + esc(f.basis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
     }).join('') + '<tr class="tot"><td class="l">Total</td><td></td><td></td><td></td>' + td(calc.isNum(calc.fundShow(tt).value) ? A(tt.value) : '<span class="na notdoc">' + calc.NOT_ON_FILE + '</span>') + '<td></td>' + td(poiP(calc.fundShow(tt).employee, tt.poiNeeded)) + td(poiP(calc.fundShow(tt).employer, tt.poiNeeded)) + '<td></td></tr>';
-    return head(b) + tbl([17, 8, 10, 10, 11, 14, 11, 10, 9], th('Fund', '', 'l') + th('Type') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Employee contribution p.m.') + th('Employer contribution p.m.') + th('Rate of return'), rows);
+    return head(b) + tbl([17, 8, 10, 10, 11, 14, 11, 10, 9], th('Fund', '', 'l') + th('Type') + th('Policy number') + th('Start date') + th('Value') + th('Value date and source', '', 'l') + th('Employee contribution p.m.') + th('Employer contribution p.m.') + th('Rate of return'), rows) + inShortList(fs.map(function (f) { return { item: f.item, name: calc.nameNo(f.provider, f.policyNo) || f.product || 'Fund' }; }));          /* Studio 3.10.19 (item u) */
   }
   /* Needs & shortfall (spec 7.6): the FNA the shortfall is worked from (the last one, with its sentence, when no FNA was done this review) and the shortfall. */
   function needsView() {
@@ -514,7 +517,7 @@
       var nm = (schema.OTHER_KEYS.filter(function (k) { return k.key === i.key; })[0] || { l: i.key }).l, has = i.company || i.product || i.note, say = OTHER_SAY[i.key] ? P.sentenceFor(state(), OTHER_SAY[i.key]) : '', fromFF = i.st === 'ff' && !!say;
       var rows = [i.company || i.product ? '<p><span>Company</span>' + esc([i.company, i.product].filter(Boolean).join('   ')) + '</p>' : '', i.policyNo ? '<p><span>Policy number</span>' + esc(i.policyNo) + '</p>' : '', i.startDate ? '<p><span>Start date</span>' + esc(i.startDate) + '</p>' : '',          /* Studio 3.7 (item 9) */
         has || i.ffBroker ? (function () { var bb = calc.brokerOf(i, i.key); return '<p><span>Broker</span><b class="' + BKC[bb.st] + '" data-bk="' + bb.st + '">' + BKI[bb.st] + ' ' + esc(bb.text) + '</b></p>'; })() : '',
-        i.note && !fromFF ? '<p><span>Notes</span>' + esc(calc.noteNoBroker(i.note)) + '</p>' : '',
+        calc.clientShown(i) ? '<p class="inshort"><span>In short</span>' + esc(calc.clientShown(i)) + '</p>' : '',          /* Studio 3.10.19 (item u): never the raw note, only the approved client text */
         merged && i === wl ? '<p><span>Legacy plan</span>' + esc([lg.company && !i.company ? calc.tradeName(lg.company) : '', lg.product, lg.policyNo].filter(Boolean).join('   ')) + '</p>' : ''].join('');
       return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : (merged || (lg && lg.plan)) && i === wl ? vp(idxOf('other', 'items', lg)) : i.key === 'will' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
     }).join('');

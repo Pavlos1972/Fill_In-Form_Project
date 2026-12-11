@@ -52,7 +52,7 @@ test('item 1: the Fact Find\'s untouched starting "Other broker" (status preset)
   assert.strictEqual(med(chosen).ffBroker, 'Other broker', 'a chosen Other broker is an answer');
   assert.ok(!/broker/i.test(med(chosen).note), 'the note does not say "broker Another broker": the broker column says who the broker is (' + med(chosen).note + ')');
   assert.strictEqual(calc.noteNoBroker('Medical aid; broker Another broker; Premium paid by the employer. (Fact Find 20/11)'), 'Medical aid; Premium paid by the employer. (Fact Find 20/11)', 'an older saved note drops its broker words on the screen, the PDF and the Presentation');
-  assert.ok(/calc\.noteNoBroker\(it\.note\)/.test(app('js/ov-ui.js')) && /calc\.noteNoBroker\(it\.note\)/.test(app('js/ov-pdf.js')) && /calc\.noteNoBroker\(i\.note\)/.test(app('js/ov-present.js')));
+  assert.ok(/calc\.noteNoBroker\(it\.note\)/.test(app('js/ov-ui.js')) && (/calc\.noteNoBroker\(it\.note\)/.test(app('js/ov-pdf.js')) || /calc\.clientShown\(it\)/.test(app('js/ov-pdf.js'))) && (/calc\.noteNoBroker\(i\.note\)/.test(app('js/ov-present.js')) || /calc\.clientShown\(i\)/.test(app('js/ov-present.js'))));          /* Studio 3.10.19 (item u): the PDF and the Presentation print only the approved client text, never the raw note */
 });
 
 test('item 2: the PDF\'s Retirement funds contribution cell says "POI needed" alone, and the statement\'s percentages are on their own labelled line', () => {
@@ -133,8 +133,8 @@ test('item 6: a long label wraps inside its own Presentation cell (To be ceded t
 });
 
 test('the page is 3.5.4, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abc]))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abc]))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcd]))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcd]))').test(html), f + '.css'));
 });

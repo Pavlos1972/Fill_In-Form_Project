@@ -142,6 +142,9 @@
       });
       ROW = null; (state.unplaced || []).forEach(function (u) { if (u && u.file) add('doc.unplaced', 'investments', u.file, u.file + ' was read, but no item could be made from it (' + (u.why || 'nothing to place it by') + '): check the document.', null, 'Read, no item made'); });
     }
+    /* Studio 3.10.19 (item u): a cover's client text that waits for Paul's Approve: amber (only approved text reaches the Presentation and the PDF; any edit unapproves it) */
+    calc.clientCovers(state).forEach(function (c) { if (calc.clientWaiting(c.item)) { ROW = c.item.id; add('client.text', c.block, c.name, 'The client text waits for your Approve: it reaches the Presentation and the PDF only once approved.', null, 'Client text to approve'); } });
+    ROW = null;
     /* Studio 3.10.17 (h, rule 4): a credit life plan a saved file held under Investments was moved to Personal risk policies on opening: ONE amber check */
     calc.active(B.policies && B.policies.items).forEach(function (it) { if (it.movedFrom === 'investments' && it.creditLife) { ROW = it.id; add('credit.moved', 'policies', (it.insurer || 'Credit life') + (it.policyNo ? ' ' + it.policyNo : ''), (it.product || 'A credit life plan') + ' is credit life (a risk policy): it was listed under Investments and is now under Personal risk policies; no fund value is shown.', null, 'Moved from Investments'); } });
     calc.active(B.policies && B.policies.items).forEach(function (it) { if (it.payback && calc.paybackDue(it)) { ROW = it.id; add('payback.due', 'policies', calc.nameNo(it.insurer, it.policyNo), 'The next PayBack on ' + calc.nameNo(it.insurer, it.policyNo) + ' was due ' + it.payback.nextDue + ': the date has passed; check it was paid.', null, 'PayBack due date passed'); } });

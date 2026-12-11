@@ -22,7 +22,9 @@
 | Tests | 1,871 unit; browser 4,121 checks, 0 scripts failed. `t-overview-round096` check 7 can fail on timing in the full run (passes alone) |
 | Branch | resynced with main (`git merge -s ours`), records up to date |
 
-## NOW: Studio 3.10.18 BUILT, RETEST PASSED on `6444903` (WR Skills Fixes 1, 11 Dec: 1,888 unit, both goldens, six real Overviews 0 figure differences; (i-2) and (t) show only after Paul's next Load + Save). WAITING FOR PAUL'S OWN TYPED "merge" (app unchanged since `6444903`; only records commits after it)
+## RELEASED: Studio 3.10.18 (PR 178, squash `f1aea02`, 11 Dec; Tests run 48790356363 on `8c7b3a4`; Publish run 48790500658 deploy success; ZIP made; resynced). Next: (u) for 3.10.19, waiting for Paul's two answers.
+
+## (was) Studio 3.10.18 BUILT, RETEST PASSED on `6444903` (WR Skills Fixes 1, 11 Dec: 1,888 unit, both goldens, six real Overviews 0 figure differences; (i-2) and (t) show only after Paul's next Load + Save). WAITING FOR PAUL'S OWN TYPED "merge" (app unchanged since `6444903`; only records commits after it)
 
 | Item | Where it is built |
 |---|---|
@@ -41,10 +43,30 @@
 
 Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html AND index.html), contract revision ccc. Tests: `tests/overview-studio31018.test.js` (17, all fail on old31017), `tests/browser/t-overview-studio31018.js` (in run.sh). Old app for checks: `git archive 3a77cf7 app | tar -x -C <scratch>/old31017`.
 
-## NEXT: Studio 3.10.19, item (u) (Paul's GO 11/12 14:37; QUEUED, do NOT build until the Fix Skills chat has my explain-back table and Paul approves; explain back right after 3.10.18 is posted)
+## NOW: Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
+
+## NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)
+
+Internal checks must never reach the Presentation or the PDF: the Presentation's Medical aid, will & short-term page prints the amber check "No Capital Legacy schedule found in the client's folder - request it from Capital Legacy" under the cards (`calc.legacyMissing`; the PDF's other page also prints it in the Note column, `ov-pdf.js` `lgm`). Sweep every Presentation page and the PDF for any check text; a test that no `check.run` message text appears in either.
+
+## (was) Studio 3.10.19 BUILT (item u)
+
+| Item | Where it is built |
+|---|---|
+| keys (contract ddd) | `clientText`, `clientTextApproved` on policy / investment / group / other items |
+| shown only when approved | `calc.clientShown`, `clientWaiting`, `clientCovers` |
+| drafting (answer 1 = B) | `ov-docs.js` `clienttext` SPEC, `clientFacts`, `cleanNote`, `cleanClientText`, `draftClientText`, `setClientDraft`; `ov-ui.js` `draftClientTexts` before every Save (max 15, no key: nothing) |
+| edit unapproves (answer 2 = B) | `ov-ui.js` `clientBox` / `withClient` (cards `invCard0`, `groupCard0`, `otherCard0`; policies: `polClientList` under the policies table, never inside it: the locked golden), `data-ctext` input handler, `data-ctok` Approve |
+| check | `ov-check.js` `client.text` (amber) |
+| Presentation | `hcard` `say`, `inShortList` (policies, group, investments, retirement), other cards In short; counter-offer notes removed |
+| PDF | `sayPDF`, policy page In short, other page Note column; counter-offer notes removed |
+
+Versions: PAGE_VERSION 3.10.19, READER 3.10.18, tags `20261211d` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present, overview.css, present.css). Tests: `tests/overview-studio31019.test.js` (7), `tests/browser/t-overview-studio31019.js` (12 checks). Old app: `git archive f1aea02 app | tar -x -C <scratch>/old31018`.
+
+## (was) NEXT: Studio 3.10.19, item (u) (Paul's GO 11/12 14:37; QUEUED, do NOT build until the Fix Skills chat has my explain-back table and Paul approves; explain back right after 3.10.18 is posted)
 
 My explain-back (posted 11 Dec with 3.10.18): optional `clientText` per policy / quote, drafted on Save from the cover's own figures and wording; amber on the Studio with an Approve tick; only approved text in the Presentation / PDF (unapproved: nothing, never the raw note); Studio keeps raw notes; every page that prints notes; contract revision ddd (+ reader if a reading drafts it); tests on an invented client with messy notes, fail on 3.10.18, plus a layout check.
-OPEN QUESTIONS FOR PAUL (WR Skills Fixes 1 relays the answers; do NOT start (u) before): (1) draft from the figures only (my choice, cheaper) or from a Claude reading? (2) when Paul edits an approved text, does it stay approved?
+QUESTIONS FOR PAUL (WR Skills Fixes 1 relays the answers; do NOT start (u) before both are answered): (1) ANSWERED 11 Dec: B, a Claude reading drafts `clientText` from the cover's notes and documents (facts only, nothing invented); so a new reader version and a reading prompt, and a paid reading per cover. (2) ANSWERED 11 Dec: B, any edit to an approved `clientText` turns it back to amber (unapproved); it reaches the Presentation / PDF only after Paul ticks Approve again. Both answered; build 3.10.19 (contract ddd) after 3.10.18's merge (done: PR 178) and post the commit for WR Skills Fixes 1's retest.
 
 (u) Client-facing wording in the Presentation and the PDF: never raw notes, source tags, duplicates or internal checks; ONE short client-facing summary per cover, an optional key (e.g. `clientText`), written on Save; amber on the Studio until Paul approves it, only approved text reaches the Presentation / PDF; the Studio keeps the raw notes; the same for every Presentation page that prints notes; contract revision; tests on an invented client with messy notes.
 
