@@ -146,8 +146,8 @@ test('8 (C1, guard): "including the policy fee" is used as printed, never + R20;
 });
 
 test('3.10.16: the version, the reader (a child\'s age, a group document\'s kind), the contract revision aaa and the cache tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.16'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(['3.10.16', '3.10.17'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1');
   assert.strictEqual(docs.READER, '3.10.16'); assert.strictEqual(docs.READS.childAge, '3.10.16');
   const c = src('../docs/OVERVIEW-DATA-CONTRACT.md'); assert.ok(/Revision aaa/.test(c) && ['docDebt', 'docWins', 'ovFigs', 'docName', '`age`', 'booklet', 'docType'].every(k => c.indexOf(k) >= 0), 'the contract names revision aaa and its keys');
-  const h = src('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261211a') >= 0, f));
+  const h = src('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0, f));
 });

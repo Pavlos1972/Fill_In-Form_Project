@@ -245,6 +245,7 @@
           add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': the Monthly instalment is not in the Fact Find or the classic overview.', l.id, 'Monthly instalment not in the Fact Find or the classic overview'); return;
         }
         if (l.type !== 'debt' || !l.ovInst || !isNum(l.ovInst.v) || l.paidBy === 'spouse') return;
+        if (calc.lumpLike(l.ovInst.v, l, ow.o)) return;          /* Studio 3.10.17 (g): a lump sum an earlier reading took for the instalment: no amber */
         var src = l.oldsrc && (l.oldsrc['life.monthly'] || l.oldsrc['lsd.monthly']), cell = l.life && typeof l.life === 'object' ? l.life : l.lsd, m = cell && cell.monthly;
         if (!src || src.kind !== 'factfind-json' || !isNum(m) || Math.abs(m - l.ovInst.v) < 0.005) return;
         var ov = String(l.ovInst.file || 'the classic overview') + (l.ovInst.date ? ' ' + l.ovInst.date : ''), txt = 'Monthly instalment: the Fact Find has ' + fmtR(m) + ', the classic overview has ' + fmtR(l.ovInst.v);
@@ -592,7 +593,7 @@
       (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {
         if (q.removed) return; var k = calc.linesKind(state, q); if (!k || k === q.kind) return;
         if (!q.nameKind) q.nameKind = q.kind; var to = schema.blockOfQuote[k];
-        [q].concat(calc.counterOffers(state, q)).forEach(function (x) { var arr = state.blocks[schema.blockOfQuote[x.kind]].quotes, i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); x.kind = k; state.blocks[to].quotes.push(x); }); n++;
+        [q].concat(calc.counterOffers(state, q)).forEach(function (x) { Object.keys(state.blocks).forEach(function (bb) { var arr = state.blocks[bb].quotes; if (!Array.isArray(arr)) return; for (var i = arr.length - 1; i >= 0; i--) if (arr[i] === x) arr.splice(i, 1); }); x.kind = k; state.blocks[to].quotes.push(x); }); n++;          /* Studio 3.10.17 (c): taken out of EVERY block first, so a quote is never in a block twice */
       });
     });
     calc.investments(state).forEach(function (i) { if (i.docv && i.ffv) n += calc.settleSources(i, ['gross', 'monthly'], 'gross'); });          // Studio 3.0 (spec 5.2): the newest source, also in a file opened from disk

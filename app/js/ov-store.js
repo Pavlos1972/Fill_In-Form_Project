@@ -162,7 +162,7 @@
     var q = pathGet(state, path); if (!q || typeof q !== 'object' || !schema.isServicingKind(q.kind) || !schema.isServicingKind(kind) || q.counterOf) return null;
     if (q.kind === kind) return q;
     var from = schema.blockOfQuote[q.kind], to = schema.blockOfQuote[kind];
-    [q].concat(calc.counterOffers(state, q)).forEach(function (x) { var arr = state.blocks[from].quotes, i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); x.kind = kind; state.blocks[to].quotes.push(x); });
+    [q].concat(calc.counterOffers(state, q)).forEach(function (x) { Object.keys(state.blocks).forEach(function (bb) { var arr = state.blocks[bb].quotes; if (!Array.isArray(arr)) return; for (var i = arr.length - 1; i >= 0; i--) if (arr[i] === x) arr.splice(i, 1); }); x.kind = kind; state.blocks[to].quotes.push(x); });          // Studio 3.10.17 (c): never in a block twice
     return q;
   }
   /* The ONE current policy a servicing quote is about (round 2.0): { id, insurer, number } of an entry of block 1. */
@@ -800,6 +800,7 @@
     return c;
   }
   function toJSON(state) {
+    dedupeById(state); oneLegacyItem(state);          // Studio 3.10.17 (c, d): one quote per id, one item per policy number in the saved file
     state.modified = new Date().toISOString(); state.computed = computed(state);
     var out = Object.assign({}, state._extra || {}, state); delete out._extra; delete out.newer; delete out.dups; delete out.flattened;
     var sc = {}; Object.keys(state.sectionComments || {}).forEach(function (k) { var v = state.sectionComments[k]; if (typeof v === 'string' && v.trim()) sc[k] = v; });          /* Studio 3.10.13 (item 4): only the filled comments are saved; none, no key */
@@ -872,10 +873,40 @@
     Array.prototype.splice.apply(rest, [Math.min(at, rest.length), 0].concat(made)); item.lines = rest;
     return true;
   }
+  /* Studio 3.10.17 (d, WR Skills Fixes 1: a Capital Legacy plan was stored twice in block "other", on the legacy item and on the Will item, under the same policy number): ONE item per policy number. The legacy item keeps the
+     schedule's fields; the Will item keeps its provider and lets go of the copied number, start date and premium (never one Paul typed); the Will row still shows "Legacy plan <product> <number>" from the legacy item. Run on
+     opening a file, on every Save and after every Load. Returns how many fields were let go. */
+  function oneLegacyItem(state) {
+    var B = state.blocks && state.blocks.other; if (!B || !Array.isArray(B.items)) return 0;
+    var act = B.items.filter(function (x) { return x && !x.removed; }), will = act.filter(function (x) { return x.key === 'will'; })[0], leg = act.filter(function (x) { return x.key === 'legacy'; })[0];
+    if (!will || !leg || !numKey(leg.policyNo) || numKey(will.policyNo) !== numKey(leg.policyNo)) return 0;
+    var n = 0, typed = will.typed || {};
+    ['policyNo', 'startDate', 'premium'].forEach(function (k) { if (typed[k] || will[k] == null || will[k] === '') return; if (k !== 'policyNo' && leg[k] != null && leg[k] !== '' && String(leg[k]) !== String(will[k])) return; will[k] = null; n++; });
+    return n;
+  }
+  /* Studio 3.10.17 (c, WR Skills Fixes 1: after a Load the SAME quote object was stored twice in a block's quotes, the same id): ONE quote per id in every block, on opening a file and on every Save. The copy with more lines (else
+     the first) stays; nothing else changes. Returns how many copies were dropped. */
+  function dedupeById(state) {
+    var dropped = 0;
+    Object.keys(state.blocks || {}).forEach(function (bid) {
+      var B = state.blocks[bid]; if (!B || !Array.isArray(B.quotes)) return;
+      var at = {}, out = [];
+      B.quotes.forEach(function (q) {
+        if (!q || typeof q !== 'object') return;
+        var k = q.id ? String(q.id) : ''; if (!k) { out.push(q); return; }
+        if (at[k] === undefined) { at[k] = out.length; out.push(q); return; }
+        var cur = out[at[k]]; if (cur !== q && (q.lines || []).length > (cur.lines || []).length) out[at[k]] = q;
+        dropped++;
+      });
+      B.quotes = out;
+    });
+    return dropped;
+  }
   /* A quote that is in a block twice (the same number: a document read twice, a folder listing the same file twice) is kept ONCE: the copy with the change moment pay-out, else with more lines, else the first one.
      The extra copy is dropped from the file; a "replaced by" link to it is pointed at the copy that stays. Returns how many copies were dropped. */
   function dedupeQuotes(state) {
-    var dropped = 0, score = function (q) { return (q.cmp ? 1000 : 0) + calc.activeLines(q).filter(function (l) { return l.st !== 'ff' && l.st !== 'empty'; }).length * 10 + calc.activeLines(q).length + (q.st === 'confirmed' ? 5 : 0) + (q.policyNo ? 3 : 0); };
+    oneLegacyItem(state);
+    var dropped = dedupeById(state), score = function (q) { return (q.cmp ? 1000 : 0) + calc.activeLines(q).filter(function (l) { return l.st !== 'ff' && l.st !== 'empty'; }).length * 10 + calc.activeLines(q).length + (q.st === 'confirmed' ? 5 : 0) + (q.policyNo ? 3 : 0); };
     /* Studio 3.10.12 (item 2, WR Skills Fixes 2): ONE quote per CP number, always. A servicing quote is one quote whichever servicing kind it was filed under (a re-read can file the same CP under another kind),
        so the servicing kinds are compared together; the new-business kinds likewise. Run on opening a file, after a Load and after a re-read. */
     [schema.SV_KINDS, schema.NB_KINDS].forEach(function (kinds) {
@@ -941,5 +972,5 @@
 
   return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
-    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
+    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

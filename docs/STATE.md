@@ -15,7 +15,7 @@
 |---|---|
 | Released | **Studio 3.10.15** (PR 175, `920253a`, 11 Dec, Paul's own typed "merge"; Publish run 48747476009 deploy success); Fact Find 6.6; RA 2.3; IA 2.1 |
 | Installed | Studio 3.10.15 on Paul's laptop (11 Dec 11:00 Athens, fingerprint `fc3bf52e3ead46b4`, 85 files) |
-| Building | NOTHING. Studio 3.10.16 RELEASED (PR 176, `1e05e57`, published). 3.10.17 items (a)-(g) queued in CLAUDE.md: not built until Paul's GO via WR Skills Fixes 1 |
+| Building | **Studio 3.10.17** (Paul's GO 11/12 13:11; tests 1,861 unit, browser 4,119 checks, 0 scripts failed): items (a)-(g) built; no key added (revision aaa unchanged); reader 3.10.16; tags `20261211b`. Waiting for WR Skills Fixes 1's retest, then Paul's own typed "merge" |
 | Contract | revision zz = item H's key format inside `settings.accepted` ONLY (no `payout`) |
 | Reader | stays 3.10.14 (no reader move) |
 | Tags | `?v=20261210e`; `PAGE_VERSION` 3.10.15 |

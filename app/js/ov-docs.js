@@ -644,7 +644,29 @@
   var KEEP_CELLS = ['life.lump', 'life.monthly', 'sev.lump', 'lsd.lump', 'lsd.monthly', 'ip.monthly', 'waiting', 'term'];
   function cellGet(l, k) { var p = k.split('.'); return p.length > 1 ? (l[p[0]] && typeof l[p[0]] === 'object' ? l[p[0]][p[1]] : undefined) : l[k]; }
   function cellSet(l, k, v) { var p = k.split('.'); if (p.length > 1) { if (!l[p[0]] || typeof l[p[0]] !== 'object') l[p[0]] = {}; l[p[0]][p[1]] = v; } else l[k] = v; }
-  function sameVal(a, b) { return calc.isNum(a) && calc.isNum(b) ? Math.abs(a - b) < 0.005 : String(a == null ? '' : a).trim() === String(b == null ? '' : b).trim(); }
+  /* Studio 3.10.17 (b, item G completed; WR Skills Fixes 1: "10% fixed" against "10.0%" and "Cover Summary" against "BrightRock Cover Summary" still raised "read again gives"): both sides are normalised before they are compared:
+     case, spacing and punctuation; an insurer's name (any printed form) left out; a percentage compared as its number, with the words that only describe it (fixed, p.a., per annum, yearly, annual, increase) left out. A real change
+     (another number, another product word) still differs. */
+  var PCT_FILL = /\b(fixed|p\s*a|per\s+annum|per\s+year|yearly|annual(ly)?|annum|increases?|escalations?|compulsory|level)\b/g;
+  function normText(v) {
+    var t = String(v == null ? '' : v).replace(/[   ]/g, ' ').toLowerCase();
+    calc.TRADE.forEach(function (x) { t = t.replace(new RegExp(x[0].source, 'gi'), ' '); });
+    t = t.replace(/\b(life|ltd|limited|\(pty\))\b(?=\s*$)/g, ' ');
+    return t.replace(/[^a-z0-9%.]+/g, ' ').replace(/(\D)\.|\.(\D|$)/g, '$1 $2').replace(/\s+/g, ' ').trim();
+  }
+  function pctOf(v) {
+    if (calc.isNum(v)) return { n: v, rest: '' };
+    var t = normText(v), m = t.match(/(\d+(?:\.\d+)?)\s*%/g); if (!m || m.length !== 1) return null;
+    return { n: Number(m[0].replace(/[%\s]/g, '')), rest: t.replace(/(\d+(?:\.\d+)?)\s*%/, ' ').replace(PCT_FILL, ' ').replace(/\s+/g, ' ').trim() };
+  }
+  function sameVal(a, b) {
+    if (calc.isNum(a) && calc.isNum(b)) return Math.abs(a - b) < 0.005;
+    var x = String(a == null ? '' : a).trim(), y = String(b == null ? '' : b).trim(); if (x === y) return true;
+    if (!x || !y) return false;
+    var p = pctOf(a), q = pctOf(b);
+    if (p && q && (/%/.test(x) || /%/.test(y))) return Math.abs(p.n - q.n) < 0.005 && p.rest === q.rest;
+    var nx = normText(x), ny = normText(y); return !!nx && nx === ny;
+  }
   /* Studio 3.10.11 (item 11, Paul 10/12 10:04): each child's own figures, read from the quote's TEXT. BrightRock prints per child, on its detail pages, "Child <name> <surname> ... R<permanent> or R<death> / R<monthly> monthly", and on
      "About the cover" the child's figures line just ABOVE its "Child: <name>" line. Returns { <first name, lower case>: { lsd, life, monthly } }. */
   var CH_AMT = 'R\\s?(\\d{1,3}(?:[ ,\\u00a0]?\\d{3})*(?:[.,]\\d{2})?)';
@@ -740,7 +762,7 @@
            (null, R0, "Not found") is no difference and no check; Paul's figure stays */
         if (k === 'life.monthly' && nl.type === 'death' && noFig(f)) { cellSet(nl, k, o); return; }
         if (k === 'term' && termWord(o) === termWord(f)) { cellSet(nl, k, o); return; }          /* item G4: "On death" = "Own death" = "Pays out: On/Own death" = "On your death": the same term, never a check */
-        if (sameVal(o, f)) return;
+        if (sameVal(o, f)) { if (!calc.isNum(o)) cellSet(nl, k, o); return; }          /* 3.10.17 (b): the same value in another form keeps Paul's form */
         /* Studio 3.10.16 (item 7, flaw 10, Paul's rule A3): the newest document's figure replaces a figure Paul only TICKED; a figure he TYPED is never replaced (both named in Checks); a document that gives nothing here replaces nothing */
         if (!(ol.typed && ol.typed[k]) && !noDocFig(f)) { nl.docWins = nl.docWins || {}; nl.docWins[k] = { was: o, doc: f }; replaced = true; return; }
         nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); });
@@ -773,7 +795,7 @@
     var note = [b.life, b.lsd, b.ip].filter(Boolean).join(' / '); if (note) item.note = note;
     if (Array.isArray(data.plan) && data.plan.length) item.plan = legacyPlan(data, file);          /* Studio 3.10.1: the estate protection card's benefits and facts (contract revision mm) */
     item.st = 'verify'; item.by = 'page'; item.src = src;
-    if (/capital\s*legacy/i.test(s(data.insurer) + ' ' + String(file || '')) && item.key !== 'will') fillWill(state, { company: s(data.insurer) || 'Capital Legacy', policyNo: data.policyNo, startDate: data.doc, premium: data.premium }, file);          // Studio 3.7 (item 9): a Capital Legacy plan is also the will line
+    if (/capital\s*legacy/i.test(s(data.insurer) + ' ' + String(file || '')) && item.key !== 'will') fillWill(state, { company: s(data.insurer) || 'Capital Legacy' }, file);          // Studio 3.10.17 (d): only the provider; the plan's number, start and premium stay on the legacy item alone (one item per policy number)          // Studio 3.7 (item 9): a Capital Legacy plan is also the will line
     return item;
   }
   /* The Follow-Up Appointment Summary Notes of a later meeting (round 2, 23 November): what each cover of block 11 has progressed since the Fact Find is added to that item's note, with where it came from, "(Summary Notes dd/mm)".
@@ -1578,8 +1600,10 @@
         for (j = i + 1; j < end; j++) { if (isNeedLine(j)) { end = j; break; } if (!bank) bank = CL_BANKS.exec(clLabel(lines[j])); if (/^\(\s*(accelerated|standalone)\s*\)/i.test(clLabel(lines[j]))) { mark = j; break; } }
         if (mark >= 0) { for (k = mark + 1; k < Math.min(lines.length, mark + 3); k++) { if (isNeedLine(k)) break; var a4 = plainAmts(k); if (a4) { inst = a4[0]; break; } } }
         else { for (k = i + 1; k < end; k++) { var a5 = plainAmts(k); if (a5) { inst = a5[0]; break; } } }
+        var own4 = plainAmts(i);          /* Studio 3.10.17 (g): the debt row's own amount (its cover), so it is never taken for the instalment */
+        if (inst !== null && own4 && own4.some(function (a) { return Math.abs(a - inst) < 1; })) inst = null;
         var name = lab.replace(/^debt\s*[-:\u2013]?\s*/i, '').replace(/\(([^)]*)\)/g, ' ').replace(CL_BANKS, ' ').replace(/[-\u2013,]+\s*$/, '').replace(/\s+/g, ' ').trim();
-        cur.debts.push({ name: name || lab, bank: bank ? bank[1] : null, instalment: inst });
+        cur.debts.push({ name: name || lab, bank: bank ? bank[1] : null, instalment: inst, lump: own4 ? own4[own4.length - 1] : null });
       }
     });
     centreRows(lines, blocks);
@@ -1854,7 +1878,7 @@
         if (l.type === 'debt') { var dd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && (calc.sameDebtName(s(x.name), l.debt) || (!!l.docDebt && calc.sameDebtName(s(x.name), l.docDebt))); })[0];
           /* Studio 3.10.2: the overview may name the one debt differently from the schedule (Bond - <town> against House - <town>): with ONE debt in the block and ONE debt line on this policy or quote, they are the same debt */
           if (!dd) { var one = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)); }), mine = calc.activeLines(ow.o).filter(function (x) { return x.type === 'debt'; }); if (one.length === 1 && (Array.isArray(b.debts) ? b.debts : []).length === 1 && mine.length === 1) dd = one[0]; }
-          if (dd) v = n(dd.instalment); }
+          if (dd) { v = n(dd.instalment); var ffBal = ((state.factFind && state.factFind.facts && state.factFind.facts.debts) || []).filter(function (fd) { return fd && (calc.sameDebtName(s(fd.desc || fd.type), l.debt) || (!!l.docDebt && calc.sameDebtName(s(fd.desc || fd.type), l.docDebt))); }).map(function (fd) { return n(fd.bal); }); if (calc.lumpLike(v, l, ow.o, [n(dd.lump)].concat(ffBal))) v = null; } }          /* Studio 3.10.17 (g): a cover amount is never the instalment */
         else if (calc.isNum(n(b.deathIncomePortion))) v = n(b.deathIncomePortion);
         if (!calc.isNum(v)) return;
         if (!isFF(file)) { var w0 = l.oldsrc && l.oldsrc[keys[0]], cv0 = cellGet(l, keys[0]); if (w0 && w0.file && w0.kind !== 'factfind-json' && !isFF(w0.file) && w0.file !== String(file) && calc.isNum(cv0) && !(l.ovFigs && Array.isArray(l.ovFigs[keys[0]]) && l.ovFigs[keys[0]].some(function (x) { return x && x.file === w0.file; }))) ovFig(l, keys[0], cv0, w0.file, w0.date);          // the figure an earlier Load took from another overview
@@ -2009,5 +2033,5 @@
     return { item: it, line: hit || null, msg: (file || 'A cession letter') + ': attached to ' + calc.nameNo(it.insurer, it.policyNo) + (hit ? ' (' + (hit.debt || 'a debt') + ', ' + rec.bank + ')' : '; no debt line on it matches ' + (rec.bank || 'its bank') + ' and the amount ceded') + '.' };
   }
   return { childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
-    applyCmp: applyCmp, childNames: childNames, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
+    applyCmp: applyCmp, childNames: childNames, sameVal: sameVal, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

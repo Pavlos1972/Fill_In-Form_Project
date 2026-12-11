@@ -4,6 +4,17 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.17: 11 December 2026 (Paul's GO 13:11; WR Skills Fixes 1's queued items (a)-(g))
+
+- No id, list or saved-file key added, removed or renamed (contract revision aaa unchanged); the reader stays 3.10.16. Page 3.10.17, tags `20261211b` (ov-schema, ov-calc, ov-store, ov-check, ov-docs, ov-ui, ov-present, ov-pdf; `folders-ui.js` on all four pages).
+- (a) Save renames the overview (and the linked Fact Find) in place to today's date: a connected folder waiting for Chrome's permission is asked once; with no folder and no browser move, the Save window offers today's name and the old file is removed (shared `folders-ui.js` `saveRenamed`).
+- (b) The re-read comparison normalises both sides (case, spacing, an insurer's name, a percentage as its number): the same value in another form is no "read again gives".
+- (c) One quote per id in a block (on opening and on every Save); a servicing quote moved to another kind is taken out of every block first.
+- (d) One item per policy number in block "other": the Will item lets go of a Capital Legacy plan's copied number, start date and premium; the legacy item keeps them.
+- (e) Retirement and investment Total rows and total sentences: "Not on file" (or "N/A" for an employer total of RAs) when no figure is on file, never R0.00 (Studio, PDF, Presentation). `calc.fundShow`, `calc.invShow`.
+- (f) The PDF's total sentences end with one full stop (no "p.m..").
+- (g) A classic overview's debt instalment is never a cover amount (`calc.lumpLike`); an earlier reading's lump sum raises no amber `debt.inst`.
+
 ## Client Overview Studio 3.10.16: 11 December 2026 (Paul's GO 11:01; WR Skills Fixes 1's brief against Paul's Rules Register)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed.** Overview contract revision aaa: OPTIONAL keys ADDED, none removed or renamed: on a line `docDebt` (the debt name as the document printed it, item 2), `docName` (a child's name as read, item 6), `age` (a child's age as printed, item 6), `ovFigs` { <cell>: [ { v, file, date } ] } (each classic overview's figure, item 1), `docWins` { <cell>: { was, doc } } (the newest document's figure replaced one only ticked, item 7; also on a policy or quote for `premium` etc.); on a group item's `statements[]` entry `booklet: true` (item 3). The group reading may return `docType` (`member` | `booklet`) and `memberName`.
