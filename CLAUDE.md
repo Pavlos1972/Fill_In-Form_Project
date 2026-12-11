@@ -61,7 +61,7 @@
 | Client Overview Studio | 3.10.17 released (11 December; contract revision bbb: `creditLife`, `creditFacility`, `creditLender`, `premiumRate`, `creditFor`, `movedFrom`, `premiumFrom`, `spouseOwn`, `docvOld`; reader 3.10.17) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 177, `3a77cf7` (11 December), Publish run 48779921378, deploy success |
-| Installed on Paul's laptop | Studio 3.10.16, 85 files, fingerprint `f263daa0c8a95002` (11 December, 11:12 UTC; live site PAGE_VERSION 3.10.16) |
+| Installed on Paul's laptop | Studio 3.10.17, 85 files, fingerprint `9d4d7f53ac5d484d` (11 December; live site PAGE_VERSION 3.10.17) |
 | Tests | 1,871 unit tests; browser suite 4,121 checks, 0 scripts failed (on `d058ed9`, the app merged as Studio 3.10.17; Tests run 48779709602 on `5045dae`: success) |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
