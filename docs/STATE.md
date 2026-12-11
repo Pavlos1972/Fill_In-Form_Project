@@ -14,7 +14,8 @@
 | Item | State |
 |---|---|
 | Released | **Studio 3.10.15** (PR 175, `920253a`, 11 Dec, Paul's own typed "merge"; Publish run 48747476009 deploy success); Fact Find 6.6; RA 2.3; IA 2.1 |
-| Building | NOTHING. Wait for a plan from WR Skills Fixes 1 that Paul has approved (Flaw 10 waits) |
+| Installed | Studio 3.10.15 on Paul's laptop (11 Dec 11:00 Athens, fingerprint `fc3bf52e3ead46b4`, 85 files) |
+| Building | NOTHING. Wait for the 3.10.16 brief from WR Skills Fixes 1 after Paul's GO (Flaw 10 waits). Unmerged on this branch: `7e7c16f` (staff name replaced), ships with the next pull request |
 | Contract | revision zz = item H's key format inside `settings.accepted` ONLY (no `payout`) |
 | Reader | stays 3.10.14 (no reader move) |
 | Tags | `?v=20261210e`; `PAGE_VERSION` 3.10.15 |

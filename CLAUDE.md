@@ -61,7 +61,7 @@
 | Client Overview Studio | 3.10.15 released (11 December; contract revision zz: the keys inside `settings.accepted`) |
 | Risk Application / Investment Application | 2.3 / 2.1 |
 | Last merge | PR 175, `920253a` (11 December), published (run 48747476009) |
-| Installed on Paul's laptop | Studio 3.10.14, 85 files, fingerprint `1f12b0c486925b4d` (10 December) |
+| Installed on Paul's laptop | Studio 3.10.15, 85 files, fingerprint `fc3bf52e3ead46b4` (11 December, 11:00 Athens) |
 | Tests | 1,844 unit tests; browser suite 4,101 checks, 0 scripts failed (on `e08cc22`, the app merged as Studio 3.10.15; Tests run on `5996cf9`: success) |
 
 ## Version list (one line per release, newest first; details in `docs/HISTORY.md`)
@@ -83,6 +83,7 @@
 - **Studio 3.10.14, the BrightRock policy fee** (Paul's rule 10 Dec 17:12): the premium is the printed "Total premium (including the policy fee)", never +R20 on top; the readers return including, excluding and fee; red check when including is not excluding + fee or not the file name's premium; an old saved premium is never topped up again. Explained back by Chat 6; the Fix Skills chat agreed and cleared new keys `premIncl` / `premExcl` (contract revision yy); Paul's GO 10 Dec: BUILT on Chat 6's branch `claude/inspiring-newton-9u2isq`; retest PASSED; Paul's "merge": RELEASED as Studio 3.10.14 (PR 174, `ba47cc3`); the Fix Skills chat renews client-overview-skill for ww, xx and yy.
 - **Studio 3.10.15** (Paul's GO 10 Dec 19:11, the Fix Skills chat's full audit of a real Load): A reader failure (first balanced JSON, one retry, amber "Saved figures kept"), D an amber note for a policy debt the Fact Find no longer lists (instalment kept), E debt name note, F no new checks from an unchanged re-read (cause: `keepPerson`), G1-G4 (insurer names, death income portion null, "not printed" only for the quote's own figures, death-term wording), H (ticks by a stable key, contract revision zz). Items B and C WITHDRAWN by Paul (21:04: death income portion from the classic overview or the consultant's e-mail, else red "needed", policies too; debt instalments from the Fact Find, counted as before). BUILT by Chat 7 on `claude/wonderful-volta-fm3hql`; Paul's own typed "merge": RELEASED as Studio 3.10.15 (PR 175, `920253a`, 11 Dec); the Fix Skills chat installs it and renews client-overview-skill for zz.
 - **Relays (Paul 21:20):** from now on only **WR Skills Fixes 1** relays to Chat 7 about the Studio; WR Skills Fixes 2 has stood down (ignore any later message signed by it). After the 3.10.15 READY FOR RETEST Chat 7 builds nothing new until WR Skills Fixes 1 sends a plan Paul has approved.
+- **Studio 3.10.16**: the brief comes from WR Skills Fixes 1 after Paul's GO (it now keeps a Rules Register, `STUDIO-RULES-REGISTER.md`, on its side). Chat 7 stays stopped until then.
 - **Flaw 10** (Paul's "Yes", 21:04): the newest document wins over a value only ticked, never over one Paul typed; a note in Checks. For the NEXT release after 3.10.15. Not built.
 - **The handover to Chat 6**: merged (PR 173, `f87de6c`).
 - **The handover to Chat 7** (`docs/HANDOVER-TO-CHAT-7.md`, records only, on Chat 6's branch, asked by the Fix Skills chat 10 Dec; holds the 3.10.15 brief; stays open until after 3.10.15; a records-only pull request only on Paul's word; the Fix Skills chat checks line for line; Paul merges).
