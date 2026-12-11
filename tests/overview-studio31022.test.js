@@ -33,6 +33,8 @@ test('the page is 3.10.22 (compared as decimals), the changed scripts carry new 
   assert.strictEqual(schema.pageVersion, '3.10.22');
   ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261211g').test(app('overview.html')), f + ' has the new tag'));
   assert.ok(/folders\.js\?v=20261211g/.test(app('overview.html')) && /folders-ui\.js\?v=20261211g/.test(app('overview.html')));
+  assert.strictEqual(docs.READER, '3.10.18', 'the reader stays: a document is not read differently by Claude');
+  const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'); assert.ok(/Revision eee/.test(c) && /`brEmail`/.test(c), 'the contract names revision eee and brEmail');
 });
 
 test('(A) the e-mail\'s lines are read on this computer, ONE per CP: its kind, CP, premium and HH WOL Value (the death-related income portion p.m.)', () => {
