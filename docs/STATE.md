@@ -47,6 +47,8 @@ Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-
 
 ## (was) Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
 
+## 3.10.20 RETEST PASSED on `cfd97ad` (WR Skills Fixes 1): WAITING FOR PAUL'S OWN TYPED "merge". 3.10.21 explain-back + defaults APPROVED (offerExpires = contract eee). FNA balance question with Paul.
+
 ## Studio 3.10.20 BUILT (11 Dec; WR Skills Fixes 1 cleared the start after installing 3.10.19 at 16:08, fingerprint `6819f0bed4fcd06f`). Waiting for its retest, then Paul's own typed "merge". No key, READER 3.10.18, page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present).
 
 | Removed from the Presentation and the PDF (Studio + Checks keep them) | Where |
