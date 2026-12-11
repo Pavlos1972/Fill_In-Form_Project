@@ -219,6 +219,7 @@
         if (!p) { ROW = it.id; add('debt.gone', 'policies', where, 'The policy covers ' + (l.debt || 'a debt') + (calc.isNum(lump) ? ' (' + fmtR(lump) + ')' : '') + '; the Fact Find no longer lists it - check whether the cover must change.', l.id, 'Not in the Fact Find'); return; }
         var ffName = String(p.ff.desc || p.ff.type || '').trim();
         if (ffName && l.debt && norm(ffName) !== norm(l.debt) && !calc.sameDebtName(ffName, l.debt)) { ROW = it.id; add('debt.ffname', 'policies', where, (l.debt || 'Debt') + ': Fact Find: ' + ffName + (p.ff.prov ? ' (' + p.ff.prov + ')' : '') + '.', l.id, 'Fact Find: ' + ffName); }
+        else if (l.docDebt && norm(l.docDebt) !== norm(l.debt)) { ROW = it.id; add('debt.ffname', 'policies', where, l.debt + ': the schedule names it ' + l.docDebt + '; the Fact Find\u2019s name is shown.', l.id, 'Schedule: ' + l.docDebt); }          /* Studio 3.10.16 (item 2, rule B4): the Fact Find's name is on the table; the schedule's own wording here only */
       });
     });
     /* Studio 3.10.5 (Paul 08/12 18:39, item 4): cession letters (amber): a letter whose bank or ceded amount does not match a debt line of its policy; a letter whose policy is not on this overview; a debt line to be ceded with no letter */
@@ -298,6 +299,24 @@
       if (ow.o.keptDiff) Object.keys(ow.o.keptDiff).forEach(function (k) { say('', k, ow.o.keptDiff[k]); });
       calc.activeLines(ow.o).forEach(function (l) { if (l.keptDiff) Object.keys(l.keptDiff).forEach(function (k) { say((l.debt || l.label || l.type) + ':', k, l.keptDiff[k]); }); });
     });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.16 (item 1, Paul's rule A9): the newest classic overview's figure is used; an older classic overview that printed another figure for the SAME line is named (both figures, both dates) */
+      var dk = function (x) { var p = schema.parseDMY(x || ''); return p ? p.y * 10000 + p.m * 100 + p.d : 0; };
+      calc.activeLines(ow.o).forEach(function (l) {
+        if (!l.ovFigs || typeof l.ovFigs !== 'object') return;
+        Object.keys(l.ovFigs).forEach(function (k) {
+          var list = (Array.isArray(l.ovFigs[k]) ? l.ovFigs[k] : []).filter(function (x) { return x && isNum(x.v); }).slice().sort(function (a, b) { return dk(b.date) - dk(a.date); }); if (list.length < 2) return;
+          var top = list[0], olds = list.slice(1).filter(function (x) { return Math.abs(x.v - top.v) >= 0.005 && dk(x.date) < dk(top.date); }); if (!olds.length) return;
+          var what = l.type === 'debt' ? (l.debt || 'Debt') + ' instalment' : l.type === 'death' ? 'Death-related income portion' : ((schema.lineTypesById[l.type] || {}).l || l.type);
+          ROW = ow.o.id; add('old.ovdiff', ow.block, ow.where, what + ': the newest classic overview (' + (top.date || 'no date') + ') prints ' + calc.fmtR2(top.v) + '; ' + olds.map(function (x) { return 'an older one (' + (x.date || 'no date') + ') printed ' + calc.fmtR2(x.v); }).join('; ') + ' - the newest is used.', l.id, 'Older overview differs');
+        });
+      });
+    });
+    oldOwners.forEach(function (ow) {          /* Studio 3.10.16 (item 7, flaw 10, Paul's rule A3): the newest document's figure replaced one Paul only ticked (never one he typed): both named, until he ticks again */
+      var fig = function (v) { return v == null || v === '' ? 'nothing' : calc.isNum(v) ? calc.fmtR2(v) : String(v); };
+      var say = function (what, k, d) { ROW = ow.o.id; add('reread.newer', ow.block, ow.where, (what ? what + ' ' : '') + k.replace('.monthly', ' (monthly)').replace('.lump', '') + ': the newest document gives ' + fig(d.doc) + '; you had ticked ' + fig(d.was) + ' (not typed), so the document\u2019s figure is used.', null, 'Read again: the newest document\u2019s figure'); };
+      if (ow.o.docWins && !(ow.o.st === 'confirmed' && ow.o.by === 'person')) Object.keys(ow.o.docWins).forEach(function (k) { say('', k, ow.o.docWins[k]); });
+      calc.activeLines(ow.o).forEach(function (l) { if (l.docWins && !(l.st === 'confirmed' && l.by === 'person')) Object.keys(l.docWins).forEach(function (k) { say((l.debt || l.name || l.label || l.type) + ':', k, l.docWins[k]); }); });
+    });
     oldOwners.forEach(function (ow) {          /* Studio 3.10.11 (item 11, Paul 10/12 10:04): each child's own figures */
       var F = function (v) { return v == null || v === '' ? 'nothing' : calc.isNum(v) ? calc.fmtR2(v) : String(v); }, W = function (k) { return k.replace('life.lump', 'life cover').replace('lsd.lump', 'lump sum disability').replace('life.monthly', 'income portion (life cover)').replace('lsd.monthly', 'income portion (lump sum disability)'); };
       calc.activeLines(ow.o).forEach(function (l) {
@@ -308,6 +327,10 @@
       var kids = calc.activeLines(ow.o).filter(function (l) { return l.type === 'child'; }), sig = function (l) { return ['life', 'lsd'].map(function (pid) { var c = l[pid] || {}; return [c.lump, c.monthly].join('/'); }).join('|'); };
       var same = kids.length > 1 && kids.some(function (a, i) { return kids.some(function (b, j) { return j > i && String(a.name || '').toLowerCase() !== String(b.name || '').toLowerCase() && sig(a) === sig(b) && /[1-9]/.test(sig(a)) && !(a.match === 'factfind' && b.match === 'factfind'); }); });          // the Fact Find giving both children the same costs explains it
       if (same) { ROW = ow.o.id; add('child.same', ow.block, ow.where, 'The child lines ' + kids.map(function (k) { return k.name; }).filter(Boolean).join(' and ') + ' have exactly the same figures: each child\u2019s own figures should be checked against the quote.', null, 'Two children, one set of figures'); }
+      /* Studio 3.10.16 (item 6, flaw 4): two child lines with ONE name while the Fact Find has different children: neither the quote's own figures nor the ages proved which child each line is */
+      var ffk = (facts && facts.children) || [], nm = function (l) { return norm(String(l.name || '').trim().split(/\s+/)[0] + ' ' + String(l.sname || '')); };
+      var twice = kids.filter(function (l) { return String(l.name || '').trim() && kids.filter(function (o) { return nm(o) === nm(l); }).length > 1; });
+      if (twice.length && ffk.length > 1) { ROW = ow.o.id; add('child.samename', ow.block, ow.where, twice.length + ' child lines carry the name ' + (twice[0].name + ' ' + (twice[0].sname || '')).trim() + '; the Fact Find\u2019s children are ' + ffk.map(function (c) { return (c.name + ' ' + (c.sname || '')).trim(); }).join(' and ') + ': check which line is which child.', null, 'Two children, one name'); }
     });
     oldOwners.forEach(function (ow) {          /* Studio 3.10.7 (Paul 10:36, rule 2): an income portion of a BrightRock quote that is not printed on the quote, named */
       calc.unprintedOf(ow.o, ow.o.printCheck).forEach(function (u) {          /* Studio 3.10.15 (item G3): never a figure from the e-mail or the classic overview */ var l = calc.activeLines(ow.o).filter(function (x) { return x.id === u.line; })[0]; if (!l) return; ROW = ow.o.id;
@@ -461,6 +484,10 @@
         var l = p.line, d = p.ff, wasBlank = blank(l.debt);
         if (wasBlank && (d.desc || d.type)) { l.debt = d.desc || d.type; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
         if (blank(l.bank) && d.prov && (wasBlank || isDebt(l, d))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
+        /* Studio 3.10.16 (item 2, Paul's rule B4): the debt line's NAME is the matched Fact Find debt's (the quote or schedule may print an old town); the match stays as before (its name, else its balance and term) and the bank
+           rule B3 is untouched. What the document printed is kept in docDebt (named in Checks only); a name Paul typed is never replaced. */
+        var ffn = String(d.desc || d.type || '').trim();
+        if (!wasBlank && ffn && norm(l.debt) !== norm(ffn) && isDebt(l, d) && !(l.typed && l.typed.debt)) { if (blank(l.docDebt)) l.docDebt = l.debt; l.debt = ffn; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
       });
       lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {
         var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (isDebt(l, own.ff) || (l.via && l.via.debt));

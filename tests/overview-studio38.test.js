@@ -98,7 +98,7 @@ test('item 6: the order is the quote\'s e-mail, then the newest overview (same C
 test('item 7: a debt line matched to a Fact Find debt by its balance and term (named differently) takes that debt\'s bank', () => {
   const s = LV.build(OV); check.settleAll(s);
   const d = ofType(sv(s, LV.CP.shortfall), 'debt');
-  assert.strictEqual(d.debt, 'House - Ridgeway'); assert.strictEqual(d.bank, 'Absa', 'the quote\'s House - Ridgeway is the Fact Find\'s House - Elmwood (Primary): same balance and term');
+  assert.strictEqual(d.debt, 'House - Elmwood (Primary)'); assert.strictEqual(d.docDebt, 'House - Ridgeway', 'Studio 3.10.16 (rule B4): the Fact Find\'s name, the quote\'s kept in docDebt'); assert.strictEqual(d.bank, 'Absa', 'the quote\'s House - Ridgeway is the Fact Find\'s House - Elmwood (Primary): same balance and term');
   const s2 = LV.build(OV), d2 = ofType(sv(s2, LV.CP.shortfall), 'debt'); d2.life.lump = 1900000; check.settleAll(s2);
   assert.ok(!d2.bank, 'another balance is another debt (a new bond): no bank carried');
 });
@@ -135,6 +135,6 @@ test('item 10 and 3.7.1: the PDF and the Presentation show only the Value of you
 });
 
 test('the page is 3.8, the layout stays 0.1; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|20261210[abcde])').test(app('overview.html')), f));
+  assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1a))').test(app('overview.html')), f));
 });

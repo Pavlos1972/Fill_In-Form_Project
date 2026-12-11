@@ -4,6 +4,13 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.16: 11 December 2026 (Paul's GO 11:01; WR Skills Fixes 1's brief against Paul's Rules Register)
+
+- **No id, list, box or choice of the Fact Find or the two applications changed.** Overview contract revision aaa: OPTIONAL keys ADDED, none removed or renamed: on a line `docDebt` (the debt name as the document printed it, item 2), `docName` (a child's name as read, item 6), `age` (a child's age as printed, item 6), `ovFigs` { <cell>: [ { v, file, date } ] } (each classic overview's figure, item 1), `docWins` { <cell>: { was, doc } } (the newest document's figure replaced one only ticked, item 7; also on a policy or quote for `premium` etc.); on a group item's `statements[]` entry `booklet: true` (item 3). The group reading may return `docType` (`member` | `booklet`) and `memberName`.
+- Checks: `old.ovdiff` (item 1), `reread.newer` (item 7), `child.samename` (item 6); `debt.ffname` now names the schedule's own wording when the Fact Find's name is shown (item 2).
+- `ov-check.fillDebtNames`: a matched debt line takes the Fact Find's name (rule B4). `ov-docs.keepPerson` / `keepItem`: lines matched by type, life and own name only; ticked vs typed (rule A3); `typed` carried to the next reading. `ov-docs.applyOldFigures` / `oldMissing`: the newest classic overview wins, its R0 included (rule A9). `ov-docs.placeGroupDoc` / `isBooklet` / `attachStatement`: rule A10. `ov-docs.childNames`: item 6. `ov-present.head`: item 4.
+- Page 3.10.16, reader 3.10.16 (`READS.childAge`); tags `20261211a` for `css/overview.css`, `ov-schema.js`, `ov-calc.js`, `ov-check.js`, `ov-docs.js`, `ov-ui.js`, `ov-present.js`.
+
 ## Client Overview Studio 3.10.15: 10 December 2026 (Paul's GO 19:11; the Fix Skills chat's full audit of a real Load)
 
 - **No id, list, box or choice of the Fact Find or the two applications changed. No overview contract key added or removed; contract revision zz (items H): the format of the keys INSIDE `settings.accepted` (stable `k2|id|where|subject`; older `id|where|message` keys still read and moved on Open); the reader stays 3.10.14.** A display rule and the checks only.

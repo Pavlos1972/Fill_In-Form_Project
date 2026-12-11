@@ -9,12 +9,13 @@
 - **Only Paul's own typed "merge" in this chat merges.** No pull request until Paul says. `gh api` REST only.
 - Reports: plain, short, tabulated. A build ready to retest ends with a "FROM CHAT 7 - ... READY FOR RETEST" block (branch, app commit, what to retest, questions). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## Current state (10 December 2026, late evening)
+## Current state (11 December 2026)
 
 | Item | State |
 |---|---|
-| Released | Studio 3.10.14 (PR 174, `ba47cc3`); Fact Find 6.6; RA 2.3; IA 2.1 |
-| Building | **Studio 3.10.15**: A, D (narrowed), E, F, G1-G4, H. **B and C withdrawn by Paul (21:04).** On this branch, NOT merged |
+| Released | **Studio 3.10.15** (PR 175, `920253a`, 11 Dec, Paul's own typed "merge"; Publish run 48747476009 deploy success); Fact Find 6.6; RA 2.3; IA 2.1 |
+| Installed | Studio 3.10.15 on Paul's laptop (11 Dec 11:00 Athens, fingerprint `fc3bf52e3ead46b4`, 85 files) |
+| Building | **Studio 3.10.16** (Paul's GO 11/12 11:01; tests 1,852 unit, browser 4,114 checks, 0 scripts failed): items 1-7 built, item 8 investigated (no change, guard test). Contract revision aaa (`docDebt`, `docName`, `age`, `ovFigs`, `docWins`, `statements[].booklet`); reader 3.10.16; tags `20261211a`. Waiting for WR Skills Fixes 1's retest, then Paul's own typed "merge". Also on this branch: `7e7c16f` (staff name replaced) |
 | Contract | revision zz = item H's key format inside `settings.accepted` ONLY (no `payout`) |
 | Reader | stays 3.10.14 (no reader move) |
 | Tags | `?v=20261210e`; `PAGE_VERSION` 3.10.15 |
@@ -24,7 +25,7 @@
 | Item | State | Where |
 |---|---|---|
 | A | first balanced JSON; one retry; error names file and reason; a failed re-read of a document read before: amber "Saved figures kept" | `ov-docs.js` `firstObject`, `parseReply`, `readWithClaude`; `ov-ui.js`; `overview.css` |
-| B | WITHDRAWN (Paul 21:04): death income portion from the classic overview's WOL section or Lizelle's e-mail, else red "needed", policies too: as on `ba47cc3` | none |
+| B | WITHDRAWN (Paul 21:04): death income portion from the classic overview's WOL section or the consultant's e-mail, else red "needed", policies too: as on `ba47cc3` | none |
 | C | WITHDRAWN (Paul 21:04): a debt's instalment is what the client pays the bank, from the Fact Find, counted as before; no `payout`, no reader move | none |
 | D | narrowed: one amber `debt.gone` note when a policy covers a debt the Fact Find no longer lists; the instalment is never removed (Fact Find first, the classic overview second, a difference amber) | `ov-check.js` |
 | E | `debt.ffname` amber note in Checks only | `ov-check.js` |

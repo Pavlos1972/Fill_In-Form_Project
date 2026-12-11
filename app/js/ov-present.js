@@ -76,8 +76,13 @@
     var bl = P.tabBlocks(state(), b.id); if (bl.length < 2 || P.TAB_OF[b.id] === 'servicing') return '';          /* Studio 3.9.2: the servicing quotes have one compact "1 of n" selector instead (svSwitch) */
     return '<span class="pchips blk">' + bl.map(function (id) { return '<button type="button" class="pchip' + (id === b.id ? ' on' : '') + '" data-act="blk" data-b="' + id + '">' + esc(BLOCK_SHORT[id] || id) + '</button>'; }).join('') + '</span>';
   }
-  function head(b, right) { var sv = P.TAB_OF[b.id] === 'servicing';          /* Studio 3.9.2 (Paul: never "change"): every servicing page is headed "Servicing quotes", as its tab, with the servicing icon */
-    return '<div class="phead"><span class="pico">' + ico(sv ? 'policies' : b.id) + '</span><h2 class="ptitle">' + esc(sv ? 'Servicing quotes' : b.title) + '</h2>' + blockChips(b) + '<span class="sp"></span>' + (right || '') + '</div>'; }
+  /* Studio 3.10.16 (item 4, Paul's GO 11/12 11:01): the tab the page is drawn under (Needs & shortfall shows a servicing FNA's block, whose own tab is Servicing quotes) */
+  function curTab() { var id = ps.tab === 'needs' ? 'needs' : ps.tab === 'retire' ? 'retirement' : P.TAB_OF[ps.tab]; return P.TABS.filter(function (t) { return t.id === id; })[0] || null; }
+  function head(b, right) { var t = curTab(), sv = t ? t.id === 'servicing' : P.TAB_OF[b.id] === 'servicing';          /* Studio 3.9.2 (Paul: never "change"): every servicing page is headed "Servicing quotes", as its tab, with the servicing icon */
+    /* Studio 3.10.16 (item 4): a page is headed with its TAB's label (Needs & shortfall, never "Servicing quotes" for the servicing FNA shown there; Your risk policy); a tab that holds several pages, each with its own button
+       (New policy quotes, Investments & goals), keeps each page's own name over those buttons; the Business page keeps the business's name after the label ("Business: <name>", nothing removed, rule 17) */
+    var title = sv ? 'Servicing quotes' : t && (t.blocks.length === 1 || t.id === 'needs') ? (b.id === 'business' && b.title && b.title !== 'Your business' ? t.l + ': ' + b.title : t.l) : b.title, icon = sv ? 'policies' : t && t.id === 'needs' && !IC[b.id] ? 'fna' : b.id;
+    return '<div class="phead"><span class="pico">' + ico(icon) + '</span><h2 class="ptitle">' + esc(title) + '</h2>' + blockChips(b) + '<span class="sp"></span>' + (right || '') + '</div>'; }
   function empty(text) { return '<p class="pempty">' + esc(text) + '</p>'; }
   function note(text) { return '<p class="pnote">' + esc(text) + '</p>'; }
   function ageText(age) { return age ? '\nAge ' + age : ''; }
