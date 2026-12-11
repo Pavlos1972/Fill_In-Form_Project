@@ -15,7 +15,7 @@
 |---|---|
 | Released | **Studio 3.10.15** (PR 175, `920253a`, 11 Dec, Paul's own typed "merge"; Publish run 48747476009 deploy success); Fact Find 6.6; RA 2.3; IA 2.1 |
 | Installed | Studio 3.10.15 on Paul's laptop (11 Dec 11:00 Athens, fingerprint `fc3bf52e3ead46b4`, 85 files) |
-| Building | NOTHING. Wait for the 3.10.16 brief from WR Skills Fixes 1 after Paul's GO (Flaw 10 waits). Unmerged on this branch: `7e7c16f` (staff name replaced), ships with the next pull request |
+| Building | **Studio 3.10.16** (Paul's GO 11/12 11:01): items 1-7 built, item 8 investigated (no change, guard test). Contract revision aaa (`docDebt`, `docName`, `age`, `ovFigs`, `docWins`, `statements[].booklet`); reader 3.10.16; tags `20261211a`. Waiting for WR Skills Fixes 1's retest, then Paul's own typed "merge". Also on this branch: `7e7c16f` (staff name replaced) |
 | Contract | revision zz = item H's key format inside `settings.accepted` ONLY (no `payout`) |
 | Reader | stays 3.10.14 (no reader move) |
 | Tags | `?v=20261210e`; `PAGE_VERSION` 3.10.15 |

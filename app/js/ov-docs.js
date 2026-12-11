@@ -114,7 +114,7 @@
   /* ---------- reading with Claude (only when switched on) ---------- */
   var RULES = 'Answer with ONE JSON object and nothing else. Amounts are plain numbers in rand (no R, no spaces, no commas); percentages are plain numbers (10 means 10%); dates are dd/mm/yyyy. Copy only what the document says: if you cannot find ' +
     'a figure, write null, never a guess. Write "N/A" only where the document marks a cell as not applicable. Do not add, work out or round anything.';
-  var LINE = '{ "type": "household" | "child" | "debt" | "death" | "dread" | "other", "label": "text", "term": "text as printed", "name": "child first name", "sname": "child surname", "debt": "debt name as printed", "bank": "bank", "accelerated": true | false | null, ' +
+  var LINE = '{ "type": "household" | "child" | "debt" | "death" | "dread" | "other", "label": "text", "term": "text as printed", "name": "child first name, EXACTLY as printed for THIS child (each child has its own name: never repeat one child\'s name on another child\'s line)", "sname": "child surname", "age": n (the child\'s age as printed for THIS child, or null), "debt": "debt name as printed", "bank": "bank", "accelerated": true | false | null, ' +
     '"life": { "lump": n, "monthly": n }, "sev": { "lump": n }, "lsd": { "lump": n, "monthly": n }, "ip": { "monthly": n }, "waiting": "text as printed", "abi": n | "Not found", "tracker": n (this need\'s OWN need-specific tracker or extra benefit increase as printed, 0 when it has none; null when not printed) }';
   /* Studio 3.5.1 (Paul 16:23): whether the document itself says it has a change moment pay-out; the glossary's definition is never a statement */
   var CMP_Q = 'CHANGE MOMENT PAY-OUT (BrightRock): search EVERY page of the document for an explicit statement about THIS document\'s change moment pay-out; the glossary or a definition of what a change moment pay-out is, is NOT a statement. Give "cmpStatus": "has" when it says the pay-out applies or prints its value, "none" when it says there is no change moment pay-out or that the cover does not qualify for one, "not stated" when it says neither; and "cmpReason": the reason it gives when there is none, as printed, else null.';
@@ -154,7 +154,7 @@
       'The need-by-need lines (types household, child, debt, death, dread) belong ONLY to a BrightRock policy: for a BrightRock policy give one line for each need. For EVERY OTHER insurer (Liberty, Discovery, Old Mutual, Momentum, Sanlam, Hollard ...) a policy is ONE row with its benefits: give exactly ONE line of type "other", labelled with the product name, whose "life", "sev", "lsd" and "ip" cells hold the amounts of that policy\'s benefits (the lump sums, and the income protector a month). ' +
       'NEVER use the types household, child, debt, death or dread for a policy that is not BrightRock, whatever the schedule lists.',
     group: 'This is a group risk benefit statement, a membership certificate or a pension / provident fund statement (it may be a scan or a print made of pictures: read the page images). Return { "provider": "text", "statementDate": "dd/mm/yyyy", "basis": "e.g. 1.5 x insurance salary", "paidBy": "employer" | "employee" | "both" | null, "monthlyCost": n, "ipWaiting": "text", "aci": n, "abi": n, ' +
-      '"salary": n (the annual benefit or pensionable salary as printed, or null), "life": { "amount": n, "endAge": "age or Whole of life as printed", "multiple": n (the death benefit as a multiple of salary when printed, e.g. 4 for 4x GLA, else null) }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "...", "period": "the initial period of the income disability benefit as printed, or null" }, "funeral": { "amount": n (the member\'s own funeral cover), "spouse": n, "children": n (or the children\'s cover as printed), "endAge": "..." }, "value": n (fund value), "employerName": "the EMPLOYER (company) the statement or certificate is for, as printed, or null", "fundName": "the pension / provident / umbrella fund\'s own name, as printed, or null", "policyNo": "the member or policy number as printed, or null", "broker": "the broker or financial adviser the statement names, as printed, or null", "contribWords": "the contributions exactly as the statement words them, e.g. EE 0.00% ER 3.450%, or null", "employer": n (a month, only as printed), "employee": n (a month, only as printed), "startDate": "dd/mm/yyyy (when the client joined the fund, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null" }. ' +
+      '"salary": n (the annual benefit or pensionable salary as printed, or null), "life": { "amount": n, "endAge": "age or Whole of life as printed", "multiple": n (the death benefit as a multiple of salary when printed, e.g. 4 for 4x GLA, else null) }, "sev": { "amount": n, "endAge": "..." }, "lsd": { "amount": n, "endAge": "..." }, "ip": { "amount": n (a month), "endAge": "...", "period": "the initial period of the income disability benefit as printed, or null" }, "funeral": { "amount": n (the member\'s own funeral cover), "spouse": n, "children": n (or the children\'s cover as printed), "endAge": "..." }, "value": n (fund value), "employerName": "the EMPLOYER (company) the statement or certificate is for, as printed, or null", "fundName": "the pension / provident / umbrella fund\'s own name, as printed, or null", "docType": "member" (a statement for THIS member: it prints the member\'s name or membership number and his or her OWN fund credit or benefit amounts, e.g. a Member Fund Credit Estimate or benefit statement) | "booklet" (general information for every member: a fund booklet, member guide, benefit fact sheet or rules, with general percentages and no figures of this member) | null, "memberName": "the member\'s name as printed on a member statement, or null", "policyNo": "the member or policy number as printed, or null", "broker": "the broker or financial adviser the statement names, as printed, or null", "contribWords": "the contributions exactly as the statement words them, e.g. EE 0.00% ER 3.450%, or null", "employer": n (a month, only as printed), "employee": n (a month, only as printed), "startDate": "dd/mm/yyyy (when the client joined the fund, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null" }. ' +
       'Write "Not found" in endAge when the statement does not give the age a benefit ends.',
     investment: 'This is an investment or retirement annuity statement or schedule. Return { "provider": "text", "product": "text", "policyNo": "text", "valueDate": "dd/mm/yyyy", "valueKind": "schedule", "gross": n (fund value), "penalty": n (Section 14 transfer penalty), "startDate": "dd/mm/yyyy (the start or inception date, or null)", "returnRate": n (ONLY a rate of return the statement itself states, else null; never work one out), "returnBasis": "how the statement words that rate, e.g. p.a. (IRR to 30/09/2026), or null", "aci": n (the yearly contribution increase; write "Not found" if the schedule does not give it), "monthly": n (the monthly premium or contribution) }.',
     astute: 'PREMIUM STRUCTURE (Studio 3.10.13, Paul\'s rule): the "Premium structure" (also printed as premium pattern, premium escalation or premium increase) holds BOTH the ACI and the ABI. The premium pattern is the ACI: give it in "aciText" in a few words, e.g. "Age rated", "10% fixed", "7.5% + age rated" ("AGE" over "LIFE COVER RATED" on two lines is "Age rated"). The cover or benefit increase (e.g. "Cover Increase 7 %", benefit increase, cover escalation) is the ABI: give it in "abi" as a number (7), NEVER in "aciText". Also give "premiumStructure": the Premium structure line exactly as printed (both lines when it is split), or null. '+ 'This is an Astute report. Return { "reportDate": "dd/mm/yyyy", "investments": [ { "provider": "text", "product": "text", "policyNo": "text", "startDate": "dd/mm/yyyy or null", "gross": n, "monthly": n, "page": n } ], ' +
@@ -188,7 +188,7 @@
       '"numbers": [ "every CP or quote number the e-mail names, as printed" ], "reason": "the underwriters\' reason for the loading or loadings, in ONE or two short sentences in their own words (for example: raised blood pressure at the medical)", "kind": "medical" | "occupational" | "other" | null }. ' +
       'A BrightRock reply states the reason in ONE paragraph that starts "Our decision is based on the information we received -" and ends before "Here\'s a summary of the terms we offered": return exactly those reasons, without the lead-in; when there is no such paragraph write null for the reason. ' +
       'Write null for anything the e-mail does not say. Copy the reason as the e-mail states it; never work anything out, never guess, and never copy the client\'s ID number, telephone number or e-mail address.',
-    cmp: 'This is a BrightRock change moment pay-out guide. Read the WHOLE guide, every page, not only the first table. Return { "number": "the CP number", "policyNo": "the policy number when the guide prints one, else null", "activationDate": "dd/mm/yyyy", "activationText": "the date the pay-out will be activated EXACTLY as the guide prints it", "asAt": "the date the guide gives its pay-out values and projections as at, EXACTLY as printed", "growth": "the yearly growth rate EXACTLY as printed, e.g. 5.0%", "growthText": "the growth sentence EXACTLY as printed, e.g. Your current pay-out amount will grow by 5.0% at each policy anniversary", "generated": "the date this document was generated, EXACTLY as printed", "retirementAge": "the Retirement age on page 1, as printed, or null", "monthlyBegin": "the date the regular monthly pay-outs will begin, EXACTLY as printed, or null", "monthlyEnd": "the date the monthly payments will end, EXACTLY as printed, or null", "monthlyIncrease": "the yearly pay-out increase EXACTLY as printed, e.g. 5.0%, or null", "projGrowth": [ { "date": "as printed", "age": "the age next, as printed", "amount": n } ] (the growth projection table before the pay-out date, EVERY row as printed, never a year the guide does not print), "projMonthly": [ { "date", "age", "amount": n } ] (the monthly pay-outs after the pay-out date, every row as printed), "projChild": [ { "title": "the childcare heading as printed", "rows": [ { "date", "age", "amount": n } ] } ] ([] when the guide has none), "reason": "BrightRock\'s reason, only if it gives no pay-out, else null", "rows": [ { "key": "total" | "retirement" | "childcare" | "child", "label": "the row\'s wording EXACTLY as printed, e.g. Total for all your needs, Your retirement needs, or a child\'s row", "name": "child first name", "sname": "child surname", "today": n, "projected": n, "payoutDate": "the pay-out date of THIS row exactly as printed, or null when this row prints none (never copy another row\'s date)" } ] }. The rows in the guide\'s own order, from its summary block (Total for all your needs first, then each need, with a child row for each child).'
+    cmp: 'This is a BrightRock change moment pay-out guide. Read the WHOLE guide, every page, not only the first table. Return { "number": "the CP number", "policyNo": "the policy number when the guide prints one, else null", "activationDate": "dd/mm/yyyy", "activationText": "the date the pay-out will be activated EXACTLY as the guide prints it", "asAt": "the date the guide gives its pay-out values and projections as at, EXACTLY as printed", "growth": "the yearly growth rate EXACTLY as printed, e.g. 5.0%", "growthText": "the growth sentence EXACTLY as printed, e.g. Your current pay-out amount will grow by 5.0% at each policy anniversary", "generated": "the date this document was generated, EXACTLY as printed", "retirementAge": "the Retirement age on page 1, as printed, or null", "monthlyBegin": "the date the regular monthly pay-outs will begin, EXACTLY as printed, or null", "monthlyEnd": "the date the monthly payments will end, EXACTLY as printed, or null", "monthlyIncrease": "the yearly pay-out increase EXACTLY as printed, e.g. 5.0%, or null", "projGrowth": [ { "date": "as printed", "age": "the age next, as printed", "amount": n } ] (the growth projection table before the pay-out date, EVERY row as printed, never a year the guide does not print), "projMonthly": [ { "date", "age", "amount": n } ] (the monthly pay-outs after the pay-out date, every row as printed), "projChild": [ { "title": "the childcare heading as printed", "rows": [ { "date", "age", "amount": n } ] } ] ([] when the guide has none), "reason": "BrightRock\'s reason, only if it gives no pay-out, else null", "rows": [ { "key": "total" | "retirement" | "childcare" | "child", "label": "the row\'s wording EXACTLY as printed, e.g. Total for all your needs, Your retirement needs, or a child\'s row", "name": "child first name, EXACTLY as printed for THIS child (each child has its own name: never repeat one child\'s name on another child\'s line)", "sname": "child surname", "age": n (the child\'s age as printed for THIS child, or null), "today": n, "projected": n, "payoutDate": "the pay-out date of THIS row exactly as printed, or null when this row prints none (never copy another row\'s date)" } ] }. The rows in the guide\'s own order, from its summary block (Total for all your needs first, then each need, with a child row for each child).'
   };
   var SPEC_OF = { oldfig: 'oldfig', fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'quote', svFna: 'quote', svShortfall: 'quote', svReduced: 'quote', svIncrease: 'quote', svReduction: 'quote', svChange: 'quote', policies: 'policy', group: 'group', investments: 'investment', astute: 'astute', cmp: 'cmp', proposed: 'proposal', goals: 'goal', other: 'legacy', followup: 'followup', ffnotes: 'ffnotes', bremail: 'bremail', counterletter: 'counterletter', uwemail: 'uwemail', payback: 'payback' };
   /* What the Fact Find says about the client's debts and children, for the reading of a quote (the quote often prints no bank or the debt's name): Claude is asked to name each debt line from it. '' when there is nothing. */
@@ -280,7 +280,7 @@
     l = l && typeof l === 'object' ? l : {};
     var t = schema.lineTypesById[l.type] ? l.type : 'other', out = store.newLine(t, { label: s(l.label) || schema.lineTypesById[t].l });
     if (s(l.term)) out.term = s(l.term);
-    if (t === 'child') { out.name = s(l.name) || ''; out.sname = s(l.sname) || ''; }
+    if (t === 'child') { out.name = s(l.name) || ''; out.sname = s(l.sname) || ''; if (calc.isNum(n(l.age)) && n(l.age) >= 0 && n(l.age) < 40) out.age = n(l.age); }          /* Studio 3.10.16 (item 6): the child's age as printed */
     if (t === 'debt') { out.debt = s(l.debt) || ''; out.bank = s(l.bank) || ''; }
     if (['household', 'child', 'debt', 'death', 'dread', 'other'].indexOf(t) >= 0) out.accelerated = l.accelerated === true || /^accelerated$/i.test(String(l.accelerated || '')) ? true : l.accelerated === false || /^stand ?alone$/i.test(String(l.accelerated || '')) ? false : null;          // every need line, as the quote prints it in brackets (round 4, fault 11)
     [['life', ['lump', 'monthly']], ['sev', ['lump']], ['lsd', ['lump', 'monthly']], ['ip', ['monthly']]].forEach(function (p) {
@@ -321,14 +321,15 @@
   }
   /* Studio 3.9.2 (the Fix Skills chat's STOP, Paul: "nothing may be missing"): a document read by an OLDER reader lacks what the current reader reads (a policy's terms and rates: termsCheck; a BrightRock quote's own terms page:
      printedTerms). Load from client folder reads such a document again (ticked, never skipped as "already loaded"). */
-  var READER = '3.10.14';          /* Studio 3.10.14: a BrightRock premium's three printed figures (premIncl, premExcl, policyFee) */          /* Studio 3.10.13: the Premium structure (premiumStructure) is a new field */          /* Studio 3.9.3: the READER's own version, not the page's: it moves only when what a reading takes from a document changes (3.9.2: terms, a quote's own terms page; 3.9.3: the smoker status in any form).
+  var READER = '3.10.16';          /* Studio 3.10.16 (items 3 and 6): a child's age as printed (age); a group document's own kind (docType: a member's statement or a booklet) */          /* Studio 3.10.14: a BrightRock premium's three printed figures (premIncl, premExcl, policyFee) */          /* Studio 3.10.13: the Premium structure (premiumStructure) is a new field */          /* Studio 3.9.3: the READER's own version, not the page's: it moves only when what a reading takes from a document changes (3.9.2: terms, a quote's own terms page; 3.9.3: the smoker status in any form).
      Each field asks only for the reader that first read it: a document an older reader read is read again only when its item lacks THAT field, so a document already read with its rates is never read (or paid for) again. */
-  var READS = { terms: '3.9.2', rates: '3.9.3', extras: '3.10.7', joint: '3.10.7', discovery: '3.10.10', benefits: '3.10.11', premStructure: '3.10.13', premFee: '3.10.14' };          /* Studio 3.10.7: a reading that asks for a NEW field moves READER and names the field here, or a document read before is never read again for it (the Retrenchment Protector was missed this way) */
+  var READS = { terms: '3.9.2', rates: '3.9.3', extras: '3.10.7', joint: '3.10.7', discovery: '3.10.10', benefits: '3.10.11', premStructure: '3.10.13', premFee: '3.10.14', childAge: '3.10.16' };          /* Studio 3.10.7: a reading that asks for a NEW field moves READER and names the field here, or a document read before is never read again for it (the Retrenchment Protector was missed this way) */
   function verKey(v) { var p = String(v || '').split('.').map(function (x) { return parseInt(x, 10) || 0; }); return (p[0] || 0) * 1e6 + (p[1] || 0) * 1e3 + (p[2] || 0); }
   /* a document read by a reader at least as new as min (default: the current reader) is never stale for that field (a quote whose document has no terms page has no printedTerms, and must not be read, and paid for, at every Load) */
   function readNow(state, file, min) { var f = String(file || ''), m = verKey(min || READER); return !!(state && f && (state.documents || []).some(function (d) { return d && d.how === 'read' && d.reader && verKey(d.reader) >= m && d.file === f; })); }
   function feeStale(x) { return calc.feeApplies(x) && !calc.feeRead(x) && !x.feeTyped && x.feeIn !== true; }          /* Studio 3.10.14: a BrightRock premium not yet read as including / excluding / fee (never one Paul typed, or one from a report) */
   function noRates(x) { return !calc.normRates(x && x.rates); }
+  function sameKidName(x) { var f = calc.activeLines(x).filter(function (l) { return l.type === 'child' && s(l.name); }).map(function (l) { return lnorm(s(l.name).split(/\s+/)[0]); }); return f.some(function (v, i) { return f.indexOf(v) !== i; }); }          /* Studio 3.10.16 (item 6, flaw 4) */
   function stalePolicy(it, state) {
     if (!(it && !it.removed && it.src && it.src.file && it.src.kind !== 'astute')) return false;
     return (!it.termsCheck && !calc.termsCount(it.terms) && !readNow(state, it.src.file, READS.terms)) || (noRates(it) && !readNow(state, it.src.file, READS.rates))
@@ -336,12 +337,12 @@
       || (!!state && /discovery/i.test(String(it.insurer || '')) && it.src.kind === 'schedule' && !readNow(state, it.src.file, READS.discovery))
       || (!!state && it.src.kind === 'schedule' && calc.isOtherInsurer(it) && !['life', 'sev', 'lsd', 'ip'].some(function (k) { return it.benefits && s(it.benefits[k]); }) && !readNow(state, it.src.file, READS.benefits))
       || (!!state && it.src.kind === 'schedule' && !s(it.aciText) && !calc.isNum(it.aci) && !readNow(state, it.src.file, READS.premStructure))
-      || (!!state && feeStale(it) && !readNow(state, it.src.file, READS.premFee));          /* Studio 3.10.14 (Paul 10/12 17:12): a BrightRock schedule read before 3.10.14 is read once more for its premium including the policy fee */          /* Studio 3.10.13 (item 1; the retest of 8287caf): a schedule read before 3.10.13 whose ACI is empty (after the clean-up; an ABI does not stop it) is read again ONCE for its Premium structure */          /* Studio 3.10.11 (item 2): a schedule read with no benefit names is read again ONCE for them */          /* Studio 3.10.10: a Discovery schedule read before is read again ONCE for its parts, own items and loadings */          /* Studio 3.10.7: extras and joint lives: a schedule read by an older reader is read again ONCE */
+      || (!!state && feeStale(it) && !readNow(state, it.src.file, READS.premFee)) || (!!state && sameKidName(it) && !readNow(state, it.src.file, READS.childAge));          /* Studio 3.10.14 (Paul 10/12 17:12): a BrightRock schedule read before 3.10.14 is read once more for its premium including the policy fee */          /* Studio 3.10.13 (item 1; the retest of 8287caf): a schedule read before 3.10.13 whose ACI is empty (after the clean-up; an ABI does not stop it) is read again ONCE for its Premium structure */          /* Studio 3.10.11 (item 2): a schedule read with no benefit names is read again ONCE for them */          /* Studio 3.10.10: a Discovery schedule read before is read again ONCE for its parts, own items and loadings */          /* Studio 3.10.7: extras and joint lives: a schedule read by an older reader is read again ONCE */
   }
   function staleQuote(q, state) {
     if (!(q && !q.removed && !q.counterOf && /bright/i.test(q.insurer || '') && quoteRead(q))) return false;
     var f = q.src && q.src.file;
-    return (!q.printedTerms && !readNow(state, f, READS.terms)) || (noRates(q) && !readNow(state, f, READS.rates)) || (!!state && feeStale(q) && !readNow(state, f, READS.premFee));          /* Studio 3.10.14 */
+    return (!q.printedTerms && !readNow(state, f, READS.terms)) || (noRates(q) && !readNow(state, f, READS.rates)) || (!!state && feeStale(q) && !readNow(state, f, READS.premFee)) || (!!state && sameKidName(q) && !readNow(state, f, READS.childAge));          /* Studio 3.10.14 */
   }
   function staleFiles(state) {
     var out = {};
@@ -403,7 +404,7 @@
     if (read) q.lines = data.lines.map(function (l) { return line(l, src, { quote: true, abi: data.abi }); });
     if (read && calc.retypeLines(q)) q.lines.forEach(calc.settleLine);                                     // Studio 3.5.6: a BrightRock line read as Additional expense needs is the dread need, its amount severe illness
     if (!s(data.aciText) && read) { var lw = data.lines.filter(function (l) { return l && s(l.aciText); })[0]; if (lw) q.aciText = s(lw.aciText); }          // the ACI words belong to the quote: the lines show the same
-    if (read) enrich(state, q);
+    if (read) { enrich(state, q); childNames(state, q, ''); }
     if (data.printedTotals && typeof data.printedTotals === 'object') q.printedTotals = pillarsOf(data.printedTotals);
     if (data.uwTerms && typeof data.uwTerms === 'object') { var pt0 = termsFromGrid(data.uwTerms, file), st0 = ['printed', 'none', 'absent', 'unreadable'].indexOf(data.uwTerms.status) >= 0 ? data.uwTerms.status : (pt0.loadings.length || pt0.exclusions.length ? 'printed' : 'none'); if (st0 === 'printed' && !(pt0.loadings.length || pt0.exclusions.length)) st0 = 'none';
       pt0.page = calc.isNum(n(data.uwTerms.termsPage)) ? n(data.uwTerms.termsPage) : null; pt0.status = st0; pt0.file = String(file || ''); pt0.pages = (Array.isArray(data.uwTerms.unreadablePages) ? data.uwTerms.unreadablePages : []).map(n).filter(calc.isNum);
@@ -425,9 +426,9 @@
     if (same && !!o.counterOf !== !!same.counterOf) same = null;                                          // a counter offer is never merged into an ordinary quote (or the other way round)                                         // the same number in the same block (not the quote that is being replaced): ONE quote, never two (Paul, 23 November)
     if (same) {
       if (!read && quoteRead(same)) return { quote: same, read: false, duplicate: same, merged: 'kept' };   // only a name and a number: what was read is never replaced by it
-      var keep = { id: same.id, status: same.status, uw: same.uw, second: same.second, counterOf: same.counterOf, offer: same.offer, terms: same.terms, repl: same.repl, policyNo: same.policyNo, startDate: same.startDate, cmp: same.cmp, replaces: same.replaces, replacedBy: same.replacedBy, onPolicy: same.onPolicy || q.onPolicy, reason: same.reason || q.reason };          // the adviser's choices (status, underwriting, terms, replacements) are never lost to a second reading
+      var keep = { id: same.id, status: same.status, uw: same.uw, second: same.second, counterOf: same.counterOf, offer: same.offer, terms: same.terms, repl: same.repl, policyNo: same.policyNo, startDate: same.startDate, cmp: same.cmp, replaces: same.replaces, replacedBy: same.replacedBy, onPolicy: same.onPolicy || q.onPolicy, reason: same.reason || q.reason, typed: same.typed };          // the adviser's choices (status, underwriting, terms, replacements) are never lost to a second reading
       var was = JSON.parse(JSON.stringify(same)); if (read) { keepMatchedChildren(was.lines, q.lines); keepPerson(was.lines, q.lines); } keepItem(was, q, ['premium', 'date', 'insurer']);          /* Studio 3.10.7 (Paul 10:41): a quote read again keeps what Paul ticked or typed */
-      Object.keys(same).forEach(function (k) { delete same[k]; }); Object.assign(same, q, keep); if (was.st === 'confirmed' && was.by === 'person') { same.st = 'confirmed'; same.by = 'person'; } notePrinted(same); calc.alignPremiums(state);
+      Object.keys(same).forEach(function (k) { delete same[k]; }); Object.assign(same, q, keep); if (!same.typed) delete same.typed; if (was.st === 'confirmed' && was.by === 'person' && !same.docWins) { same.st = 'confirmed'; same.by = 'person'; } notePrinted(same); calc.alignPremiums(state);
       return { quote: same, read: read, duplicate: same, merged: 'again' };
     }
     var dup = findQuoteByNumber(state, q.number);                                                           // a quote with this number (not removed) is already there: the caller says so
@@ -615,9 +616,10 @@
     if (calc.retypeLines(item)) (item.lines || []).forEach(calc.settleLine);                                  // Studio 3.5.6: a BrightRock line labelled Additional expense needs is the dread need, its amount severe illness
     policyTermsFrom(item, data, file, src.docDate);          /* Studio 3.9 (Paul, 4 December): the schedule's own Underwriting terms, a scanned page read as a picture */
     discoveryFrom(item, data, file, src.docDate);          /* Studio 3.10.10 (Paul's GO 09/12): Discovery's life parts, paid-up premium, own items, owner type, premium steps, broker printed, loadings and exclusions */
+    childNames(state, item, '');          /* Studio 3.10.16 (item 6) */
     keepPerson(before.lines, item.lines); keepItem(before, item, ['premium', 'policyNo', 'doc', 'aciText', 'abi', 'product']);          /* Studio 3.10.7 (Paul 10:41) */
     { var sd = src.docDate || calc.figFileDate(file); if (sd) calc.addFigSrc(item, { kind: 'schedule', date: sd, file: String(file || ''), v: calc.figSnap(item) }); calc.settleLatest(state, item); }          /* Studio 3.10.8 (Paul 13:04): the schedule's figures as one source; the latest-dated source wins */
-    if (before.st === 'confirmed' && before.by === 'person') { item.st = 'confirmed'; item.by = 'person'; return Object.assign(item, { src: src }); }
+    if (before.st === 'confirmed' && before.by === 'person' && !item.docWins) { item.st = 'confirmed'; item.by = 'person'; return Object.assign(item, { src: src }); }
     item.st = 'verify'; item.by = 'page'; item.src = src; return item;
   }
   /* Studio 3.10.10 (Paul's GO 09/12, Discovery schedules, rows 3, 4, 6, 7, 8, 9, 10): what a Discovery (or any) schedule adds beyond the four pillars. Never a figure in a pillar or a total: lifeParts (the old layout's life cover parts,
@@ -677,7 +679,8 @@
     return out;
   }
   /* (b) a child line whose figures the quote's text gives otherwise takes the text's (an amber check names both); (c) two child lines with the same figures and different names: an amber check */
-  function fixChildren(q, text) {
+  function fixChildren(q, text, state) {
+    if (state) childNames(state, q, text);          /* Studio 3.10.16 (item 6): the names first, from the quote's own text, then each child's figures by its name */
     var figs = childFigsFromText(text), kids = calc.activeLines(q).filter(function (l) { return l.type === 'child'; }), n = 0;
     kids.forEach(function (l) {
       var nm = String(l.name || '').trim().split(/\s+/)[0].toLowerCase(), f = nm && figs[nm]; if (!f) return;
@@ -686,6 +689,25 @@
       if (fix.length) { l.childFix = fix; l.st = 'verify'; delete l.match; n++; }
     });
     return n;
+  }
+  /* Studio 3.10.16 (item 6, flaw 4): two child lines of one policy or quote that carry the SAME first name while the Fact Find has different children: each line takes its name from the Fact Find child it is, matched by the
+     document's OWN figures for each named child (its text) or by the child's age as printed against the Fact Find's date of birth; a name is never copied from one child to the next. A line neither proves keeps the
+     document's name and the Checks panel names both lines (child.samename). The name as read is kept in docName. Returns the number of lines renamed. */
+  function ageOn(dob, on) { var b = schema.parseDMY(dmy(dob) || ''), d = schema.parseDMY(on || '') || (function () { var t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; })(); if (!b) return null; var a = d.y - b.y; if (d.m < b.m || (d.m === b.m && d.d < b.d)) a--; return a; }
+  function childNames(state, x, text) {
+    var ff = (state && state.factFind && state.factFind.facts && state.factFind.facts.children) || [], first = function (v) { return lnorm(s(v).split(/\s+/)[0]); };
+    var kids = calc.activeLines(x).filter(function (l) { return l.type === 'child' && s(l.name) && !(l.typed && l.typed.name); }); if (kids.length < 2 || ff.length < 2) return 0;
+    var dup = kids.filter(function (l) { return kids.filter(function (o) { return first(o.name) === first(l.name); }).length > 1; }); if (!dup.length) return 0;
+    var taken = kids.filter(function (l) { return dup.indexOf(l) < 0; }).map(function (l) { return first(l.name); }), figs = text ? childFigsFromText(text) : {}, on = x.date || x.scheduleDate || x.doc || '', n2 = 0, set = [];
+    var near = function (a, b) { return calc.isNum(a) && calc.isNum(b) && Math.abs(a - b) < 1; };
+    dup.forEach(function (l) {
+      var hits = ff.filter(function (c) { var f = figs[first(c.name)]; return f && taken.indexOf(first(c.name)) < 0 && near(f.life, calc.lineVal(l, 'life', 'lump')) && (!calc.isNum(f.lsd) || near(f.lsd, calc.lineVal(l, 'lsd', 'lump'))); });
+      if (hits.length !== 1 && calc.isNum(l.age)) hits = ff.filter(function (c) { return taken.indexOf(first(c.name)) < 0 && ageOn(c.dob, on) === l.age; });
+      if (hits.length !== 1) return;
+      var c = hits[0]; taken.push(first(c.name)); set.push({ l: l, c: c });
+    });
+    set.forEach(function (p) { var l = p.l, c = p.c; if (first(l.name) === first(c.name) && (!s(c.sname) || lnorm(l.sname) === lnorm(c.sname))) return; if (!s(l.docName)) l.docName = s(l.name); l.name = s(c.name); if (s(c.sname)) l.sname = s(c.sname); l.via = l.via || {}; l.via.name = 'from the Fact Find'; l.st = 'verify'; delete l.match; n2++; });
+    return n2;
   }
   /* (d) the SAME file read again: a child line the Fact Find match had confirmed keeps its figures when the new reading gives others (both shown in a check), never overwritten silently */
   function keepMatchedChildren(oldLines, newLines) {
@@ -699,11 +721,17 @@
   }
   function noFig(v) { return v === undefined || v === null || v === '' || v === 0 || /^\s*(not\s+(found|printed|on\s+(the\s+)?document|supplied)|n\/?a)\s*$/i.test(String(v)); }
   function termWord(v) { var t = String(v == null ? '' : v).toLowerCase().replace(/\s+/g, ' ').trim(); if (/^(pays\s*out:?\s*)?(on|own|on\s+your|upon)(\s*\/\s*(on|own))?\s+death$/.test(t)) return 'death'; return t; }
+  function noDocFig(v) { return v === undefined || v === null || v === '' || /^\s*(not\s+(found|printed|on\s+(the\s+)?document|supplied)|n\/?a)\s*$/i.test(String(v)) || v === calc.NO_INFO; }
   function keepPerson(oldLines, newLines) {
     var mine = (oldLines || []).filter(function (l) { return l && !l.removed && l.st === 'confirmed' && l.by === 'person'; }), used = [];
+    /* Studio 3.10.16 (item 5, flaw 2): a line is the SAME line only by its need type, its life and its own name (a debt's name as the document prints it, a child's first name and surname); never by its place among lines of one type:
+       when more than one line on either side answers to the same key, none is matched (the document's figures stay, and Paul ticks again) */
+    var key = function (l) { return [l.type, l.assured || '', l.type === 'debt' ? lnorm(l.docDebt || l.debt || '') : l.type === 'child' ? lnorm(String(l.name || '').trim().split(/\s+/)[0] + ' ' + String(l.sname || '').trim()) : ''].join('|'); };
+    var nkeys = (newLines || []).filter(function (l) { return l && !l.removed; }).map(key), okeys = (oldLines || []).filter(function (l) { return l && !l.removed; }).map(key), once = function (arr, kk) { return arr.filter(function (x) { return x === kk; }).length === 1; };
     (newLines || []).forEach(function (nl) {
-      var key = function (l) { return [l.type, l.assured || '', l.type === 'debt' ? lnorm(l.debt || '') : ''].join('|'); };
-      var ol = mine.filter(function (l) { return used.indexOf(l) < 0 && key(l) === key(nl); })[0]; if (!ol) return; used.push(ol);
+      var kk = key(nl); if (!once(nkeys, kk) || !once(okeys, kk)) return;
+      var ol = mine.filter(function (l) { return used.indexOf(l) < 0 && key(l) === kk; })[0]; if (!ol) return; used.push(ol);
+      var replaced = false;
       KEEP_CELLS.forEach(function (k) { var o = cellGet(ol, k), f = cellGet(nl, k); if (o === undefined || o === null || o === '') return;
         /* Studio 3.10.15 (item F, the Fix Skills chat's audit: a re-read that changed nothing added checks): a figure that is not the document's (a debt's Monthly instalment comes from the Fact Find; a figure an overview or the
            Fact Find filled) is kept with no "read again gives" check: the document never gave it, so it cannot differ */
@@ -712,15 +740,22 @@
            (null, R0, "Not found") is no difference and no check; Paul's figure stays */
         if (k === 'life.monthly' && nl.type === 'death' && noFig(f)) { cellSet(nl, k, o); return; }
         if (k === 'term' && termWord(o) === termWord(f)) { cellSet(nl, k, o); return; }          /* item G4: "On death" = "Own death" = "Pays out: On/Own death" = "On your death": the same term, never a check */
-        if (!sameVal(o, f)) { nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); } });
-      ['debt', 'bank', 'label', 'accelerated'].forEach(function (k) { if (ol[k] != null && ol[k] !== '') nl[k] = ol[k]; });
+        if (sameVal(o, f)) return;
+        /* Studio 3.10.16 (item 7, flaw 10, Paul's rule A3): the newest document's figure replaces a figure Paul only TICKED; a figure he TYPED is never replaced (both named in Checks); a document that gives nothing here replaces nothing */
+        if (!(ol.typed && ol.typed[k]) && !noDocFig(f)) { nl.docWins = nl.docWins || {}; nl.docWins[k] = { was: o, doc: f }; replaced = true; return; }
+        nl.keptDiff = nl.keptDiff || {}; nl.keptDiff[k] = { kept: o, doc: f == null ? null : f }; cellSet(nl, k, o); });
+      ['debt', 'docDebt', 'bank', 'label', 'accelerated'].forEach(function (k) { if (ol[k] != null && ol[k] !== '') nl[k] = ol[k]; });
+      if (ol.typed && typeof ol.typed === 'object') nl.typed = JSON.parse(JSON.stringify(ol.typed));          // what Paul typed stays typed for the next reading too
+      if (replaced) { nl.st = 'verify'; nl.by = 'page'; delete nl.match; return; }
       nl.st = 'confirmed'; nl.by = 'person'; delete nl.match;
     });
   }
   function keepItem(old, x, keys) {
+    delete x.docWins;
     if (!old || !(old.st === 'confirmed' && old.by === 'person')) return;
     var topUp = function (o, f) { var fee = calc.isNum(x.policyFee) ? x.policyFee : calc.BR_FEE; return calc.isBR(x) && !old.feeTyped && calc.isNum(old.feeIn) && calc.isNum(o) && calc.isNum(f) && Math.round(old.feeIn * 100) === Math.round(o * 100) && Math.abs(o - fee - f) <= 0.05 + 1e-9; };          /* Studio 3.10.14: a premium an earlier Studio topped up with the policy fee is not Paul's figure: the document's comes back */
-    keys.forEach(function (k) { var o = old[k], f = x[k]; if (o === undefined || o === null || o === '') return; if (k === 'premium' && topUp(o, f)) return; if (k === 'insurer' && calc.insurerKey(o) === calc.insurerKey(f)) { x[k] = calc.tradeName(o) || o; return; } if (!sameVal(o, f)) { x.keptDiff = x.keptDiff || {}; x.keptDiff[k] = { kept: o, doc: f == null ? null : f }; x[k] = o; if (k === 'premium') { if (old.feeIn) x.feeIn = old.feeIn; else delete x.feeIn; if (old.feeAssumed) x.feeAssumed = old.feeAssumed; if (old.feeTyped) x.feeTyped = true; } } });          // a kept premium keeps its fee state (the fee is never added twice)
+    keys.forEach(function (k) { var o = old[k], f = x[k]; if (o === undefined || o === null || o === '') return; if (k === 'premium' && topUp(o, f)) return; if (k === 'insurer' && calc.insurerKey(o) === calc.insurerKey(f)) { x[k] = calc.tradeName(o) || o; return; } if (!sameVal(o, f) && !(old.typed && old.typed[k]) && !(k === 'premium' && old.feeTyped) && !noDocFig(f)) { x.docWins = x.docWins || {}; x.docWins[k] = { was: o, doc: f }; return; }          /* Studio 3.10.16 (item 7, rule A3): only ticked: the newest document's figure stays */
+      if (!sameVal(o, f)) { x.keptDiff = x.keptDiff || {}; x.keptDiff[k] = { kept: o, doc: f == null ? null : f }; x[k] = o; if (k === 'premium') { if (old.feeIn) x.feeIn = old.feeIn; else delete x.feeIn; if (old.feeAssumed) x.feeAssumed = old.feeAssumed; if (old.feeTyped) x.feeTyped = true; } } });          // a kept premium keeps its fee state (the fee is never added twice)
   }
   /* Studio 3.10.1 (Paul 08/12 11:21): the plan of a legacy schedule, kept on block 11's legacy item as item.plan: never a policy, never in a total */
   function legacyPlan(data, file) {
@@ -892,12 +927,23 @@
   function fundKindOf(d, file) { var t = (s(d && d.provider) + ' ' + s(d && d.kind) + ' ' + String(file || '')).toLowerCase(); return /preservation/.test(t) ? 'preservation' : /pension/.test(t) ? 'pension' : /provident/.test(t) ? 'provident' : /retirement fund|umbrella|alex(ander)?\s*forbes/.test(t) ? 'fund' : null; }
   function isGroupAnalysis(file) { return /group\s*risk\s*benefits?/i.test(String(file || '')); }
   function employerOf(file) { var m = /group\s*risk\s*benefits?\s+(.+?)\s+-\s+\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}/i.exec(String(file || '')); return m ? m[1].trim() : ''; }
-  function attachStatement(item, file, date, role) {
+  function attachStatement(item, file, date, role, booklet) {
     var f = String(file || ''); if (!f) return;
     item.statements = Array.isArray(item.statements) ? item.statements : [];
     var had = item.statements.filter(function (x) { return x && x.file === f; })[0];
-    if (had) { had.date = date || had.date || null; had.role = role; return; }
-    item.statements.push({ file: f, date: date || null, role: role });
+    if (had) { had.date = date || had.date || null; had.role = role; if (booklet) had.booklet = true; else delete had.booklet; }
+    else item.statements.push(booklet ? { file: f, date: date || null, role: role, booklet: true } : { file: f, date: date || null, role: role });
+    /* Studio 3.10.16 (item 3, rule A10): the member's own statements first (their View statement buttons come first), a booklet after them */
+    var ord = item.statements.map(function (x, i) { return { x: x, i: i }; }); ord.sort(function (a, b) { return ((a.x && a.x.booklet) ? 1 : 0) - ((b.x && b.x.booklet) ? 1 : 0) || a.i - b.i; }); item.statements = ord.map(function (o) { return o.x; });
+  }
+  /* Studio 3.10.16 (item 3, Paul's rule A10): a member-specific statement (an administrator's Member Fund Credit Estimate, a benefit statement with the member's own fund credit) beats a general fund booklet or benefit fact sheet,
+     even on the same date; a booklet is general information only and is NEVER the source of a figure, a broker on record or a contribution. Told apart by what it holds (the member's name, membership number or fund credit
+     against general rules and percentages), the file name only as a second hint. */
+  var BOOKLET_NAME = /booklet|fact\s*sheet|member\s*guide|benefit\s*(summary|guide)|brochure|\brules\b/i;
+  function isBooklet(data, file) {
+    data = data || {}; var member = calc.isNum(n(data.value)) || !!s(data.memberName) || data.docType === 'member' || isGroupAnalysis(file) || ['employee', 'employer', 'salary'].some(function (k) { return calc.isNum(n(data[k])) && n(data[k]) > 0; });          // the member's own fund credit, name, contributions in rand or salary: a member's document
+    if (member) return false;
+    return data.docType === 'booklet' || BOOKLET_NAME.test(String(file || '')) || (!s(data.policyNo) && !riskRands(data));
   }
   function blankGroup(kind, extra) { return Object.assign({ id: 'grp-' + Math.random().toString(36).slice(2, 9), kind: kind, provider: '', notInFF: true, st: 'empty', src: null, by: 'page', removed: false, life: { amount: null, endAge: null }, sev: { amount: null, endAge: null }, lsd: { amount: null, endAge: null }, ip: { amount: null, endAge: null }, funeral: { amount: null, endAge: null } }, extra || {}); }
   /* Studio 3.8 (Paul, items 2, 3, 5): the CURRENT employer: the employer of the newest Group Risk Benefits analysis named among the client's files (`names`), else the Fact Find's employer, else the employer a group risk item holds. */
@@ -945,6 +991,20 @@
     data = data || {}; o = o || {}; var items = state.blocks.group.items, live = calc.groupItems(state), risk = riskRands(data), fk = fundKindOf(data, file), analysis = isGroupAnalysis(file), date = dmy(data.statementDate) || null;
     var docEmp = employerOf(file) || s(data.employerName), cur = o.employer != null ? s(o.employer) : currentEmployer(state, o.names);
     if (cur && docEmp && !sameEmployer(cur, docEmp)) return { item: null, items: [], role: null, filled: false, added: false, dropped: true, why: 'it is from ' + docEmp + ', not the client’s current employer (' + cur + '), so it was not loaded' };
+    if (isBooklet(data, file)) {          /* Studio 3.10.16 (item 3, rule A10): a booklet names the fund (its name, its kind, its administrator) and is attached to view, nothing more */
+      var bf = live.filter(function (g) { return g.kind !== 'risk'; }), bh = matchItem(bf, { policyNo: null, provider: s(data.fundName) || s(data.provider) }, function (x) { return x.provider; });
+      if (!bh || bh.ambiguous) { var bs = fk && fk !== 'fund' ? bf.filter(function (g) { return g.kind === fk; }) : []; bh = bf.length === 1 ? bf[0] : bs.length === 1 ? bs[0] : null; }
+      if (!bh && (fk || s(data.fundName))) { bh = blankGroup(fk && fk !== 'fund' ? fk : 'provident'); items.push(bh); }
+      if (!bh) bh = live.filter(function (g) { return g.kind === 'risk'; })[0] || null;
+      if (!bh) return { item: null, items: [], role: null, filled: false, added: false, dropped: false, booklet: true };
+      var bn = s(data.fundName), ADM = /alex(?:ander)?\s*forbes|alexforbes|administrat/i;
+      if (bh.kind !== 'risk') { if (bn && !ADM.test(bn) && (!s(bh.provider) || ADM.test(s(bh.provider)))) bh.provider = bn; [s(data.provider), bn].forEach(function (nm) { if (ADM.test(nm) && !bh.administrator) bh.administrator = /forbes/i.test(nm) ? 'Alexander Forbes' : nm; }); }
+      var bk = String(file || ''), fromIt = function (o) { return o && o.file === bk; };
+      if (s(data.broker) && s(bh.docBroker) && calc.norm(bh.docBroker) === calc.norm(data.broker)) delete bh.docBroker;          // a fund consultant a booklet names is never the broker on record
+      if (bh.src && bh.src.file === bk) { delete bh.docBroker; delete bh.contribWords; if (fromIt(bh.docv)) delete bh.docv; bh.src = null; bh.st = bh.st === 'confirmed' ? bh.st : 'verify'; }          // what an earlier reading took from the booklet goes
+      attachStatement(bh, file, null, bh.kind === 'risk' ? 'risk' : 'fund', true);
+      return { item: bh, items: [bh], role: bh.kind === 'risk' ? 'risk' : 'fund', filled: false, added: false, dropped: false, booklet: true };
+    }
     var other = ['sev', 'lsd', 'ip'].filter(function (k) { var c = data[k]; return c && typeof c === 'object' && calc.isNum(n(c.amount)) && n(c.amount) > 0; }).length;          // a fund's own death benefit (life alone) is not group risk
     var fundPart = !analysis && (hasFundPart(data) || (!!fk && !risk)), riskPart = analysis || other > 0 || (risk > 0 && !fk) || !fundPart;
     var res = { item: null, items: [], role: fundPart && riskPart ? 'both' : fundPart ? 'fund' : 'risk', filled: false, added: false, dropped: false };
@@ -952,7 +1012,7 @@
       var funds = live.filter(function (g) { return g.kind !== 'risk'; }), hit = matchItem(funds, { policyNo: data.policyNo, provider: s(data.fundName) || s(data.provider) }, function (x) { return x.provider; });
       if (!hit || hit.ambiguous) { var same = fk && fk !== 'fund' ? funds.filter(function (g) { return g.kind === fk; }) : []; hit = funds.length === 1 ? funds[0] : same.length === 1 ? same[0] : null; }          // the Fact Find's ONE fund row is this fund: updated, never a second row
       if (!hit) { hit = blankGroup(fk && fk !== 'fund' ? fk : 'provident'); items.push(hit); res.added = true; }
-      var older = !!(hit.statementDate && date && dateKey(date) < dateKey(hit.statementDate) && Array.isArray(hit.statements) && hit.statements.some(function (x) { return x && x.role === 'fund'; }));          // only the newest statement of the fund fills it
+      var older = !!(date && Array.isArray(hit.statements) && hit.statements.some(function (x) { return x && x.role === 'fund' && !x.booklet && x.file !== String(file || '') && x.date && dateKey(date) < dateKey(x.date); }));          /* Studio 3.10.16 (item 3): only a NEWER member statement stops this one (a booklet never does) */          // only the newest statement of the fund fills it
       if (!older) {
         if (fk && fk !== 'fund') hit.kind = fk;          // the kind as the document says it (a Pension Fund is a pension fund)
         var fname = s(data.fundName) || s(data.provider);
@@ -1357,6 +1417,7 @@
   function oldMissing(l, key, d, file, quote) {
     var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null;
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;
+    { var s0 = l.oldsrc && l.oldsrc[key]; if (s0 && s0.file && s0.kind !== 'factfind-json' && !isFF(s0.file) && !isFF(file) && oldDkey(d) <= oldDkey(s0.date)) return false; }          /* Studio 3.10.16 (item 1, rule A9): a figure a NEWER classic overview gave stays, its R0 included: an older overview never fills it */
     if (quote !== false && zeroMissing(l, key)) return true;          /* Studio 3.5.4 (item 4); Studio 3.8.1: a QUOTE's R0 only (a current policy's R0 is N/A: it does not have one) */
     var src = l.oldsrc && l.oldsrc[key]; if (!src) return false;          // printed on the document or typed: never replaced
     /* Studio 3.8 (Paul, item 6): the order is (a) the BrightRock e-mail for that quote (never in oldsrc: never replaced here), (b) the newest overview's block with the SAME number, (c) the current Fact Find, (d) the older Fact Find */
@@ -1768,6 +1829,12 @@
     out.readLocal = true;
     return out;
   }
+  /* Studio 3.10.16 (item 1, Paul's rule A9): when several classic overviews give a figure for the same item, the LATEST overview's figure is used; each overview's figure is kept on the line (ovFigs { <cell>: [ { v, file, date } ] })
+     so the Checks panel names an older overview that printed a different figure (both figures, both dates) */
+  function ovFig(l, key, v, file, d) {
+    l.ovFigs = l.ovFigs && typeof l.ovFigs === 'object' ? l.ovFigs : {}; var list = Array.isArray(l.ovFigs[key]) ? l.ovFigs[key] : (l.ovFigs[key] = []);
+    var had = list.filter(function (x) { return x && x.file === String(file); })[0]; if (had) { had.v = v; had.date = d; } else list.push({ v: v, file: String(file), date: d });
+  }
   function applyOldFigures(state, data, file, fileDate) {
     data = data || {}; var d = dmy(data.date) || fileDate || '', word = oldWord(file), filled = [], blocks = Array.isArray(data.blocks) ? data.blocks : [];
     var pols = calc.active(state.blocks.policies.items), fnas = [], qs = [];
@@ -1781,15 +1848,17 @@
         var v = null;
         if (l.type === 'debt' && l.debt && calc.foreignBank(state, l)) { delete l.bank; if (l.via) delete l.via.bank; }          /* Studio 3.5.6 (item 7): another debt's bank carried by an older version gives way to the overview's bank for THIS debt */
         if (l.type === 'debt' && !s(l.bank) && l.debt) {          /* Studio 3.5.4 (item 5): a debt with no bank takes the bank the newest overview prints for the SAME debt (never another debt's) */
-          var bd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && s(x.bank) && s(x.name) && calc.sameDebtName(s(x.name), l.debt); });
+          var bd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && s(x.bank) && s(x.name) && (calc.sameDebtName(s(x.name), l.debt) || (!!l.docDebt && calc.sameDebtName(s(x.name), l.docDebt))); });
           if (bd.length === 1) { l.bank = s(bd[0].bank); l.oldsrc = l.oldsrc || {}; l.oldsrc.bank = { file: String(file), date: d }; if (filled.indexOf(l) < 0) filled.push(l); }
         }
-        if (l.type === 'debt') { var dd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && calc.sameDebtName(s(x.name), l.debt); })[0];
+        if (l.type === 'debt') { var dd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && (calc.sameDebtName(s(x.name), l.debt) || (!!l.docDebt && calc.sameDebtName(s(x.name), l.docDebt))); })[0];
           /* Studio 3.10.2: the overview may name the one debt differently from the schedule (Bond - <town> against House - <town>): with ONE debt in the block and ONE debt line on this policy or quote, they are the same debt */
           if (!dd) { var one = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)); }), mine = calc.activeLines(ow.o).filter(function (x) { return x.type === 'debt'; }); if (one.length === 1 && (Array.isArray(b.debts) ? b.debts : []).length === 1 && mine.length === 1) dd = one[0]; }
           if (dd) v = n(dd.instalment); }
         else if (calc.isNum(n(b.deathIncomePortion))) v = n(b.deathIncomePortion);
         if (!calc.isNum(v)) return;
+        if (!isFF(file)) { var w0 = l.oldsrc && l.oldsrc[keys[0]], cv0 = cellGet(l, keys[0]); if (w0 && w0.file && w0.kind !== 'factfind-json' && !isFF(w0.file) && w0.file !== String(file) && calc.isNum(cv0) && !(l.ovFigs && Array.isArray(l.ovFigs[keys[0]]) && l.ovFigs[keys[0]].some(function (x) { return x && x.file === w0.file; }))) ovFig(l, keys[0], cv0, w0.file, w0.date);          // the figure an earlier Load took from another overview
+          ovFig(l, keys[0], v, file, d); }          /* Studio 3.10.16 (item 1, rule A9): what each classic overview printed for this line, so an older one that differs is named */
         var did = false;
         /* Studio 3.10.5 (Paul 08/12 18:34, 1a): a debt's Monthly instalment has two references: the Fact Find (first) and the newest classic overview. The overview's figure is kept on the line (ovInst) so a difference from the
            Fact Find is checked; it fills the box only when the Fact Find has none for this debt, and then it replaces the quote's own figure (the quote's recover-from cover is never the instalment). An older Fact Find PDF keeps the old rule. */
@@ -1940,5 +2009,5 @@
     return { item: it, line: hit || null, msg: (file || 'A cession letter') + ': attached to ' + calc.nameNo(it.insurer, it.policyNo) + (hit ? ' (' + (hit.debt || 'a debt') + ', ' + rec.bank + ')' : '; no debt line on it matches ' + (rec.bank || 'its bank') + ' and the amount ceded') + '.' };
   }
   return { childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
-    applyCmp: applyCmp, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
+    applyCmp: applyCmp, childNames: childNames, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

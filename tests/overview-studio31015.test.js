@@ -99,11 +99,11 @@ test('D (as narrowed by Paul 21:04): a policy debt the Fact Find no longer lists
   assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'debt.gone' && x.row === q.id));
 });
 
-test('E: the schedule\'s debt name stays; the Fact Find\'s name of the matched debt is one small amber note in the Checks panel; the spouse-paid rule still works through the match', () => {
+test('E (as changed by Studio 3.10.16 item 2, Paul\'s rule B4): the Fact Find\'s name of the matched debt is on the line; the schedule\'s own wording is one small amber note in the Checks panel; the spouse-paid rule still works through the match', () => {
   const { s } = build(), p = pol(s), house = p.lines.filter(l => /House/.test(l.debt))[0];
-  assert.strictEqual(house.debt, 'House - Town A', 'the schedule\'s name');
+  assert.strictEqual(house.debt, 'House - Town B (Primary)', 'the Fact Find\'s name (rule B4)'); assert.strictEqual(house.docDebt, 'House - Town A', 'the schedule\'s wording kept');
   const ms = check.run(s, { ran: true }).problems.filter(x => x.id === 'debt.ffname');
-  assert.strictEqual(ms.length, 1); assert.match(ms[0].message, /House - Town A: Fact Find: House - Town B \(Primary\) \(Bank B\)\./);
+  assert.strictEqual(ms.length, 1); assert.match(ms[0].message, /House - Town B \(Primary\): the schedule names it House - Town A; the Fact Find\u2019s name is shown\./);
   assert.strictEqual(house.paidBy, 'spouse'); assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === house).cells.life.monthly, 'N/A');
   assert.ok(/spouse/i.test(rowOf(calc.stdTable(p, s), x => x.line === house).payNote), 'the red "paid by spouse" note');
 });
@@ -130,7 +130,7 @@ test('F: a once-more re-read that changes nothing adds no check and doubles none
   assert.strictEqual(pol(s).lines.filter(l => l.debt === 'Car - Model Y')[0].life.monthly, 8800, 'the instalment stays');
   const R2 = READ(); R2.lines[0].life.monthly = 4500; R2.lines[3].debt = 'Car - Model Y'; R2.lines[3].bank = 'Bank Y';
   docs.applyPolicy(s, it, R2, FILE); check.settleAll(s);
-  assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'reread.diff' && /4,500/.test(x.message)), 'a figure the document gives that differs from the ticked one is still named');
+  assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'reread.newer' && /4,500/.test(x.message)), 'Studio 3.10.16 (item 7, rule A3): a figure the document gives that differs from one Paul only ticked replaces it, and both are named');
 });
 
 /* ---------- G and H (the Fix Skills chat, same GO): a re-read that changes nothing real makes no check; Paul's tick survives a change of wording format or count ---------- */
@@ -176,7 +176,7 @@ test('G3: an income portion from the BrightRock e-mail or the classic overview i
   assert.ok(!(calc.unprintedOf(q, q.printCheck) || []).length);
   /* a figure the quote does print, read again with another amount: the "read again gives" check names it */
   docs.applyQuote(s, 'shortfallQuote', QREAD({ lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4500 } }, QREAD().lines[1]] }), QFILE); check.settleAll(s);
-  assert.ok(gChecks(s).some(x => x.id === 'reread.diff' && /4,500/.test(x.message)), 'a real printed-amount change is still a check');
+  assert.ok(check.run(s, { ran: true }).problems.some(x => (x.id === 'reread.diff' || x.id === 'reread.newer') && /4,500/.test(x.message)), 'a real printed-amount change is still a check (Studio 3.10.16 rule A3: reread.newer when it was only ticked)');
   /* and a figure on no source at all that the quote does not print is still named */
   const c = calc.activeLines(q).filter(l => l.type === 'child')[0]; c.life.monthly = 4400; calc.checkPrinted(q, 'nothing printed here R1.00'); check.settleAll(s);
   assert.ok(gChecks(s).some(x => x.id === 'quote.printed' && /4,400/.test(x.message)));
@@ -201,7 +201,7 @@ test('H: Paul\'s Accept tick is kept by the check, its place and a stable subjec
 });
 
 test('3.10.15: the version, the reader and the cache tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.15'); assert.strictEqual(docs.READER, '3.10.14', 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
+  assert.ok(['3.10.15', '3.10.16'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.14', '3.10.16'].includes(docs.READER), 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
   const h = src('overview.html');
-  ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0, f));
+  ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0 || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211a') >= 0, f));
 });
