@@ -87,7 +87,7 @@ test('(A, d) each life’s Retrenchment Protector (Studio 3.10.8: in its own Ret
 });
 
 test('(A, a) a policy schedule read by an older reader (3.9.3) is stale and read again once; the reader asks for extras and joint', () => {
-  assert.match(docs.READER, /^3\.10\.(7|10|11|12|13|14|15|16|17|18|19)$/);
+  assert.match(docs.READER, /^3\.10\.(7|10|11|12|13|14|15|16|17|18|19|20)$/);
   assert.ok(docs.READS.extras && docs.READS.joint);
   const s = joint(), it = readLiberty(s);
   s.documents = [{ file: it.src.file, block: 'policies', how: 'read', reader: '3.9.3' }];
@@ -104,7 +104,7 @@ test('(A, b) the newest classic overview is read even when no figure is missing 
   assert.ok(/libertyFromText/.test(u), 'Load reads a Liberty schedule locally first');
 });
 
-test('(B) a Legacy Protection Plan or PN<number> file is a legacy document; with none on file the amber line shows (Studio, PDF, Presentation, Checks)', () => {
+test('(B) a Legacy Protection Plan or PN<number> file is a legacy document; with none on file the amber line shows (Studio and Checks; since 3.10.20 never the PDF or the Presentation)', () => {
   assert.strictEqual((docs.classify('Legacy Protection Plan - Schedule 2025.pdf', '6. Policy Schedules') || {}).block, 'other');
   assert.strictEqual((docs.classify('PN12345678 - 03.02.2025.pdf', '6. Policy Schedules') || {}).block, 'other');
   const s = joint();
@@ -112,7 +112,7 @@ test('(B) a Legacy Protection Plan or PN<number> file is a legacy document; with
   lg.company = 'Capital Legacy'; delete lg.plan; lg.src = null;
   assert.strictEqual(calc.legacyMissing(s), calc.LEGACY_MISSING);
   assert.ok(check.run(s).problems.some(p => p.id === 'legacy.missing'));
-  assert.ok(/legacyMissing/.test(app('js/ov-ui.js')) && /legacyMissing/.test(app('js/ov-pdf.js')) && /legacyMissing/.test(app('js/ov-present.js')));
+  assert.ok(/legacyMissing/.test(app('js/ov-ui.js')) && !/calc\.legacyMissing\(/.test(app('js/ov-pdf.js')) && !/calc\.legacyMissing\(/.test(app('js/ov-present.js')), 'Studio 3.10.20: the amber line on the Studio and in Checks only, never in the PDF or the Presentation');
   lg.plan = { benefits: [] }; lg.src = { kind: 'schedule', file: 'CL PS - PN12345678 - 03.02.25 - (L Voss).pdf' };
   assert.strictEqual(calc.legacyMissing(s), '', 'a schedule on file: no line');
 });

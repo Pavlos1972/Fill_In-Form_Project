@@ -1217,7 +1217,7 @@
     var p = it && it.payback;
     if (p && typeof p === 'object') {
       if (isNum(p.paid)) out.push({ text: 'PayBack paid to date ' + fmtR2(p.paid), amber: false });
-      if (p.nextDue || isNum(p.nextAmount)) out.push({ text: 'Next PayBack ' + [isNum(p.nextAmount) ? fmtR2(p.nextAmount) : '', p.nextDue ? (paybackDue(it, today) ? 'was due ' : 'due ') + p.nextDue : ''].filter(Boolean).join(' ') + (paybackDue(it, today) ? ' (date passed: check it was paid)' : ''), amber: paybackDue(it, today) });
+      if (p.nextDue || isNum(p.nextAmount)) out.push({ text: 'Next PayBack ' + [isNum(p.nextAmount) ? fmtR2(p.nextAmount) : '', p.nextDue ? (paybackDue(it, today) ? 'was due ' : 'due ') + p.nextDue : ''].filter(Boolean).join(' ') + (paybackDue(it, today) ? ' (date passed: check it was paid)' : ''), amber: paybackDue(it, today), client: 'Next PayBack ' + [isNum(p.nextAmount) ? fmtR2(p.nextAmount) : '', p.nextDue ? (paybackDue(it, today) ? 'was due ' : 'due ') + p.nextDue : ''].filter(Boolean).join(' ') });          /* Studio 3.10.20: client: the words the Presentation and the PDF print (no check wording, no amber) */
     }
     return out;
   }

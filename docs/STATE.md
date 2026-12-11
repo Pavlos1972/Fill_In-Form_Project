@@ -47,7 +47,19 @@ Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-
 
 ## (was) Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
 
-## NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)
+## Studio 3.10.20 BUILT (11 Dec; WR Skills Fixes 1 cleared the start after installing 3.10.19 at 16:08, fingerprint `6819f0bed4fcd06f`). Waiting for its retest, then Paul's own typed "merge". No key, READER 3.10.18, page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present).
+
+| Removed from the Presentation and the PDF (Studio + Checks keep them) | Where |
+|---|---|
+| `legacy.missing` Capital Legacy amber line | `ov-present.js` other page; `ov-pdf.js` other page Note column |
+| `gaps` pay-out guide not on file / not read | `cmpView` returns '' without a guide; `hasCmp = !!cmpView(q)` (no tab); `ov-pdf.js` `cmpTable` |
+| `risk.invest` endowment in risk | `ov-present.js` investments `ir`; `ov-pdf.js` investments |
+| `balance` sentence + red figures | `ov-present.js` totals rows (`rc` empty); `ov-pdf.js` `totalRows` (`red = null`) |
+| `payback.due` "(date passed: check it was paid)" | `calc.ownChips` `client` wording; present/PDF print `o.client || o.text`, never amber |
+
+Tests: `tests/overview-studio31020.test.js`, `tests/browser/t-overview-studio31020.js` (walks every Presentation view two clicks deep). Old pins changed: `overview-studio3107` (B), `overview-studio32` item 10. Probe scripts (scratchpad, not in repo): `p20/probe.js`, `p20/bprobe.js`.
+
+## (was) NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)
 
 Internal checks must never reach the Presentation or the PDF: the Presentation's Medical aid, will & short-term page prints the amber check "No Capital Legacy schedule found in the client's folder - request it from Capital Legacy" under the cards (`calc.legacyMissing`; the PDF's other page also prints it in the Note column, `ov-pdf.js` `lgm`). Sweep every Presentation page and the PDF for any check text; a test that no `check.run` message text appears in either.
 

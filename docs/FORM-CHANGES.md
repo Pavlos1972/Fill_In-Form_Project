@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.20: 11 December 2026 (WR Skills Fixes 1, after the 3.10.19 merge)
+
+- No key added, removed or renamed (contract unchanged, revision ddd); `READER` stays 3.10.18. No Fact Find id or list changes; the Fact Find, the Risk Application and the Investment Application are unchanged.
+- Display only: internal check text never reaches the Presentation or the PDF (the Capital Legacy amber line, "No change moment pay-out guide on file" / a guide not read, the endowment-in-risk note, the FNA income balance sentence and its red figures, the PayBack "check it was paid"); each stays on the Studio and in Checks. `calc.ownChips` adds a `client` wording (display, not saved). Page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present).
+
 ## Client Overview Studio 3.10.19: 11 December 2026 (item (u), Paul's GO 11/12 14:37; his answers 1 = B and 2 = B)
 
 - Contract revision **ddd** (optional keys ADDED, none removed or renamed): `clientText` (a short client-facing summary) and `clientTextApproved` (true only after Paul ticks Approve; any edit sets it false) on a policy, an investment, a group item and an other item. New reading `clienttext` (a Claude reading of the cover's facts and notes); `READER` stays 3.10.18 (no document is read differently).

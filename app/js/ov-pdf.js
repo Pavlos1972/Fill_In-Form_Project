@@ -189,16 +189,14 @@
     var N = T.ncol || 10;          /* Studio 3.10.8: a policy's table has the Retrenchment column */
     var polP = isPolicy && T.pol;          /* Studio 3.10.9 (the mock-up): a policy's premium sits in its Policy total row */
     var tot = function (label, cells, fill, reds, prem) { return [{ content: t(label), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: fill } }].concat(cells.map(function (x, i) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill, textColor: reds && reds[i] ? RED : INK } }; }), prem != null ? [{ content: '', colSpan: 3, styles: { fillColor: fill } }, { content: t(prem), styles: { halign: 'right', fontStyle: 'bold', fillColor: fill } }] : [{ content: '', colSpan: 4, styles: { fillColor: fill } }]); };
-    var red = bal && !bal.ok ? [bal.red.life, false, bal.red.lsd, bal.red.ip] : null;          // Studio 3.2 (item 10): the income balance rule
+    var red = null;          // Studio 3.10.20: the income balance rule is an internal check (Studio and Checks only): no red figures, no sentence here
     var rows = [T.show.covers && tot(cv.label, [A(cv.life), A(cv.sev), A(cv.lsd), PM(cv.ip)].concat(T.retrCol ? [PM(cv.retr)] : []), ORANGE, null, polP ? (T.ownerRow ? T.premiumLabel : AP(T.premium)) : null), T.show.income && tot(iv.label, [PM(iv.life), 'N/A', PM(iv.lsd), PM(iv.ip)].concat(T.retrCol ? [''] : []), ORANGE, red)].filter(Boolean);          /* Studio 3.10.3 (item 7) */
-    if (!T.show.income) red = null;
-    if (red) rows.push([{ content: t(bal.sentence), colSpan: N, styles: { halign: 'left', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);
     var rf = c && c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (q) { return calc.refsTotal(c, q).map(function (r) { return r.text; }).join('\n'); }) : [];
     if (T.extras) rows.push([{ content: t(T.extras), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);          /* Studio 3.10.3 (item 6) */
     if (T.premNote) rows.push([{ content: t(T.premNote), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: MUTED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }]);          /* Studio 3.10.10 (rows 4, 7) */
     if (T.own && T.own.length) {          /* Studio 3.10.10 (row 6): own items, never in a total; a passed PayBack date in amber */
-      var plain = T.own.filter(function (o) { return !o.amber; }), amb = T.own.filter(function (o) { return o.amber; });
-      if (plain.length) rows.push([{ content: t(T.ownLabel + ': ' + plain.map(function (o) { return o.text; }).join(' \u00b7 ')), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: [91, 60, 140], fillColor: [244, 240, 251], fontSize: FS.small + 1 } }]);
+      var plain = T.own, amb = [];          /* Studio 3.10.20: the client's words, no amber check */
+      if (plain.length) rows.push([{ content: t(T.ownLabel + ': ' + plain.map(function (o) { return o.client || o.text; }).join(' \u00b7 ')), colSpan: N, styles: { halign: 'left', fontStyle: 'normal', textColor: [91, 60, 140], fillColor: [244, 240, 251], fontSize: FS.small + 1 } }]);
       amb.forEach(function (o) { rows.push([{ content: t(o.text), colSpan: N, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fillColor: [255, 247, 230], fontSize: FS.small + 1 } }]); });
     }
     if (rf.some(Boolean)) rows.splice((T.show.covers ? 1 : 0) + (T.show.income ? 1 : 0), 0, [{ content: t('Loadings and exclusions'), colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: [255, 255, 255] } }].concat(rf.map(function (x) { return { content: t(x), styles: { halign: 'right', fontStyle: 'bold', textColor: RED, fillColor: [255, 255, 255], fontSize: FS.small + 1 } }; }), (T.retrCol ? [''] : []), [{ content: '', colSpan: 4, styles: { fillColor: [255, 255, 255] } }]));
@@ -264,11 +262,7 @@
   function cmpTable(doc, y, q, st) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, a grey band over Today / Projected / Pay-out date, the rows as printed, the guide's own lines; a guide not on file says so */
     var m = q.cmp;
     if (calc.cmpNone(q) && !(m && m.rows && m.rows.length)) { setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); return note(doc, y + 8, calc.cmpNoneLine(q)); }          /* Studio 3.5.1 (Paul 16:23) */
-    if (!m) {
-      if (!(calc.cmpApplies(q) || q.cmpFile)) return y;
-      setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
-      return note(doc, y, q.cmpFile ? calc.cmpUnread(q) : calc.cmpMissing(q), AMBERTXT);
-    }
+    if (!m) return y;          /* Studio 3.10.20: "guide not on file" / "not read" are internal checks (Checks panel only) */
     setText(doc, DEEP, FS.sub, true); doc.text(t(calc.cmpHeading(st)), M, y + 5); y += 8;
     if (!(m.rows && m.rows.length)) return note(doc, y, m.reason || 'The insurer gave no change moment pay-out for this quote.');
     var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? calc.cmpAmt(v) : ''; }, LGREY = [241, 242, 244], ctr = function (x) { return { content: x, styles: { halign: 'center' } }; };          /* Studio 3.5.1 (Paul 16:15): light grey column headings, figures and dates centred, as the guide prints them */
@@ -493,7 +487,7 @@
   function srcLine(vs, date, state) { var k = vs && vs.kind, d = (vs && vs.date) || date || '', w = k === 'astute' ? 'Astute' : k === 'factfind' ? 'Fact Find' : k ? 'Statement' : '', yr = calc.olderYear(state, d); return w ? w + (d ? ' ' + d : '') + (yr ? '  [' + yr + ']' : '') : '-'; }
   function investmentsPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), items = calc.discretionary(state), pi = calc.personalInvestments(state);
-    calc.investFromRisk(state).forEach(function (it) { y = note(doc, y + 4, calc.investFromRiskText(it), AMBERTXT); });          /* Studio 3.10.10 (row 12) */
+          /* Studio 3.10.20: the endowment-in-risk note is an internal check (Checks panel only) */
     if (!items.length) return empty(doc, y, 'No personal investments in place.');
     var rows = items.map(function (i) {
       return [{ content: t(calc.tradeName(i.provider) + '\n' + (i.product || '') + '\n' + bkLine(i)), ov: { tick: bkOf(i).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(i.policyNo || 'Not on file'), center(i.startDate || 'Not on file'), right(A(i.gross)), { content: t(srcLine(i.valueSource, i.valueDate, state)), styles: { halign: 'left' } },
@@ -534,7 +528,7 @@
       var bob = bkOf(it, it.key), broker = has || it.ffBroker ? bob.text : '-';          /* Studio 3.5.3 (items 4, 5): Wealth Revolution (Valerie / Cameron), another broker, or not known */
       return [{ content: t(r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (has || it.ffBroker ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(calc.clientShown(it) + (r[0] === 'shortterm' ? (calc.clientShown(it) ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')),          /* Studio 3.10.19 (item u): the approved client text, never the raw note */ styles: { halign: 'left', fontSize: FS.small + 1 } }];
     });
-    var lgm = calc.legacyMissing(state); if (lgm) { var wr = rows.filter(function (r) { return /^Will$/.test(String(r[0].content)); })[0] || rows.filter(function (r) { return /Legacy/.test(String(r[0].content)); })[0]; if (wr) { wr[4] = { content: t((wr[4].content ? wr[4].content + '  |  ' : '') + lgm), styles: { halign: 'left', fontSize: FS.small + 1, textColor: AMBERTXT } }; } }          /* Studio 3.10.7 (item B) */
+    /* Studio 3.10.20: the Capital Legacy amber line is an internal check (Checks panel only): never in the Note column */
     return legacyPDF(doc, table(doc, y, { draw: drawOv,  head: [['Item', 'Provider', 'Plan / detail', 'Broker', 'Note']], colw: [48, 52, 52, 36, 85], align: ['left', 'left', 'left', 'left', 'left'], body: rows }), state);          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }
   /* ---------- 7.6 Needs & shortfall ---------- */

@@ -161,7 +161,8 @@ test('item 10: a servicing change, a reduced, shortfall or comparative quote and
   assert.strictEqual(balanceChecks(s).length, 0);
 });
 
-test('item 10: the Studio, the PDF and the Presentation draw the red totals and the sentence from the one function', () => {
-  ['js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.incomeBalance\(/.test(app(f)) && /bal\.sentence/.test(app(f)), f));
+test('item 10: the Studio draws the red totals and the sentence from the one function (since 3.10.20 never the PDF or the Presentation)', () => {
+  assert.ok(/calc\.incomeBalance\(/.test(app('js/ov-ui.js')) && /bal\.sentence/.test(app('js/ov-ui.js')), 'the Studio');
+  ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(!/bal\.sentence/.test(app(f)), f + ': Studio 3.10.20: the balance sentence is an internal check, never in the PDF or the Presentation'));
   ['js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(/calc\.NO_INFO/.test(app(f)), f + ': No information available'));
 });
