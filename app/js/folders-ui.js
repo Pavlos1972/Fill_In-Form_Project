@@ -438,9 +438,27 @@
     if (!folder || !folder.old || folder.old === folder.name) return true;
     try { await folder.apps.removeEntry(folder.old); return true; } catch (e) { return false; }
   }
+  /* Studio 3.10.17 (a, rule F1: Save renames in place to today's date, never a copy, the old name gone; an Overview saved on 11/12 kept "updated 10.12.26"): when no connected folder answered (Chrome had asked for the folder's
+     permission again after a restart), each connected folder still waiting is asked once, in the Save click's own turn, and the file's folder looked up again. */
+  async function parentDirAsk(handle) {
+    var dir = await parentDir(handle).catch(function () { return null; }); if (dir) return dir;
+    await load(); var all = withPaths(), asked = false;
+    for (var k of Object.keys(all)) { var q = await race(queryRoot(all[k].handle), TIMEOUTS.saveQuery || 3000); if (q === 'prompt') { var g = await race(requestRoot(all[k].handle), TIMEOUTS.saveQuery || 3000); if (g === 'granted') asked = true; } }
+    return asked ? parentDir(handle).catch(function () { return null; }) : null;
+  }
+  /* Studio 3.10.17 (a): the file's folder is not known and the browser will not move the file: the Save window opens (where it was last used; never a stored folder as its start, round 0.98), under today's name, and the old file is removed by its own handle (one file only); a refusal is said. */
+  async function renameByPicker(handle, newName, blob, wopts) {
+    var w = typeof window !== 'undefined' ? window : null;
+    if (!w || !w.showSaveFilePicker || !handle.remove) return null;
+    var nh; try { nh = await w.showSaveFilePicker({ suggestedName: newName, id: 'wr-rename-save', types: [{ description: 'Saved file (.json)', accept: { 'application/json': ['.json'] } }] }); } catch (e) { return null; }
+    if (!nh || nh.name === handle.name) return null;
+    await FF.util.writeVerified(nh, blob, wopts);
+    var removed = false; try { await handle.remove(); removed = true; } catch (e) { removed = false; }
+    return { handle: nh, renamed: true, removed: removed, old: handle.name, label: '' };
+  }
   async function saveRenamed(handle, newName, blob, opts) {
     opts = opts || {};
-    var dir = await parentDir(handle).catch(function () { return null; }), label = dir ? dir.parts.join(' \\ ') : '';
+    var dir = await parentDirAsk(handle), label = dir ? dir.parts.join(' \\ ') : '';
     var f = fitIn(dir, newName, opts.names), shortened = null; if (f && f.name) { shortened = { from: newName, to: f.name }; newName = f.name; }
     var wopts = { pdf: !!opts.pdf };
     if (handle.name === newName) { await FF.util.writeVerified(handle, blob, wopts); return { handle: handle, renamed: false, removed: false, label: label, shortened: shortened }; }
@@ -451,7 +469,8 @@
       return { handle: nh, renamed: true, removed: removed, old: handle.name, label: label, shortened: shortened };
     }
     await FF.util.writeVerified(handle, blob, wopts);
-    if (handle.move) { try { await handle.move(newName); return { handle: handle, renamed: true, removed: true, old: '', label: '' }; } catch (e) { /* the browser would not move it */ } }
+    if (handle.move) { try { var was = handle.name; await handle.move(newName); return { handle: handle, renamed: true, removed: true, old: was, label: '' }; } catch (e) { /* the browser would not move it */ } }
+    if (!opts.pdf) { var pk = await renameByPicker(handle, newName, blob, wopts).catch(function () { return null; }); if (pk) return pk; }
     return { handle: handle, renamed: false, removed: false, kept: handle.name, label: '' };
   }
   /* Start next review (6.2): next year's folder of the client's "2. Fact Find" ("2. Fact Find\\<year>", made when missing), found from where last year's file lies, else from the client's names. Resolves { handle, label } or null. */

@@ -414,7 +414,7 @@
       y = policyTermsPDF(doc, y + 2, it);
       var X = calc.extrasOf(it).filter(function (x) { return !/retrench/i.test(String(x.name || '')); }).map(calc.extraText).join('; '), bn = it.benefits || {};
       var D = [['Insurer', it.insurer], ['Product', it.product], ['Policy number', it.policyNo], ['Date of commencement', it.doc], ['Type of policy', calc.policyTypeLabel(curState, it, true)], (j || calc.insuredOnly(it)) && ['Lives covered', lives(it)],
-        ['Monthly premium', calc.isNum(it.premium) ? AP(it.premium) + (j && it.joint.premium !== 'perLife' ? ' (joint, no split on the schedule)' : calc.insuredOnly(it) ? ' (' + calc.insuredPremium(it) + ')' : '') : ''], ['ACI', calc.fmtAci(it)], ['ABI', calc.isNum(it.abi) ? it.abi + '%' : calc.abiList(it)],
+        ['Monthly premium', calc.isNum(it.premium) ? AP(it.premium) + (j && it.joint.premium !== 'perLife' ? ' (joint, no split on the schedule)' : calc.insuredOnly(it) ? ' (' + calc.insuredPremium(it) + ')' : '') : calc.premWord(it)], ['ACI', calc.fmtAci(it)], ['ABI', calc.isNum(it.abi) ? it.abi + '%' : calc.abiList(it)],
         ['Disability to age', it.ipAge || state.header.disabilityAge], ['Life cover description', bn.life], ['Severe illness description', bn.sev], ['Lump sum disability description', bn.lsd], ['Income protector description', bn.ip], ['Other benefit', X],
         ['Cession', calc.cessionsOf(it).length ? 'Ceded (' + calc.cessionsOf(it).length + ' cession letter' + (calc.cessionsOf(it).length > 1 ? 's' : '') + ' on file)' : it.cession === true || it.cession === 'true' ? 'Ceded' : it.cession === false || it.cession === 'false' ? 'Not ceded' : ''], ['Broker on record', bkOf(it).text]].filter(function (d) { return d && d[1] != null && String(d[1]).trim() !== ''; });
       if (D.length) { var DR = []; for (var i = 0; i < D.length; i += 2) DR.push([{ content: t(D[i][0]), styles: { halign: 'left', textColor: MUTED } }, { content: t(String(D[i][1])), styles: { halign: 'left' } }].concat(D[i + 1] ? [{ content: t(D[i + 1][0]), styles: { halign: 'left', textColor: MUTED } }, { content: t(String(D[i + 1][1])), styles: { halign: 'left' } }] : [{ content: '', colSpan: 2 }]));
@@ -497,12 +497,12 @@
         right(calc.isNum(i.monthly) ? PMP(i.monthly) : '-'), right(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '\n' + t(i.returnBasis) : '') : '-')];
     });
     var f = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
-    rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f(''), f(''), f(A(pi.gross)), f(''), f(PMP(pi.monthly)), f('')]);
+    rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f(''), f(''), f(calc.isNum(calc.invShow(pi).gross) ? A(pi.gross) : calc.NOT_ON_FILE), f(''), f(calc.isNum(calc.invShow(pi).monthly) ? PMP(pi.monthly) : calc.NOT_ON_FILE), f('')]);          // Studio 3.10.17 (e)
     return table(doc, y, { head: [['Investment', 'Policy number', 'Start date', 'Value', 'Value date and source', 'Contribution p.m.', 'Rate of return']], colw: [62, 32, 28, 34, 48, 34, 35], align: ['left'], body: rows, draw: drawOv });
   }
   /* ---------- 7.4 Retirement funds ---------- */
   function retirePage(doc, state, b) {
-    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), fs = calc.retirementFunds(state), tt = calc.fundTotals(state);
+    var y = pageTitle(doc, pn(state, b) + '. ' + b.title), fs = calc.retirementFunds(state), tt = calc.fundTotals(state), sh = calc.fundShow(tt);          // Studio 3.10.17 (e): never R0.00 for nothing
     if (!fs.length) return empty(doc, y, 'No retirement funds in place.');
     var rows = fs.map(function (f) {
       var ee = calc.isNum(f.employee) ? PMP(f.employee) + (f.employeeFrom ? '\n(' + f.employeeFrom + ')' : '') : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
@@ -510,11 +510,14 @@
         right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
     });
     var f2 = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
-    rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f2(''), f2(''), f2(''), f2(A(tt.value)), f2(''), f2(tt.poiNeeded && !(calc.isNum(tt.employee) && tt.employee > 0) ? 'POI needed' : PMP(tt.employee) + (tt.poiNeeded ? '\nPOI needed' : '')), f2(tt.poiNeeded && !(calc.isNum(tt.employer) && tt.employer > 0) ? 'POI needed' : PMP(tt.employer) + (tt.poiNeeded ? '\nPOI needed' : '')), f2('')]);
+    rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f2(''), f2(''), f2(''), f2(calc.isNum(sh.value) ? A(sh.value) : sh.value), f2(''), f2(pdfPoi(sh.employee, tt.poiNeeded)), f2(pdfPoi(sh.employer, tt.poiNeeded)), f2('')]);
     y = table(doc, y, { draw: drawOv,  head: [['Fund', 'Type', 'Policy number', 'Start date', 'Value', 'Value date and source', 'Employee contribution p.m.', 'Employer contribution p.m.', 'Rate of return']], colw: [46, 22, 26, 24, 28, 36, 32, 30, 29], align: ['left'], body: rows });
-    y = note(doc, y + 1, 'Total employee contributions: ' + calc.poiTotal(tt.employee, tt.poiNeeded, ' (POI needed for a fund with no payslip)') + '.', INK);
-    return note(doc, y, 'Total employer contributions: ' + calc.poiTotal(tt.employer, tt.poiNeeded, ' (POI needed)') + '.', INK);
+    y = note(doc, y + 1, endDot('Total employee contributions: ' + calc.poiTotal(sh.employee, tt.poiNeeded, ' (POI needed for a fund with no payslip)')), INK);
+    return note(doc, y, endDot('Total employer contributions: ' + calc.poiTotal(sh.employer, tt.poiNeeded, ' (POI needed)')), INK);
   }
+  /* Studio 3.10.17 (f): a sentence ends with ONE full stop ("R1,200.00 p.m." took a second one: "p.m.."); (e): the Total row's contribution, N/A or Not on file when there is nothing */
+  function endDot(t) { return /\.$/.test(t) ? t : t + '.'; }
+  function pdfPoi(v, poi) { if (v === 'N/A' || v === calc.NOT_ON_FILE) return v; return poi && !(calc.isNum(v) && v > 0) ? 'POI needed' : PMP(v) + (poi ? '\nPOI needed' : ''); }
   /* ---------- 7.5 Medical aid, will & short-term: one row each ---------- */
   function otherPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), items = calc.active(state.blocks.other.items), by = function (k) { return items.filter(function (x) { return x.key === k; })[0]; };

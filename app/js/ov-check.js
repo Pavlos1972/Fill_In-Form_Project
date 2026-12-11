@@ -133,6 +133,10 @@
 
     /* Fact Find 6.2 / Studio 3.6: a figure the documents prove that differs from one Paul typed or ticked in the Fact Find is never written over it: an amber check with both values (from the last Save) */
     /* Studio 3.10.10 (Paul's GO 09/12, rows 11, 12): a passed PayBack due date; an endowment or retirement optimiser listed among the Fact Find's personal risk policies */
+    /* Studio 3.10.17 (k): the spouse's own policy linked to a row of the client's OWN risk list in the Fact Find (an earlier Save added it): reported, never deleted */
+    calc.active(B.policies && B.policies.items).forEach(function (it) { if (it.spouseOwn && it.ffKey && /^risk[:|]/.test(String(it.ffKey))) { ROW = it.id; add('spouse.ffrow', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', 'This is the spouse\u2019s own policy (owner and life assured), but the Fact Find lists it in the client\u2019s own risk list: remove that row in the Fact Find if it is not the client\u2019s (the Studio does not delete it).', null, 'Spouse\u2019s policy in the client\u2019s list'); } });
+    /* Studio 3.10.17 (h, rule 4): a credit life plan a saved file held under Investments was moved to Personal risk policies on opening: ONE amber check */
+    calc.active(B.policies && B.policies.items).forEach(function (it) { if (it.movedFrom === 'investments' && it.creditLife) { ROW = it.id; add('credit.moved', 'policies', (it.insurer || 'Credit life') + (it.policyNo ? ' ' + it.policyNo : ''), (it.product || 'A credit life plan') + ' is credit life (a risk policy): it was listed under Investments and is now under Personal risk policies; no fund value is shown.', null, 'Moved from Investments'); } });
     calc.active(B.policies && B.policies.items).forEach(function (it) { if (it.payback && calc.paybackDue(it)) { ROW = it.id; add('payback.due', 'policies', calc.nameNo(it.insurer, it.policyNo), 'The next PayBack on ' + calc.nameNo(it.insurer, it.policyNo) + ' was due ' + it.payback.nextDue + ': the date has passed; check it was paid.', null, 'PayBack due date passed'); } });
     calc.investFromRisk(state).forEach(function (it) { ROW = it.id; add('risk.invest', 'investments', calc.nameNo(it.insurer, it.policyNo) || 'Fact Find risk row', calc.investFromRiskText(it) + '.', null, 'Not a risk policy'); });
     ROW = null; { var lgm = calc.legacyMissing(state); if (lgm) { var oi = calc.active(B.other && B.other.items), lgi = oi.filter(function (x) { return x.key === 'legacy' && (x.company || x.product || x.policyNo); })[0] || oi.filter(function (x) { return x.key === 'will'; })[0]; ROW = lgi ? lgi.id : null; } if (lgm) add('legacy.missing', 'other', 'Legacy protection plan', lgm + '.', null, 'Capital Legacy schedule not on file'); }          /* Studio 3.10.7 (item B) */
@@ -197,6 +201,7 @@
       ROW = g.id;
       if (g.kind === 'risk') return;
       calc.sourceConflicts(g, ['value']).forEach(function (c) { add('source.older', 'group', calc.nameNo(g.provider, g.policyNo) || 'A retirement fund', 'Value: ' + c.text + '.'); });
+      if (g.docvOld && g.docv && g.docv.kind === 'astute' && g.docv.v && isNum(g.docv.v.value) && isNum(g.docvOld.value) && Math.abs(g.docv.v.value - g.docvOld.value) >= 0.005) add('source.newer', 'group', calc.nameNo(g.provider, g.policyNo) || 'A retirement fund', 'Value: the newer Astute report (' + (g.docv.date || 'no date') + ') prints ' + fmtR(g.docv.v.value) + '; the older statement (' + (g.docvOld.date || 'no date') + (g.docvOld.file ? ', ' + g.docvOld.file : '') + ') printed ' + fmtR(g.docvOld.value) + ' - the newest is used (rule A2).', null, 'Newer value used');          /* Studio 3.10.17 (i) */
       var w = String(g.contribWords || ''), ee = /\bEE\s*([\d.]+)\s*%/i.exec(w), er = /\bER\s*([\d.]+)\s*%/i.exec(w);
       [[ee, g.employee, 'employee', 'EE'], [er, g.employer, 'employer', 'ER']].forEach(function (x) { if (!x[0] || !isNum(x[1])) return; var pc = parseFloat(x[0][1]); if ((pc === 0) !== (x[1] === 0)) add('fund.contrib', 'group', g.provider || 'A retirement fund', 'The statement says ' + x[3] + ' ' + x[0][1] + '%; the payslip shows ' + fmtR(x[1]) + ' p.m. ' + x[2] + ' contribution.'); });
     });
@@ -245,6 +250,7 @@
           add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': the Monthly instalment is not in the Fact Find or the classic overview.', l.id, 'Monthly instalment not in the Fact Find or the classic overview'); return;
         }
         if (l.type !== 'debt' || !l.ovInst || !isNum(l.ovInst.v) || l.paidBy === 'spouse') return;
+        if (calc.lumpLike(l.ovInst.v, l, ow.o)) return;          /* Studio 3.10.17 (g): a lump sum an earlier reading took for the instalment: no amber */
         var src = l.oldsrc && (l.oldsrc['life.monthly'] || l.oldsrc['lsd.monthly']), cell = l.life && typeof l.life === 'object' ? l.life : l.lsd, m = cell && cell.monthly;
         if (!src || src.kind !== 'factfind-json' || !isNum(m) || Math.abs(m - l.ovInst.v) < 0.005) return;
         var ov = String(l.ovInst.file || 'the classic overview') + (l.ovInst.date ? ' ' + l.ovInst.date : ''), txt = 'Monthly instalment: the Fact Find has ' + fmtR(m) + ', the classic overview has ' + fmtR(l.ovInst.v);
@@ -592,7 +598,7 @@
       (state.blocks[b] ? state.blocks[b].quotes.slice() : []).forEach(function (q) {
         if (q.removed) return; var k = calc.linesKind(state, q); if (!k || k === q.kind) return;
         if (!q.nameKind) q.nameKind = q.kind; var to = schema.blockOfQuote[k];
-        [q].concat(calc.counterOffers(state, q)).forEach(function (x) { var arr = state.blocks[schema.blockOfQuote[x.kind]].quotes, i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); x.kind = k; state.blocks[to].quotes.push(x); }); n++;
+        [q].concat(calc.counterOffers(state, q)).forEach(function (x) { Object.keys(state.blocks).forEach(function (bb) { var arr = state.blocks[bb].quotes; if (!Array.isArray(arr)) return; for (var i = arr.length - 1; i >= 0; i--) if (arr[i] === x) arr.splice(i, 1); }); x.kind = k; state.blocks[to].quotes.push(x); }); n++;          /* Studio 3.10.17 (c): taken out of EVERY block first, so a quote is never in a block twice */
       });
     });
     calc.investments(state).forEach(function (i) { if (i.docv && i.ffv) n += calc.settleSources(i, ['gross', 'monthly'], 'gross'); });          // Studio 3.0 (spec 5.2): the newest source, also in a file opened from disk
