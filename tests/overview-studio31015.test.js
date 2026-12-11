@@ -59,6 +59,7 @@ test('A4: a failed re-read names the file and the reason; a document read before
   assert.ok(/The saved figures are kept \(read on an earlier Load\)\./.test(ui), 'the Load summary says so');
 });
 
+/* Studio 3.10.22 (F, Paul 11/12 17:30): the policy's old debt here is a boat (it was "Car - Model X"): a car line against the Fact Find's ONE vehicle loan is now that vehicle loan (matched by kind), so the "no longer lists" note is proved on a debt of no shared kind */
 /* ---------- D to F: Client T's BrightRock policy 700000001 (the shape of the real Load, every name and figure invented) ---------- */
 const FFJ = () => ({ app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Client' }, sname: { v: 'T' }, net: { v: 'R 40 000.00' }, ip_age: { v: '65' }, has_risk: { v: 'Yes' } },
   l: { risk: [{ d: { prov: 'BrightRock', spend: 'R 2 100.00', broker: 'Paul K', pno: '700000001' } }],
@@ -67,10 +68,10 @@ const FFJ = () => ({ app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Clien
             { d: { type: 'Vehicle finance', prov: 'Bank Y', desc: 'Car - Model Y', bal: 'R 450 000.00', inst: 'R 8 800.00', term: '' } }] } });
 const READ = () => ({ insurer: 'BrightRock', product: 'Life Plan', policyNo: '700000001', premium: 2100, premIncl: 2100, premExcl: 2080, policyFee: 20, aci: 10, abi: 3,
   lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'child', name: 'Kid', sname: 'Two', life: { lump: 400000, monthly: 3000 } },
-    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 } },
+    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Boat - Model X', bank: 'Bank X', life: { lump: 300000 } },
     { type: 'death', life: { lump: 600000 } }],
   printedTotals: { life: { lump: 2900000, monthly: 7000 } } });
-const OLDOV = { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 0, debts: [{ name: 'Car - Model X', bank: 'Bank X', instalment: 8000 }] }] };
+const OLDOV = { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 0, debts: [{ name: 'Boat - Model X', bank: 'Bank X', instalment: 8000 }] }] };
 const FILE = 'BrightRock PS - 700000001.pdf';
 const build = () => {
   const s = store.blank(); store.fillFromFactFind(s, JSON.stringify(FFJ()), 'ff.json');
@@ -84,12 +85,12 @@ const rowOf = (T, f) => T.rows.filter(f)[0];
 /* Items B and C were WITHDRAWN by Paul (21:04, relayed by the Fix Skills chat): the death-related income portion comes from the classic overview's whole-of-life section or the consultant's e-mail, else the red "Income portion p.m.
    needed" (policies too); a debt's Monthly instalment is what the client pays the bank, from the Fact Find (the classic overview the second reference), and counts as before. Those rules stay exactly as on ba47cc3. */
 test('D (as narrowed by Paul 21:04): a policy debt the Fact Find no longer lists gets ONE amber note naming it; its instalment is NOT removed (the classic overview stays the second reference) and the totals are as before', () => {
-  const { s } = build(), p = pol(s), car = p.lines.filter(l => l.debt === 'Car - Model X')[0];
+  const { s } = build(), p = pol(s), car = p.lines.filter(l => l.debt === 'Boat - Model X')[0];
   const ms = check.run(s, { ran: true }).problems.filter(x => x.id === 'debt.gone').map(x => x.message);
-  assert.deepStrictEqual(ms, ['The policy covers Car - Model X (R300,000.00); the Fact Find no longer lists it - check whether the cover must change.']);
+  assert.deepStrictEqual(ms, ['The policy covers Boat - Model X (R300,000.00); the Fact Find no longer lists it - check whether the cover must change.']);
   assert.strictEqual(car.life.monthly, 8000, 'the classic overview\'s instalment stays (Paul\'s order: the Fact Find, then the overview)');
   assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === car).cells.life.monthly, 8000);
-  const pol2 = pol(reopen(s)); assert.strictEqual(pol2.lines.filter(l => l.debt === 'Car - Model X')[0].life.monthly, 8000, 'and after Save and Open');
+  const pol2 = pol(reopen(s)); assert.strictEqual(pol2.lines.filter(l => l.debt === 'Boat - Model X')[0].life.monthly, 8000, 'and after Save and Open');
   assert.strictEqual(check.run(reopen(s), { ran: true }).problems.filter(x => x.id === 'debt.gone').length, 1, 'still one note, never doubled');
   /* matched again: the note goes, the Fact Find's instalment comes first */
   car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
@@ -120,7 +121,7 @@ test('F: a once-more re-read that changes nothing adds no check and doubles none
   }
   const { s, it } = build(), p = pol(s), key = x => x.id + '|' + x.message;
   p.lines.forEach(l => { if (!l.removed) { l.st = 'confirmed'; l.by = 'person'; } });
-  const car = p.lines.filter(l => l.debt === 'Car - Model X')[0]; car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
+  const car = p.lines.filter(l => l.debt === 'Boat - Model X')[0]; car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
   assert.strictEqual(car.life.monthly, 8800);
   const R = READ(); R.lines[3].debt = 'Car - Model Y'; R.lines[3].bank = 'Bank Y';
   const load = () => { docs.applyPolicy(s, it, JSON.parse(JSON.stringify(R)), FILE); docs.applyOldFigures(s, OLDOV, 'WR Overview - 01.06.25 - (T, Client).xlsx', '01/06/2025'); check.settleAll(s); return check.run(s, { ran: true }).problems.map(key).sort(); };          // a Load reads the schedule and the older overview again
@@ -196,12 +197,12 @@ test('H: Paul\'s Accept tick is kept by the check, its place and a stable subjec
   store.acceptCheck(o, check.checkKey(g), false); assert.strictEqual(gone(o).length, 1, 'Undo'); assert.ok(!o.settings.accepted);
   store.acceptCheck(o, check.wordsKey(g)); assert.strictEqual(gone(o).length, 0, 'the Accept button\'s key (the check\'s words) is kept under the stable key');
   assert.ok(Object.keys(o.settings.accepted).every(k => k.indexOf('k2|') === 0));
-  pol(o).lines.filter(l => l.debt === 'Car - Model X')[0].life.lump = 350000;
+  pol(o).lines.filter(l => l.debt === 'Boat - Model X')[0].life.lump = 350000;
   assert.strictEqual(gone(o).length, 1, 'a real change of the figure: the check comes back');
 });
 
 test('3.10.15: the version, the reader and the cache tags', () => {
-  assert.ok(['3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.14', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
+  assert.ok(['3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.14', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), 'the reader stays 3.10.14: what a reading takes from a document did not change (no document is read, or paid for, again)');
   const h = src('overview.html');
-  ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0 || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || (h.indexOf(f + '?v=20261211d') >= 0 || (h.indexOf(f + '?v=20261211e') >= 0 || h.indexOf(f + '?v=20261211f') >= 0))) || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || (h.indexOf(f + '?v=20261211d') >= 0 || (h.indexOf(f + '?v=20261211e') >= 0 || h.indexOf(f + '?v=20261211f') >= 0))), f));
+  ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261210e') >= 0 || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || (h.indexOf(f + '?v=20261211d') >= 0 || (h.indexOf(f + '?v=20261211e') >= 0 || (h.indexOf(f + '?v=20261211f') >= 0 || h.indexOf(f + '?v=20261211g') >= 0)))) || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || (h.indexOf(f + '?v=20261211d') >= 0 || (h.indexOf(f + '?v=20261211e') >= 0 || (h.indexOf(f + '?v=20261211f') >= 0 || h.indexOf(f + '?v=20261211g') >= 0)))), f));
 });

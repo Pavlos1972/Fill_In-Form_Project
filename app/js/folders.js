@@ -386,7 +386,7 @@
     var out = (lim && lim.sink) || [], bad = out.unreadable = out.unreadable || [], skip = function (label, e) { bad.push({ path: label, why: failWhy(e) }); }, isMail = function (n) { return /\.(eml|msg)$/i.test(n) || (/\.txt$/i.test(n) && /e-?mail|brightrock|\d{6,}/i.test(n)); }, isDoc = function (n) { return /\.(pdf|png|jpe?g)$/i.test(n) || isMail(n); };                      // e-mails (BrightRock's, with the figures a quote does not print) are listed too
     async function listDirs(dir) { try { return (await rawListDirs(dir)).filter(function (d) { return dir === client.handle || !deadMarked(d.name); }); } catch (e) { skip(dir.name || '', e); return []; } }          // round 2.3: a folder that cannot be read is named and skipped, the others are still listed; round 2.4: a sub-folder marked (Transferred), (Cancelled), (Lapsed), (NTU), (Not Taken Up), (Declined) or (Withdrawn) is ignored with all its files
     try { for await (var re of client.handle.entries()) if (re[1].kind === 'file' && isMail(re[0])) out.push({ name: re[0], rel: [], handle: re[1] }); } catch (e) { skip(client.parts[client.parts.length - 1] || '', e); }          // an e-mail saved in the client's own folder
-    async function files(dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
+    async function files(dir, rel, noMail) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0]) && !(noMail && isMail(e[0]))) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } }
     var kids = await listDirs(client.handle);
     for (var i = 0; i < kids.length; i++) {
       var k = kids[i], nk = norm(k.name);
@@ -422,7 +422,9 @@
           for (var j = 0; j < inner.length; j++) if (/comparative quotes/.test(norm(inner[j].name))) {
             await files(inner[j].handle, [kk.name, inner[j].name]);
             var revs = (await listDirs(inner[j].handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review/.test(norm(y.name)); });                 // one folder for each review year ("2026 - Review"): its quotes are listed too
-            for (var rv = 0; rv < revs.length; rv++) await files(revs[rv].handle, [kk.name, inner[j].name, revs[rv].name]);
+            /* Studio 3.10.22 (A): BrightRock's e-mails are read from the NEWEST year folder only (an older year's e-mail is about older quotes); its quotes are listed as before */
+            var ymax = revs.reduce(function (m, y) { var v = /^((?:19|20)\d\d)/.exec(String(y.name).trim()); return v && +v[1] > m ? +v[1] : m; }, 0);
+            for (var rv = 0; rv < revs.length; rv++) { var yv = /^((?:19|20)\d\d)/.exec(String(revs[rv].name).trim()); await files(revs[rv].handle, [kk.name, inner[j].name, revs[rv].name], !!(yv && +yv[1] < ymax)); }
           }
         })(); })(k);
         if (!(await within(cq, (lim && lim.perFolder) || 5000))) (out.slow = out.slow || []).push(k.name);

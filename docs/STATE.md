@@ -10,10 +10,23 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
+## FREEZE after 3.10.22 (Paul, 11 Dec 19:18; CLAUDE.md rule 38)
+
+- After 3.10.22 a release is built ONLY to fix something WRONG: a wrong figure, a wrong debt, a wrong status, or a broken Save / Load.
+- Any cosmetic or display wish goes into the COSMETIC BACKLOG below, for one batch later, never a new release.
+- Nothing is added to 3.10.22 beyond items A-F and the notHeld fix.
+
+## COSMETIC BACKLOG (one batch later, only on Paul's word)
+
+| Wish | From | Date |
+|---|---|---|
+| (none yet) | | |
+
 ## NOW (11 December, before the compaction)
 
-- **3.10.21**: RETEST PASSED on `0d60390` (WR Skills Fixes 1; choices approved). Waiting for Paul's own typed "merge" (then the release routine: PR via gh api, Tests on the head sha, squash with that sha, resync `git merge -s ours origin/main`, Publish deploy success, ZIP, records, FOR THE FIX SKILLS CHAT block).
-- **ORDER (Paul's rule 37):** 3.10.22 is NOT committed or pushed on `claude/wonderful-volta-fm3hql` until Paul types "merge" for 3.10.21 and its release routine is done. Meanwhile code is written on the LOCAL unpushed branch `wip-31022` (worktree `scratchpad/wip31022`); after the 3.10.21 release, bring it onto the branch, run the tests, push, post READY FOR RETEST.
+- **3.10.21 RELEASED** (Paul's own typed "merge", 11 Dec): PR 181, squash `06048c0`, Tests 48833835655 on `b1c8e4a`, fresh Publish run 48834303310 deploy success, ZIP sent. Now 3.10.22 may come onto the branch.
+- **ORDER (Paul's rule 37):** kept: 3.10.21 was merged and released first; only then 3.10.22 came onto the branch (merge of the local `wip-31022`).
+- **3.10.22 BUILT on the branch** (after the 3.10.21 release): A-F; PAGE_VERSION 3.10.22, tags `20261211g`, READER 3.10.18; contract revision **eee** (one optional key `brEmail` on a quote: file, date, line, premium, wol), APPROVED by WR Skills Fixes 1. npm 1,917/0; new unit tests (10) all fail on 3.10.21; `t-overview-studio31022.js` (12 checks) passes, 9 fail on 3.10.21; full browser suite 4,208 checks, 0 failed. Suite fixes found before the push: (E) a cover with no Fact Find answer says nothing (round210); studio31015 browser test uses a boat (rule F); the not-held content-standard row is 'if any' (studio38). RETEST PASSED on `0a2a53e` (code `cc0c093`). NEXT: only Paul's own typed "merge", then the release routine (the block names `brEmail`, revision eee); then FREEZE (rule 38).
 - **NEXT: BUILD 3.10.22** (items A-F; approved; brief in `docs/HISTORY.md` section 0, row "3.10.22 QUEUED"). Post the commit with "FROM CHAT 7 - ... READY FOR RETEST". Each test on an invented client and failing on 3.10.21 (make `scratchpad/old31021` from `0d60390`).
   - Where to look: (A) `ov-ui.js` intake / `isEmail` / `ingest` (the existing "Paste BrightRock email" box and the death income portion via e-mail, 3.10.15 items B/C history), `folders.js` listing (Comparative Quotes year folders), a local .msg text reader (OLE file: scan UTF-16LE / ASCII runs for the line shape); (B) `calc.feeChecks` / `filePremium`; (C) `ov-ui.js` `saveJsonNow` rename (3.10.17 (a), `askWrite` added in 3.10.20); (D) `ov-docs.js` `draftClientText`, `cleanClientText`; (E) `ov-pres.js` / `ov-present.js` other-page tiles (gap cover, broker line); (F) `ov-docs.js` debt-line matching (3.10.16 item B4 `debt name from the Fact Find`, 3.10.15 D/E).
 - 3.10.21 facts: tags `20261211f`, PAGE_VERSION 3.10.21, READER 3.10.18; unit 1,907; browser 4,190 on `b04d40f`. For 3.10.22: tags `20261211g`, widen pins (`|20|21)` -> `|20|21|22)`, `1[abcdef])`, `20261211[def]`, the `h.indexOf(... '20261211f')` chains, the pageVersion lists).
