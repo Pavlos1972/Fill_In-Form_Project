@@ -46,8 +46,8 @@ test('(4) a child the quote names by the first name only and the Fact Find with 
 });
 
 test('versions: Studio 3.10.12 (the reader stays 3.10.11: no reading changed); the changed files carry new tags', () => {
-  assert.ok(['3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.19'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.11', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), docs.READER);
-  const h = app('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok((h.indexOf(f + '?v=20261210b') >= 0 || (h.indexOf(f + '?v=20261210c') >= 0 || (h.indexOf(f + '?v=20261210d') >= 0 || h.indexOf(f + '?v=20261210e') >= 0 || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || h.indexOf(f + '?v=20261211d') >= 0)))), f));
+  assert.ok(['3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.19', '3.10.20'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.11', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), docs.READER);
+  const h = app('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok((h.indexOf(f + '?v=20261210b') >= 0 || (h.indexOf(f + '?v=20261210c') >= 0 || (h.indexOf(f + '?v=20261210d') >= 0 || h.indexOf(f + '?v=20261210e') >= 0 || h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || (h.indexOf(f + '?v=20261211d') >= 0 || h.indexOf(f + '?v=20261211e') >= 0))))), f));
 });
 
 /* Golden-proposal audit A (WR Skills Fixes 2, on 07085a4): the FNA of the proposed golden must balance (a locked golden never holds a red

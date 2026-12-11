@@ -101,7 +101,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Needs & shortfall | Needs & shortfall | yes | yes | yes |
 | Needs & shortfall | Shortfall | yes | yes | yes |
 | Needs & shortfall | Current cover | yes | yes | yes |
-| Needs & shortfall | Does not balance: | yes | yes | yes |
+| Needs & shortfall | Does not balance: | yes | no | no |
 | Needs & shortfall | corrected from the Fact Find | if any | if any | if any |
 | Needs & shortfall | corrected from the quote | if any | if any | if any |
 | Needs & shortfall | Does not balance on the quote itself | if any | if any | if any |
@@ -109,7 +109,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | the document read again gives | if any | no | no |
 | Personal risk policies | p.m. Retrenchment Protector | if any | if any | if any |
 | Personal risk policies | 99/99/9999 | no | no | no |
-| Medical aid, will & short-term | No Capital Legacy schedule found in the client's folder - request it from Capital Legacy | if any | if any | if any |
+| Medical aid, will & short-term | No Capital Legacy schedule found in the client's folder - request it from Capital Legacy | if any | no | no |
 | Needs & shortfall | Shortfall quote: see Servicing quotes. | yes | yes | no |
 | Needs & shortfall | Your personal risk policies are not counted. | no | yes | yes |
 | Needs & shortfall | The needs analysis | no | no | yes |

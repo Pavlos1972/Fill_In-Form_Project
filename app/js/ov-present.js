@@ -131,15 +131,15 @@
     }).join('');
     if (T.ownerRow) body += '<tr class="spouse owner" data-keys="owner"><td class="l"><b>' + esc(T.ownerRow.name) + '</b><small class="spnote">' + esc(T.ownerRow.note) + '</small></td><td class="c" colspan="' + ((T.ncol || 10) - 2) + '"><span class="na">' + esc(T.ownerRow.cell) + '</span></td>' + td('<small class="jprem">' + esc(T.premiumLabel) + '</small>', '', 'prem') + '</tr>';          /* Studio 3.10.9 (item 8) */
     if (n || !isPolicy) {          // Studio 3.1 (spec 0.1, 4.4): every table has the same totals rows (no totals of nothing)
-      var cv = T.totals[0], iv = T.totals[1], bal = calc.incomeBalance(c), rc = function (pid) { return bal && bal.red[pid] ? 'unbal' : ''; }, rf = c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
+      var cv = T.totals[0], iv = T.totals[1], rc = function () { return ''; }, rf = c.terms && !isPolicy ? ['life', 'sev', 'lsd', 'ip'].map(function (pid) { return calc.refsTotal(c, pid).map(refSmall).join(''); }) : [];
       var polP = isPolicy && T.pol, tail = '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td('', '', 'prem'), ptail = polP ? '<td></td>' + td('', '', 'aci') + td('', '', 'abi') + td(T.ownerRow ? '<small class="jprem">' + esc(T.premiumLabel) + '</small>' : AP(T.premium), '', 'prem') : tail, N = T.ncol || 10, rq = function (v) { return T.retrCol ? td(v, '', 'retr') : ''; };          /* Studio 3.10.8 */
       body += (rf.some(Boolean) ? '<tr class="tot refs" data-keys="total-refs"><td class="l" colspan="2">Loadings and exclusions</td>' + td(rf[0], '', 'life') + td(rf[1], '', 'sev') + td(rf[2], '', 'lsd') + td(rf[3], '', 'ip') + rq('') + tail + '</tr>' : '') +
         (T.show.covers ? '<tr class="tot' + (T.pol ? ' ptotal' : '') + '" data-keys="total-lump"><td class="l" colspan="2">' + esc(cv.label) + '</td>' + td(A(cv.life), '', 'life') + td(A(cv.sev), '', 'sev') + td(A(cv.lsd), '', 'lsd') + td(PM(cv.ip), '', 'ip') + rq(PM(cv.retr)) + ptail + '</tr>' : '') +          /* Studio 3.10.9 (the mock-up): a policy's premium in its Policy total row */
         (T.show.income ? '<tr class="tot" data-keys="total-ip"><td class="l" colspan="2">' + esc(iv.label) + '</td>' + td(PM(iv.life), rc('life'), 'life') + td('<span class="na">N/A</span>', '', 'sev') + td(PM(iv.lsd), rc('lsd'), 'lsd') + td(PM(iv.ip), rc('ip'), 'ip') + rq('') + tail + '</tr>' : '') +
-        (bal && !bal.ok ? '<tr class="balnote" data-keys="total-ip"><td class="l" colspan="' + N + '"><small class="rednote">' + esc(bal.sentence) + '</small></td></tr>' : '') +          /* Studio 3.2 (item 10) */
+        /* Studio 3.10.20 (Paul's answer A, 11/12 16:51): the FNA balance sentence and its red marking are on the Studio only, never here */
         (T.extras ? '<tr class="xben" data-keys="total-extras"><td class="l" colspan="' + N + '"><small>' + esc(T.extras) + '</small></td></tr>' : '') +          /* Studio 3.10.3 (item 6) */
         (T.premNote ? '<tr class="xben" data-keys="total-premium"><td class="l" colspan="' + N + '"><small class="pnote">' + esc(T.premNote) + '</small></td></tr>' : '') +          /* Studio 3.10.10 (rows 4, 7) */
-        (T.own && T.own.length ? '<tr class="xben ownrow" data-keys="total-own"><td class="l" colspan="' + N + '"><span class="ownlbl">' + esc(T.ownLabel) + '</span>' + T.own.map(function (o) { return '<span class="ownchip' + (o.amber ? ' amb' : '') + '">' + esc(o.text) + '</span>'; }).join('') + '</td></tr>' : '') +          /* Studio 3.10.10 (row 6) */
+        (T.own && T.own.length ? '<tr class="xben ownrow" data-keys="total-own"><td class="l" colspan="' + N + '"><span class="ownlbl">' + esc(T.ownLabel) + '</span>' + T.own.map(function (o) { return '<span class="ownchip">' + esc(o.client || o.text) + '</span>'; }).join('') + '</td></tr>' : '') +          /* Studio 3.10.10 (row 6) */
         (polP ? (T.feeNote ? '<tr class="xben" data-keys="total-premium"><td class="l" colspan="' + N + '"><small class="feeln">' + esc(T.feeNote.replace(/ \(not printed.*$/, '')) + '</small></td></tr>' : '') : '<tr class="prem" data-keys="total-premium"><td class="l" colspan="' + (N - 1) + '">Monthly premium' + (T.feeNote ? ' <small class="feeln">' + esc(T.feeNote.replace(/ \(not printed.*$/, '')) + '</small>' : '') + '</td>' + td(AP(T.premium), '', 'prem') + '</tr>');
     }
     drawn.push({ item: c, quote: !isPolicy });          /* Studio 3.5.2 (item 6): every standard table on a slide says whose it is, so the key points know the insurer, the product and the quote on every page */
@@ -259,7 +259,7 @@
   function cmpView(q) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, the grey band over Today / Projected / Pay-out date, the rows as printed (amounts as printed, a date only where the guide prints one), the guide's own lines */
     var m = q.cmp, H = '<h3 class="plines cmph">' + esc(calc.cmpHeading(state())) + '</h3>';
     if (calc.cmpNone(q) && !(m && m.rows && m.rows.length)) return H + '<p class="pnote cmpnone">' + esc(calc.cmpNoneLine(q)) + '</p>';          /* Studio 3.5.1 (Paul 16:23) */
-    if (!m) return calc.cmpApplies(q) || q.cmpFile ? H + '<p class="pnote amberline">' + esc(q.cmpFile ? calc.cmpUnread(q) : calc.cmpMissing(q)) + '</p>' : '';
+    if (!m) return '';          /* Studio 3.10.20: "guide not on file" / "not read" are internal checks (Checks panel only): no pay-out tab without a guide */
     if (!(m.rows && m.rows.length)) return H + note(m.reason || 'The insurer gave no change moment pay-out for this quote.');
     var cb = calc.cmpBlock(m), cv = function (v) { return calc.isNum(v) ? '<span class="a">' + esc(calc.cmpAmt(v)) + '</span>' : ''; };
     return H + tbl([30, 17, 30, 23], th('', '', 'l') + th('Today') + th('Projected value at your change moment date') + th('Pay-out date'), cb.rows.map(function (r) {
@@ -297,7 +297,7 @@
   function quotesView(b, more) {
     var qs = calc.shownQuotes(state(), b.id);
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
-    var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!(q.cmp || q.cmpFile || calc.cmpApplies(q)), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
+    var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!cmpView(q), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
     var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '')) + '</button>'; }).join('') + '</span>' : '';
     var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
     var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteCard(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath)) + apb(qpath), chips + svSwitch(b, q));
@@ -460,7 +460,7 @@
     return gs.map(function (g) { var gp = idxOf('group', 'items', g), v = (Array.isArray(g.statements) && g.statements.length ? g.statements.map(function (st, k) { return vp(gp + '.statements.' + k); }).join(' ') : vp(gp)); return v ? '<span class="grpview"><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + '</b> ' + v + '</span>' : ''; }).join('');          /* Studio 3.5.1 (item 15): View statement for each provider whose statement is on file */
   }
   function investmentsView(b) {
-    var items = calc.discretionary(state()), pi = calc.personalInvestments(state()), ir = calc.investFromRisk(state()).map(function (it) { return '<p class="amb invrisk">' + esc(calc.investFromRiskText(it)) + '</p>'; }).join('');          /* Studio 3.10.10 (row 12) */
+    var items = calc.discretionary(state()), pi = calc.personalInvestments(state()), ir = '';          /* Studio 3.10.20: the endowment-in-risk note is an internal check (Checks panel only) */          /* Studio 3.10.10 (row 12) */
     if (!items.length) return head(b) + ir + empty('No personal investments in place.');
     var rows = items.map(function (i) {
       return '<tr>' + tickCell('<b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small>' + esc(i.product || '') + '</small>' + vp(idxOf('investments', 'items', i)), i) + td(esc(i.policyNo || 'Not on file'), 'c') + td(esc(i.startDate || 'Not on file'), 'c') + td(A(i.gross)) + td(vl(idxOf('investments', 'items', i), srcTxt(i.valueSource, i.valueDate)), 'l') + td(calc.isNum(i.monthly) ? PMP(i.monthly) : A(null)) + td(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '<small>' + esc(i.returnBasis) + '</small>' : '') : '<span class="none">&ndash;</span>') + '</tr>';
@@ -481,7 +481,7 @@
     var s = state(), fs = calc.fnaShown(s), sf = calc.shortfall(s), b = { id: 'shortfall', title: 'Needs & shortfall' }, yr = schema.reviewYear(s);
     if (!fs) return head(b) + empty('No FNA on file.');
     if (!fs.last && ps.sub !== 'sf') return quotesView({ id: schema.blockOfQuote[fs.quote.kind], title: 'Needs & shortfall' }, '<button type="button" class="psub" data-act="nsub" data-s="sf">The shortfall</button>');          /* Studio 3.8 (item 9): an FNA of this review is shown here as every quote is (its counter offers, underwriting and replacements, pay-out, comparison), with the shortfall beside it */
-    var q = fs.quote, d = schema.parseDMY(q.date), sub = ps.sub === 'sf' ? 'sf' : ps.sub === 'cmpr' && !fs.last ? 'cmpr' : (ps.sub === 'cmp' && (q.cmp || q.cmpFile || calc.cmpApplies(q)) ? 'cmp' : 'fna');
+    var q = fs.quote, d = schema.parseDMY(q.date), sub = ps.sub === 'sf' ? 'sf' : ps.sub === 'cmpr' && !fs.last ? 'cmpr' : (ps.sub === 'cmp' && cmpView(q) ? 'cmp' : 'fna');
     var line = fs.last ? calc.fnaHeadline(s, fs) :          /* Studio 3.5.5: the FNA's CP number and date, with Paul's sentence when it is from an earlier review, the same as the Studio and the PDF */ 'Your needs analysis: ' + calc.quoteId(q) + '.';
     var out = head(b, sub === 'fna' ? hb(true) : hb(false)) + quoteCard(q, vp(idxOf(schema.blockOfQuote[q.kind], 'quotes', q)) + apb(idxOf(schema.blockOfQuote[q.kind], 'quotes', q))) + (fs.last ? '<p class="pnote fnaline"><small>' + esc('No ' + yr + ' FNA on file; the latest FNA is from ' + (d ? d.y : 'an earlier year')) + '</small></p>' : '') +          /* Studio 3.9.2: only what the card does not say (no CP or date twice) */          /* Studio 3.9.2: the same heading card as every quote; Paul's sentence under it */
       tools('<span class="psubs"><button type="button" class="psub' + (sub === 'fna' ? ' on' : '') + '" data-act="nsub" data-s="fna">The needs analysis</button><button type="button" class="psub' + (sub === 'sf' ? ' on' : '') + '" data-act="nsub" data-s="sf">The shortfall</button>' + (fs.last ? '' : '<button type="button" class="psub' + (sub === 'cmpr' ? ' on' : '') + '" data-act="nsub" data-s="cmpr">Compared with what you have now</button>') + (q.cmp || q.cmpFile || calc.cmpApplies(q) ? '<button type="button" class="psub' + (sub === 'cmp' ? ' on' : '') + '" data-act="nsub" data-s="cmp">Your change moment pay-out</button>' : '') + '</span>');          /* Studio 3.3 (item 4): the FNA's pay-out block, the same as the Studio and the PDF */
@@ -521,8 +521,7 @@
         merged && i === wl ? '<p><span>Legacy plan</span>' + esc([lg.company && !i.company ? calc.tradeName(lg.company) : '', lg.product, lg.policyNo].filter(Boolean).join('   ')) + '</p>' : ''].join('');
       return '<div class="ocard" style="--i:' + n + '"><div class="oh"><span class="pico">' + ico(OTHER_ICON[i.key] || 'other') + '</span><b>' + esc(nm) + '</b></div>' + (i.key === 'legacy' ? vp(idxOf('other', 'items', i)) : (merged || (lg && lg.plan)) && i === wl ? vp(idxOf('other', 'items', lg)) : i.key === 'will' ? vp(idxOf('other', 'items', i)) : '') + (say ? '<p class="osay">' + esc(say) + '</p>' : '') + (rows ? '<div class="orows">' + rows + '</div>' : '') + '</div>';
     }).join('');
-    var lgm = calc.legacyMissing(state());          /* Studio 3.10.7 (item B) */
-    return head(b) + '<div class="ocards">' + cards + '</div>' + legacyView(state()) + (lgm ? '<p class="pnote legmiss">' + esc(lgm) + '</p>' : '');          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
+    return head(b) + '<div class="ocards">' + cards + '</div>' + legacyView(state());          /* Studio 3.10.20: the Capital Legacy amber line is an internal check (Checks panel only) */          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }
   /* The Instalment Protector slide: what it is, when it applies, how it pays, when it does not (BrightRock's own brief, in plain words: one wording table, WORDING.instalment), then the client's own debts that carry it. */
   function instalmentView() {
@@ -715,7 +714,7 @@
     var b = tabBlock();
     if (b && (b.id === 'policies' || b.id === 'business') && typeof ps.pol === 'number' && (sub === 'cmp' || sub === 'quote')) { var pe = polList(state())[ps.pol]; if (!pe || (sub === 'cmp' && !cmpView(pe.item))) return false; ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true; }          // Studio 3.9.1: a policy's pay-out sub-tab
     if (!b || b.kind !== 'quotes') return false;
-    var q = currentQuote(b); if (!q || (sub === 'cmp' && !(q.cmp || q.cmpFile || calc.cmpApplies(q)))) return false;          // Studio 3.5: the tab opens to say the guide is not on file too
+    var q = currentQuote(b); if (!q || (sub === 'cmp' && !cmpView(q))) return false;          // Studio 3.5: the tab opens to say the guide is not on file too
     ps.sub = sub; ps.pil = null; ps.rows = []; render(); return true;
   }
   function setPil(p, toggle) {

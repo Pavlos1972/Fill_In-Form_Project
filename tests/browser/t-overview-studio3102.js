@@ -32,7 +32,7 @@ srv.listen(0, async () => {
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 01.12.26.json'), STATE); await p.waitForTimeout(400);
-    ok(await p.evaluate(() => /^3\.10\.(?:[23456789]|10|11|12|13|14|15|16|17|18|19)$/.test(OV.schema.pageVersion)), 'page 3.10.2 or 3.10.3');
+    ok(await p.evaluate(() => /^3\.10\.(?:[23456789]|10|11|12|13|14|15|16|17|18|19|20)$/.test(OV.schema.pageVersion)), 'page 3.10.2 or 3.10.3');
 
     /* item 1: the page's own PDF reader on a classic overview drawn as rows of cells */
     const r1 = await p.evaluate(async rows => {

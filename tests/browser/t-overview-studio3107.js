@@ -96,7 +96,7 @@ srv.listen(0, async () => {
     const px = await p.evaluate(() => Array.from(document.querySelectorAll('#pres td[data-pil="retr"]')).map(x => x.innerText.trim()));
     ok(px.some(x => /R6,000\.00/.test(x)), '(A) Presentation (3.10.8): in the Retrenchment column: ' + JSON.stringify(px));
     await p.evaluate(() => OV.present.go('other')); await p.waitForTimeout(400);
-    ok(await p.evaluate(() => /No Capital Legacy schedule found/.test(document.querySelector('#pres').innerText)), '(B) Presentation: the amber line');
+    ok(await p.evaluate(() => !/No Capital Legacy schedule found/.test(document.querySelector('#pres').innerText)), '(B) Presentation: no amber line (Studio 3.10.20: an internal check, on the Studio and in Checks only)');
     await p.screenshot({ path: out + '/s3107-pres.png' });
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'threw: ' + e.message); }

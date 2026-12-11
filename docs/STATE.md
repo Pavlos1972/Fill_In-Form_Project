@@ -43,9 +43,29 @@
 
 Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html AND index.html), contract revision ccc. Tests: `tests/overview-studio31018.test.js` (17, all fail on old31017), `tests/browser/t-overview-studio31018.js` (in run.sh). Old app for checks: `git archive 3a77cf7 app | tar -x -C <scratch>/old31017`.
 
-## NOW: Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
+## RELEASED: Studio 3.10.19 (PR 179, squash `71f08ce`, 11 Dec; Tests run 48797004398 on `754f3b4`; Publish run 48797156936 deploy success; ZIP made; resynced). Next: 3.10.20 below (not started until asked). Open: Paul's word on replacing a client name in `docs/HISTORY.md` line ~90 (3.10.10 retest entry).
 
-## NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)
+## (was) Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
+
+## 3.10.20 RETEST PASSED on `cfd97ad` (WR Skills Fixes 1): WAITING FOR PAUL'S OWN TYPED "merge". 3.10.21 explain-back + defaults APPROVED (offerExpires = contract eee). Paul's answer A (16:51): balance sentence Studio only, ADDED to 3.10.20 (new commit, retest again before the merge).
+
+## Studio 3.10.20 BUILT (11 Dec; WR Skills Fixes 1 cleared the start after installing 3.10.19 at 16:08, fingerprint `6819f0bed4fcd06f`). Waiting for its retest, then Paul's own typed "merge". No key, READER 3.10.18, page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present).
+
+| Removed from the Presentation and the PDF (Studio + Checks keep them) | Where |
+|---|---|
+| `legacy.missing` Capital Legacy amber line | `ov-present.js` other page; `ov-pdf.js` other page Note column |
+| `gaps` pay-out guide not on file / not read | `cmpView` returns '' without a guide; `hasCmp = !!cmpView(q)` (no tab); `ov-pdf.js` `cmpTable` |
+| `risk.invest` endowment in risk | `ov-present.js` investments `ir`; `ov-pdf.js` investments |
+| `balance` sentence + red figures (Paul's answer A, 16:51; standard row now yes/no/no) | `ov-present.js` totals rows (`rc` empty); `ov-pdf.js` `totalRows` (`red = null`) |
+| `payback.due` "(date passed: check it was paid)" | `calc.ownChips` `client` wording; present/PDF print `o.client || o.text`, never amber |
+
+Save fault (folded in): `ov-ui.js` `askWrite` (permission at the click) + `notWrittenText` (never silent; was `saveFailed` returning false for AbortError); test `t-overview-studio31020b.js`; ov-ui tag e.
+
+QUEUED 3.10.21 (start ONLY after 3.10.20 is merged; explain-back table sent): counter offers on servicing quotes on Load (Counter Offer Letter\<year>, newest year; BR COL / BR COL Quote names; tie to that policy's servicing quote when the letter's original CP is not on file, amber; terms per pillar; compare with the policy's current terms, amber; View buttons Studio + Presentation; invented-client tests). ADDED 16:37 (Paul's yes): (7) both kept, counter offer live on top, original folded/greyed 'Replaced by counter offer CP <n>', only live counts; accepted / not accepted; all quote kinds; (8) Studio banner; (9) amber 'waiting for signature, expires <date>'; (10) Presentation front-page card + counter offer view (before/after per pillar, plain-English exclusion, premium, expiry, View letter/quote, 'This replaces the quote you signed on <date> because <reason>'), PDF the same. Explain-back sent; wait for 3.10.20 merge.
+
+Tests: `tests/overview-studio31020.test.js`, `tests/browser/t-overview-studio31020.js` (walks every Presentation view two clicks deep). Old tests changed: `overview-studio3107` (B), browser 31010 (12), 3107 (B), 3102/3103 pins; golden-std FNA slice end marker + *Compared with what you have now* (golden file unchanged). Content standard Capital Legacy row: if any / no / no. Probe scripts (scratchpad, not in repo): `p20/probe.js`, `p20/bprobe.js`.
+
+## (was) NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)
 
 Internal checks must never reach the Presentation or the PDF: the Presentation's Medical aid, will & short-term page prints the amber check "No Capital Legacy schedule found in the client's folder - request it from Capital Legacy" under the cards (`calc.legacyMissing`; the PDF's other page also prints it in the Note column, `ov-pdf.js` `lgm`). Sweep every Presentation page and the PDF for any check text; a test that no `check.run` message text appears in either.
 

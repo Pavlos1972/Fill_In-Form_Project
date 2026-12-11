@@ -137,7 +137,7 @@ test('(5) the panel has NO voice: no microphone, speech or dictation code; the S
 });
 
 test('version 3.9.3', () => {
-  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19))?$/);
+  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20))?$/);
 });
 
 /* The Fix Skills chat's pre-test of 3.9.3 (a real scanned Cover Summary): its ONLY smoker text is the life assured's line on page 1, "Name: <name> (male, non-smoker)". */
