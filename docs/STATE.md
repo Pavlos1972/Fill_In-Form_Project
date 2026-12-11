@@ -47,7 +47,7 @@ Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-
 
 ## (was) Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
 
-## 3.10.20 RETEST PASSED on `cfd97ad` (WR Skills Fixes 1): WAITING FOR PAUL'S OWN TYPED "merge". 3.10.21 explain-back + defaults APPROVED (offerExpires = contract eee). FNA balance question with Paul.
+## 3.10.20 RETEST PASSED on `cfd97ad` (WR Skills Fixes 1): WAITING FOR PAUL'S OWN TYPED "merge". 3.10.21 explain-back + defaults APPROVED (offerExpires = contract eee). Paul's answer A (16:51): balance sentence Studio only, ADDED to 3.10.20 (new commit, retest again before the merge).
 
 ## Studio 3.10.20 BUILT (11 Dec; WR Skills Fixes 1 cleared the start after installing 3.10.19 at 16:08, fingerprint `6819f0bed4fcd06f`). Waiting for its retest, then Paul's own typed "merge". No key, READER 3.10.18, page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present).
 
@@ -56,7 +56,7 @@ Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-
 | `legacy.missing` Capital Legacy amber line | `ov-present.js` other page; `ov-pdf.js` other page Note column |
 | `gaps` pay-out guide not on file / not read | `cmpView` returns '' without a guide; `hasCmp = !!cmpView(q)` (no tab); `ov-pdf.js` `cmpTable` |
 | `risk.invest` endowment in risk | `ov-present.js` investments `ir`; `ov-pdf.js` investments |
-| (`balance` sentence + red figures: KEPT, the content standard lists it yes/yes/yes; asked Paul) | - |
+| `balance` sentence + red figures (Paul's answer A, 16:51; standard row now yes/no/no) | `ov-present.js` totals rows (`rc` empty); `ov-pdf.js` `totalRows` (`red = null`) |
 | `payback.due` "(date passed: check it was paid)" | `calc.ownChips` `client` wording; present/PDF print `o.client || o.text`, never amber |
 
 Save fault (folded in): `ov-ui.js` `askWrite` (permission at the click) + `notWrittenText` (never silent; was `saveFailed` returning false for AbortError); test `t-overview-studio31020b.js`; ov-ui tag e.

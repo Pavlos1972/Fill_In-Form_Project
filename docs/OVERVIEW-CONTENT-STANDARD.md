@@ -101,7 +101,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Needs & shortfall | Needs & shortfall | yes | yes | yes |
 | Needs & shortfall | Shortfall | yes | yes | yes |
 | Needs & shortfall | Current cover | yes | yes | yes |
-| Needs & shortfall | Does not balance: | yes | yes | yes |
+| Needs & shortfall | Does not balance: | yes | no | no |
 | Needs & shortfall | corrected from the Fact Find | if any | if any | if any |
 | Needs & shortfall | corrected from the quote | if any | if any | if any |
 | Needs & shortfall | Does not balance on the quote itself | if any | if any | if any |
