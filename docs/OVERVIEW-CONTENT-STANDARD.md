@@ -115,7 +115,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | This review | Counter offer banner 'BrightRock counter offer: ... Not yet signed.' (Studio 3.10.21) | if any | no | no |
 | This review | Counter offer card on the front page; 'This replaces the quote you signed on <date> because <reason>'; before / after per pillar (Studio 3.10.21) | no | if any | if any |
 | This review | The quote's own line of BrightRock's e-mail in its 'Paste BrightRock email' box, with the e-mail's name and date (Studio 3.10.22) | if any | no | no |
-| Medical aid, will & short-term | A cover the client does not have: 'You do not have gap cover.' (medical aid, will, short-term: their old sentences), no broker line (Studio 3.10.22) | no | yes | yes |
+| Medical aid, will & short-term | A cover the client does not have: 'You do not have gap cover.' (medical aid, will, short-term: their old sentences), no broker line (Studio 3.10.22) | no | if any | if any |
 | Needs & shortfall | Shortfall quote: see Servicing quotes. | yes | yes | no |
 | Needs & shortfall | Your personal risk policies are not counted. | no | yes | yes |
 | Needs & shortfall | The needs analysis | no | no | yes |
