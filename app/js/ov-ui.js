@@ -220,7 +220,20 @@
     return todo.reduce(function (pr, c) { return pr.then(function () { return D.draftClientText({ apiKey: key.apiKey, model: key.model, state: state, item: c.item, block: c.block }).then(function (r) { if (D.setClientDraft(c.item, r.text)) made++; }, function () { failed++; }); }); }, Promise.resolve())
       .then(function () { if (made) { dirty = true; check.settleAll(state); } if (failed) toast('The client text of ' + failed + (failed === 1 ? ' cover' : ' covers') + ' could not be drafted now: the Save goes on; it is tried again on the next Save.', 6000); return made; });
   }
-  function saveJson(forceAs) { return ownGuard().then(function () { return saveJsonNow(forceAs); }); }
+  /* Studio 3.10.20 (the Fix Skills chat, 11/12: a Save wrote the Fact Find and not the overview, and said nothing): Chrome shows a file's permission prompt only straight after a click; the client-text drafts and the Fact Find
+     write-back can take that long, so the write permission of the overview file and of the linked Fact Find is asked for at the click, before anything else. A refusal is said by the Save itself. */
+  function askWrite(hs) {
+    return hs.filter(function (h) { return h && h.queryPermission && h.requestPermission; }).reduce(function (pr, h) {
+      return pr.then(function () { return Promise.resolve(h.queryPermission({ mode: 'readwrite' })).then(function (q) { return q === 'prompt' ? h.requestPermission({ mode: 'readwrite' }) : q; }).catch(function () { return null; }); });
+    }, Promise.resolve());
+  }
+  /* Studio 3.10.20: what Save says when the overview file was NOT written (any reason, a closed prompt or Save window too): said in red, with what happened to the Fact Find; the work stays in the page, unsaved */
+  function notWrittenText(e, ffRes, downloaded) {
+    var said = e && e.message ? String(e.message).replace(/\.\s*$/, '') : '';
+    return 'The overview file was NOT written' + (e && e.name === 'AbortError' ? ' (the permission or Save window was closed, or Chrome stopped the write' + (said ? ': ' + said : '') + ')' : said ? ' (Chrome said: ' + said + ')' : '') + '.' +
+      (ffRes && ffRes.r && ffRes.r.handle ? ' The Fact Find WAS updated (' + ffRes.r.handle.name + ').' : '') + (downloaded ? ' A copy of the overview is in your Downloads folder.' : '') + ' Your work is kept in this page: press Save again.';
+  }
+  function saveJson(forceAs) { return askWrite(forceAs ? [] : [fileHandle, ffHandle]).then(ownGuard).then(function () { return saveJsonNow(forceAs); }); }
   function saveJsonNow(forceAs) {
     if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return Promise.resolve(); }
     var FU = window.FF && FF.foldersUI;
@@ -235,7 +248,12 @@
           if (FS && h) { var orec = FS.record('overview', ovWho(), h.name, 'overview', h); if (orec) loadedAt = syncSeen = orec.at; if (ffRes && ffRes.r && ffRes.r.handle) { var frec = FS.record('factfind', ovWho(), ffRes.r.handle.name, 'overview', ffRes.r.handle); if (frec) ffSeen = frec.at; } }          // 3.6.1: the client's other open tabs (the Fact Find too) show this save
           toast((renamed && (renamed.renamed || renamed.kept) ? FU.renamedText(renamed, 'The overview') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as…' : 'Saved.') + ffSayText(ffRes), lastFolder || ffRes ? 12000 : 0);
         });
-      }).catch(function (e) { if (saveFailed(e, blob, name)) { if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } dirty = true; onDisk = false; saveDraft(); } refreshChrome(); });
+      }).catch(function (e) {          /* Studio 3.10.20: never silent: every failure, a closed prompt or Save window included, says the overview was NOT written (and whether the Fact Find was) */
+        var aborted = !e || e.name === 'AbortError';
+        if (!aborted) { download(blob, name); if (!forceAs && fileHandle) { fileHandle = null; lastFolder = null; rememberHandle(null); } }
+        dirty = true; onDisk = false; saveDraft(); refreshChrome();
+        toastBad(aborted ? notWrittenText(e, ffRes, false) : util.saveFailText(name, e, true) + ' ' + notWrittenText(e, ffRes, true), 20000);
+      });
     });
   }
   function pdfName() { return ovJsonName() + '.pdf'; }          // Studio 3.7 (item 6): the PDF has the overview's own name, never Sitamah's "WR Overview - dd.mm.yy - (...)"

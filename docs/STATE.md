@@ -57,6 +57,10 @@ Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-
 | (`balance` sentence + red figures: KEPT, the content standard lists it yes/yes/yes; asked Paul) | - |
 | `payback.due` "(date passed: check it was paid)" | `calc.ownChips` `client` wording; present/PDF print `o.client || o.text`, never amber |
 
+Save fault (folded in): `ov-ui.js` `askWrite` (permission at the click) + `notWrittenText` (never silent; was `saveFailed` returning false for AbortError); test `t-overview-studio31020b.js`; ov-ui tag e.
+
+QUEUED 3.10.21 (start ONLY after 3.10.20 is merged; explain-back table sent): counter offers on servicing quotes on Load (Counter Offer Letter\<year>, newest year; BR COL / BR COL Quote names; tie to that policy's servicing quote when the letter's original CP is not on file, amber; terms per pillar; compare with the policy's current terms, amber; View buttons Studio + Presentation; invented-client tests).
+
 Tests: `tests/overview-studio31020.test.js`, `tests/browser/t-overview-studio31020.js` (walks every Presentation view two clicks deep). Old tests changed: `overview-studio3107` (B), browser 31010 (12), 3107 (B), 3102/3103 pins; golden-std FNA slice end marker + *Compared with what you have now* (golden file unchanged). Content standard Capital Legacy row: if any / no / no. Probe scripts (scratchpad, not in repo): `p20/probe.js`, `p20/bprobe.js`.
 
 ## (was) NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)

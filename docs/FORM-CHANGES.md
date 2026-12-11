@@ -7,7 +7,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 ## Client Overview Studio 3.10.20: 11 December 2026 (WR Skills Fixes 1, after the 3.10.19 merge)
 
 - No key added, removed or renamed (contract unchanged, revision ddd); `READER` stays 3.10.18. No Fact Find id or list changes; the Fact Find, the Risk Application and the Investment Application are unchanged.
-- Display only: internal check text never reaches the Presentation or the PDF (the Capital Legacy amber line, "No change moment pay-out guide on file" / a guide not read, the endowment-in-risk note, the PayBack "check it was paid"; the FNA balance sentence is kept, the content standard lists it); each stays on the Studio and in Checks. `calc.ownChips` adds a `client` wording (display, not saved). Page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present).
+- Display only: internal check text never reaches the Presentation or the PDF (the Capital Legacy amber line, "No change moment pay-out guide on file" / a guide not read, the endowment-in-risk note, the PayBack "check it was paid"; the FNA balance sentence is kept, the content standard lists it); each stays on the Studio and in Checks. `calc.ownChips` adds a `client` wording (display, not saved). Save asks for the write permission of the overview and of the linked Fact Find at the click and never stops silently: a Save that does not write the overview says so in red (and whether the Fact Find was updated). Page 3.10.20, tags `20261211e` (ov-schema, ov-calc, ov-pdf, ov-present, ov-ui).
 
 ## Client Overview Studio 3.10.19: 11 December 2026 (item (u), Paul's GO 11/12 14:37; his answers 1 = B and 2 = B)
 

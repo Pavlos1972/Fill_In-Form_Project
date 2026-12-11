@@ -94,7 +94,7 @@ test('own folder: the client in round brackets at the end of a file\'s name (ove
 test('own folder: all four pages check a remembered file before Save and Save PDF write to it', () => {
   ['ov-ui.js', 'ui.js', 'sr-ui.js', 'cs-ui.js'].forEach(f => {
     const t = app('js/' + f);
-    assert.ok(/function saveJson\(forceAs\) \{ return ownGuard\(\)/.test(t) && /function savePdf\(\) \{ return ownGuard\(\)/.test(t) && /FU\.ownedBy\(fileHandle, folderInfo\(\)\)/.test(t), f);
+    assert.ok(/function saveJson\(forceAs\) \{ return (?:askWrite\(.*?\)\.then\(ownGuard\)|ownGuard\(\))/.test(t) && /function savePdf\(\) \{ return ownGuard\(\)/.test(t) && /FU\.ownedBy\(fileHandle, folderInfo\(\)\)/.test(t), f);
   });
   assert.ok(/FU\.ownedBy\(ffHandle, folderInfo\(\)\)/.test(app('js/ov-ui.js')), 'the overview never writes back into another client\'s Fact Find');
 });
