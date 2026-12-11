@@ -16,7 +16,8 @@ const FFJ = { app: 'wr-fact-find', schema: '6.6', f: { fname: { v: 'Client' }, s
             { d: { type: 'Vehicle finance', prov: 'Bank Y', desc: 'Car - Model Y', bal: 'R 450 000.00', inst: 'R 8 800.00', term: '' } }] } };
 const READ = () => ({ insurer: 'BrightRock', product: 'Life Plan', policyNo: '700000001', scheduleDate: '21/10/2026', premium: 2100, premIncl: 2100, premExcl: 2080, policyFee: 20, aci: 10, abi: 3, rates: 'Non-smoker rates',
   lines: [{ type: 'child', name: 'Kid', sname: 'One', life: { lump: 500000, monthly: 4000 } }, { type: 'child', name: 'Kid', sname: 'Two', life: { lump: 400000, monthly: 3000 } },
-    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Car - Model X', bank: 'Bank X', life: { lump: 300000 } },
+/* Studio 3.10.22 (F): a debt the Fact Find no longer lists is a boat (no vehicle loan of its kind to match), so it stays "no longer listed"; a car would now take the Fact Find's one vehicle loan by kind. */
+    { type: 'debt', debt: 'House - Town A', bank: 'Bank A', life: { lump: 1100000 } }, { type: 'debt', debt: 'Boat - Model X', bank: 'Bank X', life: { lump: 300000 } },
     { type: 'death', life: { lump: 600000 } }],
   printedTotals: { life: { lump: 2900000, monthly: 7000 } } });
 /* the overview as 3.10.13 saved it */
@@ -25,7 +26,7 @@ const st0 = (() => {
   const it = OVn.calc.active(s.blocks.policies.items).filter(x => /bright/i.test(x.insurer))[0];
   OVn.docs.applyPolicy(s, it, READ(), SCHED); OVn.check.settleAll(s);
   const de = it.lines.filter(l => l.type === 'death')[0]; de.life.monthly = 0; de.oldsrc = { 'life.monthly': { file: OVF, date: '01/06/2025' } };
-  const car = it.lines.filter(l => l.debt === 'Car - Model X')[0]; car.life.monthly = 8000; car.oldsrc = { 'life.monthly': { file: OVF, date: '01/06/2025' } };
+  const car = it.lines.filter(l => l.debt === 'Boat - Model X')[0]; car.life.monthly = 8000; car.oldsrc = { 'life.monthly': { file: OVF, date: '01/06/2025' } };
   s.documents = [{ id: 'd1', file: SCHED, block: 'policies', how: 'read', at: '2026-12-09T09:51:00.000Z', reader: '3.10.13' }];
   return s;
 })();
@@ -109,14 +110,14 @@ srv.listen(0, async () => {
     ok(await p.evaluate(() => window.__calls === 1 && !document.querySelector('#nav .prog.error:not([hidden]), #nav .prog.kept:not([hidden])')), '(A) the JSON followed by prose with braces is read at the first try; no red or amber bar');
     await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(true); }); await p.waitForTimeout(500);
     const S = await p.evaluate(() => { const t = document.querySelector('#main table.ovt.pols'); const rows = [...t.querySelectorAll('tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return { rows, needRed: !!t.querySelector('small.need'), html: t.innerText }; });
-    const S2 = S.rows.map(r => r.replace(/^\u2713\s*/, '')), death = S2.filter(r => /^Death-related needs/.test(r))[0] || '', inc = S2.filter(r => /^Total income protected/.test(r))[0] || '', car = S.rows.filter(r => /Car - Model X/.test(r))[0] || '', house = S.rows.filter(r => /House - Town B/.test(r))[0] || ''; /* Studio 3.10.16 B4: the Fact Find's name */
+    const S2 = S.rows.map(r => r.replace(/^\u2713\s*/, '')), death = S2.filter(r => /^Death-related needs/.test(r))[0] || '', inc = S2.filter(r => /^Total income protected/.test(r))[0] || '', car = S.rows.filter(r => /Boat - Model X/.test(r))[0] || '', house = S.rows.filter(r => /House - Town B/.test(r))[0] || ''; /* Studio 3.10.16 B4: the Fact Find's name */
     const incV = (/^Total income protected (R[\d,]+\.\d\d)/.exec(inc) || [])[1] || 'none';
     ok(incV !== 'none', '(C withdrawn) Studio: a Total income protected row, added up as before 3.10.15: ' + inc);
     ok(/House - Town B \(Primary\)/.test(house) && !S2.some(r => /^Debt/.test(r) && /Town A/.test(r)), '(E, Studio 3.10.16 B4) Studio: the line carries the Fact Find\'s name; the schedule\'s name is on no line (it is in Checks): ' + house);
     ok(/N\/A/.test(house) && /spouse/i.test(house), '(E) the house paid by the spouse: N/A and the red note: ' + house);
     await p.evaluate(() => { const d = document.querySelector('#checks details.chkall'); if (d) d.open = true; const a = document.querySelector('#checks details.allchecks'); if (a) a.open = true; });
     const chk = await p.evaluate(() => [...document.querySelectorAll('#checks .chkline > button')].map(x => x.textContent.replace(/\s+/g, ' ')));
-    ok(chk.filter(x => /Car - Model X \(R300,000\.00\); the Fact Find no longer lists it - check whether the cover must change/.test(x)).length === 1, '(D) Checks: one amber line for the car: ' + chk.filter(x => /Car/.test(x)).join(' | '));
+    ok(chk.filter(x => /Boat - Model X \(R300,000\.00\); the Fact Find no longer lists it - check whether the cover must change/.test(x)).length === 1, '(D) Checks: one amber line for the car: ' + chk.filter(x => /Boat/.test(x)).join(' | '));
     ok(chk.filter(x => /House - Town B \(Primary\): the schedule names it House - Town A/.test(x)).length === 1, '(E, Studio 3.10.16 B4) Checks: the schedule\'s name of the house, once: ' + chk.filter(x => /House/.test(x)).join(' | '));
     ok(!chk.some(x => /you ticked or typed|read again gives/.test(x)), '(F) Checks: an unchanged re-read adds no "read again" line');
     const PDF = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');

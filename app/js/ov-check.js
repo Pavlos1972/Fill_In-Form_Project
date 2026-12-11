@@ -163,6 +163,9 @@
     ROW = null; { var lgm = calc.legacyMissing(state); if (lgm) { var oi = calc.active(B.other && B.other.items), lgi = oi.filter(function (x) { return x.key === 'legacy' && (x.company || x.product || x.policyNo); })[0] || oi.filter(function (x) { return x.key === 'will'; })[0]; ROW = lgi ? lgi.id : null; } if (lgm) add('legacy.missing', 'other', 'Legacy protection plan', lgm + '.', null, 'Capital Legacy schedule not on file'); }          /* Studio 3.10.7 (item B) */
     calc.active(B.policies && B.policies.items).forEach(function (it) { ROW = it.id; calc.feeChecks(it).forEach(function (c) { add(c.red ? 'premium.check' : 'premium.reread', 'policies', calc.nameNo(it.insurer, it.policyNo) || 'A policy', c.message, null, c.short, c.red ? 'red' : null); }); });          /* Studio 3.10.14 (Paul 10/12 17:12): the BrightRock premium double check, red */
     calc.allQuotes(state).forEach(function (q) { ROW = q.id; calc.feeChecks(q).forEach(function (c) { add(c.red ? 'premium.check' : 'premium.reread', schema.blockOfQuote[q.kind], qLabel(q), c.message, null, c.short, c.red ? 'red' : null); }); });
+    /* Studio 3.10.22 (B, Paul's rule: the premium already includes the policy fee, never add anything): the BrightRock e-mail's premium for a CP must equal the quote's premium to the cent; any difference is amber, naming both */
+    calc.allQuotes(state).forEach(function (q) { var e = q.brEmail; ROW = q.id; if (!e || !isNum(e.premium) || !isNum(q.premium) || calc.cents(e.premium) === calc.cents(q.premium)) return;
+      add('email.premium', schema.blockOfQuote[q.kind], qLabel(q), 'Premium: the BrightRock e-mail' + (e.file ? ' (' + e.file + (e.date ? ', ' + e.date : '') + ')' : '') + ' gives CP ' + (q.number || '') + ' a premium of ' + calc.fmtR2(e.premium) + '; the quote shows ' + calc.fmtR2(q.premium) + ' (a difference of ' + calc.fmtR2(Math.abs(calc.r2(q.premium - e.premium))) + '): check which is right. The premium already includes the policy fee: nothing is added.', null, 'E-mail premium ' + calc.fmtR2(e.premium)); });
     ROW = null; (Array.isArray(state.ffClashes) ? state.ffClashes : []).forEach(function (c) { if (c && c.label) add('ffclash', 'policies', c.label, c.what + ': the Fact Find says ' + fmtR(c.ff) + ' (typed or ticked there), the ' + (c.src || 'document') + ' says ' + fmtR(c.ov) + '. The Fact Find was not changed: correct it there, or the document.'); });
     if (facts) (facts.debts || []).forEach(function (d) { var po = calc.payerOf(d); if (po.clash) add('debt.payer', 'policies', 'Debt ' + (d.desc || d.type || '') + (d.prov ? ', ' + d.prov : ''), po.clash + '.'); });          // Studio 3.9 (Paul 14:29): the amounts decide who pays; the Payer box that disagrees is named
     if (facts) {
@@ -238,7 +241,7 @@
     var ffDebtsNow = (facts && facts.debts) || [];
     if (ffDebtsNow.length) calc.active(state.blocks.policies.items).forEach(function (it) {
       if (!/bright/i.test(String(it.insurer || ''))) return;
-      var where = calc.nameNo(it.insurer, it.policyNo) || 'A policy', lines = calc.activeLines(it), pairs = calc.matchDebts(lines, ffDebtsNow).pairs;
+      var where = calc.nameNo(it.insurer, it.policyNo) || 'A policy', lines = calc.activeLines(it), pairs = calc.matchDebts(lines, ffDebtsNow, { byKind: true }).pairs;
       lines.forEach(function (l) {
         if (l.type !== 'debt') return;
         var p = pairs.filter(function (x) { return x.line === l; })[0], lump = calc.lineVal(l, 'life', 'lump');
@@ -490,6 +493,7 @@
   /* Studio 3.5.4 (item 5, Paul): a debt's bank is never carried from another debt. It comes from the document; else from the Fact Find's debt of THAT name (the same words, or the one Fact Find debt that names it in other words);
      else from the newest overview's matching block (applyOldFigures); else it stays blank and the table says "Bank not known" in amber. A bank the page itself put there earlier from another debt (a debt of the Fact Find that
      belongs to another line of the same quote, or a match by amounts only) is taken away again. */
+  var DEBT_WORD = { home: 'home loan', vehicle: 'vehicle loan', card: 'credit card', overdraft: 'overdraft', student: 'student loan' };
   function fillDebtNames(state) {
     var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], owners = [];
     if (!ffDebts.length) return 0;
@@ -506,18 +510,19 @@
     };
     var isDebt = function (l, d) { return named(l, d) || calc.debtIs(l, d, ffDebts); };          /* Studio 3.8 (Paul, item 7): by its name, else its balance and term */
     owners.forEach(function (o) {
-      var lines = calc.activeLines(o), pairs = calc.matchDebts(lines, ffDebts).pairs, mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
+      var lines = calc.activeLines(o), pairs = calc.matchDebts(lines, ffDebts, { byKind: !o.kind }).pairs, mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
       pairs.forEach(function (p) {
-        var l = p.line, d = p.ff, wasBlank = blank(l.debt);
+        var l = p.line, d = p.ff, wasBlank = blank(l.debt), kind = !!p.byKind;          /* Studio 3.10.22 (F): matched by kind (the one home loan of each): the Fact Find's name, bank and payer rule; the printed cover stays */
         if (wasBlank && (d.desc || d.type)) { l.debt = d.desc || d.type; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
-        if (blank(l.bank) && d.prov && (wasBlank || isDebt(l, d))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
+        if (blank(l.bank) && d.prov && (wasBlank || kind || isDebt(l, d))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
+        else if (kind && d.prov && !blank(l.bank) && norm(l.bank) !== norm(d.prov) && !(l.typed && l.typed.bank) && !(l.via && l.via.bank === 'typed') && !(l.oldsrc && l.oldsrc.bank)) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
         /* Studio 3.10.16 (item 2, Paul's rule B4): the debt line's NAME is the matched Fact Find debt's (the quote or schedule may print an old town); the match stays as before (its name, else its balance and term) and the bank
            rule B3 is untouched. What the document printed is kept in docDebt (named in Checks only); a name Paul typed is never replaced. */
         var ffn = String(d.desc || d.type || '').trim();
-        if (!wasBlank && ffn && norm(l.debt) !== norm(ffn) && isDebt(l, d) && !(l.typed && l.typed.debt)) { if (blank(l.docDebt)) l.docDebt = l.debt; l.debt = ffn; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
+        if (!wasBlank && ffn && norm(l.debt) !== norm(ffn) && (kind || isDebt(l, d)) && !(l.typed && l.typed.debt)) { if (blank(l.docDebt)) l.docDebt = l.debt; l.debt = ffn; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
       });
       lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {
-        var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (isDebt(l, own.ff) || (l.via && l.via.debt));
+        var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (own.byKind || isDebt(l, own.ff) || (l.via && l.via.debt));
         if (ok) return;
         var fromPage = l.via && l.via.bank === 'from the Fact Find';
         var other = pairs.some(function (p) { return p.line !== l && norm(p.ff.prov) === norm(l.bank); }) && !ffDebts.some(function (d) { return norm(d.prov) === norm(l.bank) && isDebt(l, d); });
@@ -564,7 +569,7 @@
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (/bright/i.test(q.insurer || '')) all.push(q); }); });
     (only ? [only] : all).forEach(function (q) {
       var lines = calc.activeLines(q), ffOf = {};
-      calc.matchDebts(lines, ffDebts).pairs.forEach(function (p) { ffOf[p.line.id] = p.ff; });
+      calc.matchDebts(lines, ffDebts, { byKind: !q.kind }).pairs.forEach(function (p) { ffOf[p.line.id] = p.ff; });
       lines.forEach(function (l) {
         if (l.type === 'debt') n += payerSettle(l, ffOf[l.id]);          // Studio 3.7 (item 5)
         if (l.type !== 'debt' || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst) || l.paidBy === 'spouse') return;

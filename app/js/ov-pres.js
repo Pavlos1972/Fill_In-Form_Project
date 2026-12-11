@@ -227,6 +227,19 @@
     }
     return none;
   }
+  /* Studio 3.10.22 (E, the Fix Skills chat's real Load: a gap cover tile for a client with NO gap cover showed only "Broker on record not known"): a cover of block 11 the client does not have (nothing on file names a provider,
+     plan, policy number or premium, and the Fact Find does not say the client has it) says "You do not have <cover>." (medical aid, will and short-term keep their old sentences) and shows no broker line. */
+  var HELD_FF = { medical: ['Medical aid', 'Hospital plan'], gap: ['Yes'], will: ['Yes'], shortterm: ['Yes', 'Handled by spouse'] }, FF_OF = { medical: 'ma', gap: 'gap', will: 'will', shortterm: 'shortterm' };
+  function notHeld(state, it) {
+    if (!it || it.key === 'legacy' || !HELD_FF[it.key]) return false;
+    if (['company', 'product', 'policyNo'].some(function (k) { return String(it[k] == null ? '' : it[k]).trim() !== ''; }) || calc.isNum(it.premium)) return false;
+    var o = (facts(state) || {}).other || {}, a = o[FF_OF[it.key]] || {}, v = String(a.value || '').trim();
+    if (!v || HELD_FF[it.key].indexOf(v) >= 0) return false;                     // no Fact Find answer: not known, so nothing is said (round210)
+    if (it.key === 'shortterm' && answers(state).refSti === 'Cameron to contact client') return false;
+    return true;
+  }
+  var NOT_HELD = { medical: W.medical.none, will: W.will.none, shortterm: W.shortterm.none };
+  function notHeldSentence(state, key, label) { return NOT_HELD[key] || 'You do not have ' + String(label || key).toLowerCase() + '.'; }
   /* The Overview page's cards: [{ id, head, icon, text, opens, bright }]. A card opens its tab only when that tab can be opened (a tab with nothing to show is greyed). */
   function cover(state) {
     return AREAS.map(function (ar) {
@@ -446,6 +459,6 @@
   }
 
   return { tabLabel: tabLabel, TAB_GROUPS: TAB_GROUPS, TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
-    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, waitCard: waitCard, instalmentCard: instalmentCard, IP_SENTENCE: IP_SENTENCE, placeholdersFor: placeholdersFor, keyCards: keyCards,
+    WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, notHeld: notHeld, notHeldSentence: notHeldSentence, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, waitCard: waitCard, instalmentCard: instalmentCard, IP_SENTENCE: IP_SENTENCE, placeholdersFor: placeholdersFor, keyCards: keyCards,
     KP_BENEFITS: KP_BENEFITS, PIL_EXTRA: PIL_EXTRA, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });

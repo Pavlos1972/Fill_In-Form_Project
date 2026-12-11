@@ -456,9 +456,28 @@
     var removed = false; try { await handle.remove(); removed = true; } catch (e) { removed = false; }
     return { handle: nh, renamed: true, removed: removed, old: handle.name, label: '' };
   }
+  /* Studio 3.10.22 (C, the Fix Skills chat's real Save on 3.10.20: written at today's time, still under the previous day's name): since 3.10.19 a Save first drafts the client texts (Claude calls), so by the time it renamed the file
+     Chrome no longer counted the click: the connected folder's permission prompt and the Save window were refused and the file was written under its old name. Everything that needs the click is now done AT the click, before the
+     drafts: the connected folders are asked, and when the file's folder is still not known and the browser cannot move it, the Save window opens at once under today's name. saveRenamed then uses what was prepared. */
+  async function prepareRename(handle, newName) {
+    if (!handle || handle.name === newName) return { same: true };
+    var dir = await parentDirAsk(handle).catch(function () { return null; });
+    if (dir) return { dir: dir };
+    if (handle.move) return { dir: null };
+    var w = typeof window !== 'undefined' ? window : null;
+    if (!w || !w.showSaveFilePicker || !handle.remove) return { dir: null };
+    var nh = null; try { nh = await w.showSaveFilePicker({ suggestedName: newName, id: 'wr-rename-save', types: [{ description: 'Saved file (.json)', accept: { 'application/json': ['.json'] } }] }); } catch (e) { nh = null; }
+    return nh && nh.name !== handle.name ? { dir: null, picked: nh } : { dir: null, refused: true };
+  }
   async function saveRenamed(handle, newName, blob, opts) {
     opts = opts || {};
-    var dir = await parentDirAsk(handle), label = dir ? dir.parts.join(' \\ ') : '';
+    var prep = opts.prep && !opts.prep.same ? opts.prep : null;
+    if (prep && prep.picked) {
+      await FF.util.writeVerified(prep.picked, blob, { pdf: !!opts.pdf });
+      var gone = false; try { await handle.remove(); gone = true; } catch (e) { gone = false; }
+      return { handle: prep.picked, renamed: true, removed: gone, old: handle.name, label: '' };
+    }
+    var dir = prep ? prep.dir : await parentDirAsk(handle), label = dir ? dir.parts.join(' \\ ') : '';
     var f = fitIn(dir, newName, opts.names), shortened = null; if (f && f.name) { shortened = { from: newName, to: f.name }; newName = f.name; }
     var wopts = { pdf: !!opts.pdf };
     if (handle.name === newName) { await FF.util.writeVerified(handle, blob, wopts); return { handle: handle, renamed: false, removed: false, label: label, shortened: shortened }; }
@@ -470,7 +489,7 @@
     }
     await FF.util.writeVerified(handle, blob, wopts);
     if (handle.move) { try { var was = handle.name; await handle.move(newName); return { handle: handle, renamed: true, removed: true, old: was, label: '' }; } catch (e) { /* the browser would not move it */ } }
-    if (!opts.pdf) { var pk = await renameByPicker(handle, newName, blob, wopts).catch(function () { return null; }); if (pk) return pk; }
+    if (!opts.pdf && !prep) { var pk = await renameByPicker(handle, newName, blob, wopts).catch(function () { return null; }); if (pk) return pk; }
     return { handle: handle, renamed: false, removed: false, kept: handle.name, label: '' };
   }
   /* Start next review (6.2): next year's folder of the client's "2. Fact Find" ("2. Fact Find\\<year>", made when missing), found from where last year's file lies, else from the client's names. Resolves { handle, label } or null. */
@@ -493,5 +512,5 @@
     if (r.kept) return what + ' saved under its old name ' + r.kept + ': the browser could not rename it here.';
     return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + (r.shortened ? ' (a shorter name: the full name was too long for Windows)' : '') + '.';
   }
-  FF.foldersUI = { ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, prepareRename: prepareRename, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

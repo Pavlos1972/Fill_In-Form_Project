@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.22: 11 December 2026 (WR Skills Fixes 1, Paul's yes 17:29 and 17:30)
+
+- Contract revision **eee** (ONE optional key ADDED on a quote, none removed or renamed): `brEmail` = { `file`, `date`, `line` (the quote's own line of BrightRock's e-mail, as printed), `premium` (the e-mail's premium for that CP), `wol` (its HH WOL Value: the death-related income portion p.m.) }. `READER` stays 3.10.18. No Fact Find id or list changes; `js/folders.js` (shared) lists a Comparative Quotes folder's e-mails from its newest year folder only, `js/folders-ui.js` (shared) prepares a rename at the click (the Fact Find's own Save is unchanged).
+- New amber check `email.premium`. Display: the gap cover (any not-held cover) card says *You do not have <cover>.* with no broker line; client texts are one sentence of at most 15 words, no figures.
+
 ## Client Overview Studio 3.10.21: 11 December 2026 (WR Skills Fixes 1, Paul's word; items 7-10 on Paul's yes 16:37)
 
 - No key added, removed or renamed (contract unchanged, revision ddd): the expiry is the existing `offer.expires` (revision n), the tie and the replaced state are worked out, never stored. `READER` stays 3.10.18. No Fact Find id or list changes; `js/folders.js` and `js/folders-ui.js` (shared) only list a Counter Offer Letter folder's newest year (the Fact Find and the applications do not use that walk).

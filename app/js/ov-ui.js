@@ -213,7 +213,7 @@
   var CT_MAX = 15;
   function draftClientTexts() {
     var key = aiKey(); if (state.newer || !aiOn() || !key.apiKey) return Promise.resolve(0);
-    var todo = calc.clientCovers(state).filter(function (c) { return !(typeof c.item.clientText === 'string' && c.item.clientText.trim()); }).slice(0, CT_MAX);
+    var todo = calc.clientCovers(state).filter(function (c) { return D.needsClientDraft(c.item); }).slice(0, CT_MAX);          /* Studio 3.10.22 (D): an unapproved draft that is too long or holds a figure is drafted again; an approved one never */
     if (!todo.length) return Promise.resolve(0);
     var made = 0, failed = 0;
     toast('Drafting the client text of ' + todo.length + (todo.length === 1 ? ' cover' : ' covers') + '…', 4000);
@@ -233,13 +233,19 @@
     return 'The overview file was NOT written' + (e && e.name === 'AbortError' ? ' (the permission or Save window was closed, or Chrome stopped the write' + (said ? ': ' + said : '') + ')' : said ? ' (Chrome said: ' + said + ')' : '') + '.' +
       (ffRes && ffRes.r && ffRes.r.handle ? ' The Fact Find WAS updated (' + ffRes.r.handle.name + ').' : '') + (downloaded ? ' A copy of the overview is in your Downloads folder.' : '') + ' Your work is kept in this page: press Save again.';
   }
-  function saveJson(forceAs) { return askWrite(forceAs ? [] : [fileHandle, ffHandle]).then(ownGuard).then(function () { return saveJsonNow(forceAs); }); }
-  function saveJsonNow(forceAs) {
+  /* Studio 3.10.22 (C): the rename to today's name is prepared AT the click (connected folders asked, or the Save window opened), before the client-text drafts and the Fact Find write-back take the click's time away */
+  function prepRename(forceAs) {
+    var FU = window.FF && FF.foldersUI;
+    if (forceAs || state.newer || !fileHandle || !FU || !FU.prepareRename) return Promise.resolve(null);
+    return FU.prepareRename(fileHandle, ovJsonName() + '.json').catch(function () { return null; });
+  }
+  function saveJson(forceAs) { var prep = null; return prepRename(forceAs).then(function (p) { prep = p; return askWrite(forceAs ? [] : [fileHandle, ffHandle]); }).then(ownGuard).then(function () { return saveJsonNow(forceAs, prep); }); }
+  function saveJsonNow(forceAs, prep) {
     if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return Promise.resolve(); }
     var FU = window.FF && FF.foldersUI;
     return draftClientTexts().then(function () { return forceAs ? null : writeBackFF(); }).then(function (ffRes) {
       var name = (forceAs ? currentBase() : ovJsonName()) + '.json', text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' }), renamed = null;
-      var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, { names: folderInfo() }).then(function (r) { renamed = r; lastFolder = r.label ? r.label + (r.shortened ? ', under the shorter name \u201c' + r.shortened.to + '\u201d (the full name was too long for Windows)' : '') : lastFolder; return r.handle; }) : writeFile(blob, name, 'Client Overview', '.json', forceAs ? null : fileHandle, 'overview-data', fileHandle, { auto: !forceAs });
+      var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, { names: folderInfo(), prep: prep }).then(function (r) { renamed = r; lastFolder = r.label ? r.label + (r.shortened ? ', under the shorter name \u201c' + r.shortened.to + '\u201d (the full name was too long for Windows)' : '') : lastFolder; return r.handle; }) : writeFile(blob, name, 'Client Overview', '.json', forceAs ? null : fileHandle, 'overview-data', fileHandle, { auto: !forceAs });
       return go.then(function (h) {
         if (h) { fileHandle = h; fileBase = h.name.replace(/\.json$/i, ''); rememberHandle(h); } else if (!fileBase) fileBase = name.replace(/\.json$/i, '');
         return readBack(h, text).then(function (v) {
@@ -2213,6 +2219,13 @@
       }
       nbs.forEach(function (nb) { progStart(nb); progStep(nb, 15, 'Reading the BrightRock email…'); });
       var end = function (how, text) { nbs.forEach(function (nb) { progEnd(nb, how, text); }); };
+      var lines = isText ? D.brEmailLines(t) : [];          /* Studio 3.10.22 (A): BrightRock's per-CP lines are read on this computer first (no key, nothing sent); each goes into the quote it names only */
+      if (lines.length) {
+        var bl = D.applyBrEmailLines(state, lines, file.name, { date: D.emailDate(file.name, t) || cls.date });
+        bl.filled.forEach(function (x) { check.autoMatch(state, x); }); D.logDoc(state, file.name, 'bremail', 'read');
+        end('done', bl.filled.length ? 'Email read: income portion filled' : 'Email read: nothing new');
+        return { msg: file.name + ': read on this computer (' + lines.length + (lines.length === 1 ? ' quote line' : ' quote lines') + '): ' + (bl.set.length ? 'each line went into its own quote (' + bl.set.map(check.qTitle).join(', ') + ')' + (bl.filled.length ? '; the death-related income portion was filled into ' + bl.filled.map(check.qTitle).join(', ') : '; the quotes have their death-related income portion already') : 'it names no quote that is loaded') + '.', warn: !bl.set.length, filled: bl.filled.length };
+      }
       if (!read) { end('recorded'); D.logDoc(state, file.name, 'bremail', 'name'); return { msg: file.name + ': a BrightRock email, recorded, not read (reading needs your Anthropic key).', warn: true }; }
       var call = isText ? D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'bremail', text: t, textLabel: 'THE E-MAIL' })
         : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'bremail' }); });
@@ -2232,6 +2245,12 @@
     function say(t, bad) { var m = document.querySelector('[data-bre-msg="' + qid + '"]'); if (m) { m.textContent = t; m.className = 'breMsg' + (bad ? ' bad' : ''); } }
     if (!q) return Promise.resolve();
     if (!txt) { say('Paste the email first.', true); return Promise.resolve(); }
+    var lines = D.brEmailLines(D.emailText(txt)).filter(function (e) { return String(e.number) === String(q.number || '').replace(/\D/g, ''); });          /* Studio 3.10.22 (A): this quote's own line, read on this computer; never another CP's figure */
+    if (lines.length) {
+      var la = D.applyBrEmailLines(state, lines, 'pasted email', {}); la.filled.forEach(function (x) { check.autoMatch(state, x); }); check.settleAll(state); D.logDoc(state, 'pasted BrightRock email', 'bremail', 'read');
+      lastLog.push({ msg: 'The pasted BrightRock email (read on this computer): ' + (la.filled.length ? 'the death-related income portion was filled into ' + la.filled.map(check.qTitle).join(', ') + '.' : 'nothing new: the quote has the figure already.'), warn: !la.filled.length });
+      touch(); redraw(); say(la.filled.length ? 'Filled into the death-related line (read on this computer).' : 'Nothing new: the quote has the figure already.', !la.filled.length); return Promise.resolve();
+    }
     var key = aiKey();
     if (!aiOn() || !key.apiKey) { toastLink('Reading the email needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000); say('Reading needs your key (More → Settings).', true); return Promise.resolve(); }
     var nb = schema.blockOfQuote[q.kind]; progStart(nb); progStep(nb, 30, 'Reading the BrightRock email…'); say('Reading…');
@@ -2247,7 +2266,8 @@
   function breBox(q) {
     if (state.newer || q.kind === 'comparative' || !/bright/i.test(q.insurer || '')) return '';
     return '<details class="bre"><summary>Paste BrightRock email</summary><p class="sub">Paste the email BrightRock sent about this quote (the death-related income portion is often only there). It is read for CP ' + esc(q.number || '') + ', and the figure goes into the death-related line.</p>' +
-      '<textarea rows="6" placeholder="Paste the BrightRock email here…" data-bre-text="' + q.id + '">' + esc(breText[q.id] || '') + '</textarea><div class="fbtns"><button type="button" class="btn small" data-bre-read="' + q.id + '">Read it</button> <span class="breMsg" data-bre-msg="' + q.id + '"></span></div></details>';
+      (q.brEmail && q.brEmail.line ? '<p class="sub brefrom" data-bre-from="' + q.id + '">From ' + esc(q.brEmail.file || 'the BrightRock email') + (q.brEmail.date ? ' (' + esc(D.dm(q.brEmail.date)) + ')' : '') + ': this quote\u2019s own line.</p>' : '') +
+      '<textarea rows="6" placeholder="Paste the BrightRock email here…" data-bre-text="' + q.id + '">' + esc(breText[q.id] || (q.brEmail && q.brEmail.line) || '') + '</textarea><div class="fbtns"><button type="button" class="btn small" data-bre-read="' + q.id + '">Read it</button> <span class="breMsg" data-bre-msg="' + q.id + '"></span></div></details>';
   }
   /* The underwriters' e-mail (round 1.3, contract revision o): a saved e-mail (.eml, .msg, .txt, a PDF of it) or pasted text is read for the ONE reason for the loadings, which goes into the counter offer's terms.reason with the e-mail's subject, sender and date,
      amber until Terms checked. An e-mail that names only other quotes fills nothing; a reason typed or checked is never replaced. */
