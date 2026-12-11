@@ -234,7 +234,7 @@
     if (!it || it.key === 'legacy' || !HELD_FF[it.key]) return false;
     if (['company', 'product', 'policyNo'].some(function (k) { return String(it[k] == null ? '' : it[k]).trim() !== ''; }) || calc.isNum(it.premium)) return false;
     var o = (facts(state) || {}).other || {}, a = o[FF_OF[it.key]] || {}, v = String(a.value || '').trim();
-    if (HELD_FF[it.key].indexOf(v) >= 0) return false;
+    if (!v || HELD_FF[it.key].indexOf(v) >= 0) return false;                     // no Fact Find answer: not known, so nothing is said (round210)
     if (it.key === 'shortterm' && answers(state).refSti === 'Cameron to contact client') return false;
     return true;
   }

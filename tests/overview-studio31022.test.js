@@ -141,7 +141,7 @@ test('(E) a cover the client does not have says "You do not have gap cover." and
   assert.strictEqual(P.notHeldSentence(s, 'gap', 'Gap cover'), 'You do not have gap cover.');
   const med = s.blocks.other.items.filter(i => i.key === 'medical')[0]; assert.strictEqual(P.notHeld(s, med), false, 'the Fact Find says medical aid: held');
   ff.other.gap.value = 'Yes'; assert.strictEqual(P.notHeld(s, gap), false, 'the Fact Find says yes: held, even with no details');
-  ff.other.gap.value = ''; gap.company = 'Invented Gap'; assert.strictEqual(P.notHeld(s, gap), false, 'a provider on file: held');
+  gap.company = ''; ff.other.gap.value = ''; assert.strictEqual(P.notHeld(s, gap), false, 'no Fact Find answer: not known, nothing said'); ff.other.gap.value = 'No'; ff.other.gap.value = ''; gap.company = 'Invented Gap'; assert.strictEqual(P.notHeld(s, gap), false, 'a provider on file: held');
   const pr = app('js/ov-present.js'); assert.ok(/not = P\.notHeld\(state\(\), i\)/.test(pr) && /!not && \(has \|\| i\.ffBroker\)/.test(pr), 'the Presentation: the sentence, and no broker line');
   const pdf = app('js/ov-pdf.js'); assert.ok(/OV\.pres\.notHeld\(state, it\)/.test(pdf) && /broker = !not && \(has \|\| it\.ffBroker\)/.test(pdf), 'the PDF the same (rule 17)');
 });
