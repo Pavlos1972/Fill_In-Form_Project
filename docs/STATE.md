@@ -10,10 +10,12 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## NOW (11 December): Studio 3.10.21 BUILT, posted for WR Skills Fixes 1's retest (1,907 unit; browser 4,190 checks, 0 failed on `b04d40f`). 3.10.22 explained back (items A-F), waiting for "build"
+## NOW (11 December, before the compaction)
 
-- 3.10.20 released (PR 180, `ac4f6f8`) and installed (fingerprint `1c9f2aff81da8908`). 3.10.21 = counter offers (items 1-10), details in `docs/HISTORY.md` section 0 (top row). Tests: `tests/overview-studio31021.test.js`, `tests/browser/t-overview-studio31021.js`; old app for rule 8: `scratchpad/old31020` (from `ac4f6f8`).
-- Interpretation said to WR Skills Fixes 1: not accepted = the original back on top, nothing counted as accepted (the old rule kept). No `offerExpires` key: `offer.expires` exists.
+- **3.10.21**: RETEST PASSED on `0d60390` (WR Skills Fixes 1; choices approved). Waiting for Paul's own typed "merge" (then the release routine: PR via gh api, Tests on the head sha, squash with that sha, resync `git merge -s ours origin/main`, Publish deploy success, ZIP, records, FOR THE FIX SKILLS CHAT block).
+- **NEXT: BUILD 3.10.22** (items A-F; approved; brief in `docs/HISTORY.md` section 0, row "3.10.22 QUEUED"). Post the commit with "FROM CHAT 7 - ... READY FOR RETEST". Each test on an invented client and failing on 3.10.21 (make `scratchpad/old31021` from `0d60390`).
+  - Where to look: (A) `ov-ui.js` intake / `isEmail` / `ingest` (the existing "Paste BrightRock email" box and the death income portion via e-mail, 3.10.15 items B/C history), `folders.js` listing (Comparative Quotes year folders), a local .msg text reader (OLE file: scan UTF-16LE / ASCII runs for the line shape); (B) `calc.feeChecks` / `filePremium`; (C) `ov-ui.js` `saveJsonNow` rename (3.10.17 (a), `askWrite` added in 3.10.20); (D) `ov-docs.js` `draftClientText`, `cleanClientText`; (E) `ov-pres.js` / `ov-present.js` other-page tiles (gap cover, broker line); (F) `ov-docs.js` debt-line matching (3.10.16 item B4 `debt name from the Fact Find`, 3.10.15 D/E).
+- 3.10.21 facts: tags `20261211f`, PAGE_VERSION 3.10.21, READER 3.10.18; unit 1,907; browser 4,190 on `b04d40f`. For 3.10.22: tags `20261211g`, widen pins (`|20|21)` -> `|20|21|22)`, `1[abcdef])`, `20261211[def]`, the `h.indexOf(... '20261211f')` chains, the pageVersion lists).
 - The HISTORY.md real-name question stays with Paul (leave it).
 
 ## Current state (11 December 2026, 3.10.17 released; 3.10.18 built)
