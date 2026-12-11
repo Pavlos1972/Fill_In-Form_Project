@@ -9,12 +9,12 @@
 - **Only Paul's own typed "merge" in this chat merges.** No pull request until Paul says. `gh api` REST only.
 - Reports: plain, short, tabulated. A build ready to retest ends with a "FROM CHAT 7 - ... READY FOR RETEST" block (branch, app commit, what to retest, questions). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## Current state (10 December 2026, late evening)
+## Current state (11 December 2026)
 
 | Item | State |
 |---|---|
-| Released | Studio 3.10.14 (PR 174, `ba47cc3`); Fact Find 6.6; RA 2.3; IA 2.1 |
-| Building | **Studio 3.10.15**: A, D (narrowed), E, F, G1-G4, H. **B and C withdrawn by Paul (21:04).** On this branch, NOT merged |
+| Released | **Studio 3.10.15** (PR 175, `920253a`, 11 Dec, Paul's own typed "merge"; Publish run 48747476009 deploy success); Fact Find 6.6; RA 2.3; IA 2.1 |
+| Building | NOTHING. Wait for a plan from WR Skills Fixes 1 that Paul has approved (Flaw 10 waits) |
 | Contract | revision zz = item H's key format inside `settings.accepted` ONLY (no `payout`) |
 | Reader | stays 3.10.14 (no reader move) |
 | Tags | `?v=20261210e`; `PAGE_VERSION` 3.10.15 |
