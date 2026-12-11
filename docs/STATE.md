@@ -43,7 +43,9 @@
 
 Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html AND index.html), contract revision ccc. Tests: `tests/overview-studio31018.test.js` (17, all fail on old31017), `tests/browser/t-overview-studio31018.js` (in run.sh). Old app for checks: `git archive 3a77cf7 app | tar -x -C <scratch>/old31017`.
 
-## NOW: Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
+## RELEASED: Studio 3.10.19 (PR 179, squash `71f08ce`, 11 Dec; Tests run 48797004398 on `754f3b4`; Publish run 48797156936 deploy success; ZIP made; resynced). Next: 3.10.20 below (not started until asked). Open: Paul's word on replacing a client name in `docs/HISTORY.md` line ~90 (3.10.10 retest entry).
+
+## (was) Studio 3.10.19 BUILT, RETEST PASSED on `48bd8a8` (WR Skills Fixes 1, 11 Dec: npm 1,895/0, both goldens, six real Overviews 0 figure diffs, a real PDF's source tags 4 -> 0, no raw notes on the Presentation; the servicing "Why:" line stays: Paul's own words). WAITING FOR PAUL'S OWN TYPED "merge". Contract ddd, reader 3.10.18. Installed on Paul's laptop: 3.10.18 (15:55, fingerprint `97981ceb5e45a6f8`, 85 files).
 
 ## NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)
 
