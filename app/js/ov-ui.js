@@ -208,11 +208,23 @@
     var FU = window.FF && FF.foldersUI; if (!fileHandle || !FU || !FU.ownedBy) return Promise.resolve();
     return FU.ownedBy(fileHandle, folderInfo()).then(function (o) { if (o === 'no') { var h = fileHandle; fileHandle = null; fileBase = ''; lastFolder = null; rememberHandle(null); toast(FU.otherText(h), 9000); } }, function () { /* nothing known: as before */ });
   }
+  /* Studio 3.10.19 (item u, Paul's answer 1 = B): on Save, a cover with no client text yet gets a draft from a Claude reading of its own facts and notes (facts only); the draft is amber (unapproved) until Paul ticks Approve.
+     No key, reading switched off or a reading that fails: nothing is drafted and the Save goes on (said in one line). At most 15 drafts on one Save. */
+  var CT_MAX = 15;
+  function draftClientTexts() {
+    var key = aiKey(); if (state.newer || !aiOn() || !key.apiKey) return Promise.resolve(0);
+    var todo = calc.clientCovers(state).filter(function (c) { return !(typeof c.item.clientText === 'string' && c.item.clientText.trim()); }).slice(0, CT_MAX);
+    if (!todo.length) return Promise.resolve(0);
+    var made = 0, failed = 0;
+    toast('Drafting the client text of ' + todo.length + (todo.length === 1 ? ' cover' : ' covers') + '…', 4000);
+    return todo.reduce(function (pr, c) { return pr.then(function () { return D.draftClientText({ apiKey: key.apiKey, model: key.model, state: state, item: c.item, block: c.block }).then(function (r) { if (D.setClientDraft(c.item, r.text)) made++; }, function () { failed++; }); }); }, Promise.resolve())
+      .then(function () { if (made) { dirty = true; check.settleAll(state); } if (failed) toast('The client text of ' + failed + (failed === 1 ? ' cover' : ' covers') + ' could not be drafted now: the Save goes on; it is tried again on the next Save.', 6000); return made; });
+  }
   function saveJson(forceAs) { return ownGuard().then(function () { return saveJsonNow(forceAs); }); }
   function saveJsonNow(forceAs) {
     if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return Promise.resolve(); }
     var FU = window.FF && FF.foldersUI;
-    return (forceAs ? Promise.resolve(null) : writeBackFF()).then(function (ffRes) {
+    return draftClientTexts().then(function () { return forceAs ? null : writeBackFF(); }).then(function (ffRes) {
       var name = (forceAs ? currentBase() : ovJsonName()) + '.json', text = store.toJSON(state), blob = new Blob([text], { type: 'application/json' }), renamed = null;
       var go = !forceAs && fileHandle && FU && FU.saveRenamed ? FU.saveRenamed(fileHandle, name, blob, { names: folderInfo() }).then(function (r) { renamed = r; lastFolder = r.label ? r.label + (r.shortened ? ', under the shorter name \u201c' + r.shortened.to + '\u201d (the full name was too long for Windows)' : '') : lastFolder; return r.handle; }) : writeFile(blob, name, 'Client Overview', '.json', forceAs ? null : fileHandle, 'overview-data', fileHandle, { auto: !forceAs });
       return go.then(function (h) {
@@ -938,7 +950,7 @@
     var cards = ps.map(function (e, i) { return '<tbody data-comp="' + rc + '|' + i + '">' + polHeadHTML(e) + '</tbody>' + pendNote(e) + polNote(e, ri) + polBodyHTML(e); }).join('');
     var oa = '<div class="openall"><button type="button" class="lnk" data-openall="' + (biz ? 'biz' : 'pol') + '|1">Open all</button><button type="button" class="lnk" data-openall="' + (biz ? 'biz' : 'pol') + '|0">Close all</button></div>';          /* Studio 3.10.10 (row 14): Open all / Close all above the section */
     return (biz ? '' : polNotices()) + oa + '<div class="ovw"><table class="ovt pols std pcards' + (biz ? ' bizpols' : '') + (NCOL(biz) === 11 ? '' : ' noretr') + '">' + (NCOL(biz) === 11 ? POL_COLGROUP : POLNR_COLGROUP) + cards +
-      '<tbody class="totbottom" data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody></table></div>';          /* Studio 3.10.8 (Paul 09/12 12:38): ONE Total covers row at the BOTTOM, below the last policy */
+      '<tbody class="totbottom" data-comp="' + (biz ? 'biztot' : 'poltot') + '|">' + policyTots(biz) + '</tbody></table></div>' + polClientList(ps);          /* Studio 3.10.19 (item u): the policies' client texts under the table (the locked golden table is untouched) */          /* Studio 3.10.8 (Paul 09/12 12:38): ONE Total covers row at the BOTTOM, below the last policy */
   }
   function policiesBlock() {
     return pnote('Each policy from its latest-dated schedule or Astute report; a schedule always wins over a classic overview, which is only a cross-check; differences are listed as a check. A policy the Fact Find lists waits for its schedule.') + policyTable() +
@@ -1057,7 +1069,8 @@
     var legGone = calc.active(state.blocks.other.items).filter(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return x.key === 'legacy' && schedUndo[pp] && fresh(pp + '.schedule'); }).map(function (x) { var pp = 'blocks.other.items.' + state.blocks.other.items.indexOf(x); return '<p class="gone" data-notice="' + pp + '.schedule">The legacy protection plan\'s policy schedule was removed; the row stays. <button type="button" class="lnk" data-undosched="' + pp + '">Undo</button></p>'; }).join('');
     return legGone + pnote('From what the Fact Find asked and answered, and the newest Follow-Up Summary Notes; a legacy protection plan is the only document read here.') + '<div class="ovw"><table class="ovt oth"><thead><tr><th>Item</th><th>Provider</th><th>Plan / detail</th><th>Broker</th><th>Note</th></tr></thead>' + body + '</table></div>' + legacyCardHTML();          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan's card, benefits and View schedule here, beside the Will, never under Personal risk policies */
   }
-  function otherCard(it, i) {
+  function otherCard(it, i) { return withClient(otherCard0(it, i), 'blocks.other.items.' + i, it); }
+  function otherCard0(it, i) {
     var p = 'blocks.other.items.' + i, nm = (schema.OTHER_KEYS.filter(function (k) { return k.key === it.key; })[0] || { l: it.key }).l;
     return '<article class="qcard" data-row="' + p + '"><header><span data-tickfor="' + p + '">' + bkIcon(it, it.key) + '</span><h3>' + esc(nm) + '</h3>' + stb(p) + (it.key === 'legacy' ? vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|other">Upload policy schedule&hellip;</button>' : '') + '</header><div class="grid qh">' +
       lab('Company', inp(p + '.company', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date')) + lab('Broker on record', '<div class="bkro">' + bkCell(it, it.key) + '</div>')          /* Studio 3.5.3 (items 4, 5): the same broker on record as the row (calc.brokerOf: the folder, the document, the Fact Find), never a second answer that could disagree */ + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + lab('Note', area(p + '.note', 3), 'wide') + '</div></article>';
@@ -1251,7 +1264,8 @@
       return '<span class="stmt' + (main ? ' stmtsrc' : '') + '">' + esc(st.file) + (st.date ? ' <small>' + esc(st.date) + '</small>' : '') + (main ? ' <small class="okline">the actual risk figures</small>' : '') + ' ' + (OV.view ? OV.view.button(state, p + '.statements.' + k, mode) : '') + '</span>';
     }).join('') + '</div>';
   }
-  function groupCard(it, i) {
+  function groupCard(it, i) { return withClient(groupCard0(it, i), 'blocks.group.items.' + i, it); }
+  function groupCard0(it, i) {
     var p = 'blocks.group.items.' + i, body;
     if (it.kind === 'risk') {
       body = '<div class="grid qh">' + lab('Provider', inp(p + '.provider', 'text')) + lab('Statement date', inp(p + '.statementDate', 'date')) + lab('Basis (e.g. 1.5 × insurance salary)', inp(p + '.basis', 'text')) +
@@ -1299,7 +1313,8 @@
   /* ---------- block 8: current investments ---------- */
   /* Round 2.7 (rulebook section 5): the rate of return only as the provider states it, with its basis ("p.a. (IRR to 30/09/2026)") under it; never worked out by the page. */
   function rorShow(i) { return calc.isNum(i.returnRate) ? pctShow(i.returnRate) + (i.returnBasis ? '<small class="d">' + esc(i.returnBasis) + '</small>' : '') : '<span class="none" title="Filled only when the provider states a rate of return">&ndash;</span>'; }
-  function invCard(it, i) {
+  function invCard(it, i) { return withClient(invCard0(it, i), 'blocks.investments.items.' + i, it); }
+  function invCard0(it, i) {
     var p = 'blocks.investments.items.' + i; if (!it.valueSource) it.valueSource = { kind: null, date: null, file: null };
     return '<article class="qcard" data-row="' + p + '"><header>' + bkIcon(it) + '<h3>' + esc(calc.contractId(it)) + (it.product ? ' · ' + esc(it.product) : '') + '</h3>' + stb(p) + vb(p) + '<span class="grow"></span><button type="button" class="x" data-upi="' + p + '|investments">Upload statement&hellip;</button></header><div class="grid qh">' +
       lab('Provider', inp(p + '.provider', 'text')) + lab('Product', inp(p + '.product', 'text')) + lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date')) + lab('Values at (date)', inp(p + '.valueDate', 'date')) +
@@ -1315,6 +1330,18 @@
       lab('Investment type', sel(p + '.type', schema.PROPOSED_TYPES, 'text', false)) + lab('Provider', inp(p + '.provider', 'text')) + lab('Quote number', inp(p + '.quote', 'text')) + lab('Contribution', sel(p + '.contribution', schema.CONTRIBUTIONS, 'text', false)) +
       lab('Lump sum (R)', inp(p + '.lump', 'money')) + lab('Monthly premium (R)', inp(p + '.monthly', 'money')) + lab('Boost (%)', inp(p + '.boostPct', 'pct')) + lab('Net amount invested (R)', inp(p + '.netInvested', 'money')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + '</div></article>';
   }
+  /* Studio 3.10.19 (item u): the cover's client text, under its card: amber until Paul ticks Approve; any edit unapproves it; only approved text reaches the Presentation and the PDF. The raw notes stay on the Studio. */
+  function clientBox(p, it) {
+    var t = typeof it.clientText === 'string' ? it.clientText : '', ok = !!t.trim() && it.clientTextApproved === true, wait = !!t.trim() && !ok;
+    return '<div class="clienttxt' + (wait ? ' amber' : ok ? ' ok' : '') + '" data-client="' + p + '"><label class="f wide"><span class="l">Client text (for the Presentation and the PDF, shown only once approved)</span><div class="box">' +
+      '<textarea data-ctext="' + p + '" rows="2"' + (state.newer ? ' disabled' : '') + ' placeholder="Drafted by Claude on Save from this cover\u2019s facts, or typed here">' + esc(t) + '</textarea></div></label>' +
+      '<label class="ctok"><input type="checkbox" data-ctok="' + p + '"' + (ok ? ' checked' : '') + (!t.trim() || state.newer ? ' disabled' : '') + '> Approve</label>' + (wait ? '<small class="ctwait">Waiting for your Approve</small>' : '') + '</div>';
+  }
+  function polClientList(ps) {
+    var h = (ps || []).map(function (e) { var at = state.blocks.policies.items.indexOf(e.item); return at < 0 ? '' : '<div class="ctpol" data-ctpol="' + esc(e.item.id) + '"><b>' + esc(calc.polName(e.item)) + '</b>' + clientBox('blocks.policies.items.' + at, e.item) + '</div>'; }).join('');
+    return h ? '<section class="ctlist"><h4>Client text of each policy</h4>' + h + '</section>' : '';
+  }
+  function withClient(html, p, it) { var at = html.lastIndexOf('</article>'); return at < 0 ? html : html.slice(0, at) + clientBox(p, it) + html.slice(at); }
   function area(path, rows) {
     var v = store.pathGet(state, path);
     return '<textarea data-p="' + path + '" data-k="text" rows="' + (rows || 3) + '"' + (state.newer ? ' disabled' : '') + '>' + esc(v == null ? '' : v) + '</textarea>';
@@ -2788,6 +2815,18 @@
     Array.prototype.forEach.call(tr.querySelectorAll('small.sm'), function (sm) { sm.classList.toggle('need', need && sm.parentNode.querySelector('[data-p$=".life.monthly"]') !== null); sm.textContent = need && sm.classList.contains('need') ? 'Income portion p.m. needed' : 'Income portion p.m.'; });
     if (has) Array.prototype.forEach.call(tr.querySelectorAll('input.noinfo'), function (x) { if (x.getAttribute('data-p') === p) { x.classList.remove('noinfo'); x.removeAttribute('title'); } });
   }
+  $('#main').addEventListener('input', function (e) {          /* Studio 3.10.19 (item u, answer 2 = B): any edit of a client text unapproves it */
+    var c = e.target && e.target.getAttribute && e.target.getAttribute('data-ctext'); if (!c || state.newer) return;
+    var it = store.pathGet(state, c); if (!it) return; it.clientText = e.target.value; it.clientTextApproved = false;
+    var box = e.target.closest('.clienttxt'), ok = box && box.querySelector('[data-ctok]'); if (box) { box.classList.remove('ok'); box.classList.toggle('amber', !!e.target.value.trim()); } if (ok) { ok.checked = false; ok.disabled = !e.target.value.trim(); }
+    dirty = true; onDisk = false; saveDraft(); refreshChromeSoft();
+  });
+  $('#main').addEventListener('change', function (e) { var c = e.target && e.target.getAttribute && e.target.getAttribute('data-ctext'); if (c) { e.stopImmediatePropagation(); check.settleAll(state); redraw(); } }, true);
+  $('#main').addEventListener('change', function (e) {
+    var c = e.target && e.target.getAttribute && e.target.getAttribute('data-ctok'); if (!c) return; e.stopImmediatePropagation(); if (state.newer) return;
+    var it = store.pathGet(state, c); if (!it || !String(it.clientText || '').trim()) return; it.clientTextApproved = !!e.target.checked;
+    dirty = true; onDisk = false; touch(); check.settleAll(state); redraw();
+  }, true);
   $('#main').addEventListener('input', function (e) {          /* Studio 3.10.13 (item 4): a section's comment, kept as typed */
     var c = e.target && e.target.getAttribute && e.target.getAttribute('data-cmt'); if (!c || state.newer) return;
     state.sectionComments = state.sectionComments || {}; if (e.target.value.trim()) state.sectionComments[c] = e.target.value; else delete state.sectionComments[c];

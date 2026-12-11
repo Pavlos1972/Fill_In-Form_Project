@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.19: 11 December 2026 (item (u), Paul's GO 11/12 14:37; his answers 1 = B and 2 = B)
+
+- Contract revision **ddd** (optional keys ADDED, none removed or renamed): `clientText` (a short client-facing summary) and `clientTextApproved` (true only after Paul ticks Approve; any edit sets it false) on a policy, an investment, a group item and an other item. New reading `clienttext` (a Claude reading of the cover's facts and notes); `READER` stays 3.10.18 (no document is read differently).
+- No Fact Find id or list changes; the Fact Find, the Risk Application and the Investment Application are unchanged. Display: the Presentation and the PDF print only approved client text, never an other cover's raw note or the counter-offer letter's notes. Page 3.10.19, tags `20261211d` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present, overview.css, present.css).
+
 ## Client Overview Studio 3.10.18: 11 December 2026 (the Fix Skills chat, Paul's GO 11/12 13:43 and 13:52; items (l)-(s))
 
 - Added on the Fix Skills chat's real-file findings (Paul 11/12 14:25 and 14:27; (j-2) withdrawn): (i-2) Astute fund value over an older statement for a preserver fund under Group, matched by number without leading zeros; the comparison shows N/A for every cover the client does not have (display only); (t) the Overview's Save writes a proved credit life policy into the Fact Find's `l.risk` (existing columns `prov`, `spend`, `broker`, `notes`), MOVES the matching `l.inv` row (its values into the new row's notes) and sets the matching `l.debts` row's `cl` to Yes, each with a history entry: no Fact Find id or list column added; guard: a two-lives policy owned by the other life has its premium *paid by the owner* (not in the client's total; worked out from `owner` and `joint.other`, no new key).

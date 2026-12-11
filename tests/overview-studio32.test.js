@@ -54,7 +54,7 @@ test('item 2: an old overview saved as Excel is read in the page as text, read o
 
 test('item 3: one ACI box on a policy (10% fixed or 7.5% + age rated); disability to 65 unless the schedule says 70; cession read; a policy\'s premium at the right end', () => {
   const ui = app('js/ov-ui.js');
-  const pcs = ui.indexOf('function policyCard('), pc = ui.slice(pcs, ui.indexOf('\n  function ', pcs + 10));
+  const pcs = ui.indexOf('function policyCard0(') >= 0 ? ui.indexOf('function policyCard0(') : ui.indexOf('function policyCard('),          /* Studio 3.10.19: the card's body is policyCard0 (policyCard adds the client text) */ pc = ui.slice(pcs, ui.indexOf('\n  function ', pcs + 10));
   assert.ok(/lab\('ACI', aciBox\(p, it\)\)/.test(pc) && !/ACI in short points/.test(pc) && !/lab\('ACI \(%\)'/.test(pc), 'the policy card: one ACI box; the percentage and short points boxes are gone (a quote keeps its own)');
   const s = marsh(), p = policy(s), at = s.blocks.policies.items.indexOf(p);
   store.setPath(s, 'blocks.policies.items.' + at + '.aciText', '7.5% + age rated', 'text'); assert.strictEqual(p.aci, 7.5); assert.strictEqual(calc.fmtAci(p), '7.5% + age rated');
@@ -81,7 +81,7 @@ test('item 5: the number beside a menu entry says "to check"', () => {
 
 test('item 6: the Presentation shows every BrightRock policy\'s lines without a click', () => {
   const pr = app('js/ov-present.js');
-  assert.ok(/every BrightRock policy shows ALL its lines/.test(pr) && /\+ lineTabs(?: \+ totTbl)?(?: \+ post)?;/.test(pr));
+  assert.ok(/every BrightRock policy shows ALL its lines/.test(pr) && /\+ lineTabs(?: \+ totTbl)?(?: \+ inShortList\([\s\S]{0,160}?\)\))?(?: \+ post)?;/.test(pr));
 });
 
 test('item 7: Client details keeps only who the client is and the three dates, as cards; the other keys stay in the file', () => {

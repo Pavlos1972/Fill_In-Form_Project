@@ -692,3 +692,14 @@ small.bname { display: block; color: #5a646c; font-size: 10.5px; line-height: 1.
 .ovt.qlines td.c small.pm { display: block; margin-left: 0; }
 .ovt td.need .two.cname { display: block; }
 .ovt td.need .two.cname > span + span { margin-left: 0.3em; }
+/* Studio 3.10.19 (item u): a cover's client text, amber until Paul ticks Approve */
+.clienttxt { margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--line, #dde3ea); border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.clienttxt .f { flex: 1 1 100%; margin: 0; }
+.clienttxt textarea { width: 100%; }
+.clienttxt.amber { background: var(--warn-soft); border-color: #e0a800; }
+.clienttxt.ok { border-color: #2e8b57; }
+.clienttxt .ctok { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.clienttxt .ctwait { color: var(--warn); font-weight: 600; }
+.ctlist { margin: 12px 0 4px; }
+.ctlist h4 { margin: 0 0 6px; font-size: 14px; }
+.ctlist .ctpol { margin: 0 0 8px; }
