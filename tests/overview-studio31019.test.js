@@ -84,9 +84,11 @@ test('(u) the facts sent for a draft: the cover\'s figures, wording and notes, c
 
 test('(u) answer 1 = B: a Claude reading drafts the text (facts only); the draft is cleaned and arrives UNAPPROVED; answer 2 = B: setting a new text unapproves it', async () => {
   const { s, inv } = messy(); let sent = null;
-  const fetch = (url, o) => { sent = JSON.parse(o.body); return Promise.resolve({ ok: true, json: () => Promise.resolve({ content: [{ type: 'text', text: '{"clientText": "Your endowment pays out in 2034 (Schedule 19/03/2026). see Plan.pdf"}' }], usage: {} }) }); };
+  /* Studio 3.10.22 (D): a draft that holds a figure (or is too long) is asked again once; the cleaning (source tags, file names) is as before */
+  let calls = 0; const fetch = (url, o) => { sent = sent || JSON.parse(o.body); calls++; const t = calls === 1 ? '{"clientText": "Your endowment pays out in 2034 (Schedule 19/03/2026). see Plan.pdf"}' : '{"clientText": "Your endowment grows for you (Schedule 19/03/2026). see Plan.pdf"}'; return Promise.resolve({ ok: true, json: () => Promise.resolve({ content: [{ type: 'text', text: t }], usage: {} }) }); };
   const r = await docs.draftClientText({ apiKey: 'test-key', model: 'm', fetch, state: s, item: inv[2], block: 'investments' });
-  assert.strictEqual(r.text, 'Your endowment pays out in 2034 see', 'the source tag and the file name cut away: ' + r.text);
+  assert.strictEqual(calls, 2, 'the draft with a figure was asked again');
+  assert.strictEqual(r.text, 'Your endowment grows for you see', 'the source tag and the file name cut away: ' + r.text);
   const prompt = sent.messages[0].content[0].text;
   assert.match(prompt, /FACTS ONLY: never invent/); assert.match(prompt, /THE FACTS:/); assert.match(prompt, /never copy a source tag/);
   inv[1].clientTextApproved = true;
@@ -106,10 +108,10 @@ test('(u) the Studio: a client text box on every cover (the policies\' under the
 });
 
 test('3.10.19: the page, the reader (unchanged: no document is read differently), the contract revision ddd and the tags', () => {
-  assert.ok(['3.10.19', '3.10.20', '3.10.21'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
+  assert.ok(['3.10.19', '3.10.20', '3.10.21', '3.10.22'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
   const h = src('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=20261211[def]'), f));
-  ['overview', 'present'].forEach(f => assert.match(h, new RegExp('css/' + f + '\\.css\\?v=20261211[def]'), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=20261211[defg]'), f));
+  ['overview', 'present'].forEach(f => assert.match(h, new RegExp('css/' + f + '\\.css\\?v=20261211[defg]'), f + '.css'));
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision ddd/.test(c) && /clientText/.test(c) && /clientTextApproved/.test(c), 'the contract names revision ddd and both keys');
 });

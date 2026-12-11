@@ -197,7 +197,7 @@
       'Give one cell for each row and column group the letter prints. Copy every number exactly as printed; write null for anything the letter does not print; never work anything out and never guess. ' +
       'The text of a BrightRock PDF can show the two letters "ti" as odd characters (for example "underwri?ng"): write them as "ti". The exclusion number (for example 4*) can be printed in the middle of the paragraph that explains the exclusion: it is never part of the wording, leave it out of "what". ' +
       'Read the loadings, the exclusion numbers and the premiums from THIS letter only. The grid has no severe illness column: a cell of the "dread" row (additional expense needs) is SEVERE ILLNESS whatever column group it is printed under; give it with the column it is printed under, as asked.',
-    clienttext: 'Studio 3.10.19 (item u): write ONE short client-facing summary of the cover below for the client\'s Presentation and PDF, from THE FACTS given after this (the cover\'s own figures, wording and notes): one or two plain English sentences, at most 45 words, addressed to the client as "you"; FACTS ONLY: never invent, guess, advise or add a figure, date or name that is not in the facts; never copy a source tag (such as "(Schedule 19/03/2026)", "From Overview", "From Fact Find"), a file name, an internal check, a status word (verify, amber, confirmed), a broker remark or the same fact twice; a figure exactly as given, in rand (R1 500 000). Return { "clientText": "the summary" }.',
+    clienttext: 'Studio 3.10.22 (D, Paul: "too much info for the presentation tile, it was good before"): write ONE short client-facing sentence about the cover below for the client\'s Presentation tile and PDF, from THE FACTS given after this: at most 15 words, addressed to the client as "you", in the style of these tile sentences: "You have medical aid in place.", "Your will is in place and up to date.", "You have life cover with BrightRock."; NO figures at all (no rand amounts, percentages, numbers or dates: the figures are already in the tables); FACTS ONLY: never invent, guess or advise; never copy a source tag, a file name, an internal check, a status word, a broker remark or a policy number. Return { "clientText": "the sentence" }.',
     payback: 'This is a Discovery Integrator PayBack benefit statement (Studio 3.10.10): it is NEVER cover. Return { "policyNo": "the policy number", "date": "dd/mm/yyyy (the statement date)", "paid": n (the PayBack paid to date), "nextAmount": n (the next PayBack amount) or null, "nextDue": "dd/mm/yyyy (the next PayBack due date) or null" }. Write null for anything not printed; never work a figure out.',
     uwemail: 'This is an e-mail (or a copy of one) from an insurer\'s underwriters to a financial adviser, explaining why underwriting added a loading to the premium, or an exclusion to the cover, of a client\'s quote. Return { "subject": "the subject line", "from": "the sender\'s name as printed", "date": "dd/mm/yyyy (the date the e-mail was sent)", ' +
       '"numbers": [ "every CP or quote number the e-mail names, as printed" ], "reason": "the underwriters\' reason for the loading or loadings, in ONE or two short sentences in their own words (for example: raised blood pressure at the medical)", "kind": "medical" | "occupational" | "other" | null }. ' +
@@ -265,9 +265,23 @@
   }
   /* the source tags, file names and check words a draft must never carry: cut away if a reading slips one in */
   function cleanClientText(t) { return cleanNote(t).replace(/\s*\n\s*/g, ' ').replace(/\b(?:amber|to verify|confirmed)\b/gi, '').replace(/\S+\.(?:pdf|json|xlsx?|docx?)\b/gi, '').replace(/\s{2,}/g, ' ').trim(); }
+  /* Studio 3.10.22 (D): a client text is ONE sentence of at most 15 words with no figure (no digit at all); a draft that breaks it is asked again once, then not used (the Save says so and tries again next time) */
+  var CT_WORDS = 15;
+  function clientTextOk(t) {
+    t = String(t == null ? '' : t).trim(); if (!t) return false;
+    if (/\d/.test(t)) return false;
+    if (t.split(/\s+/).length > CT_WORDS) return false;
+    return !/[.!?;]\s+\S/.test(t);
+  }
+  /* An unapproved draft that breaks the rule is drafted again; an approved text (Paul's) is never touched; an empty one is drafted */
+  function needsClientDraft(it) { if (!it) return false; var t = typeof it.clientText === 'string' ? it.clientText.trim() : ''; return !t || (it.clientTextApproved !== true && !clientTextOk(t)); }
   function draftClientText(o) {
-    return readWithClaude({ apiKey: o.apiKey, model: o.model, fetch: o.fetch, block: 'clienttext', text: clientFacts(o.state, o.item, o.block), textLabel: 'THE FACTS' }).then(function (r) {
-      var t = cleanClientText(r && r.data && r.data.clientText); if (!t) throw new Error('Claude returned no client text.'); return { text: t, usage: r.usage || null };
+    var ask = function (again) { return readWithClaude({ apiKey: o.apiKey, model: o.model, fetch: o.fetch, block: 'clienttext', text: clientFacts(o.state, o.item, o.block) + (again ? '\n\nYOUR LAST ANSWER BROKE THE RULE ("' + again + '"): ONE sentence, at most 15 words, no figures.' : ''), textLabel: 'THE FACTS' }); };
+    var usage = null;
+    return ask('').then(function (r) {
+      usage = r.usage || null; var t = cleanClientText(r && r.data && r.data.clientText); if (!t) throw new Error('Claude returned no client text.');
+      if (clientTextOk(t)) return { text: t, usage: usage };
+      return ask(t).then(function (r2) { var t2 = cleanClientText(r2 && r2.data && r2.data.clientText); if (!clientTextOk(t2)) throw new Error('Claude\u2019s client text was too long or held a figure.'); return { text: t2, usage: r2.usage || usage, retried: true }; });
     });
   }
   function setClientDraft(it, text) { if (!it || !String(text || '').trim()) return false; it.clientText = String(text).trim(); it.clientTextApproved = false; return true; }
@@ -958,6 +972,41 @@
     if (run.length >= 12) add(run);
     var text = out.join('\n');
     return text.length > 60000 ? text.slice(0, 60000) : text;
+  }
+  /* Studio 3.10.22 (A, the Fix Skills chat's real Load on 3.10.20): BrightRock's e-mail (an Outlook .msg or an .eml, often forwarded) lists several quotes, ONE line each:
+       '<Quote kind> - CP <n> - Premium R<x>pm (HH WOL Value = R<y>pm)'
+     where "HH WOL Value" is the death-related (whole of life) income portion per month of THAT CP. Read on this computer first (nothing is sent; no key needed); a line that does not have this shape is left to the model.
+     Returns [{ kind, number, premium, wol, line }] once per CP (the first line of a CP wins). */
+  var RAND = '(\\d{1,3}(?:[ ,\\u00a0]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)';
+  var BR_LINE = new RegExp('([A-Za-z][A-Za-z /&()\\u2019\'-]{0,60}?)\\s*[-\\u2013\\u2014:]\\s*CP\\s*(?:no\\.?|number)?\\s*:?\\s*(\\d{6,12})\\s*[-\\u2013\\u2014:,]?\\s*(?:total\\s+)?premium\\s*:?\\s*R\\s?' + RAND + '\\s*(?:pm|p\\.m\\.?|per month)?\\s*[(\\[]\\s*HH\\s*WOL\\s*(?:value)?\\s*[=:]?\\s*R\\s?' + RAND + '\\s*(?:pm|p\\.m\\.?|per month)?\\s*[)\\]]', 'gi');
+  function randNum(t) { var x = String(t).replace(/[ , ](?=\d{3}(\D|$))/g, '').replace(',', '.'); var v = parseFloat(x); return calc.isNum(v) ? Math.round(v * 100) / 100 : null; }
+  function brEmailLines(text) {
+    var t = String(text == null ? '' : text).replace(/\r/g, ''), out = [], seen = {}, m;
+    BR_LINE.lastIndex = 0;
+    while ((m = BR_LINE.exec(t))) {
+      var num = m[2], prem = randNum(m[3]), wol = randNum(m[4]); if (seen[num] || !calc.isNum(wol)) continue; seen[num] = 1;
+      var kind = String(m[1]).replace(/^.*[\n>]/, '').replace(/\s+/g, ' ').trim();
+      out.push({ kind: kind, number: num, premium: prem, wol: wol, line: (kind ? kind + ' - ' : '') + m[0].slice(m[0].search(/CP/i)).replace(/\s+/g, ' ').trim() });
+    }
+    return out;
+  }
+  /* The lines go ONLY into the quote each names (by its CP number; never an unnumbered figure, never a figure for a CP the line does not name): the quote keeps its own excerpt (brEmail: the file, the date, its line, the e-mail's
+     premium and HH WOL Value) for its "Paste BrightRock email" box and the premium double check (B), and the death-related income portion goes in through applyBrEmail (never over a printed or typed figure). */
+  function applyBrEmailLines(state, lines, file, o) {
+    o = o || {}; var date = o.date || today(), all = brightQuotes(state), set = [];
+    (lines || []).forEach(function (e) {
+      all.filter(function (q) { return qkey(q.number) === qkey(e.number); }).forEach(function (q) { q.brEmail = { file: String(file || ''), date: date, line: e.line, premium: e.premium, wol: e.wol }; if (set.indexOf(q) < 0) set.push(q); });
+    });
+    var res = applyBrEmail(state, { quotes: (lines || []).map(function (e) { return { number: e.number, deathIncomePortion: e.wol }; }) }, file, { date: date });
+    res.set = set; return res;
+  }
+  /* The date of an e-mail for the source tag: the date in its file name, else its own Date line, else today */
+  function emailDate(fileName, text) {
+    var c = classify(fileName || ''); if (c && c.date) return c.date;
+    var m = /^date:\s*(?:[a-z]{3},?\s*)?(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{4})/im.exec(String(text || ''));
+    var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    if (m && MON[m[2].toLowerCase()]) return two(+m[1]) + '/' + two(MON[m[2].toLowerCase()]) + '/' + m[3];
+    return null;
   }
   function brightQuotes(state) { return calc.allQuotes(state).filter(function (q) { return q.kind !== 'comparative' && /bright/i.test(q.insurer || ''); }); }
   /* What the e-mail said goes into the death-related line of the quote it names (by CP number; an unnumbered figure goes to the quote the e-mail was pasted into): the income portion p.m., only where the quote printed none; a figure a quote
@@ -2201,6 +2250,6 @@
     var hit = calc.activeLines(it).filter(function (l) { return !!calc.cessionFor({ cessions: [rec] }, l); })[0];
     return { item: it, line: hit || null, msg: (file || 'A cession letter') + ': attached to ' + calc.nameNo(it.insurer, it.policyNo) + (hit ? ' (' + (hit.debt || 'a debt') + ', ' + rec.bank + ')' : '; no debt line on it matches ' + (rec.bank || 'its bank') + ' and the amount ceded') + '.' };
   }
-  return { counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, childNames: childNames, sameVal: sameVal, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

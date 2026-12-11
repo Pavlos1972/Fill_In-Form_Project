@@ -61,9 +61,11 @@ test('2 (B4): a debt line matched to the Fact Find debt (by its balance and term
   assert.strictEqual(d.bank, 'Bank N', 'B3: its own Fact Find debt\'s bank');
   assert.ok(probs(s, 'debt.ffname').some(x => /the schedule names it House - Old Town/.test(x.message)));
   assert.strictEqual(check.settleAll(s), 0, 'settled once, nothing changes the second time');
-  /* another balance is another debt: no rename */
+  /* another balance: until 3.10.21 another debt (no rename); Studio 3.10.22 (F, Paul 11/12 17:30, "always go with the latest Fact Find"): the schedule's old home debt is the Fact Find's ONE home loan, matched by kind, so it takes
+     the Fact Find's name too, the printed cover kept; with TWO home loans in the Fact Find it is never guessed (tests/overview-studio31022.test.js) */
   { const s2 = store.blank(); store.fillFromFactFind(s2, JSON.stringify(FFJ()), 'ff.json'); const it2 = calc.active(s2.blocks.policies.items)[0]; const R = READ(); R.lines[2].life.lump = 900000; docs.applyPolicy(s2, it2, R, FILE); check.settleAll(s2);
-    assert.strictEqual(calc.activeLines(pol(s2)).filter(l => l.type === 'debt')[0].debt, 'House - Old Town'); }
+    const d2 = calc.activeLines(pol(s2)).filter(l => l.type === 'debt')[0];
+    assert.strictEqual(d2.debt, 'House - New Town (Primary)'); assert.strictEqual(d2.docDebt, 'House - Old Town'); assert.strictEqual(d2.life.lump, 900000, 'the printed cover stays'); }
   /* typed */
   const ix = s.blocks.policies.items.indexOf(p), li = p.lines.indexOf(d);
   store.setPath(s, 'blocks.policies.items.' + ix + '.lines.' + li + '.debt', 'House - Typed'); check.settleAll(s);
@@ -146,8 +148,8 @@ test('8 (C1, guard): "including the policy fee" is used as printed, never + R20;
 });
 
 test('3.10.16: the version, the reader (a child\'s age, a group document\'s kind), the contract revision aaa and the cache tags', () => {
-  assert.ok(['3.10.16', '3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1');
+  assert.ok(['3.10.16', '3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1');
   assert.ok(['3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.childAge, '3.10.16');
   const c = src('../docs/OVERVIEW-DATA-CONTRACT.md'); assert.ok(/Revision aaa/.test(c) && ['docDebt', 'docWins', 'ovFigs', 'docName', '`age`', 'booklet', 'docType'].every(k => c.indexOf(k) >= 0), 'the contract names revision aaa and its keys');
-  const h = src('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || (h.indexOf(f + '?v=20261211d') >= 0 || (h.indexOf(f + '?v=20261211e') >= 0 || h.indexOf(f + '?v=20261211f') >= 0))), f));
+  const h = src('overview.html'); ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-check.js', 'js/ov-docs.js', 'js/ov-ui.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261211a') >= 0 || h.indexOf(f + '?v=20261211b') >= 0 || (h.indexOf(f + '?v=20261211c') >= 0 || (h.indexOf(f + '?v=20261211d') >= 0 || (h.indexOf(f + '?v=20261211e') >= 0 || (h.indexOf(f + '?v=20261211f') >= 0 || h.indexOf(f + '?v=20261211g') >= 0)))), f));
 });
