@@ -844,7 +844,7 @@
   var COUNTER_REASON = 'BrightRock’s underwriters revised the terms';
   function counterReplaces(state, c) {
     var root = c && c.counterOf ? parentOf(state, c) : null; if (!root) return '';
-    var d = String(root.signedDate || '').trim(), rs = termsReason(c), why = rs && rs.st !== 'verify' && rs.text ? String(rs.text).trim().replace(/[.\s]+$/, '') : COUNTER_REASON;
+    var d = String(root.signedDate || '').trim(), rs = termsReason(c), why = rs && rs.st !== 'verify' && rs.text ? String(rs.text).trim().replace(/[.\s]+$/, '') : COUNTER_REASON.replace('BrightRock', tradeName(c.insurer || root.insurer) || 'BrightRock');          // the insurer's own name (the approved wording names BrightRock)
     return 'This replaces the quote you signed' + (d ? ' on ' + d : '') + ' because ' + (/^[A-Z][a-z]*(?=[\s,.;:]|$)/.test(why) ? why.charAt(0).toLowerCase() + why.slice(1) : why) + '.';
   }
   /* before / after per pillar for the client (item 10): every pillar with terms on either side */
