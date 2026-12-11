@@ -65,7 +65,7 @@ srv.listen(0, async () => {
     ok(/Own items \(shown, never added into any total\)/.test(pdf) && /Vitality Fund/.test(pdf), '(6) the PDF: the own items');
     ok(/incl\. Paid-up/.test(pdf), '(4) the PDF: incl. Paid-up');
     ok(/Business - Keyman \(Voss Joinery \(Pty\) Ltd\)|Business - Keyman/.test(pdf), '(7) the PDF: the business badge');
-    ok(/an endowment is shown here/.test(pdf), '(12) the PDF: the endowment under Investments');
+    ok(!/an endowment is shown here/.test(pdf), '(12) the PDF: no endowment check note (Studio 3.10.20: an internal check, on the Studio and in Checks only)');
     ok(!/waiting period; 24|Cover Increase 5/.test(pdf), '(Fault B) the PDF: no clutter in the cells');
     await p.evaluate(async () => { OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 400)); const t = [...document.querySelectorAll('[data-act="poltab"]')].filter(x => /400111222/.test(x.innerText))[0]; if (t) t.click(); await new Promise(r => setTimeout(r, 400)); });
     const pr = await p.evaluate(() => { const sl = document.querySelector('#pSlide') || document.querySelector('#pres'); return { t: sl.innerText, own: sl.querySelectorAll('tr.ownrow .ownchip').length }; });
@@ -75,7 +75,7 @@ srv.listen(0, async () => {
     await p.evaluate(async () => { OV.present.go('business'); await new Promise(r => setTimeout(r, 400)); });
     ok(await p.evaluate(() => { const sl = document.querySelector('#pSlide') || document.querySelector('#pres'); const x = sl.querySelector('.bizbadge'); return !!x && /Voss Joinery/.test(x.innerText); }), '(7) the Presentation: the business badge with the company');
     await p.evaluate(async () => { OV.present.go('investments'); await new Promise(r => setTimeout(r, 400)); });
-    { const it12 = await p.evaluate(() => (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText); ok(/an endowment is shown here/.test(it12), '(12) the Presentation: the endowment under Investments: ' + it12.slice(0, 200)); }
+    { const it12 = await p.evaluate(() => (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText); ok(!/an endowment is shown here/.test(it12), '(12) the Presentation: no endowment check note (Studio 3.10.20): ' + it12.slice(0, 200)); }
     await p.evaluate(() => OV.present.close());
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(300);
     await p.screenshot({ path: out + '/s31010-discovery.png', fullPage: true });

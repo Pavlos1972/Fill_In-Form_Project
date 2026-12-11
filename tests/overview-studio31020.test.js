@@ -1,7 +1,8 @@
 'use strict';
 /* Client Overview Studio 3.10.20 (WR Skills Fixes 1, after the 3.10.19 merge): internal check text never reaches the Presentation or the PDF. Found on a real Load: the Medical aid, will & short-term page printed the amber
    "No Capital Legacy schedule found in the client's folder - request it from Capital Legacy". The sweep found four more: "No change moment pay-out guide on file ..." (the pay-out), the endowment listed among the risk
-   policies, the income balance sentence (and its red tint) and the PayBack "(date passed: check it was paid)". Each stays on the Studio and in Checks; the PDF prints none of them.
+   policies and the PayBack "(date passed: check it was paid)". Each stays on the Studio and in Checks; the PDF prints none of them. The FNA balance sentence is KEPT: the content standard lists it for the PDF and the
+   Presentation (Paul to say).
    INVENTED clients and figures only (tests/fixtures): no real client data. Every test here fails on 71f08ce (Studio 3.10.19). Run on an older app with OV_APP=<dir>/app. */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -40,7 +41,9 @@ const allChecks = () => {
 };
 /* a check message, and each long part of it, as text that must not be printed */
 const parts = m => { m = String(m).replace(/\.$/, ''); const o = [m]; m.split(/: |; | - |\. /).forEach(f => { f = f.trim().replace(/\.$/, ''); if (f.length >= 28) o.push(f); }); return o; };
-const leaks = (s, t) => check.run(s, { ran: true }).problems.map(p => ({ id: p.id, hit: parts(p.message).filter(f => t.indexOf(f) >= 0)[0] })).filter(x => x.hit);
+/* KEPT (not a leak): the FNA balance sentence, which the content standard (docs/OVERVIEW-CONTENT-STANDARD.md, "Does not balance:" yes / yes / yes) lists for the PDF and the Presentation; Paul to say */
+const KEPT = ['balance'];
+const leaks = (s, t) => check.run(s, { ran: true }).problems.filter(p => KEPT.indexOf(p.id) < 0).map(p => ({ id: p.id, hit: parts(p.message).filter(f => t.indexOf(f) >= 0)[0] })).filter(x => x.hit);
 
 test('3.10.20 the invented client raises all five internal checks, and the Studio keeps them in Checks', () => {
   const ids = check.run(allChecks(), { ran: true }).problems.map(p => p.id);
@@ -54,18 +57,18 @@ test('3.10.20 the PDF prints no check text: the five internal checks, and any ot
   });
 });
 
-test('3.10.20 the PDF: no Capital Legacy amber line in the Note column; no "guide not on file"; no endowment note; no balance sentence or red figures; the PayBack in plain words', () => {
+test('3.10.20 the PDF: no Capital Legacy amber line in the Note column; no "guide not on file"; no endowment note; the PayBack in plain words', () => {
   const s = allChecks(), t = pdfText(s);
-  ['request it from Capital Legacy', 'No Capital Legacy schedule', 'pay-out guide on file', 'is shown here, never as risk cover', 'does not balance', 'check it was paid'].forEach(w => assert.ok(t.indexOf(w) < 0, 'not printed: ' + w));
+  ['request it from Capital Legacy', 'No Capital Legacy schedule', 'pay-out guide on file', 'is shown here, never as risk cover', 'check it was paid'].forEach(w => assert.ok(t.indexOf(w) < 0, 'not printed: ' + w));
   assert.ok(/Next PayBack R2,500\.00 was due 01\/06\/2020/.test(t), 'the PayBack itself is still printed, as a fact');
 });
 
-test('3.10.20 the Presentation code no longer draws any of the five (the screen is proved by tests/browser/t-overview-studio31020.js)', () => {
+test('3.10.20 the Presentation code no longer draws any of the four (the screen is proved by tests/browser/t-overview-studio31020.js)', () => {
   const p = src('js/ov-present.js');
-  ['calc.legacyMissing(', 'calc.cmpMissing(', 'calc.cmpUnread(', 'calc.investFromRiskText(', 'bal.sentence', "o.amber ? ' amb'"].forEach(w => assert.ok(p.indexOf(w) < 0, 'ov-present.js still draws: ' + w));
+  ['calc.legacyMissing(', 'calc.cmpMissing(', 'calc.cmpUnread(', 'calc.investFromRiskText(', "o.amber ? ' amb'"].forEach(w => assert.ok(p.indexOf(w) < 0, 'ov-present.js still draws: ' + w));
   assert.match(p, /hasCmp = !!cmpView\(q\)/, 'no pay-out sub-tab without a guide (the tab only said "not on file")');
   const d = src('js/ov-pdf.js');
-  ['calc.legacyMissing(', 'calc.cmpMissing(', 'calc.cmpUnread(', 'calc.investFromRiskText(', 'bal.sentence'].forEach(w => assert.ok(d.indexOf(w) < 0, 'ov-pdf.js still prints: ' + w));
+  ['calc.legacyMissing(', 'calc.cmpMissing(', 'calc.cmpUnread(', 'calc.investFromRiskText('].forEach(w => assert.ok(d.indexOf(w) < 0, 'ov-pdf.js still prints: ' + w));
 });
 
 test('3.10.20 the PayBack chip keeps its check wording for the Studio and has plain client words for the Presentation and the PDF', () => {

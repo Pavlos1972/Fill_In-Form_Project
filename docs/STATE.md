@@ -54,10 +54,10 @@ Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-
 | `legacy.missing` Capital Legacy amber line | `ov-present.js` other page; `ov-pdf.js` other page Note column |
 | `gaps` pay-out guide not on file / not read | `cmpView` returns '' without a guide; `hasCmp = !!cmpView(q)` (no tab); `ov-pdf.js` `cmpTable` |
 | `risk.invest` endowment in risk | `ov-present.js` investments `ir`; `ov-pdf.js` investments |
-| `balance` sentence + red figures | `ov-present.js` totals rows (`rc` empty); `ov-pdf.js` `totalRows` (`red = null`) |
+| (`balance` sentence + red figures: KEPT, the content standard lists it yes/yes/yes; asked Paul) | - |
 | `payback.due` "(date passed: check it was paid)" | `calc.ownChips` `client` wording; present/PDF print `o.client || o.text`, never amber |
 
-Tests: `tests/overview-studio31020.test.js`, `tests/browser/t-overview-studio31020.js` (walks every Presentation view two clicks deep). Old pins changed: `overview-studio3107` (B), `overview-studio32` item 10. Probe scripts (scratchpad, not in repo): `p20/probe.js`, `p20/bprobe.js`.
+Tests: `tests/overview-studio31020.test.js`, `tests/browser/t-overview-studio31020.js` (walks every Presentation view two clicks deep). Old tests changed: `overview-studio3107` (B), browser 31010 (12), 3107 (B), 3102/3103 pins; golden-std FNA slice end marker + *Compared with what you have now* (golden file unchanged). Content standard Capital Legacy row: if any / no / no. Probe scripts (scratchpad, not in repo): `p20/probe.js`, `p20/bprobe.js`.
 
 ## (was) NEXT after the merge: Studio 3.10.20 (do NOT mix into 3.10.19)
 

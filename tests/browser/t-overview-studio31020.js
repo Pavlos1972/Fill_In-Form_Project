@@ -30,7 +30,7 @@ const STATES = { 'all five': all(), Daniel: DM.build(OV), Lena: LV.build(OV), 'L
       OV.app.setState(s); OV.check.settleAll && OV.check.settleAll(OV.app.state); OV.app.redraw(); OV.app.go('other'); await wait(150);
       const msgs = OV.check.run(OV.app.state, { ran: true }).problems, studioLeg = !!document.querySelector('#main .legmiss');
       document.querySelector('#btnPresent').click(); await wait(250);
-      const views = [], els = [], ACTS = ['sub', 'nsub', 'q', 'pcmp', 'pol', 'polall', 'poltab', 'psub', 'svgo', 'tview', 'pil'], BAD = '.amberline, .legmiss, .invrisk, .balnote, .ownchip.amb, .unbal';
+      const views = [], els = [], ACTS = ['sub', 'nsub', 'q', 'pcmp', 'pol', 'polall', 'poltab', 'psub', 'svgo', 'tview', 'pil'], BAD = '.amberline, .legmiss, .invrisk, .ownchip.amb';
       const btns = () => [...document.querySelectorAll('#pres [data-act]')].filter(x => ACTS.includes(x.dataset.act));
       const snap = w => { const el = document.querySelector('#pSlide'); views.push([w, el ? el.innerText : '']); if (el) [...el.querySelectorAll(BAD)].filter(x => x.getClientRects().length).forEach(x => els.push(w + ': ' + x.className + ' ' + x.innerText.slice(0, 60))); };
       let otherEnd = null;
@@ -44,7 +44,7 @@ const STATES = { 'all five': all(), Daniel: DM.build(OV), Lena: LV.build(OV), 'L
         }
       }
       const parts = m => { m = String(m).replace(/\.$/, ''); const o = [m]; m.split(/: |; | - |\. /).forEach(f => { f = f.trim().replace(/\.$/, ''); if (f.length >= 28) o.push(f); }); return o; };
-      const leaks = []; msgs.forEach(pr => { const v = views.filter(([, t]) => parts(pr.message).some(f => t.indexOf(f) >= 0)); if (v.length) leaks.push(pr.id + ' @ ' + v.slice(0, 3).map(x => x[0]).join(',')); });
+      const leaks = []; msgs.filter(pr => pr.id !== 'balance').forEach(pr => {          /* the FNA balance sentence is KEPT: the content standard lists it (Paul to say) */ const v = views.filter(([, t]) => parts(pr.message).some(f => t.indexOf(f) >= 0)); if (v.length) leaks.push(pr.id + ' @ ' + v.slice(0, 3).map(x => x[0]).join(',')); });
       const subs = (OV.present.go('map'), OV.present.go('svChange'), [...document.querySelectorAll('#pres .psub')].map(x => x.textContent));
       OV.present.close();
       return { ids: msgs.map(x => x.id), views: views.length, leaks, els: [...new Set(els)].slice(0, 6), studioLeg, otherEnd, subs };
