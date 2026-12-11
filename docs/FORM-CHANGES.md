@@ -6,6 +6,9 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.18: 11 December 2026 (the Fix Skills chat, Paul's GO 11/12 13:43 and 13:52; items (l)-(s))
 
+- Added on the Fix Skills chat's real-file findings (Paul 11/12 14:25 and 14:27; (j-2) withdrawn): (i-2) Astute fund value over an older statement for a preserver fund under Group, matched by number without leading zeros; the comparison shows N/A for every cover the client does not have (display only); (t) the Overview's Save writes a proved credit life policy into the Fact Find's `l.risk` (existing columns `prov`, `spend`, `broker`, `notes`), MOVES the matching `l.inv` row (its values into the new row's notes) and sets the matching `l.debts` row's `cl` to Yes, each with a history entry: no Fact Find id or list column added; guard: a two-lives policy owned by the other life has its premium *paid by the owner* (not in the client's total; worked out from `owner` and `joint.other`, no new key).
+- 3.10.17 (j) made firm: a spouse-only policy (`spouseOwn`, not joint) is never in the client's cover totals, also straight after a reading (`calc.ownLines`); display only.
+
 - Contract revision **ccc** (optional keys ADDED, none removed or renamed): `abiText` on a policy for every insurer (a word increase: `abi` null), `letter` { file, date } on a policy or investment, `premiumTerm` and `escalation` on an investment, `extras[].premium`, top-level `unplaced` [{ file, why }]; `src.kind` / `valueSource.kind` `letter`. Reader 3.10.18; `READS.fundNewest` 3.10.17.
 - No Fact Find id or list changes. `js/filesync.js` (shared with the Fact Find page): the sync bar shows the date and the file name, and `wants()` decides which save is answered (display only for the Fact Find; its version stays 6.6). Page 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html and index.html).
 

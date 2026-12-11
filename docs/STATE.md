@@ -34,8 +34,16 @@
 | (q) abiText | `ov-docs.js` `setAbiText`, `abiWordsOf`, `astutePs`; `calc.abiWords`, `abiVal`, `abiList`, `isAbiWord`; cells in ov-ui / ov-pdf / ov-present |
 | (r) Afrikaans | `calc.AF_EN` (ONE table), `toEnglish`, `englishData` (run in `readWithClaude`); LANGUAGE rule in `RULES` |
 | (s) Astute re-read | `READS.fundNewest` '3.10.17' in `staleFiles` |
+| (i-2) preserver fund | `ov-docs.js` `fundNoKey`, `applyAstuteGroup` (fund match by number, no leading zeros), `applyAstute` `toGroup` |
+| comparison N/A | `calc.compare`: N/A in life / sev / lsd / ip on the view rows (copies); PDF, Presentation and Studio already print 'N/A' |
+| (t) credit life into FF | `ov-store.js` `creditRow` inside `ffWriteBack` (`movedInv` taken out at the end) |
+| guard (two lives, owned by spouse) | `calc.ownerIsOther`, `ownerPays`, `insuredPremium`, `jointPremium`, `policyTotals`; `ov-pdf.js` premium line. (j-2) WITHDRAWN |
 
-Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html AND index.html), contract revision ccc. Tests: `tests/overview-studio31018.test.js` (12, all fail on old31017), `tests/browser/t-overview-studio31018.js` (in run.sh). Old app for checks: `git archive 3a77cf7 app | tar -x -C <scratch>/old31017`.
+Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html AND index.html), contract revision ccc. Tests: `tests/overview-studio31018.test.js` (17, all fail on old31017), `tests/browser/t-overview-studio31018.js` (in run.sh). Old app for checks: `git archive 3a77cf7 app | tar -x -C <scratch>/old31017`.
+
+## NEXT: Studio 3.10.19, item (u) (Paul's GO 11/12 14:37; QUEUED, do NOT build until the Fix Skills chat has my explain-back table and Paul approves; explain back right after 3.10.18 is posted)
+
+(u) Client-facing wording in the Presentation and the PDF: never raw notes, source tags, duplicates or internal checks; ONE short client-facing summary per cover, an optional key (e.g. `clientText`), written on Save; amber on the Studio until Paul approves it, only approved text reaches the Presentation / PDF; the Studio keeps the raw notes; the same for every Presentation page that prints notes; contract revision; tests on an invented client with messy notes.
 
 After "merge": the release routine (PR, Tests on the exact head, squash with sha, resync, Publish deploy success, ZIP "WR Fact Find - Version 3.10.18.zip", FOR THE FIX SKILLS CHAT block naming filesync.js as shared with the Fact Find page).
 

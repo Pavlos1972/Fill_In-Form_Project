@@ -101,7 +101,7 @@ test('(j) a policy owned and life-assured by the spouse is marked as the spouse\
   assert.ok(!/Client W insured/.test(h));
   s.blocks.policies.items.push(it);
   const t = calc.policyTotals(s);
-  assert.ok(!(t.life && t.life.lump), 'not in the client\'s totals: ' + JSON.stringify(t.life));
+  assert.ok(!(t.all.life && t.all.life.lump), 'not in the client\'s totals: ' + JSON.stringify(t.all.life));          /* Studio 3.10.18: was t.life (no such key, never failed) */
   assert.match(src('js/ov-ui.js'), /calc\.spouseOwnText\(it\)/, 'the Studio heading uses it');
 });
 

@@ -185,3 +185,93 @@ test('3.10.18: the page, the reader, the contract revision ccc and the tags', ()
   assert.match(src('index.html'), /js\/filesync\.js\?v=20261211c/);
   assert.ok(/Revision ccc/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'the contract names revision ccc');
 });
+
+/* ---------- comparison N/A (the Fix Skills chat's real-file finding on 3.10.17, rule D3) ---------- */
+test('"Compared with what you have now": a cover the client does not have (lump sum disability here) is N/A, never R0.00; the saved figures stay numbers', () => {
+  const s = LV.build(OV, clone(LV.FF)); check.settleAll(s);
+  const strip = it => (it.lines || []).forEach(l => { if (l.lsd && typeof l.lsd === 'object') l.lsd.lump = 0; });
+  calc.policies(s).forEach(e => strip(e.item)); const qs = calc.allQuotes(s); qs.forEach(strip);
+  const c = calc.compare(s, qs[qs.length - 1]);
+  assert.strictEqual(c.now.lsd, 0, 'the saved figure stays a number');
+  assert.strictEqual(c.view.now.lsd, 'N/A', 'what you have now: N/A');
+  assert.strictEqual(c.view.quote.lsd, 'N/A', 'the quote has none either: N/A');
+  assert.strictEqual(c.view.diff.lsd, 'N/A', 'a difference of two N/A cells is N/A');
+  assert.ok(c.view.now.life > 0 && c.view.now.life === c.now.life, 'a cover the client has stays its figure');
+  assert.notStrictEqual(c.view.now, c.now, 'the view is a copy: the saved comparison is never changed');
+});
+
+/* ---------- (i-2) the Astute value of a preserver fund beats an older statement ---------- */
+test('(i-2) an Astute report newer than the member statement wins for a preserver provident fund in block group, matched by its number with the leading zeros ignored: the value, docvOld and the amber check', () => {
+  ['group', 'investments'].forEach(where => {
+    const s = client();
+    s.blocks.group.items.push({ id: 'g1', kind: 'risk', provider: 'Example Umbrella Fund', life: { amount: 1000000 }, src: { kind: 'group', file: 'stmt.pdf' }, statementDate: '19/03/2026', st: 'verify', by: 'page', removed: false });
+    s.blocks.group.items.push({ id: 'g2', kind: 'preservation', provider: 'Example Umbrella Fund', policyNo: '0012345678', value: 500000, docv: { date: '19/03/2026', kind: 'group', file: 'stmt.pdf', v: { value: 500000 } }, src: { kind: 'group', file: 'stmt.pdf' }, statementDate: '19/03/2026', st: 'verify', by: 'page', removed: false });
+    const e = { provider: 'Example Life Umbrella', kind: 'provident', value: 540000, gross: 540000, product: 'Preserver Provident Fund', policyNo: '12345678', page: 4 };
+    const d = { reportDate: '26/11/2026' }; d[where] = [e];
+    docs.applyAstute(s, d, 'Astute - 26.11.26.pdf'); check.settleAll(s);
+    const g = s.blocks.group.items.filter(i => i.id === 'g2')[0];
+    assert.strictEqual(g.value, 540000, where + ': the newest dated value wins');
+    assert.ok(g.docvOld, where + ': the older value is kept beside it');
+    assert.ok(probs(s).some(p => /source\.newer/.test(p.id) && p.severity === 'amber'), where + ': one amber check names both');
+    assert.strictEqual(s.blocks.investments.items.filter(i => /12345678/.test(i.policyNo || '')).length, 0, where + ': never a second item under Investments');
+  });
+});
+
+/* ---------- (t) credit life into the Fact Find ---------- */
+function creditClient() {
+  const s = client();
+  s.blocks.policies.items.push(pol({ insurer: 'Example Bank A', product: 'Debt Protection Plan', policyNo: '55443322', doc: '01/02/2024', src: { kind: 'schedule', file: 'Example Bank A - Debt Protection Plan.pdf' }, creditLife: true, creditFacility: 'Home loan', creditLender: 'Example Bank A', premiumRate: 'R2.50 per R1000 of the average balance', st: 'verify', benefits: { life: 'Outstanding balance of the credit agreement' } }));
+  const ff = { f: {}, l: { risk: [{ d: { prov: 'Insurer X', spend: 'R 400.00', broker: 'Other broker', notes: '' }, st: 'verify' }], inv: [{ d: { type: 'Other', prov: 'Example Bank A', val: 'R 12 000.00', prem: '', broker: 'Other broker', notes: 'Debt protection on the bond' } }, { d: { type: 'Unit trust', prov: 'Example Invest Co', val: 'R 80 000.00', prem: 'R 500.00', broker: 'Paul K', notes: '' } }],
+    debts: [{ d: { type: 'Home loan', prov: 'Example Bank A', desc: 'Bond on the house', cl: 'Not sure' } }, { d: { type: 'Credit card', prov: 'Example Bank A', desc: 'Credit card', cl: '' } }] } };
+  return { s, ff };
+}
+test('(t) a credit life policy the documents prove is written into the Fact Find\'s personal risk list (provider as printed, rate in the notes, one From Overview note with the number); the Investments row is MOVED with its values; the debt\'s credit life is Yes', () => {
+  const { s, ff } = creditClient();
+  const r = store.ffWriteBack(s, JSON.stringify(ff), '11/12/2026'), j = JSON.parse(r.text);
+  const rows = j.l.risk.filter(x => x.d.prov === 'Example Bank A');
+  assert.strictEqual(rows.length, 1, 'one new risk row: ' + JSON.stringify(j.l.risk));
+  const d = rows[0].d;
+  assert.strictEqual(rows[0].st, 'verify', 'amber (to verify)');
+  assert.strictEqual(d.spend, '', 'no Fact Find monthly figure and no rand premium printed: blank');
+  assert.match(d.notes, /premium as printed: R2\.50 per R1000 of the average balance/);
+  assert.strictEqual((d.notes.match(/^From Overview 11\/12: /gm) || []).length, 1, 'ONE From Overview line');
+  assert.match(d.notes, /From Overview 11\/12: .*policy number 55443322/);
+  assert.match(d.notes, /Moved from Investments 11\/12: .*value R 12 000\.00.*Debt protection on the bond/, 'the moved row\'s values are kept');
+  assert.strictEqual(j.l.inv.length, 1, 'the Investments row is moved, not copied');
+  assert.strictEqual(j.l.inv[0].d.prov, 'Example Invest Co', 'the other investment stays');
+  assert.strictEqual(j.l.debts[0].d.cl, 'Yes', 'the home loan the plan names: credit life Yes');
+  assert.strictEqual(j.l.debts[1].d.cl, '', 'the credit card it does not name: unchanged');
+  assert.ok((j.history || []).some(h => /moved to Personal risk/.test(h.what)) && (j.history || []).some(h => /credit life/.test(h.what) && /new row/.test(h.what)), 'history entries');
+  /* a re-save: never a second row */
+  const r2 = store.ffWriteBack(s, r.text, '12/12/2026'), j2 = JSON.parse(r2.text || r.text);
+  assert.strictEqual(j2.l.risk.filter(x => x.d.prov === 'Example Bank A').length, 1, 'a re-save writes no second row');
+  assert.strictEqual(j2.l.inv.length, 1);
+  /* a re-save after the Overview file was opened afresh (no key kept): found again by its number */
+  s.blocks.policies.items[0].ffKey = null; s.blocks.policies.items[0].notInFF = true;
+  const j3 = JSON.parse(store.ffWriteBack(s, r.text, '12/12/2026').text || r.text);
+  assert.strictEqual(j3.l.risk.filter(x => x.d.prov === 'Example Bank A').length, 1, 'found again by its policy number');
+});
+test('(t) the Fact Find\'s own monthly figure is the premium when it has one (from the moved Investments row)', () => {
+  const { s, ff } = creditClient(); ff.l.inv[0].d.prem = 'R 185.00';
+  const j = JSON.parse(store.ffWriteBack(s, JSON.stringify(ff), '11/12/2026').text);
+  const d = j.l.risk.filter(x => x.d.prov === 'Example Bank A')[0].d;
+  assert.strictEqual(d.spend, 'R 185.00'); assert.ok(!/premium as printed/.test(d.notes), 'no rate line when the Fact Find has the figure');
+});
+
+/* ---------- guard: (j) and (k) only when the client is not a life insured at all ---------- */
+test('guard: a policy the spouse owns on which the CLIENT is an insured life keeps the 3.10.9 rule: two lives, the client\'s cover counted once, the spouse\'s never, "paid by the owner", and the Fact Find row allowed (no amber)', () => {
+  const s = client(); s.header.fname = 'Client'; s.header.sname = 'Example';
+  const it = pol({ insurer: 'Example Life', notInFF: false, ffKey: 'risk:examplelife:1' });
+  docs.applyPolicy(s, it, { insurer: 'Example Life', product: 'Life Plan', policyNo: '77665544', owner: 'MRS S W EXAMPLE', livesAssured: ['MR C EXAMPLE', 'MRS S W EXAMPLE'], joint: { lives: ['MR C EXAMPLE', 'MRS S W EXAMPLE'], premiumPerLife: null }, premium: 900,
+    lines: [{ type: 'other', label: 'Life cover', life: { lump: 1500000 }, lifeAssured: 'MR C EXAMPLE' }, { type: 'other', label: 'Life cover', life: { lump: 2000000 }, lifeAssured: 'MRS S W EXAMPLE' }] }, 'Two lives schedule.pdf');
+  assert.ok(!it.spouseOwn, 'not the spouse\'s own policy: ' + JSON.stringify(it.spouseOwn));
+  s.blocks.policies.items.push(it);
+  const t = calc.policyTotals(s);
+  assert.strictEqual(t.all.life.lump, 1500000, 'the client\'s own cover once, the spouse\'s never: ' + JSON.stringify(t.all.life));
+  assert.strictEqual(t.premium.all, 0, 'the premium is the owner\'s, not counted');
+  assert.match(calc.insuredPremium(it), /^paid by the owner/, 'premium "paid by the owner": ' + JSON.stringify(it.insuredOnly || it.joint));
+  assert.strictEqual(probs(s).filter(x => x.id === 'spouse.ffrow').length, 0, 'the Fact Find row is allowed');
+  const ff = { f: {}, l: { risk: [{ d: { prov: 'Example Life', spend: 'R 900.00', broker: 'Other broker', notes: '' } }] } };
+  const j = JSON.parse(store.ffWriteBack(s, JSON.stringify(ff), '11/12/2026').text || JSON.stringify(ff));
+  assert.strictEqual(j.l.risk.length, 1, 'the row stays the client\'s'); assert.ok(!(j.f.n_cover && /spouse.s policies/.test(j.f.n_cover.v)), 'no spouse note line');
+});

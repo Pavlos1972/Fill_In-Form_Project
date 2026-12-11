@@ -476,12 +476,47 @@
     function wbSrc(it, vs) { if (!vs && it && it.latestSrc) return calc.schedWord(it); var s0 = vs || it.src || {}; if (!vs && s0.kind === 'schedule' && !s0.docDate) { var fd = calc.figFileDate(s0.file); return fd ? 'Schedule ' + fd : 'Schedule'; }          /* Studio 3.10.8 (audit 3): the winning source and its own date, never the day it was read */
       return (s0.kind === 'astute' ? 'Astute' : s0.kind === 'factfind' ? 'Fact Find' : s0.kind === 'schedule' ? 'Schedule' : 'Statement') + (s0.docDate || s0.date ? ' ' + (s0.docDate || s0.date) : ''); }
     function link(it, list, d) { var counts = {}, key = null; (j.l[list] || []).forEach(function (r) { key = ffKeyFor(list, r.d || {}, counts); }); it.ffKey = key; }
+    /* Studio 3.10.18 (t, the Fix Skills chat, Paul 11/12 14:25): a credit life / debt protection policy the documents prove is written into the Fact Find's personal risk list: the provider as printed; the premium = the Fact Find's
+       own monthly figure when it has one (else the rand premium printed), else blank with "premium as printed: <rate>" in the row's notes; ONE "From Overview dd/mm" note with the policy number; the row amber (to verify) with a
+       history entry. The Fact Find Investments row of the same plan (its key, or the same provider naming the plan, its number or credit life) is MOVED, not copied: its values go into the new row's notes, nothing is lost. The
+       matching debt's "Credit life with lender" is set to Yes when the plan names that facility. A re-save finds the row again (its key, or its policy number in the notes): never a second row. */
+    var movedInv = [];          // taken out of the Investments list at the end, so the other rows keep their keys during this write-back
+    function creditRow(it, label, r, src) {
+      var risk = j.l.risk = j.l.risk || [], inv = j.l.inv || [], no = str(it.policyNo), nk = numKey(no), idx = r ? r.idx : -1;
+      if (idx < 0 && no) risk.forEach(function (x, i) { if (idx < 0 && x && x.d && str(x.d.notes).indexOf('policy number ' + no) >= 0) idx = i; });
+      var pv = calc.norm(calc.tradeName(it.insurer) || it.insurer), lv = calc.norm(it.creditLender || ''), pw = calc.norm(it.product || '');
+      var sameProv = function (t) { t = calc.norm(t); return !!t && [pv, lv].some(function (v) { return v && (t.indexOf(v) >= 0 || v.indexOf(t) >= 0); }); };
+      var mi = -1, counts = {};
+      inv.forEach(function (x, i) { var d = (x && x.d) || {}; if (!Object.keys(d).some(function (k) { return str(d[k]) !== ''; })) return; var key = ffKeyFor('inv', d, counts); if (mi >= 0 || movedInv.indexOf(x) >= 0) return;
+        var txt = [d.type, d.notes, d.desc].map(str).join(' ');
+        if ((it.ffKey && key === it.ffKey) || (sameProv(d.prov) && (calc.isCreditLife({ product: txt }) || (nk && numKey(txt).indexOf(nk) >= 0) || (pw && calc.norm(txt).indexOf(pw) >= 0)))) mi = i; });
+      var moved = mi >= 0 && movedInv.indexOf(inv[mi]) < 0 ? inv[mi] : null; if (moved) movedInv.push(moved); var md = (moved && moved.d) || {}, ffPrem = money(md.prem);
+      if (!calc.isNum(ffPrem) && it.premiumFrom === 'Fact Find' && realFig(it.premium)) ffPrem = it.premium;
+      var spend = realFig(ffPrem) ? FF_MONEY(ffPrem) : realFig(it.premium) ? FF_MONEY(it.premium) : '', rate = spend ? '' : calc.premWord(it);
+      if (idx < 0) {
+        idx = newRow('risk', { prov: str(it.insurer) || str(it.creditLender), spend: spend, broker: str(md.broker) || (it.wr ? 'Paul K' : ''), notes: '' }, label + ' (credit life)');
+        it.notInFF = false;
+      } else if (spend && !str((risk[idx].d || {}).spend)) { risk[idx].d.spend = spend; hist(label + ' premium', '', spend); }
+      var row = risk[idx]; row.d = row.d || {}; row.st = 'verify';
+      if (moved) {
+        var mv = 'Moved from Investments ' + dm + ': ' + ['type', 'prov', 'val', 'prem', 'broker', 'notes'].map(function (k) { return str(md[k]) ? ({ type: 'type', prov: 'provider', val: 'value', prem: 'premium', broker: 'broker', notes: 'notes' })[k] + ' ' + str(md[k]).replace(/\n/g, ' / ') : ''; }).filter(Boolean).join('; ') + '.';
+        row.d.notes = str(row.d.notes) ? str(row.d.notes) + '\n' + mv : mv;
+        hist(label + ': Investments row moved to Personal risk (credit life)', str(md.prov) + (str(md.type) ? ' ' + str(md.type) : ''), 'moved, its values kept in the notes');
+      }
+      setNote('risk', idx, label, ['credit life', no ? 'policy number ' + no : '', it.creditFacility ? 'for ' + it.creditFacility : '', rate ? 'premium as printed: ' + rate : '', it.doc ? 'start ' + it.doc : '', '(' + src + ')']);
+      var counts2 = {}; risk.forEach(function (x, i) { var k = ffKeyFor('risk', (x && x.d) || {}, counts2); if (i === idx) it.ffKey = k; });
+      /* the debt this plan covers: "Credit life with lender" Yes when the plan names that facility */
+      var fac = String(it.creditFacility || '').toLowerCase().split(/[^a-z]+/).filter(function (w) { return w.length > 3; }), cf = calc.norm(it.creditFor || '');
+      var debts = (j.l.debts || []).filter(function (x) { var d = (x && x.d) || {}; if (!(sameProv(d.prov) || (lv && sameProv(d.prov)))) return false; var t = calc.norm(str(d.desc) + ' ' + str(d.type)); return (cf && (calc.norm(str(d.desc)) === cf || calc.norm(str(d.type)) === cf)) || fac.some(function (w) { return t.indexOf(w) >= 0; }); });
+      if (debts.length === 1 && str(debts[0].d.cl) !== 'Yes') { var was = str(debts[0].d.cl); debts[0].d.cl = 'Yes'; debts[0].st = 'verify'; hist((str(debts[0].d.desc) || str(debts[0].d.type) || 'Debt') + ' credit life with lender', was, 'Yes (' + label + ')'); }
+    }
     /* personal risk policies */
     var rows = ffRows(j, 'risk'), spouseNotes = [];
     calc.riskItems(state).filter(function (it) { return !calc.isBusiness(state, it); }).forEach(function (it) {          // Studio 3.10 (item 10): a business policy is not written into the personal risk list
       if (!docRead(it)) return;
       var label = calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', src = wbSrc(it), t = calc.totals(it), r = rows.filter(function (x) { return x.key === it.ffKey; })[0], idx;
       if (!r && it.spouseOwn) { spouseNotes.push(label); return; }          /* Studio 3.10.17 (k): the spouse's own policy is never a new row in the client's own risk list (one From Overview note line) */
+      if (calc.isCreditLife(it)) { creditRow(it, label, r, src); return; }          /* Studio 3.10.18 (t) */
       if (r) idx = r.idx; else if (it.notInFF || !it.ffKey) { idx = newRow('risk', { prov: calc.tradeName(it.insurer) || str(it.insurer), spend: realFig(it.premium) ? FF_MONEY(it.premium) : '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, 'risk'); it.notInFF = false; }
       else return;
       var ffDay = schema.parseDMY((j.f.date && j.f.date.v) || ''), dk = function (d) { return d ? d.y * 10000 + d.m * 100 + d.d : 0; }, sd = schema.parseDMY(it.scheduleDate || (it.src && (it.src.docDate || it.src.date)) || '');
@@ -552,6 +587,7 @@
     }
     var wrRead = calc.active(B.policies.items).filter(function (x) { return x.wr && docRead(x) && x.src.kind === 'schedule'; });
     if (wrRead.length) { var cur = j.f.ps_risk ? str(j.f.ps_risk.v) : ''; if (cur.indexOf('Policy Schedules saved in Client File') < 0 && (!j.f.ps_risk || j.f.ps_risk.st !== 'confirmed' || !cur)) { j.f.ps_risk = { v: 'Policy Schedules saved in Client File', st: 'verify' }; hist('Personal risk cover: Schedule(s) requested', cur, 'Policy Schedules saved in Client File'); } }
+    if (movedInv.length) j.l.inv = (j.l.inv || []).filter(function (x) { return movedInv.indexOf(x) < 0; });
     state.ffClashes = clashes;
     if (!changes.length) return { text: null, changes: changes, clashes: clashes, added: 0 };
     if (R) R.historyAdd(j, changes, 'Overview ' + day); else { j.history = (j.history || []).concat(changes).slice(-300); }

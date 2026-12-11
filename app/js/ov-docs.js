@@ -1276,12 +1276,18 @@
     return res;
   }
   /* The same fallback for group benefits: only the empty boxes of an item the Fact Find lists whose statement has not been read. */
+  function fundNoKey(v) { return qkey(v).replace(/^0+/, ''); }
   function applyAstuteGroup(state, data, file, date) {
     var res = { filled: [], unmatched: [], skipped: [] }, list = data && Array.isArray(data.group) ? data.group : [];
     list.forEach(function (r) {
       if (!r || typeof r !== 'object') return;
       var kind = ['risk', 'pension', 'provident'].indexOf(r.kind) >= 0 ? r.kind : null, label = s(r.provider) || 'a group benefit';
-      var hit = matchItem(state.blocks.group.items.filter(function (g) { return !kind || g.kind === kind; }), { policyNo: '', premium: null, provider: s(r.provider) }, function (x) { return x.provider; });
+      /* Studio 3.10.18 (i-2, a real Load): a FUND is matched first by its member / policy number, leading zeros ignored ("00" + the digits on a statement, the digits in Astute), within the funds (pension, provident, preservation:
+         a "preserver provident fund" is one fund, whatever word each document uses), never with the group risk item of the same provider */
+      var fundish = r.kind === 'preservation' || r.kind === 'pension' || r.kind === 'provident' || /preserv|pension|provident/i.test(String(r.provider || '') + ' ' + String(r.product || ''));
+      var noK = fundNoKey(r.policyNo), funds = calc.active(state.blocks.group.items).filter(function (g) { return g.kind !== 'risk'; });
+      var byNo = noK ? funds.filter(function (g) { return fundNoKey(g.policyNo) === noK; }) : [];
+      var hit = byNo.length === 1 ? byNo[0] : matchItem(state.blocks.group.items.filter(function (g) { return fundish && r.kind !== 'risk' ? g.kind !== 'risk' : (!kind || g.kind === kind); }), { policyNo: '', premium: null, provider: s(r.provider) }, function (x) { return x.provider; });
       if (!hit || hit.ambiguous) { res.unmatched.push(label + (hit && hit.ambiguous ? ' (more than one item could be it)' : '')); return; }
       if (hit.src && hit.src.kind === 'group' && !(hit.statementDate && dateKey(date) > dateKey(hit.statementDate)) && !(hit.kind !== 'risk' && hit.docv && hit.docv.kind !== 'astute' && dateKey(date) > dateKey(hit.docv.date))) { res.skipped.push(label + ' (its statement was read)'); return; }          /* Studio 3.10.17 (i, rule A2): a statement OLDER than the report gives way for a fund too (it was kept for a risk item only) */          // round 2.7: a statement older than the report keeps its figures, the report adds the newer ones
       if (hit.st === 'confirmed' && hit.by === 'person') { res.skipped.push(label + ' (checked by hand)'); return; }
@@ -1318,16 +1324,17 @@
     return { item: it, matched: true, msg: (file || 'The PayBack statement') + ': noted on ' + calc.nameNo(it.insurer, it.policyNo) + ' (never cover).' };
   }
   function applyAstute(state, data, file) {
-    var res = { filled: 0, unmatched: [], policies: null, group: null }, date = dmy(data.reportDate);
+    var res = { filled: 0, unmatched: [], policies: null, group: null }, date = dmy(data.reportDate), toGroup = [];
     (data.investments || []).forEach(function (r) {
       var hit = matchItem(state.blocks.investments.items, r, function (x) { return x.provider; });
+      if ((!hit || hit.ambiguous) && fundNoKey(r && r.policyNo) && calc.active(state.blocks.group.items).some(function (g) { return g.kind !== 'risk' && fundNoKey(g.policyNo) === fundNoKey(r.policyNo); })) { toGroup.push({ provider: r.provider, product: r.product, kind: /preserv/i.test(String(r.product || '') + ' ' + String(r.provider || '')) ? 'preservation' : null, value: r.gross, policyNo: r.policyNo, page: r.page }); return; }          /* Studio 3.10.18 (i-2): Astute lists a retirement fund the overview holds under Group benefits (a preserver fund): its fund balance goes to that item by number */
       if (!hit || hit.ambiguous) { res.unmatched.push(r.provider || r.product || 'an investment'); return; }
       if (hit.valueSource && hit.valueSource.kind === 'schedule' && (hit.st === 'verify' || hit.st === 'confirmed')) return;
       if (newerAstute(hit, date)) return;
       var g0 = n(r.gross); if (calc.isNum(g0) && g0 === 0 && calc.isNum(hit.gross) && hit.gross > 0) { res.zero = (res.zero || []).concat([r.provider || r.product || 'an investment']); return; }          // Studio 3.6 (the STANLIB R0 fault): an Astute R0 investment value never replaces a figure on file
       applyInvestment(state, hit, { product: hit.product, valueDate: date, gross: calc.isNum(g0) && g0 === 0 ? null : r.gross, monthly: r.monthly, policyNo: r.policyNo, startDate: hit.startDate ? null : r.startDate }, file, { kind: 'astute', date: date, page: r.page }); res.filled++;
     });
-    res.policies = applyAstutePolicies(state, data, file, date); res.group = applyAstuteGroup(state, data, file, date);
+    res.policies = applyAstutePolicies(state, data, file, date); res.group = applyAstuteGroup(state, toGroup.length ? Object.assign({}, data, { group: (Array.isArray(data.group) ? data.group : []).concat(toGroup) }) : data, file, date);
     return res;
   }
   /* Studio 3.4 (fault 9): a guide whose number is no quote's may be a current policy's own guide (BrightRock prints the policy number, or the CP number the policy was issued from) */
