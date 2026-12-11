@@ -110,6 +110,10 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Personal risk policies | p.m. Retrenchment Protector | if any | if any | if any |
 | Personal risk policies | 99/99/9999 | no | no | no |
 | Medical aid, will & short-term | No Capital Legacy schedule found in the client's folder - request it from Capital Legacy | if any | no | no |
+| This review | Counter offer badge 'Counter offer, waiting for signature (expires <date>)' (Studio 3.10.21) | if any | if any | if any |
+| This review | 'Replaced by counter offer CP <n>' on the original, folded and greyed (Studio 3.10.21) | if any | no | no |
+| This review | Counter offer banner 'BrightRock counter offer: ... Not yet signed.' (Studio 3.10.21) | if any | no | no |
+| This review | Counter offer card on the front page; 'This replaces the quote you signed on <date> because <reason>'; before / after per pillar (Studio 3.10.21) | no | if any | if any |
 | Needs & shortfall | Shortfall quote: see Servicing quotes. | yes | yes | no |
 | Needs & shortfall | Your personal risk policies are not counted. | no | yes | yes |
 | Needs & shortfall | The needs analysis | no | no | yes |

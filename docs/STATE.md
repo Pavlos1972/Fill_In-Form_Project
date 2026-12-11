@@ -10,6 +10,12 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
+## NOW (11 December): Studio 3.10.21 BUILT, waiting for WR Skills Fixes 1's retest
+
+- 3.10.20 released (PR 180, `ac4f6f8`) and installed (fingerprint `1c9f2aff81da8908`). 3.10.21 = counter offers (items 1-10), details in `docs/HISTORY.md` section 0 (top row). Tests: `tests/overview-studio31021.test.js`, `tests/browser/t-overview-studio31021.js`; old app for rule 8: `scratchpad/old31020` (from `ac4f6f8`).
+- Interpretation said to WR Skills Fixes 1: not accepted = the original back on top, nothing counted as accepted (the old rule kept). No `offerExpires` key: `offer.expires` exists.
+- The HISTORY.md real-name question stays with Paul (leave it).
+
 ## Current state (11 December 2026, 3.10.17 released; 3.10.18 built)
 
 | Item | State |
