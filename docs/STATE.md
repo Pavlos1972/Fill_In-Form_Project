@@ -22,7 +22,7 @@
 | Tests | 1,871 unit; browser 4,121 checks, 0 scripts failed. `t-overview-round096` check 7 can fail on timing in the full run (passes alone) |
 | Branch | resynced with main (`git merge -s ours`), records up to date |
 
-## NOW: Studio 3.10.18 BUILT (waiting for the Fix Skills chat's retest, then Paul's own typed "merge")
+## NOW: Studio 3.10.18 BUILT, RETEST PASSED on `6444903` (WR Skills Fixes 1, 11 Dec: 1,888 unit, both goldens, six real Overviews 0 figure differences; (i-2) and (t) show only after Paul's next Load + Save). WAITING FOR PAUL'S OWN TYPED "merge" (app unchanged since `6444903`; only records commits after it)
 
 | Item | Where it is built |
 |---|---|
@@ -42,6 +42,9 @@
 Versions: PAGE_VERSION 3.10.18, READER 3.10.18, tags `20261211c` (ov-schema, ov-calc, ov-check, ov-docs, ov-pdf, ov-ui, ov-present; filesync in overview.html AND index.html), contract revision ccc. Tests: `tests/overview-studio31018.test.js` (17, all fail on old31017), `tests/browser/t-overview-studio31018.js` (in run.sh). Old app for checks: `git archive 3a77cf7 app | tar -x -C <scratch>/old31017`.
 
 ## NEXT: Studio 3.10.19, item (u) (Paul's GO 11/12 14:37; QUEUED, do NOT build until the Fix Skills chat has my explain-back table and Paul approves; explain back right after 3.10.18 is posted)
+
+My explain-back (posted 11 Dec with 3.10.18): optional `clientText` per policy / quote, drafted on Save from the cover's own figures and wording; amber on the Studio with an Approve tick; only approved text in the Presentation / PDF (unapproved: nothing, never the raw note); Studio keeps raw notes; every page that prints notes; contract revision ddd (+ reader if a reading drafts it); tests on an invented client with messy notes, fail on 3.10.18, plus a layout check.
+OPEN QUESTIONS FOR PAUL (WR Skills Fixes 1 relays the answers; do NOT start (u) before): (1) draft from the figures only (my choice, cheaper) or from a Claude reading? (2) when Paul edits an approved text, does it stay approved?
 
 (u) Client-facing wording in the Presentation and the PDF: never raw notes, source tags, duplicates or internal checks; ONE short client-facing summary per cover, an optional key (e.g. `clientText`), written on Save; amber on the Studio until Paul approves it, only approved text reaches the Presentation / PDF; the Studio keeps the raw notes; the same for every Presentation page that prints notes; contract revision; tests on an invented client with messy notes.
 
