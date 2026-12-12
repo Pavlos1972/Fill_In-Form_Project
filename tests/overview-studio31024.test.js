@@ -1,0 +1,47 @@
+'use strict';
+/* Client Overview Studio 3.10.24 (WR Skills Fixes 1, Paul's GO 12/12 14:53; a freeze fix release, rule 38): six WRONG things found on a real client with a counter offer. On INVENTED clients only (Lena Voss and made-up figures).
+   Every test fails on the released 3.10.23 (run with OV_APP pointing at a copy of 3.10.23's app folder). */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const APP = process.env.OV_APP || path.join(__dirname, '..', 'app');
+const util = require(APP + '/js/util.js'); global.FF = { util };
+const OV = { schema: require(APP + '/js/ov-schema.js'), calc: require(APP + '/js/ov-calc.js'), store: require(APP + '/js/ov-store.js'), docs: require(APP + '/js/ov-docs.js'), check: require(APP + '/js/ov-check.js') };
+const { schema, calc, store, docs, check } = OV;
+const LV = require('./fixtures/lena-voss.js');
+const app = f => fs.readFileSync(path.join(APP, f), 'utf8');
+const probs = s => check.run(s, { ran: true }).problems;
+
+/* (2) the exact layout of the two real quotes: the household row prints its lump sum disability under "That's permanent" and R0 under "That's caused by death"; the reading gave life = the lsd amount */
+const READ2 = () => ({ insurer: 'BrightRock', number: '130000041', date: '05/12/2026', premium: 2450.5, servicing: true, lines: [
+  { type: 'household', label: 'Household needs', term: 'To age 65', life: { lump: 1500000, monthly: 9800 }, lsd: { lump: 1500000, monthly: 9800 }, ip: { monthly: 28000 }, waiting: '3 months' },
+  { type: 'debt', label: 'Debt', debt: 'House - Ridgeway', term: '240 months', life: { lump: 1250000, monthly: 12400 }, lsd: { lump: 1250000, monthly: 12400 }, ip: { monthly: 12400 } },
+  { type: 'death', label: 'Death-related needs', term: 'Whole of life', life: { lump: 2500000, monthly: 0 }, lsd: 'N/A', ip: 'N/A' }] });
+const TEXT2 = ['About the cover', 'Household | Lena Voss | To age 65', 'Cover for an illness or injury with a financial impact | That you can recover from | That’s permanent | That’s caused by death',
+  'R28,000 monthly | R1,500,000 or | R0 or', 'R9,800 monthly | R0 monthly', 'Debt | House - Ridgeway | 240 months', 'R12,400 monthly | R1,250,000 or | R1,250,000 or'].join('\n');
+function quote2(data) { const s = LV.build(OV); const q = docs.applyQuote(s, 'svShortfall', data, 'BR Serv Shortfall - 130000041 - R2450.50 - 05.12.26 - (L Voss).pdf'); return { s, q: q && q.quote ? q.quote : q || calc.allQuotes(s).filter(x => x.number === '130000041')[0] }; }
+const hh = q => calc.activeLines(q).filter(l => l.type === 'household')[0];
+
+test('(2) the reading prompt reads each BrightRock pillar by its column heading: the household "That\'s permanent" amount is lump sum disability, never life cover', () => {
+  assert.match(app('js/ov-docs.js'), /HOUSEHOLD line\\'s "That\\'s permanent" amount is lump sum disability \(lsd\) and NEVER goes into life/);
+});
+
+test('(2) the household row of the real layout (R1,500,000 permanent, R0 death) read as life = lsd: the quote\'s own text corrects life cover to R0, total life is no longer doubled; an amber check says so', () => {
+  const { s, q } = quote2(READ2());
+  assert.strictEqual(docs.fixHousehold(q, TEXT2), 1, 'corrected from the text');
+  assert.strictEqual(hh(q).life.lump, 0); assert.strictEqual(hh(q).lsd.lump, 1500000, 'lump sum disability kept');
+  assert.strictEqual(calc.totals(q).life.lump, 3750000, 'total life = debt + death only');
+  const c = probs(s).filter(x => x.id === 'household.life');
+  assert.strictEqual(c.length, 1); assert.strictEqual(c[0].severity, 'amber'); assert.match(c[0].message, /read as R1,500,000\.00.*prints R0\.00 under "That’s caused by death"/);
+});
+
+test('(2) with no household row in the text, the quote\'s printed total life cover proves it; with no proof (a real equal life and lsd) nothing changes', () => {
+  const d = READ2(); d.printedTotals = { life: { lump: 3750000 } };
+  const { q } = quote2(d);
+  assert.strictEqual(hh(q).life.lump, 0, 'the printed total R3,750,000 leaves no room for household life cover');
+  const { q: q2 } = quote2(READ2());
+  assert.strictEqual(hh(q2).life.lump, 1500000, 'no printed total and no text: the reading stays');
+  const d3 = READ2(); d3.printedTotals = { life: { lump: 5250000 } };
+  assert.strictEqual(hh(quote2(d3).q).life.lump, 1500000, 'a printed total that includes it: a real household life cover, kept');
+});

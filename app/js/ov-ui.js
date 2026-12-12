@@ -2167,7 +2167,7 @@
   function childrenAfterRead(q, file) {
     if (!q || !calc.activeLines(q).some(function (l) { return l.type === 'child'; })) return Promise.resolve('');
     var pdf = /\.pdf$/i.test(file && file.name || '') && OV.view, textP = pdf && OV.view.pdfLines ? Promise.resolve().then(function () { return OV.view.pdfLines(file, 30); }).catch(function () { return ''; }) : pdf && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 30); }).catch(function () { return ''; }) : Promise.resolve('');          /* the page's own text layer, cells joined by " | " (the shape childFigsFromText reads) */
-    return textP.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; var nfix = D.fixChildren(q, String(t || ''), state); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
+    return textP.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; var nfix = D.fixChildren(q, String(t || ''), state); D.fixHousehold(q, String(t || '')); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
   }
   function balanceAfterRead(q, file) {
     if (!q || !(calc.balanceApplies(q) || calc.lineQuoteCheck(q))) return Promise.resolve('');
