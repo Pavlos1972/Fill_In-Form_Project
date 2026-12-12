@@ -538,6 +538,39 @@
     if (l.st === 'confirmed' && l.by !== 'person') { l.st = 'verify'; delete l.match; }
     return 1;
   }
+  /* Studio 3.10.24 (retest of 7b176a8, WR Skills Fixes 1): a schedule's debt with no Monthly instalment or no bank takes them from ANOTHER BrightRock quote or policy in the file for the SAME debt (the same printed name AND the
+     same lump sum, R1), dated before the current Fact Find (an earlier review's quote of that time), with that source named (via, in the Checks panel); never a figure that came from the current Fact Find. Only when none: blank
+     with the amber check. A figure or bank Paul typed is never touched. */
+  function siblingDebt(state, o, l) {
+    if (o.kind || l.type !== 'debt' || l.paidBy === 'spouse' || !/bright/i.test(String(o.insurer || ''))) return 0;
+    var cell = l.life && typeof l.life === 'object' ? l.life : null, needInst = cell && !isNum(cell.monthly) && cell.monthly !== 'N/A' && !(l.typed && l.typed['life.monthly']), needBank = !String(l.bank || '').trim() && !(l.typed && l.typed.bank);
+    if (!needInst && !needBank) return 0;
+    var nm = String(l.docDebt || l.debt || '').trim(), lump = calc.lineVal(l, 'life', 'lump'); if (!nm || !isNum(lump)) return 0;
+    var dk = function (d) { var p = schema.parseDMY(String(d || '').replace(/[.\-]/g, '/')); return p ? p.y * 10000 + p.m * 100 + p.d : 0; };
+    var ffh = state.factFind && state.factFind.facts && state.factFind.facts.header, ffd = dk(ffh && ffh.date), fffile = String((state.factFind && state.factFind.file) || '');
+    var dateOf = function (x) { return x.kind ? x.date : (x.scheduleDate || x.doc); };
+    var cands = [];
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) {
+      if (x === o || x.removed || !/bright/i.test(String(x.insurer || ''))) return;
+      var xd = dk(dateOf(x)); if (!xd || (ffd && xd >= ffd)) return;
+      var nowFF = {}; if (x.kind) debtPairs(x, calc.activeLines(x), (state.factFind && state.factFind.facts && state.factFind.facts.debts) || []).forEach(function (p) { nowFF[p.line.id] = 1; });          // a quote line that IS a current Fact Find debt holds the current Fact Find's figures
+      calc.activeLines(x).forEach(function (y) {
+        if (y.type !== 'debt' || nowFF[y.id]) return;
+        var yl = calc.lineVal(y, 'life', 'lump'); if (!isNum(yl) || Math.abs(yl - lump) >= 1) return;
+        if (![y.debt, y.docDebt].some(function (t) { return t && calc.sameDebtName(String(t), nm); })) return;
+        var ym = y.life && typeof y.life === 'object' ? y.life.monthly : null, ys = y.oldsrc && y.oldsrc['life.monthly'];
+        var fromNow = ys && ys.kind === 'factfind-json' && String(ys.file || '') === fffile;
+        cands.push({ x: x, y: y, d: xd, inst: isNum(ym) && ym > 0 && !fromNow && !calc.lumpLike(ym, y, x) ? ym : null, bank: String(y.bank || '').trim() && !(fromNow && y.via && y.via.bank === 'from the Fact Find') ? String(y.bank).trim() : '' });
+      });
+    });
+    cands.sort(function (a, b) { return b.d - a.d; });
+    var name = function (c) { return 'from ' + (c.x.kind ? calc.kindLabel(c.x) + ' CP ' + (c.x.number || '') : 'policy ' + (c.x.policyNo || '')) + ' of ' + (dateOf(c.x) || '') + ' (the same debt, before the current Fact Find)'; };
+    var n = 0, ci = needInst ? cands.filter(function (c) { return c.inst != null; })[0] : null, cb = needBank ? cands.filter(function (c) { return c.bank; })[0] : null;
+    if (ci) { cell.monthly = ci.inst; if (l.lsd && typeof l.lsd === 'object' && l.lsd.monthly !== 'N/A' && !isNum(l.lsd.monthly)) l.lsd.monthly = ci.inst; l.via = l.via || {}; l.via['life.monthly'] = name(ci); n++; }
+    if (cb) { l.bank = cb.bank; l.via = l.via || {}; l.via.bank = name(cb); n++; }
+    if (n && l.st === 'confirmed' && l.by !== 'person') { l.st = 'verify'; delete l.match; }
+    return n;
+  }
   function fillDebtNames(state) {
     var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], owners = [];
     if (!ffDebts.length) return 0;
@@ -561,6 +594,7 @@
         if (l.via && l.via.bank === 'from the Fact Find' && !(l.typed && l.typed.bank)) { delete l.bank; delete l.via.bank; n++; }
         if (l.via && !Object.keys(l.via).length) delete l.via;
         n += scheduleInstalment(o, l);
+        n += siblingDebt(state, o, l);
       });
       pairs.forEach(function (p) {
         var l = p.line, d = p.ff, wasBlank = blank(l.debt), kind = !!p.byKind;          /* Studio 3.10.22 (F): matched by kind (the one home loan of each): the Fact Find's name, bank and payer rule; the printed cover stays */

@@ -163,6 +163,8 @@ function saved3_10_23(opts) {
   l.oldsrc = { 'life.monthly': { file: 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json', date: '', kind: 'factfind-json' }, 'lsd.monthly': { file: 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json', date: '', kind: 'factfind-json' } };
   l.paidBy = 'joint'; l.spouseInst = 7300; l.clientInst = 7300;
   if (opts.ffBank) { l.bank = 'Bank N'; l.via = { bank: 'from the Fact Find' }; } else if (opts.ownBank) { l.bank = opts.ownBank; delete l.via; }
+  if (opts.noSiblings) calc.allQuotes(s).forEach(q => { q.lines = q.lines.filter(x => x.type !== 'debt'); });          // no other BrightRock quote in the file holds this debt
+  if (opts.sibDate) calc.allQuotes(s).forEach(q => { q.date = opts.sibDate; });
   if (opts.ovInst) l.ovInst = { v: opts.ovInst, file: 'WR Overview - 01.06.25 - (Voss, Lena).pdf', date: '01/06/2025' };
   l.st = 'confirmed'; l.by = 'page';
   const o = store.fromJSON(store.toJSON(s)); check.settleAll(o); return { o, l: debtLine(polOf(o)) };
@@ -177,13 +179,28 @@ test('(1, retest) a 3.10.23 file: the schedule debt gives back the NEW debt\'s i
   assert.ok(!probs(o).some(x => x.line === l.id && /paid by spouse/i.test(x.message)));
 });
 test('(1, retest) with no older figure on file the instalment is blank with the amber check, never the new debt\'s; a bank the debt had before 3.10.22 stays', () => {
-  const { o, l } = saved3_10_23({ ownBank: 'Bank N' });
+  const { o, l } = saved3_10_23({ ownBank: 'Bank N', noSiblings: true });
   assert.ok(!calc.isNum(l.life.monthly), 'blank, never R7,300');
   assert.ok(probs(o).some(x => x.id === 'debt.inst' && x.line === l.id && x.severity === 'amber' && /never takes the current Fact Find/.test(x.message)));
   assert.strictEqual(l.bank, 'Bank N', 'its own bank kept although the new debt has the same bank');
   /* the SAME debt (its balance and term) still takes its payer */
   const s = LV.build(OV, (() => { const ff = JSON.parse(JSON.stringify(LV.FF)); ff.l.debts[0].d.payer = 'Joint'; ff.l.debts[0].d.sinst = 'R 12 400.00'; return ff; })()); check.settleAll(s);
   assert.strictEqual(debtLine(polOf(s)).paidBy, 'joint', 'the same debt\'s payer rule as before');
+});
+
+test('(1, retest of 7b176a8) a schedule debt with no instalment or bank takes them from an earlier BrightRock quote in the file for the SAME debt (same name and lump sum), dated before the current Fact Find, the source named', () => {
+  const { o, l } = saved3_10_23({});
+  assert.strictEqual(l.life.monthly, 12400, 'the earlier servicing quote\'s instalment for the same debt, never the new debt\'s R7,300');
+  assert.match(l.via['life.monthly'], /^from .*CP 13000000\d of 20\/11\/2026 \(the same debt, before the current Fact Find\)$/);
+  assert.ok(probs(o).some(x => x.line === l.id && /the same debt, before the current Fact Find/.test(x.message)), 'the source named in Checks');
+  assert.ok(!probs(o).some(x => x.id === 'debt.inst' && x.line === l.id), 'no blank-instalment check');
+  /* its bank too */
+  const b = (() => { const s = LV.build(OV, newDebtFF()); calc.allQuotes(s).forEach(q => { const d = debtLine(q); if (d) { d.bank = 'Bank R'; delete d.via; } }); const pl = debtLine(polOf(s)); pl.life.monthly = null; pl.lsd.monthly = null; delete pl.oldsrc; delete pl.bank; check.settleAll(s); return pl; })();
+  assert.strictEqual(b.bank, 'Bank R'); assert.match(b.via.bank, /the same debt, before the current Fact Find/);
+  /* a quote dated on or after the current Fact Find, or another lump sum, is never a source */
+  const late = saved3_10_23({ sibDate: '05/12/2026' }).l; assert.ok(!calc.isNum(late.life.monthly), 'dated after the Fact Find: blank');
+  const s2 = LV.build(OV, newDebtFF()); calc.allQuotes(s2).forEach(q => { const d = debtLine(q); if (d) d.life.lump = 1300000; }); const p2 = debtLine(polOf(s2)); p2.life.monthly = null; p2.lsd.monthly = null; delete p2.oldsrc; check.settleAll(s2);
+  assert.ok(!calc.isNum(p2.life.monthly), 'another lump sum: not the same debt');
 });
 
 /* RETEST fault 2: a SIGNED servicing quote saved before 3.10.24 with the household misread (life cover = lump sum disability, lump and monthly) doubles its life total and makes "What changed" list the household */
