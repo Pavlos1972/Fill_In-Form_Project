@@ -1071,7 +1071,7 @@
     [['medical', 'Medical aid', 'No medical aid.'], ['gap', 'Gap cover', 'No gap cover.'], ['will', 'Will', 'No will recorded.'], ['legacy', 'Legacy protection plan', ''], ['shortterm', 'Short-term insurance', 'No short-term insurance recorded.']].forEach(function (r) {
       var it = by(r[0]); if (!it) return;
       if (r[0] === 'legacy' && (!holdsOther(it) || same)) return;          // the legacy plan is part of the Will row when it is the same provider (never a second empty row)
-      rows.push({ it: it, label: r[1], none: r[2], with: r[0] === 'will' && same ? leg : null, leg: r[0] === 'will' ? (leg && (same || !holdsOther(leg)) ? leg : null) : r[0] === 'legacy' ? it : null });          // Studio 3.10.6: the legacy plan the Will row carries (its schedule buttons sit on the row)
+      rows.push({ it: it, label: r[0] === 'will' && same ? calc.WILL_LEGACY : r[1], none: r[2], with: r[0] === 'will' && same ? leg : null, leg: r[0] === 'will' ? (leg && (same || !holdsOther(leg)) ? leg : null) : r[0] === 'legacy' ? it : null });          // Studio 3.10.6: the legacy plan the Will row carries (its schedule buttons sit on the row)
     });
     return rows;
   }
@@ -1087,7 +1087,7 @@
       var it = r.it, at = state.blocks.other.items.indexOf(it), p = 'blocks.other.items.' + at, w = r.with, has = holdsOther(it) || !!w, fo = (state.factFind && state.factFind.facts && state.factFind.facts.other) || {}, ffb = ({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).broker;
       var ffans = String(({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).value || '').trim();          // "No gap cover." only when the Fact Find says none
       var bname = it.broker || (ffb && !/^(other broker|paul k)$/i.test(ffb) ? ffb : '');          // spec 4.2: the other broker's name (short-term: Cameron Maritz)
-      var plan = [it.product, it.policyNo, it.startDate ? 'start ' + it.startDate : ''].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
+      var plan = calc.willPlan(it, w);          // Studio 3.10.25 (item 3): a separator between every part
       var note = calc.noteNoBroker(it.note) + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : ''), lgm = r.leg || (it.key === 'will' && !rows.some(function (o2) { return o2.leg; })) ? calc.legacyMissing(state) : '';
       return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + legRowBtns(r.leg) + seeBtn(it.id) + '</span>' + (lgm ? '<small class="legmiss">' + esc(lgm) + '</small>' : '') + '</td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');

@@ -1277,6 +1277,17 @@
       if (c.length !== 1) return;
       c[0].policyNo = String(p.number); n++;
     });
+    /* Studio 3.10.25 (item 3): a will or legacy plan folder ("<Provider> - <number>", e.g. a Capital Legacy "CL - PN<number>") gives the plan its number when no schedule gave one (the folder may hold only change forms) */
+    var other = calc.active((state.blocks.other || {}).items || []);
+    (folders || []).forEach(function (p) {
+      if (!p || !k(p.number) || k(p.number).length < 5 || p.kind === 'policies' || p.kind === 'investments') return;
+      var who = nk(p.insurerName || p.insurer || ''); if (!who) return;
+      var same = function (x) { var m = nk(x.company || ''); return !m || m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0; };
+      if (other.some(function (x) { return (x.key === 'will' || x.key === 'legacy') && k(x.policyNo) === k(p.number); })) return;
+      var leg = other.filter(function (x) { return x.key === 'legacy' && same(x); }), will = other.filter(function (x) { return x.key === 'will' && same(x); });
+      var t = (leg.length === 1 ? leg[0] : null) || (will.length === 1 ? will[0] : null); if (!t || s(t.policyNo) || t.plan || (t.st === 'confirmed' && t.by === 'person')) return;
+      if (!s(t.company)) t.company = p.insurerName || p.insurer; t.policyNo = String(p.number); t.st = 'verify'; t.by = 'page'; n++;
+    });
     return n;
   }
   function letterYear(x) { var d = x && x.letter && x.letter.date, m = /(\d{4})\s*$/.exec(String(d || '')); return m ? +m[1] : null; }

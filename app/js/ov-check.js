@@ -732,6 +732,7 @@
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
     n += fillDebtNames(state) + fillInstalments(state) + calc.alignPremiums(state);          // Studio 3.10.24 (item 1): the quote's debt is named first, then its instalment
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += settleHousehold(x); });          // Studio 3.10.24 (retest fault 2): the household misread in a file saved before
+    n += calc.settleOther(state);          // Studio 3.10.25 (item 3): an empty second will / legacy item of the same provider merged
     n += deathFromPolicy(state);          // Studio 3.10.24 (item 3): a quote with the policy's death-related lump sum takes the policy's income portion
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
