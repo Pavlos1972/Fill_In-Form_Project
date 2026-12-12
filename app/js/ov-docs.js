@@ -91,10 +91,14 @@
     var dc = tab['commencement date'] || pair(/^commencement\s*date$/i) || val(/\b(?:commencement|start|inception)\s*date\s*[:\-|]?\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i);
     var di = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(dc), dd = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/.exec(dc);
     out.doc = di ? two(+di[3]) + '/' + two(+di[2]) + '/' + di[1] : dd ? two(+dd[1]) + '/' + two(+dd[2]) + '/' + dd[3] : '';
+    /* Studio 3.10.27 (WR Skills Fixes 1): a benefit name only from a benefit TABLE row, never from a running sentence ("... accept your Application with restriction on the following Benefits: Immediate Liquidity of R16,302"):
+       when the letter has cells, the row must be "<name> | R<amount>"; the name is short, has no colon and none of a sentence's small words */
+    var piped = /\|/.test(t);
+    var benName = function (nm, row) { var x = String(nm || '').replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(); if (!x || /:/.test(x) || x.split(/\s+/).length > 6) return false; if (/\b(your|the|with|following|of|on|accept|application|restriction|will|be|is|are|to|we|you)\b/i.test(x)) return false; return !piped || /\|\s*R\s?\d/.test(row); };
     var inBen = false;
     lines.forEach(function (l) {
       if (/^benefits?\b/i.test(l)) { inBen = true; return; }
-      if (inBen) { var m = new RegExp('^(.+?)\\s*[:\\-|]?\\s*' + R + '[\\s|]*$', 'i').exec(l); if (m && !/premium|plan value|total/i.test(m[1])) out.plan.push({ name: m[1].replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(), amount: money(m[2]), pct: null }); else if (out.plan.length) inBen = false; }
+      if (inBen) { var m = new RegExp('^(.+?)\\s*[:\\-|]?\\s*' + R + '[\\s|]*$', 'i').exec(l); if (m && !/premium|plan value|total/i.test(m[1]) && benName(m[1], l)) out.plan.push({ name: m[1].replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(), amount: money(m[2]), pct: null }); else if (out.plan.length) inBen = false; }
     });
     return out.policyNo || calc.isNum(out.premium) ? out : null;
   }

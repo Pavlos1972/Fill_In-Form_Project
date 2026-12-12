@@ -76,8 +76,8 @@ test('the policy folder carries the same number as Astute: it is shown as the po
 });
 
 test('versions: the Studio is 3.10.26, the reader stays 3.10.24', () => {
-  assert.strictEqual(OV.schema.pageVersion, '3.10.26'); assert.strictEqual(docs.READER, '3.10.24');
-  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=20261212d'), f));
+  assert.ok(['3.10.26', '3.10.27'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.strictEqual(docs.READER, '3.10.24');
+  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=2026121(?:2d|2e)'), f));
 });
 
 /* ---- Studio 3.10.26 ONE BRIEF (WR Skills Fixes 1, Paul's GO 12/12 18:45), items 2, 3 and 4. Invented client Lena Voss, invented numbers. Each fails on 3.10.25. ---- */
@@ -235,4 +235,19 @@ test('(C2) the Capital Legacy table with two rows: the row whose premium is a ra
     'Commencement Date | 2019-03-01', 'Kind regards'].map(l => l.replace(/[\x20-\x7e]/g, c => String.fromCharCode(0xF000 + c.charCodeAt(0)))).join('\n');
   const d = docs.clPlanFromText(T);
   assert.deepStrictEqual([d.product, d.premium, d.planValue, d.doc], ['Gold', 123.45, 1234567.89, '01/03/2019']);
+});
+
+/* ---- Studio 3.10.27 (WR Skills Fixes 1's post-install audit of 3.10.26): a benefit name only from a benefit TABLE row, never from a running sentence. Fails on 3.10.26. (The Load path itself: tests/browser/t-overview-studio31027.js) ---- */
+test('3.10.27: a benefit is never taken from a running sentence, only from the benefit table rows', () => {
+  const T = ['Capital Legacy', 'Plan number: PN5512345', 'Product Name | Monthly Premium | Plan Value', 'Gold | R 123.45 | R1 234 567.89', 'Benefits',
+    'We accept your Application with restriction on the following Benefits: Immediate Liquidity of | R16 302.00',
+    'Executor Fee Cover | R150 000.00', 'Estate Costs Cover | R100 000.00', 'Kind regards'].map(pua).join('\n');
+  const d = docs.clPlanFromText(T);
+  assert.deepStrictEqual(d.plan.map(b => b.name), ['Executor Fee Cover', 'Estate Costs Cover']);
+});
+
+test('3.10.27: the page version; the Load reads the Capital Legacy letter in lines (pdfLines), decoded', () => {
+  assert.ok(['3.10.27'].includes(OV.schema.pageVersion) || /^3\.10\.(2[89]|[3-9]\d)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
+  const ui = app('js/ov-ui.js'), i = ui.indexOf("block === 'other' && /\\.pdf$/i.test(file.name)"), seg = ui.slice(i, i + 700);
+  assert.ok(i > 0 && /OV\.view\.pdfLines\(file, 6\)/.test(seg) && /D\.puaDecode\(t\)/.test(seg), 'pdfLines first, then decoded');
 });

@@ -87,7 +87,7 @@ test('item 1: every BrightRock reading is told the grid and that the additional 
     assert.ok(/NO severe illness column/.test(p) && /That's permanent/.test(p) && /ALWAYS SEVERE ILLNESS/.test(p), b + ': the grid is explained');
   });
   assert.ok(/a cell of the "dread" row \(additional expense needs\) is SEVERE ILLNESS/.test(docs.promptFor('counterletter')), 'the counter offer letter too');
-  assert.ok(/3\.5\.6|'3\.6(?:\.1)?'|'3\.[789](?:\.[1234])?'|'3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26))?'/.test(app('js/ov-schema.js')), 'page 3.5.6');
+  assert.ok(/3\.5\.6|'3\.6(?:\.1)?'|'3\.[789](?:\.[1234])?'|'3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27))?'/.test(app('js/ov-schema.js')), 'page 3.5.6');
 });
 
 /* item 7 (Paul 12:50): a debt of the servicing change still showed the bank of an OLD debt on a file saved before 3.5.4: the bank had no mark (an older version carried it, or the reading copied it from the Fact Find
