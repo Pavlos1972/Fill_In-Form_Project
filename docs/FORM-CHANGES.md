@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.27: 12 December 2026 (WR Skills Fixes 1's post-install audit of 3.10.26; a freeze fix)
+
+- Contract revision **hhh** (approved by Paul 12/12 20:33): optional `returnDate` on an investment and a group fund (the date of the document the rate came from; the newest source's rate wins). No Fact Find id or list change, `READER` stays 3.10.24. The Capital Legacy Welcome Letter is read in lines with cells on Load; benefit names only from table rows.
+
 ## Client Overview Studio 3.10.26: 12 December 2026 (WR Skills Fixes 1; a freeze fix of 3.10.25 item 2)
 
 - Contract revision **ggg** (to be approved by WR Skills Fixes 1): optional `signedFile` on a quote (written by the page on Load: the file name of the client's signed copy; View quote on a signed quote opens it). No Fact Find id or list change, `READER` stays 3.10.24. `astuteNo` is now left out when the folder or the statement gives the same number (it was only ever optional).

@@ -76,8 +76,8 @@ test('the policy folder carries the same number as Astute: it is shown as the po
 });
 
 test('versions: the Studio is 3.10.26, the reader stays 3.10.24', () => {
-  assert.strictEqual(OV.schema.pageVersion, '3.10.26'); assert.strictEqual(docs.READER, '3.10.24');
-  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=20261212d'), f));
+  assert.ok(['3.10.26', '3.10.27'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.strictEqual(docs.READER, '3.10.24');
+  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=2026121(?:2d|2e)'), f));
 });
 
 /* ---- Studio 3.10.26 ONE BRIEF (WR Skills Fixes 1, Paul's GO 12/12 18:45), items 2, 3 and 4. Invented client Lena Voss, invented numbers. Each fails on 3.10.25. ---- */
@@ -235,4 +235,69 @@ test('(C2) the Capital Legacy table with two rows: the row whose premium is a ra
     'Commencement Date | 2019-03-01', 'Kind regards'].map(l => l.replace(/[\x20-\x7e]/g, c => String.fromCharCode(0xF000 + c.charCodeAt(0)))).join('\n');
   const d = docs.clPlanFromText(T);
   assert.deepStrictEqual([d.product, d.premium, d.planValue, d.doc], ['Gold', 123.45, 1234567.89, '01/03/2019']);
+});
+
+/* ---- Studio 3.10.27 (WR Skills Fixes 1's post-install audit of 3.10.26): a benefit name only from a benefit TABLE row, never from a running sentence. Fails on 3.10.26. (The Load path itself: tests/browser/t-overview-studio31027.js) ---- */
+test('3.10.27: a benefit is never taken from a running sentence, only from the benefit table rows', () => {
+  const T = ['Capital Legacy', 'Plan number: PN5512345', 'Product Name | Monthly Premium | Plan Value', 'Gold | R 123.45 | R1 234 567.89', 'Benefits',
+    'We accept your Application with restriction on the following Benefits: Immediate Liquidity of | R16 302.00',
+    'Executor Fee Cover | R150 000.00', 'Estate Costs Cover | R100 000.00', 'Kind regards'].map(pua).join('\n');
+  const d = docs.clPlanFromText(T);
+  assert.deepStrictEqual(d.plan.map(b => b.name), ['Executor Fee Cover', 'Estate Costs Cover']);
+});
+
+test('3.10.27: the page version; the Load reads the Capital Legacy letter in lines (pdfLines), decoded', () => {
+  assert.ok(['3.10.27'].includes(OV.schema.pageVersion) || /^3\.10\.(2[89]|[3-9]\d)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
+  const ui = app('js/ov-ui.js'), i = ui.indexOf("block === 'other' && /\\.pdf$/i.test(file.name)"), seg = ui.slice(i, i + 700);
+  assert.ok(i > 0 && /OV\.view\.pdfLines\(file, 6\)/.test(seg) && /D\.puaDecode\(t\)/.test(seg), 'pdfLines first, then decoded');
+});
+
+/* ---- Studio 3.10.27 (Paul's rule 12/12 20:23, relayed by WR Skills Fixes 1): the rate of return comes from whichever source is NEWEST. Invented figures. Fails on 3.10.26. ---- */
+test('3.10.27: a rate from an older document (a provider\'s IRR letter) is replaced by a NEWER classic overview\'s; an older classic overview never replaces it; a typed rate always stays; matched on the folder or Astute number', () => {
+  const s = LV.build(OV);
+  const it = store.addItem(s, 'investments', { id: 'irr1', provider: 'Kestrel Invest', product: 'Endowment', policyNo: '', st: 'verify', by: 'page' });
+  docs.applyInvestment(s, it, { policyNo: '7712345', returnRate: 9.37, returnBasis: 'IRR for 04/12/2020 to 03/12/2025 based on all transactions', statementDate: '04/12/2025', valueDate: '03/12/2025' }, 'Kestrel IRR letter - 04.12.25.pdf', {});
+  assert.strictEqual(it.returnRate, 9.37);
+  const rows = [{ policyNo: '7712345', returnRate: 8.42, returnText: null }];
+  docs.oldReturns(s, rows, '20/11/2025');
+  assert.strictEqual(it.returnRate, 9.37, 'an OLDER classic overview (20/11/2025) never replaces the newer IRR letter');
+  docs.oldReturns(s, rows, '11/12/2026');
+  assert.deepStrictEqual([it.returnRate, it.returnBasis], [8.42, 'Classic overview 11/12/2026'], 'the NEWER classic overview wins');
+  /* an older saved file: the item still carries Astute's account number as policyNo, the folder number as astuteNo-free; the overview prints the Astute number */
+  const b = store.addItem(s, 'investments', { id: 'irr2', provider: 'Heron Invest', product: 'Tax Free', policyNo: '4455667', astuteNo: '99001122', returnRate: 7.1, returnBasis: 'IRR based on all transactions', statementDate: '04/12/2025', st: 'verify', by: 'page' });
+  docs.oldReturns(s, [{ policyNo: '99001122', returnRate: 6.5 }], '11/12/2026');
+  assert.strictEqual(b.returnRate, 6.5, 'matched on astuteNo, the newer overview wins');
+  /* typed by the adviser: stays */
+  const blk = 'blocks.investments.items.' + s.blocks.investments.items.indexOf(b) + '.returnRate';
+  store.setPath(s, blk, '7.25', 'pct');
+  docs.oldReturns(s, [{ policyNo: '99001122', returnRate: 6.0 }], '12/12/2026');
+  assert.strictEqual(b.returnRate, 7.25, 'a typed rate always stays');
+});
+
+/* ---- Studio 3.10.27 (WR Skills Fixes 1's pre-check of 96b97a9 on Paul's saved file): an item saved before 3.10.25 carries Astute's account number as policyNo and NO astuteNo. Invented figures. Each fails on 3.10.26. ---- */
+function oldSaved() {
+  const s = LV.build(OV);
+  const it = store.addItem(s, 'investments', { id: 'ut1', provider: 'Kestrel Invest', product: 'Unit Trust', policyNo: '99001122', st: 'verify', by: 'page', returnRate: 9.37, returnBasis: 'IRR for 04/12/2020 to 03/12/2025 based on all transactions', statementDate: '04/12/2025', valueSource: { kind: 'astute', date: '30/11/2025', file: 'Astute report - 30.11.25.pdf', page: 3 } });
+  return { s, it };
+}
+const CLASSIC = ['INVESTMENTS', 'Kestrel Invest Unit Trust', '7712345', 'DOC 01/03/2019', 'Values as at', '30/11/2026 R412 000.00 R0.00 R412 000.00 8.42% 0.00% R1 500.00'].join('\n');
+
+test('3.10.27 (a): Load re-keys an item saved before 3.10.25 (Astute number as policyNo, no astuteNo) from its policy folder BEFORE the classic overview is read; then the newer classic rate wins', () => {
+  const { s, it } = oldSaved();
+  docs.folderNumbers(s, [F.parsePolicyFolder('Kestrel Invest - 7712345 - (Linked to PK)')]);
+  assert.deepStrictEqual([it.policyNo, it.astuteNo], ['7712345', '99001122']);
+  docs.oldReturns(s, docs.classicReturns(CLASSIC, s), '11/12/2026');
+  assert.deepStrictEqual([it.returnRate, it.returnBasis], [8.42, 'Classic overview 11/12/2026']);
+  const ui = app('js/ov-ui.js'), a = ui.indexOf('nfEarly = o.folders ? D.folderNumbers(state, o.folders)'), b = ui.indexOf('Studio 3.2: the old overviews and Fact Finds, newest first');
+  assert.ok(a > 0 && b > a, 'in Load the folder numbers come before the classic overview step');
+});
+
+test('3.10.27 (b): fallback: no number matches, the provider name matches exactly ONE item and ONE classic row: that row\'s rate', () => {
+  const { s, it } = oldSaved();
+  const rows = docs.classicReturns(CLASSIC, s);
+  assert.deepStrictEqual(rows.map(r => [r.policyNo, r.returnRate]), [['99001122', 8.42]]);
+  docs.oldReturns(s, rows, '11/12/2026'); assert.strictEqual(it.returnRate, 8.42);
+  /* two rows naming the provider: no guess */
+  const two = CLASSIC + '\n' + ['Kestrel Invest Endowment', '5551234', 'Values as at', '30/11/2026 R10 000.00 R0.00 R10 000.00 4.00% 0.00% R100.00'].join('\n');
+  const o2 = oldSaved(); assert.deepStrictEqual(docs.classicReturns(two, o2.s), []);
 });

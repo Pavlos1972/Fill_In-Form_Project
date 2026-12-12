@@ -123,6 +123,6 @@ test('(6) an amended quote set replacing an earlier set: the earlier quote whose
 });
 
 test('versions: the Studio is 3.10.25', () => {
-  assert.ok(['3.10.25', '3.10.26'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.strictEqual(docs.READER, '3.10.24', 'the reader stays: no document is read (or paid for) again');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261212c|20261212d)'), f));
+  assert.ok(['3.10.25', '3.10.26', '3.10.27'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.strictEqual(docs.READER, '3.10.24', 'the reader stays: no document is read (or paid for) again');
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261212c|20261212d|20261212e|20261212e)'), f));
 });

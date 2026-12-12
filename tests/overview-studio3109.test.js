@@ -129,5 +129,5 @@ test('(10) a woman with a blank marital status is Ms; versions 3.10.9, Risk Appl
   assert.deepStrictEqual(util.titleFor('Female', '', ''), { title: 'Ms', note: '' });
   assert.ok(['2.2', '2.3'].includes(require(APP + '/js/sr-schema.js').version));
   assert.ok(['2.0', '2.1'].includes(require(APP + '/js/cs-schema.js').version));
-  assert.ok(['3.10.9', '3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26'].includes(schema.pageVersion));
+  assert.ok(['3.10.9', '3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26', '3.10.27'].includes(schema.pageVersion));
 });

@@ -91,10 +91,14 @@
     var dc = tab['commencement date'] || pair(/^commencement\s*date$/i) || val(/\b(?:commencement|start|inception)\s*date\s*[:\-|]?\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i);
     var di = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(dc), dd = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/.exec(dc);
     out.doc = di ? two(+di[3]) + '/' + two(+di[2]) + '/' + di[1] : dd ? two(+dd[1]) + '/' + two(+dd[2]) + '/' + dd[3] : '';
+    /* Studio 3.10.27 (WR Skills Fixes 1): a benefit name only from a benefit TABLE row, never from a running sentence ("... accept your Application with restriction on the following Benefits: Immediate Liquidity of R16,302"):
+       when the letter has cells, the row must be "<name> | R<amount>"; the name is short, has no colon and none of a sentence's small words */
+    var piped = /\|/.test(t);
+    var benName = function (nm, row) { var x = String(nm || '').replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(); if (!x || /:/.test(x) || x.split(/\s+/).length > 6) return false; if (/\b(your|the|with|following|of|on|accept|application|restriction|will|be|is|are|to|we|you)\b/i.test(x)) return false; return !piped || /\|\s*R\s?\d/.test(row); };
     var inBen = false;
     lines.forEach(function (l) {
       if (/^benefits?\b/i.test(l)) { inBen = true; return; }
-      if (inBen) { var m = new RegExp('^(.+?)\\s*[:\\-|]?\\s*' + R + '[\\s|]*$', 'i').exec(l); if (m && !/premium|plan value|total/i.test(m[1])) out.plan.push({ name: m[1].replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(), amount: money(m[2]), pct: null }); else if (out.plan.length) inBen = false; }
+      if (inBen) { var m = new RegExp('^(.+?)\\s*[:\\-|]?\\s*' + R + '[\\s|]*$', 'i').exec(l); if (m && !/premium|plan value|total/i.test(m[1]) && benName(m[1], l)) out.plan.push({ name: m[1].replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(), amount: money(m[2]), pct: null }); else if (out.plan.length) inBen = false; }
     });
     return out.policyNo || calc.isNum(out.premium) ? out : null;
   }
@@ -1147,6 +1151,7 @@
       schema.PILLARS.concat([{ id: 'funeral' }]).forEach(function (p) { var c = data[p.id]; if (c && typeof c === 'object') { item[p.id] = item[p.id] || { amount: null, endAge: null }; if (c.amount !== undefined) item[p.id].amount = n(c.amount); if (c.endAge !== undefined && c.endAge !== null && c.endAge !== '') item[p.id].endAge = String(c.endAge).trim(); } });
     } else {
       ['aci', 'returnRate'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
+      if (data.returnRate !== undefined && data.returnRate !== null) { var rd0 = rateDocDate(data, file, null); if (rd0) item.returnDate = rd0; else delete item.returnDate; }          /* Studio 3.10.27 */
       if (data.salary !== undefined && data.salary !== null) item.salary = n(data.salary);          // Studio 3.3 (item 3): a fund statement that states only a group life multiple (4x GLA with the pensionable salary)
       if (data.life && typeof data.life === 'object' && data.life.multiple != null) item.lifeMultiple = n(data.life.multiple);
       if (dmy(data.statementDate)) item.statementDate = dmy(data.statementDate); if (dmy(data.startDate)) item.startDate = dmy(data.startDate); if (s(data.returnBasis)) item.returnBasis = s(data.returnBasis);          // round 2.7: a retirement fund's dates and stated rate
@@ -1332,8 +1337,11 @@
       items.forEach(function (i) { if (i.astuteNo && k(i.astuteNo) === k(p.number) && k(i.policyNo) === k(p.number)) { delete i.astuteNo; n++; } });          /* Studio 3.10.26: the folder carries Astute's number: it is the policy number, not "Astute account" */
       if (taken(p.number)) return;
       var who = nk(p.insurerName || p.insurer || p.product || ''); if (!who) return;          // a provider the folder list does not know: its words before the number
-      var c = items.filter(function (i) { var m = nk(i.provider || i.insurer || ''); return m && (m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0) && (!s(i.policyNo) || (!!i.astuteNo && k(i.policyNo) === k(i.astuteNo)) || (!!i.astuteNo && k(i.astuteNo) === k(p.number))); });
+      /* Studio 3.10.27 (WR Skills Fixes 1): an item saved before 3.10.25 carries Astute's account number as policyNo and no astuteNo: its number came from Astute, so it is re-keyed too (Astute's number kept as astuteNo) */
+      var astuteOnly = function (i) { return s(i.policyNo) && !i.astuteNo && ((i.src && i.src.kind === 'astute') || (i.valueSource && i.valueSource.kind === 'astute') || (Array.isArray(i.figSrc) && i.figSrc.some(function (x) { return x && x.kind === 'astute'; }))) && !fs.some(function (q) { return k(q.number) === k(i.policyNo); }); };
+      var c = items.filter(function (i) { var m = nk(i.provider || i.insurer || ''); return m && (m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0) && (!s(i.policyNo) || (!!i.astuteNo && k(i.policyNo) === k(i.astuteNo)) || (!!i.astuteNo && k(i.astuteNo) === k(p.number)) || astuteOnly(i)); });
       if (c.length !== 1) return;
+      if (astuteOnly(c[0])) c[0].astuteNo = String(c[0].policyNo);
       c[0].policyNo = String(p.number); n++;
     });
     /* Studio 3.10.25 (item 3): a will or legacy plan folder ("<Provider> - <number>", e.g. a Capital Legacy "CL - PN<number>") gives the plan its number when no schedule gave one (the folder may hold only change forms) */
@@ -1364,6 +1372,7 @@
     if (dmy(data.startDate)) item.startDate = dmy(data.startDate);                                    // round 2.7 (rulebook section 5)
     if (s(data.returnBasis)) item.returnBasis = s(data.returnBasis);
     ['penalty', 'returnRate', 'aci'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
+    if (data.returnRate !== undefined && data.returnRate !== null) { var rd = rateDocDate(data, file, o); if (rd) item.returnDate = rd; else delete item.returnDate; }          /* Studio 3.10.27 (Paul 12/12 20:23): the date of the document the rate came from */
     item.valueSource = { kind: o.kind === 'astute' ? 'astute' : 'schedule', date: dmy(data.valueDate) || (o.date || null), file: String(file || ''), page: o.kind === 'astute' && parseInt(o.page, 10) >= 1 ? parseInt(o.page, 10) : null };
     /* Studio 3.0 (spec 5.2): the document is ALWAYS applied (number, dates, rate above); its value and contribution are kept as what it said, and the newest dated source wins figure by figure (an older statement never beats a newer Fact Find figure: the check names both). */
     var vs = item.valueSource, dv = {}; ['gross', 'monthly'].forEach(function (k) { dv[k] = data[k] !== undefined && data[k] !== null ? n(data[k]) : (item.docv && item.docv.v ? item.docv.v[k] : null); });
@@ -2145,6 +2154,22 @@
       }
       return null;
     };
+    /* Studio 3.10.27 (WR Skills Fixes 1, fallback): no number matched; the provider's name matches exactly ONE item and exactly ONE classic row (a heading line naming it, never an "Awaiting from" line): that row's block */
+    var pn = function (v) { return calc.norm(String(v || '')).replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var byName = function (i) {
+      var who = pn(i.provider || i.insurer); if (who.length < 3) return false;
+      if (items.filter(function (j) { return pn(j.provider || j.insurer) === who; }).length !== 1) return false;
+      var hits = []; lines.forEach(function (l, x) { var t = ' ' + pn(l) + ' '; if (t.indexOf(' ' + who + ' ') >= 0 && !/awaiting/i.test(l)) hits.push(x); });
+      if (hits.length !== 1) return false;
+      var at = hits[0], end = Math.min(lines.length, at + 10);
+      for (var y = at + 1; y < end; y++) if (allNos.some(function (x) { return x.i !== i && x.re && x.re.test(lines[y]); }) || items.some(function (j) { var w = pn(j.provider || j.insurer); return j !== i && w.length >= 3 && (' ' + pn(lines[y]) + ' ').indexOf(' ' + w + ' ') >= 0 && !/awaiting/i.test(lines[y]); })) { end = y; break; }
+      var bl = lines.slice(at, end), f = null;
+      for (var w = 0; w < bl.length && !f; w++) f = awaiting(bl, w);
+      for (var z = 0; z < bl.length && !f; z++) f = figures(bl[z]);
+      if (!f || !s(i.policyNo)) return false;
+      out.push({ provider: i.provider || '', policyNo: i.policyNo, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null, byName: true });
+      return true;
+    };
     items.forEach(function (i) {
       nosOf(i).some(function (no) {
         var at = lineOf(no); if (at < 0) return false;
@@ -2158,7 +2183,7 @@
         if (!f) return false;
         out.push({ provider: i.provider || '', policyNo: no, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null });
         return true;
-      });
+      }) || byName(i);
     });
     return out;
   }
@@ -2360,6 +2385,12 @@
   /* Studio 3.10.25 (item 2, WR Skills Fixes 1, Paul's GO 12/12 17:26): an investment, RA or fund with no rate of return from its statement or Astute takes the one the classic overview prints for the SAME policy number (its folder's,
      statement's or Astute's number), with the basis "Classic overview dd/mm/yyyy"; words printed instead of a figure ("Awaiting from <provider>") are kept as printed, with no figure. A rate a statement, Astute or Paul gave is never
      replaced. Returns the items it filled. */
+  /* Studio 3.10.27 (Paul's rule 12/12 20:23: the rate of return comes from whichever source is NEWEST): the date of the document a rate came from: its own document date (a provider's IRR letter by its letter date, never the end
+     of its rate period), else the load's date, else the date in its file name, else its value date. */
+  function rateDocDate(data, file, o) { data = data || {}; return dmy(data.statementDate) || dmy(data.letterDate) || dmy(data.docDate) || dmy(o && o.date) || ((classify(String(file || '')) || {}).date || '') || dmy(data.valueDate) || null; }
+  function dkey(v) { var m = /(\d{1,2})\D(\d{1,2})\D(\d{2,4})/.exec(String(v || '')); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); }
+  /* the date of the rate an item holds now: its own returnDate; "Classic overview dd/mm/yyyy"; else (a file saved before 3.10.27) the statement's date, its value source's date or its value date */
+  function rateHeldDate(it) { var m = /^Classic overview (\d{1,2}\/\d{1,2}\/\d{4})/.exec(String(it.returnBasis || '')); return it.returnDate || (m ? m[1] : '') || it.statementDate || (it.valueSource && it.valueSource.date) || it.valueDate || ''; }
   function oldReturns(state, rows, date) {
     var k = function (v) { return String(v == null ? '' : v).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }, out = [];
     var items = calc.active(state.blocks.investments.items).concat(calc.active(state.blocks.group.items).filter(function (g) { return g.kind !== 'risk'; }));
@@ -2367,10 +2398,11 @@
       var pn = k(r && r.policyNo); if (pn.length < 4) return;
       var hit = items.filter(function (i) { return k(i.policyNo) === pn || (!!i.astuteNo && k(i.astuteNo) === pn) || (!!i.memberNo && k(i.memberNo) === pn); }); if (hit.length !== 1) return;
       var it = hit[0], mine = /^Classic overview /.test(String(it.returnBasis || ''));
-      if (calc.isNum(it.returnRate) && !mine) return;
-      if (it.typed && it.typed.returnRate) return;
+      if (it.typed && it.typed.returnRate) return;          // a rate the adviser typed always stays
+      /* Studio 3.10.27 (Paul 12/12 20:23): a rate from another document is replaced when the classic overview is NEWER than that document; an older or undated classic overview never replaces it */
+      if (calc.isNum(it.returnRate) && !mine && !(dkey(date) && dkey(date) > dkey(rateHeldDate(it)))) return;
       var v = n(r.returnRate), txt = s(r.returnText);
-      if (calc.isNum(v)) { it.returnRate = v; it.returnBasis = 'Classic overview' + (date ? ' ' + date : ''); out.push(it); }
+      if (calc.isNum(v)) { it.returnRate = v; it.returnBasis = 'Classic overview' + (date ? ' ' + date : ''); if (date) it.returnDate = date; else delete it.returnDate; out.push(it); }
       else if (txt && !calc.isNum(it.returnRate) && (!s(it.returnBasis) || mine || /^awaiting/i.test(String(it.returnBasis || '')))) { it.returnRate = null; it.returnBasis = txt; out.push(it); }
     });
     return out;
