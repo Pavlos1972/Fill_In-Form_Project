@@ -219,3 +219,20 @@ test('(C) the Capital Legacy Welcome Letter\'s table: product = the product name
   const t2 = CL_TABLE.split('\n').filter(l => !/Product Name|Gold/.test(docs.puaDecode(l))).join('\n');
   assert.strictEqual(docs.clPlanFromText(t2).premium, 123.45, 'else "Your total premium of R ..."');
 });
+
+/* ---- WR Skills Fixes 1's re-run of 78c2c73 (shapes real, figures invented): (B2) the provider of a split "Awaiting from" is on the line that STARTS with the values-as-at date, after the DOC figures line; (C2) the Capital
+   Legacy table has two rows, the first with n/a and "3x Available". Each fails on 78c2c73. ---- */
+test('(B2) "Awaiting from": the provider from the line starting with the values-as-at date, never the DOC / figures line; none: "Awaiting from provider"', () => {
+  const { s } = client();
+  const T = ['Osprey Life Retirement Annuity', '5566778', 'Values as at | Awaiting from', 'DOC 01/03/2007 | R123 456.78 | R0.00 | R123 456.78 | 5% | R999.99', '21/10/2026 | Osprey Life', '✓'].join('\n');
+  assert.deepStrictEqual(got(docs.classicReturns(T, s)), [['5566778', null, 'Awaiting from Osprey Life']]);
+  const T2 = ['Osprey Life Retirement Annuity', '5566778', 'Values as at | Awaiting from', 'DOC 01/03/2007 | R123 456.78 | R0.00 | R123 456.78 | 5% | R999.99', '✓'].join('\n');
+  assert.deepStrictEqual(got(docs.classicReturns(T2, s)), [['5566778', null, 'Awaiting from provider']]);
+});
+
+test('(C2) the Capital Legacy table with two rows: the row whose premium is a rand amount (never "n/a" / "3x Available")', () => {
+  const T = ['Capital Legacy', 'Welcome Letter', 'Plan number: PN5512345', 'Product Name | Monthly Premium | Plan Value', 'Legacy Services | n/a | 3x Available', 'Gold | R 123.45 | R1 234 567.89',
+    'Commencement Date | 2019-03-01', 'Kind regards'].map(l => l.replace(/[\x20-\x7e]/g, c => String.fromCharCode(0xF000 + c.charCodeAt(0)))).join('\n');
+  const d = docs.clPlanFromText(T);
+  assert.deepStrictEqual([d.product, d.premium, d.planValue, d.doc], ['Gold', 123.45, 1234567.89, '01/03/2019']);
+});

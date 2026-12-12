@@ -78,7 +78,10 @@
       if (!/\|/.test(l) || n + 1 >= lines.length) return; var hd = l.split('|').map(function (c) { return c.trim().toLowerCase(); });
       if (!hd.some(function (h) { return /^(product\s*name|monthly\s*premium|plan\s*value|commencement\s*date)$/.test(h); })) return;
       if (hd.some(function (h) { return /\d/.test(h); })) return;          // a header row has no figures ("Commencement Date | 2019-03-01" is a pair, not a header)
-      var vs = lines[n + 1].split('|').map(function (c) { return c.trim(); });
+      /* (C2) the table may have several rows ("Legacy Services | n/a | 3x Available", then "Gold | R 123.45 | R1 234 567.89"): the row whose premium is a rand amount; product, premium and plan value from that row */
+      var pi = hd.indexOf('monthly premium'), vs = null;
+      for (var r = n + 1; r < Math.min(lines.length, n + 6) && !vs; r++) { var row = lines[r].split('|').map(function (c) { return c.trim(); }); if (row.length < 2) break; if (pi < 0 || /^R\s?\d/.test(row[pi] || '')) vs = row; }
+      if (!vs) return;
       hd.forEach(function (h, x) { if (vs[x] != null && vs[x] !== '' && tab[h] == null) tab[h] = vs[x]; });
     });
     var pair = function (re) { for (var n = 0; n < lines.length; n++) { var c = lines[n].split('|').map(function (x) { return x.trim(); }); for (var x = 0; x + 1 < c.length; x++) if (re.test(c[x])) return c[x + 1]; } return ''; };
@@ -2117,12 +2120,13 @@
     var awaiting = function (bl, y) {
       var l = bl[y], m = /awaiting\s+from\b/i.exec(l); if (!m) return null;
       var who = cut(l.slice(m.index + m[0].length).replace(/^[\s|:]+/, ''));
-      if (!who && y + 1 < bl.length) {          // the provider on the next line: its first cell with letters that is not a date or a figure
-        var cells = bl[y + 1].split(/\s*\|\s*|\s{2,}|\t/).map(function (c) { return c.trim(); }).filter(Boolean);
-        if (cells.length === 1) cells = [cut(cells[0].replace(/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*/, ''))];
-        who = (cells.filter(function (c) { return /[a-z]{2}/i.test(c) && !DATE.test(c) && !/^R\s?\d/.test(c) && !/values\s+as\s+at/i.test(c); })[0] || '').trim();
-        who = cut(who);
+      /* (B2, WR Skills Fixes 1 on 78c2c73) the provider is on the line that STARTS with the values-as-at date ("21/10/2026 | <Provider>"): the word after the date; never a DOC line or a figures line; none found: "provider" */
+      for (var u = y + 1; !who && u < bl.length; u++) {
+        var ln = bl[u].trim(), dm = /^(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{2}-\d{2})\s*\|?\s*(.*)$/.exec(ln);
+        if (!dm || /^doc\b/i.test(ln) || /R\s?\d/.test(dm[2]) || /%/.test(dm[2])) continue;
+        var w0 = cut(dm[2].replace(/^[\s|]+/, '')); if (/[a-z]{2}/i.test(w0)) who = w0;
       }
+      if (!who) who = 'provider';
       return { text: ('Awaiting from ' + who).trim() };
     };
     var figures = function (l) {
