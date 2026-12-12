@@ -1,0 +1,85 @@
+'use strict';
+/* Client Overview Studio 3.10.23 (WR Skills Fixes 1, Paul's GO 12/12 09:18; a freeze fix release, rule 38): three WRONG things found on a real Load and Save on 3.10.22, with a counter offer whose
+   letter names an original CP that is not on file, so the counter offer is tied (3.10.21 item 2) to the policy's signed servicing quote. On the INVENTED client Lena Voss only.
+   (1) the counter offer is on the policy of the quote it counters (counterOf): heading, "Not tied to a current policy", Compared with what you have now; on Load and when a saved file opens.
+   (2) the current policy's Pending line never says "Accepted change" while the counter offer waits for the client's signature.
+   (3) the pillar header marks of a counter offer use the LETTER's exclusion numbers, never the proposal's own numbering.
+   Every test fails on the released 3.10.22 (run with OV_APP pointing at a copy of 3.10.22's app folder). */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const APP = process.env.OV_APP || path.join(__dirname, '..', 'app');
+const util = require(APP + '/js/util.js'); global.FF = { util };
+const OV = { schema: require(APP + '/js/ov-schema.js'), calc: require(APP + '/js/ov-calc.js'), store: require(APP + '/js/ov-store.js'), docs: require(APP + '/js/ov-docs.js'), check: require(APP + '/js/ov-check.js') };
+const { schema, calc, store, docs, check } = OV;
+const F = require(APP + '/js/folders.js');
+const LV = require('./fixtures/lena-voss.js');
+const app = f => fs.readFileSync(path.join(APP, f), 'utf8');
+const pol = s => s.blocks.policies.items.filter(i => !i.removed)[0];
+const LETTER_NAME = 'BR COL - 130000005 130000006 - (L Voss).pdf';
+const REL = ['BR Personal Covers - ' + LV.POLICY, 'Counter Offer Letter', '2026'];
+/* the letter numbers its exclusions 1* (knee, lump sum disability) and 2* (back, life cover) */
+const LETTER = { originalNumber: '130000005', revisedNumber: '130000006', origPremium: 2900, revPremium: 3100, expires: '31/12/2026', cells: [
+  { need: 'needs', column: 'permanent', loading: null, exclusions: ['1*'] }, { need: 'needs', column: 'death', loading: null, exclusions: ['2*'] }],
+  exclusions: [{ no: '1*', type: 'Medical', what: 'Invented knee condition and anything that follows from it.' }, { no: '2*', type: 'Medical', what: 'Invented lower back condition.' }] };
+function setup() {
+  const s = LV.build(OV), p = pol(s), q = calc.allQuotes(s).filter(x => x.number === LV.CP.shortfall)[0];
+  q.status = 'accepted'; q.uw = 'both'; q.signedDate = '20/11/2026';
+  const pl = docs.counterPlan(s, [{ name: LETTER_NAME, rel: REL }], { policyOf: rel => F.parsePolicyFolder(rel[0]).number });
+  const root = pl.plans[0].root;
+  docs.applyCounterLetter(s, root, LETTER, LETTER_NAME);
+  const c = calc.counterOffers(s, root)[0];
+  c.onPolicy = null; c.premium = 3100;          // as on the real Load: the counter offer's own file names no policy on file
+  /* the counter offer's proposal prints its own numbering (3, 2, 1) */
+  c.printedTerms = { status: 'printed', loadings: [], exclusions: [{ no: '3', what: 'Invented knee condition.', applies: [{ need: 'needs', column: 'permanent' }] }, { no: '2', what: 'Invented lower back condition.', applies: [{ need: 'needs', column: 'death' }] }, { no: '1', what: 'Invented other.', applies: [{ need: 'needs', column: 'permanent' }] }] };
+  check.settleAll(s);
+  return { s, p, q, c, root };
+}
+
+test('3.10.23: the page version and the changed scripts\' tags', () => {
+  assert.strictEqual(schema.pageVersion, '3.10.23'); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261212a').test(app('overview.html')), f + ' has the new tag'));
+});
+
+test('(1) a counter offer is on the policy of the quote it counters: the heading names the policy, never "number not on file"; Compared with what you have now has the policy', () => {
+  const { s, p, c, root } = setup();
+  assert.strictEqual(root.onPolicy.number, LV.POLICY, 'the countered quote is on the policy');
+  assert.strictEqual(calc.servicingPolicy(s, c), p, 'the counter offer finds the policy through the quote it counters');
+  assert.match(calc.quoteHeading(c, s), new RegExp('on BrightRock policy ' + LV.POLICY));
+  assert.doesNotMatch(calc.quoteHeading(c, s), /number not on file/);
+  const cmp = calc.compare(s, c);
+  assert.strictEqual(cmp.policy, p, 'compared with the policy'); assert.strictEqual(cmp.nowCount, 1);
+  assert.strictEqual(cmp.now.premium, p.premium, 'what you have now is the policy\'s premium, never R0.00');
+  assert.ok(calc.isNum(cmp.now.life) && cmp.now.life > 0, 'what you have now carries the policy\'s life cover: ' + cmp.now.life);
+});
+
+test('(1) on Load and when a saved file opens the counter offer takes the countered quote\'s onPolicy (it stays tied after Save and Open)', () => {
+  const { s, c } = setup();
+  assert.strictEqual(calc.tieCounters(s), 1, 'one counter offer tied');
+  assert.deepStrictEqual(c.onPolicy, { id: s.blocks.policies.items.filter(i => !i.removed)[0].id, insurer: 'BrightRock', number: LV.POLICY });
+  c.onPolicy = null;
+  const s2 = store.fromJSON(store.toJSON(s)), c2 = calc.allQuotes(s2).filter(x => x.id === c.id)[0];
+  assert.ok(c2.onPolicy && c2.onPolicy.number === LV.POLICY, 'opened tied: ' + JSON.stringify(c2.onPolicy));
+  assert.ok(/calc\.tieCounters\(state\)/.test(app('js/ov-ui.js')), 'the counter offer Load ties it too');
+});
+
+test('(2) while the counter offer waits for the signature, the policy\'s Pending line never says "Accepted change"; once it is accepted it does', () => {
+  const { s, p, c } = setup();
+  const pc = calc.pendingChange(s, p);
+  assert.ok(pc, 'a pending line');
+  assert.doesNotMatch(pc.text, /Accepted change/);
+  assert.match(pc.text, /^Counter offer waiting for the client’s signature \(expires 31\/12\/2026\): if it is signed, this policy becomes R3,100\.00 p\.m\. \(Counter offer · CP 130000006\)\. Nothing changes until it is signed\.$/);
+  c.status = 'accepted';
+  assert.match(calc.pendingChange(s, p).text, /^Accepted change: this policy becomes R3,100\.00 p\.m\./, 'an accepted counter offer is the accepted change');
+});
+
+test('(3) a counter offer\'s pillar header marks use the LETTER\'s exclusion numbers, never the proposal\'s own numbering (3 / 2 / 1)', () => {
+  const { c } = setup();
+  const it = calc.quoteTermsItem(c);
+  assert.deepStrictEqual(calc.policyTermLabels(it, 'lsd'), ['Exclusion 1'], 'lump sum disability: the letter\'s 1*');
+  assert.deepStrictEqual(calc.policyTermLabels(it, 'life'), ['Exclusion 2'], 'life cover: the letter\'s 2*');
+  ['life', 'sev', 'lsd', 'ip'].forEach(pid => assert.ok(calc.policyTermLabels(it, pid).every(x => !/3/.test(x)), pid + ': no proposal number 3'));
+  const q = setup().q; q.printedTerms = { status: 'printed', loadings: [], exclusions: [{ no: '3', what: 'Invented.', applies: [{ need: 'needs', column: 'permanent' }] }] };
+  assert.deepStrictEqual(calc.policyTermLabels(calc.quoteTermsItem(q), 'lsd'), ['Exclusion 3'], 'a servicing quote that is not a counter offer keeps its own printed numbers');
+});

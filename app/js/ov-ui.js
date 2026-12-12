@@ -2763,6 +2763,7 @@
     return seq(letters, function () { return Object.assign({}, opts, { block: 'counterletter' }); })
       .then(function () { return seq(quotes, function () { return Object.assign({}, opts, { block: bid, counterOf: root.id }); }); })
       .then(function () {
+        calc.tieCounters(state);                                                                              // Studio 3.10.23 (fix 1): on its countered quote's policy
         check.settleAll(state); touch(); redraw(); endSearch(); readFactNotes();
         var cs = calc.counterOffers(state, root), last = cs[cs.length - 1];
         if (count && aiOn() && !aiKey().apiKey) toastLink(count + (count === 1 ? ' file was' : ' files were') + ' recorded, not read: reading needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000);

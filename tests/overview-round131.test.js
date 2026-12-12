@@ -140,7 +140,7 @@ test('the summary is drawn from ONE function on the screen, in the PDF and in th
   assert.ok(!/<summary>Correct by hand/.test(ui) && !/data-uwreason=/.test(ui) && /data-uwfile/.test(ui) && /data-uw-read/.test(ui) &&          /* Studio 3.8.1 (Paul's rule of 02/12/2026): no Correct by hand fold */ /Add the underwriter(\\u2019|\u2019)s e-mail/.test(ui)); assert.ok(/id="docMail"/.test(html) && /\.eml/.test(html));
   assert.ok(/data-act="exw"/.test(pres) && /exShut/.test(pres) && /Hide wording/.test(pres) && /Show wording/.test(pres));
   assert.ok(/premiumWarning/.test(ui) && /premiumWarning/.test(app('js/ov-check.js')), 'the card and the check use the one warning');
-  ['ov-store', 'ov-check', 'ov-docs', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[q-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211)[a-z])').test(html), f + ' tag'));
+  ['ov-store', 'ov-check', 'ov-docs', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[q-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212)[a-z])').test(html), f + ' tag'));
 });
 
 /* ---- round 1.4 (25 November, Paul's answers to my five questions): an unticked reason is not shown to the client; the reading of a real reply's exact wording happens on this computer ---- */

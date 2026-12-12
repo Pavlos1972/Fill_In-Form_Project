@@ -889,6 +889,7 @@
     if (j.sectionComments && typeof j.sectionComments === 'object') schema.SECTIONS.forEach(function (x) { var v = j.sectionComments[x.key]; if (typeof v === 'string' && v.trim()) s.sectionComments[x.key] = v; });
     if (Object.keys(other).length) s._extra = other;
     if (parseFloat(j.schema) > parseFloat(schema.version)) s.newer = true;
+    if (calc.tieCounters) calc.tieCounters(s);                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
     return s;
   }
 
