@@ -64,7 +64,7 @@ test('every servicing quote kind; the screen, the PDF and the Presentation draw 
   assert.match(app('js/ov-ui.js'), /calc\.isServicing\(c\) \? calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-ui.js'), /calc\.quoteTerms\(state, q\)/);
   assert.match(app('js/ov-pdf.js'), /calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-pdf.js'), /calc\.quoteTerms\(state, q\)/);
   assert.match(app('js/ov-present.js'), /calc\.quoteTermsItem\(c\)/); assert.match(app('js/ov-present.js'), /calc\.quoteTerms\(state\(\), q\)/);
-  assert.match(schema.pageVersion, /^3\.9\.[1234]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24))?$/);
+  assert.match(schema.pageVersion, /^3\.9\.[1234]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25))?$/);
 });
 
 /* Paul 15:16 ("a very important point"): smoker / non-smoker rates in red beside the number of every policy and quote */

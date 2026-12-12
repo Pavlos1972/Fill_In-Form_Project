@@ -2716,7 +2716,8 @@
           if (res.docsPartial) notes.push({ msg: 'The search of the client’s other folders stopped at its time limit, so some documents may be missing.', warn: true });
           if (res.partial) notes.push({ msg: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ' (not fully read: ' + res.unfinished.join('; ') + ')' : '') + '.', warn: true });
           { var here = {}; res.files.forEach(function (f) { here[f.name] = true; }); var gone = {}; (state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !here[d.file] && d.block !== 'factfind') gone[d.file] = true; });
-            Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); }); }          /* Studio 3.10.7 (Paul 10:41) */
+            Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); });          /* Studio 3.10.7 (Paul 10:41) */
+            D.goneQuotes(state, here).forEach(function (x) { notes.push(x); }); }          /* Studio 3.10.25 (item 6) */
           var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
           ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess, autoCounter: true, folders: (res.groups || []).map(function (g) { return g.p; }).filter(Boolean) });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });

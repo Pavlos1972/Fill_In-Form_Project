@@ -28,7 +28,7 @@ srv.listen(0, async () => {
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 01.12.26.json'), STATE); await p.waitForTimeout(400);
-    ok(await p.evaluate(() => /^3\.10\.(?:[3-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24)$/.test(OV.schema.pageVersion)), 'page 3.10.3 or later');
+    ok(await p.evaluate(() => /^3\.10\.(?:[3-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25)$/.test(OV.schema.pageVersion)), 'page 3.10.3 or later');
     await p.click('[data-block="now:needs"]'); await p.waitForTimeout(300); await p.evaluate(() => OV.app.openAll && OV.app.openAll()); await p.waitForTimeout(300);
     const sel = 'input[data-p^="blocks.fna.quotes.0.lines."][data-p$=".life.monthly"]';
     const lab = () => p.evaluate(s => { const els = Array.from(document.querySelectorAll(s)).filter(e => e.closest('tr') && e.closest('tr').querySelector('small.sm')); const tr = els.map(e => e.closest('tr')).find(t => /needed/.test(t.innerText)) || (window.__tr || null); if (tr) window.__tr = tr; return tr ? { text: tr.querySelector('small.sm').textContent, need: tr.querySelector('small.sm').classList.contains('need'), p: (tr.querySelector(s) || {}).getAttribute && tr.querySelector(s).getAttribute('data-p') } : null; }, sel);
