@@ -154,3 +154,48 @@ test('(1) a saved file 3.10.22 renamed opens with the schedule\'s own debt name 
   store.setPath(t, 'blocks.policies.items.' + pi + '.lines.' + li + '.debt', 'House - Typed by Paul'); check.settleAll(t);
   assert.strictEqual(debtLine(polOf(store.fromJSON(store.toJSON(t)))).debt, 'House - Typed by Paul');
 });
+
+/* (4) the servicing section simplified, nothing deleted: the signed quote one folded line, the counter offer one card (invented letter: 1* knee on lump sum disability, 2* lower back on life cover; the signed quote printed
+   1 lower back on life cover and 2 an old shoulder condition) */
+const F4 = require(APP + '/js/folders.js');
+function counter4() {
+  const s = LV.build(OV), q = calc.allQuotes(s).filter(x => x.number === LV.CP.shortfall)[0];
+  q.status = 'accepted'; q.uw = 'both'; q.signedDate = '20/11/2026'; q.startDate = '01/12/2026';
+  q.printedTerms = { status: 'printed', loadings: [], exclusions: [{ no: '1', what: 'Invented lower back condition.', applies: [{ need: 'needs', column: 'death' }] }, { no: '2', what: 'Invented old shoulder condition.', applies: [{ need: 'needs', column: 'permanent' }] }] };
+  const NAME = 'BR COL - 130000001 130000006 - (L Voss).pdf', REL = ['BR Personal Covers - ' + LV.POLICY, 'Counter Offer Letter', '2026'];
+  const root = docs.counterPlan(s, [{ name: NAME, rel: REL }], { policyOf: rel => F4.parsePolicyFolder(rel[0]).number }).plans[0].root;
+  docs.applyCounterLetter(s, root, { originalNumber: '130000001', revisedNumber: '130000006', origPremium: 2900, revPremium: 3100, expires: '31/12/2026', startDate: '01/02/2027',
+    cells: [{ need: 'needs', column: 'permanent', loading: null, exclusions: ['1*'] }, { need: 'needs', column: 'death', loading: null, exclusions: ['2*'] }],
+    exclusions: [{ no: '1*', type: 'Medical', what: 'Invented knee condition and anything that follows from it, including any operation on the knee joint, any later replacement of the joint and any loss of movement.' }, { no: '2*', type: 'Medical', what: 'Invented lower back condition.' }] }, NAME);
+  const c = calc.counterOffers(s, root)[0]; c.premium = 3100;
+  c.lines = JSON.parse(JSON.stringify(root.lines)).map(l => Object.assign(l, { id: l.id + 'c' }));
+  check.settleAll(s); return { s, root, c };
+}
+test('(4) "What changed from the signed quote": three lines, the premium and the start date; the exclusions added, kept and fallen away; the needs and benefits the same or changed', () => {
+  const { s, c } = counter4(), w = calc.counterWhatChanged(s, c).lines;
+  assert.strictEqual(w.length, 3);
+  assert.strictEqual(w[0], 'Premium: R2,900.00 → R3,100.00 (start date moved from 01/12/2026 to 01/02/2027)');
+  assert.match(w[1], /^Exclusions: added Exclusion 1\* \(Invented knee condition and anything that follows from it, including any operation on the knee joint, any later…\) on Lump sum disability · kept Exclusion 2\* · fallen away Exclusion 2$/);
+  assert.strictEqual(w[2], 'Needs and benefits: the same as the signed quote');
+  const d = c.lines.filter(l => l.type === 'death')[0]; d.life.lump = d.life.lump + 100000;
+  assert.match(calc.counterWhatChanged(s, c).lines[2], /^Needs and benefits: Death-related.* changes$/);
+});
+test('(4) ONE short exclusion list on the card (number, type, benefits, the first words), the full wording folded under it', () => {
+  const { c } = counter4(), xs = calc.counterExclusions(c);
+  assert.deepStrictEqual(xs.map(x => [x.no, x.type, x.on]), [['1*', 'Medical', 'Lump sum disability'], ['2*', 'Medical', 'Life cover']]);
+  assert.ok(xs[0].short.length <= 90 && /…$/.test(xs[0].short)); assert.strictEqual(xs[1].short, xs[1].what, 'a short wording is shown whole');
+  const ui = app('js/ov-ui.js'); assert.ok(/<details class="cofull"><summary>Full wording<\/summary>/.test(ui));
+});
+test('(4) the card: the signed quote is one folded line (CP, date, start, premium, Replaced by counter offer CP n, View quote, See more); the counter offer one card (header, the box, ONE table, the short list, the decision); the banner gone, the rest folded under More', () => {
+  const ui = app('js/ov-ui.js'), cut = (f) => ui.slice(ui.indexOf('function ' + f + '('), ui.indexOf('\n  }\n', ui.indexOf('function ' + f + '(')));
+  const rep = cut('repLine'); assert.ok(/calc\.replacedBadge\(repBy\)/.test(rep) && /'CP ' \+ q\.number/.test(rep) && /'start ' \+ st/.test(rep) && /calc\.fmtPrem\(q\.premium\)/.test(rep) && /vb\(p\)/.test(rep) && /seeBtn\(okey\)/.test(rep));
+  assert.ok(/if \(repBy && !open\) return repLine\(q, p, repBy, okey\);/.test(cut('quoteCard')), 'folded: one line; See more opens the whole card as before');
+  const head = cut('coHead'); assert.ok(/coFacts\(q\)/.test(head) && /badge/.test(head) && /vb\(p\)/.test(head) && /vb\(p \+ '\.letter'\)/.test(head), 'CP, date, start, premium, the status chip with the expiry, View quote, View letter');
+  const card = cut('coCard'); assert.strictEqual(card.split('linesTable(').length - 1, 1, 'ONE table');
+  const more = card.slice(card.indexOf('<details class="comore"'));
+  ['full', 'compareHTML(q)', 'svChangesHTML(q)', 'quoteStates(q, p)', 'breBox(q)'].forEach(x => assert.ok(more.indexOf(x) > 0, x + ' folded under More, never deleted'));
+  assert.ok(card.indexOf('coChanged(q)') < card.indexOf('linesTable(') && card.indexOf('linesTable(') < card.indexOf('coExclusions(q)'));
+  assert.ok(!/class="cobanner"/.test(ui), 'the long amber banner is off the card');
+  assert.ok(/el\.classList\.contains\('cocard'\) \|\| el\.classList\.contains\('repline'\)/.test(ui), 'the amber To-check bar is a short chip on these cards; the Checks panel names it');
+  const { s, c } = counter4(); assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'counter.wait' && /expires 31\/12\/2026/.test(x.message)), 'the banner\'s facts stay in the Checks panel');
+});

@@ -713,3 +713,17 @@ small.bname { display: block; color: #5a646c; font-size: 10.5px; line-height: 1.
 
 /* Studio 3.10.24 (item 5): the group risk summary, one line per benefit */
 .grpsum{margin:4px 0 10px}.grpsum ul{margin:2px 0 0 18px;padding:0}.grpsum li{margin:1px 0}
+/* Studio 3.10.24 (item 4, Paul 12/12 14:53): the servicing section simplified: the signed quote one line, the counter offer one card */
+.qcard.repline { padding: 8px 14px; background: #f7f9fb; }
+.qcard.repline header { flex-wrap: wrap; gap: 10px; align-items: center; }
+.qcard.repline .repfacts { font-size: 14px; }
+.qcard.cocard { border: 2px solid #e0a43a; }
+.qcard.cocard .cofacts { font-size: 14px; }
+.cochanged { background: #f7f9fb; border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.cochanged b, .coexcl > b { color: #0f4c6e; }
+.coexcl { font-size: 13px; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.coexcl .cofull { display: inline; }
+.coexcl .cofull summary { display: inline; cursor: pointer; color: #0f6e99; }
+.coexcl .cofull p { margin: 4px 0 0 0; }
+details.comore { margin-top: 10px; }
+details.comore > summary { cursor: pointer; color: #0f6e99; font-size: 13px; }
