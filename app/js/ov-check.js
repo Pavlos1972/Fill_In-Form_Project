@@ -279,6 +279,7 @@
     oldOwners.forEach(function (ow) {
       calc.activeLines(ow.o).forEach(function (l) {
         if (l.type === 'debt' && l.paidBy !== 'spouse' && /bright/i.test(String(ow.o.insurer || '')) && !l.oldsrc && l.life && typeof l.life === 'object' && !isNum(l.life.monthly) && l.life.monthly !== 'N/A') {          // neither the Fact Find nor the classic overview has it
+          if (!ow.o.kind) { add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': the Monthly instalment is not in the classic overview or an older Fact Find (a schedule never takes the current Fact Find\u2019s).', l.id, 'Monthly instalment not in the classic overview or an older Fact Find'); return; }          // Studio 3.10.24 (item 1)
           add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': the Monthly instalment is not in the Fact Find or the classic overview.', l.id, 'Monthly instalment not in the Fact Find or the classic overview'); return;
         }
         if (l.type !== 'debt' || !l.ovInst || !isNum(l.ovInst.v) || l.paidBy === 'spouse') return;

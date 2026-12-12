@@ -92,19 +92,20 @@ test('D (as narrowed by Paul 21:04): a policy debt the Fact Find no longer lists
   assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === car).cells.life.monthly, 8000);
   const pol2 = pol(reopen(s)); assert.strictEqual(pol2.lines.filter(l => l.debt === 'Boat - Model X')[0].life.monthly, 8000, 'and after Save and Open');
   assert.strictEqual(check.run(reopen(s), { ran: true }).problems.filter(x => x.id === 'debt.gone').length, 1, 'still one note, never doubled');
-  /* matched again: the note goes, the Fact Find's instalment comes first */
+  /* matched again: the note goes; Studio 3.10.24 (item 1): a schedule's instalment is never the current Fact Find's, the classic overview's stays (was 8800, the Fact Find's) */
   car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
-  assert.strictEqual(car.life.monthly, 8800); assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'debt.gone'));
+  assert.strictEqual(car.life.monthly, 8000); assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'debt.gone'));
   /* a quote is not judged this way (a servicing quote may add a new debt the Fact Find does not have yet) */
   const q = docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '100000073', lines: [{ type: 'debt', debt: 'Boat - Model Q', bank: 'Bank Q', life: { lump: 50000, monthly: 900 } }] }, 'BR FNA - 100000073.pdf').quote; check.settleAll(s);
   assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'debt.gone' && x.row === q.id));
 });
 
-test('E (as changed by Studio 3.10.16 item 2, Paul\'s rule B4): the Fact Find\'s name of the matched debt is on the line; the schedule\'s own wording is one small amber note in the Checks panel; the spouse-paid rule still works through the match', () => {
+/* Studio 3.10.24 (item 1, Paul 12/12 14:53): B4 REVERSED for schedules: the schedule's printed name is on the line again (as 3.10.15 E first had it); the Fact Find's name is one small amber note in the Checks panel */
+test('E (as reversed for schedules by Studio 3.10.24 item 1): the schedule\'s own name of the matched debt is on the line; the Fact Find\'s name is one small amber note in the Checks panel; the spouse-paid rule still works through the match', () => {
   const { s } = build(), p = pol(s), house = p.lines.filter(l => /House/.test(l.debt))[0];
-  assert.strictEqual(house.debt, 'House - Town B (Primary)', 'the Fact Find\'s name (rule B4)'); assert.strictEqual(house.docDebt, 'House - Town A', 'the schedule\'s wording kept');
+  assert.strictEqual(house.debt, 'House - Town A', 'the schedule\'s own name'); assert.ok(!house.docDebt);
   const ms = check.run(s, { ran: true }).problems.filter(x => x.id === 'debt.ffname');
-  assert.strictEqual(ms.length, 1); assert.match(ms[0].message, /House - Town B \(Primary\): the schedule names it House - Town A; the Fact Find\u2019s name is shown\./);
+  assert.strictEqual(ms.length, 1); assert.match(ms[0].message, /^House - Town A: Fact Find: House - Town B \(Primary\) \(Bank B\)\.$/);
   assert.strictEqual(house.paidBy, 'spouse'); assert.strictEqual(rowOf(calc.stdTable(p, s), x => x.line === house).cells.life.monthly, 'N/A');
   assert.ok(/spouse/i.test(rowOf(calc.stdTable(p, s), x => x.line === house).payNote), 'the red "paid by spouse" note');
 });
@@ -122,13 +123,13 @@ test('F: a once-more re-read that changes nothing adds no check and doubles none
   const { s, it } = build(), p = pol(s), key = x => x.id + '|' + x.message;
   p.lines.forEach(l => { if (!l.removed) { l.st = 'confirmed'; l.by = 'person'; } });
   const car = p.lines.filter(l => l.debt === 'Boat - Model X')[0]; car.debt = 'Car - Model Y'; car.bank = 'Bank Y'; check.settleAll(s);
-  assert.strictEqual(car.life.monthly, 8800);
+  assert.strictEqual(car.life.monthly, 8000, 'Studio 3.10.24 (item 1): the classic overview\'s, never the current Fact Find\'s (was 8800)');
   const R = READ(); R.lines[3].debt = 'Car - Model Y'; R.lines[3].bank = 'Bank Y';
   const load = () => { docs.applyPolicy(s, it, JSON.parse(JSON.stringify(R)), FILE); docs.applyOldFigures(s, OLDOV, 'WR Overview - 01.06.25 - (T, Client).xlsx', '01/06/2025'); check.settleAll(s); return check.run(s, { ran: true }).problems.map(key).sort(); };          // a Load reads the schedule and the older overview again
   const first = load();
   assert.ok(!first.some(k => /^reread\.diff/.test(k)), 'no read-again check: ' + first.filter(k => /^reread/.test(k)).join(' | '));
   assert.deepStrictEqual(load(), first, 'a second Load adds nothing');
-  assert.strictEqual(pol(s).lines.filter(l => l.debt === 'Car - Model Y')[0].life.monthly, 8800, 'the instalment stays');
+  assert.strictEqual(pol(s).lines.filter(l => l.debt === 'Car - Model Y')[0].life.monthly, 8000, 'the instalment stays (Studio 3.10.24: the classic overview\'s)');
   const R2 = READ(); R2.lines[0].life.monthly = 4500; R2.lines[3].debt = 'Car - Model Y'; R2.lines[3].bank = 'Bank Y';
   docs.applyPolicy(s, it, R2, FILE); check.settleAll(s);
   assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'reread.newer' && /4,500/.test(x.message)), 'Studio 3.10.16 (item 7, rule A3): a figure the document gives that differs from one Paul only ticked replaces it, and both are named');

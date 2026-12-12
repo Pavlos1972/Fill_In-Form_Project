@@ -67,11 +67,13 @@ test('(1) five Joint debts with equal halves and a reduced quote whose fifth deb
   const row = calc.stdTable(q, s).rows.filter(r => r.line && r.line.debt === FIVE[4][0])[0];
   assert.strictEqual(row.payNote, '50% of instalment paid by spouse', 'equal halves keep Paul\'s note');
 });
-test('(1) the Fact Find always replaces the quote\'s figure, on the policy and every servicing quote; a debt the Fact Find does not have keeps its amber check', () => {
+/* Studio 3.10.24 (item 1, Paul 12/12 14:53): the POLICY is taken out: a current schedule's instalment comes from the documents of its time (classic overview, then an older Fact Find), never the current Fact Find */
+test('(1, as narrowed by Studio 3.10.24 item 1) the Fact Find always replaces the quote\'s figure on every servicing quote, never on the policy schedule; a debt the Fact Find does not have keeps its amber check', () => {
   const s = LV.build(OV); s.factFind.facts.debts[0].inst = 7100;
   [pol(s)].concat(calc.allQuotes(s)).forEach(x => { const l = debtOf(x); l.life.monthly = 12400; l.lsd.monthly = 12400; });
   check.settleAll(s);
-  [pol(s)].concat(calc.allQuotes(s)).forEach(x => assert.strictEqual(calc.lineVal(debtOf(x), 'life', 'monthly'), 7100, calc.nameNo(x.insurer, x.policyNo || x.number)));
+  calc.allQuotes(s).forEach(x => assert.strictEqual(calc.lineVal(debtOf(x), 'life', 'monthly'), 7100, calc.nameNo(x.insurer, x.policyNo || x.number)));
+  assert.strictEqual(calc.lineVal(debtOf(pol(s)), 'life', 'monthly'), 12400, 'the schedule: never the current Fact Find\'s');
   const q = red(s); q.lines.push(store.newLine('debt', { debt: 'Boat - Marina', bank: 'Investec', life: { lump: 200000, monthly: 2500 }, lsd: { lump: 200000, monthly: 2500 }, ip: { monthly: 2500 } }));
   check.settleAll(s);
   assert.strictEqual(calc.lineVal(debtOf(q, 'Boat - Marina'), 'life', 'monthly'), 2500, 'no Fact Find debt: nothing to replace it with');
@@ -80,17 +82,16 @@ test('(1) the Fact Find always replaces the quote\'s figure, on the policy and e
 
 /* ---------- (1a) the classic overview is the second reference ---------- */
 const ovFor = inst => ({ date: '04/12/2026', blocks: [{ kind: 'policy', number: LV.POLICY, debts: [{ name: 'House - Ridgeway', bank: 'Absa', instalment: inst }] }] });
-test('(1a) the classic overview equals the Fact Find: no check; it differs: the Fact Find shows and one amber check names both figures and both sources', () => {
-  let s = LV.build(OV); check.settleAll(s); const ffInst = calc.lineVal(debtOf(pol(s)), 'life', 'monthly');
+/* Studio 3.10.24 (item 1): on a policy schedule the classic overview (a document of its time) is the instalment, never compared with the current Fact Find */
+test('(1a, as changed by Studio 3.10.24 item 1) a policy schedule\'s instalment is the classic overview\'s, equal to the Fact Find or not, and no check compares it with the current Fact Find', () => {
+  let s = LV.build(OV); check.settleAll(s); const ffInst = s.factFind.facts.debts[0].inst;
   docs.applyOldFigures(s, ovFor(ffInst), 'WR Overview - 04.12.26 - (Voss, Lena).pdf', '04/12/2026'); check.settleAll(s);
   assert.ok(!check.run(s, { ran: true }).problems.some(p => p.id === 'debt.inst'), 'equal: no check');
   s = LV.build(OV); check.settleAll(s);
   docs.applyOldFigures(s, ovFor(ffInst + 750), 'WR Overview - 04.12.26 - (Voss, Lena).pdf', '04/12/2026'); check.settleAll(s);
-  const l = debtOf(pol(s)); assert.strictEqual(calc.lineVal(l, 'life', 'monthly'), ffInst, 'the Fact Find\'s figure shows');
-  const p = check.run(s, { ran: true }).problems.filter(x => x.id === 'debt.inst' && x.line === l.id)[0];
-  assert.ok(p, 'the check is there');
-  assert.match(p.short, new RegExp('Monthly instalment: the Fact Find has ' + calc.fmtR(ffInst).replace(/[.]/g, '\\.') + ', the classic overview has ' + calc.fmtR(ffInst + 750).replace(/[.]/g, '\\.')));
-  assert.match(p.message, /Fact Find \(Audio to Text\)|ff\.json|Fact Find/); assert.match(p.message, /WR Overview - 04\.12\.26/);
+  const l = debtOf(pol(s)); assert.strictEqual(calc.lineVal(l, 'life', 'monthly'), ffInst + 750, 'the classic overview\'s figure shows');
+  assert.match(l.oldsrc['life.monthly'].file, /WR Overview - 04\.12\.26/);
+  assert.ok(!check.run(s, { ran: true }).problems.some(x => x.id === 'debt.inst' && x.line === l.id), 'no comparison with the current Fact Find');
 });
 test('(1a) the Fact Find has no figure for that debt: the classic overview\'s fills the box (amber, with its source), never the quote\'s', () => {
   const s = LV.build(OV); s.factFind.facts.debts[0].inst = null; const l = debtOf(pol(s)); l.life.monthly = 12400; l.lsd.monthly = 12400; check.settleAll(s);
@@ -176,7 +177,10 @@ test('(1, the Fix Skills chat\'s test) a debt instalment from the Fact Find is n
   const P = check.run(s, { ran: true }).problems;
   assert.ok(!P.some(p => p.id === 'src.note' && /monthly instalment/.test(p.message)), 'no "figures taken from the current Fact Find" line for a debt instalment');
   s.factFind.facts.debts[0].inst = null; const l = debtOf(pol(s)); delete l.oldsrc; l.life.monthly = null; l.lsd.monthly = null; check.settleAll(s);
-  assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'debt.inst' && p.line === l.id && /not in the Fact Find or the classic overview/.test(p.message)), 'neither has it: one amber check');
+  /* Studio 3.10.24 (item 1): on a policy schedule the wording names the documents of its time (the current Fact Find is never its source); a quote keeps the old wording */
+  assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'debt.inst' && p.line === l.id && /not in the classic overview or an older Fact Find/.test(p.message)), 'neither has it: one amber check');
+  const q = red(s), ql = debtOf(q); delete ql.oldsrc; ql.life.monthly = null; ql.lsd.monthly = null; check.settleAll(s);
+  assert.ok(check.run(s, { ran: true }).problems.some(p => p.id === 'debt.inst' && p.line === ql.id && /not in the Fact Find or the classic overview/.test(p.message)), 'a quote: the old wording');
 });
 test('(4a, b) attached by the policy NUMBER to the debt line whose bank matches; the red note becomes a green "Ceded to <bank> · date" that opens the letter; no letter: "To be ceded to <bank>"', () => {
   const s = LV.build(OV); check.settleAll(s); const p = pol(s), l = debtOf(p);

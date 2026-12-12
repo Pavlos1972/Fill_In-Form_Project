@@ -2194,6 +2194,10 @@
         var wl = lineVal(now[i], 'life', 'lump'), nl = lineVal(l, 'life', 'lump');
         if (used.indexOf(i) < 0 && now[i].type === 'debt' && now[i].debt && l.debt && sameDebtName(now[i].debt, l.debt) && isNum(wl) && isNum(nl) && Math.abs(wl - nl) < 0.005) at = i;
       }
+      if (at < 0 && l.type === 'debt') for (i = 0; i < now.length && at < 0; i++) {          /* Studio 3.10.24 (item 1): the quote's debt carries the current Fact Find's name, the schedule its printed one: the same debt when either printed name agrees and the cover is the same */
+        var w2 = lineVal(now[i], 'life', 'lump'), n2 = lineVal(l, 'life', 'lump'), nmA = [now[i].debt, now[i].docDebt].filter(Boolean), nmB = [l.debt, l.docDebt].filter(Boolean);
+        if (used.indexOf(i) < 0 && now[i].type === 'debt' && isNum(w2) && isNum(n2) && Math.abs(w2 - n2) < 0.005 && nmA.some(function (a) { return nmB.some(function (b) { return sameDebtName(a, b); }); })) at = i;
+      }
       if (at >= 0) used.push(at);
       var was = at >= 0 ? now[at] : null, cells = cellsOf(was, l), status = !was ? 'added' : cells.some(function (x) { return isNum(x.delta) && Math.abs(x.delta) >= 0.005; }) ? 'changed' : 'same';
       rows.push({ type: l.type, label: l.label, debt: l.debt || '', name: ((l.name || '') + ' ' + (l.sname || '')).trim(), bank: l.bank || '', now: was, next: l, status: status, cells: cells, text: textOf(status, cells) });

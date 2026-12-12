@@ -117,8 +117,8 @@ test('item 5: a debt\'s bank is never carried from another debt: from the Fact F
   docs.applyOldFigures(s, { date: '01/12/2025', blocks: [{ kind: 'quote', number: '120000002', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 11500 }, { name: 'House - Riverside', bank: 'Standard Bank', instalment: 32000 }] }] }, 'Client Overview.pdf', '01/12/2025');
   assert.strictEqual(riv.bank, 'Standard Bank'); assert.strictEqual(riv.oldsrc.bank.file, 'Client Overview.pdf');
   assert.strictEqual(calc.stdTable(q, s).rows.filter(r => r.type === 'debt')[0].bankNA, false);
-  /* the Fact Find's debt of the same name still gives its bank */
-  const pol = s.blocks.policies.items.filter(i => i.policyNo === '700000001')[0], oak = ofType(pol, 'debt'); oak.bank = ''; check.settleAll(s); assert.strictEqual(oak.bank, 'Nedbank');
+  /* Studio 3.10.24 (item 1, Paul 12/12 14:53): a policy SCHEDULE's bank is never the current Fact Find's, even of the same name (was 'Nedbank'); a quote's still does (tests/overview-studio31024.test.js) */
+  const pol = s.blocks.policies.items.filter(i => i.policyNo === '700000001')[0], oak = ofType(pol, 'debt'); oak.bank = ''; check.settleAll(s); assert.strictEqual(oak.bank, '');
   /* the shape seen on the real client: the Fact Find names the old bond "House" (Nedbank); the servicing quote adds "House - Riverside" and prints no bank. 3.5.3 matched the two by the word House and carried Nedbank. */
   const s2 = fromFF(ffWith({ l: { debts: [{ d: { type: 'Home loan', prov: 'Nedbank', desc: 'House', inst: 'R 11 500.00', bal: 'R 1 100 000.00', term: '230' } }] } }));
   const nq = docs.applyQuote(s2, 'svIncrease', { insurer: 'BrightRock', number: '120000077', date: '05/11/2026', premium: 6120, servicing: true, lines: [{ type: 'debt', debt: 'House - Riverside', life: { lump: 3900000, monthly: 32000 }, lsd: { lump: 3900000, monthly: 32000 }, abi: 0 }] }, 'BR Serv Increase - 120000077.pdf').quote;

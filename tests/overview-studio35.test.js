@@ -22,16 +22,17 @@ const GUIDE_TEXT = ['Cover Proposal number 990000123', 'Rerement age: 65', 'Summ
   'Yearly pay-out increase 5.0%', 'Date your regular monthly pay-outs will begin 31 May 2043', 'Date monthly payments will end 30 April 2053', 'Monthly pay-outs', 'Date Age next Monthly rerement change moment pay-out', '31 May 2043 66 R1,128', '31 May 2044 67 R1,184', '31 May 2052 75 R1,750',
   'Contact us 0860 00 00 00'].join('\n');
 
-test('A (Paul 14:57): a missing figure comes from three sources in order (the current Fact Find, the newest overview, the newest old Fact Find), one figure each, from the block that matches the item', () => {
+test('A (Paul 14:57; Studio 3.10.24 item 1: a policy schedule\'s debt instalment never from the current Fact Find): a missing figure comes from three sources in order (the current Fact Find, the newest overview, the newest old Fact Find), one figure each, from the block that matches the item', () => {
   const s = marsh(), p = policy(s), q = fna(s), pd = ofType(p, 'debt'), qd = ofType(q, 'debt'), pde = ofType(p, 'death'), qde = ofType(q, 'death');
   [pd, qd].forEach(d => { d.life.monthly = null; d.lsd.monthly = null; delete d.oldsrc; delete d.via; }); [pde, qde].forEach(d => { d.life.monthly = null; delete d.oldsrc; });
   check.settleAll(s);
-  assert.strictEqual(pd.life.monthly, 11500, '(1) the current Fact Find\'s instalment'); assert.strictEqual(pd.oldsrc['life.monthly'].kind, 'factfind-json'); assert.strictEqual(qd.lsd.monthly, 11500);
+  /* Studio 3.10.24 (item 1, Paul 12/12 14:53): a policy SCHEDULE's instalment comes from the documents of its time (the overview, then the old Fact Find), never the current Fact Find; the quote's stays the current Fact Find's */
+  assert.ok(!calc.isNum(pd.life.monthly), '(1) the policy: never the current Fact Find\'s instalment'); assert.ok(!(pd.oldsrc && pd.oldsrc['life.monthly'])); assert.strictEqual(qd.lsd.monthly, 11500, '(1) the quote: the current Fact Find\'s');
   docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: '700000001', deathIncomePortion: 38500, debts: [{ name: 'House - Oakview', instalment: 99999 }] }, { kind: 'fna', number: '110000001', deathIncomePortion: 48500 }] }, 'WR Overview - 01.06.25 - (Marsh, Daniel).pdf', '');
-  assert.strictEqual(pd.life.monthly, 11500, 'Studio 3.10.5 (Paul 18:34): a debt\'s instalment is the Fact Find\'s first; the overview\'s different figure is a check'); assert.strictEqual(pd.ovInst.v, 99999);
+  assert.strictEqual(pd.life.monthly, 99999, 'Studio 3.10.24 (item 1): the policy\'s instalment is the newest overview\'s'); assert.strictEqual(pd.oldsrc['life.monthly'].kind !== 'factfind-json', true); assert.strictEqual(qd.lsd.monthly, 11500, 'the quote keeps the current Fact Find\'s');
   assert.strictEqual(pde.life.monthly, 38500, '(2) the policy block'); assert.strictEqual(qde.life.monthly, 48500, '(2) the FNA block, never the policy block\'s');
   docs.applyOldFigures(s, { date: '05/03/2024', blocks: [{ kind: 'factfind', deathIncomePortion: 1, debts: [{ name: 'House - Oakview', instalment: 1 }] }] }, 'WR Fact Find - 05.03.24 - (Daniel Marsh).pdf', '');
-  assert.strictEqual(pde.life.monthly, 38500, '(3) the old Fact Find only gives what the overview did not'); assert.strictEqual(pd.life.monthly, 11500);
+  assert.strictEqual(pde.life.monthly, 38500, '(3) the old Fact Find only gives what the overview did not'); assert.strictEqual(pd.life.monthly, 99999);
   assert.ok(!pde.oldv && !pde.via, 'no candidate list and no reference text kept on the line');
 });
 

@@ -103,3 +103,54 @@ test('(5) the group risk summary says one line per benefit (life, severe illness
   assert.deepStrictEqual(calc.groupSummary(g).slice(1, 4), ['Severe illness: not supplied', 'Lump sum disability: R900,000.00, to age 65', 'Income disability: R31,000.00 p.m., waiting period not on the statement, initial period not on the statement, to age 65']);
   assert.ok(/calc\.groupSummary\(g\)/.test(app('js/ov-ui.js')) && /calc\.groupSummary\(g\)/.test(app('js/ov-pdf.js')) && /calc\.groupSummary\(g\)/.test(app('js/ov-present.js')), 'all three outputs');
 });
+
+/* (1) debts: a policy SCHEDULE keeps the debt it prints (name, balance, term), its bank and instalment from the documents of its time (the classic overview, then an older Fact Find), never the current Fact Find;
+   a QUOTE takes the current Fact Find's debt (name, bank, instalment), matched by amount and term, its printed cover kept. Lena Voss: the Fact Find's home loan is "House - Elmwood (Primary)" (Absa), R1,250,000 over 240 months;
+   the schedule and every quote print "House - Ridgeway" with the same cover and term. */
+const POLNO = LV.POLICY;
+const polOf = s => s.blocks.policies.items.filter(i => !i.removed && i.policyNo === POLNO)[0];
+const debtLine = x => calc.activeLines(x).filter(l => l.type === 'debt')[0];
+function lena1(inst) { const ff = JSON.parse(JSON.stringify(LV.FF)); if (inst != null) ff.l.debts[0].d.inst = 'R ' + inst; const s = LV.build(OV, ff); check.settleAll(s); return s; }
+test('(1) a policy schedule keeps its printed debt name, takes no bank, payer or instalment from the current Fact Find; the Fact Find\'s name is one amber note in Checks', () => {
+  const s = lena1(7100), l = debtLine(polOf(s));
+  assert.strictEqual(l.debt, 'House - Ridgeway', 'the schedule\'s own name (3.10.22 renamed it)'); assert.ok(!l.docDebt);
+  assert.notStrictEqual(l.bank, 'Absa', 'no bank from the current Fact Find');
+  assert.notStrictEqual(calc.lineVal(l, 'life', 'monthly'), 7100, 'never the current Fact Find\'s instalment');
+  assert.ok(!(l.oldsrc && l.oldsrc['life.monthly'] && l.oldsrc['life.monthly'].kind === 'factfind-json'));
+  assert.ok(probs(s).some(x => x.id === 'debt.ffname' && x.line === l.id && /^House - Ridgeway: Fact Find: House - Elmwood \(Primary\) \(Absa\)\.$/.test(x.message)));
+  /* the classic overview of its time gives the instalment; with none, an older Fact Find */
+  docs.applyOldFigures(s, { date: '01/06/2025', blocks: [{ kind: 'policy', number: POLNO, debts: [{ name: 'House - Ridgeway', bank: 'Bank R', instalment: 11000 }] }] }, 'WR Overview - 01.06.25 - (Voss, Lena).pdf', '01/06/2025'); check.settleAll(s);
+  const l2 = debtLine(polOf(s)); assert.strictEqual(l2.debt, 'House - Ridgeway'); assert.strictEqual(calc.lineVal(l2, 'life', 'monthly'), 11000, 'the classic overview\'s instalment'); assert.strictEqual(l2.bank, 'Bank R', 'and its bank');
+  const s2 = lena1(7100), d2 = debtLine(polOf(s2)); d2.life.monthly = null; d2.lsd.monthly = null; delete d2.oldsrc; check.settleAll(s2);
+  assert.ok(!calc.isNum(d2.life.monthly), 'missing stays missing: never the current Fact Find\'s');
+  docs.applyOldFigures(s2, { date: '05/03/2024', blocks: [{ kind: 'factfind', debts: [{ name: 'House - Ridgeway', instalment: 10500 }] }] }, 'WR Fact Find - 05.03.24 - (Lena Voss).pdf', '05/03/2024'); check.settleAll(s2);
+  assert.strictEqual(d2.life.monthly, 10500, 'the older Fact Find of its time');
+  assert.ok(probs(s2).some(x => x.id === 'oldfig' || x.id === 'src.note'), 'its source named in Checks');
+});
+test('(1) every quote takes the CURRENT Fact Find\'s debt matched by amount and term (its name, bank and instalment), the printed cover kept, the printed name in docDebt; the servicing comparison still pairs it with the schedule\'s line', () => {
+  const s = lena1(7100);
+  calc.allQuotes(s).forEach(q => { const l = debtLine(q); if (!l) return;
+    assert.strictEqual(l.debt, 'House - Elmwood (Primary)', q.number); assert.strictEqual(l.docDebt, 'House - Ridgeway');
+    assert.strictEqual(l.bank, 'Absa'); assert.strictEqual(calc.lineVal(l, 'life', 'monthly'), 7100); assert.strictEqual(calc.lineVal(l, 'life', 'lump'), 1250000); });
+  const inc = calc.allQuotes(s).filter(q => q.number === LV.CP.increase)[0];
+  const rows = calc.servicingDiff(s, inc).rows.filter(r => r.type === 'debt');
+  assert.deepStrictEqual(rows.map(r => [r.status === 'added' || r.status === 'removed' ? r.status : 'paired', r.now && r.now.debt, r.next && r.next.debt]), [['paired', 'House - Ridgeway', 'House - Elmwood (Primary)']], 'the schedule\'s printed name beside the quote\'s Fact Find name: one debt, never "removed" and "new"');
+  assert.strictEqual(inc.kind, 'svincrease', 'so the straight increase stays an increase');
+});
+test('(1, guard: as on 3.10.23) a quote\'s debt is matched by amount and term, never by a stale name: a line printed with another debt\'s name but this home loan\'s cover and term is the home loan', () => {
+  const ff = JSON.parse(JSON.stringify(LV.FF)); ff.l.debts.push({ d: { type: 'Vehicle finance', prov: 'Wesbank', desc: 'Car - Polo', bal: 'R 320 000.00', inst: 'R 3 100.00', term: '72 months', payer: 'Client' } });
+  const s = LV.build(OV, ff), q = calc.allQuotes(s).filter(x => x.number === LV.CP.shortfall)[0], l = debtLine(q); l.debt = 'Car - Polo'; l.bank = ''; check.settleAll(s);
+  assert.strictEqual(l.debt, 'House - Elmwood (Primary)'); assert.strictEqual(l.bank, 'Absa'); assert.strictEqual(calc.lineVal(l, 'life', 'monthly'), 12400);
+  /* another term: not this home loan */
+  const s3 = LV.build(OV, ff), q3 = calc.allQuotes(s3).filter(x => x.number === LV.CP.shortfall)[0], l3 = debtLine(q3); l3.debt = 'House - Hilltop'; l3.term = '300 months'; check.settleAll(s3);
+  assert.strictEqual(l3.debt, 'House - Hilltop');
+});
+test('(1) a saved file 3.10.22 renamed opens with the schedule\'s own debt name again; the bank the current Fact Find gave it goes; a name Paul typed stays', () => {
+  const s = lena1(), l = debtLine(polOf(s));
+  l.docDebt = l.debt; l.debt = 'House - Elmwood (Primary)'; l.bank = 'Absa'; l.via = { debt: 'from the Fact Find', bank: 'from the Fact Find' };          // as 3.10.22 / 3.10.23 saved it
+  const o = store.fromJSON(store.toJSON(s)); check.settleAll(o); const lo = debtLine(polOf(o));
+  assert.strictEqual(lo.debt, 'House - Ridgeway'); assert.ok(!lo.docDebt); assert.ok(!lo.bank); assert.ok(!lo.via || (!lo.via.debt && !lo.via.bank));
+  const t = lena1(), lt = debtLine(polOf(t)), pi = t.blocks.policies.items.indexOf(polOf(t)), li = polOf(t).lines.indexOf(lt);
+  store.setPath(t, 'blocks.policies.items.' + pi + '.lines.' + li + '.debt', 'House - Typed by Paul'); check.settleAll(t);
+  assert.strictEqual(debtLine(polOf(store.fromJSON(store.toJSON(t)))).debt, 'House - Typed by Paul');
+});
