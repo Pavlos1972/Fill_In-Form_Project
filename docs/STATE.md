@@ -12,7 +12,7 @@
 
 ## 3.10.22 RELEASED (PR 182, squash `a3c586b`, 11 Dec; Tests 48842327856 on `b3c6930`; fresh Publish run 48842729955 deploy success; ZIP sent). FREEZE IS NOW IN FORCE. INSTALLED on Paul's laptop (fingerprint `b65b6b88db0eef7e` = release; live site 3.10.22). STAND BY: no new work until WR Skills Fixes 1's audit of a real Load and Save shows something WRONG.
 
-## 3.10.23 RELEASED (Paul's merge, 12 Dec): PR 183, `323f1cf`; Tests 48957834135 on `ad07748`; Publish 48957908312 deploy success; ZIP sent. NEXT: the Fix Skills chat installs it; FREEZE (rule 38) in force: stand by.
+## 3.10.23 RELEASED (Paul's merge, 12 Dec): PR 183, `323f1cf`; Tests 48957834135 on `ad07748`; Publish 48957908312 deploy success; ZIP sent. INSTALLED on Paul's laptop (fingerprint `4b79955f7e82af08`; live site 3.10.23). FREEZE (rule 38) in force: stand by.
 
 ## 3.10.23 (was): fix (4) BUILT (browser suite 4,226 checks, 0 failed) (signed premium as before; amber `counter.reissue`; amber `counter.noload` on Paul's 10:24 addition, only when NOTHING printed explains it: start date moved or rate set changed = nothing shown, Paul 10:28; browser 4,227). Tests: unit `overview-studio31023` 9 (7-9 fail on `1650993`), browser 18 checks (5 new fail on `1650993`); round120 / round130 one old-rule assertion each changed to rule 39. npm 1,926/0. Posted READY FOR RETEST; NEXT: WR Skills Fixes 1's retest, then only Paul's own typed "merge" (release routine; block: Studio 3.10.22 -> 3.10.23, no key, display + checks).
 
