@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.25: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 17:26; a freeze fix release, rule 38)
+
+- No Fact Find id or list change. `READER` stays **3.10.24**. Contract revision **fff** (optional keys ADDED, none removed or renamed; to be approved by WR Skills Fixes 1): `astuteNo` on an investment and a group fund (Astute's account number, kept apart from `policyNo`); `returnBasis` may now read "Classic overview dd/mm/yyyy" or "Awaiting from <provider>"; on a quote `oldCounter` / `oldCounterOf` (an old counter offer untied on Open) and `goneFile` / `replacedById` (a quote whose file is gone, replaced by an amended one).
+
 ## Client Overview Studio 3.10.24: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 14:53; a freeze fix release, rule 38)
 
 - No key added (contract revision stays eee), no Fact Find id or list change. `READER` moves to **3.10.24** (`READS.household`, the retest of `74edadd`): a BrightRock quote with the household misread shape (life cover lump AND monthly = lump sum disability lump AND monthly) and no printed total to prove it is read again ONCE on the next Load; `documents[].reader` then says 3.10.24 (no new key). The BrightRock prompt adds the column-heading rule. Saved-file effects: on opening, a policy debt line 3.10.22 renamed from the Fact Find (`via.debt` "from the Fact Find" with `docDebt`) gets its schedule name back (`docDebt` removed) and a bank the current Fact Find gave it is removed; duplicate investments and proposals are marked `removed: true` (never deleted); a corrected household line carries the existing `fixed['life.lump']` (`from` 'household-text' or 'household-total'); a quote's death line may carry `via['life.monthly']` "from policy ..." (the existing `via`).

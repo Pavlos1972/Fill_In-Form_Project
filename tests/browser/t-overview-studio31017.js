@@ -23,7 +23,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(st.tot && !/R0\.00/.test(st.tot) && /Not on file/.test(st.tot) && /N\/A/.test(st.tot), '(e) Studio: the Total row says Not on file / N/A, never R0.00: ' + st.tot);
   ok(/Total employee contributions: Not on file/.test(st.foot) && /Total employer contributions: N\/A/.test(st.foot) && !/R0\.00/.test(st.foot), '(e) Studio: the total sentences: ' + st.foot);
   await p.evaluate(() => { OV.app.go('other'); }); await p.waitForTimeout(300);
-  const will = await p.evaluate(() => { const r = [...document.querySelectorAll('#main table.ovt.oth tr.pol')].find(x => /(^|\n)Will(\n|$)/.test(x.cells[0].innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+  const will = await p.evaluate(() => { const r = [...document.querySelectorAll('#main table.ovt.oth tr.pol')].find(x => /(^|\n)(Will|Will & legacy protection plan)(\n|$)/.test(x.cells[0].innerText)          /* Studio 3.10.25 (item 3): one row when the will and the legacy plan are one provider */); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
   ok((will.match(/CL000777/g) || []).length === 1, '(d) the Will row carries the Capital Legacy plan\'s number once: ' + will);
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   await p.evaluate(() => OV.present.go('retire')); await p.waitForTimeout(300);

@@ -1028,7 +1028,7 @@
   }
   function invRow(i) {
     var at = state.blocks.investments.items.indexOf(i), p = 'blocks.investments.items.' + at, vs = i.valueSource || {};
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(i) + ' <b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small>' + (calc.letterText(i) ? '<small class="d lettr">' + esc(calc.letterText(i)) + '</small>' : '') + bkText(i) + '<span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + (i.policyNo ? esc(i.policyNo) : '<span class="none nof">Not on file</span>') + '</td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none nof">Not on file</span>') +
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(i) + ' <b>' + esc(calc.tradeName(i.provider) || 'Investment') + '</b><small class="d">' + esc(i.product || '') + '</small>' + (calc.letterText(i) ? '<small class="d lettr">' + esc(calc.letterText(i)) + '</small>' : '') + bkText(i) + '<span class="dvrow">' + vb(p) + seeBtn(i.id) + '</span></td><td class="c">' + numCell(i) + '</td><td class="c">' + (i.startDate ? esc(i.startDate) : '<span class="none nof">Not on file</span>') +
       '</td><td class="c">' + (i.letter && !calc.isNum(i.gross) ? '<span class="na notdoc">' + calc.NOT_ON_FILE + '</span>' : amt(i.gross)) + '</td><td>' + srcText(vs, i.valueDate)          /* Studio 3.10.18 (item l): a plan known from its welcome letter: the value is Not on file */ + pickHTML(i, p, ['gross', 'monthly']) + '</td><td class="c">' + (calc.isNum(i.monthly) ? '<span class="a">' + RP(i.monthly) + '</span><small class="pm">p.m.</small>' : amt(null)) + '</td><td class="c">' + rorShow(i) + '</td></tr>';
   }
   function invTots() { var pi = calc.personalInvestments(state), sh = calc.invShow(pi), nof = '<span class="na notdoc">' + calc.NOT_ON_FILE + '</span>'; return '<tr class="tot grand"><td>Total</td><td></td><td></td><td class="c">' + (calc.isNum(sh.gross) ? amt(sh.gross) : nof) + '</td><td></td><td class="c">' + (calc.isNum(sh.monthly) ? '<span class="a">' + RP(sh.monthly) + '</span><small class="pm">p.m.</small>' : nof) + '</td><td></td></tr>'; }          // Studio 3.10.17 (e): never R0.00 for nothing
@@ -1043,11 +1043,12 @@
   function invFromRisk() { var l = calc.investFromRisk(state); return l.length ? '<div class="invrisk">' + l.map(function (it) { return '<small class="amberline d" data-invrisk="1">' + esc(calc.investFromRiskText(it)) + '</small>'; }).join('') + '</div>' : ''; }          /* Studio 3.10.10 (row 12) */
 
   /* ---------- 7.4 Retirement funds: every RA, pension, provident and preservation fund ---------- */
+  function numCell(x) { var ns = calc.numShown(x); return ns.text ? (ns.astute ? '<small class="astno">' + esc(ns.text) + '</small>' : esc(ns.text)) : '<span class="none nof">Not on file</span>'; }          // Studio 3.10.25 (item 1)
   function fundRow(f) {
     var it = f.item, p = 'blocks.' + f.block + '.items.' + state.blocks[f.block].items.indexOf(it), poi = '<span class="na notdoc" title="No payslip on file">POI needed</span>';
     var ee = calc.isNum(f.employee) ? '<span class="a">' + RP(f.employee) + '</span><small class="pm">p.m.</small>' + (f.employeeFrom ? '<small class="d ffsrc">' + esc(f.employeeFrom) + '</small>' : '') + (f.type === 'RA' && calc.isNum(f.increase) ? '<small class="d">+' + esc(calc.fmtPct(f.increase)) + ' a year</small>' : '') : (f.employerFund ? poi : amt(null));
     var er = f.employer === 'N/A' ? '<span class="na">N/A</span>' : (calc.isNum(f.employer) ? '<span class="a">' + RP(f.employer) + '</span><small class="pm">p.m.</small>' : poi);
-    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(it) + ' <b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + (f.administrator ? '<small class="d admin">administered by ' + esc(f.administrator) + '</small>' : '') + bkText(it) + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + (f.policyNo ? esc(f.policyNo) : '<span class="none nof">Not on file</span>') + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none nof">Not on file</span>') +
+    return '<tr class="pol" data-row="' + p + '"><td>' + stb(p) + bkIcon(it) + ' <b>' + esc(calc.tradeName(f.provider) || 'Fund') + '</b><small class="d">' + esc(f.product || '') + '</small>' + (f.administrator ? '<small class="d admin">administered by ' + esc(f.administrator) + '</small>' : '') + bkText(it) + (f.employerFund ? '<small class="d">Through employer</small>' : '') + '<span class="dvrow">' + vb(p) + seeBtn(it.id) + '</span></td><td class="c">' + esc(f.type) + '</td><td class="c">' + numCell(f) + '</td><td class="c">' + (f.startDate ? esc(f.startDate) : '<span class="none nof">Not on file</span>') +
       '</td><td class="c">' + amt(f.value) + '</td><td>' + srcText(f.source, f.date) + pickHTML(it, p, f.block === 'investments' ? ['gross', 'monthly'] : ['value']) + '</td><td class="c">' + ee + (f.words ? '<small class="d src cwords">' + esc(calc.contribLine(f.words)) + '</small>' : '') + '</td><td class="c">' + er + '</td><td class="c">' + rorShow(it) + '</td></tr>';
   }
   function poiCell(v, poi) { if (v === 'N/A' || v === calc.NOT_ON_FILE) return '<span class="na' + (v === 'N/A' ? '' : ' notdoc') + '">' + v + '</span>'; return poi && !(calc.isNum(v) && v > 0) ? '<span class="na notdoc">POI needed</span>' : '<span class="a">' + RP(v) + '</span>' + (poi ? '<small class="d"><span class="na notdoc">POI needed</span></small>' : ''); }          // Studio 3.1: with no payslip a total of nothing says POI needed, never R0
@@ -1070,7 +1071,7 @@
     [['medical', 'Medical aid', 'No medical aid.'], ['gap', 'Gap cover', 'No gap cover.'], ['will', 'Will', 'No will recorded.'], ['legacy', 'Legacy protection plan', ''], ['shortterm', 'Short-term insurance', 'No short-term insurance recorded.']].forEach(function (r) {
       var it = by(r[0]); if (!it) return;
       if (r[0] === 'legacy' && (!holdsOther(it) || same)) return;          // the legacy plan is part of the Will row when it is the same provider (never a second empty row)
-      rows.push({ it: it, label: r[1], none: r[2], with: r[0] === 'will' && same ? leg : null, leg: r[0] === 'will' ? (leg && (same || !holdsOther(leg)) ? leg : null) : r[0] === 'legacy' ? it : null });          // Studio 3.10.6: the legacy plan the Will row carries (its schedule buttons sit on the row)
+      rows.push({ it: it, label: r[0] === 'will' && same ? calc.WILL_LEGACY : r[1], none: r[2], with: r[0] === 'will' && same ? leg : null, leg: r[0] === 'will' ? (leg && (same || !holdsOther(leg)) ? leg : null) : r[0] === 'legacy' ? it : null });          // Studio 3.10.6: the legacy plan the Will row carries (its schedule buttons sit on the row)
     });
     return rows;
   }
@@ -1086,7 +1087,7 @@
       var it = r.it, at = state.blocks.other.items.indexOf(it), p = 'blocks.other.items.' + at, w = r.with, has = holdsOther(it) || !!w, fo = (state.factFind && state.factFind.facts && state.factFind.facts.other) || {}, ffb = ({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).broker;
       var ffans = String(({ medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm }[it.key] || {}).value || '').trim();          // "No gap cover." only when the Fact Find says none
       var bname = it.broker || (ffb && !/^(other broker|paul k)$/i.test(ffb) ? ffb : '');          // spec 4.2: the other broker's name (short-term: Cameron Maritz)
-      var plan = [it.product, it.policyNo, it.startDate ? 'start ' + it.startDate : ''].filter(Boolean).join(' · ') + (w ? (it.product ? ' · ' : '') + 'Legacy plan ' + [w.product, w.policyNo].filter(Boolean).join(' ') : '');
+      var plan = calc.willPlan(it, w);          // Studio 3.10.25 (item 3): a separator between every part
       var note = calc.noteNoBroker(it.note) + (it.key === 'shortterm' ? (it.note ? ' · ' : '') + 'Managed by Cameron Maritz' : ''), lgm = r.leg || (it.key === 'will' && !rows.some(function (o2) { return o2.leg; })) ? calc.legacyMissing(state) : '';
       return '<tbody><tr class="pol" data-row="' + p + '"><td>' + stb(p) + '<b>' + esc(r.label) + '</b><span class="dvrow">' + legRowBtns(r.leg) + seeBtn(it.id) + '</span>' + (lgm ? '<small class="legmiss">' + esc(lgm) + '</small>' : '') + '</td><td>' + (has ? esc(calc.tradeName(it.company) || (w && calc.tradeName(w.company)) || '') || '<span class="none">&ndash;</span>' : (/^(no|none)$/i.test(ffans) ? '<span class="none">' + esc(r.none) + '</span>' : '<span class="none">&ndash;</span>')) + '</td><td>' + esc(plan) + '</td><td>' + (has || bname || it.ffBroker ? bkCell(it, it.key) : '') + '</td><td><small>' + esc(note) + '</small></td></tr></tbody>' +
         (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="5">' + otherCard(it, at) + (w ? otherCard(w, state.blocks.other.items.indexOf(w)) : '') + '</td></tr></tbody>' : '');
@@ -1384,7 +1385,7 @@
 
   /* ---------- block 8: current investments ---------- */
   /* Round 2.7 (rulebook section 5): the rate of return only as the provider states it, with its basis ("p.a. (IRR to 30/09/2026)") under it; never worked out by the page. */
-  function rorShow(i) { return calc.isNum(i.returnRate) ? pctShow(i.returnRate) + (i.returnBasis ? '<small class="d">' + esc(i.returnBasis) + '</small>' : '') : '<span class="none" title="Filled only when the provider states a rate of return">&ndash;</span>'; }
+  function rorShow(i) { return calc.isNum(i.returnRate) ? pctShow(i.returnRate) + (i.returnBasis ? '<small class="d">' + esc(i.returnBasis) + '</small>' : '') : (i.returnBasis ? '<small class="d">' + esc(i.returnBasis) + '</small>' : '<span class="none" title="Filled only when the provider states a rate of return">&ndash;</span>'); }          // Studio 3.10.25 (item 2): words as printed (Awaiting from <provider>)
   function invCard(it, i) { return withClient(invCard0(it, i), 'blocks.investments.items.' + i, it); }
   function invCard0(it, i) {
     var p = 'blocks.investments.items.' + i; if (!it.valueSource) it.valueSource = { kind: null, date: null, file: null };
@@ -2227,6 +2228,7 @@
     };
     return textP.catch(function () { return ''; }).then(function (t) {
       var local = String(t || '').trim() ? D.classicBlocks(t) : null;
+      if (local && !isFF) local.investments = D.classicReturns(t, state);          // Studio 3.10.25 (item 2): the rate of return column, read on this computer for the investments on file
       if (local && !D.isEmptyRead('oldfig', local)) return done(local, 'read on this computer from its text');
       var why = !String(t || '').trim() ? 'it has no text this page can read (a scan or picture)' : 'its text has no block with a figure this page could match';
       if (!missing && !read) return { skip: true };          /* Studio 3.10.7: the newest overview is always read; with no key and nothing missing it is simply left */
@@ -2365,11 +2367,14 @@
         var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }), reviewStartKey());
         pk.skipped.forEach(function (x) { log.push({ msg: x.name + ': not read for figures: ' + x.why + '.', warn: false }); });
         var noOv = !pk.overview && !o.block && !o.oneFile;
-        return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); }).then(function () {
+        /* Studio 3.10.25 (item 4, WR Skills Fixes 1): then, while a current policy still misses a figure of its time (a debt's instalment or bank, the death-related income portion), the next OLDER classic overview, newest first */
+        var back = function (i) { if (i >= pk.older.length || !D.policyGaps(state).length) return Promise.resolve(); log.push({ msg: pk.older[i].name + ': an older classic overview, read because a current policy still misses a figure of its time.', warn: false }); return chain([pk.older[i].item], function () { return Object.assign({}, o, { block: 'oldfig' }); }).then(function () { return back(i + 1); }); };
+        return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); }).then(function () { return back(0); }).then(function () {
           if (noOv) D.deathMissing(state).forEach(function (x) { log.push({ msg: D.ownerName(x.ow.o) + ': its death-related income portion stays missing: no classic overview was found or ticked in the client\u2019s 1. Overview folder.', warn: true }); });          /* Studio 3.10.2 (item 1c): never silent */
         });
       })
-      .then(function () { return readCessions(o.cessions || [], log); })          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
+      .then(function () { return readCessions(o.cessions || [], log); })
+      .then(function () { var nf = o.folders ? D.folderNumbers(state, o.folders) : 0; if (nf) log.push({ msg: nf + (nf === 1 ? ' investment or fund number was' : ' investment or fund numbers were') + ' taken from its policy folder\u2019s name (Astute\u2019s account number is shown small beside it).', warn: false }); })          /* Studio 3.10.25 (item 1) */          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
         if (!o.pool && !files.length) return null;
         var pool = (o.pool || []).concat(files), stale = calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).filter(function (x) { return ((x.cmp && calc.cmpStale(x.cmp)) || (!x.cmp && x.cmpFile)) && (calc.cmpApplies(x) || x.cmpFile) && ownGuideNo(x).some(function (n) { return !o.guides[n]; }); });
@@ -2711,9 +2716,10 @@
           if (res.docsPartial) notes.push({ msg: 'The search of the client’s other folders stopped at its time limit, so some documents may be missing.', warn: true });
           if (res.partial) notes.push({ msg: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ' (not fully read: ' + res.unfinished.join('; ') + ')' : '') + '.', warn: true });
           { var here = {}; res.files.forEach(function (f) { here[f.name] = true; }); var gone = {}; (state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !here[d.file] && d.block !== 'factfind') gone[d.file] = true; });
-            Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); }); }          /* Studio 3.10.7 (Paul 10:41) */
+            Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); });          /* Studio 3.10.7 (Paul 10:41) */
+            D.goneQuotes(state, here).forEach(function (x) { notes.push(x); }); }          /* Studio 3.10.25 (item 6) */
           var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
-          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess, autoCounter: true });
+          ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess, autoCounter: true, folders: (res.groups || []).map(function (g) { return g.p; }).filter(Boolean) });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });
       }).catch(function (e) { abandonSearch(); toast('Something went wrong while listing the documents (' + ((e && e.message) || e) + ').', 8000); });
     }

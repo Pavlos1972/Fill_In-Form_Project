@@ -90,7 +90,7 @@ test('item 6: the overview\'s saved file and its PDF are "WR Overview - (Surname
 test('item 7 (REPLACED by Studio 3.8, Paul item 6): the newest overview is read, INCLUDING the one prepared for this review; a figure is taken only from its block with the same CP number', () => {
   const pk = docs.pickOldSources([{ name: 'WR Overview - 04.12.26 - (Dekker, Mira).pdf', dir: '1. Overview \\ 2026', date: '04/12/2026', item: 'today' }, { name: 'WR Overview - 20.11.25 - (Dekker, Mira).pdf', dir: '1. Overview \\ 2025', date: '20/11/2025', item: 'last' }], 20261201);
   assert.strictEqual(pk.overview && pk.overview.item, 'today');
-  assert.ok(pk.skipped.some(x => x.item === 'last'));
+  assert.ok(pk.older.some(x => x.item === 'last') && !pk.skipped.some(x => x.item === 'last'), 'Studio 3.10.25 (item 4): the older one is read only while a figure is still missing (it was never read)');
 });
 
 test('item 8: the policy\'s own guide is also looked for by its policy number (BR CMPO - <policy no>, Policy Schedules); the schedule\'s annual benefit increase per need, the debt\'s 0% shown', () => {
@@ -108,6 +108,6 @@ test('item 9: a Capital Legacy will number, start date and premium from an older
 });
 
 test('the page is 3.7 or later, the layout stays 0.1; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.[789](\.[12])?$|^3\.9\.[134]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24))?$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[abcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[ab]))').test(app('overview.html')), f));
+  assert.ok(/^3\.[789](\.[12])?$|^3\.9\.[134]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25))?$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[abcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[abc]))').test(app('overview.html')), f));
 });

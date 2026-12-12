@@ -405,7 +405,7 @@
         var fyears = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); });
         for (var fy = 0; fy < fyears.length; fy++) await fu(fyears[fy].handle, [k.name, fyears[fy].name]);
       } else if (RULES.overview.test(nk)) {                                                          // Studio 3.2 (item 2): the client's OLD overviews (Excel or PDF named Overview), read only for a figure a newer document does not print; never changed
-        var ovf = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && /overview/i.test(e[0]) && /\.(xlsx|xls|pdf)$/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); } catch (er) { skip(rel.join(' \\ '), er); } };
+        var ovf = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && ((/overview/i.test(e[0]) && /\.(xlsx|xls|pdf)$/i.test(e[0])) || (rel.length === 1 && /\.xlsx$/i.test(e[0])))) out.push({ name: e[0], rel: rel, handle: e[1] }); }          /* Studio 3.10.25 (item 4): the classic overview's Excel file at the top of 1. Overview, whatever its name */ catch (er) { skip(rel.join(' \\ '), er); } };
         await ovf(k.handle, [k.name]);
         var oys = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); });
         for (var oy = 0; oy < oys.length; oy++) await ovf(oys[oy].handle, [k.name, oys[oy].name]);

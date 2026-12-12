@@ -40,9 +40,9 @@ function setup(o) {
 }
 
 test('the page is 3.10.21 (compared as decimals), the changed scripts carry new tags', () => {
-  assert.ok(['3.10.21', '3.10.22', '3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion);
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211[fg]|20261212a|20261212b)').test(app('overview.html')), f + ' has the new tag'));
-  assert.ok(/folders\.js\?v=(?:20261211[fg]|20261212a|20261212b)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211[fg]|20261212a|20261212b)/.test(app('overview.html')));
+  assert.ok(['3.10.21', '3.10.22', '3.10.23', '3.10.24', '3.10.25'].includes(schema.pageVersion), schema.pageVersion);
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211[fg]|20261212a|20261212b|20261212c)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(/folders\.js\?v=(?:20261211[fg]|20261212a|20261212b|20261212c)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211[fg]|20261212a|20261212b|20261212c)/.test(app('overview.html')));
 });
 
 test('item 1: the Counter Offer Letter folder\'s NEWEST year is read, older years are history; the BR COL names are a letter and a quote', () => {
