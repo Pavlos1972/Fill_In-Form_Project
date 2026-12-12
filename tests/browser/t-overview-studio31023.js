@@ -73,10 +73,13 @@ srv.listen(0, async () => {
     const CK = await p.evaluate(() => OV.app.last.problems.filter(x => /^counter\.(reissue|noload)$/.test(x.id)).map(x => x.id + '|' + x.severity + '|' + x.message));
     ok(CK.length === 1 && CK[0] === 'counter.reissue|amber|BrightRock re-issued the signed quote as CP 130000005 from 01/01/2027 at R2,876.40 (was R2,900.00, signed CP 130000001, start 01/12/2026), difference -R23.60. The counter offer\'s premium before is the signed R2,900.00.', '(4) one amber re-issue check, to the cent; with a loading no premium query: ' + CK.join(' / '));
     ok(!/re-issued|query with/.test(PDF), '(4) the PDF has no adviser wording');
-    /* (4, Paul 10:24) no loading: the counter offer must cost the signed R2,900.00; R2,876.40 is an amber query */
+    /* (4, Paul 10:24 / 10:28) no loading: an explained difference (the start date moved 01/12/2026 to 01/01/2027) shows NOTHING; the same start date makes R2,876.40 against the signed R2,900.00 an amber query */
     await p.evaluate(() => { const c = OV.calc.allQuotes(OV.app.state).filter(q => q.counterOf && q.number === '130000006')[0]; c.terms.loadings = []; c.offer.revPremium = 2876.4; c.offer.quotePremium = 2876.4; c.premium = 2876.4; OV.app.go('policies'); }); await p.waitForTimeout(400);
+    const CK1 = await p.evaluate(() => OV.app.last.problems.filter(x => x.id === 'counter.noload').length);
+    ok(CK1 === 0, '(4) no loading, start date moved: explained, no check and no note (' + CK1 + ')');
+    await p.evaluate(() => { const c = OV.calc.allQuotes(OV.app.state).filter(q => q.counterOf && q.number === '130000006')[0]; c.offer.startDate = '01/12/2026'; OV.app.go('policies'); }); await p.waitForTimeout(400);
     const CK2 = await p.evaluate(() => OV.app.last.problems.filter(x => x.id === 'counter.noload').map(x => x.severity + '|' + x.message));
-    ok(CK2.length === 1 && CK2[0] === 'amber|No loading on this counter offer, so its premium should equal the signed quote: signed CP 130000001 R2,900.00 (start 01/12/2026) vs counter offer CP 130000006 R2,876.40 (start 01/01/2027), difference -R23.60; the letter names the signed quote as re-issued CP 130000005 R2,876.40 (start 01/01/2027): query with BrightRock.', '(4) no loading: one amber query naming both: ' + CK2.join(' / '));
+    ok(CK2.length === 1 && CK2[0] === 'amber|No loading on this counter offer, so its premium should equal the signed quote: signed CP 130000001 R2,900.00 (start 01/12/2026) vs counter offer CP 130000006 R2,876.40 (start 01/12/2026), difference -R23.60; the letter names the signed quote as re-issued CP 130000005 R2,876.40 (start 01/12/2026): query with BrightRock.', '(4) no loading, nothing printed explains it: one amber query naming both: ' + CK2.join(' / '));
     /* once the client signs the counter offer, it is the accepted change */
     await p.evaluate(() => { const c = OV.calc.allQuotes(OV.app.state).filter(q => q.counterOf && q.number === '130000006')[0]; c.status = 'accepted'; OV.app.go('policies'); }); await p.waitForTimeout(400);
     const PEND2 = await p.evaluate(() => [...document.querySelectorAll('#main .pendrow')].map(e => e.innerText).join(' | '));

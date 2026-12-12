@@ -835,7 +835,7 @@
   }
   /* Studio 3.10.23 fix (4) (rule 39, Paul 12/12 10:21 and 10:24): the signed quote a counter offer counters, against the letter's "original Cover Proposal". BrightRock re-issues and re-prices the signed quote under a new CP when the
      start date moves, so the letter may name a CP that is not the signed one. And a counter offer with NO loading (exclusions only, or nothing) must cost exactly what the signed quote costs, to the cent.
-     { signed, signedNo, signedPremium, signedStart, reissued: { no, premium, start } | null, loading, noLoadDiff: the difference in rand when there is no loading and the premiums differ by a cent or more, else null } */
+     { signed, signedNo, signedPremium, signedStart, reissued: { no, premium, start } | null, loading, explained: 'start' | 'rates' | null, noLoadDiff: the difference in rand when there is no loading, nothing printed explains it and the premiums differ by a cent or more, else null } */
   function counterSigned(state, c) {
     var root = c && c.counterOf ? parentOf(state, c) : null; if (!root) return null;
     var off = c.offer && typeof c.offer === 'object' ? c.offer : {}, dg = function (v) { return String(v == null ? '' : v).replace(/\D/g, ''); };
@@ -843,8 +843,12 @@
     var reissued = oNo && dg(oNo) !== dg(sNo) ? { no: oNo, premium: isNum(off.origPremium) ? off.origPremium : null, start: String(off.startDate || '').trim() } : null;
     var loading = ((c.terms && c.terms.loadings) || []).some(function (l) { return l && isNum(l.pct) && l.pct > 0; });
     var pr = counterPremium(state, c), after = pr && isNum(pr.after) ? pr.after : null;
-    var noLoadDiff = !loading && isNum(root.premium) && isNum(after) && cents(after) !== cents(root.premium) ? r2(after - root.premium) : null;
-    return { signed: root, signedNo: sNo, signedPremium: isNum(root.premium) ? root.premium : null, signedStart: String(root.startDate || '').trim(), counterNo: counterNo(c), counterPremium: after, counterStart: String(c.startDate || off.startDate || '').trim(), reissued: reissued, loading: loading, noLoadDiff: noLoadDiff };
+    var sStart = String(root.startDate || '').trim(), cStart = String(c.startDate || off.startDate || '').trim(), dk = function (d) { var x = schema.parseDMY(d); return x ? x.y * 10000 + x.m * 100 + x.d : 0; };
+    var sRates = norm(normRates(root.rates)), cRates = norm(normRates(c.rates));
+    /* Paul 12/12 10:28: a no-loading difference the printed documents explain (the start date moved, so a policy anniversary may fall in between; the rate set changed) shows NOTHING: the overview never highlights a decrease in cover */
+    var explained = (dk(sStart) && dk(cStart) && dk(sStart) !== dk(cStart)) ? 'start' : (sRates && cRates && sRates !== cRates) ? 'rates' : null;
+    var noLoadDiff = !loading && !explained && isNum(root.premium) && isNum(after) && cents(after) !== cents(root.premium) ? r2(after - root.premium) : null;
+    return { signed: root, signedNo: sNo, signedPremium: isNum(root.premium) ? root.premium : null, signedStart: sStart, counterNo: counterNo(c), counterPremium: after, counterStart: cStart, reissued: reissued, loading: loading, explained: explained, noLoadDiff: noLoadDiff };
   }
   /* The Studio banner on the live counter offer's card (item 8): 'BrightRock counter offer: <what changed per pillar>. Premium <unchanged at R x / R x to R y>. Offer expires <date>. Not yet signed.' */
   function counterBanner(state, c) {

@@ -98,7 +98,7 @@ test('(1, side effect) the red servicing note "make sure they are included in th
    "original Cover Proposal". The counter offer's premium before is the SIGNED premium, to the cent; an amber Studio check names both. A counter offer with no loading must cost what the signed quote costs. */
 function setup4(o) {
   const r = setup(), off = r.c.offer;
-  r.root.startDate = '01/12/2026'; off.origPremium = 2876.4; off.startDate = '01/01/2027'; off.revPremium = o.rev; r.c.premium = o.rev;
+  r.root.startDate = '01/12/2026'; off.origPremium = 2876.4; off.startDate = o.start || '01/01/2027'; if (o.rates) r.c.rates = o.rates; off.revPremium = o.rev; r.c.premium = o.rev;
   if (o.loading) r.c.terms.loadings.push({ benefit: 'life', pct: 50, need: 'needs', column: 'death', st: 'ok' });
   check.settleAll(r.s);
   r.ck = check.run(r.s, { ran: true }).problems;
@@ -122,11 +122,16 @@ test('(4) an amber Studio check names the signed CP, premium and start date agai
   assert.strictEqual(ck.filter(x => x.id === 'counter.premium' && /original premium/.test(x.message)).length, 0, 'not said twice');
 });
 
-test('(4, Paul 10:24) no loading: the counter offer must cost what the signed quote costs, to the cent; a difference is an amber query naming both CPs, premiums, start dates and the re-issued CP. With a loading: no such check', () => {
-  const a = setup4({ rev: 2876.4 }), n = a.ck.filter(x => x.id === 'counter.noload');
-  assert.strictEqual(n.length, 1, 'exclusions only and the premium differs: one check'); assert.strictEqual(n[0].severity, 'amber');
-  assert.strictEqual(n[0].message, 'No loading on this counter offer, so its premium should equal the signed quote: signed CP 130000001 R2,900.00 (start 01/12/2026) vs counter offer CP 130000006 R2,876.40 (start 01/01/2027), difference -R23.60; the letter names the signed quote as re-issued CP 130000005 R2,876.40 (start 01/01/2027): query with BrightRock.');
-  assert.strictEqual(setup4({ rev: 2900 }).ck.filter(x => x.id === 'counter.noload').length, 0, 'the same premium to the cent: no check');
-  assert.strictEqual(setup4({ rev: 2900.01 }).ck.filter(x => x.id === 'counter.noload').length, 1, 'one cent is a difference');
-  assert.strictEqual(setup4({ rev: 3100, loading: true }).ck.filter(x => x.id === 'counter.noload').length, 0, 'with a loading a different premium is expected');
+test('(4, Paul 10:24 and 10:28) no loading: a premium the printed documents do not explain (same start date and rate set) is an amber query naming both CPs, premiums and the difference; an explained one (start date moved, rate set changed) shows NOTHING (the overview never highlights a decrease in cover); with a loading nothing', () => {
+  const a = setup4({ rev: 2876.4, start: '01/12/2026' }), n = a.ck.filter(x => x.id === 'counter.noload');
+  assert.strictEqual(n.length, 1, 'exclusions only, same start date and rate set, the premium differs: one check'); assert.strictEqual(n[0].severity, 'amber');
+  assert.strictEqual(n[0].message, 'No loading on this counter offer, so its premium should equal the signed quote: signed CP 130000001 R2,900.00 (start 01/12/2026) vs counter offer CP 130000006 R2,876.40 (start 01/12/2026), difference -R23.60; the letter names the signed quote as re-issued CP 130000005 R2,876.40 (start 01/12/2026): query with BrightRock.');
+  assert.strictEqual(setup4({ rev: 2900.01, start: '01/12/2026' }).ck.filter(x => x.id === 'counter.noload').length, 1, 'one cent is a difference');
+  assert.strictEqual(setup4({ rev: 2900, start: '01/12/2026' }).ck.filter(x => x.id === 'counter.noload').length, 0, 'the same premium to the cent: no check');
+  const moved = setup4({ rev: 2876.4 });
+  assert.strictEqual(moved.ck.filter(x => x.id === 'counter.noload').length, 0, 'the start date moved (01/12/2026 to 01/01/2027): explained, nothing');
+  const lower = moved.ck.filter(x => /^counter\.(noload|reissue)$/.test(x.id) && /(lower|reduc|decreas)/i.test(x.message) || /cover (is |that )?(slightly )?(lower|reduc|decreas)/i.test(x.message)); assert.deepStrictEqual(lower.map(x => x.id + ': ' + x.message), [], 'no check speaks of lower cover');
+  assert.strictEqual(setup4({ rev: 2876.4, start: '01/12/2026', rates: 'Smoker rates' }).ck.filter(x => x.id === 'counter.noload').length, 0, 'the rate set changed: explained, nothing');
+  assert.strictEqual(setup4({ rev: 2876.4, start: '01/12/2026', rates: 'Non-smoker rates' }).ck.filter(x => x.id === 'counter.noload').length, 1, 'the same rate set: still a query');
+  assert.strictEqual(setup4({ rev: 3100, loading: true, start: '01/12/2026' }).ck.filter(x => x.id === 'counter.noload').length, 0, 'with a loading a different premium is expected: nothing');
 });
