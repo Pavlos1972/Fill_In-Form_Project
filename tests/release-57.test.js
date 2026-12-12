@@ -19,7 +19,7 @@ test('the version is 5.7 and the changed scripts have a new tag', () => {
   assert.match(schema.released, /^December 2026$/, 'the line under the heading says when it was released');
   assert.match(app('js/build.js'), /var BUILD = '(?:5\.[789]|6\.[0123456](?:\.1)?)'/);
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.[789]|6\.[0123456](?:\.1)?)"/, f));
-  ['voice.js', 'voice-ai.js', 'listen.js', 'ui.js', 'schema.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201[abchjk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2a))))'), f));
+  ['voice.js', 'voice-ai.js', 'listen.js', 'ui.js', 'schema.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201[abchjk]|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[ab]))))'), f));
 });
 
 test('a small word inside a move phrase does not stop it (the sentence of the log, and others)', () => {

@@ -82,8 +82,8 @@ test('item 3: a guide on file that was not read says WHY; "scanned" only when it
 
 test('item 4: a servicing quote\'s death-related income portion of R0 beside a lump sum is filled from the newest overview\'s QUOTE block (by the quote\'s number); the Life total follows; one Checks line', () => {
   const s = marsh(), q = change(s), death = ofType(q, 'death');
-  assert.strictEqual(death.life.monthly, 0, 'the fixture: the servicing change prints R0 beside R3,000,000');
-  const before = calc.totals(q).life.monthly;
+  assert.ok(death.life.monthly === 0 || (death.via && /^from policy /.test(death.via['life.monthly'])), 'the fixture: the servicing change prints R0 beside R3,000,000 (Studio 3.10.24 item 3: the policy\u2019s figure stands in until an overview gives the quote\u2019s own)');
+  const before = calc.totals(q).life.monthly - (death.life.monthly || 0);
   const r = docs.applyOldFigures(s, { date: '01/12/2025', blocks: [
     { kind: 'policy', number: '700000001', deathIncomePortion: 38500 },
     { kind: 'quote', number: '120000002', policyNo: '700000001', deathIncomePortion: 41000, debts: [] },
@@ -117,8 +117,8 @@ test('item 5: a debt\'s bank is never carried from another debt: from the Fact F
   docs.applyOldFigures(s, { date: '01/12/2025', blocks: [{ kind: 'quote', number: '120000002', debts: [{ name: 'House - Oakview', bank: 'Nedbank', instalment: 11500 }, { name: 'House - Riverside', bank: 'Standard Bank', instalment: 32000 }] }] }, 'Client Overview.pdf', '01/12/2025');
   assert.strictEqual(riv.bank, 'Standard Bank'); assert.strictEqual(riv.oldsrc.bank.file, 'Client Overview.pdf');
   assert.strictEqual(calc.stdTable(q, s).rows.filter(r => r.type === 'debt')[0].bankNA, false);
-  /* the Fact Find's debt of the same name still gives its bank */
-  const pol = s.blocks.policies.items.filter(i => i.policyNo === '700000001')[0], oak = ofType(pol, 'debt'); oak.bank = ''; check.settleAll(s); assert.strictEqual(oak.bank, 'Nedbank');
+  /* Studio 3.10.24 (item 1, Paul 12/12 14:53): a policy SCHEDULE's bank is never the current Fact Find's, even of the same name (was 'Nedbank'); a quote's still does (tests/overview-studio31024.test.js) */
+  const pol = s.blocks.policies.items.filter(i => i.policyNo === '700000001')[0], oak = ofType(pol, 'debt'); oak.bank = ''; check.settleAll(s); assert.strictEqual(oak.bank, '');
   /* the shape seen on the real client: the Fact Find names the old bond "House" (Nedbank); the servicing quote adds "House - Riverside" and prints no bank. 3.5.3 matched the two by the word House and carried Nedbank. */
   const s2 = fromFF(ffWith({ l: { debts: [{ d: { type: 'Home loan', prov: 'Nedbank', desc: 'House', inst: 'R 11 500.00', bal: 'R 1 100 000.00', term: '230' } }] } }));
   const nq = docs.applyQuote(s2, 'svIncrease', { insurer: 'BrightRock', number: '120000077', date: '05/11/2026', premium: 6120, servicing: true, lines: [{ type: 'debt', debt: 'House - Riverside', life: { lump: 3900000, monthly: 32000 }, lsd: { lump: 3900000, monthly: 32000 }, abi: 0 }] }, 'BR Serv Increase - 120000077.pdf').quote;
@@ -133,8 +133,8 @@ test('item 6: a long label wraps inside its own Presentation cell (To be ceded t
 });
 
 test('the page is 3.5.4, the layout stays 0.1; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[456]|6(?:\.1)?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2a))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2a))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[ab]))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[ab]))').test(html), f + '.css'));
 });

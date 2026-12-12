@@ -279,6 +279,7 @@
     oldOwners.forEach(function (ow) {
       calc.activeLines(ow.o).forEach(function (l) {
         if (l.type === 'debt' && l.paidBy !== 'spouse' && /bright/i.test(String(ow.o.insurer || '')) && !l.oldsrc && l.life && typeof l.life === 'object' && !isNum(l.life.monthly) && l.life.monthly !== 'N/A') {          // neither the Fact Find nor the classic overview has it
+          if (!ow.o.kind) { add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': the Monthly instalment is not in the classic overview or an older Fact Find (a schedule never takes the current Fact Find\u2019s).', l.id, 'Monthly instalment not in the classic overview or an older Fact Find'); return; }          // Studio 3.10.24 (item 1)
           add('debt.inst', ow.block, ow.where, (l.debt || 'A debt') + ': the Monthly instalment is not in the Fact Find or the classic overview.', l.id, 'Monthly instalment not in the Fact Find or the classic overview'); return;
         }
         if (l.type !== 'debt' || !l.ovInst || !isNum(l.ovInst.v) || l.paidBy === 'spouse') return;
@@ -358,6 +359,8 @@
     oldOwners.forEach(function (ow) {          /* Studio 3.10.11 (item 11, Paul 10/12 10:04): each child's own figures */
       var F = function (v) { return v == null || v === '' ? 'nothing' : calc.isNum(v) ? calc.fmtR2(v) : String(v); }, W = function (k) { return k.replace('life.lump', 'life cover').replace('lsd.lump', 'lump sum disability').replace('life.monthly', 'income portion (life cover)').replace('lsd.monthly', 'income portion (lump sum disability)'); };
       calc.activeLines(ow.o).forEach(function (l) {
+        var hf0 = l.type === 'household' && l.fixed && l.fixed['life.lump'], hf = hf0 && /^household-/.test(hf0.from || '') ? { was: hf0.was, now: hf0.now, how: hf0.from === 'household-text' ? 'text' : 'total' } : null;          // Studio 3.10.24 (item 2): the existing key line.fixed, no new key
+        if (hf) { ROW = ow.o.id; add('household.life', ow.block, ow.where, 'Household: life cover read as ' + F(hf.was) + ' (the "That\u2019s permanent" amount, lump sum disability); the ' + (hf.how === 'text' ? 'document\u2019s own text prints ' + F(hf.now) + ' under "That\u2019s caused by death"' : 'document\u2019s printed total life cover leaves no room for it') + ', so ' + F(hf.now) + ' is used.', l.id, 'Household life cover corrected from the document'); return; }
         if (l.type !== 'child') return; var who = 'Child ' + (l.name || '');
         (l.childFix || []).forEach(function (x) { ROW = ow.o.id; add('child.text', ow.block, ow.where, who + ': ' + W(x.k) + ' read as ' + F(x.was) + '; the quote\u2019s own text prints ' + F(x.now) + ' for this child (the text\u2019s figure is used).', null, 'Child figures corrected from the quote'); });
         if (l.childKept) Object.keys(l.childKept).forEach(function (k) { var d = l.childKept[k]; ROW = ow.o.id; add('child.kept', ow.block, ow.where, who + ': ' + W(k) + ': the quote read again gives ' + F(d.doc) + '; the earlier reading, which the Fact Find confirmed, gave ' + F(d.kept) + ' (kept: compare with the quote).', null, 'Read again: child figures differ'); });
@@ -376,7 +379,8 @@
     });
     oldOwners.forEach(function (ow) {          /* Studio 3.10.7: a figure corrected from the quote's own text, amber until ticked */
       calc.activeLines(ow.o).forEach(function (l) { if (!l.fixed || (l.st === 'confirmed' && l.by === 'person')) return; ROW = ow.o.id;
-        Object.keys(l.fixed).forEach(function (k) { var f = l.fixed[k], ff = f.from === 'factfind'; add('balance.fixed', ow.block, ow.where, (l.debt || l.label || l.type) + ': ' + (ff ? 'corrected from the Fact Find: was ' + calc.fmtR2(f.was) + ', the Fact Find says ' + calc.fmtR2(f.now) : 'corrected from the quote: was ' + calc.fmtR2(f.was) + ', the quote prints ' + calc.fmtR2(f.now)) + '.', l.id, ff ? 'Corrected from the Fact Find' : 'Corrected from the quote'); }); });
+        Object.keys(l.fixed).forEach(function (k) { var f = l.fixed[k], ff = f.from === 'factfind'; if (/^household-/.test(f.from || '')) return;          // Studio 3.10.24 (item 2): named once, by household.life
+ add('balance.fixed', ow.block, ow.where, (l.debt || l.label || l.type) + ': ' + (ff ? 'corrected from the Fact Find: was ' + calc.fmtR2(f.was) + ', the Fact Find says ' + calc.fmtR2(f.now) : 'corrected from the quote: was ' + calc.fmtR2(f.was) + ', the quote prints ' + calc.fmtR2(f.now)) + '.', l.id, ff ? 'Corrected from the Fact Find' : 'Corrected from the quote'); }); });
     });
     ROW = null;
     if (state.factFind && state.factFind.changed > 0) add('ff.changed', null, 'Fact Find', 'The Fact Find changed: ' + state.factFind.changed + (state.factFind.changed === 1 ? ' item' : ' items') + ' since it was last read.');
@@ -502,6 +506,71 @@
      else from the newest overview's matching block (applyOldFigures); else it stays blank and the table says "Bank not known" in amber. A bank the page itself put there earlier from another debt (a debt of the Fact Find that
      belongs to another line of the same quote, or a match by amounts only) is taken away again. */
   var DEBT_WORD = { home: 'home loan', vehicle: 'vehicle loan', card: 'credit card', overdraft: 'overdraft', student: 'student loan' };
+  /* Studio 3.10.24 (item 1, Paul's rule 12/12 14:53): which Fact Find debt a debt line is.
+     A current POLICY SCHEDULE: none. It shows the debt it prints (name, area, balance, term), which the client is still paying for; its instalment and bank come from the documents of that time (the classic overview, then an
+     older Fact Find), never from the current Fact Find (3.10.22's rename by kind is reversed). A QUOTE (servicing, FNA, shortfall, reduced, counter offer, new business): its cover amounts as printed, but its debt is the CURRENT
+     Fact Find's debt with the same amount (the debt cover = the balance) and term, never by name (a quote may carry a stale house name); a line no amount and term single out keeps the earlier name match. */
+  function debtPairs(o, lines, ffDebts) {
+    if (!o || !o.kind) return [];
+    var debts = lines.filter(function (l) { return l.type === 'debt'; }), used = {}, usedD = {}, pairs = [];
+    var near = function (a, b) { return isNum(a) && isNum(b) && b > 0 && Math.abs(a - b) < 1; };
+    ffDebts.forEach(function (d, i) {
+      var c = debts.filter(function (l) { if (used[l.id] || !near(calc.lineVal(l, 'life', 'lump'), d.bal)) return false; var a = calc.termMonths(l.term), b = calc.termMonths(d.term); return a == null || b == null || a === b; });
+      if (c.length === 1) { pairs.push({ line: c[0], ff: d, byAmount: true }); used[c[0].id] = 1; usedD[i] = 1; }
+    });
+    var rest = calc.matchDebts(debts.filter(function (l) { return !used[l.id]; }), ffDebts.filter(function (d, i) { return !usedD[i]; }), { byKind: false }).pairs;
+    return pairs.concat(rest);
+  }
+  /* Studio 3.10.24 (retest fault 1, WR Skills Fixes 1): a file saved on 3.10.22 / 3.10.23 gave a SCHEDULE's debt the current Fact Find's instalment (oldsrc kind factfind-json). On Open it goes: the classic overview's figure
+     kept on the line (ovInst, else the newest of ovFigs) comes back with its own source; else the cell is blank and the amber check (debt.inst) names it. Never the current Fact Find's; a figure Paul typed stays. */
+  function scheduleInstalment(o, l) {
+    if (o.kind || l.type !== 'debt' || !l.oldsrc || (l.typed && (l.typed['life.monthly'] || l.typed['lsd.monthly']))) return 0;
+    var keys = ['life.monthly', 'lsd.monthly'].filter(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind === 'factfind-json'; });
+    if (!keys.length) return 0;
+    var dk = function (d) { var p = schema.parseDMY(d || ''); return p ? p.y * 10000 + p.m * 100 + p.d : 0; }, ok = function (x) { return x && isNum(x.v) && !calc.lumpLike(x.v, l, o); };
+    var ov = ok(l.ovInst) ? l.ovInst : (l.ovFigs && Array.isArray(l.ovFigs['life.monthly']) ? l.ovFigs['life.monthly'].filter(ok).sort(function (a, b) { return dk(b.date) - dk(a.date); })[0] : null) || null;
+    keys.forEach(function (key) {
+      var c = l[key.split('.')[0]]; delete l.oldsrc[key];
+      if (!c || typeof c !== 'object' || c.monthly === 'N/A') return;
+      if (ov) { c.monthly = ov.v; l.oldsrc[key] = { file: String(ov.file || ''), date: ov.date || '' }; } else c.monthly = null;
+    });
+    if (!Object.keys(l.oldsrc).length) delete l.oldsrc;
+    if (l.st === 'confirmed' && l.by !== 'person') { l.st = 'verify'; delete l.match; }
+    return 1;
+  }
+  /* Studio 3.10.24 (retest of 7b176a8, WR Skills Fixes 1): a schedule's debt with no Monthly instalment or no bank takes them from ANOTHER BrightRock quote or policy in the file for the SAME debt (the same printed name AND the
+     same lump sum, R1), dated before the current Fact Find (an earlier review's quote of that time), with that source named (via, in the Checks panel); never a figure that came from the current Fact Find. Only when none: blank
+     with the amber check. A figure or bank Paul typed is never touched. */
+  function siblingDebt(state, o, l) {
+    if (o.kind || l.type !== 'debt' || l.paidBy === 'spouse' || !/bright/i.test(String(o.insurer || ''))) return 0;
+    var cell = l.life && typeof l.life === 'object' ? l.life : null, needInst = cell && !isNum(cell.monthly) && cell.monthly !== 'N/A' && !(l.typed && l.typed['life.monthly']), needBank = !String(l.bank || '').trim() && !(l.typed && l.typed.bank);
+    if (!needInst && !needBank) return 0;
+    var nm = String(l.docDebt || l.debt || '').trim(), lump = calc.lineVal(l, 'life', 'lump'); if (!nm || !isNum(lump)) return 0;
+    var dk = function (d) { var p = schema.parseDMY(String(d || '').replace(/[.\-]/g, '/')); return p ? p.y * 10000 + p.m * 100 + p.d : 0; };
+    var ffh = state.factFind && state.factFind.facts && state.factFind.facts.header, ffd = dk(ffh && ffh.date), fffile = String((state.factFind && state.factFind.file) || '');
+    var dateOf = function (x) { return x.kind ? x.date : (x.scheduleDate || x.doc); };
+    var cands = [];
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) {
+      if (x === o || x.removed || !/bright/i.test(String(x.insurer || ''))) return;
+      var xd = dk(dateOf(x)); if (!xd || (ffd && xd >= ffd)) return;
+      var nowFF = {}; if (x.kind) debtPairs(x, calc.activeLines(x), (state.factFind && state.factFind.facts && state.factFind.facts.debts) || []).forEach(function (p) { nowFF[p.line.id] = 1; });          // a quote line that IS a current Fact Find debt holds the current Fact Find's figures
+      calc.activeLines(x).forEach(function (y) {
+        if (y.type !== 'debt' || nowFF[y.id]) return;
+        var yl = calc.lineVal(y, 'life', 'lump'); if (!isNum(yl) || Math.abs(yl - lump) >= 1) return;
+        if (![y.debt, y.docDebt].some(function (t) { return t && calc.sameDebtName(String(t), nm); })) return;
+        var ym = y.life && typeof y.life === 'object' ? y.life.monthly : null, ys = y.oldsrc && y.oldsrc['life.monthly'];
+        var fromNow = ys && ys.kind === 'factfind-json' && String(ys.file || '') === fffile;
+        cands.push({ x: x, y: y, d: xd, inst: isNum(ym) && ym > 0 && !fromNow && !calc.lumpLike(ym, y, x) ? ym : null, bank: String(y.bank || '').trim() && !(fromNow && y.via && y.via.bank === 'from the Fact Find') ? String(y.bank).trim() : '' });
+      });
+    });
+    cands.sort(function (a, b) { return b.d - a.d; });
+    var name = function (c) { return 'from ' + (c.x.kind ? calc.kindLabel(c.x) + ' CP ' + (c.x.number || '') : 'policy ' + (c.x.policyNo || '')) + ' of ' + (dateOf(c.x) || '') + ' (the same debt, before the current Fact Find)'; };
+    var n = 0, ci = needInst ? cands.filter(function (c) { return c.inst != null; })[0] : null, cb = needBank ? cands.filter(function (c) { return c.bank; })[0] : null;
+    if (ci) { cell.monthly = ci.inst; if (l.lsd && typeof l.lsd === 'object' && l.lsd.monthly !== 'N/A' && !isNum(l.lsd.monthly)) l.lsd.monthly = ci.inst; l.via = l.via || {}; l.via['life.monthly'] = name(ci); n++; }
+    if (cb) { l.bank = cb.bank; l.via = l.via || {}; l.via.bank = name(cb); n++; }
+    if (n && l.st === 'confirmed' && l.by !== 'person') { l.st = 'verify'; delete l.match; }
+    return n;
+  }
   function fillDebtNames(state) {
     var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], owners = [];
     if (!ffDebts.length) return 0;
@@ -518,7 +587,15 @@
     };
     var isDebt = function (l, d) { return named(l, d) || calc.debtIs(l, d, ffDebts); };          /* Studio 3.8 (Paul, item 7): by its name, else its balance and term */
     owners.forEach(function (o) {
-      var lines = calc.activeLines(o), pairs = calc.matchDebts(lines, ffDebts, { byKind: !o.kind }).pairs, mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
+      var lines = calc.activeLines(o), pairs = debtPairs(o, lines, ffDebts), mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
+      if (!o.kind) lines.forEach(function (l) {          /* Studio 3.10.24 (item 1): a schedule's own debt name comes back (a file 3.10.22 renamed), and a bank the current Fact Find gave it goes */
+        if (l.type !== 'debt' || (l.typed && l.typed.debt)) return;
+        if (l.via && l.via.debt === 'from the Fact Find' && !blank(l.docDebt)) { l.debt = l.docDebt; delete l.docDebt; delete l.via.debt; n++; }
+        if (l.via && l.via.bank === 'from the Fact Find' && !(l.typed && l.typed.bank)) { delete l.bank; delete l.via.bank; n++; }
+        if (l.via && !Object.keys(l.via).length) delete l.via;
+        n += scheduleInstalment(o, l);
+        n += siblingDebt(state, o, l);
+      });
       pairs.forEach(function (p) {
         var l = p.line, d = p.ff, wasBlank = blank(l.debt), kind = !!p.byKind;          /* Studio 3.10.22 (F): matched by kind (the one home loan of each): the Fact Find's name, bank and payer rule; the printed cover stays */
         if (wasBlank && (d.desc || d.type)) { l.debt = d.desc || d.type; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
@@ -529,7 +606,7 @@
         var ffn = String(d.desc || d.type || '').trim();
         if (!wasBlank && ffn && norm(l.debt) !== norm(ffn) && (kind || isDebt(l, d)) && !(l.typed && l.typed.debt)) { if (blank(l.docDebt)) l.docDebt = l.debt; l.debt = ffn; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
       });
-      lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {
+      if (o.kind) lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {          // Studio 3.10.24 (retest fault 1): a schedule's own bank is never taken away for another Fact Find debt's
         var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (own.byKind || isDebt(l, own.ff) || (l.via && l.via.debt));
         if (ok) return;
         var fromPage = l.via && l.via.bank === 'from the Fact Find';
@@ -577,10 +654,10 @@
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (/bright/i.test(q.insurer || '')) all.push(q); }); });
     (only ? [only] : all).forEach(function (q) {
       var lines = calc.activeLines(q), ffOf = {};
-      calc.matchDebts(lines, ffDebts, { byKind: !q.kind }).pairs.forEach(function (p) { ffOf[p.line.id] = p.ff; });
+      (q.kind ? debtPairs(q, lines, ffDebts) : calc.matchDebts(lines, ffDebts, { byKind: false }).pairs.filter(function (p) { return calc.debtIs(p.line, p.ff, ffDebts); })).forEach(function (p) { ffOf[p.line.id] = p.ff; });          // Studio 3.10.24 (retest fault 1): a schedule's payer only from the SAME debt (its name, else its balance and term), never a new debt's          // Studio 3.10.24 (item 1): a policy's pairing serves only the payer rule
       lines.forEach(function (l) {
         if (l.type === 'debt') n += payerSettle(l, ffOf[l.id]);          // Studio 3.7 (item 5)
-        if (l.type !== 'debt' || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst) || l.paidBy === 'spouse') return;
+        if (l.type !== 'debt' || !q.kind || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst) || l.paidBy === 'spouse') return;          // Studio 3.10.24 (item 1): a schedule's instalment comes from the documents of its time, never the current Fact Find
         var did = false;
         ['life', 'lsd'].forEach(function (pid) {
           if (!l[pid] || typeof l[pid] !== 'object') return;          // a cell that is N/A on this line is never made into a figure
@@ -616,11 +693,46 @@
     });
     return n;
   }
+  /* Studio 3.10.24 (item 3, Paul 12/12 14:53): a BrightRock quote or counter offer whose death-related lump sum equals the CURRENT policy's (to the cent) takes the policy's death-related income portion (from its schedule or
+     the classic overview), naming that source, instead of "Not available". Only a figure the quote's own document does not give; never one Paul typed or ticked. The policy: the quote's own (servicing), else the client's
+     one current BrightRock policy. Returns how many it filled. */
+  function deathFromPolicy(state) {
+    var n = 0, pols = calc.active(state.blocks.policies.items).filter(function (p) { return /bright/i.test(String(p.insurer || '')); });
+    var deathOf = function (x) { var d = calc.activeLines(x).filter(function (l) { return l.type === 'death'; }); return d.length === 1 ? d[0] : null; };
+    calc.allQuotes(state).forEach(function (q) {
+      if (q.removed || !/bright/i.test(String(q.insurer || (q.counterOf && (calc.parentOf(state, q) || {}).insurer) || ''))) return;
+      var p = (calc.isServicing(q) || q.counterOf) ? calc.servicingPolicy(state, q) : null; if (!p && pols.length === 1) p = pols[0]; if (!p) return;
+      var ql = deathOf(q), pl = deathOf(p); if (!ql || !pl) return;
+      var qv = calc.lineVal(ql, 'life', 'lump'), pv = calc.lineVal(pl, 'life', 'lump'), pm = calc.lineVal(pl, 'life', 'monthly');
+      if (!isNum(qv) || !isNum(pv) || Math.round(qv * 100) !== Math.round(pv * 100) || !isNum(pm) || !(pm > 0)) return;
+      if (!(ql.life && typeof ql.life === 'object')) return; if (ql.st === 'confirmed' && ql.by === 'person') return; if (ql.typed && ql.typed['life.monthly']) return;
+      var cur = ql.life.monthly, mine = ql.via && typeof ql.via['life.monthly'] === 'string' && /^from policy /.test(ql.via['life.monthly']);
+      if (!mine && !(cur === null || cur === undefined || cur === '' || cur === 'Not found' || cur === calc.NO_INFO || (cur === 0 && !(ql.oldsrc && ql.oldsrc['life.monthly'])))) return;
+      if (ql.oldsrc && ql.oldsrc['life.monthly']) return;          // the newest overview already gave this quote's own figure
+      var os = pl.oldsrc && pl.oldsrc['life.monthly'], from = 'from policy ' + (p.policyNo || '') + '\u2019s ' + (os ? 'classic overview' + (os.date ? ' of ' + os.date : '') : (pl.via && pl.via['life.monthly']) ? String(pl.via['life.monthly']).replace(/^from /, '') : 'schedule') + ' (the same death-related lump sum)';
+      if (mine && Math.round(cur * 100) === Math.round(pm * 100) && ql.via['life.monthly'] === from) return;
+      ql.life.monthly = pm; ql.via = ql.via || {}; ql.via['life.monthly'] = from; n++;
+    });
+    return n;
+  }
+  /* Studio 3.10.24 (retest fault 2, WR Skills Fixes 1): a file saved before 3.10.24 can hold the KNOWN household misread: a BrightRock household line whose life cover lump AND monthly equal its lump sum disability lump AND
+     monthly exactly. On Open it is corrected from the figures the file holds: the document's own printed total life cover equal to the other lines' life cover (to the cent) proves the household's life cover is R0. Recorded in the
+     existing line.fixed['life.lump'] (from 'household-total') for the amber check household.life. With no printed total the figures stay and the quote is read again on the next Load (docs READS.household). A figure Paul typed stays. */
+  function settleHousehold(x) {
+    var h = calc.houseMisread(x); if (!h) return 0;
+    var pt = x.printedTotals && x.printedTotals.life && isNum(x.printedTotals.life.lump) ? x.printedTotals.life.lump : null; if (pt === null) return 0;
+    var others = calc.activeLines(x).filter(function (l) { return l !== h; }).reduce(function (a, l) { var v = calc.lineVal(l, 'life', 'lump'); return a + (isNum(v) ? v : 0); }, 0);
+    if (Math.round(pt * 100) !== Math.round(others * 100)) return 0;
+    h.fixed = h.fixed || {}; h.fixed['life.lump'] = { was: h.life.lump, now: 0, from: 'household-total' }; h.life.lump = 0; h.life.monthly = 0; h.st = 'verify'; h.by = 'page'; delete h.match;
+    return 1;
+  }
   function settleAll(state) {
     var n = 0;
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
-    n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    n += fillDebtNames(state) + fillInstalments(state) + calc.alignPremiums(state);          // Studio 3.10.24 (item 1): the quote's debt is named first, then its instalment
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += settleHousehold(x); });          // Studio 3.10.24 (retest fault 2): the household misread in a file saved before
+    n += deathFromPolicy(state);          // Studio 3.10.24 (item 3): a quote with the policy's death-related lump sum takes the policy's income portion
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
     n += calc.settlePolicyTerms(state);
@@ -684,5 +796,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { checkKey: checkKey, wordsKey: wordsKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, findBalanceMistake: findBalanceMistake, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { checkKey: checkKey, wordsKey: wordsKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, findBalanceMistake: findBalanceMistake, settleHousehold: settleHousehold, scheduleInstalment: scheduleInstalment, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });

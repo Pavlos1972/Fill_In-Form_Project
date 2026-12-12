@@ -30,10 +30,10 @@ const MAIL_NAME = 'Fw L Voss BR Amended Servicing FNA shortfall reduced quotes n
 function lena() { const s = LV.build(OV); calc.allQuotes(s).forEach(q => { deathOf(q).life.monthly = null; }); return s; }
 
 test('the page is 3.10.22 (compared as decimals), the changed scripts carry new tags', () => {
-  assert.ok(['3.10.22', '3.10.23'].includes(schema.pageVersion), schema.pageVersion);
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a)').test(app('overview.html')), f + ' has the new tag'));
-  assert.ok(/folders\.js\?v=(?:20261211g|20261212a)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a)/.test(app('overview.html')));
-  assert.strictEqual(docs.READER, '3.10.18', 'the reader stays: a document is not read differently by Claude');
+  assert.ok(['3.10.22', '3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion);
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b)/.test(app('overview.html')));
+  assert.ok(['3.10.18', '3.10.24'].includes(docs.READER), 'the reader stays 3.10.18 until 3.10.24 (the household re-read)');
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'); assert.ok(/Revision eee/.test(c) && /`brEmail`/.test(c), 'the contract names revision eee and brEmail');
 });
 
@@ -153,17 +153,20 @@ function lenaNewHome(two) {
   if (two) ff.l.debts.push({ d: { type: 'Home loan', prov: 'Bank D', desc: 'Flat - Town D', bal: 'R 700 000.00', inst: 'R 6 000.00', term: '240 months', payer: 'Client' } });
   const s = LV.build(OV, ff); check.settleAll(s); return s;
 }
-test('(F) a policy schedule\'s older home debt (another town, balance and term) is the latest Fact Find\'s ONE home loan: its name, bank and payer rule (paid by spouse = N/A), the printed cover kept, one amber check naming the old name', () => {
+/* Studio 3.10.24 (item 1, Paul 12/12 14:53): REVERSED for schedules. A current policy schedule keeps the debt it PRINTS (name, balance, term); its bank and instalment come from the documents of that time, never from the
+   current Fact Find. The Fact Find's newer home loan is one small amber note in the Checks panel (as 3.10.15 E); a quote of the same amount and term takes the current Fact Find's debt (tests/overview-studio31024.test.js). */
+test('(F, as reversed by Studio 3.10.24 item 1) a policy schedule\'s older home debt keeps the schedule\'s own name, the printed cover and no bank or payer rule from the latest Fact Find; one amber check names the Fact Find\'s home loan', () => {
   const s = lenaNewHome(false), p = s.blocks.policies.items.filter(i => !i.removed)[0], l = calc.activeLines(p).filter(x => x.type === 'debt')[0];
-  assert.strictEqual(l.debt, 'Home loan - Town C', 'the latest Fact Find\'s name');
-  assert.strictEqual(l.bank, 'Bank C', 'its bank');
-  assert.strictEqual(l.paidBy, 'spouse'); assert.strictEqual(l.life.monthly, 'N/A', 'paid by the spouse: N/A');
+  assert.strictEqual(l.debt, 'House - Ridgeway', 'the schedule\'s own name');
+  assert.strictEqual(l.bank || '', '', 'no bank from the current Fact Find');
+  assert.notStrictEqual(l.paidBy, 'spouse', 'the current Fact Find\'s payer of ANOTHER balance is not this debt\'s');
+  assert.strictEqual(l.life.monthly, 12400, 'the instalment of its own time stays');
   assert.strictEqual(l.life.lump, 1250000, 'the printed cover stays as printed');
-  assert.strictEqual(l.docDebt, 'House - Ridgeway');
+  assert.ok(!l.docDebt);
   const ps = check.run(s, { ran: true }).problems;
-  const f = ps.filter(x => x.id === 'debt.ffname' && x.line === l.id); assert.strictEqual(f.length, 1); assert.strictEqual(f[0].severity, 'amber'); assert.match(f[0].message, /the schedule names it House - Ridgeway; the Fact Find’s name is shown/);
+  const f = ps.filter(x => x.id === 'debt.ffname' && x.line === l.id); assert.strictEqual(f.length, 1); assert.strictEqual(f[0].severity, 'amber'); assert.match(f[0].message, /^House - Ridgeway: Fact Find: Home loan - Town C \(Bank C\)\.$/);
   assert.ok(!ps.some(x => x.id === 'debt.gone'), 'no "no longer lists it" note: it is the same home loan');
-  /* a quote is not judged by kind (a servicing change may add a new bond the Fact Find does not have yet) */
+  /* a quote of ANOTHER amount and term is not renamed */
   const q = quoteOf(s, LV.CP.shortfall); assert.strictEqual(calc.activeLines(q).filter(x => x.type === 'debt')[0].debt, 'House - Ridgeway');
 });
 test('(F) two home loans in the Fact Find: never guessed: the schedule\'s name stays and the amber note says the Fact Find no longer lists it', () => {

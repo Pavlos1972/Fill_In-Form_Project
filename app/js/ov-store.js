@@ -889,7 +889,8 @@
     if (j.sectionComments && typeof j.sectionComments === 'object') schema.SECTIONS.forEach(function (x) { var v = j.sectionComments[x.key]; if (typeof v === 'string' && v.trim()) s.sectionComments[x.key] = v; });
     if (Object.keys(other).length) s._extra = other;
     if (parseFloat(j.schema) > parseFloat(schema.version)) s.newer = true;
-    if (calc.tieCounters) calc.tieCounters(s);                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
+    if (calc.tieCounters) calc.tieCounters(s);
+    if (calc.dedupeDocs) calc.dedupeDocs(s);                                                                 // Studio 3.10.24 (item 6): one copy of an investment or a proposal (the newest)                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
     return s;
   }
 

@@ -110,15 +110,15 @@ srv.listen(0, async () => {
     ok(await p.evaluate(() => window.__calls === 1 && !document.querySelector('#nav .prog.error:not([hidden]), #nav .prog.kept:not([hidden])')), '(A) the JSON followed by prose with braces is read at the first try; no red or amber bar');
     await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(true); }); await p.waitForTimeout(500);
     const S = await p.evaluate(() => { const t = document.querySelector('#main table.ovt.pols'); const rows = [...t.querySelectorAll('tr')].map(r => r.innerText.replace(/\s+/g, ' ')); return { rows, needRed: !!t.querySelector('small.need'), html: t.innerText }; });
-    const S2 = S.rows.map(r => r.replace(/^\u2713\s*/, '')), death = S2.filter(r => /^Death-related needs/.test(r))[0] || '', inc = S2.filter(r => /^Total income protected/.test(r))[0] || '', car = S.rows.filter(r => /Boat - Model X/.test(r))[0] || '', house = S.rows.filter(r => /House - Town B/.test(r))[0] || ''; /* Studio 3.10.16 B4: the Fact Find's name */
+    const S2 = S.rows.map(r => r.replace(/^\u2713\s*/, '')), death = S2.filter(r => /^Death-related needs/.test(r))[0] || '', inc = S2.filter(r => /^Total income protected/.test(r))[0] || '', car = S.rows.filter(r => /Boat - Model X/.test(r))[0] || '', house = S.rows.filter(r => /House - Town A/.test(r))[0] || ''; /* Studio 3.10.24 (item 1): B4 reversed for schedules: the schedule's own name */
     const incV = (/^Total income protected (R[\d,]+\.\d\d)/.exec(inc) || [])[1] || 'none';
     ok(incV !== 'none', '(C withdrawn) Studio: a Total income protected row, added up as before 3.10.15: ' + inc);
-    ok(/House - Town B \(Primary\)/.test(house) && !S2.some(r => /^Debt/.test(r) && /Town A/.test(r)), '(E, Studio 3.10.16 B4) Studio: the line carries the Fact Find\'s name; the schedule\'s name is on no line (it is in Checks): ' + house);
+    ok(/House - Town A/.test(house) && !S2.some(r => /^Debt/.test(r) && /Town B/.test(r)), '(E, as reversed by Studio 3.10.24 item 1) Studio: the line carries the schedule\'s own name; the Fact Find\'s name is on no line (it is in Checks): ' + house);
     ok(/N\/A/.test(house) && /spouse/i.test(house), '(E) the house paid by the spouse: N/A and the red note: ' + house);
     await p.evaluate(() => { const d = document.querySelector('#checks details.chkall'); if (d) d.open = true; const a = document.querySelector('#checks details.allchecks'); if (a) a.open = true; });
     const chk = await p.evaluate(() => [...document.querySelectorAll('#checks .chkline > button')].map(x => x.textContent.replace(/\s+/g, ' ')));
     ok(chk.filter(x => /Boat - Model X \(R300,000\.00\); the Fact Find no longer lists it - check whether the cover must change/.test(x)).length === 1, '(D) Checks: one amber line for the car: ' + chk.filter(x => /Boat/.test(x)).join(' | '));
-    ok(chk.filter(x => /House - Town B \(Primary\): the schedule names it House - Town A/.test(x)).length === 1, '(E, Studio 3.10.16 B4) Checks: the schedule\'s name of the house, once: ' + chk.filter(x => /House/.test(x)).join(' | '));
+    ok(chk.filter(x => /House - Town A: Fact Find: House - Town B \(Primary\) \(Bank B\)/.test(x)).length === 1, '(E, as reversed by Studio 3.10.24 item 1) Checks: the Fact Find\'s name of the house, once: ' + chk.filter(x => /House/.test(x)).join(' | '));
     ok(!chk.some(x => /you ticked or typed|read again gives/.test(x)), '(F) Checks: an unchanged re-read adds no "read again" line');
     const PDF = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
     ok(/Total income protected/.test(PDF) && PDF.indexOf(incV) >= 0 && !/no longer lists/.test(PDF), '(C withdrawn, D) PDF: the same totals and instalment as the Studio; the note is never printed (Checks only)');

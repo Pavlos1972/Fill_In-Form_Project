@@ -163,7 +163,7 @@ test('(3) the question names the policy number, else the Fact Find row\'s produc
 });
 
 test('(1, Load) a policy schedule read before 3.10.13 with no ACI and no ABI is read again ONCE for its Premium structure; one with an ACI is not', () => {
-  assert.ok(['3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.premStructure, '3.10.13');
+  assert.ok(['3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.24'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.premStructure, '3.10.13');
   const s = base(), F = 'X Personal Life PS - 900000031 - 02.03.26.pdf';
   const it = store.addItem(s, 'policies', { id: 'p31', ffKey: null, notInFF: true, lines: [] }); docs.applyPolicy(s, it, schedData('900000031', 'Life Plan'), F);
   it.aciText = null; it.aci = null; it.abi = null; it.benefits = { life: 'Life Plan' }; it.termsCheck = true; it.rates = 'Standard rates';

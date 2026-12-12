@@ -49,7 +49,7 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.app.go('review:servicing')); await p.waitForTimeout(500); await p.evaluate(() => OV.app.openAll()); await p.waitForTimeout(300);
     const S = await p.evaluate(() => { const card = [...document.querySelectorAll('#main article.qcard')].filter(a => /130000006/.test(a.innerText.slice(0, 200)))[0]; return { has: !!card, text: card ? card.innerText : '',
       marks: card ? [...card.querySelectorAll('thead .polref')].map(x => x.closest('th').cellIndex + ':' + x.textContent.trim()) : [], svterms: card ? !!card.querySelector('.svterms') : null, heads: card ? [...card.querySelectorAll('thead th')].map(x => x.textContent.trim().split('\n')[0]) : [] }; });
-    ok(S.has && /on BrightRock policy 700700001/.test(S.text) && !/number not on file/.test(S.text), '(1) the counter offer\'s heading names the policy: ' + S.text.slice(0, 200).replace(/\n/g, ' '));
+    ok(S.has && /[Oo]n BrightRock[^\n]*700700001/.test(S.text) && !/number not on file/.test(S.text), '(1) the counter offer\'s card names the policy (Studio 3.10.24 item 4: under its header): ' + S.text.slice(0, 200).replace(/\n/g, ' '));
     ok(S.has && !/Not tied to a current policy/.test(S.text) && /On BrightRock[^\n]*700700001/.test(S.text), '(1) the Studio card says On the policy, never "Not tied to a current policy"');
     const cmpNow = S.text.split('Compared with what you have now')[1] || '';
     ok(/What you have now/.test(cmpNow) && cmpNow.indexOf(POLPREM) >= 0, '(1) Compared with what you have now has the policy (premium ' + POLPREM + '): ' + cmpNow.slice(0, 300).replace(/\n/g, ' | '));
@@ -65,7 +65,7 @@ srv.listen(0, async () => {
     ok(!/make sure they are included/.test(PDF), '(1, side effect) the PDF never prints the adviser\'s "make sure they are included" instruction, for any quote');
     ok(!/Not tied to a current policy/.test(PDF) && /On BrightRock[^\n]{0,40}700700001/.test(PDF), '(1) the PDF: On the policy, never "Not tied to a current policy"');
     /* (4) the premium before is the SIGNED quote's (R2,900.00), never the re-issued CP's R2,876.40 */
-    ok(/Premium R2,900\.00 to R3,100\.00/.test(S.text), '(4) the Studio banner: Premium R2,900.00 to R3,100.00 (the signed premium as before): ' + (S.text.match(/Premium [^.]*\.\d\d[^.]*\.\d\d/) || [''])[0]);
+    ok(/Premium: R2,900\.00 \u2192 R3,100\.00/.test(S.text), '(4) the Studio\'s What changed box (Studio 3.10.24 item 4, the banner left the card): Premium: R2,900.00 \u2192 R3,100.00 (the signed premium as before): ' + (S.text.match(/Premium: [^\n]*/) || [''])[0]);
     ok(/Premium: before R ?2,900\.00 p\.m\.\s+\|\s+after R ?3,100\.00 p\.m\./.test(PDF) && !/before R ?2,876\.40/.test(PDF), '(4) the PDF: before R2,900.00, after R3,100.00');
     const PR = await p.evaluate(async () => { OV.present.open(); OV.present.go('map'); await new Promise(z => setTimeout(z, 400)); const sl = () => (document.querySelector('#pSlide') || document.querySelector('#pres')); const card = document.querySelector('.pcard.pcounterc');
       if (card) card.click(); await new Promise(z => setTimeout(z, 400)); const v = sl().innerText; OV.present.close(); return v; });

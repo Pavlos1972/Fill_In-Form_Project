@@ -1000,7 +1000,8 @@
       return '<tr data-gben="' + r[0] + '"><td><b>' + esc(r[1]) + '</b></td><td>' + lines(function (x) { return bkIcon(x.g) + ' ' + esc(calc.tradeName(x.g.provider) || 'Group scheme'); }) + '</td><td class="c">' + lines(function (x) { return x.c.amount; }) + '</td><td class="c">' + lines(function (x) { return esc(x.c.ends) || '<span class="na">N/A</span>'; }) + '</td><td class="c">' +
         lines(function (x) { return x.c.wait === 'N/A' ? '<span class="na">N/A</span>' : (esc(x.c.wait) || '<span class="na">N/A</span>'); }) + '</td><td>' + lines(function (x) { return x.c.src || '<span class="na">N/A</span>'; }) + '</td></tr>';
     }).join('');
-    return '<div class="ovw"><table class="ovt grp"><thead><tr><th>Benefit</th><th>Provider</th><th>Amount</th><th>Ends at</th><th>Waiting period</th><th>Source and date</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    var sum = gs.map(function (g) { return '<div class="grpsum"><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + '</b><ul>' + calc.groupSummary(g).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>'; }).join('');          // Studio 3.10.24 (item 5)
+    return sum + '<div class="ovw"><table class="ovt grp"><thead><tr><th>Benefit</th><th>Provider</th><th>Amount</th><th>Ends at</th><th>Waiting period</th><th>Source and date</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
   function groupFlag() {
     var old = groupSchemes().filter(function (g) { return g.statementDate && calc.olderYear(state, g.statementDate); });
@@ -1199,17 +1200,47 @@
     if (cb && !calc.dead(q)) return { text: cb, cls: q.status === 'accepted' ? 'accepted' : 'counterwait' };
     return { text: cb || calc.statusText(q, state), cls: calc.statusClass(q, state) };
   }
+  /* Studio 3.10.24 (item 4, Paul 12/12 14:53): the servicing section simplified, nothing deleted. The signed (replaced) quote: one line; the live counter offer: one card. */
+  function coFacts(q) { var n = calc.counterNo(q) || q.number || '', st = String(q.startDate || (q.offer && q.offer.startDate) || '').trim(); return [n ? (/bright/i.test(String(q.insurer || '')) || q.counterOf ? 'CP ' : '') + n : '', q.date || '', st ? 'start ' + st : '', calc.isNum(q.premium) ? calc.fmtPrem(q.premium) + ' p.m.' : ''].filter(Boolean).join(' \u00b7 '); }
+  function repLine(q, p, repBy, okey) {
+    var st = String(q.startDate || '').trim(), facts = [q.number ? 'CP ' + q.number : '', q.date || '', st ? 'start ' + st : '', calc.isNum(q.premium) ? calc.fmtPrem(q.premium) + ' p.m.' : ''].filter(Boolean).join(' \u00b7 ');
+    return '<article class="qcard folded repline" data-row="' + p + '" data-repline="' + esc(q.id) + '"><header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(q.status === 'accepted' ? 'Signed ' + calc.kindLabel(q).toLowerCase() : calc.kindLabel(q)) + '</span>' +
+      '<b class="repfacts">' + esc(facts) + '</b><span class="statusbadge s-replaced" data-statusfor="' + p + '">' + esc(calc.replacedBadge(repBy)) + '</span>' + stb(p) + vb(p) + '<span class="grow"></span>' + seeBtn(okey) + '</header></article>';
+  }
+  function coHead(q, p, bid, open, okey, badge) {
+    return '<header><span class="kchip" data-kind="' + esc(q.kind) + '">Counter offer</span><h3 class="cofacts">' + esc([calc.tradeName(q.insurer || (calc.parentOf(state, q) || {}).insurer), coFacts(q)].filter(Boolean).join(' ')) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
+      '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
+  }
+  function coChanged(q) { var w = calc.counterWhatChanged(state, q); return w ? '<div class="cochanged" data-cochanged="' + esc(q.id) + '"><b>What changed from the signed quote</b>' + w.lines.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : ''; }
+  function coExclusions(q) {
+    var xs = calc.counterExclusions(q); if (!xs.length) return '';
+    return '<div class="coexcl" data-coexcl="' + esc(q.id) + '"><b>' + (xs.length === 1 ? 'Exclusion' : 'Exclusions') + '</b>' + xs.map(function (x) {
+      return '<div class="coex"><span class="redno">' + esc(x.no) + '</span> ' + esc([x.type, x.on, x.short].filter(Boolean).join(' \u00b7 ')) + (x.what && x.what !== x.short ? ' <details class="cofull"><summary>Full wording</summary><p>' + esc(x.what) + '</p></details>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function coCard(q, p, head, onp, decision, payout, sv) {          /* Studio 3.10.24 (item 4): header, the 3-line box, ONE table, ONE short exclusion list, the pay-out and the decision; the full terms, the comparisons, the underwriting block and the e-mail boxes fold under More */
+    var full = (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : ''; })(), mk = 'comore|' + q.id;
+    return '<article class="qcard cocard" data-row="' + p + '">' + head + onp + coChanged(q) + linesTable(p, q, false) + coExclusions(q) + payout +
+      '<div class="under decision"><h4>Decision</h4>' + decision + '</div>' +
+      '<details class="comore" data-keep="' + mk + '" data-comore="' + esc(q.id) + '"' + (foldOpen(mk, false) ? ' open' : '') + '><summary>More: the full terms, the comparisons, the underwriting decision, the underwriter\u2019s e-mail and the BrightRock e-mail</summary>' + full +
+      (calc.activeLines(q).length ? '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>' : '') +
+      (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') + quoteStates(q, p) + breBox(q) + '</details></article>';
+  }
   function quoteCard(q, i, bid, repBy) {
     /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
        (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
     var okey = repBy ? 'rep:' + q.id : q.id, p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(okey), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
+    if (repBy && !open) return repLine(q, p, repBy, okey);          // Studio 3.10.24 (item 4): the signed / replaced quote is ONE folded line; See more opens the whole card as before (nothing deleted)
+    var co = !!q.counterOf && !repBy && !calc.dead(q);          // Studio 3.10.24 (item 4): the live counter offer is ONE simple card
     var bg = badgeOf(q), badge = '<span class="statusbadge s-' + esc(bg.cls) + '" data-statusfor="' + p + '">' + esc(bg.text) + '</span>';          // Studio 3.10.21 (item 7)
     var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.counterOf && q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
-    var cban = q.counterOf && !repBy ? calc.counterBanner(state, q) : '';
-    if (cban) head += '<p class="cobanner" data-cobanner="' + esc(q.id) + '">' + esc(cban) + '</p>';          // Studio 3.10.21 (item 8): the banner at the top of the live counter offer's card
+    /* Studio 3.10.21 (item 8) drew the long amber banner (calc.counterBanner) here; Studio 3.10.24 (item 4, Paul 12/12 14:53): it leaves the card, its facts are the Checks panel's counter.wait and counter.vspolicy lines and the
+       card's own "What changed from the signed quote" box */
+    if (co) head = coHead(q, p, bid, open, okey, badge);
     var onp = sv ? '<p class="onpol">' + (pol ? 'On ' + esc(calc.policyRef(pol)) : '<span class="notdoc">Not tied to a current policy yet: choose it under Decision.</span>') + '</p>' : '';
     var er = calc.earlierOf(state, q), ern = er ? '<p class="earlierfna" data-earlier="' + q.id + '">' + esc(er.text) + '</p>' : '';          // round 2.4
+    if (co && !open) return '<article class="qcard folded cocard" data-row="' + p + '">' + head + onp + coChanged(q) + (calc.activeLines(q).length ? closedTotalsTable(q, false) : '') + coExclusions(q) + '</article>';
     if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + onp + ern + (calc.activeLines(q).length ? closedTotalsTable(q, false) : '') + (function () { var T = calc.quoteTerms(state, q); return T ? termsBlockHTML(T.item || { id: 'q-' + q.id }, T) : ''; })() + '</article>';          /* Studio 3.10.11 (item 8): closed = the heading, ONE totals row and the Loadings and exclusions strip */
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : 'ACI ' + calc.NOT_ON_DOC, calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     /* Studio 3.5.3 (item 3, Paul): the fold to correct a quote's details by hand is gone: a quote is never corrected by hand; everything comes from the document (Replace quote / Remove quote to change it) */
@@ -1217,6 +1248,7 @@
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
     var payout = calc.cmpApplies(q) || q.cmp || q.cmpFile ? '<div class="under">' + payoutBlock(q, p) + '</div>' : '';          /* Studio 3.5: one pay-out block everywhere */
+    if (co) return coCard(q, p, head, onp + '<p class="qdet">' + esc(det.join(' \u00b7 ')) + '</p>', decision, payout, sv);          /* Studio 3.10.24 (item 4): the live counter offer's simple card */
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
       '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
       (sv && calc.servicingTermsNote(state, q) ? '<p class="rednote svterms">' + esc(calc.servicingTermsNote(state, q)) + '</p>' : '') +          /* Studio 3.9 (Paul, rule 5) */
@@ -1581,7 +1613,7 @@
     document.querySelectorAll('[data-row]').forEach(function (el) {
       var o = store.pathGet(state, el.getAttribute('data-row')); if (!o) return;
       el.classList.remove('s-empty', 's-ff', 's-verify', 's-confirmed'); el.classList.add('s-' + (o.st || 'empty'));
-      var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR', o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
+      var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR' || el.classList.contains('cocard') || el.classList.contains('repline'), o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
     });
     document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { var bg = q.kind ? badgeOf(q) : { text: calc.statusText(q, state), cls: calc.statusClass(q, state) }; el.textContent = bg.text; el.className = 'statusbadge s-' + bg.cls; } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q, state); });          // Studio 3.0 (spec 8 part 1)
@@ -2167,7 +2199,7 @@
   function childrenAfterRead(q, file) {
     if (!q || !calc.activeLines(q).some(function (l) { return l.type === 'child'; })) return Promise.resolve('');
     var pdf = /\.pdf$/i.test(file && file.name || '') && OV.view, textP = pdf && OV.view.pdfLines ? Promise.resolve().then(function () { return OV.view.pdfLines(file, 30); }).catch(function () { return ''; }) : pdf && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 30); }).catch(function () { return ''; }) : Promise.resolve('');          /* the page's own text layer, cells joined by " | " (the shape childFigsFromText reads) */
-    return textP.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; var nfix = D.fixChildren(q, String(t || ''), state); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
+    return textP.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; var nfix = D.fixChildren(q, String(t || ''), state); D.fixHousehold(q, String(t || '')); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
   }
   function balanceAfterRead(q, file) {
     if (!q || !(calc.balanceApplies(q) || calc.lineQuoteCheck(q))) return Promise.resolve('');

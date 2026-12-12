@@ -68,13 +68,14 @@ test('item 4: a quote of this review the Fact Find did not ask for is ticked and
   assert.ok(!/notAsked\.has\(f\)\) return false/.test(app('js/ov-ui.js')), 'tickPlan no longer leaves it unticked');
 });
 
-test('item 5: a debt the spouse pays shows its instalment N/A with a red note; a joint debt the client\'s half with its note; never counted, never missing', () => {
+test('item 5 (Studio 3.10.24 item 1: a schedule\'s instalment never the current Fact Find\'s): a debt the spouse pays shows its instalment N/A with a red note; a joint debt keeps its note; never counted, never missing', () => {
   const s = mira(); check.settleAll(s); const p = s.blocks.policies.items[0], T = calc.stdTable(p, s);
   const house = T.rows.filter(r => r.type === 'debt' && /Kloof/.test(r.line.debt))[0], car = T.rows.filter(r => r.type === 'debt' && /Car/.test(r.line.debt))[0];
   assert.strictEqual(house.cells.life.monthly, 'N/A'); assert.strictEqual(house.cells.lsd.monthly, 'N/A');
   assert.strictEqual(house.payNote, 'Monthly instalment paid by spouse');
-  assert.strictEqual(car.cells.life.monthly, 3100, 'the client\'s half from the Fact Find'); assert.strictEqual(car.payNote, '50% of instalment paid by spouse');
-  assert.strictEqual(calc.totals(p).life.monthly, 30000 + 3100, 'the spouse\'s instalment is not counted');
+  /* Studio 3.10.24 (item 1, Paul 12/12 14:53): on a policy SCHEDULE the instalment is never the current Fact Find's (it was 3100, the client's half); the payer rule and its note stay */
+  assert.strictEqual(car.cells.life.monthly, calc.NO_INFO, 'no document of its time gives it: Not available, never the current Fact Find\'s half'); assert.strictEqual(car.payNote, '50% of instalment paid by spouse');
+  assert.strictEqual(calc.totals(p).life.monthly, 30000, 'the spouse\'s instalment is not counted');
   assert.ok(!check.run(s).problems.some(x => x.line === house.line.id), 'never named as missing');
   assert.ok(/r\.payNote/.test(app('js/ov-pdf.js')) && /r\.payNote/.test(app('js/ov-present.js')) && /r\.payNote/.test(app('js/ov-ui.js')), 'on the screen, in the PDF and in the Presentation');
 });
@@ -107,6 +108,6 @@ test('item 9: a Capital Legacy will number, start date and premium from an older
 });
 
 test('the page is 3.7 or later, the layout stays 0.1; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.[789](\.[12])?$|^3\.9\.[134]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23))?$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[abcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2a))').test(app('overview.html')), f));
+  assert.ok(/^3\.[789](\.[12])?$|^3\.9\.[134]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24))?$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-view'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[abcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[ab]))').test(app('overview.html')), f));
 });
