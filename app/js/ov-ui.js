@@ -2343,7 +2343,7 @@
   /* Documents, one after the other (each may be read by Claude, which takes a moment): QUOTES FIRST, then the pay-out guides (a guide needs its quote), then the ones the adviser had to sort. */
   function ingest(files, o) {
     o = Object.assign({}, o || {}); files = uniqueFiles([].slice.call(files)); unmatchedGuides = {}; o.guides = {};
-    var unknown = [], count = 0, warns = 0, log = [], same = 0, rer = rereadSet(), rerN = 0; lastLog = log;
+    var unknown = [], count = 0, warns = 0, log = [], same = 0, rer = rereadSet(), rerN = 0, nfEarly = 0; lastLog = log;
     (o.notes || []).forEach(function (n) { log.push(n); });                                                 // what the policy folders said about the Fact Find (round 1.5): kept with the last load's messages
     if (o.counted) delete o.counted; else beginSearch(o.block ? [navBlockOf(o.block)].filter(Boolean) : null, o.block ? 'Waiting for the document' : 'Waiting for the documents');          // a load that started with the folder search has counted already
     var ended = false, finish = function () { if (ended) return; ended = true; return endSearch(); };
@@ -2370,6 +2370,7 @@
         as.slice(0, -1).forEach(function (f) { log.push({ msg: 'Astute report ' + f.name + ' was not read: a newer Astute report (' + as[as.length - 1].name + ') was read instead.', warn: false }); });
         return chain(as.slice(-1), function () { return o; });
       })
+      .then(function () { nfEarly = o.folders ? D.folderNumbers(state, o.folders) : 0; })          /* Studio 3.10.27 (WR Skills Fixes 1): the folder numbers are set BEFORE the classic overview is read, so its rows match (also an item saved before 3.10.25) */
       .then(function () {                                                                                // Studio 3.2: the old overviews and Fact Finds, newest first, only while a figure is still missing
         /* Studio 3.5 (Paul 14:47): ONLY the client's NEWEST overview is read for a missing figure ("the latest overview, and that is it"); older overviews and old Fact Finds are never read for figures */
         var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }), reviewStartKey());
@@ -2382,7 +2383,7 @@
         });
       })
       .then(function () { return readCessions(o.cessions || [], log); })
-      .then(function () { var nf = o.folders ? D.folderNumbers(state, o.folders) : 0; if (nf) log.push({ msg: nf + (nf === 1 ? ' investment or fund number was' : ' investment or fund numbers were') + ' taken from its policy folder\u2019s name (Astute\u2019s account number is shown small beside it).', warn: false }); })          /* Studio 3.10.25 (item 1) */          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
+      .then(function () { var nf = (o.folders ? D.folderNumbers(state, o.folders) : 0) + nfEarly; if (nf) log.push({ msg: nf + (nf === 1 ? ' investment or fund number was' : ' investment or fund numbers were') + ' taken from its policy folder\u2019s name (Astute\u2019s account number is shown small beside it).', warn: false }); })          /* Studio 3.10.25 (item 1) */          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
         if (!o.pool && !files.length) return null;
         var pool = (o.pool || []).concat(files), stale = calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).filter(function (x) { return ((x.cmp && calc.cmpStale(x.cmp)) || (!x.cmp && x.cmpFile)) && (calc.cmpApplies(x) || x.cmpFile) && ownGuideNo(x).some(function (n) { return !o.guides[n]; }); });

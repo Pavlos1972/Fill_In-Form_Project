@@ -273,3 +273,31 @@ test('3.10.27: a rate from an older document (a provider\'s IRR letter) is repla
   docs.oldReturns(s, [{ policyNo: '99001122', returnRate: 6.0 }], '12/12/2026');
   assert.strictEqual(b.returnRate, 7.25, 'a typed rate always stays');
 });
+
+/* ---- Studio 3.10.27 (WR Skills Fixes 1's pre-check of 96b97a9 on Paul's saved file): an item saved before 3.10.25 carries Astute's account number as policyNo and NO astuteNo. Invented figures. Each fails on 3.10.26. ---- */
+function oldSaved() {
+  const s = LV.build(OV);
+  const it = store.addItem(s, 'investments', { id: 'ut1', provider: 'Kestrel Invest', product: 'Unit Trust', policyNo: '99001122', st: 'verify', by: 'page', returnRate: 9.37, returnBasis: 'IRR for 04/12/2020 to 03/12/2025 based on all transactions', statementDate: '04/12/2025', valueSource: { kind: 'astute', date: '30/11/2025', file: 'Astute report - 30.11.25.pdf', page: 3 } });
+  return { s, it };
+}
+const CLASSIC = ['INVESTMENTS', 'Kestrel Invest Unit Trust', '7712345', 'DOC 01/03/2019', 'Values as at', '30/11/2026 R412 000.00 R0.00 R412 000.00 8.42% 0.00% R1 500.00'].join('\n');
+
+test('3.10.27 (a): Load re-keys an item saved before 3.10.25 (Astute number as policyNo, no astuteNo) from its policy folder BEFORE the classic overview is read; then the newer classic rate wins', () => {
+  const { s, it } = oldSaved();
+  docs.folderNumbers(s, [F.parsePolicyFolder('Kestrel Invest - 7712345 - (Linked to PK)')]);
+  assert.deepStrictEqual([it.policyNo, it.astuteNo], ['7712345', '99001122']);
+  docs.oldReturns(s, docs.classicReturns(CLASSIC, s), '11/12/2026');
+  assert.deepStrictEqual([it.returnRate, it.returnBasis], [8.42, 'Classic overview 11/12/2026']);
+  const ui = app('js/ov-ui.js'), a = ui.indexOf('nfEarly = o.folders ? D.folderNumbers(state, o.folders)'), b = ui.indexOf('Studio 3.2: the old overviews and Fact Finds, newest first');
+  assert.ok(a > 0 && b > a, 'in Load the folder numbers come before the classic overview step');
+});
+
+test('3.10.27 (b): fallback: no number matches, the provider name matches exactly ONE item and ONE classic row: that row\'s rate', () => {
+  const { s, it } = oldSaved();
+  const rows = docs.classicReturns(CLASSIC, s);
+  assert.deepStrictEqual(rows.map(r => [r.policyNo, r.returnRate]), [['99001122', 8.42]]);
+  docs.oldReturns(s, rows, '11/12/2026'); assert.strictEqual(it.returnRate, 8.42);
+  /* two rows naming the provider: no guess */
+  const two = CLASSIC + '\n' + ['Kestrel Invest Endowment', '5551234', 'Values as at', '30/11/2026 R10 000.00 R0.00 R10 000.00 4.00% 0.00% R100.00'].join('\n');
+  const o2 = oldSaved(); assert.deepStrictEqual(docs.classicReturns(two, o2.s), []);
+});

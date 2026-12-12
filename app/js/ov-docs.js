@@ -1337,8 +1337,11 @@
       items.forEach(function (i) { if (i.astuteNo && k(i.astuteNo) === k(p.number) && k(i.policyNo) === k(p.number)) { delete i.astuteNo; n++; } });          /* Studio 3.10.26: the folder carries Astute's number: it is the policy number, not "Astute account" */
       if (taken(p.number)) return;
       var who = nk(p.insurerName || p.insurer || p.product || ''); if (!who) return;          // a provider the folder list does not know: its words before the number
-      var c = items.filter(function (i) { var m = nk(i.provider || i.insurer || ''); return m && (m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0) && (!s(i.policyNo) || (!!i.astuteNo && k(i.policyNo) === k(i.astuteNo)) || (!!i.astuteNo && k(i.astuteNo) === k(p.number))); });
+      /* Studio 3.10.27 (WR Skills Fixes 1): an item saved before 3.10.25 carries Astute's account number as policyNo and no astuteNo: its number came from Astute, so it is re-keyed too (Astute's number kept as astuteNo) */
+      var astuteOnly = function (i) { return s(i.policyNo) && !i.astuteNo && ((i.src && i.src.kind === 'astute') || (i.valueSource && i.valueSource.kind === 'astute') || (Array.isArray(i.figSrc) && i.figSrc.some(function (x) { return x && x.kind === 'astute'; }))) && !fs.some(function (q) { return k(q.number) === k(i.policyNo); }); };
+      var c = items.filter(function (i) { var m = nk(i.provider || i.insurer || ''); return m && (m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0) && (!s(i.policyNo) || (!!i.astuteNo && k(i.policyNo) === k(i.astuteNo)) || (!!i.astuteNo && k(i.astuteNo) === k(p.number)) || astuteOnly(i)); });
       if (c.length !== 1) return;
+      if (astuteOnly(c[0])) c[0].astuteNo = String(c[0].policyNo);
       c[0].policyNo = String(p.number); n++;
     });
     /* Studio 3.10.25 (item 3): a will or legacy plan folder ("<Provider> - <number>", e.g. a Capital Legacy "CL - PN<number>") gives the plan its number when no schedule gave one (the folder may hold only change forms) */
@@ -2151,6 +2154,22 @@
       }
       return null;
     };
+    /* Studio 3.10.27 (WR Skills Fixes 1, fallback): no number matched; the provider's name matches exactly ONE item and exactly ONE classic row (a heading line naming it, never an "Awaiting from" line): that row's block */
+    var pn = function (v) { return calc.norm(String(v || '')).replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var byName = function (i) {
+      var who = pn(i.provider || i.insurer); if (who.length < 3) return false;
+      if (items.filter(function (j) { return pn(j.provider || j.insurer) === who; }).length !== 1) return false;
+      var hits = []; lines.forEach(function (l, x) { var t = ' ' + pn(l) + ' '; if (t.indexOf(' ' + who + ' ') >= 0 && !/awaiting/i.test(l)) hits.push(x); });
+      if (hits.length !== 1) return false;
+      var at = hits[0], end = Math.min(lines.length, at + 10);
+      for (var y = at + 1; y < end; y++) if (allNos.some(function (x) { return x.i !== i && x.re && x.re.test(lines[y]); }) || items.some(function (j) { var w = pn(j.provider || j.insurer); return j !== i && w.length >= 3 && (' ' + pn(lines[y]) + ' ').indexOf(' ' + w + ' ') >= 0 && !/awaiting/i.test(lines[y]); })) { end = y; break; }
+      var bl = lines.slice(at, end), f = null;
+      for (var w = 0; w < bl.length && !f; w++) f = awaiting(bl, w);
+      for (var z = 0; z < bl.length && !f; z++) f = figures(bl[z]);
+      if (!f || !s(i.policyNo)) return false;
+      out.push({ provider: i.provider || '', policyNo: i.policyNo, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null, byName: true });
+      return true;
+    };
     items.forEach(function (i) {
       nosOf(i).some(function (no) {
         var at = lineOf(no); if (at < 0) return false;
@@ -2164,7 +2183,7 @@
         if (!f) return false;
         out.push({ provider: i.provider || '', policyNo: no, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null });
         return true;
-      });
+      }) || byName(i);
     });
     return out;
   }
