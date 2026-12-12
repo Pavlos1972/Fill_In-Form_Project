@@ -1671,12 +1671,13 @@
     var roots = calc.mainQuotes(state).filter(function (q) { return !q.removed && !q.counterOf; }), plans = [], notes = [], used = {};
     var role = function (f) { return counterRole(f.name); };
     files.forEach(function (f) {
-      var c = role(f); if (c.role !== 'letter' && c.role !== 'signed') return;
+      var c = role(f); if (c.role !== 'letter') return;          /* Studio 3.10.28 (fault 2, WR Skills Fixes 1): a signed copy or a consent form never makes a counter offer (a signed copy is only noticed) */
       if (c.role === 'signed' && files.some(function (g) { return g !== f && role(g).role === 'letter' && String(g.name).toLowerCase().replace(/[ _-]*signed\s*(\.[a-z0-9]+)?$/i, '') === String(f.name).toLowerCase().replace(/[ _-]*signed\s*(\.[a-z0-9]+)?$/i, '').replace(/\.[a-z0-9]+$/, ''); })) return;          // a signed copy beside its letter is only noticed
       var nums = c.numbers.map(qkey), orig = nums[0] || '', revised = nums.length > 1 ? nums[nums.length - 1] : '', dir = (f.rel || []).join(' \\ ');
       var fk = calc.fileDateKey(f.name, f.rel), start = calc.reviewStart(state);
       if (fk && start && fk < start) { notes.push({ msg: f.name + ' (' + dir + '): dated before this review, so it belongs to the policy\u2019s start (history): not tied to a quote of this review.', warn: false }); return; }          /* Studio 3.10.25 (item 5) */
       var root = roots.filter(function (q) { var k = qkey(q.number); return k && nums.slice(0, nums.length > 1 ? nums.length - 1 : 1).indexOf(k) >= 0; })[0] || null, tie = null;
+      if (!root && !(revised && fk && (!start || fk >= start))) { notes.push({ msg: f.name + ' (' + dir + '): no quote on file has CP ' + (nums.join(' or ') || '?') + (revised ? ', and nothing dates it to this review' : '') + ', so it belongs to an earlier review (history): not loaded.', warn: false }); return; }          /* Studio 3.10.28 (fault 2): only a letter of THIS review (its year folder or its own date) that names a revised CP may be tied to the policy's servicing quote (BrightRock re-issued the CP, rule 39); any other letter belongs only to the quote whose CP it names */
       if (!root) {
         var pn = qkey(policyOf(f.rel || [])), sv = pn ? roots.filter(function (q) { if (!calc.isServicing(q) || calc.dead(q)) return false; var pol = calc.servicingPolicy(state, q), k = qkey((pol && pol.policyNo) || (q.onPolicy && q.onPolicy.number)); return k && k === pn; }) : [];
         root = sv.filter(calc.accepted)[0] || sv[0] || null;

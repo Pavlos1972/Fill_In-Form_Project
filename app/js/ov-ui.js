@@ -2137,9 +2137,9 @@
     if (!num) return Promise.resolve({ msg: 'The quote has no CP number, so its change moment pay-out guide cannot be looked for.', warn: true });
     var noKey = !aiOn() || !aiKey().apiKey, word = q.kind ? 'CP ' + q.number : 'policy ' + q.policyNo;
     var none = calc.cmpNone(q) ? null : { msg: calc.cmpMissing(q) + '.', warn: true }, FU = window.FF && FF.foldersUI, FL = window.FF && FF.folders;
-    function read(hit) {
+    function read(hit) {          /* Studio 3.10.28 (fault 1, WR Skills Fixes 1): the pool mixes listing entries {name, handle} with File objects; a File is read as it is */
       if (o.guides) o.guides[num] = true;
-      return hit.handle.getFile().then(function (f) { return intakeOne(f, { block: 'cmp', quote: q, owner: q, refresh: !!(q.cmp && calc.cmpStale(q.cmp)) }); }).then(function (r) { if (q.cmp) { delete q.cmpFile; delete q.cmpWhy; } else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; q.cmpWhy = 'open'; return { msg: calc.cmpUnread(q), warn: true }; });          /* Studio 3.5.4 (item 3): a file that cannot be opened is never called a scan */
+      return (hit.handle && hit.handle.getFile ? hit.handle.getFile() : Promise.resolve(hit)).then(function (f) { return intakeOne(f, { block: 'cmp', quote: q, owner: q, refresh: !!(q.cmp && calc.cmpStale(q.cmp)) }); }).then(function (r) { if (q.cmp) { delete q.cmpFile; delete q.cmpWhy; } else q.cmpFile = hit.name; return { msg: r.msg, warn: r.warn }; }, function () { q.cmpFile = hit.name; q.cmpWhy = 'open'; return { msg: calc.cmpUnread(q), warn: true }; });          /* Studio 3.5.4 (item 3): a file that cannot be opened is never called a scan */
     }
     /* Studio 3.7 (Paul, 04/12/2026, item 8): a current policy's own guide is also filed under its POLICY number ("BR CMPO - <policy no>" in the policy folder's Policy Schedules): both numbers are looked for */
     var nums = q.kind ? [num] : [String(q.quoteNo || '').replace(/\D/g, ''), String(q.policyNo || '').replace(/\D/g, '')].filter(Boolean);
@@ -2542,7 +2542,7 @@
       var top = g.pick && g.pick.file;
       sched.slice().sort(function (a, b) { return (b.key ? b.key.sort : 0) - (a.key ? a.key.sort : 0) || (b.name < a.name ? -1 : 1); }).forEach(function (f) {
         var tied = g.pick && g.pick.tie && g.pick.tied.indexOf(f) >= 0;
-        var why = f === top && row && row.ff === 'none' ? 'not ticked: the Fact Find does not list this policy, so the page would not fill it in' : f === top && !g.block ? 'not ticked: tick it and the page will ask what it is' : '';
+        var why = f === top && row && row.ff === 'none' && g.special !== 'legacy' ? 'not ticked: the Fact Find does not list this policy, so the page would not fill it in' : f === top && !g.block ? 'not ticked: tick it and the page will ask what it is' : '';
         html += fileRow(f, idx(f), f === top ? 'newest' + (label ? ': ' + label : '') + (why ? '; ' + why : '') : tied ? 'as recent as another file here: tick the one you want' : 'older', '', f.from ? 'found in ' + f.from : '');
       });
       if (!sched.length && g.done) manual.forEach(function (f) { html += fileRow(f, idx(f), 'owner’s manual: last resort', 'pkm', 'This is the owner’s manual, not the policy schedule. Load it only if there is nothing else.'); });
@@ -2727,7 +2727,7 @@
           { var here = {}; res.files.forEach(function (f) { here[f.name] = true; }); var gone = {}; (state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !here[d.file] && d.block !== 'factfind') gone[d.file] = true; });
             Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); });          /* Studio 3.10.7 (Paul 10:41) */
             D.goneQuotes(state, here).forEach(function (x) { notes.push(x); });
-            D.signedCopies(state, res.files);          /* Studio 3.10.26 (item 2) */ }          /* Studio 3.10.25 (item 6) */
+            D.signedCopies(state, res.files.concat(res.accepted || []));          /* Studio 3.10.26 (item 2); 3.10.28 (fault 4, WR Skills Fixes 1): also the signed copies in a policy folder's Quotes (Accepted) folder (any depth), matched by CP number */ }          /* Studio 3.10.25 (item 6) */
           var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
           ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess, autoCounter: true, folders: (res.groups || []).map(function (g) { return g.p; }).filter(Boolean) });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });
