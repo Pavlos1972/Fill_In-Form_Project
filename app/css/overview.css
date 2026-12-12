@@ -710,3 +710,6 @@ small.bname { display: block; color: #5a646c; font-size: 10.5px; line-height: 1.
 .ctlist { margin: 12px 0 4px; }
 .ctlist h4 { margin: 0 0 6px; font-size: 14px; }
 .ctlist .ctpol { margin: 0 0 8px; }
+
+/* Studio 3.10.24 (item 5): the group risk summary, one line per benefit */
+.grpsum{margin:4px 0 10px}.grpsum ul{margin:2px 0 0 18px;padding:0}.grpsum li{margin:1px 0}

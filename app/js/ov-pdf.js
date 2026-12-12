@@ -473,6 +473,7 @@
     if (!gs.some(calc.groupHasFigures) && !calc.groupItems(state).some(function (g) { return calc.isNum(g.lifeMultiple); })) return empty(doc, y, 'No group benefit figures are on file.');          // Studio 3.3 (item 3): never a table of nothing
     if (calc.groupYearNote(state)) y = note(doc, y, calc.groupYearNote(state), INK);          /* Studio 3.2 (item 4): which year these benefits are */
     calc.groupItems(state).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { y = note(doc, y, (calc.tradeName(g.provider) || 'Group scheme') + ': ' + d.text, INK); }); });
+    gs.forEach(function (g) { y = note(doc, y, (calc.tradeName(g.provider) || 'Group scheme') + ':', INK); calc.groupSummary(g).forEach(function (t) { y = note(doc, y, '   ' + t, INK); }); });          // Studio 3.10.24 (item 5): one line per benefit
     var ROWS = [['life', 'Group life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income disability (p.m.)'], ['funeral', 'Funeral cover']];
     var cellOf = function (g, k) {
       var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;

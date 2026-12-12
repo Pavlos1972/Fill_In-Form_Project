@@ -1000,7 +1000,8 @@
       return '<tr data-gben="' + r[0] + '"><td><b>' + esc(r[1]) + '</b></td><td>' + lines(function (x) { return bkIcon(x.g) + ' ' + esc(calc.tradeName(x.g.provider) || 'Group scheme'); }) + '</td><td class="c">' + lines(function (x) { return x.c.amount; }) + '</td><td class="c">' + lines(function (x) { return esc(x.c.ends) || '<span class="na">N/A</span>'; }) + '</td><td class="c">' +
         lines(function (x) { return x.c.wait === 'N/A' ? '<span class="na">N/A</span>' : (esc(x.c.wait) || '<span class="na">N/A</span>'); }) + '</td><td>' + lines(function (x) { return x.c.src || '<span class="na">N/A</span>'; }) + '</td></tr>';
     }).join('');
-    return '<div class="ovw"><table class="ovt grp"><thead><tr><th>Benefit</th><th>Provider</th><th>Amount</th><th>Ends at</th><th>Waiting period</th><th>Source and date</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    var sum = gs.map(function (g) { return '<div class="grpsum"><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + '</b><ul>' + calc.groupSummary(g).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>'; }).join('');          // Studio 3.10.24 (item 5)
+    return sum + '<div class="ovw"><table class="ovt grp"><thead><tr><th>Benefit</th><th>Provider</th><th>Amount</th><th>Ends at</th><th>Waiting period</th><th>Source and date</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
   function groupFlag() {
     var old = groupSchemes().filter(function (g) { return g.statementDate && calc.olderYear(state, g.statementDate); });

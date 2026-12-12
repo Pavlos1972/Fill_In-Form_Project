@@ -94,3 +94,12 @@ test('(3) a different death-related lump sum, or a figure the quote itself gives
   const b = setup3(); b.qd.life.monthly = 20000; check.settleAll(b.s);
   assert.strictEqual(b.qd.life.monthly, 20000, 'the quote\'s own figure stays');
 });
+
+/* (5) the group risk summary: one line per benefit, "none" where there is none */
+test('(5) the group risk summary says one line per benefit (life, severe illness, lump sum disability, income disability with waiting period, initial period and age, funeral), "none" where there is no benefit; Studio, PDF and Presentation', () => {
+  const g = { kind: 'risk', provider: 'Corvane Group Scheme', life: { amount: 1200000, endAge: 65 }, sev: { amount: null }, lsd: { amount: 900000, endAge: 65 }, ip: { amount: 31000, endAge: 65, period: '24 months' }, ipWaiting: '3 months', funeral: { amount: null } };
+  assert.deepStrictEqual(calc.groupSummary(g), ['Life cover: R1,200,000.00, to age 65', 'Severe illness: none', 'Lump sum disability: R900,000.00, to age 65', 'Income disability: R31,000.00 p.m., waiting period 3 months, initial period 24 months, to age 65', 'Funeral: none']);
+  g.ipWaiting = ''; delete g.ip.period; g.astuteZero = { list: ['sev'] };
+  assert.deepStrictEqual(calc.groupSummary(g).slice(1, 4), ['Severe illness: not supplied', 'Lump sum disability: R900,000.00, to age 65', 'Income disability: R31,000.00 p.m., waiting period not on the statement, initial period not on the statement, to age 65']);
+  assert.ok(/calc\.groupSummary\(g\)/.test(app('js/ov-ui.js')) && /calc\.groupSummary\(g\)/.test(app('js/ov-pdf.js')) && /calc\.groupSummary\(g\)/.test(app('js/ov-present.js')), 'all three outputs');
+});

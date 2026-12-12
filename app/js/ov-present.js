@@ -453,6 +453,7 @@
     var s = state(), gs = calc.groupItems(s).filter(function (g) { return g.kind === 'risk'; });
     if (!gs.length) return head(b) + empty('No group benefits in place.');
     var det = []; calc.groupItems(s).forEach(function (g) { calc.groupDetail(g).forEach(function (d) { det.push('<li>' + esc((calc.tradeName(g.provider) || 'Group scheme') + ': ' + d.text) + '</li>'); }); });
+    calc.groupItems(s).filter(function (g) { return g.kind === 'risk'; }).forEach(function (g) { det.push('<li class="grpsum"><b>' + esc(calc.tradeName(g.provider) || 'Group scheme') + '</b><ul>' + calc.groupSummary(g).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></li>'); });          // Studio 3.10.24 (item 5): one line per benefit
     gs = gs.filter(calc.groupHasFigures);          // Studio 3.3 (item 3): never a table of nothing
     if (!gs.length) { var v0 = grpViews(calc.groupItems(s).filter(function (g) { return g.kind === 'risk'; })); return head(b) + (v0 ? '<p class="pnote grpviews">' + v0 + '</p>' : '') + (det.length ? '<ul class="cmplines grpdetail">' + det.join('') + '</ul>' : empty('No group benefit figures are on file.')); }
     var ROWS = [['life', 'Group life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income disability (p.m.)'], ['funeral', 'Funeral cover']];
