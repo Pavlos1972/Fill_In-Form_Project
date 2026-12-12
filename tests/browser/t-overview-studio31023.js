@@ -27,6 +27,8 @@ docs.applyQuote(s0, 'svShortfall', { insurer: 'BrightRock', number: '130000006',
 const cq = calc.allQuotes(s0).filter(q => q.counterOf && q.number === '130000006')[0] || c0;
 cq.onPolicy = null;          // as on the real Load: the counter offer's own file names no policy on file
 cq.printedTerms = { status: 'printed', loadings: [], exclusions: [{ no: '3', what: 'Invented knee condition.', applies: [{ need: 'needs', column: 'permanent' }] }, { no: '2', what: 'Invented lower back condition.', applies: [{ need: 'needs', column: 'death' }] }, { no: '1', what: 'Invented other.', applies: [{ need: 'needs', column: 'recover' }] }] };          // the proposal's own numbering
+pol.terms = { loadings: [], exclusions: [{ no: '1', type: 'Medical', what: 'Invented knee condition and anything that follows from it.', applies: [{ need: 'needs', column: 'permanent' }] }], src: { kind: 'schedule', file: 'BR schedule.pdf', date: '01/03/2026' } }; pol.termsCheck = { status: 'printed' };          // the policy has terms: the servicing note's case
+sv.printedTerms = { status: 'printed', loadings: [], exclusions: [] };
 check.settleAll(s0);
 const POLPREM = calc.fmtPrem ? calc.fmtPrem(pol.premium) : String(pol.premium);
 const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(s0));
@@ -44,11 +46,12 @@ srv.listen(0, async () => {
 
     await p.evaluate(() => OV.app.go('review:servicing')); await p.waitForTimeout(500); await p.evaluate(() => OV.app.openAll()); await p.waitForTimeout(300);
     const S = await p.evaluate(() => { const card = [...document.querySelectorAll('#main article.qcard')].filter(a => /130000006/.test(a.innerText.slice(0, 200)))[0]; return { has: !!card, text: card ? card.innerText : '',
-      marks: card ? [...card.querySelectorAll('thead .polref')].map(x => x.closest('th').cellIndex + ':' + x.textContent.trim()) : [], heads: card ? [...card.querySelectorAll('thead th')].map(x => x.textContent.trim().split('\n')[0]) : [] }; });
+      marks: card ? [...card.querySelectorAll('thead .polref')].map(x => x.closest('th').cellIndex + ':' + x.textContent.trim()) : [], svterms: card ? !!card.querySelector('.svterms') : null, heads: card ? [...card.querySelectorAll('thead th')].map(x => x.textContent.trim().split('\n')[0]) : [] }; });
     ok(S.has && /on BrightRock policy 700700001/.test(S.text) && !/number not on file/.test(S.text), '(1) the counter offer\'s heading names the policy: ' + S.text.slice(0, 200).replace(/\n/g, ' '));
     ok(S.has && !/Not tied to a current policy/.test(S.text) && /On BrightRock[^\n]*700700001/.test(S.text), '(1) the Studio card says On the policy, never "Not tied to a current policy"');
     const cmpNow = S.text.split('Compared with what you have now')[1] || '';
     ok(/What you have now/.test(cmpNow) && cmpNow.indexOf(POLPREM) >= 0, '(1) Compared with what you have now has the policy (premium ' + POLPREM + '): ' + cmpNow.slice(0, 300).replace(/\n/g, ' | '));
+    ok(S.has && !S.svterms, '(1, side effect) no red "make sure they are included" note on the counter offer card');
     ok(S.marks.length >= 2 && S.marks.some(m => /Exclusion 1$/.test(m)) && S.marks.some(m => /Exclusion 2$/.test(m)) && S.marks.every(m => !/Exclusion 3/.test(m)), '(3) the pillar header marks are the letter\'s numbers (1, 2), never the proposal\'s 3: ' + S.marks.join(', '));
     const ix = n => S.heads.findIndex(h => h.indexOf(n) === 0);
     ok(S.marks.some(m => m === ix('Lump sum') + ':Exclusion 1') && S.marks.some(m => m === ix('Life') + ':Exclusion 2'), '(3) each mark under its own pillar (lump sum disability 1, life cover 2): ' + S.heads.join(' | '));
@@ -57,6 +60,7 @@ srv.listen(0, async () => {
     ok(/Counter offer waiting for the client’s signature \(expires 31\/12\/2026\): if it is signed, this policy becomes R3,100\.00 p\.m\./.test(PEND) && !/Accepted change/.test(PEND), '(2) the policy\'s Pending line: the counter offer waits for the signature, never "Accepted change": ' + PEND);
     const PDF = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
     ok(!/Accepted change/.test(PDF) && /Pending: Counter offer waiting for your signature \(expires 31\/12\/2026\): if it is signed, this policy becomes R3,100\.00 p\.m\./.test(PDF), '(2) the PDF\'s Pending line too (in the client\'s words: your signature)');
+    ok(!/make sure they are included/.test(PDF), '(1, side effect) the PDF never prints the adviser\'s "make sure they are included" instruction, for any quote');
     ok(!/Not tied to a current policy/.test(PDF) && /On BrightRock[^\n]{0,40}700700001/.test(PDF), '(1) the PDF: On the policy, never "Not tied to a current policy"');
     /* once the client signs the counter offer, it is the accepted change */
     await p.evaluate(() => { const c = OV.calc.allQuotes(OV.app.state).filter(q => q.counterOf && q.number === '130000006')[0]; c.status = 'accepted'; OV.app.go('policies'); }); await p.waitForTimeout(400);

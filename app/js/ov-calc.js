@@ -1143,8 +1143,10 @@
     return { checked: checked, missing: out, all: checked && !out.length };
   }
   /* Paul's rule 5 (3.9) and 3.9.1: the red note on a servicing quote whose policy has terms: "...: included in this quote" when the quote prints them all, else the full warning */
-  function servicingTermsNote(state, q) {
+  function servicingTermsNote(state, q, o) {
+    if (q && q.counterOf) return '';                                                                       // Studio 3.10.23: on a counter offer the letter's terms ARE the terms (the banner lists what is added and removed)
     var m = termsMatch(state, q); if (!m) return '';
+    if (o && o.client && !m.all) return '';                                                                // Studio 3.10.23 (the rule of 3.10.20): "make sure they are included..." is an instruction to the adviser: never on the PDF or the Presentation
     var it = servicingPolicy(state, q);
     return 'This policy has loadings / exclusions (' + termsPhrase(it.terms) + '): ' + (m.all ? 'included in this quote' : 'make sure they are included in this quote before it is loaded into the overview');
   }

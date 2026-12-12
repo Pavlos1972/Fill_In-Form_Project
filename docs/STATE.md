@@ -12,7 +12,7 @@
 
 ## 3.10.22 RELEASED (PR 182, squash `a3c586b`, 11 Dec; Tests 48842327856 on `b3c6930`; fresh Publish run 48842729955 deploy success; ZIP sent). FREEZE IS NOW IN FORCE. INSTALLED on Paul's laptop (fingerprint `b65b6b88db0eef7e` = release; live site 3.10.22). STAND BY: no new work until WR Skills Fixes 1's audit of a real Load and Save shows something WRONG.
 
-## 3.10.23 (freeze fix, Paul's GO 12/12 09:18): BUILT on the branch; three fixes only (counter offer onPolicy from counterOf; no 'Accepted change' while a counter offer waits; letter's exclusion numbers in the header marks). Tags `20261212a`, page 3.10.23, reader 3.10.18, no key. Tests: `overview-studio31023` (5) and `t-overview-studio31023` (11). NEXT: READY FOR RETEST, then only Paul's own typed "merge".
+## 3.10.23 (freeze fix, Paul's GO 12/12 09:18): BUILT on the branch; three fixes only (counter offer onPolicy from counterOf; no 'Accepted change' while a counter offer waits; letter's exclusion numbers in the header marks). Tags `20261212a`, page 3.10.23, reader 3.10.18, no key. Tests: `overview-studio31023` (5) and `t-overview-studio31023` (11). Retest on `60774f5` PASSED the three fixes; the side effect (the red 'make sure they are included' note on the counter offer card and in the client PDF) fixed in the same release (`servicingTermsNote`: none on a counter offer; `{ client: true }` on the PDF and Presentation). NEXT: post the new commit for the retest, then only Paul's own typed "merge".
 
 ## FREEZE after 3.10.22 (Paul, 11 Dec 19:18; CLAUDE.md rule 38)
 

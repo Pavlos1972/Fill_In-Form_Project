@@ -83,3 +83,13 @@ test('(3) a counter offer\'s pillar header marks use the LETTER\'s exclusion num
   const q = setup().q; q.printedTerms = { status: 'printed', loadings: [], exclusions: [{ no: '3', what: 'Invented.', applies: [{ need: 'needs', column: 'permanent' }] }] };
   assert.deepStrictEqual(calc.policyTermLabels(calc.quoteTermsItem(q), 'lsd'), ['Exclusion 3'], 'a servicing quote that is not a counter offer keeps its own printed numbers');
 });
+
+test('(1, side effect) the red servicing note "make sure they are included in this quote" never shows on a counter offer, and never prints on the PDF or the Presentation for any quote', () => {
+  const { s, p, q, c } = setup();
+  p.terms = { loadings: [], exclusions: [{ no: '1', type: 'Medical', what: 'Invented knee condition and anything that follows from it.', applies: [{ need: 'needs', column: 'permanent' }] }], src: { kind: 'schedule', file: 'BR schedule.pdf', date: '01/03/2026' } }; p.termsCheck = { status: 'printed' };
+  assert.strictEqual(calc.servicingTermsNote(s, c), '', 'a counter offer: the letter\'s terms are the terms');
+  q.printedTerms = { status: 'printed', loadings: [], exclusions: [] };
+  assert.match(calc.servicingTermsNote(s, q), /make sure they are included in this quote/, 'the Studio keeps the note on an ordinary servicing quote');
+  assert.strictEqual(calc.servicingTermsNote(s, q, { client: true }), '', 'the client\'s PDF and Presentation never get the instruction');
+  assert.ok(/servicingTermsNote\(state, q, \{ client: true \}\)/.test(app('js/ov-pdf.js')) && /servicingTermsNote\(state\(\), q, \{ client: true \}\)/.test(app('js/ov-present.js')), 'the PDF and the Presentation ask for the client version');
+});
