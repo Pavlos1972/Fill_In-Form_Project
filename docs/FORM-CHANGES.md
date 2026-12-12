@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.26: 12 December 2026 (WR Skills Fixes 1; a freeze fix of 3.10.25 item 2)
 
-- No key added (contract revision stays fff), no Fact Find id or list change, `READER` stays 3.10.24. `astuteNo` is now left out when the folder or the statement gives the same number (it was only ever optional).
+- Contract revision **ggg** (to be approved by WR Skills Fixes 1): optional `signedFile` on a quote (written by the page on Load: the file name of the client's signed copy; View quote on a signed quote opens it). No Fact Find id or list change, `READER` stays 3.10.24. `astuteNo` is now left out when the folder or the statement gives the same number (it was only ever optional).
 
 ## Client Overview Studio 3.10.25: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 17:26; a freeze fix release, rule 38)
 

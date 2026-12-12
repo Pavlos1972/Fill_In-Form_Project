@@ -87,6 +87,7 @@
       ref.bright = /bright/i.test(ref.insurer) && block !== 'other';
     } else if (role === 'quote') {
       ref.name = src.kind === 'quote' || src.kind === 'proposal' ? String(src.file || '') : '';
+      if (o.signedFile && !o.counterOf) ref.name = String(o.signedFile);          /* Studio 3.10.26 (item 2): the quote the client signed opens the SIGNED copy */
       if (block === 'proposed') { ref.number = String(o.quote || ''); ref.insurer = String(o.provider || ''); ref.label = [o.type, o.provider].filter(Boolean).join(' '); }
       else { ref.number = String(o.number || ''); ref.insurer = String(o.insurer || ''); ref.required = true; ref.label = [o.insurer, ({ fna: 'FNA', shortfall: 'shortfall quote', reduced: 'reduced quote', comparative: 'quote' })[o.kind], o.number].filter(Boolean).join(' '); }
     } else if (role === 'letter') {
@@ -308,7 +309,7 @@
       for (var i = 1; i <= n; i++) pages.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
         var out = '', lastY = null; tc.items.forEach(function (it) { var y = it.transform ? Math.round(it.transform[5]) : null; if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) out += '\n'; else if (out && !/\s$/.test(out)) out += ' '; out += it.str; if (it.hasEOL) out += '\n'; lastY = y; }); return out;
       }));
-      return Promise.all(pages).then(function (ts) { return ts.join('\n'); });
+      return Promise.all(pages).then(function (ts) { var t = ts.join('\n'); return window.OV && OV.docs && OV.docs.puaDecode ? OV.docs.puaDecode(t) : t; });          /* Studio 3.10.26 (item 4): a private font code is decoded */
     });
   }
   /* Studio 3.10.2 (item 1): the text of a PDF printed from a spreadsheet, row by row: the pieces on one line (the same height) sorted left to right and joined with ' | ', so a reader can tell the cells apart. */

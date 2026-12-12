@@ -79,3 +79,103 @@ test('versions: the Studio is 3.10.26, the reader stays 3.10.24', () => {
   assert.strictEqual(OV.schema.pageVersion, '3.10.26'); assert.strictEqual(docs.READER, '3.10.24');
   ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=20261212d'), f));
 });
+
+/* ---- Studio 3.10.26 ONE BRIEF (WR Skills Fixes 1, Paul's GO 12/12 18:45), items 2, 3 and 4. Invented client Lena Voss, invented numbers. Each fails on 3.10.25. ---- */
+const V = require(APP + '/js/ov-view.js');
+const quoteOf = (s, cp) => calc.allQuotes(s).filter(q => q.number === cp)[0];
+const deathOf = q => calc.activeLines(q).filter(l => l.type === 'death')[0];
+
+/* (3) the BrightRock e-mail as a whole THREAD: the newest message names three CPs in three wordings (one with "( HH", a space after the bracket), the older messages below name older CPs and another figure */
+const THREAD = 'Subject: RE: L Voss BR servicing quotes\nFrom: Consultant\nDate: Fri, 4 Dec 2026 10:12:00 +0200\n\nHi Paul, the amended quotes:\n\n' +
+  'Servicing FNA - CP 130000009 - Premium R3 300.00pm\n' +
+  'Servicing Shortfall - CP ' + LV.CP.shortfall + ' - Premium R3 150.00pm ( HH WOL Value = R4 410.00pm)\n' +
+  'Servicing Reduced - CP ' + LV.CP.reduced + ' - Premium R2 120.50pm (Value of HH WOL = R3 880.50 pm)\n' +
+  'Servicing Increase - CP ' + LV.CP.increase + ' Premium R2 600.00pm HH WOL value R5 125.25pm\n\nRegards\n\n' +
+  '-----Original Message-----\nFrom: Paul\nSent: 20 November 2026\n\n' +
+  'Old Shortfall - CP 130000011 - Premium R2 999.00pm (HH WOL Value = R9 999.00pm)\n' +
+  'Old Reduced - CP 130000012 - Premium R2 888.00pm (HH WOL Value = R8 888.00pm)\n';
+
+test('(3) every CP line of the thread is read, whatever the wording and spacing, each with ITS OWN figure; the FNA line with no HH WOL value gives none', () => {
+  const ls = docs.brEmailLines(THREAD), by = {}; ls.forEach(e => { by[e.number] = e; });
+  assert.strictEqual(by[LV.CP.shortfall].wol, 4410, '"( HH WOL Value" with a space after the bracket');
+  assert.strictEqual(by[LV.CP.reduced].wol, 3880.5, '"Value of HH WOL ="');
+  assert.strictEqual(by[LV.CP.increase].wol, 5125.25, '"HH WOL value R..."');
+  assert.strictEqual(by[LV.CP.shortfall].premium, 3150); assert.strictEqual(by[LV.CP.reduced].premium, 2120.5);
+  assert.ok(!by['130000009'] || by['130000009'].wol == null, 'the FNA line has no HH WOL value: nothing, never the next line\'s');
+  assert.strictEqual(by['130000011'].wol, 9999, 'an older CP keeps its own line');
+});
+
+test('(3) into each quote only its own CP\'s figure, first, before the classic overview\'s; a figure Paul typed stays', () => {
+  const s = LV.build(OV);
+  docs.applyOldFigures(s, JSON.parse(JSON.stringify(LV.OVERVIEW_2026)), LV.FILES[11].name, '04/12/2026');
+  assert.strictEqual(deathOf(quoteOf(s, LV.CP.shortfall)).life.monthly, 30000, 'the classic overview figure first (the test set-up)');
+  docs.applyBrEmailLines(s, docs.brEmailLines(THREAD), 'RE L Voss BR servicing quotes - 04.12.26.msg', { date: '04/12/2026' });
+  assert.strictEqual(deathOf(quoteOf(s, LV.CP.shortfall)).life.monthly, 4410, 'the e-mail beats the classic overview');
+  assert.strictEqual(deathOf(quoteOf(s, LV.CP.reduced)).life.monthly, 3880.5);
+  assert.strictEqual(deathOf(quoteOf(s, LV.CP.increase)).life.monthly, 5125.25);
+  const sh = quoteOf(s, LV.CP.shortfall), blk = Object.keys(s.blocks).filter(k => (s.blocks[k].quotes || []).indexOf(sh) >= 0)[0];
+  store.setPath(s, 'blocks.' + blk + '.quotes.' + s.blocks[blk].quotes.indexOf(sh) + '.lines.' + sh.lines.indexOf(deathOf(sh)) + '.life.monthly', '4000', 'money');
+  docs.applyBrEmailLines(s, docs.brEmailLines(THREAD), 'RE L Voss BR servicing quotes - 04.12.26.msg', { date: '04/12/2026' });
+  assert.strictEqual(deathOf(sh).life.monthly, 4000, 'typed by Paul: kept');
+});
+
+/* (4) Capital Legacy: a "CL Will - PN..." folder; a Welcome Letter in a private font (each character at U+F000 + its code) */
+const pua = t => t.replace(/[\x20-\x7e]/g, c => String.fromCharCode(0xF000 + c.charCodeAt(0)));
+const CL_LETTER = ['Capital Legacy', 'Welcome Letter', 'Dear Ms L Voss', 'Plan number: PN5512345', 'Product: Will and Legacy Protection Plan', 'Commencement date: 01/03/2019',
+  'Monthly premium: R185.00', 'Plan value: R250 000.00', 'Benefits', 'Executor fee cover R150 000.00', 'Estate costs cover R100 000.00', 'Kind regards'].map(pua).join('\n');
+
+test('(4) "CL Will - PN..." is a Capital Legacy will and legacy plan folder, like "Capital Legacy - PN..."', () => {
+  const a = F.parsePolicyFolder('CL Will - PN5512345'), b = F.parsePolicyFolder('Capital Legacy - PN5512345');
+  assert.ok(/capital legacy/i.test(a.insurer || a.insurerName || ''), JSON.stringify(a));
+  assert.strictEqual(a.number, 'PN5512345'); assert.strictEqual(a.special, b.special);
+});
+
+test('(4) a private-font PDF text is decoded; the Welcome Letter is read as the plan schedule into the ONE Will & legacy row', () => {
+  assert.ok(/Plan number: PN5512345/.test(docs.puaDecode(CL_LETTER)));
+  const d = docs.clPlanFromText(CL_LETTER);
+  assert.strictEqual(d.policyNo, 'PN5512345'); assert.strictEqual(d.premium, 185); assert.strictEqual(d.doc, '01/03/2019');
+  assert.ok(/will/i.test(d.product)); assert.strictEqual(d.planValue, 250000);
+  assert.ok(Array.isArray(d.plan) && d.plan.length >= 2, 'its benefits');
+  const c = docs.classify('Capital Legacy Welcome Letter.pdf', 'Voss, Lena \\ CL Will - PN5512345');
+  assert.ok(c && c.block === 'other' && c.clWelcome && String(c.number).replace(/\D/g, '') === '5512345', JSON.stringify(c));
+});
+
+test('(4) a change form is not a schedule: never classified, never picked as the newest schedule; the Welcome Letter is', () => {
+  assert.strictEqual(docs.classify('CL Change of Beneficiary Form.pdf', 'Voss, Lena \\ CL Will - PN5512345'), null);
+  const files = [{ name: 'Capital Legacy Welcome Letter.pdf', rel: ['CL Will - PN5512345'], lastModified: 1 }, { name: 'CL Change Form - 05.11.26.pdf', rel: ['CL Will - PN5512345'], lastModified: 2 }];
+  const pick = F.newestOf(files);
+  assert.ok(pick && pick.file && pick.file.name === 'Capital Legacy Welcome Letter.pdf', JSON.stringify(pick && pick.file && pick.file.name));
+});
+
+/* (2) a signed quote and its counter offer */
+function signedPair() {
+  const s = LV.build(OV), sv = quoteOf(s, LV.CP.shortfall); sv.status = 'accepted'; sv.signedDate = '20/11/2026'; sv.src = { kind: 'quote', file: 'BR Shortfall Quote - ' + LV.CP.shortfall + ' - (L Voss).pdf' };
+  docs.applyCounterLetter(s, sv, { originalNumber: LV.CP.shortfall, revisedNumber: '130000006', origPremium: 2900, revPremium: 3100, startDate: '01/01/2027', expires: '31/12/2026', cells: [], exclusions: [] }, 'BR COL - ' + LV.CP.shortfall + ' 130000006 - (L Voss).pdf');
+  const c = calc.counterOffers(s, sv)[0]; c.number = c.number || '130000006'; c.src = { kind: 'quote', file: 'BR COL Quote - 130000006 - (L Voss).pdf' };
+  return { s, sv, c };
+}
+const pathOf = (s, q) => { const b = Object.keys(s.blocks).filter(k => (s.blocks[k].quotes || []).indexOf(q) >= 0)[0]; return 'blocks.' + b + '.quotes.' + s.blocks[b].quotes.indexOf(q); };
+
+test('(2) the client\'s SIGNED copy ("Quotes (Accepted)" or "- signed") is found on Load by its CP and View quote on the signed quote opens it; the counter offer\'s View quote opens its own quote', () => {
+  const { s, sv, c } = signedPair();
+  const got = docs.signedCopies(s, [{ name: 'BR Shortfall Quote - ' + LV.CP.shortfall + ' - (L Voss) - signed.pdf', rel: ['BR Personal Covers - ' + LV.POLICY, 'Quotes (Accepted)'] }, { name: 'BR Reduced Quote - ' + LV.CP.reduced + '.pdf', rel: ['Comparative Quotes', '2026'] }]);
+  assert.deepStrictEqual(got.map(q => q.number), [LV.CP.shortfall], 'only the signed copy, only its own quote');
+  assert.strictEqual(V.refFor(s, pathOf(s, sv)).name, 'BR Shortfall Quote - ' + LV.CP.shortfall + ' - (L Voss) - signed.pdf');
+  assert.strictEqual(V.refFor(s, pathOf(s, c)).name, 'BR COL Quote - 130000006 - (L Voss).pdf');
+  assert.ok(V.refFor(s, pathOf(s, c) + '.letter'), 'the counter offer has View letter');
+  assert.strictEqual(calc.liveCounter(s, sv), c, 'the counter offer stays the live one for the totals');
+});
+
+test('(2) the counter offer says Signed once a signed copy of it exists, else waiting for the client\'s signature', () => {
+  const { s, c } = signedPair();
+  assert.ok(/waiting for signature/i.test(calc.counterBadge(s, c)));
+  docs.signedCopies(s, [{ name: 'BR COL Quote - 130000006 - (L Voss) - signed.pdf', rel: ['Quotes (Accepted)'] }]);
+  assert.ok(/signed/i.test(calc.counterBadge(s, c)) && !/waiting/i.test(calc.counterBadge(s, c)), calc.counterBadge(s, c));
+});
+
+test('(2) the Studio shows the two quotes in full, the signed one on top: no folded grey line, no View letter on the signed quote', () => {
+  const ui = app('js/ov-ui.js'), fn = ui.slice(ui.indexOf('function cardOf('), ui.indexOf('function cardOf(') + 3000);
+  assert.ok(/signedpair/.test(fn) && fn.indexOf('quoteCard(x.q,') < fn.indexOf('quoteCard(live,'), 'the signed quote first, then the counter offer');
+  assert.ok(/text: 'Signed'/.test(ui), 'the signed quote\'s status reads Signed');
+  assert.ok(/D\.signedCopies\(state, res\.files\)/.test(ui), 'Load looks for the signed copies');
+});

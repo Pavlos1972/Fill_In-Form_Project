@@ -805,6 +805,7 @@
     if (!c || !c.counterOf) return '';
     if (c.status === 'notaccepted') return 'Counter offer not accepted';
     if (c.status === 'accepted') return 'Counter offer accepted';
+    if (c.signedFile || (c.offer && c.offer.signed)) return 'Counter offer signed';          /* Studio 3.10.26 (item 2): Signed once a signed copy exists */
     var ex = counterExpiry(c); return 'Counter offer, waiting for signature (' + (ex ? 'expires ' + ex : NO_EXPIRY) + ')';
   }
   function replacedBadge(c) { var n = counterNo(c); return 'Replaced by counter offer' + (n ? ' CP ' + n : ''); }

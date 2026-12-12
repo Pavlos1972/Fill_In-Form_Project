@@ -528,7 +528,7 @@
     }
     out.product = out.product.replace(/(^|[^A-Za-z])((?:not[\s-]+|never[\s-]+|no longer[\s-]+|un-?)?(?:transfer+ed|cancel+ed|lapsed|ntu|not[\s-]+taken[\s-]+up|declined|withdrawn|linked to pk))(?![A-Za-z])/gi, ' ').replace(/\s+/g, ' ').trim();
     /* Studio 3.10.1 (Paul 08/12 11:21): a Capital Legacy folder ("CL - PN<number>", or one that names Capital Legacy) is a legacy plan: its number keeps its PN, its newest plan schedule is read for the estate protection card */
-    if (/^(cl|capital legacy)$/.test(norm(first)) || /capital\s*legacy/i.test(body)) {
+    if (/^(cl|capital legacy)(\s+will)?$/.test(norm(first)) || /capital\s*legacy/i.test(body)) {          /* Studio 3.10.26 (item 4): "CL Will - PN<number>" is Capital Legacy too (CL = Capital Legacy) */
       out.insurer = 'capital legacy'; out.insurerName = 'Capital Legacy';
       var pm = /\bPN\s*(\d{5,})/i.exec(body); if (pm) out.number = 'PN' + pm[1];
       out.product = out.product.replace(/^(cl|capital legacy)\b\s*/i, '').replace(/\bPN\b\s*/i, '').trim() || 'Legacy plan';
@@ -566,7 +566,10 @@
   function newestOf(files) {
     var c = (files || []).filter(function (f) { return f && f.role !== 'manual'; }).map(function (f) { var k = f.key || dateKey(f.name, f.rel); return { f: f, s: k.sort, w: /summary|schedule|statement/.test(norm(f.name)) ? 2 : 1, strong: SCHEDULE_NAME.test(norm(f.name)) }; });
     if (c.some(function (x) { return x.strong; })) c = c.filter(function (x) { return x.strong; });
-    var paper = function (x) { var nn = norm(x.f.name); return /letter|notice|welcome/.test(nn) || (/anniversary/.test(nn) && !/schedule|summary|statement/.test(nn)); };          /* Studio 3.10.11 (item 1, Paul 10/12): an anniversary letter or other paperwork is never the newest schedule while a schedule is there */
+    c = c.filter(function (x) { return !/change\s*(of\s*)?(form|request|instruction)|amendment\s*form|alteration\s*form/.test(norm(x.f.name)); });          /* Studio 3.10.26 (item 4): a change form is never a schedule */
+    var clw = function (x) { return /welcome/.test(norm(x.f.name)) && /^(cl|capital legacy)\b/.test(norm(String((x.f.rel || [])[0] || '')) + ' ' ) || (/welcome/.test(norm(x.f.name)) && /capital legacy/.test(norm(x.f.name))); };          /* Studio 3.10.26 (item 4): a Capital Legacy Welcome Letter IS the plan schedule */
+    if (c.some(clw) && !c.some(function (x) { return x.strong && !clw(x); })) c = c.filter(clw);
+    var paper = function (x) { if (clw(x)) return false; var nn = norm(x.f.name); return /letter|notice|welcome/.test(nn) || (/anniversary/.test(nn) && !/schedule|summary|statement/.test(nn)); };          /* Studio 3.10.11 (item 1, Paul 10/12): an anniversary letter or other paperwork is never the newest schedule while a schedule is there */
     if (c.some(function (x) { return !paper(x); })) c = c.filter(function (x) { return !paper(x); });                  // a file whose name says schedule, summary, statement, policy ... is chosen before one that says nothing (a letter of 2026 is not a newer schedule than the schedule of 2025)
     if (!c.length) return { file: null, tie: false, tied: [] };
     c.sort(function (a, b) { return b.s - a.s || b.w - a.w; });
