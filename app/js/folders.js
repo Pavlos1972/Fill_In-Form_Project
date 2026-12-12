@@ -722,6 +722,7 @@
           /* A Servicing folder (like a Review folder) holds new review quotes AND paperwork about the change (letters, the signed or accepted quote, an SROA, a new schedule, the owner's manual): Paul, 25 November 14:55, "a mix". What is not a schedule candidate is
              listed among the other documents (g.quotes), where it is ticked only when its NAME says it is a quote (docs.classify). */
           var toQ = function () { if (strict && !isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) }); };
+          if (g.p.insurer === 'capital legacy' && /welcome/.test(low) && !/change|consent|(^|[^a-z])forms?([^a-z]|$)/.test(low)) { g.files.push({ name: e[0], rel: rel, handle: e[1], role: 'schedule', key: dateKey(e[0], rel) }); continue; }          /* Studio 3.10.28 (fault 3, WR Skills Fixes 1): a Capital Legacy Welcome Letter IS the plan's schedule (3.10.26 item 4): it is listed, never dropped as "a letter" */
           if (NOT_SCHEDULE.test(low)) { toQ(); continue; }
           var other = g.p.insurer ? insurerIn(String(e[0]).replace(/\([^)]*\)/g, ' '), false) : null;                      // a file whose name names ANOTHER insurer than its folder is not this policy's document (an old Liberty schedule kept in a BrightRock folder)
           if (other && other.c !== g.p.insurer) {
@@ -834,7 +835,7 @@
   /* The lists of several client folders (the same client in New Business and in Client Files) as ONE: a policy folder of the same name is kept once (the first: New Business is searched first), its files with it; not-live and other folders likewise.
      parts: [{ files, groups, notLive, other, partial, docsPartial, unfinished, overview }]. Every file that belongs to a group has its group index moved to the merged list. */
   function mergeClientLists(parts) {
-    var out = { files: [], groups: [], notLive: [], other: [], partial: false, docsPartial: false, unfinished: [], overview: null, unreadable: [] }, seen = {}, nl = {}, ot = {}, un = {}, ur = {};
+    var out = { files: [], groups: [], notLive: [], other: [], partial: false, docsPartial: false, unfinished: [], overview: null, unreadable: [], accepted: [] }, seen = {}, nl = {}, ot = {}, un = {}, ur = {}, ac = {};
     (parts || []).forEach(function (one) {
       var map = {};
       (one.groups || []).forEach(function (g, i) { var k = norm(g.name); if (seen[k]) map[i] = -1; else { seen[k] = 1; map[i] = out.groups.length; out.groups.push(g); } });
@@ -842,6 +843,7 @@
       (one.notLive || []).forEach(function (x) { var k = norm(x.name); if (!nl[k]) { nl[k] = 1; out.notLive.push(x); } });
       (one.other || []).forEach(function (n) { var k = norm(n); if (!ot[k]) { ot[k] = 1; out.other.push(n); } });
       (one.unfinished || []).forEach(function (n) { var k = norm(n); if (!un[k]) { un[k] = 1; out.unfinished.push(n); } });
+      (one.accepted || []).forEach(function (x) { var k = norm((x.rel || []).join(' \\ ') + ' \\ ' + x.name); if (!ac[k]) { ac[k] = 1; out.accepted.push(x); } });          /* Studio 3.10.28 (fault 4): the names in a policy folder's Quotes (Accepted) folder were dropped here, so the signed copies (and 3.5.1's cover proposal a policy was issued from) were never seen on a Load */
       (one.unreadable || []).forEach(function (x) { var k = norm(x.path) + '|' + (x.why && x.why.code); if (!ur[k]) { ur[k] = 1; out.unreadable.push(x); } });          // round 2.3: the folders that could not be read, each once
       out.partial = out.partial || !!one.partial; out.docsPartial = out.docsPartial || !!one.docsPartial; out.overview = out.overview || one.overview || null;
     });
