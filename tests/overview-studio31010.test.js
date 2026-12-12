@@ -110,7 +110,7 @@ test('(13) an EMPTY classic overview template (headings, no figures) gives no fi
 });
 
 test('a Discovery schedule read by an older reader (3.10.9) is read again ONCE; the reader is 3.10.10; the page is 3.10.10', () => {
-  assert.ok(['3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.discovery, '3.10.10');
+  assert.ok(['3.10.10', '3.10.11', '3.10.12', '3.10.13', '3.10.14', '3.10.15', '3.10.16', '3.10.17', '3.10.18', '3.10.24'].includes(docs.READER), docs.READER); assert.strictEqual(docs.READS.discovery, '3.10.10');
   const s = base(), it = oldStyle(s);
   s.documents = [{ file: OLD, block: 'policies', how: 'read', reader: '3.10.9' }];
   assert.ok(docs.stalePolicy(it, s), 'read again once');

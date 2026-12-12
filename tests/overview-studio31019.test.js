@@ -108,7 +108,7 @@ test('(u) the Studio: a client text box on every cover (the policies\' under the
 });
 
 test('3.10.19: the page, the reader (unchanged: no document is read differently), the contract revision ddd and the tags', () => {
-  assert.ok(['3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
+  assert.ok(['3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.18', '3.10.24'].includes(docs.READER), docs.READER);
   const h = src('overview.html');
   ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[defg]|20261212a|20261212b)'), f));
   ['overview', 'present'].forEach(f => assert.match(h, new RegExp('css/' + f + '\\.css\\?v=(?:20261211[defg]|20261212a|20261212b)'), f + '.css'));

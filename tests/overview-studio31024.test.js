@@ -154,6 +154,61 @@ test('(1) a saved file 3.10.22 renamed opens with the schedule\'s own debt name 
   assert.strictEqual(debtLine(polOf(store.fromJSON(store.toJSON(t)))).debt, 'House - Typed by Paul');
 });
 
+/* RETEST fault 1 (WR Skills Fixes 1 on 74edadd): real files saved on 3.10.22 / 3.10.23 whose current Fact Find holds a NEW home loan (another balance, term, bank and a joint payer). Those versions gave the schedule's OLD debt the
+   new debt's instalment (oldsrc kind factfind-json), its bank and its payer. Invented figures. */
+function newDebtFF() { const ff = JSON.parse(JSON.stringify(LV.FF)); ff.l.debts[0].d = { type: 'Home loan', prov: 'Bank N', desc: 'House - Elmwood (Primary)', bal: 'R 1 640 000.00', inst: 'R 7 300.00', sinst: 'R 7 300.00', term: '300 months', payer: 'Joint' }; return ff; }
+function saved3_10_23(opts) {
+  const s = LV.build(OV, newDebtFF()), l = debtLine(polOf(s));
+  l.debt = 'House - Ridgeway'; l.life.monthly = 7300; l.lsd.monthly = 7300;
+  l.oldsrc = { 'life.monthly': { file: 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json', date: '', kind: 'factfind-json' }, 'lsd.monthly': { file: 'Fact Find (Audio to Text) - 01.12.26 - (Lena Voss).json', date: '', kind: 'factfind-json' } };
+  l.paidBy = 'joint'; l.spouseInst = 7300; l.clientInst = 7300;
+  if (opts.ffBank) { l.bank = 'Bank N'; l.via = { bank: 'from the Fact Find' }; } else if (opts.ownBank) { l.bank = opts.ownBank; delete l.via; }
+  if (opts.ovInst) l.ovInst = { v: opts.ovInst, file: 'WR Overview - 01.06.25 - (Voss, Lena).pdf', date: '01/06/2025' };
+  l.st = 'confirmed'; l.by = 'page';
+  const o = store.fromJSON(store.toJSON(s)); check.settleAll(o); return { o, l: debtLine(polOf(o)) };
+}
+test('(1, retest) a 3.10.23 file: the schedule debt gives back the NEW debt\'s instalment, bank and payer; the classic overview\'s instalment kept on the line comes back with its source', () => {
+  const { o, l } = saved3_10_23({ ffBank: true, ovInst: 11000 });
+  assert.strictEqual(l.debt, 'House - Ridgeway');
+  assert.strictEqual(l.life.monthly, 11000, 'the classic overview\'s instalment, never the new debt\'s R7,300'); assert.strictEqual(l.lsd.monthly, 11000);
+  assert.ok(!Object.keys(l.oldsrc || {}).some(k => l.oldsrc[k].kind === 'factfind-json')); assert.match(l.oldsrc['life.monthly'].file, /WR Overview - 01\.06\.25/);
+  assert.ok(!l.bank, 'the new debt\'s bank goes (blank: "Bank not known")'); assert.ok(!l.paidBy && l.spouseInst === undefined, 'no payer from the new debt');
+  assert.strictEqual(calc.payNoteOf(l, o), '', 'no red "50% of instalment paid by spouse"');
+  assert.ok(!probs(o).some(x => x.line === l.id && /paid by spouse/i.test(x.message)));
+});
+test('(1, retest) with no older figure on file the instalment is blank with the amber check, never the new debt\'s; a bank the debt had before 3.10.22 stays', () => {
+  const { o, l } = saved3_10_23({ ownBank: 'Bank N' });
+  assert.ok(!calc.isNum(l.life.monthly), 'blank, never R7,300');
+  assert.ok(probs(o).some(x => x.id === 'debt.inst' && x.line === l.id && x.severity === 'amber' && /never takes the current Fact Find/.test(x.message)));
+  assert.strictEqual(l.bank, 'Bank N', 'its own bank kept although the new debt has the same bank');
+  /* the SAME debt (its balance and term) still takes its payer */
+  const s = LV.build(OV, (() => { const ff = JSON.parse(JSON.stringify(LV.FF)); ff.l.debts[0].d.payer = 'Joint'; ff.l.debts[0].d.sinst = 'R 12 400.00'; return ff; })()); check.settleAll(s);
+  assert.strictEqual(debtLine(polOf(s)).paidBy, 'joint', 'the same debt\'s payer rule as before');
+});
+
+/* RETEST fault 2: a SIGNED servicing quote saved before 3.10.24 with the household misread (life cover = lump sum disability, lump and monthly) doubles its life total and makes "What changed" list the household */
+test('(2, retest) a saved signed quote with the household misread is corrected on Open from its own printed total; "What changed" no longer names the household; with no printed total it is read again on the next Load', () => {
+  const { s, root, c } = counter4();
+  [root, c].forEach(x => { const h = hh(x); h.life = { lump: 900000, monthly: 6500 }; h.lsd = { lump: 900000, monthly: 6500 }; });
+  c.lines.filter(l => l.type === 'household').forEach(h => { h.life = { lump: 0, monthly: 0 }; });          // the counter offer was read by 3.10.24
+  const others = calc.activeLines(root).filter(l => l.type !== 'household').reduce((a, l) => { const v = calc.lineVal(l, 'life', 'lump'); return a + (calc.isNum(v) ? v : 0); }, 0);
+  root.printedTotals = { life: { lump: others } }; root.status = 'accepted';
+  const o = store.fromJSON(store.toJSON(s)); check.settleAll(o);
+  const r = calc.allQuotes(o).filter(x => x.id === root.id)[0], h = hh(r);
+  assert.strictEqual(h.life.lump, 0); assert.strictEqual(h.life.monthly, 0); assert.strictEqual(h.lsd.lump, 900000, 'lump sum disability kept');
+  assert.strictEqual(calc.totals(r).life.lump, others, 'the life total no longer doubled');
+  assert.ok(probs(o).some(x => x.id === 'household.life' && x.severity === 'amber'));
+  const co = calc.counterOffers(o, r)[0], w = calc.counterWhatChanged(o, co).lines.join(' | ');
+  assert.ok(!/household/i.test(w), w);
+  /* no printed total: unchanged on Open, read again on the next Load (the reader moves to 3.10.24) */
+  const t = counter4(), q = t.root; hh(q).life = { lump: 900000, monthly: 6500 }; hh(q).lsd = { lump: 900000, monthly: 6500 }; q.printedTotals = null; q.src = { file: 'BR Serv Shortfall - t.pdf' }; q.lines.forEach(l => { l.st = 'verify'; });
+  t.s.documents = [{ id: 'd1', file: 'BR Serv Shortfall - t.pdf', block: 'svShortfall', how: 'read', reader: '3.10.18' }]; check.settleAll(t.s);
+  assert.strictEqual(hh(q).life.lump, 900000, 'no proof on file: not guessed');
+  assert.strictEqual(docs.READS.household, '3.10.24'); assert.ok(docs.staleFiles(t.s)['BR Serv Shortfall - t.pdf'], 'read again on the next Load');
+  t.s.documents.push({ id: 'd2', file: 'BR Serv Shortfall - t.pdf', block: 'svShortfall', how: 'read', reader: docs.READER });
+  assert.ok(!docs.staleFiles(t.s)['BR Serv Shortfall - t.pdf'], 'once');
+});
+
 /* (4) the servicing section simplified, nothing deleted: the signed quote one folded line, the counter offer one card (invented letter: 1* knee on lump sum disability, 2* lower back on life cover; the signed quote printed
    1 lower back on life cover and 2 an old shoulder condition) */
 const F4 = require(APP + '/js/folders.js');
@@ -200,7 +255,7 @@ test('(4) the card: the signed quote is one folded line (CP, date, start, premiu
 });
 
 test('3.10.24: the page version and the changed scripts\' tags; the layout, the contract and the reader stay', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.24'); assert.strictEqual(schema.version, '0.1'); assert.strictEqual(docs.READER, '3.10.18');
+  assert.strictEqual(schema.pageVersion, '3.10.24'); assert.strictEqual(schema.version, '0.1'); assert.strictEqual(docs.READER, '3.10.24');
   ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261212b').test(app('overview.html')), f + ' has the new tag'));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261212b').test(app('overview.html')), f + '.css has the new tag'));
 });

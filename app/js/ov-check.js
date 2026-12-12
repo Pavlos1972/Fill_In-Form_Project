@@ -521,6 +521,23 @@
     var rest = calc.matchDebts(debts.filter(function (l) { return !used[l.id]; }), ffDebts.filter(function (d, i) { return !usedD[i]; }), { byKind: false }).pairs;
     return pairs.concat(rest);
   }
+  /* Studio 3.10.24 (retest fault 1, WR Skills Fixes 1): a file saved on 3.10.22 / 3.10.23 gave a SCHEDULE's debt the current Fact Find's instalment (oldsrc kind factfind-json). On Open it goes: the classic overview's figure
+     kept on the line (ovInst, else the newest of ovFigs) comes back with its own source; else the cell is blank and the amber check (debt.inst) names it. Never the current Fact Find's; a figure Paul typed stays. */
+  function scheduleInstalment(o, l) {
+    if (o.kind || l.type !== 'debt' || !l.oldsrc || (l.typed && (l.typed['life.monthly'] || l.typed['lsd.monthly']))) return 0;
+    var keys = ['life.monthly', 'lsd.monthly'].filter(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind === 'factfind-json'; });
+    if (!keys.length) return 0;
+    var dk = function (d) { var p = schema.parseDMY(d || ''); return p ? p.y * 10000 + p.m * 100 + p.d : 0; }, ok = function (x) { return x && isNum(x.v) && !calc.lumpLike(x.v, l, o); };
+    var ov = ok(l.ovInst) ? l.ovInst : (l.ovFigs && Array.isArray(l.ovFigs['life.monthly']) ? l.ovFigs['life.monthly'].filter(ok).sort(function (a, b) { return dk(b.date) - dk(a.date); })[0] : null) || null;
+    keys.forEach(function (key) {
+      var c = l[key.split('.')[0]]; delete l.oldsrc[key];
+      if (!c || typeof c !== 'object' || c.monthly === 'N/A') return;
+      if (ov) { c.monthly = ov.v; l.oldsrc[key] = { file: String(ov.file || ''), date: ov.date || '' }; } else c.monthly = null;
+    });
+    if (!Object.keys(l.oldsrc).length) delete l.oldsrc;
+    if (l.st === 'confirmed' && l.by !== 'person') { l.st = 'verify'; delete l.match; }
+    return 1;
+  }
   function fillDebtNames(state) {
     var n = 0, facts = state.factFind && state.factFind.facts, ffDebts = (facts && facts.debts) || [], owners = [];
     if (!ffDebts.length) return 0;
@@ -543,6 +560,7 @@
         if (l.via && l.via.debt === 'from the Fact Find' && !blank(l.docDebt)) { l.debt = l.docDebt; delete l.docDebt; delete l.via.debt; n++; }
         if (l.via && l.via.bank === 'from the Fact Find' && !(l.typed && l.typed.bank)) { delete l.bank; delete l.via.bank; n++; }
         if (l.via && !Object.keys(l.via).length) delete l.via;
+        n += scheduleInstalment(o, l);
       });
       pairs.forEach(function (p) {
         var l = p.line, d = p.ff, wasBlank = blank(l.debt), kind = !!p.byKind;          /* Studio 3.10.22 (F): matched by kind (the one home loan of each): the Fact Find's name, bank and payer rule; the printed cover stays */
@@ -554,7 +572,7 @@
         var ffn = String(d.desc || d.type || '').trim();
         if (!wasBlank && ffn && norm(l.debt) !== norm(ffn) && (kind || isDebt(l, d)) && !(l.typed && l.typed.debt)) { if (blank(l.docDebt)) l.docDebt = l.debt; l.debt = ffn; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
       });
-      lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {
+      if (o.kind) lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {          // Studio 3.10.24 (retest fault 1): a schedule's own bank is never taken away for another Fact Find debt's
         var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (own.byKind || isDebt(l, own.ff) || (l.via && l.via.debt));
         if (ok) return;
         var fromPage = l.via && l.via.bank === 'from the Fact Find';
@@ -602,7 +620,7 @@
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (/bright/i.test(q.insurer || '')) all.push(q); }); });
     (only ? [only] : all).forEach(function (q) {
       var lines = calc.activeLines(q), ffOf = {};
-      (q.kind ? debtPairs(q, lines, ffDebts) : calc.matchDebts(lines, ffDebts, { byKind: false }).pairs).forEach(function (p) { ffOf[p.line.id] = p.ff; });          // Studio 3.10.24 (item 1): a policy's pairing serves only the payer rule
+      (q.kind ? debtPairs(q, lines, ffDebts) : calc.matchDebts(lines, ffDebts, { byKind: false }).pairs.filter(function (p) { return calc.debtIs(p.line, p.ff, ffDebts); })).forEach(function (p) { ffOf[p.line.id] = p.ff; });          // Studio 3.10.24 (retest fault 1): a schedule's payer only from the SAME debt (its name, else its balance and term), never a new debt's          // Studio 3.10.24 (item 1): a policy's pairing serves only the payer rule
       lines.forEach(function (l) {
         if (l.type === 'debt') n += payerSettle(l, ffOf[l.id]);          // Studio 3.7 (item 5)
         if (l.type !== 'debt' || !q.kind || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst) || l.paidBy === 'spouse') return;          // Studio 3.10.24 (item 1): a schedule's instalment comes from the documents of its time, never the current Fact Find
@@ -663,11 +681,23 @@
     });
     return n;
   }
+  /* Studio 3.10.24 (retest fault 2, WR Skills Fixes 1): a file saved before 3.10.24 can hold the KNOWN household misread: a BrightRock household line whose life cover lump AND monthly equal its lump sum disability lump AND
+     monthly exactly. On Open it is corrected from the figures the file holds: the document's own printed total life cover equal to the other lines' life cover (to the cent) proves the household's life cover is R0. Recorded in the
+     existing line.fixed['life.lump'] (from 'household-total') for the amber check household.life. With no printed total the figures stay and the quote is read again on the next Load (docs READS.household). A figure Paul typed stays. */
+  function settleHousehold(x) {
+    var h = calc.houseMisread(x); if (!h) return 0;
+    var pt = x.printedTotals && x.printedTotals.life && isNum(x.printedTotals.life.lump) ? x.printedTotals.life.lump : null; if (pt === null) return 0;
+    var others = calc.activeLines(x).filter(function (l) { return l !== h; }).reduce(function (a, l) { var v = calc.lineVal(l, 'life', 'lump'); return a + (isNum(v) ? v : 0); }, 0);
+    if (Math.round(pt * 100) !== Math.round(others * 100)) return 0;
+    h.fixed = h.fixed || {}; h.fixed['life.lump'] = { was: h.life.lump, now: 0, from: 'household-total' }; h.life.lump = 0; h.life.monthly = 0; h.st = 'verify'; h.by = 'page'; delete h.match;
+    return 1;
+  }
   function settleAll(state) {
     var n = 0;
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
     n += fillDebtNames(state) + fillInstalments(state) + calc.alignPremiums(state);          // Studio 3.10.24 (item 1): the quote's debt is named first, then its instalment
+    calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += settleHousehold(x); });          // Studio 3.10.24 (retest fault 2): the household misread in a file saved before
     n += deathFromPolicy(state);          // Studio 3.10.24 (item 3): a quote with the policy's death-related lump sum takes the policy's income portion
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
@@ -732,5 +762,5 @@
     if (dot === 'amber') return p.length ? 'To check: ' + p.length + (p.length === 1 ? ' thing is' : ' things are') + ' flagged. ' + [p[0].where, p[0].message].filter(Boolean).join(' ').slice(0, 140) : 'To check: some rows came from the Fact Find or from a document and are waiting for you to check them.';
     return id === 'shortfall' ? 'Nothing yet: the shortfall is worked out as soon as the FNA quote has figures.' : 'Nothing yet: waiting for a document, or for what you type.';
   }
-  return { checkKey: checkKey, wordsKey: wordsKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, findBalanceMistake: findBalanceMistake, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
+  return { checkKey: checkKey, wordsKey: wordsKey, realOnes: realOnes, fillDebtNames: fillDebtNames, run: run, dots: dots, qLabel: qLabel, qTitle: qTitle, docLines: docLines, autoMatch: autoMatch, settleAll: settleAll, settleRows: settleRows, fillInstalments: fillInstalments, findBalanceMistake: findBalanceMistake, settleHousehold: settleHousehold, scheduleInstalment: scheduleInstalment, payerSettle: payerSettle, NOTE_IDS: NOTE_IDS, dotText: dotText, emptyNotes: emptyNotes, LEGEND: LEGEND };
 });

@@ -179,7 +179,7 @@ test('(s) an Astute report read before 3.10.17 is read again ONCE on the next Lo
 });
 
 test('3.10.18: the page, the reader, the contract revision ccc and the tags', () => {
-  assert.ok(['3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
+  assert.ok(['3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.18', '3.10.24'].includes(docs.READER), docs.READER);
   const h = src('overview.html');
   ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'filesync'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[cdefg]|20261212a|20261212b)'), f));
   assert.match(src('index.html'), /js\/filesync\.js\?v=20261211c/);

@@ -33,7 +33,7 @@ test('the page is 3.10.22 (compared as decimals), the changed scripts carry new 
   assert.ok(['3.10.22', '3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion);
   ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b)').test(app('overview.html')), f + ' has the new tag'));
   assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b)/.test(app('overview.html')));
-  assert.strictEqual(docs.READER, '3.10.18', 'the reader stays: a document is not read differently by Claude');
+  assert.ok(['3.10.18', '3.10.24'].includes(docs.READER), 'the reader stays 3.10.18 until 3.10.24 (the household re-read)');
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'); assert.ok(/Revision eee/.test(c) && /`brEmail`/.test(c), 'the contract names revision eee and brEmail');
 });
 

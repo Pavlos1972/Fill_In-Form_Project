@@ -114,6 +114,7 @@ test('the Fix Skills chat\'s STOP: a document read by an older reader is found (
 test('a document already read by THIS version is never read again, even when it has no terms page (no printedTerms): no second call and no second payment at every Load', () => {
   const s = LV.build(OV), q = OV.calc.allQuotes(s)[0];
   q.src = { file: 'BR Serv Shortfall - n.pdf' }; (q.lines || []).forEach(l => { l.st = 'verify'; }); delete q.printedTerms;
+  (q.lines || []).filter(l => l.type === 'household').forEach(l => { l.life.monthly = 6000; });          // Studio 3.10.24: not the household misread shape, which is read again once for its own reason (overview-studio31024)
   q.premIncl = q.premium; q.premExcl = null;          // Studio 3.10.14: already read for its premium including the policy fee (that reason to read again is tested in overview-studio31014)
   s.documents = [{ id: 'd1', file: 'BR Serv Shortfall - n.pdf', block: 'svShortfall', how: 'read', at: '2026-12-04T17:00:00.000Z' }];
   assert.ok(OV.docs.staleQuote(q, s), 'read by an older reader (no reader version): stale');
