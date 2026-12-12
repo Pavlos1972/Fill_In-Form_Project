@@ -172,3 +172,4 @@ Brief (verbatim in substance): `classicReturns()` looks for the % on the SAME li
 - 3.10.26 BUILT: `docs.classicReturns` by blocks, `astuteNo` dropped when the folder / statement number equals it; tests `overview-studio31026` (6, all fail on 3.10.25); version 3.10.26, tags `20261212d`; records written. NEXT: browser suite, commit, push, READY FOR RETEST. Never merge.
 
 - HOLD (WR Skills Fixes 1, 12/12, Paul wants all changes together): 3.10.26 work (`63741fb`) stays on the branch; NO READY FOR RETEST; start nothing else until one brief arrives with more items (another client audit, Paul's counter offer layout). The quote-rules guard test (tests only) may carry on (built, `3337154`).
+- Browser suite on `63741fb` (3.10.26, on HOLD): 4,241 checks passed, 0 scripts failed.
