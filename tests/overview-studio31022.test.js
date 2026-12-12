@@ -30,9 +30,9 @@ const MAIL_NAME = 'Fw L Voss BR Amended Servicing FNA shortfall reduced quotes n
 function lena() { const s = LV.build(OV); calc.allQuotes(s).forEach(q => { deathOf(q).life.monthly = null; }); return s; }
 
 test('the page is 3.10.22 (compared as decimals), the changed scripts carry new tags', () => {
-  assert.ok(['3.10.22', '3.10.23', '3.10.24', '3.10.25'].includes(schema.pageVersion), schema.pageVersion);
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b|20261212c)').test(app('overview.html')), f + ' has the new tag'));
-  assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b|20261212c)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b|20261212c)/.test(app('overview.html')));
+  assert.ok(['3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26'].includes(schema.pageVersion), schema.pageVersion);
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d)/.test(app('overview.html')));
   assert.ok(['3.10.18', '3.10.24'].includes(docs.READER), 'the reader stays 3.10.18 until 3.10.24 (the household re-read)');
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'); assert.ok(/Revision eee/.test(c) && /`brEmail`/.test(c), 'the contract names revision eee and brEmail');
 });
@@ -59,7 +59,8 @@ test('(A) each line goes into the quote it names ONLY (its own excerpt, its deat
   assert.strictEqual(sh.brEmail.line, ls[0].line); assert.strictEqual(rd.brEmail.line, ls[1].line); assert.ok(!inc.brEmail, 'two quotes, two excerpts, each in its own box');
   assert.deepStrictEqual(r.unmatched, [LV.CP.other]);
   /* read again after Paul typed a figure: kept */
-  deathOf(sh).life.monthly = 5000; docs.applyBrEmailLines(s, ls, MAIL_NAME, { date: '04/12/2026' }); assert.strictEqual(deathOf(sh).life.monthly, 5000);
+  { const blk = Object.keys(s.blocks).filter(k => (s.blocks[k].quotes || []).indexOf(sh) >= 0)[0], li = sh.lines.indexOf(deathOf(sh)); store.setPath(s, 'blocks.' + blk + '.quotes.' + s.blocks[blk].quotes.indexOf(sh) + '.lines.' + li + '.life.monthly', '5000', 'money'); }          /* typed as Paul types it (3.10.26: the source mark goes) */
+  docs.applyBrEmailLines(s, ls, MAIL_NAME, { date: '04/12/2026' }); assert.strictEqual(deathOf(sh).life.monthly, 5000);
   /* saved and opened: the excerpt stays with its quote */
   const o = store.fromJSON(store.toJSON(s)); assert.strictEqual(quoteOf(o, LV.CP.reduced).brEmail.premium, 2100.02);
 });

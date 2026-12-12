@@ -1131,7 +1131,10 @@
   function cardOf(x) {
     var list = state.blocks[x.block].quotes || [], shown = calc.shownQuotes(state, x.block), cs = calc.counterOffers(state, x.q).filter(function (c) { return shown.indexOf(c) >= 0; }), live = calc.replacedBy(state, x.q);
     if (!live || cs.indexOf(live) < 0) return quoteCard(x.q, list.indexOf(x.q), x.block) + cs.map(function (c) { return quoteCard(c, list.indexOf(c), x.block); }).join('');
-    return quoteCard(live, list.indexOf(live), x.block) + '<div class="replacedq" data-replacedby="' + esc(live.id) + '">' + quoteCard(x.q, list.indexOf(x.q), x.block, live) + cs.filter(function (c) { return c !== live; }).map(function (c) { return quoteCard(c, list.indexOf(c), x.block, live); }).join('') + '</div>';
+    /* Studio 3.10.26 (item 2, Paul's GO 12/12 18:45): TWO quotes in full, one under the other, nothing greyed: on top the quote the client SIGNED (status Signed, View quote opens the signed copy), below it the counter offer
+       (its own CP, waiting for the client's signature, View quote and View letter). The counter offer stays the live one for the totals; any older counter offer of the chain follows, folded. */
+    return '<div class="signedpair" data-signedpair="' + esc(live.id) + '">' + quoteCard(x.q, list.indexOf(x.q), x.block, live, true) + quoteCard(live, list.indexOf(live), x.block) + '</div>' +
+      (cs.length > 1 ? '<div class="replacedq" data-replacedby="' + esc(live.id) + '">' + cs.filter(function (c) { return c !== live; }).map(function (c) { return quoteCard(c, list.indexOf(c), x.block, live); }).join('') + '</div>' : '');
   }
   function removedNotes(ids) { return ids.map(function (id) { var list = state.blocks[id].quotes || []; return list.filter(function (q) { return q.removed; }).map(function (q) { var path = 'blocks.' + id + '.quotes.' + list.indexOf(q); return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join(''); }).join(''); }
   function servicingPage() {
@@ -1227,13 +1230,14 @@
       (calc.activeLines(q).length ? '<div class="under"><h4>Compared with what you have now</h4><div data-comp="cmp|' + q.id + '">' + compareHTML(q) + '</div></div>' : '') +
       (sv ? '<div class="under" data-comp="svchg|' + q.id + '">' + svChangesHTML(q) + '</div>' : '') + quoteStates(q, p) + breBox(q) + '</details></article>';
   }
-  function quoteCard(q, i, bid, repBy) {
+  function quoteCard(q, i, bid, repBy, signedTop) {
     /* Studio 3.0 (spec section 8): every quote, servicing or new business, is ONE block with the same nine parts in the same order: (1) the heading, (2) the kind chip, (3) the policy it is on (servicing), (4) the details row,
        (5) the quote table, (6) the change moment pay-out, (7) compared with what you have now, (8) what changes (servicing), (9) the decision (status, underwriting, terms, counter offer, replacement: all Paul's). */
     var okey = repBy ? 'rep:' + q.id : q.id, p = 'blocks.' + bid + '.quotes.' + i, open = isOpen(okey), sv = calc.isServicing(q), pol = sv ? calc.servicingPolicy(state, q) : null;
+    if (signedTop) { okey = q.id; open = isOpen(okey); repBy = null; }          /* Studio 3.10.26 (item 2): the signed quote is a full card of its own, never the folded grey line */
     if (repBy && !open) return repLine(q, p, repBy, okey);          // Studio 3.10.24 (item 4): the signed / replaced quote is ONE folded line; See more opens the whole card as before (nothing deleted)
     var co = !!q.counterOf && !repBy && !calc.dead(q);          // Studio 3.10.24 (item 4): the live counter offer is ONE simple card
-    var bg = badgeOf(q), badge = '<span class="statusbadge s-' + esc(bg.cls) + '" data-statusfor="' + p + '">' + esc(bg.text) + '</span>';          // Studio 3.10.21 (item 7)
+    var bg = signedTop ? { text: 'Signed', cls: 'accepted' } : badgeOf(q), badge = '<span class="statusbadge s-' + esc(bg.cls) + '" data-statusfor="' + p + '"' + (signedTop ? ' data-signedtop="1"' : '') + '>' + esc(bg.text) + '</span>';          // Studio 3.10.21 (item 7)
     var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.counterOf && q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
     /* Studio 3.10.21 (item 8) drew the long amber banner (calc.counterBanner) here; Studio 3.10.24 (item 4, Paul 12/12 14:53): it leaves the card, its facts are the Checks panel's counter.wait and counter.vspolicy lines and the
@@ -1616,7 +1620,7 @@
       el.classList.remove('s-empty', 's-ff', 's-verify', 's-confirmed'); el.classList.add('s-' + (o.st || 'empty'));
       var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR' || el.classList.contains('cocard') || el.classList.contains('repline'), o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
     });
-    document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { var bg = q.kind ? badgeOf(q) : { text: calc.statusText(q, state), cls: calc.statusClass(q, state) }; el.textContent = bg.text; el.className = 'statusbadge s-' + bg.cls; } });
+    document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { var bg = el.hasAttribute('data-signedtop') ? { text: 'Signed', cls: 'accepted' } : q.kind ? badgeOf(q) : { text: calc.statusText(q, state), cls: calc.statusClass(q, state) }; el.textContent = bg.text; el.className = 'statusbadge s-' + bg.cls; } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q, state); });          // Studio 3.0 (spec 8 part 1)
     document.querySelectorAll('[data-tickfor]').forEach(function (el) { var o = store.pathGet(state, el.getAttribute('data-tickfor')); if (o) el.innerHTML = bkIcon(o, o.key); });
   }
@@ -2063,11 +2067,15 @@
     progStart(nb); progStep(nb, 12, 'Downloading the document…');
     var local = block === 'cmp' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file); }).then(function (t) { var tx = String(t || ''); if (tx.replace(/\s/g, '').length < 40) { lwhy = 'scan'; return null; } var rc = D.cmpFromText(tx); if (!rc) lwhy = 'table'; return rc; }).catch(function () { lwhy = 'open'; return null; }) : Promise.resolve(null);          /* Studio 3.5.4 (item 3): why a guide was not read, from its own text layer */          /* Studio 3.5: a guide is read from its own text first, on this computer, with no key */
     var scan = false;
+    /* Studio 3.10.26 (item 4): a Capital Legacy Welcome Letter (block 'other', in a Capital Legacy folder or naming it) is read on this computer from its text, decoded from a private font code when it is one; else its DECODED text goes to the reading */
+    var clText = null, clPua = false;          /* Studio 3.10.26 (item 4): clPua = the PDF's text was in the private font code (decoded) */
+    if (block === 'other' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfText) local = Promise.resolve().then(function () { return OV.view.pdfText(file, 6); }).then(function (t) { clText = D.puaDecode(t); clPua = clText !== String(t || ''); return /capital\s*legacy/i.test(clText) || (cls && cls.clWelcome) ? D.clPlanFromText(clText) : null; }).catch(function () { return null; });
     if (block === 'policies' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfLines) local = Promise.resolve().then(function () { return OV.view.pdfLines(file, 12); }).then(function (t) { if (!String(t || '').replace(/[\s|]/g, '').length) { scan = true; return null; }          /* a text layer with NOTHING in it: a scan (Print-to-PDF of pictures) */ return D.libertyFromText(t); }).catch(function () { return null; });          /* Studio 3.10.7: a Liberty schedule is read on this computer first */
     var get = local.then(function (lc) { if (lc) return lc;
       /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 9): a scanned schedule with no text layer is read as pictures, each page turned upright first */
       if (scan && read && OV.view.pageImagesUpright) return OV.view.pageImagesUpright(file, 12).then(function (pi) { progStep(nb, 28, 'Reading the scanned pages (turned upright)…'); if (!pi.pages.length) throw new Error('The scan has no pages that could be drawn.'); lastScan = { file: file.name, turns: pi.pages.map(function (p) { return p.turn; }), images: pi.pages.length }; return D.readWithClaude({ apiKey: key.apiKey, model: key.model, images: pi.pages, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
         .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; });
+      if (read && block === 'other' && clPua && clText && /capital\s*legacy/i.test(clText) && clText.replace(/\s/g, '').length > 40) return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: block, text: clText, textLabel: 'THE CAPITAL LEGACY LETTER (its text, decoded)', ctx: ctx }).then(function (r) { return r.data; }).catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; });
       return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
       .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : null; });
     return get.then(function (data) {
@@ -2717,7 +2725,8 @@
           if (res.partial) notes.push({ msg: 'The search of the policy folders did not finish' + (res.unfinished && res.unfinished.length ? ' (not fully read: ' + res.unfinished.join('; ') + ')' : '') + '.', warn: true });
           { var here = {}; res.files.forEach(function (f) { here[f.name] = true; }); var gone = {}; (state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !here[d.file] && d.block !== 'factfind') gone[d.file] = true; });
             Object.keys(gone).forEach(function (f) { notes.push({ msg: f + ': read before but no longer in the client\u2019s folder; what it gave is kept (nothing is deleted).', warn: true }); });          /* Studio 3.10.7 (Paul 10:41) */
-            D.goneQuotes(state, here).forEach(function (x) { notes.push(x); }); }          /* Studio 3.10.25 (item 6) */
+            D.goneQuotes(state, here).forEach(function (x) { notes.push(x); });
+            D.signedCopies(state, res.files);          /* Studio 3.10.26 (item 2) */ }          /* Studio 3.10.25 (item 6) */
           var cess = []; (res.groups || []).forEach(function (g) { (g.cessions || []).forEach(function (c) { cess.push(c); }); });          // Studio 3.10.5 (item 4): every cession letter of every policy folder
           ingest(fs, { pool: res.files, accepted: res.accepted || [], counted: true, dirs: dirs, notes: notes, cessions: cess, autoCounter: true, folders: (res.groups || []).map(function (g) { return g.p; }).filter(Boolean) });
         }).catch(function (e) { abandonSearch(); toast('Something went wrong while opening the documents (' + ((e && e.message) || e) + ').', 8000); });

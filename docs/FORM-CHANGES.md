@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.26: 12 December 2026 (WR Skills Fixes 1; a freeze fix of 3.10.25 item 2)
+
+- Contract revision **ggg** (to be approved by WR Skills Fixes 1): optional `signedFile` on a quote (written by the page on Load: the file name of the client's signed copy; View quote on a signed quote opens it). No Fact Find id or list change, `READER` stays 3.10.24. `astuteNo` is now left out when the folder or the statement gives the same number (it was only ever optional).
+
 ## Client Overview Studio 3.10.25: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 17:26; a freeze fix release, rule 38)
 
 - No Fact Find id or list change. `READER` stays **3.10.24**. Contract revision **fff** (optional keys ADDED, none removed or renamed; to be approved by WR Skills Fixes 1): `astuteNo` on an investment and a group fund (Astute's account number, kept apart from `policyNo`); `returnBasis` may now read "Classic overview dd/mm/yyyy" or "Awaiting from <provider>"; on a quote `oldCounter` / `oldCounterOf` (an old counter offer untied on Open) and `goneFile` / `replacedById` (a quote whose file is gone, replaced by an amended one).

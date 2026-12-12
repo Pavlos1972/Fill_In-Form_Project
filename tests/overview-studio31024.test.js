@@ -272,7 +272,7 @@ test('(4) the card: the signed quote is one folded line (CP, date, start, premiu
 });
 
 test('3.10.24: the page version and the changed scripts\' tags; the layout, the contract and the reader stay', () => {
-  assert.ok(['3.10.24', '3.10.25'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1'); assert.strictEqual(docs.READER, '3.10.24');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261212b|20261212c)').test(app('overview.html')), f + ' has the new tag'));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261212b|20261212c)').test(app('overview.html')), f + '.css has the new tag'));
+  assert.ok(['3.10.24', '3.10.25', '3.10.26'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1'); assert.strictEqual(docs.READER, '3.10.24');
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261212b|20261212c|20261212d)').test(app('overview.html')), f + ' has the new tag'));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261212b|20261212c|20261212d)').test(app('overview.html')), f + '.css has the new tag'));
 });

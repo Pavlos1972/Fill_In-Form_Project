@@ -58,12 +58,56 @@
     if (!w || PAPERWORK.test(low) || !(QUOTEISH.test(low) || number)) return null;
     return w === 'bare' ? { block: 'svIncrease', bare: true } : { block: w };
   }
+  var CL_FOLDER = /(^|[\\\/]\s*)(cl|capital\s*legacy)(\s+will)?\s*[-\u2013]\s*pn\s*\d{5,}/i, CHANGE_FORM = /change[ _-]*(of[ _-]*)?(form|request|instruction)|amendment[ _-]*form|alteration[ _-]*form/;
+  /* Studio 3.10.26 (item 4): a PDF whose text comes out in a private font code (each character at U+F000 + its ASCII code, as Capital Legacy's letters do) is decoded by taking 0xF000 off; only when such characters are most of its letters. */
+  function puaDecode(t) {
+    var str = String(t == null ? '' : t), pua = (str.match(/[\uF020-\uF0FF]/g) || []).length, letters = (str.match(/[A-Za-z0-9]/g) || []).length;
+    if (!pua || pua < letters) return str;
+    return str.replace(/[\uF020-\uF0FF]/g, function (c) { var x = c.charCodeAt(0) - 0xF000; return x === 0x99 ? '\u2122' : String.fromCharCode(x); });          // 0x99 in the font = the TM sign
+  }
+  /* Studio 3.10.26 (item 4): a Capital Legacy Welcome Letter read on this computer from its (decoded) text: product, plan number, monthly premium, plan value, commencement date and the benefits listed with a rand amount. */
+  function clPlanFromText(text) {
+    var t = puaDecode(text), lines = t.split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), out = { insurer: 'Capital Legacy', plan: [] };
+    var R = '(R\\s?-?\\d[\\d\\s,]*(?:\\.\\d{1,2})?)', val = function (re) { for (var i = 0; i < lines.length; i++) { var m = re.exec(lines[i]); if (m) return m[1].trim(); } return ''; };
+    var money = function (x) { var v = parseFloat(String(x || '').replace(/[R\s,]/g, '')); return isFinite(v) ? Math.round(v * 100) / 100 : null; };
+    out.policyNo = val(/\b(?:plan|policy)\s*(?:number|no\.?)\s*[:\-]?\s*(PN\s*\d{5,}|\d{6,})/i).replace(/\s+/g, '') || ((/\bPN\s*(\d{5,})/i.exec(t) || [])[1] ? 'PN' + /\bPN\s*(\d{5,})/i.exec(t)[1] : '');
+    /* Studio 3.10.26 (WR Skills Fixes 1's early check): the real letter prints a TABLE: "Product Name | Monthly Premium | Plan Value" then "<Product> | R 123.45 | R1 234 567.89"; "Commencement Date | yyyy-mm-dd";
+       "Your total premium of R 123.45 will be debited". The product is the product name cell (e.g. Gold). */
+    var tab = {};
+    lines.forEach(function (l, n) {
+      if (!/\|/.test(l) || n + 1 >= lines.length) return; var hd = l.split('|').map(function (c) { return c.trim().toLowerCase(); });
+      if (!hd.some(function (h) { return /^(product\s*name|monthly\s*premium|plan\s*value|commencement\s*date)$/.test(h); })) return;
+      if (hd.some(function (h) { return /\d/.test(h); })) return;          // a header row has no figures ("Commencement Date | 2019-03-01" is a pair, not a header)
+      /* (C2) the table may have several rows ("Legacy Services | n/a | 3x Available", then "Gold | R 123.45 | R1 234 567.89"): the row whose premium is a rand amount; product, premium and plan value from that row */
+      var pi = hd.indexOf('monthly premium'), vs = null;
+      for (var r = n + 1; r < Math.min(lines.length, n + 6) && !vs; r++) { var row = lines[r].split('|').map(function (c) { return c.trim(); }); if (row.length < 2) break; if (pi < 0 || /^R\s?\d/.test(row[pi] || '')) vs = row; }
+      if (!vs) return;
+      hd.forEach(function (h, x) { if (vs[x] != null && vs[x] !== '' && tab[h] == null) tab[h] = vs[x]; });
+    });
+    var pair = function (re) { for (var n = 0; n < lines.length; n++) { var c = lines[n].split('|').map(function (x) { return x.trim(); }); for (var x = 0; x + 1 < c.length; x++) if (re.test(c[x])) return c[x + 1]; } return ''; };
+    out.product = (tab['product name'] || val(/\b(?:product(?:\s*name)?|plan\s*type|plan\s*name)\s*[:\-]\s*(.+)$/i) || ((/(legacy\s+protection\s+plan|will\s+and\s+legacy[^\n|]*|legacy\s+plan)/i.exec(t) || [])[1] || '')).replace(/™/g, '').trim();
+    out.premium = money(tab['monthly premium']) != null ? money(tab['monthly premium']) : money(val(new RegExp('\\b(?:monthly\\s*)?premium(?:\\s*\\(monthly\\))?\\s*[:\\-]?\\s*' + R, 'i')) || val(new RegExp('\\btotal\\s+premium\\s+of\\s+' + R, 'i')));
+    out.planValue = money(tab['plan value']) != null ? money(tab['plan value']) : money(val(new RegExp('\\bplan\\s*value\\s*[:\\-]?\\s*' + R, 'i')));
+    var dc = tab['commencement date'] || pair(/^commencement\s*date$/i) || val(/\b(?:commencement|start|inception)\s*date\s*[:\-|]?\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i);
+    var di = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(dc), dd = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/.exec(dc);
+    out.doc = di ? two(+di[3]) + '/' + two(+di[2]) + '/' + di[1] : dd ? two(+dd[1]) + '/' + two(+dd[2]) + '/' + dd[3] : '';
+    var inBen = false;
+    lines.forEach(function (l) {
+      if (/^benefits?\b/i.test(l)) { inBen = true; return; }
+      if (inBen) { var m = new RegExp('^(.+?)\\s*[:\\-|]?\\s*' + R + '[\\s|]*$', 'i').exec(l); if (m && !/premium|plan value|total/i.test(m[1])) out.plan.push({ name: m[1].replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(), amount: money(m[2]), pct: null }); else if (out.plan.length) inBen = false; }
+    });
+    return out.policyNo || calc.isNum(out.premium) ? out : null;
+  }
   function classify(fileName, dirPath) {
     var n = String(fileName == null ? '' : fileName).replace(/\.[A-Za-z0-9]{2,5}$/, ''), low = withoutClient(n.toLowerCase()), m, date = '', number = '';
     if ((m = /(\d{6,12})/.exec(n))) number = m[1];
     if ((m = /(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})(?!\d)/.exec(n))) { var y = +m[3]; if (y < 100) y += 2000; date = two(+m[1]) + '/' + two(+m[2]) + '/' + y; }
     var block = null, viaReview = false, welcome = false;
     if (clPaperwork(fileName, dirPath)) return null;                                                          /* Studio 3.10.1 (Fix Skills chat, test of fef570a): a Capital Legacy e-mail is paperwork, never a BrightRock e-mail */
+    /* Studio 3.10.26 (item 4, WR Skills Fixes 1): in a Capital Legacy folder ("CL Will - PN<n>", "CL - PN<n>", "Capital Legacy - PN<n>") or naming Capital Legacy, the Welcome Letter IS the plan schedule; a change form is never one */
+    var clCtx = CL_FOLDER.test(String(dirPath || '')) || /capital[ _-]?legacy/.test(low);
+    if (clCtx && CHANGE_FORM.test(low)) return null;
+    if (clCtx && /welcome/.test(low)) return { block: 'other', number: (/pn[ _-]?(\d{5,})/i.exec(n) || /pn[ _-]?(\d{5,})/i.exec(String(dirPath || '')) || [])[1] || number, date: date, label: 'Legacy protection plan', viaReview: false, bare: false, signed: false, clWelcome: true };
     else if (/\.(eml|msg)$/i.test(String(fileName)) || (/\.txt$/i.test(String(fileName)) && /e-?mail|brightrock|\d{6,}/.test(low)) || /e-?mail/.test(low)) block = 'bremail';              // BrightRock's e-mail with the figures a quote does not print (round 4)
     else if (/cmpo|change[ _-]?moment/.test(low)) block = 'cmp';
     else if (/pay[ _-]?back/.test(low)) block = 'payback';          /* Studio 3.10.10 (row 11): a Discovery Integrator PayBack statement: a note on its policy, never cover */
@@ -1015,13 +1059,25 @@
   var BR_LINE = new RegExp('([A-Za-z][A-Za-z /&()\\u2019\'-]{0,60}?)\\s*[-\\u2013\\u2014:]\\s*CP\\s*(?:no\\.?|number)?\\s*:?\\s*(\\d{6,12})\\s*[-\\u2013\\u2014:,]?\\s*(?:total\\s+)?premium\\s*:?\\s*R\\s?' + RAND + '\\s*(?:pm|p\\.m\\.?|per month)?\\s*[(\\[]\\s*HH\\s*WOL\\s*(?:value)?\\s*[=:]?\\s*R\\s?' + RAND + '\\s*(?:pm|p\\.m\\.?|per month)?\\s*[)\\]]', 'gi');
   function randNum(t) { var x = String(t).replace(/[ , ](?=\d{3}(\D|$))/g, '').replace(',', '.'); var v = parseFloat(x); return calc.isNum(v) ? Math.round(v * 100) / 100 : null; }
   function brEmailLines(text) {
-    var t = String(text == null ? '' : text).replace(/\r/g, ''), out = [], seen = {}, m;
-    BR_LINE.lastIndex = 0;
-    while ((m = BR_LINE.exec(t))) {
-      var num = m[2], prem = randNum(m[3]), wol = randNum(m[4]); if (seen[num] || !calc.isNum(wol)) continue; seen[num] = 1;
-      var kind = String(m[1]).replace(/^.*[\n>]/, '').replace(/\s+/g, ' ').trim();
-      out.push({ kind: kind, number: num, premium: prem, wol: wol, line: (kind ? kind + ' - ' : '') + m[0].slice(m[0].search(/CP/i)).replace(/\s+/g, ' ').trim() });
-    }
+    /* Studio 3.10.26 (WR Skills Fixes 1, Paul's GO 18:45, item 3): the e-mail holds the whole thread, so each CP number owns only its OWN stretch of text (from its line to the next CP number, at most 4 lines), and the death-related
+       income portion is taken from that stretch in any wording and spacing: "( HH WOL Value = R... pm)", "(HH WOL Value = ...)", "Value of HH WOL = ...", "HH WOL value R...". The first (newest) line of a CP wins. */
+    var t = String(text == null ? '' : text).replace(/\r/g, ''), out = [], seen = {}, m, hits = [];
+    var CPRE = /\bCP\s*(?:no\.?|number)?\s*[:#]?\s*(\d{6,12})\b/gi;
+    while ((m = CPRE.exec(t))) hits.push({ at: m.index, end: CPRE.lastIndex, num: m[1] });
+    var WOL = new RegExp('(?:HH\\s*WOL\\s*value|value\\s*of\\s*(?:the\\s*)?HH\\s*WOL|HH\\s*WOL)\\s*(?:is\\s*)?[=:]?\\s*R\\s?' + RAND + '\\s*(?:pm|p\\.m\\.?|per month)?\\s*[)\\]]?', 'i');
+    var PREM = new RegExp('R\\s?' + RAND);
+    hits.forEach(function (h, i) {
+      if (seen[h.num]) return;
+      var ls = t.lastIndexOf('\n', h.at) + 1, stop = i + 1 < hits.length ? hits[i + 1].at : t.length, nl = h.end, n = 0;
+      while (n < 4) { var q = t.indexOf('\n', nl + 1); if (q < 0 || q >= stop) { nl = stop; break; } nl = q; n++; }
+      var seg = t.slice(h.end, Math.min(stop, nl)), w = WOL.exec(seg); if (!w) return;
+      var wol = randNum(w[1]); if (!calc.isNum(wol)) return;
+      var before = seg.slice(0, w.index), pm = PREM.exec(before), prem = pm ? randNum(pm[1]) : null;
+      seen[h.num] = 1;
+      var kind = t.slice(ls, h.at).replace(/^[\s>]+/, '').replace(/[\s\-–—:]+$/, '').replace(/\s+/g, ' ').trim();
+      var own = (t.slice(h.at, h.end) + seg.slice(0, w.index + w[0].length)).replace(/\s+/g, ' ').trim();
+      out.push({ kind: kind, number: h.num, premium: prem, wol: wol, line: (kind ? kind + ' - ' : '') + own });
+    });
     return out;
   }
   /* The lines go ONLY into the quote each names (by its CP number; never an unnumbered figure, never a figure for a CP the line does not name): the quote keeps its own excerpt (brEmail: the file, the date, its line, the e-mail's
@@ -1058,7 +1114,8 @@
         var line = calc.activeLines(q).filter(function (l) { return l.type === 'death'; })[0];
         if (!line) { res.unmatched.push((num || q.number || 'a quote') + ' (no death-related line)'); return; }
         var cur = line.life && typeof line.life === 'object' ? line.life.monthly : null;
-        if (calc.isNum(cur) && !(line.oldsrc && line.oldsrc['life.monthly'])) return;                                                                          // the quote printed it, or a person typed it: kept
+        var via0 = String((line.via && line.via['life.monthly']) || '');
+        if (calc.isNum(cur) && !(line.oldsrc && line.oldsrc['life.monthly']) && !/^from (policy |the BrightRock email)/.test(via0)) return;          // the quote printed it, or a person typed it: kept. Studio 3.10.26 (item 3): the e-mail comes first, before the policy's figure, and a re-read e-mail updates its own
         if (line.oldsrc) delete line.oldsrc['life.monthly'];          /* Studio 3.8 (Paul, item 6): the quote's own e-mail comes before an overview or a Fact Find */
         if (!line.life || typeof line.life !== 'object') line.life = { lump: null, monthly: null };
         line.life.monthly = v; line.via = line.via || {}; line.via['life.monthly'] = 'from the BrightRock email' + (date ? ' ' + dm(date) : '');
@@ -1272,6 +1329,7 @@
     var fs = (folders || []).filter(function (p) { return p && p.kind !== 'policies' && k(p.number).length >= 5 && p.status !== 'cancelled'; }), n = 0;
     var taken = function (num) { return items.some(function (i) { return k(i.policyNo) === k(num); }); };
     fs.forEach(function (p) {
+      items.forEach(function (i) { if (i.astuteNo && k(i.astuteNo) === k(p.number) && k(i.policyNo) === k(p.number)) { delete i.astuteNo; n++; } });          /* Studio 3.10.26: the folder carries Astute's number: it is the policy number, not "Astute account" */
       if (taken(p.number)) return;
       var who = nk(p.insurerName || p.insurer || p.product || ''); if (!who) return;          // a provider the folder list does not know: its words before the number
       var c = items.filter(function (i) { var m = nk(i.provider || i.insurer || ''); return m && (m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0) && (!s(i.policyNo) || (!!i.astuteNo && k(i.policyNo) === k(i.astuteNo)) || (!!i.astuteNo && k(i.astuteNo) === k(p.number))); });
@@ -1295,8 +1353,12 @@
   function applyInvestment(state, item, data, file, o) {
     o = o || {}; var src = srcOf(o.kind === 'astute' ? 'astute' : 'schedule', file);
     if (s(data.product)) item.product = s(data.product);
-    if (s(data.policyNo) && o.kind === 'astute') { item.astuteNo = s(data.policyNo); if (!s(item.policyNo)) item.policyNo = s(data.policyNo); }          /* Studio 3.10.25 (item 1): Astute's account number never replaces the folder's or the statement's */
-    else if (s(data.policyNo)) item.policyNo = s(data.policyNo);
+    var nk = function (v) { return String(v == null ? '' : v).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); };
+    if (s(data.policyNo) && o.kind === 'astute') {          /* Studio 3.10.25 (item 1): Astute's account number never replaces the folder's or the statement's */
+      if (!s(item.policyNo)) { item.policyNo = s(data.policyNo); item.astuteNo = s(data.policyNo); }
+      else if (nk(item.policyNo) !== nk(data.policyNo) || item.astuteNo) item.astuteNo = s(data.policyNo);          /* Studio 3.10.26: the same number already given by the folder or the statement stays the policy number, never "Astute account" */
+    }
+    else if (s(data.policyNo)) { item.policyNo = s(data.policyNo); if (item.astuteNo && nk(item.astuteNo) === nk(item.policyNo)) delete item.astuteNo; }          /* Studio 3.10.26: the statement prints Astute's number too: it is the policy number */
     if (s(data.broker) && o.kind !== 'astute') item.docBroker = s(data.broker);          /* Studio 3.5.3 (item 4) */
     if (dmy(data.valueDate)) item.valueDate = dmy(data.valueDate);
     if (dmy(data.startDate)) item.startDate = dmy(data.startDate);                                    // round 2.7 (rulebook section 5)
@@ -2034,15 +2096,68 @@
   /* Studio 3.10.25 (item 2): the classic overview's rate of return for each investment, RA or fund on file, read from its text on this computer: the line that holds the item's number (folder, statement or Astute) and a
      percentage ("8.40%"), or words such as "Awaiting from <provider>" instead. */
   function classicReturns(text, state) {
+    /* Studio 3.10.26 (WR Skills Fixes 1, the fault on Paul's real Load): in the real classic overview (a PDF printed from Excel, and the .xlsx) the number sits on its OWN line in the name cell, then "DOC dd/mm/yyyy", perhaps a
+       note line, "Values as at", and the figures on a LATER line: "<date> R<gross> R<penalty> R<net> <return>% <aci>% R<premium>" or "... R<net> Awaiting from <provider> <aci>% R<premium>". So each item's block runs from the line
+       with its number to the next item's number line (at most 8 lines); in its first figures line "Awaiting from <provider>" wins, else the FIRST % after the net value (the next % is the ACI). The number may be printed with
+       slashes where the Studio has hyphens. In the .xlsx a percentage cell may hold a fraction (0.084 = 8.4%). */
     var k = function (v) { return String(v == null ? '' : v).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }, lines = String(text || '').split(/\r?\n/), out = [];
     var items = calc.active(state.blocks.investments.items).concat(calc.active(state.blocks.group.items).filter(function (g) { return g.kind !== 'risk'; }));
+    var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    var reOf = function (no) { var parts = String(no).split(/[^0-9a-z]+/i).filter(Boolean); if (!parts.length) return null; parts[0] = parts[0].replace(/^0+/, '') || parts[0]; return new RegExp('(^|[^0-9a-z])0*' + parts.map(esc).join('[\\s\\-\\/\\\\_.]*') + '(?![0-9a-z])', 'i'); };
+    var nosOf = function (i) { return [i.policyNo, i.astuteNo, i.memberNo].filter(function (x) { return k(x).length >= 5; }); };
+    var lineOf = function (no) { var re = reOf(no); if (!re) return -1; for (var x = 0; x < lines.length; x++) if (re.test(lines[x])) return x; return -1; };
+    var allNos = []; items.forEach(function (i) { nosOf(i).forEach(function (no) { allNos.push({ i: i, re: reOf(no) }); }); });
+    /* Studio 3.10.26 (WR Skills Fixes 1's early check of 0e1eb73 on Paul's real documents): (A) in the .xlsx the rate is the cell RIGHT AFTER the net value, a fraction, often in E-notation (7.12E-2), x100 rounded to 2
+       decimals; (B) "Awaiting from" anywhere in the item's block wins, its provider joined from the next line when the cell breaks ("Values as at | Awaiting from" then "<date> | <Provider>"); in the PDF the rate is only the %
+       DIRECTLY after the net value, never a later % (the ACI): a figures line with one % after the net value and no rate before it gives no rate. */
+    var MONEY = /R\s?-?\d[\d\s,]*(?:\.\d{1,2})?/g, NUM = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i, DATE = /^(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{2}-\d{2}|[3-6]\d{4}(?:\.\d+)?)$/;
+    var rateOf = function (cell) {
+      cell = String(cell || '').trim(); var pc = /^(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%$/.exec(cell); if (pc) return +pc[1].replace(',', '.');
+      if (!NUM.test(cell)) return null; var v = +cell; if (!isFinite(v)) return null;
+      return Math.abs(v) < 1 ? Math.round(v * 10000) / 100 : Math.round(v * 100) / 100;
+    };
+    var cut = function (x) { return String(x || '').replace(/\s*\|.*$/, '').replace(/\s+-?\d{1,3}(?:[.,]\d+)?\s*%.*$/, '').replace(/\s+R\s?\d.*$/, '').replace(/\s+-?\d[\d\s.,]*(?:e[+-]?\d+)?$/i, '').replace(/\s+/g, ' ').trim(); };
+    var awaiting = function (bl, y) {
+      var l = bl[y], m = /awaiting\s+from\b/i.exec(l); if (!m) return null;
+      var who = cut(l.slice(m.index + m[0].length).replace(/^[\s|:]+/, ''));
+      /* (B2, WR Skills Fixes 1 on 78c2c73) the provider is on the line that STARTS with the values-as-at date ("21/10/2026 | <Provider>"): the word after the date; never a DOC line or a figures line; none found: "provider" */
+      for (var u = y + 1; !who && u < bl.length; u++) {
+        var ln = bl[u].trim(), dm = /^(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{2}-\d{2})\s*\|?\s*(.*)$/.exec(ln);
+        if (!dm || /^doc\b/i.test(ln) || /R\s?\d/.test(dm[2]) || /%/.test(dm[2])) continue;
+        var w0 = cut(dm[2].replace(/^[\s|]+/, '')); if (/[a-z]{2}/i.test(w0)) who = w0;
+      }
+      if (!who) who = 'provider';
+      return { text: ('Awaiting from ' + who).trim() };
+    };
+    var figures = function (l) {
+      if (/\|/.test(l)) {          // (A) the .xlsx: a date cell and three figures (gross, penalty, net), then the rate cell
+        var cells = l.split('|').map(function (c) { return c.trim(); });
+        for (var c = 0; c + 4 < cells.length; c++) {
+          if (/R\s?\d/.test(cells[c + 3])) break;          // rand amounts: the PDF printed from Excel, read below
+          if (!DATE.test(cells[c]) || !NUM.test(cells[c + 1].replace(/[R\s,]/g, '')) || !NUM.test(cells[c + 2].replace(/[R\s,]/g, '')) || !NUM.test(cells[c + 3].replace(/[R\s,]/g, ''))) continue;
+          var r = rateOf(cells[c + 4]); if (r != null) return { rate: r }; return null;
+        }
+      }
+      var money = [], m; MONEY.lastIndex = 0; while ((m = MONEY.exec(l))) money.push(m.index + m[0].length);
+      if (money.length >= 3) {          // (B) the PDF: the % directly after the net value, and a second % (the ACI) after it
+        var rest = l.slice(money[2]), first = /^[\s|]*(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%/.exec(rest), pcts = (rest.match(/-?\d{1,3}(?:[.,]\d{1,4})?\s*%/g) || []).length;
+        if (first && pcts >= 2) return { rate: +first[1].replace(',', '.') };
+      }
+      return null;
+    };
     items.forEach(function (i) {
-      [i.policyNo, i.astuteNo, i.memberNo].filter(function (x) { return k(x).length >= 5; }).some(function (no) {
-        var hit = lines.filter(function (l) { return k(l).indexOf(k(no)) >= 0 && l.replace(/\D/g, '').indexOf(String(no).replace(/\D/g, '').replace(/^0+/, '')) >= 0; })[0]; if (!hit) return false;
-        var pm = /(-?\d{1,2}(?:[.,]\d{1,2})?)\s*%/.exec(hit), aw = /(awaiting\s+from\s+[^|\t]+?)(?:\s{2,}|\s*\||\t|$)/i.exec(hit);
-        if (pm) out.push({ provider: i.provider || '', policyNo: no, returnRate: +pm[1].replace(',', '.'), returnText: null });
-        else if (aw) out.push({ provider: i.provider || '', policyNo: no, returnRate: null, returnText: aw[1].trim() });
-        return !!(pm || aw);
+      nosOf(i).some(function (no) {
+        var at = lineOf(no); if (at < 0) return false;
+        var end = Math.min(lines.length, at + 9);
+        for (var y = at + 1; y < end; y++) if (allNos.some(function (x) { return x.i !== i && x.re && x.re.test(lines[y]); })) { end = y; break; }
+        var bl = lines.slice(at, end), f = null;
+        for (var w = 0; w < bl.length && !f; w++) f = awaiting(bl, w);          // "Awaiting from" anywhere in the block wins
+        for (var z = 0; z < bl.length && !f; z++) f = figures(bl[z]);
+        if (!f) { var one = bl[0], nm = (one.match(MONEY) || []).length, p1 = /(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%/.exec(one.replace(reOf(no), ' '));          // the 3.10.25 shape: number, value and rate on ONE line (fewer than three rand amounts: no ACI there)
+          if (p1 && nm < 3 && (one.match(/-?\d{1,3}(?:[.,]\d{1,4})?\s*%/g) || []).length === 1) f = { rate: +p1[1].replace(',', '.') }; }
+        if (!f) return false;
+        out.push({ provider: i.provider || '', policyNo: no, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null });
+        return true;
       });
     });
     return out;
@@ -2384,6 +2499,18 @@
     });
     return out;
   }
-  return { goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  /* Studio 3.10.26 (item 2, WR Skills Fixes 1, Paul's GO 18:45): the client's SIGNED copy of a quote (a file in "Quotes (Accepted)", or one whose name ends "- signed") is remembered on the quote it belongs to (by its CP number) as
+     signedFile, so View quote on the signed quote opens what the client signed. files: [{ name, rel }] from the Load. Returns the quotes given a signed copy. */
+  function signedCopies(state, files) {
+    var out = [], all = calc.rawAll(state).filter(function (q) { return q && !q.removed && qkey(q.number); });
+    (files || []).forEach(function (f) {
+      var name = String(f && f.name || ''), dir = ((f && f.rel) || []).join(' \\ '), low = name.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, '');
+      if (!(SIGNED_WORD.test(low) || /quotes?\s*\(?\s*accepted\s*\)?/i.test(dir))) return;
+      var nums = (name.match(/\d{6,12}/g) || []).map(qkey);
+      all.forEach(function (q) { if (nums.indexOf(qkey(q.number)) >= 0 && q.signedFile !== name && (!q.src || q.src.file !== name)) { q.signedFile = name; out.push(q); } });
+    });
+    return out;
+  }
+  return { signedCopies: signedCopies, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, childNames: childNames, sameVal: sameVal, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

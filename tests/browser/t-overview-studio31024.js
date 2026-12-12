@@ -44,10 +44,10 @@ srv.listen(0, async () => {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 11.12.26.json'), STATE); await p.waitForTimeout(400);
     await p.evaluate(() => OV.app.go('review:servicing')); await p.waitForTimeout(500);
-    const R = await p.evaluate(() => { const a = document.querySelector('#main article.repline'); if (!a) return null; const r = a.getBoundingClientRect(), tops = [...a.querySelectorAll('header > *')].filter(x => x.offsetParent).map(x => x.getBoundingClientRect().top); return { text: a.innerText.replace(/\s+/g, ' '), h: r.height, rows: Math.max.apply(null, tops) - Math.min.apply(null, tops), view: !!a.querySelector('.dvbtn'), see: !!a.querySelector('[data-see]'), tables: a.querySelectorAll('table').length }; });
-    ok(!!R && /CP 130000001 \u00b7 \d\d\/\d\d\/\d{4} \u00b7 /.test(R.text) && /start 01\/12\/2026/.test(R.text) && /R2,900\.00 p\.m\./.test(R.text) && /Replaced by counter offer CP 130000006/.test(R.text), '(4) the signed quote is one line: CP, date, start, premium, Replaced by counter offer CP 130000006: ' + (R && R.text));
-    ok(!!R && R.see && R.tables === 0 && R.rows < 20 && R.h < 110, '(4) one folded line: no table, every part on one row (' + (R && Math.round(R.rows)) + ' px apart, ' + (R && Math.round(R.h)) + ' px high), with See more');
-    await p.click('#main article.cocard [data-see]'); await p.waitForTimeout(400);
+    /* Studio 3.10.26 (item 2, Paul's GO 12/12 18:45) replaced item 4's folded line: the signed quote is a full card on top (status Signed), the counter offer the card below it (t-overview-studio31026 measures it) */
+    const R = await p.evaluate(() => { const a = document.querySelector('#main .signedpair > article.qcard'); return a ? { text: a.innerText.replace(/\s+/g, ' '), rep: document.querySelectorAll('#main article.repline').length } : null; });
+    ok(!!R && /CP 130000001/.test(R.text) && /Signed/.test(R.text) && R.rep === 0, '(4) the signed quote: a full card on top, status Signed, no folded line (3.10.26)');
+    await p.evaluate(() => document.querySelector('#main article.cocard [data-see]').click()); await p.waitForTimeout(400);
     const C = await p.evaluate(() => { const a = document.querySelector('#main article.cocard'); if (!a) return null; const hd = a.querySelector('header'), more = a.querySelector('details.comore'), outT = [...a.querySelectorAll('table')].filter(t => !t.closest('details.comore'));
       return { head: hd.innerText.replace(/\s+/g, ' '), views: [...hd.querySelectorAll('.dvbtn')].length, box: [...a.querySelectorAll('.cochanged span')].map(x => x.textContent), tables: outT.length, banner: !!a.querySelector('.cobanner'),
         excl: [...a.querySelectorAll('.coexcl .coex')].map(x => x.innerText.replace(/\s+/g, ' ')), moreOpen: more ? more.open : null, moreHas: more ? more.innerHTML : '', vis: a.innerText }; });
@@ -61,9 +61,9 @@ srv.listen(0, async () => {
     ok(!!C && !/Underwriting decision|Paste BrightRock email/.test(C.vis), '(4) none of them shows while More is closed');
     const CK = await p.evaluate(() => OV.app.last.problems.filter(x => x.id === 'counter.wait').map(x => x.message));
     ok(CK.length === 1 && /expires 31\/12\/2026/.test(CK[0]), '(4) the waiting-for-signature line stays in the Checks panel: ' + CK.join(' | '));
-    await p.click('#main article.repline [data-see]'); await p.waitForTimeout(400);
-    const O = await p.evaluate(() => { const a = [...document.querySelectorAll('#main .replacedq article.qcard')][0]; return a ? { full: !a.classList.contains('repline'), tables: a.querySelectorAll('table').length } : null; });
-    ok(!!O && O.full && O.tables >= 1, '(4) See more opens the signed quote\'s whole card as before (nothing deleted)');
+    await p.evaluate(() => { const b = document.querySelector('#main .signedpair > article.qcard [data-see]'); if (b) b.click(); }); await p.waitForTimeout(400);
+    const O = await p.evaluate(() => { const a = document.querySelector('#main .signedpair > article.qcard'); return a ? { full: !a.classList.contains('repline'), tables: a.querySelectorAll('table').length } : null; });
+    ok(!!O && O.full && O.tables >= 1, '(4) See more opens the signed quote\'s whole card (nothing deleted)');
     /* (1) the schedule's own debt name; (5) the group summary */
     await p.evaluate(() => OV.app.go('policies')); await p.waitForTimeout(500);
     await p.evaluate(() => OV.app.openAll()); await p.waitForTimeout(300);

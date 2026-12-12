@@ -128,7 +128,8 @@ srv.listen(0, async () => {
   ok(cnt.offer.signed === S_NAME && cnt.offer.letter === L_NAME && cnt.offer.expires === '20/12/2026', '3. the signed copy is noticed (not read) and the expiry date kept');
   const head = await txt('[data-statusfor="blocks.fna.quotes.0"]'), head2 = await txt('[data-statusfor="blocks.fna.quotes.1"]');
   /* Studio 3.10.21 (item 7, Paul's yes 16:37): the counter offer is the live quote; the original says it is replaced */
-  ok(/^Replaced by counter offer CP 400500777$/.test(head) && /^Counter offer, waiting for signature \(expires 20\/12\/2026\)$/.test(head2), '3. the original says a counter offer was received, the counter offer says it waits for the client: "' + head + '" / "' + head2 + '"');
+  /* Studio 3.10.26 (item 2, Paul's GO 12/12 18:45): the original the client signed reads Signed (a full card on top); the counter offer reads Signed once a signed copy of it exists (S_NAME here) */
+  ok(/^Signed$/.test(head) && /^Counter offer signed$/.test(head2), '3. the original says a counter offer was received, the counter offer says it waits for the client: "' + head + '" / "' + head2 + '"');
   await p.evaluate(() => document.querySelector('[data-counter]').scrollIntoView({ block: 'start' })); await p.waitForTimeout(250);
   const refs = await p.evaluate(() => { const rows = [...document.querySelectorAll('[data-row="blocks.fna.quotes.1"] tr.ln')]; return rows.map(r => [...r.querySelectorAll('td.c')].map(td => [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('+'))); });
   ok(refs.length === 5 && refs.every(r => r.every(x => !x)), '3. NO red reference on any line of the counter offer\u2019s table (Paul, 25 November: a loading belongs to a pillar, not to a line): ' + JSON.stringify(refs));
