@@ -513,6 +513,10 @@
       if (st0 === 'unreadable') { pt0.loadings = []; pt0.exclusions = []; } q.printedTerms = pt0; }          // Studio 3.9.1: what the quote's own Underwriting terms page says, with whether it was read          // Studio 3.9: the quote's own Underwriting terms page, kept APART from its terms (never drawn as the quote's: a counter offer's terms come from its letter)
     if (!o.nameOnly && (data.premium != null || data.premIncl != null || data.premExcl != null)) calc.readFee(q, data);          /* Studio 3.10.14 (Paul 10/12 17:12): the printed total INCLUDING the policy fee; never + R20 */
     q.st = 'verify'; q.by = 'page'; q.src = src; q.status = 'pending';
+    if (o.counterOf && o.reducedFrom) {          /* Studio 3.10.29 (item 3, contract revision iii): a Reduced COL quote names the COL it was reduced from; until it prints its own, it carries the COL's terms and expiry */
+      q.reducedFrom = String(o.reducedFrom); var col0 = store.findQuote(state, o.reducedFrom);
+      if (col0) { if (!calc.termsCount(q.terms) && calc.termsCount(col0.terms)) q.terms = JSON.parse(JSON.stringify(col0.terms)); q.offer = q.offer || {}; if (col0.offer && col0.offer.expires) q.offer.expires = col0.offer.expires; }
+    }
     if (o.counterOf) { q.counterOf = o.counterOf; q.uw = null; q.offer = q.offer || {}; if (!read) q.lines = []; var rt0 = store.findQuote(state, o.counterOf); if (rt0 && !s(data.insurer)) q.insurer = rt0.insurer; }                 // a counter offer quote (round 1.2): the same kind and block as the quote the client accepted, no lines of the Fact Find
     var place = null;
     if (o.replaces) {
@@ -529,7 +533,7 @@
     if (same && !!o.counterOf !== !!same.counterOf) same = null;                                          // a counter offer is never merged into an ordinary quote (or the other way round)                                         // the same number in the same block (not the quote that is being replaced): ONE quote, never two (Paul, 23 November)
     if (same) {
       if (!read && quoteRead(same)) return { quote: same, read: false, duplicate: same, merged: 'kept' };   // only a name and a number: what was read is never replaced by it
-      var keep = { id: same.id, status: same.status, uw: same.uw, second: same.second, counterOf: same.counterOf, offer: same.offer, terms: same.terms, repl: same.repl, policyNo: same.policyNo, startDate: same.startDate, cmp: same.cmp, replaces: same.replaces, replacedBy: same.replacedBy, onPolicy: same.onPolicy || q.onPolicy, reason: same.reason || q.reason, typed: same.typed };          // the adviser's choices (status, underwriting, terms, replacements) are never lost to a second reading
+      var keep = { id: same.id, status: same.status, uw: same.uw, second: same.second, counterOf: same.counterOf, reducedFrom: same.reducedFrom || q.reducedFrom, offer: same.offer, terms: same.terms, repl: same.repl, policyNo: same.policyNo, startDate: same.startDate, cmp: same.cmp, replaces: same.replaces, replacedBy: same.replacedBy, onPolicy: same.onPolicy || q.onPolicy, reason: same.reason || q.reason, typed: same.typed };          // the adviser's choices (status, underwriting, terms, replacements) are never lost to a second reading
       var was = JSON.parse(JSON.stringify(same)); if (read) { keepMatchedChildren(was.lines, q.lines); keepPerson(was.lines, q.lines); } keepItem(was, q, ['premium', 'date', 'insurer']);          /* Studio 3.10.7 (Paul 10:41): a quote read again keeps what Paul ticked or typed */
       Object.keys(same).forEach(function (k) { delete same[k]; }); Object.assign(same, q, keep); if (!same.typed) delete same.typed; if (was.st === 'confirmed' && was.by === 'person' && !same.docWins) { same.st = 'confirmed'; same.by = 'person'; } notePrinted(same); calc.alignPremiums(state);
       return { quote: same, read: read, duplicate: same, merged: 'again' };
@@ -1658,7 +1662,7 @@
   }
   function counterRole(fileName) {
     var raw = String(fileName == null ? '' : fileName), low = raw.replace(/\.[A-Za-z0-9]{2,5}$/, '').toLowerCase(), numbers = (raw.match(/\d{6,12}/g) || []);
-    var role = /consent to release|confidential information/.test(low) ? 'consent' : /(^|[ _\-(])signed\s*\)?$/.test(low) ? 'signed' : (/cover terms|counter[ _-]?offer|offer letter|terms letter|underwriting terms/.test(low) || /(^|[ _(-])br ?col(?![ _-]*(quote|proposal))\b/.test(low)) ? 'letter' : /cover proposal|proposal|quote/.test(low) ? 'quote' : 'other';
+    var role = /consent to release|confidential information/.test(low) ? 'consent' : /(^|[ _\-(])signed\s*\)?$/.test(low) ? 'signed' : /(^|[ _(-])(br[ _-]*)?reduced[ _-]*col([ _-]*(quote|proposal))?\b/.test(low) ? 'reduced' : (/cover terms|counter[ _-]?offer|offer letter|terms letter|underwriting terms/.test(low) || /(^|[ _(-])br ?col(?![ _-]*(quote|proposal))\b/.test(low)) ? 'letter' : /cover proposal|proposal|quote/.test(low) ? 'quote' : 'other';
     return { role: role, numbers: numbers };
   }
   /* Studio 3.10.21 (items 1, 2; Paul's word): the counter offers of a Load, worked out from the Counter Offer Letter files (folders.counterOfferDocuments: the newest year only). Each letter ("BR COL - <origCP> <revisedCP> - (...)")
@@ -1686,8 +1690,11 @@
       if (!root) { notes.push({ msg: f.name + ' (' + dir + '): no quote on file has CP ' + (orig || '?') + ', and no servicing quote is on the policy of its folder: not loaded.', warn: true }); return; }
       var quote = revised ? files.filter(function (g) { return role(g).role === 'quote' && role(g).numbers.map(qkey).indexOf(revised) >= 0; })[0] || null : null;
       var key = root.id + '|' + (revised || f.name); if (used[key]) return; used[key] = 1;
-      plans.push({ root: root, files: [f].concat(quote ? [quote] : []), letter: f, quote: quote, tie: tie });
+      var red = files.filter(function (g) { return role(g).role === 'reduced' && (g.rel || []).join('\\') === (f.rel || []).join('\\'); });          /* Studio 3.10.29 (item 3): a Reduced COL quote in the same Counter Offer Letter folder joins this chain (the newest letter of the folder takes it) */
+      plans.forEach(function (x) { if ((x.letter.rel || []).join('\\') === (f.rel || []).join('\\')) { x.files = x.files.filter(function (g) { return red.indexOf(g) < 0; }); x.reduced = []; } });
+      plans.push({ root: root, files: [f].concat(quote ? [quote] : [], red), letter: f, quote: quote, reduced: red, tie: tie });
     });
+    files.forEach(function (g) { if (role(g).role === 'reduced' && !plans.some(function (x) { return (x.reduced || []).indexOf(g) >= 0; })) notes.push({ msg: g.name + ' (' + (g.rel || []).join(' \\ ') + '): a reduced counter offer quote with no counter offer letter of this review beside it: not loaded.', warn: true }); });          /* Studio 3.10.29 */
     return { plans: plans, notes: notes };
   }
   /* The counter offer a letter belongs to: the one of this quote chain with the revised number, else a new one with no lines yet. */

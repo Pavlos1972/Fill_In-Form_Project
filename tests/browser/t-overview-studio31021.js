@@ -60,10 +60,11 @@ srv.listen(0, async () => {
     ok(/Life cover\s+Standard terms\s+Exclusion 2/.test(P.view) && /Income protector\s+Standard terms\s+50% loading/.test(P.view) && /Lump sum disability\s+Exclusion 1\s+Exclusion 1/.test(P.view), '10. before / after per pillar');
     ok(/Exclusion 2[^\n]*Invented lower back condition/.test(P.view), '10. the exclusion in plain words');
     ok(P.btns.some(x => /^blocks\.svShortfall\.quotes\.1\.letter$/.test(x)) && P.btns.some(x => /^blocks\.svShortfall\.quotes\.1$/.test(x)), '5. View letter and View quote in the Presentation (no folder linked in this test, so they show Document not linked): ' + P.btns.join(', '));
-    ok(!P.chips.some(x => /130000001/.test(x)) && !/Servicing shortfall quote[^\n]*130000001/.test(P.view), '10. the original quote is not shown to the client: ' + P.chips.join(', '));
+    /* Studio 3.10.29 (Paul's GO 12/12 22:44, item 1): 3.10.21's "the original quote is never shown to the client" is WITHDRAWN: the signed quote is shown first, the counter offer below it (t-overview-studio31029 measures it) */
+    ok(/Servicing shortfall quote[^\n]*130000001/.test(P.view) && P.view.indexOf('130000001') < P.view.indexOf('130000006'), '10 (3.10.29). the signed quote is shown to the client first, the counter offer below it');
     const PDF = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
     ok(/This replaces the quote you signed on 20\/11\/2026/.test(PDF) && /Income protector:   before Standard terms   \|   after 50% loading/.test(PDF), '10. the PDF: the replaces line and before / after');
-    ok(!/CP 130000001 ·|Shortfall Quote 130000001/.test(PDF) && /130000006/.test(PDF), '10. the PDF prints the counter offer, never the original as a quote');
+    ok(/Servicing shortfall CP 130000001/.test(PDF) && PDF.indexOf('130000006', PDF.indexOf('Servicing shortfall CP 130000001')) > 0, '10 (3.10.29, the 3.10.21 rule withdrawn). the PDF prints the signed quote first, then the counter offer');
     /* not accepted: the original is live again */
     await p.evaluate(() => { const st = OV.app.state, c = OV.calc.allQuotes(st).filter(q => q.number === '130000006')[0]; c.status = 'notaccepted'; OV.app.go('review:servicing'); }); await p.waitForTimeout(400);
     const N = await p.evaluate(() => { const cards = [...document.querySelectorAll('#main article.qcard')]; return { first: cards[0] ? cards[0].innerText.slice(0, 200) : '', rep: document.querySelectorAll('#main .replacedq').length, banner: document.querySelectorAll('#main .cobanner').length }; });

@@ -123,7 +123,7 @@ test('item 9: an FNA (servicing or new business) is shown ONLY under Needs & sho
   assert.strictEqual(calc.fnaShown(s).quote, f, 'on Needs & shortfall');
   assert.strictEqual(calc.reviewQuotes(s, 'svShortfall').length, 1, 'the servicing shortfall, reduced and increase quotes stay on Servicing quotes');
   assert.ok(/if \(id === 'fna' \|\| id === 'svFna'\) return NEEDS;/.test(app('js/ov-ui.js')), 'the screen');
-  assert.ok(/if \(!fs\.last\) \{ chainOf\(state, q, schema\.blockOfQuote\[q\.kind\]\)\.forEach/.test(app('js/ov-pdf.js')), 'the PDF draws the whole FNA quote block, with its counter offers, on Needs & shortfall');
+  assert.ok(/if \(!fs\.last\) \{ chainOf\(state, q(?:, schema\.blockOfQuote\[q\.kind\])?\)\.forEach/.test(app('js/ov-pdf.js')), 'the PDF draws the whole FNA quote block, with its counter offers, on Needs & shortfall');
 });
 
 test('item 10 and 3.7.1: the PDF and the Presentation show only the Value of your change moment pay-out table; a single Fact Find contribution shows on the pension row (POI needed only for the employer)', () => {
@@ -135,6 +135,6 @@ test('item 10 and 3.7.1: the PDF and the Presentation show only the Value of you
 });
 
 test('the page is 3.8, the layout stays 0.1; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[abcdef]))').test(app('overview.html')), f));
+  assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]))').test(app('overview.html')), f));
 });

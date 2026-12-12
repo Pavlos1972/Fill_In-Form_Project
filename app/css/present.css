@@ -550,3 +550,9 @@
 
 /* Studio 3.10.24 (item 5) */
 .grpsum ul{margin:2px 0 6px 18px;padding:0}
+/* Studio 3.10.29: the counter offer chain on one page: the signed quote, the counter offer with its highlighted premium line, a reduced counter offer with the cover difference table */
+.pchain + .pchain { margin-top: 18px; padding-top: 12px; border-top: 1px dashed #c9d6df; }
+.pcolline { margin: 8px 0 6px; padding: 8px 12px; border-radius: 10px; background: #fff3cd; border: 1px solid #f0c36d; color: #7a4b00; font-weight: 600; }
+.predtab { margin: 8px 0; }
+.redcmp td.lessv { background: #fdecea; color: #b3261e; font-weight: 700; }
+.redcmp tr.premrow td { background: #e1f3fb; }

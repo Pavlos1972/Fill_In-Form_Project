@@ -1004,7 +1004,7 @@
         won[lose.q.id] = win.q.id; dropped++;
       });
       Object.keys(keep).forEach(function (bid) { state.blocks[bid].quotes = keep[bid]; });
-      all.forEach(function (e) { var x = e.q; if (won[x.replacedBy]) x.replacedBy = won[x.replacedBy]; if (won[x.counterOf]) x.counterOf = won[x.counterOf]; });
+      all.forEach(function (e) { var x = e.q; if (won[x.replacedBy]) x.replacedBy = won[x.replacedBy]; if (won[x.counterOf]) x.counterOf = won[x.counterOf]; if (won[x.reducedFrom]) x.reducedFrom = won[x.reducedFrom]; });
     });
     return dropped;
   }

@@ -734,3 +734,9 @@ details.comore > summary { cursor: pointer; color: #0f6e99; font-size: 13px; }
 
 /* Studio 3.10.25 (item 1): Astute's account number, shown small when no folder or statement gives the number */
 .astno { font-size: 11px; color: #555; }
+/* Studio 3.10.29 (Paul's GO 12/12 22:44): the highlighted premium line under a COL quote, and the cover difference table under a Reduced COL quote (a reduction is highlighted only here) */
+.colline { margin: 6px 0 12px; padding: 8px 12px; border-radius: 10px; background: #fff3cd; border: 1px solid #f0c36d; color: #7a4b00; font-weight: 600; font-size: 13px; }
+.redtab { margin: 6px 0 14px; padding: 10px 12px; border: 1px solid #dfe6ec; border-radius: 10px; background: #fff; }
+.redtab h4 { margin: 0 0 6px; color: #0f4c6e; font-size: 14px; }
+.redcmp td.lessv, .redcmp tr.less td.lessv { background: #fdecea; color: #b3261e; font-weight: 700; }
+.redcmp tr.premrow td { background: #e1f3fb; }
