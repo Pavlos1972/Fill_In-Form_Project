@@ -16,7 +16,8 @@
 
 Status: brief recorded; building item by item (progress lines below).
 - Items 1 and 2 CODED (no tests yet): `calc.numShown`, `docs.folderNumbers` (Load passes `folders` to ingest), Astute number kept in NEW optional key `astuteNo` (contract revision fff, to be approved by WR Skills Fixes 1), `matchItem` knows `astuteNo`; `docs.oldReturns` + the oldfig prompt's `investments` (returnRate / returnText), basis 'Classic overview dd/mm/yyyy', words shown as printed. Source pin widened in `overview-load.test.js`. 
-- Item 3 CODED: `calc.WILL_LEGACY`, `calc.willPlan` (Studio, PDF; the Presentation card title), `calc.settleOther` (in check.settleAll), `docs.folderNumbers` also gives a will / legacy plan its folder number. NEXT: items 4-6, then tests for all, version bump 3.10.25 (`20261212c`), records.
+- Item 3 CODED: `calc.WILL_LEGACY`, `calc.willPlan` (Studio, PDF; the Presentation card title), `calc.settleOther` (in check.settleAll), `docs.folderNumbers` also gives a will / legacy plan its folder number. 
+- Item 4 CODED: `docs.classify` (an .xlsx at the top of 1. Overview), `folders.js` lists it, `pickOldSources` ranks an .xlsx by lastModified and returns `older`; ingest walks back while `docs.policyGaps(state)` is not empty; `ovInst` keeps the newer overview's figure; `docs.classicReturns` reads the return column locally (item 2). Older tests changed: 3.5 A (`skipped` without o12, `older` = [o12]), 3.7 item 7 (`older`). NEXT: items 5-6, then tests for all, version bump 3.10.25 (`20261212c`), records.
 
 ## 3.10.22 RELEASED (PR 182, squash `a3c586b`, 11 Dec; Tests 48842327856 on `b3c6930`; fresh Publish run 48842729955 deploy success; ZIP sent). FREEZE IS NOW IN FORCE. INSTALLED on Paul's laptop (fingerprint `b65b6b88db0eef7e` = release; live site 3.10.22). STAND BY: no new work until WR Skills Fixes 1's audit of a real Load and Save shows something WRONG.
 

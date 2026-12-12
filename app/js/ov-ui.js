@@ -2228,6 +2228,7 @@
     };
     return textP.catch(function () { return ''; }).then(function (t) {
       var local = String(t || '').trim() ? D.classicBlocks(t) : null;
+      if (local && !isFF) local.investments = D.classicReturns(t, state);          // Studio 3.10.25 (item 2): the rate of return column, read on this computer for the investments on file
       if (local && !D.isEmptyRead('oldfig', local)) return done(local, 'read on this computer from its text');
       var why = !String(t || '').trim() ? 'it has no text this page can read (a scan or picture)' : 'its text has no block with a figure this page could match';
       if (!missing && !read) return { skip: true };          /* Studio 3.10.7: the newest overview is always read; with no key and nothing missing it is simply left */
@@ -2366,7 +2367,9 @@
         var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }), reviewStartKey());
         pk.skipped.forEach(function (x) { log.push({ msg: x.name + ': not read for figures: ' + x.why + '.', warn: false }); });
         var noOv = !pk.overview && !o.block && !o.oneFile;
-        return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); }).then(function () {
+        /* Studio 3.10.25 (item 4, WR Skills Fixes 1): then, while a current policy still misses a figure of its time (a debt's instalment or bank, the death-related income portion), the next OLDER classic overview, newest first */
+        var back = function (i) { if (i >= pk.older.length || !D.policyGaps(state).length) return Promise.resolve(); log.push({ msg: pk.older[i].name + ': an older classic overview, read because a current policy still misses a figure of its time.', warn: false }); return chain([pk.older[i].item], function () { return Object.assign({}, o, { block: 'oldfig' }); }).then(function () { return back(i + 1); }); };
+        return chain([pk.overview, pk.factFind].filter(Boolean).map(function (x) { return x.item; }), function () { return Object.assign({}, o, { block: 'oldfig' }); }).then(function () { return back(0); }).then(function () {
           if (noOv) D.deathMissing(state).forEach(function (x) { log.push({ msg: D.ownerName(x.ow.o) + ': its death-related income portion stays missing: no classic overview was found or ticked in the client\u2019s 1. Overview folder.', warn: true }); });          /* Studio 3.10.2 (item 1c): never silent */
         });
       })

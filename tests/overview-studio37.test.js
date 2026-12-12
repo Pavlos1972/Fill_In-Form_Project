@@ -90,7 +90,7 @@ test('item 6: the overview\'s saved file and its PDF are "WR Overview - (Surname
 test('item 7 (REPLACED by Studio 3.8, Paul item 6): the newest overview is read, INCLUDING the one prepared for this review; a figure is taken only from its block with the same CP number', () => {
   const pk = docs.pickOldSources([{ name: 'WR Overview - 04.12.26 - (Dekker, Mira).pdf', dir: '1. Overview \\ 2026', date: '04/12/2026', item: 'today' }, { name: 'WR Overview - 20.11.25 - (Dekker, Mira).pdf', dir: '1. Overview \\ 2025', date: '20/11/2025', item: 'last' }], 20261201);
   assert.strictEqual(pk.overview && pk.overview.item, 'today');
-  assert.ok(pk.skipped.some(x => x.item === 'last'));
+  assert.ok(pk.older.some(x => x.item === 'last') && !pk.skipped.some(x => x.item === 'last'), 'Studio 3.10.25 (item 4): the older one is read only while a figure is still missing (it was never read)');
 });
 
 test('item 8: the policy\'s own guide is also looked for by its policy number (BR CMPO - <policy no>, Policy Schedules); the schedule\'s annual benefit increase per need, the debt\'s 0% shown', () => {

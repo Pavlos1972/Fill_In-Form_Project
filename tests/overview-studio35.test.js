@@ -40,7 +40,8 @@ test('A (Paul 14:58): no year cut-off: the most recent overview and old Fact Fin
   const pk = docs.pickOldSources([{ name: 'Client Overview 2012.xlsx', dir: '1. Overview \\ 2012', item: 'o12' }, { name: 'WR Overview - 03.04.15 - (Marsh, Daniel).pdf', dir: '1. Overview \\ 2015', item: 'o15' },
     { name: 'WR Fact Find - 01.02.13 - (Daniel Marsh).pdf', dir: '2. Fact Find', item: 'f13' }, { name: 'WR Fact Find - 01.02.11 - (Daniel Marsh).pdf', dir: '2. Fact Find', item: 'f11' }, { name: 'Fact Find (Audio to Text) - 20.11.26 - (Daniel Marsh).pdf', dir: '2. Fact Find', item: 'cur' }]);
   assert.strictEqual(pk.overview.item, 'o15', 'the 2015 overview, the newest there is'); assert.strictEqual(pk.factFind.item, 'f13');
-  assert.deepStrictEqual(pk.skipped.map(x => x.item).sort(), ['cur', 'f11', 'o12'], 'the older ones behind them, and the current Fact Find\'s PDF, are never read');
+  assert.deepStrictEqual(pk.skipped.map(x => x.item).sort(), ['cur', 'f11'], 'the older Fact Find behind it, and the current Fact Find\'s PDF, are never read');
+  assert.deepStrictEqual(pk.older.map(x => x.item), ['o12'], 'Studio 3.10.25 (item 4): an older classic overview is read only while a current policy still misses a figure of its time');
   const ui = app('js/ov-ui.js'); assert.ok(/D\.pickOldSources\(/.test(ui), 'the Load uses the one rule');
 });
 
