@@ -495,8 +495,8 @@
           /* Studio 3.10.20: the endowment-in-risk note is an internal check (Checks panel only) */
     if (!items.length) return empty(doc, y, 'No personal investments in place.');
     var rows = items.map(function (i) {
-      return [{ content: t(calc.tradeName(i.provider) + '\n' + (i.product || '') + '\n' + bkLine(i)), ov: { tick: bkOf(i).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(i.policyNo || 'Not on file'), center(i.startDate || 'Not on file'), right(A(i.gross)), { content: t(srcLine(i.valueSource, i.valueDate, state)), styles: { halign: 'left' } },
-        right(calc.isNum(i.monthly) ? PMP(i.monthly) : '-'), right(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '\n' + t(i.returnBasis) : '') : '-')];
+      return [{ content: t(calc.tradeName(i.provider) + '\n' + (i.product || '') + '\n' + bkLine(i)), ov: { tick: bkOf(i).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } }, center(calc.numShown(i).text || 'Not on file'), center(i.startDate || 'Not on file'), right(A(i.gross)), { content: t(srcLine(i.valueSource, i.valueDate, state)), styles: { halign: 'left' } },
+        right(calc.isNum(i.monthly) ? PMP(i.monthly) : '-'), right(calc.isNum(i.returnRate) ? PC(i.returnRate) + (i.returnBasis ? '\n' + t(i.returnBasis) : '') : (i.returnBasis ? t(i.returnBasis) : '-'))];
     });
     var f = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
     rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f(''), f(''), f(calc.isNum(calc.invShow(pi).gross) ? A(pi.gross) : calc.NOT_ON_FILE), f(''), f(calc.isNum(calc.invShow(pi).monthly) ? PMP(pi.monthly) : calc.NOT_ON_FILE), f('')]);          // Studio 3.10.17 (e)
@@ -508,8 +508,8 @@
     if (!fs.length) return empty(doc, y, 'No retirement funds in place.');
     var rows = fs.map(function (f) {
       var ee = calc.isNum(f.employee) ? PMP(f.employee) + (f.employeeFrom ? '\n(' + f.employeeFrom + ')' : '') : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
-      return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.administrator ? '\nadministered by ' + f.administrator : '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(f.policyNo || 'Not on file'), center(f.startDate || 'Not on file'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
-        right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : '-')];
+      return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.administrator ? '\nadministered by ' + f.administrator : '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(calc.numShown(f).text || 'Not on file'), center(f.startDate || 'Not on file'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
+        right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : (f.basis ? t(f.basis) : '-'))];
     });
     var f2 = function (s2) { return right(s2, { fontStyle: 'bold', fillColor: ORANGE }); };
     rows.push([{ content: 'Total', styles: { halign: 'left', fontStyle: 'bold', fillColor: ORANGE } }, f2(''), f2(''), f2(''), f2(calc.isNum(sh.value) ? A(sh.value) : sh.value), f2(''), f2(pdfPoi(sh.employee, tt.poiNeeded)), f2(pdfPoi(sh.employer, tt.poiNeeded)), f2('')]);

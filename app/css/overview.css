@@ -731,3 +731,6 @@ details.comore > summary { cursor: pointer; color: #0f6e99; font-size: 13px; }
 .qcard.repline header > * { flex-shrink: 0; font-size: 12px; }
 .qcard.repline header .repfacts { flex-shrink: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qcard.repline header .grow { flex-shrink: 1; min-width: 0; }
+
+/* Studio 3.10.25 (item 1): Astute's account number, shown small when no folder or statement gives the number */
+.astno { font-size: 11px; color: #555; }
