@@ -93,3 +93,40 @@ test('(1, side effect) the red servicing note "make sure they are included in th
   assert.strictEqual(calc.servicingTermsNote(s, q, { client: true }), '', 'the client\'s PDF and Presentation never get the instruction');
   assert.ok(/servicingTermsNote\(state, q, \{ client: true \}\)/.test(app('js/ov-pdf.js')) && /servicingTermsNote\(state\(\), q, \{ client: true \}\)/.test(app('js/ov-present.js')), 'the PDF and the Presentation ask for the client version');
 });
+
+/* fix (4), Paul's GO 12/12 10:21 and 10:24 (rule 39): BrightRock re-issued the signed quote CP 130000001 (R2,900.00, start 01/12/2026) as CP 130000005 from 01/01/2027 at R2,876.40; the counter offer letter names 130000005 as its
+   "original Cover Proposal". The counter offer's premium before is the SIGNED premium, to the cent; an amber Studio check names both. A counter offer with no loading must cost what the signed quote costs. */
+function setup4(o) {
+  const r = setup(), off = r.c.offer;
+  r.root.startDate = '01/12/2026'; off.origPremium = 2876.4; off.startDate = '01/01/2027'; off.revPremium = o.rev; r.c.premium = o.rev;
+  if (o.loading) r.c.terms.loadings.push({ benefit: 'life', pct: 50, need: 'needs', column: 'death', st: 'ok' });
+  check.settleAll(r.s);
+  r.ck = check.run(r.s, { ran: true }).problems;
+  return r;
+}
+
+test('(4) the counter offer\'s premium before is the SIGNED quote\'s premium (R2,900.00), never the re-issued CP\'s letter figure; Studio banner, PDF and Presentation use the same figure', () => {
+  const { s, c, root } = setup4({ rev: 2876.4 });
+  assert.strictEqual(root.premium, 2900, 'the signed quote keeps its premium');
+  const p = calc.counterPremium(s, c);
+  assert.deepStrictEqual([p.before, p.after, p.diff], [2900, 2876.4, -23.6], 'before = signed, after = the letter\'s revised premium, the difference shows the drop');
+  assert.match(calc.counterBanner(s, c), /Premium R2,900\.00 to R2,876\.40/);
+  assert.ok(/calc\.counterPremium\(state, q\)/.test(app('js/ov-pdf.js')) && /calc\.counterPremium\(state\(\), q\)/.test(app('js/ov-present.js')), 'the PDF and the Presentation read the same before and after');
+});
+
+test('(4) an amber Studio check names the signed CP, premium and start date against the letter\'s re-issued CP, premium and start date, to the cent', () => {
+  const { ck } = setup4({ rev: 3100, loading: true });
+  const r = ck.filter(x => x.id === 'counter.reissue');
+  assert.strictEqual(r.length, 1, 'one re-issue check'); assert.strictEqual(r[0].severity, 'amber');
+  assert.strictEqual(r[0].message, 'BrightRock re-issued the signed quote as CP 130000005 from 01/01/2027 at R2,876.40 (was R2,900.00, signed CP 130000001, start 01/12/2026), difference -R23.60. The counter offer\'s premium before is the signed R2,900.00.');
+  assert.strictEqual(ck.filter(x => x.id === 'counter.premium' && /original premium/.test(x.message)).length, 0, 'not said twice');
+});
+
+test('(4, Paul 10:24) no loading: the counter offer must cost what the signed quote costs, to the cent; a difference is an amber query naming both CPs, premiums, start dates and the re-issued CP. With a loading: no such check', () => {
+  const a = setup4({ rev: 2876.4 }), n = a.ck.filter(x => x.id === 'counter.noload');
+  assert.strictEqual(n.length, 1, 'exclusions only and the premium differs: one check'); assert.strictEqual(n[0].severity, 'amber');
+  assert.strictEqual(n[0].message, 'No loading on this counter offer, so its premium should equal the signed quote: signed CP 130000001 R2,900.00 (start 01/12/2026) vs counter offer CP 130000006 R2,876.40 (start 01/01/2027), difference -R23.60; the letter names the signed quote as re-issued CP 130000005 R2,876.40 (start 01/01/2027): query with BrightRock.');
+  assert.strictEqual(setup4({ rev: 2900 }).ck.filter(x => x.id === 'counter.noload').length, 0, 'the same premium to the cent: no check');
+  assert.strictEqual(setup4({ rev: 2900.01 }).ck.filter(x => x.id === 'counter.noload').length, 1, 'one cent is a difference');
+  assert.strictEqual(setup4({ rev: 3100, loading: true }).ck.filter(x => x.id === 'counter.noload').length, 0, 'with a loading a different premium is expected');
+});

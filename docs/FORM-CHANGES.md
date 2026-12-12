@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.23: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 09:18; a freeze fix release, rule 38)
 
-- No key added (contract revision stays eee), no Fact Find id or list change; `READER` stays 3.10.18. A counter offer with no policy of its own now gets its `onPolicy` from the quote it counters, on Load and when a saved file opens (the saved file then carries it). Display: the policy's Pending line says the counter offer is waiting for the signature (never "Accepted change") until it is accepted; a counter offer's pillar header marks use the letter's exclusion numbers.
+- No key added (contract revision stays eee), no Fact Find id or list change; `READER` stays 3.10.18. A counter offer with no policy of its own now gets its `onPolicy` from the quote it counters, on Load and when a saved file opens (the saved file then carries it). Display: the policy's Pending line says the counter offer is waiting for the signature (never "Accepted change") until it is accepted; a counter offer's pillar header marks use the letter's exclusion numbers; fix (4): a counter offer's premium before is the signed quote's premium (rule 39), two new amber checks `counter.reissue` and `counter.noload` (Studio only); the `counter.premium` before-side wording now says the signed quote's figure is shown.
 
 ## Client Overview Studio 3.10.22: 11 December 2026 (WR Skills Fixes 1, Paul's yes 17:29 and 17:30)
 

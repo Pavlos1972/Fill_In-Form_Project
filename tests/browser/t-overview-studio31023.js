@@ -2,7 +2,9 @@
    client Lena Voss (tests/fixtures/lena-voss.js; every number invented). The 2026 letter names a re-issued original CP 130000005 that is not on file, so the counter offer CP 130000006 is tied to the accepted servicing
    quote on policy 700700001; the counter offer's own file names no policy (onPolicy empty, as on the real Load) and its proposal numbers its exclusions 3, 2, 1 while the letter says 1* and 2*.
    (1) the counter offer is on the policy: heading, no "Not tied to a current policy", Compared with what you have now; (2) the policy's Pending line never says "Accepted change" while the counter offer waits for
-   the signature; (3) the counter offer's pillar header marks are the letter's numbers. Fails on 3.10.22. */
+   the signature; (3) the counter offer's pillar header marks are the letter's numbers. Fails on 3.10.22.
+   (4) (Paul 12/12 10:21 / 10:24, rule 39) BrightRock re-issued the signed CP 130000001 (R2,900.00, start 01/12/2026) as CP 130000005 from 01/01/2027 at R2,876.40: the premium before is the SIGNED R2,900.00 on the Studio,
+   the PDF and the Presentation; an amber check names both; with no loading a different premium is an amber query. Fails on 1650993. */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const dir = process.argv[3], out = process.argv[4];
@@ -13,12 +15,12 @@ const { calc, store, docs, check } = OVn;
 const F = require(path.resolve(dir) + '/js/folders.js');
 const LETTER_NAME = 'BR COL - 130000005 130000006 - (L Voss).pdf', QUOTE_NAME = 'BR COL Quote - 130000006 - R3100.00 - 05.12.26 - (L Voss).pdf';
 const REL = ['BR Personal Covers - ' + LV.POLICY, 'Counter Offer Letter', '2026'];
-const LETTER = { originalNumber: '130000005', revisedNumber: '130000006', origPremium: 2900, revPremium: 3100, expires: '31/12/2026', cells: [
+const LETTER = { originalNumber: '130000005', revisedNumber: '130000006', origPremium: 2876.4, revPremium: 3100, startDate: '01/01/2027', expires: '31/12/2026', cells: [
   { need: 'needs', column: 'recover', loading: 50, exclusions: [] }, { need: 'needs', column: 'permanent', loading: null, exclusions: ['1*'] }, { need: 'needs', column: 'death', loading: null, exclusions: ['2*'] }],
   exclusions: [{ no: '1*', type: 'Medical', what: 'Invented knee condition and anything that follows from it.' }, { no: '2*', type: 'Medical', what: 'Invented lower back condition.' }] };
 const s0 = LV.build(OVn), pol = s0.blocks.policies.items.filter(i => !i.removed)[0], sv = calc.allQuotes(s0).filter(q => q.number === LV.CP.shortfall)[0];
 pol.terms = { loadings: [], exclusions: [{ no: '1', type: 'Medical', what: 'Invented knee condition and anything that follows from it.', applies: [{ need: 'needs', column: 'permanent' }] }], src: { kind: 'schedule', file: 'BR schedule.pdf', date: '01/03/2026' } }; pol.termsCheck = { status: 'printed' };
-sv.status = 'accepted'; sv.uw = 'both'; sv.signedDate = '20/11/2026';
+sv.status = 'accepted'; sv.uw = 'both'; sv.signedDate = '20/11/2026'; sv.startDate = '01/12/2026';          // the signed quote: R2,900.00 (the fixture)
 let plan = null; try { plan = docs.counterPlan ? docs.counterPlan(s0, [{ name: LETTER_NAME, rel: REL }, { name: QUOTE_NAME, rel: REL }], { policyOf: rel => F.parsePolicyFolder(rel[0]).number }) : null; } catch (e) { plan = null; }
 const root = plan && plan.plans[0] ? plan.plans[0].root : sv;          // 3.10.20 has no plan: the test then ties it by hand and the screens show what 3.10.20 shows
 docs.applyCounterLetter(s0, root, LETTER, LETTER_NAME);
@@ -62,10 +64,23 @@ srv.listen(0, async () => {
     ok(!/Accepted change/.test(PDF) && /Pending: Counter offer waiting for your signature \(expires 31\/12\/2026\): if it is signed, this policy becomes R3,100\.00 p\.m\./.test(PDF), '(2) the PDF\'s Pending line too (in the client\'s words: your signature)');
     ok(!/make sure they are included/.test(PDF), '(1, side effect) the PDF never prints the adviser\'s "make sure they are included" instruction, for any quote');
     ok(!/Not tied to a current policy/.test(PDF) && /On BrightRock[^\n]{0,40}700700001/.test(PDF), '(1) the PDF: On the policy, never "Not tied to a current policy"');
+    /* (4) the premium before is the SIGNED quote's (R2,900.00), never the re-issued CP's R2,876.40 */
+    ok(/Premium R2,900\.00 to R3,100\.00/.test(S.text), '(4) the Studio banner: Premium R2,900.00 to R3,100.00 (the signed premium as before): ' + (S.text.match(/Premium [^.]*\.\d\d[^.]*\.\d\d/) || [''])[0]);
+    ok(/Premium: before R ?2,900\.00 p\.m\.\s+\|\s+after R ?3,100\.00 p\.m\./.test(PDF) && !/before R ?2,876\.40/.test(PDF), '(4) the PDF: before R2,900.00, after R3,100.00');
+    const PR = await p.evaluate(async () => { OV.present.open(); OV.present.go('map'); await new Promise(z => setTimeout(z, 400)); const sl = () => (document.querySelector('#pSlide') || document.querySelector('#pres')); const card = document.querySelector('.pcard.pcounterc');
+      if (card) card.click(); await new Promise(z => setTimeout(z, 400)); const v = sl().innerText; OV.present.close(); return v; });
+    ok(/Premium: before R2,900\.00 p\.m\.\s+\|\s+after R3,100\.00 p\.m\./.test(PR) && !/re-issued|query with/.test(PR), '(4) the Presentation: before R2,900.00, no adviser wording: ' + (PR.match(/Premium: [^\n]*/) || [''])[0]);
+    const CK = await p.evaluate(() => OV.app.last.problems.filter(x => /^counter\.(reissue|noload)$/.test(x.id)).map(x => x.id + '|' + x.severity + '|' + x.message));
+    ok(CK.length === 1 && CK[0] === 'counter.reissue|amber|BrightRock re-issued the signed quote as CP 130000005 from 01/01/2027 at R2,876.40 (was R2,900.00, signed CP 130000001, start 01/12/2026), difference -R23.60. The counter offer\'s premium before is the signed R2,900.00.', '(4) one amber re-issue check, to the cent; with a loading no premium query: ' + CK.join(' / '));
+    ok(!/re-issued|query with/.test(PDF), '(4) the PDF has no adviser wording');
+    /* (4, Paul 10:24) no loading: the counter offer must cost the signed R2,900.00; R2,876.40 is an amber query */
+    await p.evaluate(() => { const c = OV.calc.allQuotes(OV.app.state).filter(q => q.counterOf && q.number === '130000006')[0]; c.terms.loadings = []; c.offer.revPremium = 2876.4; c.offer.quotePremium = 2876.4; c.premium = 2876.4; OV.app.go('policies'); }); await p.waitForTimeout(400);
+    const CK2 = await p.evaluate(() => OV.app.last.problems.filter(x => x.id === 'counter.noload').map(x => x.severity + '|' + x.message));
+    ok(CK2.length === 1 && CK2[0] === 'amber|No loading on this counter offer, so its premium should equal the signed quote: signed CP 130000001 R2,900.00 (start 01/12/2026) vs counter offer CP 130000006 R2,876.40 (start 01/01/2027), difference -R23.60; the letter names the signed quote as re-issued CP 130000005 R2,876.40 (start 01/01/2027): query with BrightRock.', '(4) no loading: one amber query naming both: ' + CK2.join(' / '));
     /* once the client signs the counter offer, it is the accepted change */
     await p.evaluate(() => { const c = OV.calc.allQuotes(OV.app.state).filter(q => q.counterOf && q.number === '130000006')[0]; c.status = 'accepted'; OV.app.go('policies'); }); await p.waitForTimeout(400);
     const PEND2 = await p.evaluate(() => [...document.querySelectorAll('#main .pendrow')].map(e => e.innerText).join(' | '));
-    ok(/Accepted change: this policy becomes R3,100\.00 p\.m\./.test(PEND2), '(2) an accepted counter offer is the accepted change: ' + PEND2);
+    ok(/Accepted change: this policy becomes R2,876\.40 p\.m\./.test(PEND2), '(2) an accepted counter offer is the accepted change: ' + PEND2);
     ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   } catch (e) { ok(false, 'run: ' + e.message); }
   await b.close(); srv.close();
