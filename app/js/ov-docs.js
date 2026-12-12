@@ -63,7 +63,7 @@
   function puaDecode(t) {
     var str = String(t == null ? '' : t), pua = (str.match(/[\uF020-\uF0FF]/g) || []).length, letters = (str.match(/[A-Za-z0-9]/g) || []).length;
     if (!pua || pua < letters) return str;
-    return str.replace(/[\uF020-\uF0FF]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xF000); });
+    return str.replace(/[\uF020-\uF0FF]/g, function (c) { var x = c.charCodeAt(0) - 0xF000; return x === 0x99 ? '\u2122' : String.fromCharCode(x); });          // 0x99 in the font = the TM sign
   }
   /* Studio 3.10.26 (item 4): a Capital Legacy Welcome Letter read on this computer from its (decoded) text: product, plan number, monthly premium, plan value, commencement date and the benefits listed with a rand amount. */
   function clPlanFromText(text) {
@@ -71,14 +71,27 @@
     var R = '(R\\s?-?\\d[\\d\\s,]*(?:\\.\\d{1,2})?)', val = function (re) { for (var i = 0; i < lines.length; i++) { var m = re.exec(lines[i]); if (m) return m[1].trim(); } return ''; };
     var money = function (x) { var v = parseFloat(String(x || '').replace(/[R\s,]/g, '')); return isFinite(v) ? Math.round(v * 100) / 100 : null; };
     out.policyNo = val(/\b(?:plan|policy)\s*(?:number|no\.?)\s*[:\-]?\s*(PN\s*\d{5,}|\d{6,})/i).replace(/\s+/g, '') || ((/\bPN\s*(\d{5,})/i.exec(t) || [])[1] ? 'PN' + /\bPN\s*(\d{5,})/i.exec(t)[1] : '');
-    out.product = val(/\b(?:product|plan\s*type|plan\s*name)\s*[:\-]\s*(.+)$/i) || ((/(legacy\s+protection\s+plan|will\s+and\s+legacy[^\n]*|legacy\s+plan)/i.exec(t) || [])[1] || '').trim();
-    out.premium = money(val(new RegExp('\\b(?:monthly\\s*)?premium(?:\\s*\\(monthly\\))?\\s*[:\\-]?\\s*' + R, 'i')));
-    out.planValue = money(val(new RegExp('\\bplan\\s*value\\s*[:\\-]?\\s*' + R, 'i')));
-    var d = /\b(?:commencement|start|inception)\s*date\s*[:\-]?\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/i.exec(t); out.doc = d ? two(+d[1]) + '/' + two(+d[2]) + '/' + d[3] : '';
+    /* Studio 3.10.26 (WR Skills Fixes 1's early check): the real letter prints a TABLE: "Product Name | Monthly Premium | Plan Value" then "<Product> | R 123.45 | R1 234 567.89"; "Commencement Date | yyyy-mm-dd";
+       "Your total premium of R 123.45 will be debited". The product is the product name cell (e.g. Gold). */
+    var tab = {};
+    lines.forEach(function (l, n) {
+      if (!/\|/.test(l) || n + 1 >= lines.length) return; var hd = l.split('|').map(function (c) { return c.trim().toLowerCase(); });
+      if (!hd.some(function (h) { return /^(product\s*name|monthly\s*premium|plan\s*value|commencement\s*date)$/.test(h); })) return;
+      if (hd.some(function (h) { return /\d/.test(h); })) return;          // a header row has no figures ("Commencement Date | 2019-03-01" is a pair, not a header)
+      var vs = lines[n + 1].split('|').map(function (c) { return c.trim(); });
+      hd.forEach(function (h, x) { if (vs[x] != null && vs[x] !== '' && tab[h] == null) tab[h] = vs[x]; });
+    });
+    var pair = function (re) { for (var n = 0; n < lines.length; n++) { var c = lines[n].split('|').map(function (x) { return x.trim(); }); for (var x = 0; x + 1 < c.length; x++) if (re.test(c[x])) return c[x + 1]; } return ''; };
+    out.product = (tab['product name'] || val(/\b(?:product(?:\s*name)?|plan\s*type|plan\s*name)\s*[:\-]\s*(.+)$/i) || ((/(legacy\s+protection\s+plan|will\s+and\s+legacy[^\n|]*|legacy\s+plan)/i.exec(t) || [])[1] || '')).replace(/™/g, '').trim();
+    out.premium = money(tab['monthly premium']) != null ? money(tab['monthly premium']) : money(val(new RegExp('\\b(?:monthly\\s*)?premium(?:\\s*\\(monthly\\))?\\s*[:\\-]?\\s*' + R, 'i')) || val(new RegExp('\\btotal\\s+premium\\s+of\\s+' + R, 'i')));
+    out.planValue = money(tab['plan value']) != null ? money(tab['plan value']) : money(val(new RegExp('\\bplan\\s*value\\s*[:\\-]?\\s*' + R, 'i')));
+    var dc = tab['commencement date'] || pair(/^commencement\s*date$/i) || val(/\b(?:commencement|start|inception)\s*date\s*[:\-|]?\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})/i);
+    var di = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(dc), dd = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/.exec(dc);
+    out.doc = di ? two(+di[3]) + '/' + two(+di[2]) + '/' + di[1] : dd ? two(+dd[1]) + '/' + two(+dd[2]) + '/' + dd[3] : '';
     var inBen = false;
     lines.forEach(function (l) {
       if (/^benefits?\b/i.test(l)) { inBen = true; return; }
-      if (inBen) { var m = new RegExp('^(.+?)\\s*[:\\-]?\\s*' + R + '\\s*$', 'i').exec(l); if (m && !/premium|plan value|total/i.test(m[1])) out.plan.push({ name: m[1].replace(/[:\-]\s*$/, '').trim(), amount: money(m[2]), pct: null }); else if (out.plan.length) inBen = false; }
+      if (inBen) { var m = new RegExp('^(.+?)\\s*[:\\-|]?\\s*' + R + '[\\s|]*$', 'i').exec(l); if (m && !/premium|plan value|total/i.test(m[1])) out.plan.push({ name: m[1].replace(/\u2122/g, '').replace(/[\s|:\-]+$/, '').trim(), amount: money(m[2]), pct: null }); else if (out.plan.length) inBen = false; }
     });
     return out.policyNo || calc.isNum(out.premium) ? out : null;
   }
@@ -2091,20 +2104,40 @@
     var nosOf = function (i) { return [i.policyNo, i.astuteNo, i.memberNo].filter(function (x) { return k(x).length >= 5; }); };
     var lineOf = function (no) { var re = reOf(no); if (!re) return -1; for (var x = 0; x < lines.length; x++) if (re.test(lines[x])) return x; return -1; };
     var allNos = []; items.forEach(function (i) { nosOf(i).forEach(function (no) { allNos.push({ i: i, re: reOf(no) }); }); });
-    var MONEY = /R\s?-?\d[\d\s,]*(?:\.\d{1,2})?/g, PCT = /(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%/;
-    var AW = /(awaiting\s+from\s+.+?)(?=\s*\||\s+-?\d{1,3}(?:[.,]\d+)?\s*%|\s{2,}|\t|\s+R\s?\d|$)/i;
+    /* Studio 3.10.26 (WR Skills Fixes 1's early check of 0e1eb73 on Paul's real documents): (A) in the .xlsx the rate is the cell RIGHT AFTER the net value, a fraction, often in E-notation (7.12E-2), x100 rounded to 2
+       decimals; (B) "Awaiting from" anywhere in the item's block wins, its provider joined from the next line when the cell breaks ("Values as at | Awaiting from" then "<date> | <Provider>"); in the PDF the rate is only the %
+       DIRECTLY after the net value, never a later % (the ACI): a figures line with one % after the net value and no rate before it gives no rate. */
+    var MONEY = /R\s?-?\d[\d\s,]*(?:\.\d{1,2})?/g, NUM = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i, DATE = /^(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{2}-\d{2}|[3-6]\d{4}(?:\.\d+)?)$/;
+    var rateOf = function (cell) {
+      cell = String(cell || '').trim(); var pc = /^(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%$/.exec(cell); if (pc) return +pc[1].replace(',', '.');
+      if (!NUM.test(cell)) return null; var v = +cell; if (!isFinite(v)) return null;
+      return Math.abs(v) < 1 ? Math.round(v * 10000) / 100 : Math.round(v * 100) / 100;
+    };
+    var cut = function (x) { return String(x || '').replace(/\s*\|.*$/, '').replace(/\s+-?\d{1,3}(?:[.,]\d+)?\s*%.*$/, '').replace(/\s+R\s?\d.*$/, '').replace(/\s+-?\d[\d\s.,]*(?:e[+-]?\d+)?$/i, '').replace(/\s+/g, ' ').trim(); };
+    var awaiting = function (bl, y) {
+      var l = bl[y], m = /awaiting\s+from\b/i.exec(l); if (!m) return null;
+      var who = cut(l.slice(m.index + m[0].length).replace(/^[\s|:]+/, ''));
+      if (!who && y + 1 < bl.length) {          // the provider on the next line: its first cell with letters that is not a date or a figure
+        var cells = bl[y + 1].split(/\s*\|\s*|\s{2,}|\t/).map(function (c) { return c.trim(); }).filter(Boolean);
+        if (cells.length === 1) cells = [cut(cells[0].replace(/^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s*/, ''))];
+        who = (cells.filter(function (c) { return /[a-z]{2}/i.test(c) && !DATE.test(c) && !/^R\s?\d/.test(c) && !/values\s+as\s+at/i.test(c); })[0] || '').trim();
+        who = cut(who);
+      }
+      return { text: ('Awaiting from ' + who).trim() };
+    };
     var figures = function (l) {
-      var aw = AW.exec(l); if (aw) return { text: aw[1].replace(/\s+/g, ' ').trim() };
-      var money = [], m; MONEY.lastIndex = 0; while ((m = MONEY.exec(l))) money.push(m.index + m[0].length);
-      if (money.length) { var from = money.length >= 3 ? money[2] : money[money.length - 1], pm = PCT.exec(l.slice(from)); if (pm) return { rate: +pm[1].replace(',', '.') }; }
-      if (/\|/.test(l)) {          // the .xlsx: cells of a row; the first percentage (or fraction) cell after two figures
-        var cells = l.split('|').map(function (c) { return c.trim(); }), nums = 0;
-        for (var c = 0; c < cells.length; c++) {
-          var pc = /^(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%$/.exec(cells[c]); if (pc && nums >= 2) return { rate: +pc[1].replace(',', '.') };
-          var v = /^-?\d+(?:\.\d+)?$/.test(cells[c]) ? +cells[c] : NaN; if (isNaN(v)) continue;
-          if (nums >= 2 && Math.abs(v) < 1 && v !== Math.round(v)) return { rate: Math.round(v * 10000) / 100 };
-          nums++;
+      if (/\|/.test(l)) {          // (A) the .xlsx: a date cell and three figures (gross, penalty, net), then the rate cell
+        var cells = l.split('|').map(function (c) { return c.trim(); });
+        for (var c = 0; c + 4 < cells.length; c++) {
+          if (/R\s?\d/.test(cells[c + 3])) break;          // rand amounts: the PDF printed from Excel, read below
+          if (!DATE.test(cells[c]) || !NUM.test(cells[c + 1].replace(/[R\s,]/g, '')) || !NUM.test(cells[c + 2].replace(/[R\s,]/g, '')) || !NUM.test(cells[c + 3].replace(/[R\s,]/g, ''))) continue;
+          var r = rateOf(cells[c + 4]); if (r != null) return { rate: r }; return null;
         }
+      }
+      var money = [], m; MONEY.lastIndex = 0; while ((m = MONEY.exec(l))) money.push(m.index + m[0].length);
+      if (money.length >= 3) {          // (B) the PDF: the % directly after the net value, and a second % (the ACI) after it
+        var rest = l.slice(money[2]), first = /^[\s|]*(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%/.exec(rest), pcts = (rest.match(/-?\d{1,3}(?:[.,]\d{1,4})?\s*%/g) || []).length;
+        if (first && pcts >= 2) return { rate: +first[1].replace(',', '.') };
       }
       return null;
     };
@@ -2113,12 +2146,14 @@
         var at = lineOf(no); if (at < 0) return false;
         var end = Math.min(lines.length, at + 9);
         for (var y = at + 1; y < end; y++) if (allNos.some(function (x) { return x.i !== i && x.re && x.re.test(lines[y]); })) { end = y; break; }
-        for (var z = at; z < end; z++) {
-          var f = figures(lines[z]); if (!f) continue;
-          out.push({ provider: i.provider || '', policyNo: no, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null });
-          return true;
-        }
-        return false;
+        var bl = lines.slice(at, end), f = null;
+        for (var w = 0; w < bl.length && !f; w++) f = awaiting(bl, w);          // "Awaiting from" anywhere in the block wins
+        for (var z = 0; z < bl.length && !f; z++) f = figures(bl[z]);
+        if (!f) { var one = bl[0], nm = (one.match(MONEY) || []).length, p1 = /(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%/.exec(one.replace(reOf(no), ' '));          // the 3.10.25 shape: number, value and rate on ONE line (fewer than three rand amounts: no ACI there)
+          if (p1 && nm < 3 && (one.match(/-?\d{1,3}(?:[.,]\d{1,4})?\s*%/g) || []).length === 1) f = { rate: +p1[1].replace(',', '.') }; }
+        if (!f) return false;
+        out.push({ provider: i.provider || '', policyNo: no, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null });
+        return true;
       });
     });
     return out;

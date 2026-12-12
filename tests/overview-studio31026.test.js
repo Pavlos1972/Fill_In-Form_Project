@@ -179,3 +179,43 @@ test('(2) the Studio shows the two quotes in full, the signed one on top: no fol
   assert.ok(/text: 'Signed'/.test(ui), 'the signed quote\'s status reads Signed');
   assert.ok(/D\.signedCopies\(state, res\.files\)/.test(ui), 'Load looks for the signed copies');
 });
+
+/* ---- WR Skills Fixes 1's early check of 0e1eb73 on Paul's real documents (shapes real, figures invented): (A) the .xlsx rate cell in E-notation; (B) "Awaiting from" split over two lines and the ACI on the figures line;
+   (C) the Capital Legacy Welcome Letter's table. Each fails on 0e1eb73 and on 3.10.25. ---- */
+const XLSX_E = [
+  'Kestrel Invest Endowment', '7712345', 'DOC 01/03/2019', 'Values as at', '30/11/2026 | 12345.67 | 0 | 12345.67 | 7.1200000000000002E-2 | 0 | 900',
+  'Heron Invest Tax Free', '715307/665448/TFSA', 'DOC 15/06/2021', 'Values as at', '30/11/2026 | 25000 | 0 | 25000 | 0.0915 | 0 | 2500',
+  'Osprey Life Retirement Annuity', '5566778', 'DOC 01/02/2015', 'Values as at | Awaiting from', '30/11/2026 | Osprey Life', '30/11/2026 | 98000 | 0 | 98000 |  | 0.05 | 1200',
+  'Plover Invest Living Annuity', '88990011', 'DOC 01/07/2018', 'Values as at', '46356 | 64000 | 0 | 64000 | -1.2E-2 | 0 | 0'
+].join('\n');
+const PDF_SPLIT = [
+  'Osprey Life Retirement Annuity', '5566778', 'DOC 01/02/2015', 'Values as at | Awaiting from', '30/11/2026 | Osprey Life',
+  '30/11/2026 | R98 000.00 | R0.00 | R98 000.00 | 5% | R1 200.00',
+  'Kestrel Invest Endowment', '7712345', 'DOC 01/03/2019', 'Values as at', '30/11/2026 | R12 345.67 | R0.00 | R12 345.67 | 5% | R900.00',
+  'Plover Invest Living Annuity', '88990011', 'DOC 01/07/2018', 'Values as at', '30/11/2026 R64 000.00 R0.00 R64 000.00 3.25% 5% R0.00'
+].join('\n');
+
+test('(A) the .xlsx: the rate is the cell right after the net value, a fraction in E-notation too, x100 rounded to 2 decimals; "Awaiting from" in the block wins', () => {
+  const { s } = client();
+  assert.deepStrictEqual(got(docs.classicReturns(XLSX_E, s)), [['7712345', 7.12, null], ['715307-665448-TFSA', 9.15, null], ['5566778', null, 'Awaiting from Osprey Life'], ['88990011', -1.2, null]]);
+});
+
+test('(B) the PDF: "Awaiting from" split over two lines wins (provider from the next line); the ACI after the net value is never the rate', () => {
+  const { s } = client(), g = got(docs.classicReturns(PDF_SPLIT, s));
+  assert.deepStrictEqual(g.filter(x => x[0] === '5566778'), [['5566778', null, 'Awaiting from Osprey Life']]);
+  assert.ok(!g.some(x => x[0] === '7712345' && x[1] === 5), 'one % after the net value is the ACI (the rate cell is empty): no rate, never 5%');
+  assert.deepStrictEqual(g.filter(x => x[0] === '88990011'), [['88990011', 3.25, null]], 'two %: the one directly after the net value');
+});
+
+const CL_TABLE = ['Capital Legacy', 'Welcome Letter', 'Dear Ms L Voss', 'Plan number: PN5512345', 'Product Name | Monthly Premium | Plan Value', 'Gold | R 123.45 | R1 234 567.89',
+  'Commencement Date | 2019-03-01', 'Your total premium of R 123.45 will be debited on the first of each month.', 'Benefits',
+  'Executor Fee Cover | R150 000.00 |', 'Estate Costs Cover | R100 000.00 |', 'Kind regards'].map(l => pua(l).replace(/|/g, '')).join('\n');
+
+test('(C) the Capital Legacy Welcome Letter\'s table: product = the product name cell, premium, plan value, commencement (yyyy-mm-dd -> dd/mm/yyyy); U+F099 is the TM sign, stripped from benefit names', () => {
+  assert.ok(/Cover™/.test(docs.puaDecode(CL_TABLE)), 'U+F099 decodes to the TM sign');
+  const d = docs.clPlanFromText(CL_TABLE);
+  assert.deepStrictEqual([d.product, d.premium, d.planValue, d.doc, d.policyNo], ['Gold', 123.45, 1234567.89, '01/03/2019', 'PN5512345']);
+  assert.deepStrictEqual(d.plan.map(b => [b.name, b.amount]), [['Executor Fee Cover', 150000], ['Estate Costs Cover', 100000]]);
+  const t2 = CL_TABLE.split('\n').filter(l => !/Product Name|Gold/.test(docs.puaDecode(l))).join('\n');
+  assert.strictEqual(docs.clPlanFromText(t2).premium, 123.45, 'else "Your total premium of R ..."');
+});
