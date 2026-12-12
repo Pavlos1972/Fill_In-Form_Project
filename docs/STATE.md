@@ -190,3 +190,4 @@ Keep the rates-of-return work and add: (1) RATES OF RETURN + READING RULE: every
 
 ## 3.10.27 (WR Skills Fixes 1's post-install audit of 3.10.26, 12/12; freeze fix)
 - Fault: Load read the CL Welcome Letter with `pdfText` (flat), so `clPlanFromText` missed the table; its early check had used `pdfLines`. Fix: `intakeOne` reads it with `pdfLines` (array joined, decoded); `clPlanFromText` takes a benefit only from a table row (`benName`). Tests: 2 unit (fail on 3.10.26), browser `t-overview-studio31027` drives `OV.app.ingest` with `wrTarget` = the legacy row (fails on 3.10.26). Version 3.10.27, js tags `20261212e`, CSS stays `20261212d`. Unit 1,984/0.
+- Browser suite on `c7bcd11`: 4,255 checks passed, 0 scripts failed; goldens untouched. READY FOR RETEST sent.
