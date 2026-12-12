@@ -113,7 +113,7 @@ srv.listen(0, async () => {
       inv: s.blocks.investments.items.filter(i => !i.removed).map(i => i.provider), sv: ['svShortfall', 'svReduced'].map(b => OV.calc.quotes(s, b).length), notasked: OV.check.run(s, { ran: true }).problems.filter(x => x.id === 'notasked').map(x => x.block),
       cmp: pol.cmp && pol.cmp.rows && pol.cmp.rows.length, will: [w.company, w.policyNo, w.startDate, w.premium], retire: OV.calc.retirementFunds(s).length };
   });
-  ok(api.indexOf('ovtoday') >= 0 && api.indexOf('ov25') < 0, '7 (Studio 3.8, Paul item 6): the newest overview is read, this review\'s own included; only the newest: ' + api.join(','));
+  ok(api.indexOf('ovtoday') >= 0 && (api.indexOf('ov25') < 0 || api.indexOf('ov25') > api.indexOf('ovtoday')), '7 (Studio 3.8, Paul item 6; 3.10.25 item 4): the newest overview is read first, this review\'s own included; an older one only after it, for a figure still missing: ' + api.join(','));
   ok(A.risks.length === 1 && A.risks[0][0] === 'Hartwell Engineering' && A.risks[0][1] === 2400000 && A.risks[0][2] === 41000 && /Group Risk Benefits/.test(A.risks[0][3] || ''), '1. group risk from the analysis, provider from the document (not Northwind Ltd): ' + JSON.stringify(A.risks));
   ok(A.risks[0][4] >= 2, '2. the group risk item carries every statement found for it: ' + A.risks[0][4]);
   ok(A.funds.length === 1 && A.funds[0][0] === 'pension' && /Hartwell Pension Fund/.test(A.funds[0][1]) && A.funds[0][3] === 1800000 && A.retire === 1, '3. ONE fund row, a pension fund, its death benefit; the Alex Forbes statement updated it: ' + JSON.stringify(A.funds));
