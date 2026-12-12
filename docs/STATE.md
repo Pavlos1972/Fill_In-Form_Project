@@ -19,7 +19,7 @@ Status: brief recorded; building item by item (progress lines below).
 - Item 3 CODED: `calc.WILL_LEGACY`, `calc.willPlan` (Studio, PDF; the Presentation card title), `calc.settleOther` (in check.settleAll), `docs.folderNumbers` also gives a will / legacy plan its folder number. 
 - Item 4 CODED: `docs.classify` (an .xlsx at the top of 1. Overview), `folders.js` lists it, `pickOldSources` ranks an .xlsx by lastModified and returns `older`; ingest walks back while `docs.policyGaps(state)` is not empty; `ovInst` keeps the newer overview's figure; `docs.classicReturns` reads the return column locally (item 2). Older tests changed: 3.5 A (`skipped` without o12, `older` = [o12]), 3.7 item 7 (`older`). 
 - Items 5 and 6 CODED: `calc.reviewStart` / `fileDateKey` / `counterOld`, `docs.counterPlan` skips an old letter, `check.settleAll` unties (`oldCounterOf`); `docs.goneQuotes` on Load (ov-ui, beside the "no longer in the folder" notes). Item 3 fix: a will / legacy folder parses as kind 'policies' (special 'legacy'): now allowed. Item 1 fix: an unknown provider folder uses its product words.
-- Tests `overview-studio31025` (11, all fail on 3.10.24); version 3.10.25, tags `20261212c`; records written (README, FORM-CHANGES, contract fff, HISTORY, CLAUDE). Committed `2dd37d2`. Browser suite: 4,239 checks passed, 2 scripts failed on intended changes (3.10.17 (d) Will row label, 3.7 item 7 older overview read after the newest); both widened, pass alone. READY FOR RETEST posted; WR Skills Fixes 1's pre-check of `2dd37d2` passed. Never merge.
+- Tests `overview-studio31025` (11, all fail on 3.10.24); version 3.10.25, tags `20261212c`; records written (README, FORM-CHANGES, contract fff, HISTORY, CLAUDE). Committed `2dd37d2`. Browser suite: 4,239 checks passed, 2 scripts failed on intended changes (3.10.17 (d) Will row label, 3.7 item 7 older overview read after the newest); both widened, pass alone. READY FOR RETEST posted on `b0e6774`; WR Skills Fixes 1's RETEST PASSED on `b0e6774` (app identical to `2dd37d2`; its three decisions accepted: contract fff, item 6 without the date check, the two in-item fixes). Waiting for Paul's own typed "merge". Never merge on a relay.
 
 ## 3.10.22 RELEASED (PR 182, squash `a3c586b`, 11 Dec; Tests 48842327856 on `b3c6930`; fresh Publish run 48842729955 deploy success; ZIP sent). FREEZE IS NOW IN FORCE. INSTALLED on Paul's laptop (fingerprint `b65b6b88db0eef7e` = release; live site 3.10.22). STAND BY: no new work until WR Skills Fixes 1's audit of a real Load and Save shows something WRONG.
 
@@ -151,3 +151,14 @@ After "merge": the release routine (PR, Tests on the exact head, squash with sha
 - Merge only the exact commit the Tests run passed on (rule 2); a "no artifact" Publish failure gets a FRESH run.
 - `folders-ui.js` is shared by all four pages: a change there is told to the Fix Skills chat (rule 13).
 - No `startIn` anywhere in `folders-ui.js` (round 0.97 / 0.98 tests).
+
+
+## Paul's QUOTE RULES (approved 12/12; standing: every release must keep them; relayed by WR Skills Fixes 1 after the 3.10.25 retest)
+
+- Only an earlier-year FNA on file (e.g. a 2025 FNA): it shows as that year's FNA under Needs.
+- An amended set of this review's quotes replacing an earlier set of the same review: only the newest set shows.
+- A shortfall or reduced quote of an earlier year: never shown (History).
+- A counter offer from before this review: history, never tied to a quote of this review.
+- Newest documents win for schedules, group, investments, funds and other cover.
+
+QUEUED AFTER the 3.10.25 merge (tests only, no app change, no release): ONE guard test client holding all of the above, proving each rule on the current build.
