@@ -161,4 +161,5 @@ After "merge": the release routine (PR, Tests on the exact head, squash with sha
 - A counter offer from before this review: history, never tied to a quote of this review.
 - Newest documents win for schedules, group, investments, funds and other cover.
 
-QUEUED AFTER the 3.10.25 merge (tests only, no app change, no release): ONE guard test client holding all of the above, proving each rule on the current build.
+GUARD TEST BUILT (after the 3.10.25 merge and install, fingerprint e9634c583f8d13c0; tests only, no app change, no release): `tests/overview-quote-rules.test.js`, one invented client (Lena Voss), one test per rule (5); runs in `npm test`. Every release must keep it passing; a change to any of these rules only on Paul's word.
+Observation (not built, freeze): `docs.applyInvestment` takes the document it is given, so an OLDER statement applied after a newer one would win; on Load only the newest statement per policy is ticked (`folders.newestOf`), so it is not reached today.
