@@ -1272,6 +1272,7 @@
     var fs = (folders || []).filter(function (p) { return p && p.kind !== 'policies' && k(p.number).length >= 5 && p.status !== 'cancelled'; }), n = 0;
     var taken = function (num) { return items.some(function (i) { return k(i.policyNo) === k(num); }); };
     fs.forEach(function (p) {
+      items.forEach(function (i) { if (i.astuteNo && k(i.astuteNo) === k(p.number) && k(i.policyNo) === k(p.number)) { delete i.astuteNo; n++; } });          /* Studio 3.10.26: the folder carries Astute's number: it is the policy number, not "Astute account" */
       if (taken(p.number)) return;
       var who = nk(p.insurerName || p.insurer || p.product || ''); if (!who) return;          // a provider the folder list does not know: its words before the number
       var c = items.filter(function (i) { var m = nk(i.provider || i.insurer || ''); return m && (m === who || who.indexOf(m) >= 0 || m.indexOf(who) >= 0) && (!s(i.policyNo) || (!!i.astuteNo && k(i.policyNo) === k(i.astuteNo)) || (!!i.astuteNo && k(i.astuteNo) === k(p.number))); });
@@ -1295,8 +1296,12 @@
   function applyInvestment(state, item, data, file, o) {
     o = o || {}; var src = srcOf(o.kind === 'astute' ? 'astute' : 'schedule', file);
     if (s(data.product)) item.product = s(data.product);
-    if (s(data.policyNo) && o.kind === 'astute') { item.astuteNo = s(data.policyNo); if (!s(item.policyNo)) item.policyNo = s(data.policyNo); }          /* Studio 3.10.25 (item 1): Astute's account number never replaces the folder's or the statement's */
-    else if (s(data.policyNo)) item.policyNo = s(data.policyNo);
+    var nk = function (v) { return String(v == null ? '' : v).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); };
+    if (s(data.policyNo) && o.kind === 'astute') {          /* Studio 3.10.25 (item 1): Astute's account number never replaces the folder's or the statement's */
+      if (!s(item.policyNo)) { item.policyNo = s(data.policyNo); item.astuteNo = s(data.policyNo); }
+      else if (nk(item.policyNo) !== nk(data.policyNo) || item.astuteNo) item.astuteNo = s(data.policyNo);          /* Studio 3.10.26: the same number already given by the folder or the statement stays the policy number, never "Astute account" */
+    }
+    else if (s(data.policyNo)) { item.policyNo = s(data.policyNo); if (item.astuteNo && nk(item.astuteNo) === nk(item.policyNo)) delete item.astuteNo; }          /* Studio 3.10.26: the statement prints Astute's number too: it is the policy number */
     if (s(data.broker) && o.kind !== 'astute') item.docBroker = s(data.broker);          /* Studio 3.5.3 (item 4) */
     if (dmy(data.valueDate)) item.valueDate = dmy(data.valueDate);
     if (dmy(data.startDate)) item.startDate = dmy(data.startDate);                                    // round 2.7 (rulebook section 5)
@@ -2034,15 +2039,45 @@
   /* Studio 3.10.25 (item 2): the classic overview's rate of return for each investment, RA or fund on file, read from its text on this computer: the line that holds the item's number (folder, statement or Astute) and a
      percentage ("8.40%"), or words such as "Awaiting from <provider>" instead. */
   function classicReturns(text, state) {
+    /* Studio 3.10.26 (WR Skills Fixes 1, the fault on Paul's real Load): in the real classic overview (a PDF printed from Excel, and the .xlsx) the number sits on its OWN line in the name cell, then "DOC dd/mm/yyyy", perhaps a
+       note line, "Values as at", and the figures on a LATER line: "<date> R<gross> R<penalty> R<net> <return>% <aci>% R<premium>" or "... R<net> Awaiting from <provider> <aci>% R<premium>". So each item's block runs from the line
+       with its number to the next item's number line (at most 8 lines); in its first figures line "Awaiting from <provider>" wins, else the FIRST % after the net value (the next % is the ACI). The number may be printed with
+       slashes where the Studio has hyphens. In the .xlsx a percentage cell may hold a fraction (0.084 = 8.4%). */
     var k = function (v) { return String(v == null ? '' : v).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }, lines = String(text || '').split(/\r?\n/), out = [];
     var items = calc.active(state.blocks.investments.items).concat(calc.active(state.blocks.group.items).filter(function (g) { return g.kind !== 'risk'; }));
+    var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    var reOf = function (no) { var parts = String(no).split(/[^0-9a-z]+/i).filter(Boolean); if (!parts.length) return null; parts[0] = parts[0].replace(/^0+/, '') || parts[0]; return new RegExp('(^|[^0-9a-z])0*' + parts.map(esc).join('[\\s\\-\\/\\\\_.]*') + '(?![0-9a-z])', 'i'); };
+    var nosOf = function (i) { return [i.policyNo, i.astuteNo, i.memberNo].filter(function (x) { return k(x).length >= 5; }); };
+    var lineOf = function (no) { var re = reOf(no); if (!re) return -1; for (var x = 0; x < lines.length; x++) if (re.test(lines[x])) return x; return -1; };
+    var allNos = []; items.forEach(function (i) { nosOf(i).forEach(function (no) { allNos.push({ i: i, re: reOf(no) }); }); });
+    var MONEY = /R\s?-?\d[\d\s,]*(?:\.\d{1,2})?/g, PCT = /(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%/;
+    var AW = /(awaiting\s+from\s+.+?)(?=\s*\||\s+-?\d{1,3}(?:[.,]\d+)?\s*%|\s{2,}|\t|\s+R\s?\d|$)/i;
+    var figures = function (l) {
+      var aw = AW.exec(l); if (aw) return { text: aw[1].replace(/\s+/g, ' ').trim() };
+      var money = [], m; MONEY.lastIndex = 0; while ((m = MONEY.exec(l))) money.push(m.index + m[0].length);
+      if (money.length) { var from = money.length >= 3 ? money[2] : money[money.length - 1], pm = PCT.exec(l.slice(from)); if (pm) return { rate: +pm[1].replace(',', '.') }; }
+      if (/\|/.test(l)) {          // the .xlsx: cells of a row; the first percentage (or fraction) cell after two figures
+        var cells = l.split('|').map(function (c) { return c.trim(); }), nums = 0;
+        for (var c = 0; c < cells.length; c++) {
+          var pc = /^(-?\d{1,3}(?:[.,]\d{1,4})?)\s*%$/.exec(cells[c]); if (pc && nums >= 2) return { rate: +pc[1].replace(',', '.') };
+          var v = /^-?\d+(?:\.\d+)?$/.test(cells[c]) ? +cells[c] : NaN; if (isNaN(v)) continue;
+          if (nums >= 2 && Math.abs(v) < 1 && v !== Math.round(v)) return { rate: Math.round(v * 10000) / 100 };
+          nums++;
+        }
+      }
+      return null;
+    };
     items.forEach(function (i) {
-      [i.policyNo, i.astuteNo, i.memberNo].filter(function (x) { return k(x).length >= 5; }).some(function (no) {
-        var hit = lines.filter(function (l) { return k(l).indexOf(k(no)) >= 0 && l.replace(/\D/g, '').indexOf(String(no).replace(/\D/g, '').replace(/^0+/, '')) >= 0; })[0]; if (!hit) return false;
-        var pm = /(-?\d{1,2}(?:[.,]\d{1,2})?)\s*%/.exec(hit), aw = /(awaiting\s+from\s+[^|\t]+?)(?:\s{2,}|\s*\||\t|$)/i.exec(hit);
-        if (pm) out.push({ provider: i.provider || '', policyNo: no, returnRate: +pm[1].replace(',', '.'), returnText: null });
-        else if (aw) out.push({ provider: i.provider || '', policyNo: no, returnRate: null, returnText: aw[1].trim() });
-        return !!(pm || aw);
+      nosOf(i).some(function (no) {
+        var at = lineOf(no); if (at < 0) return false;
+        var end = Math.min(lines.length, at + 9);
+        for (var y = at + 1; y < end; y++) if (allNos.some(function (x) { return x.i !== i && x.re && x.re.test(lines[y]); })) { end = y; break; }
+        for (var z = at; z < end; z++) {
+          var f = figures(lines[z]); if (!f) continue;
+          out.push({ provider: i.provider || '', policyNo: no, returnRate: calc.isNum(f.rate) ? f.rate : null, returnText: f.text || null });
+          return true;
+        }
+        return false;
       });
     });
     return out;

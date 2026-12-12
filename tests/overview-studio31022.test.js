@@ -30,9 +30,9 @@ const MAIL_NAME = 'Fw L Voss BR Amended Servicing FNA shortfall reduced quotes n
 function lena() { const s = LV.build(OV); calc.allQuotes(s).forEach(q => { deathOf(q).life.monthly = null; }); return s; }
 
 test('the page is 3.10.22 (compared as decimals), the changed scripts carry new tags', () => {
-  assert.ok(['3.10.22', '3.10.23', '3.10.24', '3.10.25'].includes(schema.pageVersion), schema.pageVersion);
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b|20261212c)').test(app('overview.html')), f + ' has the new tag'));
-  assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b|20261212c)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b|20261212c)/.test(app('overview.html')));
+  assert.ok(['3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26'].includes(schema.pageVersion), schema.pageVersion);
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d)/.test(app('overview.html')));
   assert.ok(['3.10.18', '3.10.24'].includes(docs.READER), 'the reader stays 3.10.18 until 3.10.24 (the household re-read)');
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'); assert.ok(/Revision eee/.test(c) && /`brEmail`/.test(c), 'the contract names revision eee and brEmail');
 });

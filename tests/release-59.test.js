@@ -41,7 +41,7 @@ test('the version is 5.9 and the changed scripts have a new tag', () => {
   assert.match(schema.version, /^(?:5\.9|6\.[0123456](?:\.1)?)$/);
   assert.match(app('js/build.js'), /var BUILD = '(?:5\.9|6\.[0123456](?:\.1)?)'/);
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.9|6\.[0123456](?:\.1)?)"/, f));
-  ['schema.js', 'store.js', 'actions.js', 'voice.js', 'voice-ai.js', 'ui.js', 'util.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201c|20261201h|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdefghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abc]))))'), f));
+  ['schema.js', 'store.js', 'actions.js', 'voice.js', 'voice-ai.js', 'ui.js', 'util.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201c|20261201h|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdefghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcd]))))'), f));
 });
 
 test('Business Assurance is priority 2, with a client decision and a comments box; the others are one number on', () => {
