@@ -45,3 +45,31 @@ test('(2) with no household row in the text, the quote\'s printed total life cov
   const d3 = READ2(); d3.printedTotals = { life: { lump: 5250000 } };
   assert.strictEqual(hh(quote2(d3).q).life.lump, 1500000, 'a printed total that includes it: a real household life cover, kept');
 });
+
+/* (6) one copy of an investment or proposal */
+const PROP = { provider: 'Old Mutual', type: 'Tax-free savings', number: '880000123', date: '02/12/2026', monthly: 3000 };
+const PROP_FILE = 'OM Tax Free Quote - 880000123 - 02.12.26 - (L Voss).pdf';
+test('(6) loading the same proposal again replaces its copy, never adds one (a real file had 5 identical copies, one per Load)', () => {
+  const s = LV.build(OV);
+  for (let i = 0; i < 5; i++) docs.applyProposed(s, Object.assign({}, PROP, { monthly: 3000 + i }), PROP_FILE);
+  const live = s.blocks.proposed.items.filter(x => !x.removed && x.quote === '880000123');
+  assert.strictEqual(live.length, 1, 'one copy'); assert.strictEqual(live[0].monthly, 3004, 'the newest reading');
+});
+test('(6) a saved file holding identical copies opens with one (the newest kept, the others marked removed, never deleted); a Fact Find row is never removed', () => {
+  const s = LV.build(OV);
+  [['01/12/2026', 3000], ['03/12/2026', 3100], ['02/12/2026', 3050]].forEach(([d, m]) => { const it = store.newProposed(); Object.assign(it, { provider: 'Old Mutual', quote: '880000123', monthly: m, st: 'verify', src: { kind: 'proposal', file: PROP_FILE, page: null, date: d } }); s.blocks.proposed.items.push(it); });
+  const inv = s.blocks.investments.items; const tpl = { provider: 'Allan Gray', product: 'Endowment', policyNo: '55500011', st: 'verify', removed: false };
+  inv.push(Object.assign({ id: 'let-a', src: { file: 'AG Welcome Letter - 55500011.pdf', date: '01/02/2024' } }, tpl), Object.assign({ id: 'let-b', src: { file: 'AG Welcome Letter - 55500011.pdf', date: '01/02/2024' } }, tpl));
+  const n0 = s.blocks.proposed.items.length + inv.length;
+  const s2 = store.fromJSON(store.toJSON(s));
+  const live = s2.blocks.proposed.items.filter(x => !x.removed && x.quote === '880000123');
+  assert.strictEqual(live.length, 1); assert.strictEqual(live[0].monthly, 3100, 'the newest by its source date');
+  assert.strictEqual(s2.blocks.investments.items.filter(x => !x.removed && x.policyNo === '55500011').length, 1);
+  assert.strictEqual(s2.blocks.proposed.items.length + s2.blocks.investments.items.length, n0, 'nothing deleted');
+  assert.ok(s2.blocks.proposed.items.filter(x => x.dupOf).every(x => x.removed && x.dupOf === live[0].id));
+});
+test('(6) an earlier review\'s proposal shows only when accepted', () => {
+  const s = LV.build(OV); const it = store.newProposed(); Object.assign(it, { provider: 'Old Mutual', quote: '880000777', date: '05/03/2024', st: 'verify' }); s.blocks.proposed.items.push(it);
+  assert.ok(!calc.shownProposed(s).includes(it), 'an old proposal: History');
+  it.status = 'accepted'; assert.ok(calc.shownProposed(s).includes(it), 'accepted: shown');
+});

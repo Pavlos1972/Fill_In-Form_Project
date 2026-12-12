@@ -1249,6 +1249,7 @@
     unplacedSet(state, file, null);
     var items = state.blocks.investments.items, hit = matchItem(items, { policyNo: no, provider: s(data.insurer) || s(data.provider), premium: data.premium }, function (x) { return x.provider || x.insurer; }, 'investments'), added = false;
     if (hit && hit.ambiguous) hit = hit.ambiguous.filter(function (x) { return qkey(x.policyNo) === qkey(no); })[0] || null;
+    if (!hit) { var lfk = calc.norm(String(file || '').replace(/^.*[\\\/]/, '').replace(/\.[a-z0-9]{2,5}$/i, '')); hit = lfk ? items.filter(function (i) { var f = (i.src && i.src.file) || (i.valueSource && i.valueSource.file) || ''; return !i.removed && calc.norm(String(f).replace(/^.*[\\\/]/, '').replace(/\.[a-z0-9]{2,5}$/i, '')) === lfk; }).pop() || null : null; }          // Studio 3.10.24 (item 6): the same letter loaded again is the same item
     if (!hit) { hit = store.addItem(state, 'investments', { id: 'let-' + Math.random().toString(36).slice(2, 9), ffKey: null, notInFF: true, wr: null, provider: '', product: '', policyNo: '', valueDate: null, valueSource: null, gross: null, penalty: null, returnRate: null, aci: null, monthly: null, st: 'empty', src: null, by: 'page', removed: false }); added = true; }
     if (!s(hit.provider) && s(data.insurer || data.provider)) hit.provider = calc.tradeName(s(data.insurer || data.provider));
     if (s(data.product)) hit.product = s(data.product); hit.policyNo = no;
@@ -1521,7 +1522,10 @@
     var type = null; schema.PROPOSED_TYPES.forEach(function (t) { if (calc.norm(t) === calc.norm(s(data.type) || '')) type = t; });
     var hit = items.filter(function (i) {
       var m = calc.norm(i.provider || ''); return !i.removed && (i.st === 'ff' || i.st === 'empty') && who && m && (m.indexOf(who) >= 0 || who.indexOf(m) >= 0) && (!type || i.type === type);
-    })[0] || null, it = hit || store.newProposed();
+    })[0] || null;
+    if (!hit) { var fk = calc.norm(String(file || '').replace(/^.*[\\\/]/, '').replace(/\.[a-z0-9]{2,5}$/i, '')), qn = String(s(data.number) || '').replace(/\D/g, '');          /* Studio 3.10.24 (item 6): the same document loaded again replaces its copy, never adds one */
+      hit = items.filter(function (i) { return !i.removed && ((fk && i.src && calc.norm(String(i.src.file || '').replace(/^.*[\\\/]/, '').replace(/\.[a-z0-9]{2,5}$/i, '')) === fk) || (qn && String(i.quote || '').replace(/\D/g, '') === qn && who && calc.norm(calc.tradeName(i.provider || '')) === calc.norm(calc.tradeName(s(data.provider) || '')))); }).pop() || null; }
+    var it = hit || store.newProposed();
     if (type) it.type = type; if (s(data.provider)) it.provider = s(data.provider); if (s(data.number)) it.quote = s(data.number);
     if (dmy(data.date)) it.date = dmy(data.date);          // Studio 3.0 (spec 11): the quote's date decides whether it is this review's (an earlier year's investment quote is History)
     ['lump', 'monthly', 'boostPct', 'netInvested', 'aci'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) it[k] = n(data[k]); });
