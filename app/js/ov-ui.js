@@ -1130,11 +1130,23 @@
      Turned down: the original on top again, the counter offer under it with its red badge (as before). */
   function cardOf(x) {
     var list = state.blocks[x.block].quotes || [], shown = calc.shownQuotes(state, x.block), cs = calc.counterOffers(state, x.q).filter(function (c) { return shown.indexOf(c) >= 0; }), live = calc.replacedBy(state, x.q);
-    if (!live || cs.indexOf(live) < 0) return quoteCard(x.q, list.indexOf(x.q), x.block) + cs.map(function (c) { return quoteCard(c, list.indexOf(c), x.block); }).join('');
+    if (!live || cs.indexOf(live) < 0) return quoteCard(x.q, list.indexOf(x.q), x.block) + cs.map(function (c) { return quoteCard(c, list.indexOf(c), x.block) + chainExtras(c); }).join('');
     /* Studio 3.10.26 (item 2, Paul's GO 12/12 18:45): TWO quotes in full, one under the other, nothing greyed: on top the quote the client SIGNED (status Signed, View quote opens the signed copy), below it the counter offer
        (its own CP, waiting for the client's signature, View quote and View letter). The counter offer stays the live one for the totals; any older counter offer of the chain follows, folded. */
-    return '<div class="signedpair" data-signedpair="' + esc(live.id) + '">' + quoteCard(x.q, list.indexOf(x.q), x.block, live, true) + quoteCard(live, list.indexOf(live), x.block) + '</div>' +
-      (cs.length > 1 ? '<div class="replacedq" data-replacedby="' + esc(live.id) + '">' + cs.filter(function (c) { return c !== live; }).map(function (c) { return quoteCard(c, list.indexOf(c), x.block, live); }).join('') + '</div>' : '');
+    /* Studio 3.10.29 (Paul's GO 12/12 22:44, items 2 and 3): under the COL a highlighted premium line against the signed quote; a Reduced COL is a THIRD full card under the COL, with the cover difference table directly below it.
+       One decision for the whole chain, on the newest quote. */
+    var col = calc.reducedOf(state, live), full = col && cs.indexOf(col) >= 0 ? [col, live] : [live], rest = cs.filter(function (c) { return full.indexOf(c) < 0; });
+    return '<div class="signedpair" data-signedpair="' + esc(live.id) + '">' + quoteCard(x.q, list.indexOf(x.q), x.block, live, true) + full.map(function (c) { return quoteCard(c, list.indexOf(c), x.block) + chainExtras(c); }).join('') + '</div>' +
+      (rest.length ? '<div class="replacedq" data-replacedby="' + esc(live.id) + '">' + rest.map(function (c) { return quoteCard(c, list.indexOf(c), x.block, live); }).join('') + '</div>' : '');
+  }
+  function chainExtras(c) { return colLineHTML(c) + reducedTableHTML(c); }
+  function colLineHTML(c) { var L = calc.colLine(state, c); return L ? '<p class="colline" data-colline="' + esc(c.id) + '">' + esc(L.text) + '</p>' : ''; }
+  function reducedTableHTML(r) {
+    var T = calc.reducedTable(state, r); if (!T) return '';
+    var cell = function (v, m) { return calc.isNum(v) ? '<span class="a">' + esc(calc.fmtR2(v)) + '</span>' + (m ? '<small class="pm">p.m.</small>' : '') : '<span class="na">Not in this quote</span>'; };
+    return '<div class="redtab" data-redtab="' + esc(r.id) + '"><h4>Cover difference: signed quote, counter offer and reduced counter offer</h4><div class="ovw"><table class="ovt redcmp"><thead><tr><th>Need</th><th>Benefit</th>' + T.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      T.rows.map(function (x) { return '<tr' + (x.less ? ' class="less"' : '') + '><td><b>' + esc(x.need) + '</b></td><td>' + esc(x.label) + '</td>' + x.v.map(function (v, i) { return '<td class="c' + (i === 2 && x.less ? ' lessv' : '') + '">' + cell(v, x.monthly) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr class="premrow"><td colspan="2"><b>Monthly premium</b></td>' + T.premium.map(function (v) { return '<td class="c"><b>' + (calc.isNum(v) ? esc(calc.fmtR2(v)) : 'Not on file') + '</b></td>'; }).join('') + '</tr></tbody></table></div></div>';
   }
   function removedNotes(ids) { return ids.map(function (id) { var list = state.blocks[id].quotes || []; return list.filter(function (q) { return q.removed; }).map(function (q) { var path = 'blocks.' + id + '.quotes.' + list.indexOf(q); return fresh(path) ? '<p class="gone" data-notice="' + path + '">' + esc(check.qTitle(q)) + ' removed. <button type="button" class="lnk" data-undo="' + path + '">Undo</button></p>' : ''; }).join(''); }).join(''); }
   function servicingPage() {
@@ -1200,6 +1212,7 @@
   /* Studio 3.10.21 (item 7): the badge of a quote card: the quote a live counter offer replaces says so; a counter offer says its own state (waiting for signature, with the expiry) */
   function badgeOf(q) {
     var root = calc.parentOf(state, q) || q, live = calc.replacedBy(state, root), repBy = live && live !== q ? live : null, cb = q.counterOf ? calc.counterBadge(state, q) : '';
+    if (q.counterOf && calc.reducedBy(state, q)) return { text: cb, cls: 'replaced' };          /* Studio 3.10.29 (item 3): the COL a Reduced COL replaced: one decision, on the Reduced COL */
     if (repBy) return { text: calc.replacedBadge(repBy), cls: 'replaced' };
     if (cb && !calc.dead(q)) return { text: cb, cls: q.status === 'accepted' ? 'accepted' : 'counterwait' };
     return { text: cb || calc.statusText(q, state), cls: calc.statusClass(q, state) };
@@ -1252,6 +1265,7 @@
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
+    if (q.counterOf && calc.reducedBy(state, q)) { var rdb = calc.reducedBy(state, q); decision = '<p class="foot onedec" data-onedec="' + esc(q.id) + '">One decision for the whole chain: on the reduced counter offer' + (rdb.number ? ' CP ' + esc(String(rdb.number).trim()) : '') + ' below.</p>'; }          /* Studio 3.10.29 (item 3): one acceptance for the whole chain */
     var payout = calc.cmpApplies(q) || q.cmp || q.cmpFile ? '<div class="under">' + payoutBlock(q, p) + '</div>' : '';          /* Studio 3.5: one pay-out block everywhere */
     if (co) return coCard(q, p, head, onp + '<p class="qdet">' + esc(det.join(' \u00b7 ')) + '</p>', decision, payout, sv);          /* Studio 3.10.24 (item 4): the live counter offer's simple card */
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
@@ -1927,7 +1941,7 @@
       res.msg = name + ': ' + (data ? 'read into the counter offer ' + (cr.quote.number ? 'CP ' + cr.quote.number : '') + ': ' + cr.loadings + (cr.loadings === 1 ? ' loading' : ' loadings') + ' and ' + cr.exclusions + (cr.exclusions === 1 ? ' exclusion' : ' exclusions') + ' for you to check (amber)' + (cr.updated ? ' and ' + cr.updated + (cr.updated === 1 ? ' row that was already there was updated' : ' rows that were already there were updated') : '') + '.' : 'recorded, not read (reading needs your Anthropic key): a counter offer was started from the numbers in the file name; type its terms.');
       if (data && !cr.loadings && !cr.exclusions) { res.msg += ' The letter shows no loading or exclusion.'; res.warn = true; }
     } else if (D.QUOTE_OF[block]) {
-      var r = D.applyQuote(state, block, data || { number: cls.number, date: cls.date }, name, { replaces: o.replaces, nameOnly: !data, counterOf: o.counterOf, onPolicy: schema.blocksById[block] && schema.blocksById[block].servicing ? policyOfFile(file, o) : null, bare: !o.block && !!cls.bare && block === cls.block });
+      var r = D.applyQuote(state, block, data || { number: cls.number, date: cls.date }, name, { replaces: o.replaces, nameOnly: !data, counterOf: o.counterOf, reducedFrom: o.reducedFrom || null, onPolicy: schema.blocksById[block] && schema.blocksById[block].servicing ? policyOfFile(file, o) : null, bare: !o.block && !!cls.bare && block === cls.block });
       if (r.quote && schema.blocksById[block] && schema.blocksById[block].servicing) lower = (D.BLOCK_LABEL[schema.blockOfQuote[r.quote.kind]] || lower).toLowerCase();
       if (o.replaces) { var oq = store.findQuote(state, o.replaces), ol = state.blocks[block].quotes; if (oq && ol.indexOf(oq) >= 0) markRemoved('blocks.' + block + '.quotes.' + ol.indexOf(oq)); }          // the quote that was replaced can be brought back for a few seconds
       res.msg = name + ': ' + (data ? 'read into a new ' + lower + '.' : 'a new ' + lower + ' was started from the number and date in the file name; type the figures from the document.');
@@ -2777,11 +2791,12 @@
     var key = String(root.number || '').replace(/\D/g, ''), info = res.files.map(function (f) { return D.counterRole(f.name); }), tick = info.map(function (c) { return false; });
     var cs = calc.counterOffers(state, root);
     var twin = res.files.map(function (f, i) { return info[i].role === 'signed' && res.files.some(function (g, j) { return info[j].role !== 'signed' && info[j].role !== 'consent' && baseOf(g.name) === baseOf(f.name); }); });          // a signed copy is only noticed when the unsigned letter is there; on its own it is the letter
-    var loaded = res.files.map(function (f, i) { var c = info[i]; return twin[i] ? false : (c.role === 'letter' || c.role === 'signed' || c.role === 'other') ? cs.some(function (x) { return x.offer && x.offer.letter && baseOf(x.offer.letter) === baseOf(f.name); }) : c.role === 'quote' ? cs.some(function (x) { return c.numbers[0] && String(x.number || '').replace(/\D/g, '') === c.numbers[0] && D.quoteRead(x); }) : false; });
+    var loaded = res.files.map(function (f, i) { var c = info[i]; return twin[i] ? false : (c.role === 'letter' || c.role === 'signed' || c.role === 'other') ? cs.some(function (x) { return x.offer && x.offer.letter && baseOf(x.offer.letter) === baseOf(f.name); }) : c.role === 'quote' || c.role === 'reduced' ? cs.some(function (x) { return c.numbers[0] && String(x.number || '').replace(/\D/g, '') === c.numbers[0] && D.quoteRead(x); }) : false; });
     info.forEach(function (c, i) { if (loaded[i] || twin[i]) return; if ((c.role === 'letter' || c.role === 'signed') && (!key || c.numbers.indexOf(key) >= 0)) tick[i] = true; if (c.role === 'other' && key && c.numbers.indexOf(key) >= 0) tick[i] = true; });
     var revised = {}; info.forEach(function (c, i) { if ((tick[i] || loaded[i]) && (c.role === 'letter' || c.role === 'signed') && c.numbers.length > 1 && (!key || c.numbers.indexOf(key) >= 0)) revised[c.numbers[c.numbers.length - 1]] = 1; });
     info.forEach(function (c, i) { if (c.role === 'quote' && !loaded[i] && ((c.numbers[0] && revised[c.numbers[0]]) || (!key && !Object.keys(revised).length))) tick[i] = true; });
-    var WORD = { letter: 'counter offer letter', quote: 'counter offer quote', consent: 'consent form: not read', signed: 'signed copy: it tells you the client accepted', other: 'not sure what this is' };
+    info.forEach(function (c, i) { if (c.role === 'reduced' && !loaded[i] && info.some(function (d, j) { return (tick[j] || loaded[j]) && (d.role === 'letter' || d.role === 'signed') && (res.files[j].rel || []).join('\\') === (res.files[i].rel || []).join('\\'); })) tick[i] = true; });          /* Studio 3.10.29 (item 3) */
+    var WORD = { reduced: 'reduced counter offer quote', letter: 'counter offer letter', quote: 'counter offer quote', consent: 'consent form: not read', signed: 'signed copy: it tells you the client accepted', other: 'not sure what this is' };
     return new Promise(function (resolve) {
       var dlg = document.createElement('dialog'), done = false; dlg.className = 'fdlg';
       dlg.innerHTML = '<h3>Counter offer files in ' + esc(res.label) + '</h3><p>The counter offer letter and the counter offer quote of <b>' + esc(calc.quoteRef(root)) + '</b> are ticked. Untick what you do not want to load.</p><div class="flist">' + res.files.map(function (f, i) {
@@ -2810,6 +2825,10 @@
     function seq(list, mk) { return list.reduce(function (p, f) { return p.then(function () { return intakeOne(f, mk(f)).then(function (r) { if (r.unknown || r.skip) return; if (r.dupe) same++; else count++; if (r.warn) warns++; log.push({ msg: r.msg, warn: !!r.warn }); }); }); }, Promise.resolve()); }
     return seq(letters, function () { return Object.assign({}, opts, { block: 'counterletter' }); })
       .then(function () { return seq(quotes, function () { return Object.assign({}, opts, { block: bid, counterOf: root.id }); }); })
+      .then(function () {          /* Studio 3.10.29 (item 3): a Reduced COL quote, read like any quote, joins the chain under the COL it was reduced from (the newest COL of the chain) */
+        var reduced = files.filter(function (f) { return role(f) === 'reduced'; }); if (!reduced.length) return;
+        return seq(reduced, function () { var cols = calc.counterOffers(state, root).filter(function (c) { return !c.reducedFrom && !c.removed; }), col = cols[cols.length - 1]; return Object.assign({}, opts, { block: bid, counterOf: root.id, reducedFrom: col ? col.id : null }); });
+      })
       .then(function () {
         calc.tieCounters(state);                                                                              // Studio 3.10.23 (fix 1): on its countered quote's policy
         check.settleAll(state); touch(); redraw(); endSearch(); readFactNotes();

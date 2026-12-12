@@ -138,7 +138,7 @@
         if (q.counterOf && calc.parentOf(state, q)) {          /* Studio 3.10.21 (items 2, 4, 9): a counter offer tied without its original on file; waiting for the client's signature; its terms against the policy's current terms */
           var crt = calc.parentOf(state, q), dg = function (v) { return String(v == null ? '' : v).replace(/\D/g, ''); }, oN = dg(q.offer && q.offer.originalNumber);
           if (oN && oN !== dg(crt.number) && !calc.allQuotes(state).some(function (x) { return dg(x.number) === oN; })) { var tp = calc.isServicing(crt) ? calc.servicingPolicy(state, crt) : null; add('counter.tie', block, where, 'Counter offer CP ' + oN + ' not on file; tied to ' + (calc.isServicing(crt) ? 'servicing quote' : 'quote') + ' CP ' + (crt.number || '?') + (calc.isServicing(crt) ? ' on policy ' + ((tp && tp.policyNo) || (crt.onPolicy && crt.onPolicy.number) || '?') : '') + '.'); }
-          if (q.status !== 'accepted' && q.status !== 'notaccepted' && !calc.dead(crt)) { var cx = calc.counterExpiry(q); add('counter.wait', block, where, 'Counter offer waiting for the client\'s signature, ' + (cx ? 'expires ' + cx : calc.NO_EXPIRY.charAt(0).toLowerCase() + calc.NO_EXPIRY.slice(1)) + '.'); }
+          if (q.status !== 'accepted' && q.status !== 'notaccepted' && !calc.dead(crt) && !calc.reducedBy(state, q)) { var cx = calc.counterExpiry(q); add('counter.wait', block, where, 'Counter offer waiting for the client\'s signature, ' + (cx ? 'expires ' + cx : calc.NO_EXPIRY.charAt(0).toLowerCase() + calc.NO_EXPIRY.slice(1)) + '.'); }
           var cch = !calc.dead(q) && calc.counterChanges(state, q);
           if (cch && cch.base === 'policy') {
             var cpn = (cch.policy && cch.policy.policyNo) || (crt.onPolicy && crt.onPolicy.number) || '?';

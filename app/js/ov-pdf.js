@@ -449,21 +449,36 @@
     if (!sv) y = replLines(doc, y + 2, state, q);
     return y;
   }
-  function chainOf(state, q, block) { var live = calc.replacedBy(state, q); if (live) return [live];          // Studio 3.10.21 (item 10): only the live counter offer, never the quote it replaces
-    return [q].concat(calc.counterOffers(state, q).filter(function (c) { return calc.shownQuotes(state, block).indexOf(c) >= 0; })); }
+  /* Studio 3.10.29 (Paul's GO 12/12 22:44, item 1): 3.10.21's "only the live counter offer" is WITHDRAWN: the SIGNED quote in full first, the COL in full below it (with its highlighted premium line, item 2), a Reduced COL below
+     that with the cover difference table (item 3) */
+  function chainOf(state, q) { return calc.clientChain(state, q); }
+  function chainBlock(doc, y, state, x) { y = quoteBlock(doc, y, state, x); y = colLinePdf(doc, y, state, x); return reducedPdf(doc, y, state, x); }
+  function colLinePdf(doc, y, state, c) {
+    var L = calc.colLine(state, c); if (!L) return y;
+    setText(doc, AMBERTXT, 9, true); var lines = doc.splitTextToSize ? doc.splitTextToSize(t(L.text), CW - 6) : [t(L.text)], h = 4.2 * lines.length + 4;
+    doc.setFillColor(255, 243, 205); doc.rect(M, y + 2, CW, h, 'F'); setText(doc, AMBERTXT, 9, true); doc.text(lines, M + 3, y + 6.2); return y + 3 + h;
+  }
+  function reducedPdf(doc, y, state, r) {
+    var T = calc.reducedTable(state, r); if (!T) return y;
+    setText(doc, DEEP, FS.sub, true); doc.text(t('Cover difference: signed quote, counter offer and reduced counter offer'), M, y + 7);
+    var LESS = { fontStyle: 'bold', textColor: RED, fillColor: [253, 236, 234] }, v = function (x, m) { return calc.isNum(x) ? A(x) + (m ? ' p.m.' : '') : 'Not in this quote'; };
+    return table(doc, y + 9, { head: [['Need', 'Benefit'].concat(T.cols)], colw: [62, 46, 55, 55, 55], align: ['left', 'left', 'right', 'right', 'right'],
+      body: T.rows.map(function (x) { return [{ content: t(x.need), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(x.label), styles: { halign: 'left' } }, right(v(x.v[0], x.monthly)), right(v(x.v[1], x.monthly)), right(v(x.v[2], x.monthly), x.less ? LESS : {})]; })
+        .concat([[{ content: 'Monthly premium', colSpan: 2, styles: { halign: 'left', fontStyle: 'bold', fillColor: BLUE } }].concat(T.premium.map(function (x) { return right(calc.isNum(x) ? A(x) : 'Not on file', { fontStyle: 'bold', fillColor: BLUE }); }))]) }) + 2;
+  }
   function servicingPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), by = {}, order = [];
     svQuotes(state).forEach(function (q) { var pol = calc.servicingPolicy(state, q), k = pol ? pol.id : 'none'; if (!by[k]) { by[k] = { pol: pol, qs: [] }; order.push(k); } by[k].qs.push(q); });
     order.forEach(function (k, gi) {
       var g = by[k]; if (gi) y += 6;
       setText(doc, DEEP, FS.sub + 2, true); doc.text(t(g.pol ? calc.policyRef(g.pol) : 'Not tied to a current policy'), M, y + 6); y += 10;
-      g.qs.forEach(function (q, i) { chainOf(state, q, schema.blockOfQuote[q.kind]).forEach(function (x, j) { if (i || j) y += 6; y = quoteBlock(doc, y, state, x); }); });
+      g.qs.forEach(function (q, i) { chainOf(state, q).forEach(function (x, j) { if (i || j) y += 6; y = chainBlock(doc, y, state, x); }); });
     });
     return y;
   }
   function newPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title);
-    nbQuotes(state).forEach(function (q, i) { chainOf(state, q, schema.blockOfQuote[q.kind]).forEach(function (x, j) { if (i || j) y += 6; y = quoteBlock(doc, y, state, x); }); });
+    nbQuotes(state).forEach(function (q, i) { chainOf(state, q).forEach(function (x, j) { if (i || j) y += 6; y = chainBlock(doc, y, state, x); }); });
     return y;
   }
   /* ---------- 7.2 Group benefits: the five fixed rows, one line per scheme ---------- */
@@ -546,7 +561,7 @@
     var hl = doc.splitTextToSize ? doc.splitTextToSize(t(calc.fnaHeadline(state, fs)), CW) : [t(calc.fnaHeadline(state, fs))]; doc.text(hl, M, y + 5); y += 3 + 5 * hl.length;          // Studio 3.5.5 (Paul): the FNA's CP number and date, with his sentence when it is from an earlier review
     if (fs.last && ((calc.acceptanceOf(state, q) || {}).verdict || q.status !== 'pending')) { setText(doc, calc.statusClass(q, state) === 'notaccepted' ? RED : INK, 9, true); doc.text(t('Status: ' + calc.statusText(q, state)), M, y + 5); y += 5; }          // Studio 3.9.4 (item 3): an older FNA's verdict (Accepted / Not accepted), once it is decided
     y += 8;          /* Studio 3.5.5: the FNA's name, CP number and date are on the heading line above; the table keeps its place on the page (the golden quote table is unchanged) */          /* no premium on the Needs page: the Studio and the Presentation show none (and a last FNA carries none: the rulebook); the quote's premium is on New policy quotes */
-    if (!fs.last) { chainOf(state, q, schema.blockOfQuote[q.kind]).forEach(function (x, j) { if (j) y += 6; y = quoteBlock(doc, y, state, x); }); y += 2; }          /* with its counter offers, as every quote page */          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only: its whole quote block (decision, table, premium, pay-out, comparison) */
+    if (!fs.last) { chainOf(state, q).forEach(function (x, j) { if (j) y += 6; y = chainBlock(doc, y, state, x); }); y += 2; }          /* with its counter offers, as every quote page */          /* Studio 3.8 (Paul, item 9): an FNA of this review is shown HERE only: its whole quote block (decision, table, premium, pay-out, comparison) */
     else { y = ipNote(doc, linesTable(doc, y, q, false, q.disabilityAge || state.header.disabilityAge) + 3, q) + 1;
     y = cmpTable(doc, y + 2, q, state) + 2; }          // Studio 3.3 (item 4): the FNA's change moment pay-out, as on the Studio and the Presentation
     setText(doc, DEEP, FS.sub + 1, true); doc.text('Shortfall', M, y + 5); setText(doc, INK, 8.5, false); doc.text(t('worked out from ' + calc.quoteId(q)), M + 24, y + 5); y += 8;

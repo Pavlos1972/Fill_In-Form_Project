@@ -76,8 +76,8 @@ test('the policy folder carries the same number as Astute: it is shown as the po
 });
 
 test('versions: the Studio is 3.10.26, the reader stays 3.10.24', () => {
-  assert.ok(['3.10.26', '3.10.27', '3.10.28'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.strictEqual(docs.READER, '3.10.24');
-  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=2026121(?:2d|2e|2f)'), f));
+  assert.ok(['3.10.26', '3.10.27', '3.10.28', '3.10.29'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.strictEqual(docs.READER, '3.10.24');
+  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=2026121(?:2d|2e|2f|2g)'), f));
 });
 
 /* ---- Studio 3.10.26 ONE BRIEF (WR Skills Fixes 1, Paul's GO 12/12 18:45), items 2, 3 and 4. Invented client Lena Voss, invented numbers. Each fails on 3.10.25. ---- */
@@ -175,7 +175,7 @@ test('(2) the counter offer says Signed once a signed copy of it exists, else wa
 
 test('(2) the Studio shows the two quotes in full, the signed one on top: no folded grey line, no View letter on the signed quote', () => {
   const ui = app('js/ov-ui.js'), fn = ui.slice(ui.indexOf('function cardOf('), ui.indexOf('function cardOf(') + 3000);
-  assert.ok(/signedpair/.test(fn) && fn.indexOf('quoteCard(x.q,') < fn.indexOf('quoteCard(live,'), 'the signed quote first, then the counter offer');
+  assert.ok(/signedpair/.test(fn) && fn.indexOf('quoteCard(x.q,') < (fn.indexOf('quoteCard(live,') >= 0 ? fn.indexOf('quoteCard(live,') : fn.indexOf('full.map(')), 'the signed quote first, then the counter offer');
   assert.ok(/text: 'Signed'/.test(ui), 'the signed quote\'s status reads Signed');
   assert.ok(/D\.signedCopies\(state, res\.files(?:\.concat\(res\.accepted \|\| \[\]\))?\)/.test(ui), 'Load looks for the signed copies');
 });
@@ -247,7 +247,7 @@ test('3.10.27: a benefit is never taken from a running sentence, only from the b
 });
 
 test('3.10.27: the page version; the Load reads the Capital Legacy letter in lines (pdfLines), decoded', () => {
-  assert.ok(['3.10.27', '3.10.28'].includes(OV.schema.pageVersion) || /^3\.10\.(2[89]|[3-9]\d)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
+  assert.ok(['3.10.27', '3.10.28', '3.10.29'].includes(OV.schema.pageVersion) || /^3\.10\.(2[89]|[3-9]\d)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
   const ui = app('js/ov-ui.js'), i = ui.indexOf("block === 'other' && /\\.pdf$/i.test(file.name)"), seg = ui.slice(i, i + 700);
   assert.ok(i > 0 && /OV\.view\.pdfLines\(file, 6\)/.test(seg) && /D\.puaDecode\(t\)/.test(seg), 'pdfLines first, then decoded');
 });

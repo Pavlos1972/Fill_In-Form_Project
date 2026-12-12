@@ -226,7 +226,7 @@
       (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.say ? '<p class="inshort" data-uni="say">' + esc(o.say) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
       '<div class="hr"><b class="hprem">' + (calc.isNum(o.premium) ? esc(calc.fmtPrem(o.premium)) + ' <small>p.m.</small>' : '<span class="none">Premium not on file</span>') + '</b>' + (o.rates || '') + (o.terms || '') + '</div></div>';
   }
-  function quoteCard(q, view, extra) {
+  function quoteCard(q, view, extra, over) {          /* Studio 3.10.29: over = 'Signed' on the signed quote that heads a counter offer chain */
     var s = state(), age0 = q.disabilityAge || s.header.disabilityAge, pol = calc.isServicing(q) ? calc.servicingPolicy(s, q) : null, o = q.onPolicy || {};
     var kt = q.counterOf ? 'Counter offer' : KIND_TITLE[q.kind] || 'Quote';
     var meta = [q.date ? 'Dated ' + q.date : 'Date not on file'];
@@ -234,6 +234,7 @@
     if (q.startDate) meta.push('starts ' + q.startDate);          // Studio 3.9.4 (Paul 05/12, item 1b): no disability age on the heading card's dated line (the column headings still say Age 65)
     var qt = calc.quoteTerms(s, q);
     var cbg = q.counterOf ? calc.counterBadge(s, q) : '';
+    if (over) return hcard({ cls: 'accepted', badge: over, title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id, premium: q.premium, rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
     return hcard({ cls: cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, s), badge: cbg || (calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s)), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id,
       premium: q.premium, rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
   }
@@ -284,7 +285,7 @@
     return tbl([22, 16, 16, 16, 16, 14], th('', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector p.m.', 'ip') + th('Monthly premium'),
       row(esc(calc.compareLabels(state(), q).now), c.view.now) + row(esc(calc.compareLabels(state(), q).quote), c.view.quote) + row('Difference', c.view.diff, true) + (c.after ? row(esc(c.after.label), c.view.after) : '')) + (c.notes && c.notes.length ? '<p class="pnote jnote"><small>What you have now ' + esc(c.notes.join('; ')) + '.</small></p>' : '');
   }
-  function currentQuote(b) { var qs = calc.clientQuotes(state(), b.id); return qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; }
+  function currentQuote(b) { var qs = calc.clientQuotes(state(), b.id); var r = qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; return r ? calc.liveQuote(state(), r) : r; }          /* Studio 3.10.29: the chain's live quote (the sub-tabs) */
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
   function svIntro(q) {
     var pol = calc.servicingPolicy(state(), q);
@@ -297,12 +298,25 @@
     return '<h3 class="psvh">What changes</h3>' + (c.sentences.length ? '<ul class="psvchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : note('Nothing changed on any need.'));
   }
   function quotesView(b, more) {
-    var qs = calc.clientQuotes(state(), b.id);          // Studio 3.10.21 (item 10): the quote a live counter offer replaces is never shown to the client
+    var qs = calc.clientQuotes(state(), b.id);          // Studio 3.10.29 (item 1): one page per quote and its chain; 3.10.21's "the replaced quote is never shown to the client" is withdrawn
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
-    var cur = Math.min(ps.qi, qs.length - 1), q = qs[cur], hasCmp = !!cmpView(q), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
-    var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '')) + '</button>'; }).join('') + '</span>' : '';
+    var cur = Math.min(ps.qi, qs.length - 1), root = qs[cur], chain = calc.clientChain(state(), root), q = calc.liveQuote(state(), root), hasCmp = !!cmpView(q), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
+    var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '') + (calc.counterOffers(state(), x).length ? ' + counter offer' : '')) + '</button>'; }).join('') + '</span>' : '';
     var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
-    var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '') + quoteCard(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath) + (q.counterOf && q.offer && q.offer.letter ? vp(qpath + '.letter') : '')) + apb(qpath), chips + svSwitch(b, q));          // Studio 3.10.21 (item 5): View quote and View letter on a counter offer
+    var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '');
+    if (sub === 'quote') {          /* Studio 3.10.29 (items 1-3): the SIGNED quote in full first, the COL in full below it with its highlighted premium line, a Reduced COL below that with the cover difference table */
+      out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + (more || '') + '</span>');
+      var age1 = root.disabilityAge || state().header.disabilityAge;
+      return out + chain.map(function (m, j) {
+        var mp = idxOf(b.id, 'quotes', m), h = '<div class="pchain" data-chain="' + esc(m.id) + '">' + quoteCard(m, vp(mp) + (m.counterOf && m.offer && m.offer.letter ? vp(mp + '.letter') : '') + apb(mp), j ? '' : chips + svSwitch(b, root), chain.length > 1 && !j ? 'Signed' : '');
+        h += (calc.isServicing(m) ? svIntro(m) : '') + linesTable(m, false, m.disabilityAge || age1);
+        { var qt1 = calc.quoteTerms(state(), m); if (qt1) h += termsLeft(qt1.item || { id: 'q-' + m.id }, qt1); }
+        if (m.counterOf) h += counterPrem(m) + counterClient(m);
+        { var L = calc.colLine(state(), m); if (L) h += '<p class="pcolline" data-colline="' + esc(m.id) + '">' + esc(L.text) + '</p>'; }
+        return h + redView(m) + '</div>';
+      }).join('');
+    }
+    out += quoteCard(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath) + (q.counterOf && q.offer && q.offer.letter ? vp(qpath + '.letter') : '')) + apb(qpath), chips + svSwitch(b, root));          // Studio 3.10.21 (item 5): View quote and View letter on a counter offer
     out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + (more || '') + '</span>');
     if (sub === 'cmp') return out + cmpView(q);
     if (sub === 'cmpr') return out + compareView(q) + (sv ? svChanges(q) : '');
@@ -327,6 +341,14 @@
     if (ba.length) h += '<table class="ptbl cba"><thead><tr><th class="l">Benefit</th><th class="l">Before</th><th class="l">After</th></tr></thead><tbody>' + ba.map(function (r) { return '<tr' + (r.changed ? ' class="chg"' : '') + '><td class="l"><b>' + esc(r.label) + '</b></td><td class="l">' + esc(r.before) + '</td><td class="l">' + esc(r.after) + '</td></tr>'; }).join('') + '</tbody></table>';
     if (sm.exclusions.length) h += '<ul class="cexcl">' + sm.exclusions.map(function (e) { return '<li><b>' + esc(e.label) + (e.benefit ? ' (' + esc(e.benefit) + ')' : '') + ':</b> ' + esc(e.what || 'the wording is in the letter') + '</li>'; }).join('') + '</ul>';
     return h + '<p class="pnote cexp">' + esc(ex ? 'This offer expires on ' + ex + '.' : calc.NO_EXPIRY + '.') + '</p></div>';
+  }
+  /* Studio 3.10.29 (item 3): the cover difference table directly below a Reduced COL quote; a reduction is highlighted only here */
+  function redView(r) {
+    var T = calc.reducedTable(state(), r); if (!T) return '';
+    var v = function (x, m) { return calc.isNum(x) ? (m ? PM(x) : A(x)) : '<span class="na">Not in this quote</span>'; };
+    return '<div class="predtab" data-redtab="' + esc(r.id) + '"><h3 class="plines">Cover difference: signed quote, counter offer and reduced counter offer</h3>' + tbl([22, 18, 20, 20, 20], th('Need', '', 'l') + th('Benefit', '', 'l') + T.cols.map(function (c) { return th(esc(c)); }).join(''),
+      T.rows.map(function (x) { return '<tr' + (x.less ? ' class="less"' : '') + '>' + td('<b>' + esc(x.need) + '</b>', 'l') + td(esc(x.label), 'l') + td(v(x.v[0], x.monthly)) + td(v(x.v[1], x.monthly)) + td(v(x.v[2], x.monthly), x.less ? 'lessv' : '') + '</tr>'; }).join('') +
+      '<tr class="premrow">' + td('<b>Monthly premium</b>', 'l') + td('', 'l') + T.premium.map(function (x) { return td('<b>' + (calc.isNum(x) ? esc(calc.fmtR2(x)) : 'Not on file') + '</b>'); }).join('') + '</tr>', 'redcmp') + '</div>';
   }
   function counterPrem(q) { var t = premP(calc.counterPremium(state(), q)); return t ? '<p class="cprem">' + esc(t) + '</p>' : ''; }
   function counterView(q) {

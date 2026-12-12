@@ -114,6 +114,10 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | This review | 'Replaced by counter offer CP <n>' on the original, folded and greyed (Studio 3.10.21) | if any | no | no |
 | This review | Counter offer banner 'BrightRock counter offer: ... Not yet signed.' (Studio 3.10.21) | if any | no | no |
 | This review | Counter offer card on the front page; 'This replaces the quote you signed on <date> because <reason>'; before / after per pillar (Studio 3.10.21) | no | if any | if any |
+| This review | The SIGNED quote in full first, the counter offer (COL) in full below it (Studio 3.10.29: the 3.10.21 rule that hid the signed quote from the client is withdrawn) | if any | if any | if any |
+| This review | Under the COL, highlighted: 'Compared with the signed quote CP <n>: premium R<a> → R<b>, +R<d>, +<x.x>%. Added: <pillar>: <loading / exclusion>.' (Studio 3.10.29) | if any | if any | if any |
+| This review | A Reduced COL quote as a third full card; directly below it 'Cover difference: signed quote, counter offer and reduced counter offer' (each need line by pillar, signed / COL / Reduced COL, a reduction highlighted: the ONLY place a decrease in cover is highlighted; a monthly premium row) (Studio 3.10.29) | if any | if any | if any |
+| This review | 'Replaced by reduced counter offer CP <n>' on the COL; its card says the one decision is on the Reduced COL (Studio 3.10.29; the PDF and the Presentation show the badge only) | if any | if any | if any |
 | This review | The quote's own line of BrightRock's e-mail in its 'Paste BrightRock email' box, with the e-mail's name and date (Studio 3.10.22) | if any | no | no |
 | Medical aid, will & short-term | A cover the client does not have: 'You do not have gap cover.' (medical aid, will, short-term: their old sentences), no broker line (Studio 3.10.22) | no | if any | if any |
 | Needs & shortfall | Shortfall quote: see Servicing quotes. | yes | yes | no |
