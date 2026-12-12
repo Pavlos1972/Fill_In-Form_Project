@@ -103,7 +103,7 @@ srv.listen(0, async () => {
 
   /* the state Paul had on 3.5.3: his overview with the servicing change (death-related R0 beside the lump sum, its new bond with no bank printed), the FNA whose guide was "on file but could not be read", the medical aid's broker */
   await p.evaluate(j => { const st = OV.store.fromJSON(j); OV.check.settleAll(st); OV.app.setState(st); window.__api = []; }, STATE);
-  const before = await p.evaluate(() => { const s = OV.app.state, sv = OV.calc.allQuotes(s).filter(q => q.number === '120000002')[0]; return { death: sv.lines.filter(l => l.type === 'death')[0].life.monthly, life: OV.calc.totals(sv).life.monthly, unread: document.body.innerText }; });
+  const before = await p.evaluate(() => { const s = OV.app.state, sv = OV.calc.allQuotes(s).filter(q => q.number === '120000002')[0]; const d = sv.lines.filter(l => l.type === 'death')[0], stand = d.via && /^from policy /.test(d.via['life.monthly'] || '') && OV.calc.isNum(d.life.monthly) ? d.life.monthly : 0; return { death: d.life.monthly, life: OV.calc.totals(sv).life.monthly - stand, unread: document.body.innerText }; });          // Studio 3.10.24 (item 3): before the overview is read, the policy's income portion stands in (the same death lump sum); the overview's own quote figure replaces it
   await p.evaluate(() => { OV.app.go('shortfall'); OV.app.openAll(); }); await p.waitForTimeout(250);
   const unreadTxt = await p.evaluate(() => (document.querySelector('#main .cmpunread') || {}).textContent || '');
   ok(/has not been read yet: press Load from client folder/.test(unreadTxt) && !/scan/i.test(unreadTxt), '3. before Load: the guide 3.5.3 left "on file" is NOT called a scan: ' + unreadTxt.slice(0, 160));

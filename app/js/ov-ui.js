@@ -1208,7 +1208,7 @@
       '<b class="repfacts">' + esc(facts) + '</b><span class="statusbadge s-replaced" data-statusfor="' + p + '">' + esc(calc.replacedBadge(repBy)) + '</span>' + stb(p) + vb(p) + '<span class="grow"></span>' + seeBtn(okey) + '</header></article>';
   }
   function coHead(q, p, bid, open, okey, badge) {
-    return '<header><span class="kchip" data-kind="' + esc(q.kind) + '">Counter offer</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3><b class="cofacts">' + esc(coFacts(q)) + '</b>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
+    return '<header><span class="kchip" data-kind="' + esc(q.kind) + '">Counter offer</span><h3 class="cofacts">' + esc([calc.tradeName(q.insurer || (calc.parentOf(state, q) || {}).insurer), coFacts(q)].filter(Boolean).join(' ')) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
   }
   function coChanged(q) { var w = calc.counterWhatChanged(state, q); return w ? '<div class="cochanged" data-cochanged="' + esc(q.id) + '"><b>What changed from the signed quote</b>' + w.lines.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : ''; }
@@ -1248,7 +1248,7 @@
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
     var payout = calc.cmpApplies(q) || q.cmp || q.cmpFile ? '<div class="under">' + payoutBlock(q, p) + '</div>' : '';          /* Studio 3.5: one pay-out block everywhere */
-    if (co) return coCard(q, p, head, onp, decision, payout, sv);          /* Studio 3.10.24 (item 4): the live counter offer's simple card */
+    if (co) return coCard(q, p, head, onp + '<p class="qdet">' + esc(det.join(' \u00b7 ')) + '</p>', decision, payout, sv);          /* Studio 3.10.24 (item 4): the live counter offer's simple card */
     return '<article class="qcard" data-row="' + p + '">' + head + onp + ern +
       '<p class="qdet">' + esc(det.join(' · ')) + '</p>' +
       (sv && calc.servicingTermsNote(state, q) ? '<p class="rednote svterms">' + esc(calc.servicingTermsNote(state, q)) + '</p>' : '') +          /* Studio 3.9 (Paul, rule 5) */

@@ -124,7 +124,7 @@ srv.listen(0, async () => {
   });
   ok(F.found, 'A. the policy, the FNA and the servicing quote were loaded');
   /* Studio 3.8 (Paul, item 5): the newest overview's block with the SAME policy number comes before the current Fact Find */
-  ok(F.pd[0] === 11500 && F.pd[1] === 11500 && F.pd[2] === 'factfind-json', 'A (Studio 3.10.5, Paul 18:34): a debt\'s instalment is the current Fact Find\'s R11,500 first; the newest overview\'s different R92,025 is an amber check: ' + JSON.stringify(F.pd));
+  ok(F.pd[0] === 92025 && F.pd[1] === 92025 && F.pd[2] !== 'factfind-json' && /WR Overview - 01\.06\.25/.test(F.pd[3] || ''), 'A (Studio 3.10.24 item 1, replacing 3.10.5 for schedules): the policy schedule\'s debt instalment is the newest overview\'s R92,025 (a document of its time), never the current Fact Find\'s R11,500: ' + JSON.stringify(F.pd));
   ok(F.pde[0] === 38500 && /01\.06\.25/.test(F.pde[1]), 'A. the policy\'s death-related income portion: from source (2), the newest overview\'s POLICY block (R38,500): ' + JSON.stringify(F.pde));
   ok(F.ph[0] === '1 month' && /01\.06\.25/.test(F.ph[1]), 'A. the policy\'s household waiting period the schedule left out: 1 month, from the newest overview: ' + JSON.stringify(F.ph));
   ok(F.fd[0] === 11500 && F.fd[1] === 'factfind-json' && F.fde[0] === 48500 && /01\.06\.25/.test(F.fde[1]), 'A. the FNA: the debt from the current Fact Find, the death-related income portion from the overview\'s FNA block (R48,500, never the policy block\'s): ' + JSON.stringify([F.fd, F.fde]));

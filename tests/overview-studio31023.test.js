@@ -38,8 +38,8 @@ function setup() {
 }
 
 test('3.10.23: the page version and the changed scripts\' tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.23'); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261212a').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(['3.10.23', '3.10.24'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1');
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261212a|20261212b)').test(app('overview.html')), f + ' has the new tag'));
 });
 
 test('(1) a counter offer is on the policy of the quote it counters: the heading names the policy, never "number not on file"; Compared with what you have now has the policy', () => {

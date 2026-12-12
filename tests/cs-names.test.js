@@ -114,5 +114,5 @@ test('an older saved file (1.0) opens as before, with every answer; the name fol
 test('the version is 1.1 or later (1.2 now), and the page fetches the new scripts', () => {
   assert.ok(parseFloat(schema.version) >= 1.1);
   const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'capture-sheet.html'), 'utf8');
-  assert.ok(/js\/cs-schema\.js\?v=(?:20261118c|20261120a|20261121a|20261208[abcdef]|20261209[abcdefghijk]|2026121(?:0[abcde]|1[abcdefg]|2a))/.test(html) && /js\/cs-store\.js\?v=(?:20261118b|20261208[abcdef]|20261209[abcdefghijk]|2026121(?:0[abcde]|1[abcdefg]|2a))/.test(html), 'the page fetches the new scripts');
+  assert.ok(/js\/cs-schema\.js\?v=(?:20261118c|20261120a|20261121a|20261208[abcdef]|20261209[abcdefghijk]|2026121(?:0[abcde]|1[abcdefg]|2[ab]))/.test(html) && /js\/cs-store\.js\?v=(?:20261118b|20261208[abcdef]|20261209[abcdefghijk]|2026121(?:0[abcde]|1[abcdefg]|2[ab]))/.test(html), 'the page fetches the new scripts');
 });

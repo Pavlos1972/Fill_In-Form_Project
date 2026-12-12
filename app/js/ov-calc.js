@@ -2469,7 +2469,7 @@
   /* Studio 3.0 (spec 11): the proposed investments of THIS review only; a quote dated before the year this review started is History (never shown, printed or presented). One without a date is shown. */
   function shownProposed(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { var d = schema.parseDMY(it.date); return !d || d.y >= startYear(state) || it.status === 'accepted'; }); }          // Studio 3.10.24 (item 6): an earlier review's proposal shows only when accepted
   /* Studio 3.10.24 (item 6, Paul 12/12 14:53): ONE copy of an investment or a proposal. A real file held 5 identical copies of one proposal, one per Load. Copies of the SAME document (its file name), or for a proposal the same
-     provider and quote number, keep the newest (latest source date, else the last one loaded); the others are marked removed (dupOf: the kept id), never deleted. A Fact Find row is never removed. Returns how many it marked. */
+     provider and quote number, keep the newest (latest source date, else the last one loaded); the others are marked removed, never deleted (no new key). A Fact Find row is never removed. Returns how many it marked. */
   function docFileKey(x) { var f = (x && x.src && x.src.file) || (x && x.valueSource && x.valueSource.file) || ''; return norm(String(f).replace(/^.*[\\\/]/, '').replace(/\.[a-z0-9]{2,5}$/i, '')); }
   function dedupeDocs(state) {
     var b = (state && state.blocks) || {}, n = 0;
@@ -2483,7 +2483,7 @@
         var ix = groups[k].filter(function (i) { return !items[i].removed; }); if (ix.length < 2) return;
         var dk = function (i) { var x = items[i], d = schema.parseDMY((x.src && x.src.date) || (x.valueSource && x.valueSource.date) || ''); return d ? d.y * 10000 + d.m * 100 + d.d : 0; };
         var keep = ix.reduce(function (a, i) { return dk(i) >= dk(a) ? i : a; }, ix[0]);
-        ix.forEach(function (i) { if (i !== keep) { items[i].removed = true; items[i].dupOf = items[keep].id; n++; } });
+        ix.forEach(function (i) { if (i !== keep) { items[i].removed = true; n++; } });
       });
     });
     return n;

@@ -813,7 +813,7 @@
   }
   /* Studio 3.10.24 (item 2, Paul 12/12 14:53): a BrightRock household line whose life cover was read as its "That's permanent" (lump sum disability) amount. Two real quotes print the household's death cover as R0 and were read as
      life = lsd, doubling the total life cover. Corrected ONLY when the document itself proves it: (a) its own text layer prints the household row's two lump sums "R<permanent> or | R<death> or" (the same shape as a child's detail row),
-     or (b) without such a row, its printed total life cover equals the other lines' life cover without the household's (to the cent). Returns 1 when corrected; the line keeps houseFix { was, now, how } for the amber check. */
+     or (b) without such a row, its printed total life cover equals the other lines' life cover without the household's (to the cent). Returns 1 when corrected; the line keeps line.fixed['life.lump'] = { was, now, from: 'household-text' | 'household-total' } (an existing key) for the amber check. */
   function houseFigsFromText(text) {
     var ls = String(text || '').split(/\r?\n/), num = function (x) { return Number(String(x).replace(/^R\s?/, '').replace(/[ ,\u00a0]/g, '').replace(/,(\d{2})$/, '.$1')); };
     for (var i = 0; i < ls.length; i++) {
@@ -839,7 +839,7 @@
       if (calc.isNum(pt) && Math.round(pt * 100) === Math.round(others * 100) && Math.round(pt * 100) !== Math.round((others + lf.lump) * 100)) { now = 0; how = 'total'; }
     }
     if (now === null) return 0;
-    h.houseFix = { was: lf.lump, now: now, how: how }; lf.lump = now; if (now === 0 && calc.isNum(lf.monthly)) lf.monthly = 0; h.st = 'verify'; delete h.match; return 1;
+    h.fixed = h.fixed || {}; h.fixed['life.lump'] = { was: lf.lump, now: now, from: 'household-' + how }; lf.lump = now; if (now === 0 && calc.isNum(lf.monthly)) lf.monthly = 0; h.st = 'verify'; delete h.match; return 1;
   }
   /* Studio 3.10.16 (item 6, flaw 4): two child lines of one policy or quote that carry the SAME first name while the Fact Find has different children: each line takes its name from the Fact Find child it is, matched by the
      document's OWN figures for each named child (its text) or by the child's age as printed against the Fact Find's date of birth; a name is never copied from one child to the next. A line neither proves keeps the

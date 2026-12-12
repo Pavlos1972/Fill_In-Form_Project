@@ -66,7 +66,6 @@ test('(6) a saved file holding identical copies opens with one (the newest kept,
   assert.strictEqual(live.length, 1); assert.strictEqual(live[0].monthly, 3100, 'the newest by its source date');
   assert.strictEqual(s2.blocks.investments.items.filter(x => !x.removed && x.policyNo === '55500011').length, 1);
   assert.strictEqual(s2.blocks.proposed.items.length + s2.blocks.investments.items.length, n0, 'nothing deleted');
-  assert.ok(s2.blocks.proposed.items.filter(x => x.dupOf).every(x => x.removed && x.dupOf === live[0].id));
 });
 test('(6) an earlier review\'s proposal shows only when accepted', () => {
   const s = LV.build(OV); const it = store.newProposed(); Object.assign(it, { provider: 'Old Mutual', quote: '880000777', date: '05/03/2024', st: 'verify' }); s.blocks.proposed.items.push(it);
@@ -175,7 +174,7 @@ test('(4) "What changed from the signed quote": three lines, the premium and the
   const { s, c } = counter4(), w = calc.counterWhatChanged(s, c).lines;
   assert.strictEqual(w.length, 3);
   assert.strictEqual(w[0], 'Premium: R2,900.00 → R3,100.00 (start date moved from 01/12/2026 to 01/02/2027)');
-  assert.match(w[1], /^Exclusions: added Exclusion 1\* \(Invented knee condition and anything that follows from it, including any operation on the knee joint, any later…\) on Lump sum disability · kept Exclusion 2\* · fallen away Exclusion 2$/);
+  assert.match(w[1], /^Exclusions: added Exclusion 1\* \(Invented knee condition and anything that follows from it, including any operation on\u2026\) on Lump sum disability · kept Exclusion 2\* · fallen away Exclusion 2$/);
   assert.strictEqual(w[2], 'Needs and benefits: the same as the signed quote');
   const d = c.lines.filter(l => l.type === 'death')[0]; d.life.lump = d.life.lump + 100000;
   assert.match(calc.counterWhatChanged(s, c).lines[2], /^Needs and benefits: Death-related.* changes$/);
@@ -198,4 +197,10 @@ test('(4) the card: the signed quote is one folded line (CP, date, start, premiu
   assert.ok(!/class="cobanner"/.test(ui), 'the long amber banner is off the card');
   assert.ok(/el\.classList\.contains\('cocard'\) \|\| el\.classList\.contains\('repline'\)/.test(ui), 'the amber To-check bar is a short chip on these cards; the Checks panel names it');
   const { s, c } = counter4(); assert.ok(check.run(s, { ran: true }).problems.some(x => x.id === 'counter.wait' && /expires 31\/12\/2026/.test(x.message)), 'the banner\'s facts stay in the Checks panel');
+});
+
+test('3.10.24: the page version and the changed scripts\' tags; the layout, the contract and the reader stay', () => {
+  assert.strictEqual(schema.pageVersion, '3.10.24'); assert.strictEqual(schema.version, '0.1'); assert.strictEqual(docs.READER, '3.10.18');
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=20261212b').test(app('overview.html')), f + ' has the new tag'));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261212b').test(app('overview.html')), f + '.css has the new tag'));
 });

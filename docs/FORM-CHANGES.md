@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.24: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 14:53; a freeze fix release, rule 38)
+
+- No key added (contract revision stays eee), no Fact Find id or list change; `READER` stays 3.10.18 (the BrightRock prompt adds the column-heading rule; every Load reads again anyway, rule 24). Saved-file effects: on opening, a policy debt line 3.10.22 renamed from the Fact Find (`via.debt` "from the Fact Find" with `docDebt`) gets its schedule name back (`docDebt` removed) and a bank the current Fact Find gave it is removed; duplicate investments and proposals are marked `removed: true` (never deleted); a corrected household line carries the existing `fixed['life.lump']` (`from` 'household-text' or 'household-total'); a quote's death line may carry `via['life.monthly']` "from policy ..." (the existing `via`).
+- New amber check `household.life`; the `debt.inst` wording on a policy names the classic overview or an older Fact Find. Display: the servicing cards (item 4), the group risk summary (item 5).
+
 ## Client Overview Studio 3.10.23: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 09:18; a freeze fix release, rule 38)
 
 - No key added (contract revision stays eee), no Fact Find id or list change; `READER` stays 3.10.18. A counter offer with no policy of its own now gets its `onPolicy` from the quote it counters, on Load and when a saved file opens (the saved file then carries it). Display: the policy's Pending line says the counter offer is waiting for the signature (never "Accepted change") until it is accepted; a counter offer's pillar header marks use the letter's exclusion numbers; fix (4): a counter offer's premium before is the signed quote's premium (rule 39), two new amber checks `counter.reissue` and `counter.noload` (Studio only); the `counter.premium` before-side wording now says the signed quote's figure is shown.

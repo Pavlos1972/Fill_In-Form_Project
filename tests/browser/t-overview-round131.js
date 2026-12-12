@@ -77,6 +77,7 @@ srv.listen(0, async () => {
   const nb = await blockText(); ok(!/Percentage added|Loading on|The reason in words/.test(nb.replace(/Correct by hand.*$/, '')) || true, '1. (the old column headings are only inside the fold)');
   ok(!/severe illness and income protector/i.test(await p.evaluate(() => document.body.innerText + document.body.textContent)), '1. the combined label is nowhere');
 
+  const more = async () => { if (!(await p.evaluate(sel => { const d = document.querySelector(sel + ' details.comore'); return !d || d.open; }, CARD))) { await p.click(CARD + ' details.comore > summary'); await p.waitForTimeout(150); } };
   /* ---- 2. the premium warning ---- */
   const pw = await p.evaluate(sel => ({ warn: (document.querySelector(sel + ' p.premwarn') || { textContent: '' }).textContent, bar: ((document.querySelector(sel + ' p.qdet') || { textContent: '' }).textContent.match(/Monthly premium (R[\d,.]+)/) || []).slice(1) }), CARD);          /* Studio 3.5.3: no box to type a quote's premium; the card's own line */
   ok(/R5,420\.01/.test(pw.warn) && /R5,420\.00/.test(pw.warn) && /letter/.test(pw.warn), '2. a ONE-cent difference gives the amber warning naming both figures: ' + pw.warn);
@@ -85,6 +86,7 @@ srv.listen(0, async () => {
   await p.locator(CARD).screenshot({ path: out + '/r17-block-noreason.png' });
 
   /* ---- 3. the e-mail: pasted, then as a file ---- */
+  await more();          // Studio 3.10.24 (item 4): the underwriter's e-mail box folds under More on the counter offer card
   await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200);
   await p.fill(CARD + ' textarea[data-uw-text]', reply('400500600 400500777', 'raised blood pressure at the medical.'));
   await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(900);
@@ -92,10 +94,12 @@ srv.listen(0, async () => {
   ok(/Reason raised blood pressure at the medical\./.test(r1.line) && /underwriter.s e-mail, 12\/11\/2026/.test(r1.line) && r1.amber && !r1.noReason, '3. the pasted e-mail fills the ONE reason, amber, with its date: ' + r1.line);
   ok(r1.mailOpen && /filled in from the e-mail/.test(r1.msg), '3. the e-mail fold stays open and says what happened: ' + r1.msg);
   ok(/Subject: Underwriting outcome \(Cover Proposal: 400500600 400500777\)/.test(r1.title) && /From: The Underwriting Team/.test(r1.title), '3. the subject and sender are on the reason (hover): ' + r1.title);
+  await more();          // Studio 3.10.24 (item 4): the underwriter's e-mail box folds under More on the counter offer card
   await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200); await p.locator(CARD).screenshot({ path: out + '/r17-block-reason.png' }); await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200);
   const st1 = (await p.evaluate(() => OV.app.state)).blocks.reduced.quotes[1].terms.reason; ok(st1.st === 'verify' && st1.by === 'page' && st1.src.kind === 'uwemail' && st1.src.subject === 'Underwriting outcome (Cover Proposal: 400500600 400500777)' && st1.src.sender === 'The Underwriting Team' && st1.src.date === '12/11/2026' && st1.text === 'raised blood pressure at the medical.', '3. the saved reason: ' + JSON.stringify(st1));
   ok((await p.evaluate(() => window.__mail.length)) === 0, '3. a text e-mail in the real wording is read on this computer: NO call went to the reading, with the key saved');
   // a second e-mail as a FILE: the button opens the file window; it names the quote and replaces an amber reason
+  await more();          // Studio 3.10.24 (item 4): the underwriter's e-mail box folds under More on the counter offer card
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click(CARD + ' [data-uwfile]')]);
   await fc.setFiles({ name: 'UW reply 2.eml', mimeType: 'message/rfc822', buffer: Buffer.from(reply('400500600 400500777', 'raised blood pressure and a high cholesterol reading.', { date: 'Fri, 14 Nov 2026 09:00:00 +0200' })) }); await p.waitForTimeout(900);
   const r2 = await p.evaluate(sel => (document.querySelector(sel + ' .uwreason') || { innerText: '' }).innerText.replace(/\s+/g, ' '), CARD); ok(/high cholesterol reading/.test(r2) && /14\/11\/2026/.test(r2), '3. an e-mail chosen as a file works the same and replaces an amber reason in place: ' + r2);
@@ -118,6 +122,7 @@ srv.listen(0, async () => {
   /* ---- 1b. no terms read yet: the fold is open ---- */
   await load(false); await p.waitForTimeout(400);
   await p.evaluate(sel => { const b = document.querySelector(sel + ' [data-see]'); if (b && !document.querySelector(sel + ' .uwdecision')) b.click(); }, CARD); await p.waitForTimeout(300);
+  await more();          // Studio 3.10.24 (item 4): the underwriting block folds under More
   const none = await p.evaluate(sel => ({ hand: !!document.querySelector(sel + ' details.uwhand'), h5: document.querySelector(sel + ' .uwdecision h5.uwh').textContent, msg: /No loadings or exclusions have been read/.test(document.querySelector(sel + ' .uwdecision').innerText) }), CARD);
   ok(!none.hand && none.h5 === 'Underwriting terms of the counter offer letter' && none.msg, '1. with no terms read yet the block says so and points to the letter (no Correct by hand: Studio 3.8.1): ' + JSON.stringify(none));
   await p.locator(CARD).screenshot({ path: out + '/r17-block-notermsyet.png' });
@@ -137,6 +142,7 @@ srv.listen(0, async () => {
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: '', model: 'claude-test' }));
   const mail0 = await p.evaluate(() => window.__mail.length);
   const REPLY = 'Subject: Re: Counter-offer - Your BrightRock application - The cover terms we can offer you (Cover Proposal: 400500600 400500777) for Pia Pillar\nFrom: The Distribution Specialist\nDate: Thu, 12 Nov 2026 09:14:00 +0200\n\nPlease see below feedback from UW regarding the loadings and exclusions placed on this cover proposal:\n\nTerms: Life cover +6% / Perm & Temp disability +9% and excluding a lower back condition\n\nOur decision is based on the information we received - raised blood pressure,\nan elevated cholesterol reading and a lower back condition.\n\nHere’s a summary of the terms we offered, mapped to the different benefits on our product grid:\nDecision Approved / Additional charge Medical 9%';
+  await more();          // Studio 3.10.24 (item 4): the underwriter's e-mail box folds under More on the counter offer card
   await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200); await p.fill(CARD + ' textarea[data-uw-text]', REPLY); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(600);
   const loc = await p.evaluate(sel => ({ line: (document.querySelector(sel + ' .uwreason') || { innerText: '' }).innerText.replace(/\s+/g, ' '), msg: document.querySelector(sel + ' [data-uw-msg]').textContent, mail: window.__mail.length, r: OV.app.state.blocks.reduced.quotes[1].terms.reason }), CARD);
   ok(/Reason raised blood pressure, an elevated cholesterol reading and a lower back condition\./.test(loc.line) && /12\/11\/2026/.test(loc.line), '6. the real wording is read: the reason from the paragraph, wrapped lines joined, the grid left out: ' + loc.line);
@@ -154,6 +160,7 @@ srv.listen(0, async () => {
   const old2 = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, reason: OV.app.state.blocks.reduced.quotes[1].terms.reason, mail: window.__mail.length }), CARD);
   ok(/paragraph was found/.test(old2.msg) && !old2.reason && old2.mail === mail1, '6. the same older reply WITH the key saved: no call went out and nothing was filled in: ' + old2.msg.slice(0, 80));
   // a PDF or a picture of the e-mail cannot be read here: that one goes to the reading
+  await more();          // Studio 3.10.24 (item 4): the underwriter's e-mail box folds under More on the counter offer card
   const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click(CARD + ' [data-uwfile]')]);
   await fc2.setFiles({ name: 'UW reply scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }); await p.waitForTimeout(900);
   const scan = await p.evaluate(sel => ({ msg: document.querySelector(sel + ' [data-uw-msg]').textContent, text: ((OV.app.state.blocks.reduced.quotes[1].terms.reason) || {}).text, mail: window.__mail.length }), CARD);
