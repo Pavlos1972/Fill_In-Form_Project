@@ -1694,6 +1694,7 @@
   function oldMissing(l, key, d, file, quote) {
     var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null;
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;
+    if (quote !== false && l.via && typeof l.via[key] === 'string' && /^from policy /.test(l.via[key])) return true;          /* Studio 3.10.24 (item 3): the policy's death-related income portion is only a stand-in: the quote's own figure from the newest overview comes first */
     { var s0 = l.oldsrc && l.oldsrc[key]; if (s0 && s0.file && s0.kind !== 'factfind-json' && !isFF(s0.file) && !isFF(file) && oldDkey(d) <= oldDkey(s0.date)) return false; }          /* Studio 3.10.16 (item 1, rule A9): a figure a NEWER classic overview gave stays, its R0 included: an older overview never fills it */
     if (quote !== false && zeroMissing(l, key)) return true;          /* Studio 3.5.4 (item 4); Studio 3.8.1: a QUOTE's R0 only (a current policy's R0 is N/A: it does not have one) */
     var src = l.oldsrc && l.oldsrc[key]; if (!src) return false;          // printed on the document or typed: never replaced

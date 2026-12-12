@@ -617,11 +617,34 @@
     });
     return n;
   }
+  /* Studio 3.10.24 (item 3, Paul 12/12 14:53): a BrightRock quote or counter offer whose death-related lump sum equals the CURRENT policy's (to the cent) takes the policy's death-related income portion (from its schedule or
+     the classic overview), naming that source, instead of "Not available". Only a figure the quote's own document does not give; never one Paul typed or ticked. The policy: the quote's own (servicing), else the client's
+     one current BrightRock policy. Returns how many it filled. */
+  function deathFromPolicy(state) {
+    var n = 0, pols = calc.active(state.blocks.policies.items).filter(function (p) { return /bright/i.test(String(p.insurer || '')); });
+    var deathOf = function (x) { var d = calc.activeLines(x).filter(function (l) { return l.type === 'death'; }); return d.length === 1 ? d[0] : null; };
+    calc.allQuotes(state).forEach(function (q) {
+      if (q.removed || !/bright/i.test(String(q.insurer || (q.counterOf && (calc.parentOf(state, q) || {}).insurer) || ''))) return;
+      var p = (calc.isServicing(q) || q.counterOf) ? calc.servicingPolicy(state, q) : null; if (!p && pols.length === 1) p = pols[0]; if (!p) return;
+      var ql = deathOf(q), pl = deathOf(p); if (!ql || !pl) return;
+      var qv = calc.lineVal(ql, 'life', 'lump'), pv = calc.lineVal(pl, 'life', 'lump'), pm = calc.lineVal(pl, 'life', 'monthly');
+      if (!isNum(qv) || !isNum(pv) || Math.round(qv * 100) !== Math.round(pv * 100) || !isNum(pm) || !(pm > 0)) return;
+      if (!(ql.life && typeof ql.life === 'object')) return; if (ql.st === 'confirmed' && ql.by === 'person') return; if (ql.typed && ql.typed['life.monthly']) return;
+      var cur = ql.life.monthly, mine = ql.via && typeof ql.via['life.monthly'] === 'string' && /^from policy /.test(ql.via['life.monthly']);
+      if (!mine && !(cur === null || cur === undefined || cur === '' || cur === 'Not found' || cur === calc.NO_INFO || (cur === 0 && !(ql.oldsrc && ql.oldsrc['life.monthly'])))) return;
+      if (ql.oldsrc && ql.oldsrc['life.monthly']) return;          // the newest overview already gave this quote's own figure
+      var os = pl.oldsrc && pl.oldsrc['life.monthly'], from = 'from policy ' + (p.policyNo || '') + '\u2019s ' + (os ? 'classic overview' + (os.date ? ' of ' + os.date : '') : (pl.via && pl.via['life.monthly']) ? String(pl.via['life.monthly']).replace(/^from /, '') : 'schedule') + ' (the same death-related lump sum)';
+      if (mine && Math.round(cur * 100) === Math.round(pm * 100) && ql.via['life.monthly'] === from) return;
+      ql.life.monthly = pm; ql.via = ql.via || {}; ql.via['life.monthly'] = from; n++;
+    });
+    return n;
+  }
   function settleAll(state) {
     var n = 0;
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.retypeLines(x); });          // Studio 3.5.1: a BrightRock line labelled as a need is that need
     calc.active(state.blocks.policies.items).forEach(function (x) { if (/bright\s*rock/i.test(String(x.insurer || ''))) (x.lines || []).forEach(function (l) { n += calc.settleLine(l); }); });          // the need rules hold on a policy as on a quote
     n += fillInstalments(state) + fillDebtNames(state) + calc.alignPremiums(state);
+    n += deathFromPolicy(state);          // Studio 3.10.24 (item 3): a quote with the policy's death-related lump sum takes the policy's income portion
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
     n += calc.settlePolicyTerms(state);

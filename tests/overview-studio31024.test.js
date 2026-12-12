@@ -73,3 +73,24 @@ test('(6) an earlier review\'s proposal shows only when accepted', () => {
   assert.ok(!calc.shownProposed(s).includes(it), 'an old proposal: History');
   it.status = 'accepted'; assert.ok(calc.shownProposed(s).includes(it), 'accepted: shown');
 });
+
+/* (3) the death-related income portion from the policy, when the quote's death-related lump sum is the policy's */
+function setup3() {
+  const s = LV.build(OV), p = s.blocks.policies.items.filter(i => !i.removed)[0], pd = p.lines.filter(l => l.type === 'death')[0];
+  pd.life.monthly = 18750; pd.oldsrc = { 'life.monthly': { file: 'Classic Overview - (L Voss) - 2026.pdf', date: '04/12/2026' } };
+  const q = calc.allQuotes(s).filter(x => x.number === LV.CP.shortfall)[0], qd = q.lines.filter(l => l.type === 'death')[0]; qd.life.monthly = null;
+  return { s, p, q, qd };
+}
+test('(3) a quote whose death-related lump sum equals the policy\'s takes the policy\'s death-related income portion, naming its source, instead of "Not available"', () => {
+  const { s, qd } = setup3();
+  check.settleAll(s);
+  assert.strictEqual(qd.life.monthly, 18750);
+  assert.match(qd.via['life.monthly'], /^from policy 700700001’s classic overview of 04\/12\/2026 \(the same death-related lump sum\)$/);
+  assert.ok(probs(s).some(x => x.id === 'src.note' && /classic overview of 04\/12\/2026/.test(x.message)), 'the Checks panel names the source');
+});
+test('(3) a different death-related lump sum, or a figure the quote itself gives, is never replaced', () => {
+  const a = setup3(); a.qd.life.lump = 3000000; check.settleAll(a.s);
+  assert.ok(!calc.isNum(a.qd.life.monthly) || a.qd.life.monthly !== 18750, 'a different lump sum: not taken');
+  const b = setup3(); b.qd.life.monthly = 20000; check.settleAll(b.s);
+  assert.strictEqual(b.qd.life.monthly, 20000, 'the quote\'s own figure stays');
+});

@@ -82,8 +82,8 @@ test('item 3: a guide on file that was not read says WHY; "scanned" only when it
 
 test('item 4: a servicing quote\'s death-related income portion of R0 beside a lump sum is filled from the newest overview\'s QUOTE block (by the quote\'s number); the Life total follows; one Checks line', () => {
   const s = marsh(), q = change(s), death = ofType(q, 'death');
-  assert.strictEqual(death.life.monthly, 0, 'the fixture: the servicing change prints R0 beside R3,000,000');
-  const before = calc.totals(q).life.monthly;
+  assert.ok(death.life.monthly === 0 || (death.via && /^from policy /.test(death.via['life.monthly'])), 'the fixture: the servicing change prints R0 beside R3,000,000 (Studio 3.10.24 item 3: the policy\u2019s figure stands in until an overview gives the quote\u2019s own)');
+  const before = calc.totals(q).life.monthly - (death.life.monthly || 0);
   const r = docs.applyOldFigures(s, { date: '01/12/2025', blocks: [
     { kind: 'policy', number: '700000001', deathIncomePortion: 38500 },
     { kind: 'quote', number: '120000002', policyNo: '700000001', deathIncomePortion: 41000, debts: [] },
