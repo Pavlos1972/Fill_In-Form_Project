@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.27: 12 December 2026 (WR Skills Fixes 1's post-install audit of 3.10.26; a freeze fix)
 
-- Contract revision **hhh** (to be approved by WR Skills Fixes 1): optional `returnDate` on an investment and a group fund (the date of the document the rate came from; the newest source's rate wins). No Fact Find id or list change, `READER` stays 3.10.24. The Capital Legacy Welcome Letter is read in lines with cells on Load; benefit names only from table rows.
+- Contract revision **hhh** (approved by Paul 12/12 20:33): optional `returnDate` on an investment and a group fund (the date of the document the rate came from; the newest source's rate wins). No Fact Find id or list change, `READER` stays 3.10.24. The Capital Legacy Welcome Letter is read in lines with cells on Load; benefit names only from table rows.
 
 ## Client Overview Studio 3.10.26: 12 December 2026 (WR Skills Fixes 1; a freeze fix of 3.10.25 item 2)
 
