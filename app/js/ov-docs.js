@@ -1151,6 +1151,7 @@
       schema.PILLARS.concat([{ id: 'funeral' }]).forEach(function (p) { var c = data[p.id]; if (c && typeof c === 'object') { item[p.id] = item[p.id] || { amount: null, endAge: null }; if (c.amount !== undefined) item[p.id].amount = n(c.amount); if (c.endAge !== undefined && c.endAge !== null && c.endAge !== '') item[p.id].endAge = String(c.endAge).trim(); } });
     } else {
       ['aci', 'returnRate'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
+      if (data.returnRate !== undefined && data.returnRate !== null) { var rd0 = rateDocDate(data, file, null); if (rd0) item.returnDate = rd0; else delete item.returnDate; }          /* Studio 3.10.27 */
       if (data.salary !== undefined && data.salary !== null) item.salary = n(data.salary);          // Studio 3.3 (item 3): a fund statement that states only a group life multiple (4x GLA with the pensionable salary)
       if (data.life && typeof data.life === 'object' && data.life.multiple != null) item.lifeMultiple = n(data.life.multiple);
       if (dmy(data.statementDate)) item.statementDate = dmy(data.statementDate); if (dmy(data.startDate)) item.startDate = dmy(data.startDate); if (s(data.returnBasis)) item.returnBasis = s(data.returnBasis);          // round 2.7: a retirement fund's dates and stated rate
@@ -1368,6 +1369,7 @@
     if (dmy(data.startDate)) item.startDate = dmy(data.startDate);                                    // round 2.7 (rulebook section 5)
     if (s(data.returnBasis)) item.returnBasis = s(data.returnBasis);
     ['penalty', 'returnRate', 'aci'].forEach(function (k) { if (data[k] !== undefined && data[k] !== null) item[k] = n(data[k]); });
+    if (data.returnRate !== undefined && data.returnRate !== null) { var rd = rateDocDate(data, file, o); if (rd) item.returnDate = rd; else delete item.returnDate; }          /* Studio 3.10.27 (Paul 12/12 20:23): the date of the document the rate came from */
     item.valueSource = { kind: o.kind === 'astute' ? 'astute' : 'schedule', date: dmy(data.valueDate) || (o.date || null), file: String(file || ''), page: o.kind === 'astute' && parseInt(o.page, 10) >= 1 ? parseInt(o.page, 10) : null };
     /* Studio 3.0 (spec 5.2): the document is ALWAYS applied (number, dates, rate above); its value and contribution are kept as what it said, and the newest dated source wins figure by figure (an older statement never beats a newer Fact Find figure: the check names both). */
     var vs = item.valueSource, dv = {}; ['gross', 'monthly'].forEach(function (k) { dv[k] = data[k] !== undefined && data[k] !== null ? n(data[k]) : (item.docv && item.docv.v ? item.docv.v[k] : null); });
@@ -2364,6 +2366,12 @@
   /* Studio 3.10.25 (item 2, WR Skills Fixes 1, Paul's GO 12/12 17:26): an investment, RA or fund with no rate of return from its statement or Astute takes the one the classic overview prints for the SAME policy number (its folder's,
      statement's or Astute's number), with the basis "Classic overview dd/mm/yyyy"; words printed instead of a figure ("Awaiting from <provider>") are kept as printed, with no figure. A rate a statement, Astute or Paul gave is never
      replaced. Returns the items it filled. */
+  /* Studio 3.10.27 (Paul's rule 12/12 20:23: the rate of return comes from whichever source is NEWEST): the date of the document a rate came from: its own document date (a provider's IRR letter by its letter date, never the end
+     of its rate period), else the load's date, else the date in its file name, else its value date. */
+  function rateDocDate(data, file, o) { data = data || {}; return dmy(data.statementDate) || dmy(data.letterDate) || dmy(data.docDate) || dmy(o && o.date) || ((classify(String(file || '')) || {}).date || '') || dmy(data.valueDate) || null; }
+  function dkey(v) { var m = /(\d{1,2})\D(\d{1,2})\D(\d{2,4})/.exec(String(v || '')); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); }
+  /* the date of the rate an item holds now: its own returnDate; "Classic overview dd/mm/yyyy"; else (a file saved before 3.10.27) the statement's date, its value source's date or its value date */
+  function rateHeldDate(it) { var m = /^Classic overview (\d{1,2}\/\d{1,2}\/\d{4})/.exec(String(it.returnBasis || '')); return it.returnDate || (m ? m[1] : '') || it.statementDate || (it.valueSource && it.valueSource.date) || it.valueDate || ''; }
   function oldReturns(state, rows, date) {
     var k = function (v) { return String(v == null ? '' : v).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }, out = [];
     var items = calc.active(state.blocks.investments.items).concat(calc.active(state.blocks.group.items).filter(function (g) { return g.kind !== 'risk'; }));
@@ -2371,10 +2379,11 @@
       var pn = k(r && r.policyNo); if (pn.length < 4) return;
       var hit = items.filter(function (i) { return k(i.policyNo) === pn || (!!i.astuteNo && k(i.astuteNo) === pn) || (!!i.memberNo && k(i.memberNo) === pn); }); if (hit.length !== 1) return;
       var it = hit[0], mine = /^Classic overview /.test(String(it.returnBasis || ''));
-      if (calc.isNum(it.returnRate) && !mine) return;
-      if (it.typed && it.typed.returnRate) return;
+      if (it.typed && it.typed.returnRate) return;          // a rate the adviser typed always stays
+      /* Studio 3.10.27 (Paul 12/12 20:23): a rate from another document is replaced when the classic overview is NEWER than that document; an older or undated classic overview never replaces it */
+      if (calc.isNum(it.returnRate) && !mine && !(dkey(date) && dkey(date) > dkey(rateHeldDate(it)))) return;
       var v = n(r.returnRate), txt = s(r.returnText);
-      if (calc.isNum(v)) { it.returnRate = v; it.returnBasis = 'Classic overview' + (date ? ' ' + date : ''); out.push(it); }
+      if (calc.isNum(v)) { it.returnRate = v; it.returnBasis = 'Classic overview' + (date ? ' ' + date : ''); if (date) it.returnDate = date; else delete it.returnDate; out.push(it); }
       else if (txt && !calc.isNum(it.returnRate) && (!s(it.returnBasis) || mine || /^awaiting/i.test(String(it.returnBasis || '')))) { it.returnRate = null; it.returnBasis = txt; out.push(it); }
     });
     return out;

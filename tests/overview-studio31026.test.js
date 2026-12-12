@@ -251,3 +251,25 @@ test('3.10.27: the page version; the Load reads the Capital Legacy letter in lin
   const ui = app('js/ov-ui.js'), i = ui.indexOf("block === 'other' && /\\.pdf$/i.test(file.name)"), seg = ui.slice(i, i + 700);
   assert.ok(i > 0 && /OV\.view\.pdfLines\(file, 6\)/.test(seg) && /D\.puaDecode\(t\)/.test(seg), 'pdfLines first, then decoded');
 });
+
+/* ---- Studio 3.10.27 (Paul's rule 12/12 20:23, relayed by WR Skills Fixes 1): the rate of return comes from whichever source is NEWEST. Invented figures. Fails on 3.10.26. ---- */
+test('3.10.27: a rate from an older document (a provider\'s IRR letter) is replaced by a NEWER classic overview\'s; an older classic overview never replaces it; a typed rate always stays; matched on the folder or Astute number', () => {
+  const s = LV.build(OV);
+  const it = store.addItem(s, 'investments', { id: 'irr1', provider: 'Kestrel Invest', product: 'Endowment', policyNo: '', st: 'verify', by: 'page' });
+  docs.applyInvestment(s, it, { policyNo: '7712345', returnRate: 9.37, returnBasis: 'IRR for 04/12/2020 to 03/12/2025 based on all transactions', statementDate: '04/12/2025', valueDate: '03/12/2025' }, 'Kestrel IRR letter - 04.12.25.pdf', {});
+  assert.strictEqual(it.returnRate, 9.37);
+  const rows = [{ policyNo: '7712345', returnRate: 8.42, returnText: null }];
+  docs.oldReturns(s, rows, '20/11/2025');
+  assert.strictEqual(it.returnRate, 9.37, 'an OLDER classic overview (20/11/2025) never replaces the newer IRR letter');
+  docs.oldReturns(s, rows, '11/12/2026');
+  assert.deepStrictEqual([it.returnRate, it.returnBasis], [8.42, 'Classic overview 11/12/2026'], 'the NEWER classic overview wins');
+  /* an older saved file: the item still carries Astute's account number as policyNo, the folder number as astuteNo-free; the overview prints the Astute number */
+  const b = store.addItem(s, 'investments', { id: 'irr2', provider: 'Heron Invest', product: 'Tax Free', policyNo: '4455667', astuteNo: '99001122', returnRate: 7.1, returnBasis: 'IRR based on all transactions', statementDate: '04/12/2025', st: 'verify', by: 'page' });
+  docs.oldReturns(s, [{ policyNo: '99001122', returnRate: 6.5 }], '11/12/2026');
+  assert.strictEqual(b.returnRate, 6.5, 'matched on astuteNo, the newer overview wins');
+  /* typed by the adviser: stays */
+  const blk = 'blocks.investments.items.' + s.blocks.investments.items.indexOf(b) + '.returnRate';
+  store.setPath(s, blk, '7.25', 'pct');
+  docs.oldReturns(s, [{ policyNo: '99001122', returnRate: 6.0 }], '12/12/2026');
+  assert.strictEqual(b.returnRate, 7.25, 'a typed rate always stays');
+});
