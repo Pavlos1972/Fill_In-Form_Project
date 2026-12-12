@@ -108,10 +108,10 @@ test('(u) the Studio: a client text box on every cover (the policies\' under the
 });
 
 test('3.10.19: the page, the reader (unchanged: no document is read differently), the contract revision ddd and the tags', () => {
-  assert.ok(['3.10.19', '3.10.20', '3.10.21', '3.10.22'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
+  assert.ok(['3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
   const h = src('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=20261211[defg]'), f));
-  ['overview', 'present'].forEach(f => assert.match(h, new RegExp('css/' + f + '\\.css\\?v=20261211[defg]'), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[defg]|20261212a)'), f));
+  ['overview', 'present'].forEach(f => assert.match(h, new RegExp('css/' + f + '\\.css\\?v=(?:20261211[defg]|20261212a)'), f + '.css'));
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/Revision ddd/.test(c) && /clientText/.test(c) && /clientTextApproved/.test(c), 'the contract names revision ddd and both keys');
 });

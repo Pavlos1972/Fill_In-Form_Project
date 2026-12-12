@@ -179,9 +179,9 @@ test('(s) an Astute report read before 3.10.17 is read again ONCE on the next Lo
 });
 
 test('3.10.18: the page, the reader, the contract revision ccc and the tags', () => {
-  assert.ok(['3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
+  assert.ok(['3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(docs.READER, '3.10.18');
   const h = src('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'filesync'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=20261211[cdefg]'), f));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'filesync'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[cdefg]|20261212a)'), f));
   assert.match(src('index.html'), /js\/filesync\.js\?v=20261211c/);
   assert.ok(/Revision ccc/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'the contract names revision ccc');
 });

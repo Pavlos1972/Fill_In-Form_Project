@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.23: 12 December 2026 (WR Skills Fixes 1, Paul's GO 12/12 09:18; a freeze fix release, rule 38)
+
+- No key added (contract revision stays eee), no Fact Find id or list change; `READER` stays 3.10.18. A counter offer with no policy of its own now gets its `onPolicy` from the quote it counters, on Load and when a saved file opens (the saved file then carries it). Display: the policy's Pending line says the counter offer is waiting for the signature (never "Accepted change") until it is accepted; a counter offer's pillar header marks use the letter's exclusion numbers; fix (4): a counter offer's premium before is the signed quote's premium (rule 39), two new amber checks `counter.reissue` and `counter.noload` (Studio only); the `counter.premium` before-side wording now says the signed quote's figure is shown.
+
 ## Client Overview Studio 3.10.22: 11 December 2026 (WR Skills Fixes 1, Paul's yes 17:29 and 17:30)
 
 - Contract revision **eee** (ONE optional key ADDED on a quote, none removed or renamed): `brEmail` = { `file`, `date`, `line` (the quote's own line of BrightRock's e-mail, as printed), `premium` (the e-mail's premium for that CP), `wol` (its HH WOL Value: the death-related income portion p.m.) }. `READER` stays 3.10.18. No Fact Find id or list changes; `js/folders.js` (shared) lists a Comparative Quotes folder's e-mails from its newest year folder only, `js/folders-ui.js` (shared) prepares a rename at the click (the Fact Find's own Save is unchanged).

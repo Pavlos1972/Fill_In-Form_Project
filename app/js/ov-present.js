@@ -288,7 +288,7 @@
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
   function svIntro(q) {
     var pol = calc.servicingPolicy(state(), q);
-    var tn = calc.servicingTermsNote(state(), q);          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
+    var tn = calc.servicingTermsNote(state(), q, { client: true });          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
     if (tn && /included in this quote$/.test(tn)) tn = '';          /* Studio 3.9.2: the red line goes when the quote prints every term (the marks show it); the warning stays when something is missing */
     return (tn ? '<p class="rednote svterms">' + esc(tn) + '</p>' : '') + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '');
   }

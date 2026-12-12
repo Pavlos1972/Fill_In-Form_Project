@@ -29,8 +29,8 @@ const mkLetter = o => Object.assign({ originalNumber: '400500600', revisedNumber
 const problems = s => check.run(s, { ran: true, done: { fna: true } }).problems;
 
 test('the page is 1.3 (the layout stays 0.1), the changed scripts carry new tags', () => {
-  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22))?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
-  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-check'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[n-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211)[a-z])').test(app('overview.html')), f));
+  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23))?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
+  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-check'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[n-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212)[a-z])').test(app('overview.html')), f));
 });
 
 test('(e) Paul\u2019s FOUR pillars, ONE table: death = life cover, permanent = lump sum disability, recover from = income protector ONLY, the additional expense row = severe illness whatever column it is printed under; no combined label anywhere', () => {
@@ -106,10 +106,10 @@ test('(d) a file the skill built or one saved by 1.2 opens with ONE premium too 
   const p = calc.counterPremium(o, oc); assert.deepStrictEqual([p.before, p.after, p.diff], [5000, 5420, 420]);
   const wo = problems(o).filter(x => x.id === 'counter.premium'); assert.strictEqual(wo.length, 1, 'only the revised proposal is warned about (a cent on the before side is rounding)'); assert.ok(/5[ , ]?420\.01/.test(wo[0].message), wo[0].message); assert.strictEqual(oc.offer.quotePremium, 5420.01);
   assert.strictEqual(check.settleAll(o) >= 0 && calc.alignPremiums(o), 0, 'and it is done once'); assert.strictEqual(oc.offer.quotePremium, 5420.01, 'settling again keeps the figure the proposal printed');
-  // a real difference on the BEFORE side: left alone, said, the letter\u2019s figure is the one shown as the premium before
+  // a real difference on the BEFORE side: left alone, said; Studio 3.10.23 (rule 39): the signed quote\u2019s figure is the one shown as the premium before
   const s2 = fresh(), q2 = accepted(s2, quote(s2, '400500600')), c2 = docs.applyCounterLetter(s2, q2, mkLetter(), 'letter.pdf').quote; q2.premium = 5100; check.settleAll(s2);
   // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
-  assert.strictEqual(q2.premium, 5100); assert.strictEqual(calc.counterPremium(s2, c2).before, 5000);
+  assert.strictEqual(q2.premium, 5100); assert.strictEqual(calc.counterPremium(s2, c2).before, 5100, 'Studio 3.10.23 (rule 39): the premium before is the signed quote\u2019s');
   const pr = problems(s2).filter(x => x.id === 'counter.premium'); assert.strictEqual(pr.length, 1); assert.ok(/original premium/.test(pr[0].message) && /5[ ,\u00a0]?000/.test(pr[0].message) && /5[ ,\u00a0]?100/.test(pr[0].message), pr[0].message);
   // the premium before of a SECOND counter offer is the first counter offer\u2019s: aligned the same way
   const s3 = fresh(), q3 = accepted(s3, quote(s3, '400500600')), c3 = docs.applyCounterLetter(s3, q3, mkLetter(), 'l1.pdf').quote, d3 = docs.applyCounterLetter(s3, q3, mkLetter({ revisedNumber: '400500888', origPremium: 5420, revPremium: 5600 }), 'l2.pdf').quote;

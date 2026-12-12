@@ -132,7 +132,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Servicing quotes | Pending client decision | yes | yes | yes |
 | Servicing quotes | What changes | yes | yes | yes |
 | Servicing quotes | Nothing changed on any need. | yes | yes | yes |
-| Servicing quotes | make sure they are included in this quote | if any | if any | if any |
+| Servicing quotes | make sure they are included in this quote (an instruction to the adviser: Studio only; never on a counter offer; Studio 3.10.23) | if any | no | no |
 | Servicing quotes | included in this quote | if any | if any | if any |
 | Servicing quotes | Terms not checked in this quote | if any | no | no |
 | Servicing quotes | Loadings and exclusions | if any | if any | if any |

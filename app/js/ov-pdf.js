@@ -435,7 +435,7 @@
     y = quoteHeader(doc, y, q, state);
     var er = calc.earlierOf(state, q); if (er) y = note(doc, y, er.text, AMBERTXT);
     var sv = calc.isServicing(q);
-    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK); var tn = calc.servicingTermsNote(state, q); if (tn) y = note(doc, y, tn, RED); }          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
+    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK); var tn = calc.servicingTermsNote(state, q, { client: true }); if (tn) y = note(doc, y, tn, RED); }          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : '', calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;

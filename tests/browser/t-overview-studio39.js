@@ -69,7 +69,7 @@ srv.listen(0, async () => {
     ok(/No FNA on file/.test(nav.slice(iNeeds, iSv)), 'Studio menu: the Needs & shortfall line says No FNA on file (Lena has none)');
     const ps = await pdfText('s39-order.pdf'), no = re => { const m = new RegExp('(\\d+)\\. ' + re).exec(ps); return m ? +m[1] : -1; }, pM = no('Medical aid, will & short-term'), pN = no('Needs & shortfall'), pS = no('Servicing quotes');
     ok(pM > 0 && pN === pM + 1 && pS === pN + 1, 'PDF: Needs & shortfall after Where you are now, before Servicing quotes');
-    ok(/This policy has loadings \/ exclusions \(Exclusions 1-5\): make sure they are included in this quote before it is loaded into the overview/.test(ps), 'PDF: the servicing-quote note');
+    ok(!/make sure they are included in this quote/.test(ps), 'PDF: the servicing-quote note "make sure they are included" is an instruction to the adviser: never printed (Studio 3.10.23, the rule of 3.10.20; the Studio keeps it)');
     await p.click('#btnPresent'); await p.waitForTimeout(400);
     const tabs = await p.evaluate(() => document.querySelector('#pres').innerText.replace(/\s+/g, ' '));
     const tR = tabs.search(/This review/i), tN = tabs.indexOf('Needs & short'), tS = tabs.search(/Servicing quotes/);          // Studio 3.9.2: always Servicing quotes
@@ -81,7 +81,7 @@ srv.listen(0, async () => {
     await p.evaluate(() => { OV.present.close(); window.__s39fna.removed = true; OV.app.redraw(); }); await p.click('#btnPresent'); await p.waitForTimeout(400);
     await p.evaluate(() => OV.present.go('svShortfall')); await p.waitForTimeout(400);
     const pv = await p.evaluate(() => document.querySelector('#pSlide').innerText.replace(/\s+/g, ' '));
-    ok(/This policy has loadings \/ exclusions \(Exclusions 1-5\)/.test(pv), 'Presentation: the servicing-quote note');
+    ok(!/make sure they are included in this quote/.test(pv), 'Presentation: never the adviser\'s "make sure they are included" instruction (Studio 3.10.23)');
     await p.screenshot({ path: out + '/s39-pres-servicing.png' });
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); if (await p.$('#pres:not([hidden])')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
     /* 3. a 25% loading on life cover only */

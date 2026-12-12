@@ -170,7 +170,7 @@ test('item 3: a path that would pass the Windows limit is saved under a shorter 
 });
 
 test('3.10.3: the page is 3.10.3', () => {
-  assert.ok(/^3\.10\.(?:[3-9]|10|11|12|13|14|15|16|17|18|19|20|21|22)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
+  assert.ok(/^3\.10\.(?:[3-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
 });
 
 /* ---------- the Fix Skills chat's test of a5947ea: two faults, and item 4c (Paul 08/12 15:22) ---------- */
