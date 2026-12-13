@@ -39,8 +39,8 @@ function setup(withReduced) {
 }
 
 test('the page is 3.10.29 (compared as decimals); the changed scripts and styles carry the new tag; the reader stays 3.10.24', () => {
-  assert.ok(['3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34'].includes(docs.READER), docs.READER);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261212g|20261213a|20261213b|20261213c|20261213d|20261213e)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(['3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35'].includes(docs.READER), docs.READER);
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f)').test(app('overview.html')), f + ' has the new tag'));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261212g').test(app('overview.html')), f + '.css has the new tag'));
 });
 
