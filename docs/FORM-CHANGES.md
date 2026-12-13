@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.37: 13 December 2026 (the Fix Skills chat's retest of 3.10.36 on all real clients)
+
+- No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm); reader stays 3.10.36. Reading and display rules only (one review = dates within about four months; the schedule's file name in the number safeguard; an RA-list row stays an RA; an undated classic overview never beats a dated one; FNA income only with an equal lump sum; old saved files cleaned on open). A merged duplicate investment item is marked `removed` (an existing key).
+
 ## Client Overview Studio 3.10.36: 13 December 2026 (the Fix Skills chat's real retest of 3.10.35)
 
 - No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm); reader 3.10.36 (READS.singlePremium: the Astute group reading asks for `singlePremium`, used on reading only, never saved). A review's Cover Proposal priced clearly below the FNA of the same policy and date is a servicing reduced quote (`svreduced`, an existing kind); the Quotes (Accepted) copy is matched after the reads; a policy debt's bank comes with its instalment. The consolidated brief (A1-E18, details in README): no id, list, sum or saved key; display and reading rules only (personal unless a document says business, no pop-up; payments lists never a policy; the Fact Find's 'None' medical aid wins).

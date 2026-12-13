@@ -173,7 +173,7 @@ test('(g) the classic overview\'s debt instalment is the monthly instalment only
 });
 
 test('3.10.17: the page, the reader and the tags', () => {
-  assert.ok(['3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36'].includes(schema.pageVersion), schema.pageVersion);
+  assert.ok(['3.10.17', '3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37'].includes(schema.pageVersion), schema.pageVersion);
   const h = src('overview.html');
-  ['ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'folders-ui'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[bcdefg]|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h)'), f));
+  ['ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'folders-ui'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[bcdefg]|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i)'), f));
 });

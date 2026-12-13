@@ -118,7 +118,7 @@
     var clCtx = CL_FOLDER.test(String(dirPath || '')) || /capital[ _-]?legacy/.test(low);
     if (clCtx && CHANGE_FORM.test(low)) return null;
     /* Studio 3.10.36 (E17, the Fix Skills chat's sweep: 'Lib ICB Payments - <no> - dd.mm.yy' made a policy row): a list of payments, a payment history or a debit-order advice is never a schedule, a quote or a policy */
-    if (/(^|[^a-z])(icb[ _-]+)?payments([^a-z]|$)|payment[ _-]+(history|advice|list)|premium[ _-]+history|debit[ _-]+order[ _-]+(advice|history|schedule)/.test(low)) return null;
+    if (calc.paymentsList(low)) return null;
     if (clCtx && /welcome/.test(low)) return { block: 'other', number: (/pn[ _-]?(\d{5,})/i.exec(n) || /pn[ _-]?(\d{5,})/i.exec(String(dirPath || '')) || [])[1] || number, date: date, label: 'Legacy protection plan', viaReview: false, bare: false, signed: false, clWelcome: true };
     else if (/\.(eml|msg)$/i.test(String(fileName)) || (/\.txt$/i.test(String(fileName)) && /e-?mail|brightrock|\d{6,}/.test(low)) || /e-?mail/.test(low)) block = 'bremail';              // BrightRock's e-mail with the figures a quote does not print (round 4)
     else if (/cmpo|change[ _-]?moment/.test(low)) block = 'cmp';
@@ -1697,6 +1697,7 @@
   }
   /* When the Astute and the classic overview AGREE on a number and the item's differs from it by one missing, extra or swapped digit, the item takes the documents' number (numFixed: { old, new, astute, classic } for the amber
      check); a number Paul typed is never changed; anything else is only flagged (calc.numDiffs). Returns the items corrected. */
+  function lev(a, b) { var m = a.length, n2 = b.length, d = []; for (var i = 0; i <= m; i++) { d[i] = [i]; } for (var j = 0; j <= n2; j++) d[0][j] = j; for (i = 1; i <= m; i++) for (j = 1; j <= n2; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n2]; }
   function numberFix(state) {
     var out = [];
     calc.numItems(state).forEach(function (it) {
@@ -1705,13 +1706,19 @@
       var src = calc.numSources(state, it), old = it.policyNo || it.memberNo || '', agree = null;
       src.forEach(function (x, i) { if (agree) return; var same = src.filter(function (y, j) { return j !== i && calc.digitsOf(y.no) === calc.digitsOf(x.no); }); if (same.length && calc.digitsOf(x.no) !== calc.digitsOf(old) && calc.oneEdit(old, x.no)) agree = [x].concat(same); });
       /* Studio 3.10.36 (E13, the Fix Skills chat's sweep: a BrightRock number read with a digit lost while the policy folder 'BR Personal Covers - <9 digits>' says 9): the policy FOLDER's name alone wins over a number one digit away */
-      if (!agree) { var fo0 = src.filter(function (x) { return x.doc === 'folder name' && calc.digitsOf(x.no) !== calc.digitsOf(old) && calc.oneEdit(old, x.no) && calc.digitsOf(x.no).length >= calc.digitsOf(old).length; })[0]; if (fo0) agree = [fo0]; }
+      /* Studio 3.10.37 (2, the Fix Skills chat: 'BR Cover Summary -  701000992 - dd.mm.yy - (..).pdf' with a double space; a number read 8 digits while the folder, the schedule's name and the classic overview all say 9): the item's OWN schedule
+         file name is a source too (the one 6-12 digit run in it), and the non-Astute sources that agree with each other correct a number up to two digits away */
+      var sf = it.src && it.src.kind === 'schedule' ? String(it.src.file || '').replace(/\.[A-Za-z0-9]{2,5}$/, '') : '', sfr = sf.match(/\d{6,12}/g) || [];
+      if (sfr.length === 1) src = src.concat([{ doc: 'schedule name', date: it.src.date || '', no: sfr[0] }]);
+      var near2 = function (a, b) { a = calc.digitsOf(a); b = calc.digitsOf(b); if (!a || !b || a === b || Math.abs(a.length - b.length) > 1) return false; return lev(a, b) <= 2; };
+      if (!agree) { var na = src.filter(function (x) { return x.doc !== 'Astute'; }); na.forEach(function (x, i) { if (agree) return; var same = na.filter(function (y, j) { return j !== i && calc.digitsOf(y.no) === calc.digitsOf(x.no); }); if (same.length && calc.digitsOf(x.no) !== calc.digitsOf(old) && calc.digitsOf(x.no).length >= calc.digitsOf(old).length && near2(old, x.no)) agree = [x].concat(same); }); }
+      if (!agree) { var fo0 = src.filter(function (x) { return (x.doc === 'folder name' || x.doc === 'schedule name') && calc.digitsOf(x.no) !== calc.digitsOf(old) && calc.oneEdit(old, x.no) && calc.digitsOf(x.no).length >= calc.digitsOf(old).length; })[0]; if (fo0) agree = [fo0]; }
       if (!agree) return;
       if (src.some(function (x) { return x.doc === 'folder name' && calc.digitsOf(x.no).replace(/^0+/, '') === calc.digitsOf(old).replace(/^0+/, ''); })) return;          /* Studio 3.10.34 (item 8, the Fix Skills chat 13/12): the item holds its policy folder's number: the folder wins, never changed to Astute's or the classic overview's */
-      var a = agree.filter(function (x) { return x.doc === 'Astute'; })[0], c = agree.filter(function (x) { return x.doc === 'classic overview'; })[0], fo = agree.filter(function (x) { return x.doc === 'folder name'; })[0], pick = fo || c || agree[0];
+      var a = agree.filter(function (x) { return x.doc === 'Astute'; })[0], c = agree.filter(function (x) { return x.doc === 'classic overview'; })[0], fo = agree.filter(function (x) { return x.doc === 'folder name'; })[0], sn = agree.filter(function (x) { return x.doc === 'schedule name'; })[0], pick = fo || sn || c || agree[0];
       it.policyNo = pick.no; if (it.memberNo && !s(it.policyNo)) it.memberNo = pick.no;
       if (it.astuteNo && (calc.digitsOf(it.astuteNo) === calc.digitsOf(old) || calc.digitsOf(it.astuteNo) === calc.digitsOf(pick.no))) delete it.astuteNo;
-      it.numFixed = { old: String(old), new: String(pick.no), astute: a ? a.date : null, classic: c ? c.date : null, agree: agree.map(function (x) { return x.doc === 'folder name' ? 'the policy folder\u2019s name' : x.doc + (x.date ? ' ' + x.date : ''); }).join(' and ') };
+      it.numFixed = { old: String(old), new: String(pick.no), astute: a ? a.date : null, classic: c ? c.date : null, agree: agree.map(function (x) { return x.doc === 'folder name' ? 'the policy folder\u2019s name' : x.doc === 'schedule name' ? 'the schedule\u2019s file name' : x.doc + (x.date ? ' ' + x.date : ''); }).join(' and ') };
       out.push(it);
     });
     return out;
@@ -1733,7 +1740,7 @@
      numbers printed and different, or an item this report already filled with another entry). */
   function otherPlan(hit, r, used) {
     if (used.indexOf(hit) >= 0) return true;
-    if (s(r && r.product) && calc.isRA({ product: s(r.product) }) !== calc.isRA(hit) && !(hit.src && hit.src.kind && hit.src.kind !== 'factfind')) return true;          /* an RA on the report is never filled into a Fact Find row that is not an RA (an active 'Investo RA' went into the 'Wealth' investment row), nor the other way */
+    if (s(r && r.product) && calc.isRA({ product: s(r.product) }) !== calc.isRA({ kind: hit.kind, product: hit.product, type: hit.type }) && !(hit.src && hit.src.kind && hit.src.kind !== 'factfind')) return true;          /* an RA on the report is never filled into a Fact Find row that is not an RA (an active 'Investo RA' went into the 'Wealth' investment row), nor the other way */
     var a = qkey(r && r.policyNo), b = qkey(hit.policyNo), c = qkey(hit.astuteNo);
     return !!a && !!b && a.replace(/^0+/, '') !== b.replace(/^0+/, '') && !(c && c.replace(/^0+/, '') === a.replace(/^0+/, '')) && !calc.oneEdit(a, b) && !calc.sameNo(a, b);          /* Studio 3.10.34 (item 9) */
   }
@@ -1772,7 +1779,7 @@
       if (hit && !hit.ambiguous && otherPlan(hit, r, usedNow)) hit = null;
       /* Studio 3.10.34 (item 10, the Fix Skills chat 13/12): a product the report lists as INACTIVE is not a current investment: never added; the item it matches is marked astuteInactive { date, file } and not shown (as astute.none) */
       if (/^\s*inactive/i.test(String((r && r.status) || ''))) { if (hit && !hit.ambiguous && !newerAstute(hit, date)) { hit.astuteInactive = { date: date || '', file: String(file || '') }; usedNow.push(hit); } return; }
-      if (hit && !hit.ambiguous && hit.astuteInactive && /^\s*active/i.test(String((r && r.status) || ''))) delete hit.astuteInactive;
+      if (hit && !hit.ambiguous && hit.astuteInactive && /^\s*active/i.test(String((r && r.status) || '')) && dateKey(date) > dateKey(hit.astuteInactive.date)) delete hit.astuteInactive;          /* Studio 3.10.37 (6): only a NEWER report makes it active again; the same report read again never does */
       { var sp1 = n(r && r.singlePremium), vk1 = String((r && r.valueKind) || ''); if (r && calc.isNum(n(r.gross)) && ((calc.isNum(sp1) && sp1 > 0 && Math.abs(n(r.gross) - sp1) < 0.005) || /single|lump\s*sum|paid\s*in|premium|contribution/i.test(vk1))) r = Object.assign({}, r, { singlePaid: calc.isNum(sp1) ? sp1 : n(r.gross) }); }          /* Studio 3.10.36 (E15, the Fix Skills chat's sweep: a Liberty preserver's value was the Astute SINGLE PREMIUM): money paid in is never a value, also for a fund that goes to the group or retirement list */
       if ((!hit || hit.ambiguous) && fundNoKey(r && r.policyNo) && calc.active(state.blocks.group.items).some(function (g) { return g.kind !== 'risk' && fundNoKey(g.policyNo) === fundNoKey(r.policyNo); })) { toGroup.push({ provider: r.provider, product: r.product, kind: /preserv/i.test(String(r.product || '') + ' ' + String(r.provider || '')) ? 'preservation' : null, value: r.singlePaid != null ? null : r.gross, policyNo: r.policyNo, page: r.page }); return; }          /* Studio 3.10.18 (i-2): Astute lists a retirement fund the overview holds under Group benefits (a preserver fund): its fund balance goes to that item by number */
       if (!hit && astuteAdds(state, r, state.blocks.investments.items, function (x) { return x.provider; })) { hit = store.addItem(state, 'investments', { id: 'ast-' + Math.random().toString(36).slice(2, 9), ffKey: null, notInFF: true, fromAstute: { date: date || '', file: String(file || ''), page: parseInt(r.page, 10) >= 1 ? parseInt(r.page, 10) : null }, wr: null, provider: s(r.provider), product: s(r.product), policyNo: s(r.policyNo), valueDate: null, valueSource: null, gross: null, penalty: null, returnRate: null, aci: null, monthly: null, st: 'empty', src: null, by: 'page', removed: false }); res.added = (res.added || []).concat([[s(r.provider), s(r.product), s(r.policyNo)].filter(Boolean).join(' ')]); }          /* Studio 3.10.31 (item 5, rule 49, Paul 13/12): an ACTIVE investment or RA on the report that is not in the Fact Find is shown, from the report */
@@ -2055,7 +2062,7 @@
   function oldMissing(l, key, d, file, quote) {
     var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null;
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;
-    if (quote !== false && l.via && typeof l.via[key] === 'string' && /^from policy /.test(l.via[key])) return true;          /* Studio 3.10.24 (item 3): the policy's death-related income portion is only a stand-in: the quote's own figure from the newest overview comes first */
+    if (quote !== false && l.via && typeof l.via[key] === 'string' && /^from (policy |the FNA )/.test(l.via[key])) return true;          /* Studio 3.10.37 (5): the FNA of the same review's figure is a stand-in too: the classic overview's block of the quote's own CP comes first */          /* Studio 3.10.24 (item 3): the policy's death-related income portion is only a stand-in: the quote's own figure from the newest overview comes first */
     { var s0 = l.oldsrc && l.oldsrc[key]; if (s0 && s0.file && s0.kind !== 'factfind-json' && !isFF(s0.file) && !isFF(file) && oldDkey(d) <= oldDkey(s0.date)) return false; }          /* Studio 3.10.16 (item 1, rule A9): a figure a NEWER classic overview gave stays, its R0 included: an older overview never fills it */
     if (quote !== false && zeroMissing(l, key)) return true;          /* Studio 3.5.4 (item 4); Studio 3.8.1: a QUOTE's R0 only (a current policy's R0 is N/A: it does not have one) */
     var src = l.oldsrc && l.oldsrc[key]; if (!src) return false;          // printed on the document or typed: never replaced
@@ -2339,6 +2346,8 @@
     entries = (entries || []).filter(function (e) { if (studioOwn(e.name)) { own.push(e); return false; } return true; });
     var mod = function (e) { var t = e.item && e.item.lastModified; if (!t) return 0; var d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };          /* Studio 3.10.25 (item 4): the Excel classic overview by its modified date */
     var es = entries.map(function (e) { var xl = /\.xlsx?$/i.test(e.name || ''), r = calc.overviewRank(e.name, e.date, e.dir), m = xl ? mod(e) : 0; return { e: e, ff: /fact ?find/i.test(e.name || ''), cur: /audio to text/i.test(e.name || ''), k: xl && m && (!oldDkey(e.date) || m > r) ? m : r }; });
+    /* Studio 3.10.37 (4, the Fix Skills chat: 'WR Overview - (Surname, Name) .xlsx' with no date in its name beat 'WR Overview - 20.11.26 - (..) .pdf'): an UNDATED overview never beats a dated one (its modified date is not its date) */
+    var dated0 = es.some(function (x) { return !x.ff && oldDkey(x.e.date); }); if (dated0) es.forEach(function (x) { if (!x.ff && !oldDkey(x.e.date)) x.k = -1; });
     var late = [];          /* Studio 3.8 (Paul, item 6, replaces 3.7 item 7): the overview prepared for THIS review is read too; a figure is taken only from its block with the same CP number */
     es = es.filter(function (x) { return late.indexOf(x) < 0; });
     var lateOut = late.map(function (x) { return { item: x.e.item, name: x.e.name, why: 'it is dated on or after the start of this review, so it is this review\u2019s own ' + (x.ff ? 'Fact Find' : 'overview') + ', not an old one' }; });
@@ -2678,7 +2687,7 @@
     if (sd && empty(it.startDate)) { it.startDate = sd; did = true; }
     /* Studio 3.10.36 (C5, the Fix Skills chat's sweep): the NEWEST classic overview's premium wins over one an OLDER classic overview gave ('WR Overview - 20.11.26' R212.82 over '23.02.24' R191.01) */
     var fk = function (f) { var m = /(\d{1,2})[.\-_](\d{1,2})[.\-_](\d{2,4})/.exec(String(f || '')); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return y * 10000 + (+m[2]) * 100 + (+m[1]); };
-    var olderOv = function (x, from) { return kind === 'oldfig' && calc.isNum(pr) && calc.isNum(x.premium) && Math.abs(x.premium - pr) >= 0.005 && /classic overview|overview/i.test(String(from || '')) && fk(from) && fk(file) > fk(from); };
+    var olderOv = function (x, from) { return kind === 'oldfig' && calc.isNum(pr) && calc.isNum(x.premium) && Math.abs(x.premium - pr) >= 0.005 && /classic overview|overview/i.test(String(from || '')) && (fk(from) ? fk(file) > fk(from) : fk(file) > 0); };          // Studio 3.10.37 (4): an UNDATED overview's figure gives way to any dated one
     if (calc.isNum(pr) && (!calc.isNum(it.premium) || olderOv(it, it.src && it.src.kind === 'oldfig' ? 'overview ' + it.src.file : ''))) { it.premium = pr; did = true; }
     /* Studio 3.10.32 (item 12): the Capital Legacy plan (the legacy row) takes the premium and start date the classic overview prints when nothing gave them */
     var lg = (state.blocks.other.items || []).filter(function (x) { return x && x.key === 'legacy' && !x.removed; })[0];
@@ -2813,10 +2822,10 @@
     props.forEach(function (q) { var k = pol(q); (groups[k] = groups[k] || []).push(q); });
     Object.keys(groups).forEach(function (k) {
       var g = groups[k]; if (g.length < 2) return;
-      var top = g.slice().sort(function (a, b) { return b.premium - a.premium; })[0], td = dkey(top.date);
+      var top = g.slice().sort(function (a, b) { return b.premium - a.premium; })[0];
       g.forEach(function (q) {
-        if (q === top) return; var qd = dkey(q.date);
-        if (td && qd && td !== qd) return;
+        if (q === top) return;
+        if (!calc.sameReview(top.date, q.date)) return;          // Studio 3.10.37 (1): the same policy and the same REVIEW (12/12/2025 and 15/12/2025), not the same day
         if (!(q.premium < top.premium * 0.9)) return;
         fa.splice(fa.indexOf(q), 1); q.kind = 'svreduced'; q.servicing = true; to.push(q); out.push({ quote: q, fna: top });
       });
@@ -2828,6 +2837,13 @@
   function settleAccepted(state) {
     var n0 = 0; if (!store.autoDecline) return 0;
     calc.rawAll(state).filter(function (q) { return q && !q.removed && !q.counterOf && q.status === 'accepted' && schema.isServicingKind(q.kind); }).forEach(function (q) { var r = store.autoDecline(state, q, 'pending'); n0 += (r && r.flipped ? r.flipped.length : 0); });
+    /* Studio 3.10.37 (1, the Fix Skills chat: the other proposals of an accepted review stayed Pending): when one review proposal (a Cover Proposal) on a policy is accepted, the other proposals of THAT review on THAT policy are Not accepted,
+       whatever their kind or role (never one Paul decided himself) */
+    var pk = function (q) { return q.onPolicy ? String(q.onPolicy.id || qkey(q.onPolicy.number) || '') : ''; }, prop = function (q) { return q && !q.removed && !q.counterOf && q.src && COVER_PROPOSAL.test(String(q.src.file || '').toLowerCase().replace(/_/g, ' ')) && !!pk(q); };
+    var all = calc.rawAll(state).filter(prop);
+    all.filter(function (q) { return q.status === 'accepted' && !calc.declined(q); }).forEach(function (a) {
+      all.forEach(function (x) { if (x === a || pk(x) !== pk(a) || !calc.sameReview(a.date, x.date) || x.statusBy === 'person' || (x.status && x.status !== 'pending')) return; x.status = 'notaccepted'; x.statusBy = 'auto'; n0++; });
+    });
     return n0;
   }
   /* Studio 3.10.26 (item 2, WR Skills Fixes 1, Paul's GO 18:45): the client's SIGNED copy of a quote (a file in "Quotes (Accepted)", or one whose name ends "- signed") is remembered on the quote it belongs to (by its CP number) as
