@@ -203,7 +203,7 @@
       return a.hasRa === 'No' ? W.retirement.none : none;
     }
     if (id === 'investments') {
-      var iv = calc.investments(state), prov = unique(iv.map(function (i) { return i.provider; }));
+      var iv = calc.shownInvestments(state), prov = unique(iv.map(function (i) { return i.provider; }));
       if (!iv.length) return a.hasInv === 'No' ? W.investments.none : none;
       if (iv.length === 1) return prov.length ? fill(W.investments.one, { providers: listOf(prov) }) : W.investments.oneNoName;
       return prov.length ? fill(W.investments.many, { count: words(iv.length), providers: listOf(prov) }) : fill(W.investments.manyNoName, { count: words(iv.length) });

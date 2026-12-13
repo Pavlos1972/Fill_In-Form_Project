@@ -237,8 +237,11 @@
       var w = String(g.contribWords || ''), ee = /\bEE\s*([\d.]+)\s*%/i.exec(w), er = /\bER\s*([\d.]+)\s*%/i.exec(w);
       [[ee, g.employee, 'employee', 'EE'], [er, g.employer, 'employer', 'ER']].forEach(function (x) { if (!x[0] || !isNum(x[1])) return; var pc = parseFloat(x[0][1]); if ((pc === 0) !== (x[1] === 0)) add('fund.contrib', 'group', g.provider || 'A retirement fund', 'The statement says ' + x[3] + ' ' + x[0][1] + '%; the payslip shows ' + fmtR(x[1]) + ' p.m. ' + x[2] + ' contribution.'); });
     });
+    /* Studio 3.10.30 (item 1, Paul 13/12 08:32): a Fact Find investment or fund row of a provider the newest Astute has no active policy with is not shown: ONE amber line each, on the Studio only */
+    calc.notActiveItems(state).forEach(function (i) { ROW = i.id; var na = calc.notActive(state, i); add('astute.none', i.kind && i.kind !== 'ra' && !calc.isRA(i) && calc.groupItems(state).indexOf(i) >= 0 ? 'group' : 'investments', calc.nameNo(i.provider, i.policyNo) || calc.tradeName(i.provider) || 'A Fact Find row', 'Astute ' + (na.date || '') + ': ' + calc.tradeName(na.provider) + ' has no active policy - the Fact Find row is not shown.'); });
     calc.investments(state).forEach(function (i) {
       ROW = i.id;
+      if (calc.notActive(state, i)) return;
       if (i.st !== 'ff' && i.st !== 'empty' && i.aci == null) add('gaps', 'investments', calc.nameNo(i.provider, i.policyNo) || 'An investment', 'The annual contribution increase is not filled in: look for it on the schedule (type Not on document if it is not there).');
     });
     /* Studio 3.5 (Paul 14:57): a figure taken from the newest overview or the newest old Fact Find stays to check until the adviser ticks its line; one from the current Fact Find is said as a note */
@@ -432,7 +435,7 @@
       else if (ran) say('comparative', 'No comparative quote found', true);
       else if (nd('comparative') === true) notYet('comparative');
     }
-    if (ff && !calc.investments(state).length) say('investments', 'No personal investments in place.', true);
+    if (ff && !calc.shownInvestments(state).length) say('investments', 'No personal investments in place.', true);
     if (ff) {                                                                                                // round 2.2: a proposal counts only once a document or the adviser filled it (the Fact Find's own row is the request)
       var pLoaded = calc.proposalsLoaded(state).length, pAny = calc.active((B.proposed || {}).items).length, pn = nd('proposed');
       if (pn === false) { if (!pLoaded) notAsked('proposed'); } else if (pn === true) { if (!pLoaded) { if (ran) say('proposed', 'Asked for: no proposal found', true); else notYet('proposed'); } } else if (!pAny) say('proposed', 'No proposed investments', true);

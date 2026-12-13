@@ -16,7 +16,7 @@
   /* ---------- a blank overview ---------- */
   function blank() {
     var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null,
-      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, previous: null, reviewYear: null },
+      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, astuteNone: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, previous: null, reviewYear: null },
       factFind: null, documents: [], settings: { standards: clone(schema.STANDARDS), tolerance: 1.00 },
       blocks: { policies: { items: [] }, fna: { quotes: [] }, group: { items: [] }, shortfallQuote: { quotes: [] }, reduced: { quotes: [] }, comparative: { quotes: [] }, investments: { items: [] }, proposed: { items: [] }, goals: { items: [] }, other: { items: [] },
         svFna: { quotes: [] }, svShortfall: { quotes: [] }, svReduced: { quotes: [] }, svIncrease: { quotes: [] }, svReduction: { quotes: [] }, svChange: { quotes: [] } },
@@ -309,7 +309,7 @@
   function startReview(old, today, year) {
     var s = blank(), prev = { date: old.header.overviewDate || '', file: schema.fileName(old) }, src = { kind: 'previous', file: prev.file, date: prev.date };
     Object.keys(s.header).forEach(function (k) { if (old.header[k] !== undefined) s.header[k] = clone(old.header[k]); });
-    s.header.overviewDate = today || schema.todayDMY(); s.header.meetingDate = null; s.header.astuteDate = null; s.header.previous = prev;
+    s.header.overviewDate = today || schema.todayDMY(); s.header.meetingDate = null; s.header.astuteDate = null; s.header.astuteNone = null; s.header.previous = prev;
     var oy = +schema.yearOf(old), ty = (schema.parseDMY(s.header.overviewDate) || {}).y || 0; s.header.reviewYear = +year || Math.max(oy + 1, ty);          // Studio 3.6: the year of the NEXT review (the year after last review's, or this year when later): its folder 1. Overview\<year> and its year words follow it
     s.factFind = clone(old.factFind); if (s.factFind && s.factFind.facts && s.factFind.facts.asked) delete s.factFind.facts.asked.blocks;
     if (s.factFind && s.factFind.facts && s.factFind.facts.header) s.factFind.facts.header.date = null;          // Studio 3.6: last year's Fact Find date is not this review's (it would pull the review back a year); next year's Fact Find gives it          // round 2.2: last year's requests are not this year's: the lines are asked for again only when this year's Fact Find is read
@@ -537,6 +537,15 @@
       else return;
       if (fromDoc) { setFig(list, idx, 'val', label, 'Value', it.gross, src, true); setFig(list, idx, fcol, label, ra ? 'Contribution' : 'Premium', it.monthly, src, true); }          /* Studio 3.8.2: the document won by its date (calc.settleSources), so it proves the figure */
       setNote(list, idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.startDate ? 'start ' + it.startDate : '', calc.isNum(it.returnRate) ? 'rate of return ' + calc.fmtPct(it.returnRate) + (it.returnBasis ? ' ' + it.returnBasis : '') : '', '(' + src + ')']);
+    });
+    /* Studio 3.10.30 (item 1, Paul 13/12 08:32): a Fact Find investment or fund row the newest Astute has no active policy for is NEVER deleted: its notes get ONE line "Not active per Astute dd/mm/yyyy" (never lose information) */
+    calc.notActiveItems(state).forEach(function (it) {
+      var na = calc.notActive(state, it), list = calc.groupItems(state).indexOf(it) >= 0 ? 'ret_pp' : (calc.isRA(it) ? 'ret_ra' : 'inv'), r = it.ffKey ? ffRows(j, list).filter(function (x) { return x.key === it.ffKey; })[0] : null; if (!r || !na) return;
+      var row = rowAt(list, r.idx); if (!row) return; row.d = row.d || {};
+      var old = str(row.d.notes), line = 'Not active per Astute ' + (na.date || ''), NA = /^Not active per Astute\b/;
+      if (old.split('\n').some(function (l) { return l.trim() === line; })) return;          // written once
+      var prev = old.split('\n').filter(function (l) { return NA.test(l.trim()); })[0] || '', kept = old.split('\n').filter(function (l) { return l.trim() && !NA.test(l.trim()); });
+      row.d.notes = kept.concat([line]).join('\n'); hist((calc.tradeName(it.provider) || 'A row') + ' notes', prev, line);
     });
     /* pension, provident and preservation funds, and group risk schemes */
     calc.groupItems(state).forEach(function (g) {
