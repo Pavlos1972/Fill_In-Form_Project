@@ -1765,7 +1765,17 @@
     var k = F.dateKey(f.name, f.rel), y = k.exact ? Math.floor(k.exact / 10000) : k.year;
     return !!(y && y < calc.startYear(state));
   }
-  function earlierReviewMap(files) { var m = new Map(); (files || []).forEach(function (f) { if (f.group == null && earlierReview(f)) m.set(f, true); }); return m; }
+  function earlierReviewMap(files) {
+    var m = new Map(), list = (files || []).filter(function (f) { return f.group == null; }); list.forEach(function (f) { if (earlierReview(f)) m.set(f, true); });
+    /* Studio 3.10.35 (item 5 again, the Fix Skills chat's real test of 3.10.34; Paul's rule: the LATEST FNA is shown even when it is of an earlier year, labelled with its year): (a) a change moment pay-out guide follows its quote: never History while
+       its quote (the same CP) is not; (b) an FNA in the policy's Inception folder is History once an FNA of a review (any folder that is not Inception) is in the list */
+    var cl = function (f) { return D.classify(f.name, (f.rel || []).join(' \\ ')); }, inc = function (f) { return (f.rel || []).some(function (r) { return /inception/i.test(String(r)); }); }, nk = function (c) { var F = window.FF && FF.folders; return c && c.number ? (F && F.numKey ? F.numKey(c.number) : c.number) : ''; };
+    var isFna = function (c) { return c && (c.block === 'fna' || c.block === 'svFna'); };
+    if (list.some(function (f) { return isFna(cl(f)) && !inc(f) && !m.has(f); })) list.forEach(function (f) { if (isFna(cl(f)) && inc(f)) m.set(f, true); });
+    var live = {}; list.forEach(function (f) { var c = cl(f); if (c && c.block !== 'cmp' && D.QUOTE_OF[c.block] && !m.has(f) && nk(c)) live[nk(c)] = true; });
+    list.forEach(function (f) { var c = cl(f); if (c && c.block === 'cmp' && m.has(f) && live[nk(c)]) m.delete(f); });
+    return m;
+  }
   function blockOfListed(f, res) {
     var g = f.group != null ? (res.groups || [])[f.group] : null, b = g && g.block && f.role !== 'manual' ? g.block : null;
     if (!b) { var c = D.classify(f.name, (f.rel || []).join(' \\ ')); b = c && c.block; }
@@ -1947,7 +1957,7 @@
       res.msg = name + ': ' + (data ? 'read into the counter offer ' + (cr.quote.number ? 'CP ' + cr.quote.number : '') + ': ' + cr.loadings + (cr.loadings === 1 ? ' loading' : ' loadings') + ' and ' + cr.exclusions + (cr.exclusions === 1 ? ' exclusion' : ' exclusions') + ' for you to check (amber)' + (cr.updated ? ' and ' + cr.updated + (cr.updated === 1 ? ' row that was already there was updated' : ' rows that were already there were updated') : '') + '.' : 'recorded, not read (reading needs your Anthropic key): a counter offer was started from the numbers in the file name; type its terms.');
       if (data && !cr.loadings && !cr.exclusions) { res.msg += ' The letter shows no loading or exclusion.'; res.warn = true; }
     } else if (D.QUOTE_OF[block]) {
-      var r = D.applyQuote(state, block, data || { number: cls.number, date: cls.date }, name, { replaces: o.replaces, nameOnly: !data, counterOf: o.counterOf, reducedFrom: o.reducedFrom || null, onPolicy: schema.blocksById[block] && schema.blocksById[block].servicing ? policyOfFile(file, o) : null, bare: !o.block && !!cls.bare && block === cls.block });
+      var r = D.applyQuote(state, block, data || { number: cls.number, date: cls.date }, name, { replaces: o.replaces, nameOnly: !data, counterOf: o.counterOf, reducedFrom: o.reducedFrom || null, onPolicy: schema.blocksById[block] && schema.blocksById[block].servicing ? policyOfFile(file, o) : null, bare: !o.block && !!cls.bare && block === cls.block, byPages: !o.block && !!cls.byPages && block === cls.block });
       if (r.quote && schema.blocksById[block] && schema.blocksById[block].servicing) lower = (D.BLOCK_LABEL[schema.blockOfQuote[r.quote.kind]] || lower).toLowerCase();
       if (o.replaces) { var oq = store.findQuote(state, o.replaces), ol = state.blocks[block].quotes; if (oq && ol.indexOf(oq) >= 0) markRemoved('blocks.' + block + '.quotes.' + ol.indexOf(oq)); }          // the quote that was replaced can be brought back for a few seconds
       res.msg = name + ': ' + (data ? 'read into a new ' + lower + '.' : 'a new ' + lower + ' was started from the number and date in the file name; type the figures from the document.');

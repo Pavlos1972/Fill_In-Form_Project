@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.35: 13 December 2026 (the Fix Skills chat's real test of 3.10.34)
+
+- No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm). The quote reading asks for `proposalKind` (fna / reduced / shortfall, used on reading only, never saved); reader 3.10.35 (READS.proposalKind). A BrightRock "Cover Proposal" in a policy folder is a servicing FNA quote by its name; a file in "Quotes (Accepted)" is a signed copy.
+
 ## Client Overview Studio 3.10.34: 13 December 2026 (the Fix Skills chat's GO, Paul's 15:22 rule)
 
 - No Fact Find id, list or sum changed. Contract revision **mmm** (to be approved): optional `astuteInactive` { date, file } on an investment / fund item; the Astute reading's new `status` per investment; reader 3.10.34 (READS.astuteStatus). An owner written as initials + surname is the client (spouseOwn cleared, guard.spouseown); no client text for an empty block-11 item or an item not shown; a business policy's client text says business cover of its kind. Added: the review FNA in Servicing\<name> - (Review 'yy)\Comparative Quotes listed on Load (`folders.js`, shared by all four pages, tag `20261213e`; only its listing changed); a nameless R0 BrightRock debt line takes the matching Fact Find debt; investment numbers from the folder name by product. Added (8-11): the folder's number wins (also a provider the folder list does not know); one investment per number (zeros lost in reading); an Astute Inactive product not shown; an empty legacy copy joins the Will row. Contract revision mmm and reader 3.10.34 APPROVED by the Fix Skills chat (13/12). Added (12): the newest schedule by date is ticked on Load (`folders.js` newestOf).
