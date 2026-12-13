@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.34: 13 December 2026 (the Fix Skills chat's GO, Paul's 15:22 rule)
 
-- No id, list, sum or saved-file key changed; reader stays 3.10.32. An owner written as initials + surname is the client (spouseOwn cleared, guard.spouseown); no client text for an empty block-11 item or an item not shown; a business policy's client text says business cover of its kind.
+- No id, list, sum or saved-file key changed; reader stays 3.10.32. An owner written as initials + surname is the client (spouseOwn cleared, guard.spouseown); no client text for an empty block-11 item or an item not shown; a business policy's client text says business cover of its kind. Added: the review FNA in Servicing\<name> - (Review 'yy)\Comparative Quotes listed on Load (`folders.js`, shared by all four pages, tag `20261213e`; only its listing changed); a nameless R0 BrightRock debt line takes the matching Fact Find debt; investment numbers from the folder name by product.
 
 ## Client Overview Studio 3.10.33: 13 December 2026 (Paul's YES 13/12 15:41, relayed by the Fix Skills chat)
 

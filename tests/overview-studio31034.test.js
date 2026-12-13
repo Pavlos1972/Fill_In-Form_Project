@@ -93,7 +93,47 @@ test('(4) a keyman policy\'s client text must say keyman cover for the business:
   assert.match(app('js/ov-ui.js'), /D\.needsClientDraft\(c\.item, state, c\.block\)/);
 });
 
+/* ---------- (5) the review FNA in Servicing\<Surname, Name> - (Review 'yy)\Comparative Quotes ---------- */
+test('(5) a policy folder\'s Servicing\\<Surname, Name> - (Review \'25)\\Comparative Quotes is listed on Load (its year from the folder); the inception FNA keeps its Inception folder (History)', async () => {
+  const FO = require(APP + '/js/folders.js');
+  class Fh { constructor(n) { this.kind = 'file'; this.name = n; } }
+  class Dh { constructor(n) { this.kind = 'directory'; this.name = n; this.kids = new Map(); }
+    async getDirectoryHandle(n, o) { let k = this.kids.get(n); if (!k && o && o.create) { k = new Dh(n); this.kids.set(n, k); } if (!k) { const e = new Error('nf'); e.name = 'NotFoundError'; throw e; } return k; }
+    add(n) { this.kids.set(n, new Fh(n)); }
+    async *entries() { for (const [n, k] of this.kids) yield [n, k]; } async *values() { for (const k of this.kids.values()) yield k; } }
+  const c = new Dh('Brook, Alan'), pol = await c.getDirectoryHandle('BR Personal Covers - 700800001 - (Linked to PK)', { create: true });
+  const inc = await (await pol.getDirectoryHandle('Comparative Quotes', { create: true })).getDirectoryHandle('2024 - Inception', { create: true });
+  inc.add('BR FNA - 130000100 - 02.03.24 - (A Brook).pdf');
+  const rq = await (await (await pol.getDirectoryHandle('Servicing', { create: true })).getDirectoryHandle('Brook, Alan - (Review \'25)', { create: true })).getDirectoryHandle('Comparative Quotes', { create: true });
+  rq.add('BR Serv FNA - 130000501 - 14.10.25 - (A Brook).pdf');
+  const out = await FO.clientDocuments({ handle: c, parts: ['Brook, Alan'] }), names = out.map(x => x.name);
+  const f = out.filter(x => /130000501/.test(x.name))[0]; assert.ok(f, 'the review FNA is listed: ' + names.join());
+  assert.strictEqual(FO.dateKey(f.name, f.rel).year, 2025);
+  const g = out.filter(x => /130000100/.test(x.name))[0]; assert.ok(g && g.rel.some(r => /inception/i.test(r)), 'the inception FNA keeps its folder: ' + JSON.stringify(g && g.rel));
+});
+
+/* ---------- (6) a debt line with R0 and no name: the Fact Find's debt ---------- */
+test('(6) a current BrightRock debt line with its lump sum, R0 monthly, no name and no bank takes name, bank and instalment from the ONE Fact Find debt of that balance and term (life and LSD); a typed one is never changed', () => {
+  const s = LV.build(OV, clone(LV.FF)), p = s.blocks.policies.items[0];
+  const l = store.newLine('debt', { }); Object.assign(l, { debt: '', bank: '', term: '20 years', life: { lump: 1250000, monthly: 0 }, lsd: { lump: 1250000, monthly: 0 }, st: 'verify', by: 'page' }); p.lines.push(l);
+  assert.strictEqual(docs.policyDebtsFromFF(s), 1);
+  assert.strictEqual(l.debt, 'House - Elmwood (Primary)'); assert.strictEqual(l.bank, 'Absa');
+  assert.strictEqual(l.life.monthly, 12400); assert.strictEqual(l.lsd.monthly, 12400);
+  const l2 = store.newLine('debt', {}); Object.assign(l2, { debt: '', bank: '', term: '5 years', life: { lump: 1250000, monthly: 0 }, lsd: { lump: 1250000, monthly: 0 } }); p.lines.push(l2);
+  assert.strictEqual(docs.policyDebtsFromFF(s), 0, 'another term: not that debt'); assert.strictEqual(l2.life.monthly, 0);
+  assert.match(app('js/ov-ui.js'), /D\.policyDebtsFromFF\(state\)/, 'run on Load');
+});
+
+/* ---------- (7) investment numbers from the folder name ---------- */
+test('(7) two items of one provider the folder list does not know take the numbers of "<Provider> RA - <n> - (Linked to PK)" and "<Provider> Tax Free - <n>", each by its product', () => {
+  const F = require(APP + '/js/folders.js'), s = LV.build(OV, clone(LV.FF));
+  const ra = store.addItem(s, 'investments', { id: 'ra1', kind: 'ra', provider: 'Halvorsen Life', product: 'Retirement Annuity', policyNo: '', st: 'verify', by: 'page' });
+  const tf = store.addItem(s, 'investments', { id: 'tf1', provider: 'Halvorsen Life', product: 'Tax Free Savings Plan', policyNo: '', st: 'verify', by: 'page' });
+  docs.folderNumbers(s, [F.parsePolicyFolder('Halvorsen Tax Free - 7788990'), F.parsePolicyFolder('Halvorsen RA - 4455667 - (Linked to PK)')]);
+  assert.strictEqual(ra.policyNo, '4455667'); assert.strictEqual(tf.policyNo, '7788990');
+});
+
 test('3.10.34: the page version and the tags; the reader stays 3.10.32', () => {
   assert.strictEqual(schema.pageVersion, '3.10.34'); assert.strictEqual(docs.READER, '3.10.32');
-  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213e'), f));
+  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213e'), f));
 });

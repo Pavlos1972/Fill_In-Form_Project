@@ -421,12 +421,18 @@
         var cq = (function (kk) { return (async function () {
           var inner = await listDirs(kk.handle);
           /* Studio 3.10.32 (item 5): a Servicing folder keeps one folder per review ("<Surname, Name> - (Review '25)") with its own Comparative Quotes: those are listed too */
-          for (var jr = 0; jr < inner.length; jr++) if (/review/.test(norm(inner[jr].name)) && !/comparative quotes/.test(norm(inner[jr].name)) && !deadMarked(inner[jr].name)) {
-            var rin = await listDirs(inner[jr].handle);
+          /* Studio 3.10.34 (item 5, the Fix Skills chat 13/12): also one level down, in the policy folder's Servicing folder ("Servicing\<Surname, Name> - (Review '25)\Comparative Quotes"): the newer review FNA was never read */
+          var rdirs = inner.filter(function (d) { return /review/.test(norm(d.name)) && !/comparative quotes/.test(norm(d.name)) && !deadMarked(d.name); }).map(function (d) { return { d: d, rel: [kk.name, d.name] }; });
+          for (var js = 0; js < inner.length; js++) if (/servic/.test(norm(inner[js].name)) && !/review/.test(norm(inner[js].name)) && !deadMarked(inner[js].name)) {
+            var sin = await listDirs(inner[js].handle);
+            for (var jt = 0; jt < sin.length; jt++) if (/review/.test(norm(sin[jt].name)) && !/comparative quotes/.test(norm(sin[jt].name)) && !deadMarked(sin[jt].name)) rdirs.push({ d: sin[jt], rel: [kk.name, inner[js].name, sin[jt].name] });
+          }
+          for (var jr = 0; jr < rdirs.length; jr++) {
+            var rin = await listDirs(rdirs[jr].d.handle);
             for (var jq = 0; jq < rin.length; jq++) if (/comparative quotes/.test(norm(rin[jq].name))) {
-              await files(rin[jq].handle, [kk.name, inner[jr].name, rin[jq].name]);
+              await files(rin[jq].handle, rdirs[jr].rel.concat([rin[jq].name]));
               var rrevs = (await listDirs(rin[jq].handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review|inception/.test(norm(y.name)); });
-              for (var rr = 0; rr < rrevs.length; rr++) await files(rrevs[rr].handle, [kk.name, inner[jr].name, rin[jq].name, rrevs[rr].name]);
+              for (var rr = 0; rr < rrevs.length; rr++) await files(rrevs[rr].handle, rdirs[jr].rel.concat([rin[jq].name, rrevs[rr].name]));
             }
           }
           for (var j = 0; j < inner.length; j++) if (/comparative quotes/.test(norm(inner[j].name))) {
