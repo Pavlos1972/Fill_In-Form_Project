@@ -217,3 +217,4 @@ Keep the rates-of-return work and add: (1) RATES OF RETURN + READING RULE: every
 
 - The Fix Skills chat: 3.10.30 RETEST PASSED on `ac835e0` (2,016/0; goldens; full Load/Save/PDF on the real test-client folder, no errors; items 1, 2, 4 PASS; the real Astute is image-only: the hide needs the keyed reading's noActive; FF note write-back not exercised). Waiting: Paul's yes to contract jjj and his own typed 'merge'.
 - RELEASED Studio 3.10.30 on Paul's own "Yes and merge" (also his yes to jjj): PR 190, squash `9793292`; Tests run 49080580365 on `55dbda7` success; resynced; Publish run 49080679820 deploy success; ZIP sent. Next: the Fix Skills chat installs it.
+- INSTALLED Studio 3.10.30 on Paul's laptop (fingerprint 7261ea837755fd6c, 85 files; backup of 3.10.29 first; live site 3.10.30). Next on Paul's side: keyed Load + Save on the test client. FREEZE: build nothing.
