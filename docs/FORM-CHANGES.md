@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.35: 13 December 2026 (the Fix Skills chat's real test of 3.10.34)
 
-- No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm). The quote reading asks for `proposalKind` (fna / reduced / shortfall, used on reading only, never saved); reader 3.10.35 (READS.proposalKind). A BrightRock "Cover Proposal" in a policy folder is a servicing FNA quote by its name; a file in "Quotes (Accepted)" is a signed copy.
+- No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm). The quote reading asks for `proposalKind` (fna / reduced / shortfall, used on reading only, never saved); reader 3.10.35 (READS.proposalKind). A BrightRock "Cover Proposal" in a policy folder is a servicing FNA quote by its name; a file in "Quotes (Accepted)" is a signed copy. A debt's missing instalment and bank: the current Fact Find first (before any classic overview), an overview's R0 beside a lump sum is never an instalment (no key).
 
 ## Client Overview Studio 3.10.34: 13 December 2026 (the Fix Skills chat's GO, Paul's 15:22 rule)
 

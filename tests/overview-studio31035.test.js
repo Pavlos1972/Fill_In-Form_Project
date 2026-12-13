@@ -116,3 +116,48 @@ test('a saved servicing FNA from a Cover Proposal read before 3.10.35 is read ag
   const html = app('overview.html');
   for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=20261213f'));
 });
+
+/* ---------- item 6 again (same real client on 3.10.34): a named debt line with no bank and R0, an OLD classic overview's 0 ---------- */
+function debtLine(s, extra) {
+  const p = s.blocks.policies.items[0], l = store.newLine('debt', {});
+  Object.assign(l, { debt: 'House - Elmwood', bank: '', term: '20 years', life: { lump: 1250000, monthly: null }, lsd: { lump: 1250000, monthly: null }, st: 'verify', by: 'page' }, extra || {});
+  p.lines.push(l); return { p, l };
+}
+const ovData = (p, date, inst) => ({ date, blocks: [{ kind: 'policy', number: p.policyNo, debts: inst === undefined ? [] : [{ name: 'House - Elmwood', bank: '', instalment: inst }] }] });
+const OV26 = 'WR Overview - 10.02.26 - (Voss, Lena).xlsx', OV25 = 'WR Overview - 12.02.25 - (Voss, Lena).xlsx', OV24 = 'WR Overview - 24.01.24 - (Voss, Lena).xlsx';
+
+test('(6) a debt line WITH its name, no bank and R0 that an old 2024 overview gave (oldsrc, ovInst 0) takes the CURRENT Fact Find\'s instalment and bank: life and LSD R12,400, Absa, from the Fact Find; the printed name stays', () => {
+  const s = LV.build(OV, clone(LV.FF)), { l } = debtLine(s, { life: { lump: 1250000, monthly: 0 }, lsd: { lump: 1250000, monthly: 0 }, oldsrc: { 'life.monthly': { file: OV24, date: '24/01/2024' }, 'lsd.monthly': { file: OV24, date: '24/01/2024' } }, ovInst: { v: 0, file: OV24, date: '24/01/2024' }, ovFigs: { 'life.monthly': [{ v: 0, file: OV24, date: '24/01/2024' }] } });
+  assert.strictEqual(docs.policyDebtsFromFF(s), 1);
+  assert.strictEqual(l.life.monthly, 12400); assert.strictEqual(l.lsd.monthly, 12400); assert.strictEqual(l.bank, 'Absa');
+  assert.strictEqual(l.debt, 'House - Elmwood', 'the printed name stays');
+  assert.strictEqual(l.oldsrc['life.monthly'].kind, 'factfind'); assert.strictEqual(l.oldsrc.bank.kind, 'factfind');
+  assert.ok(!l.ovInst, 'the old R0 is not kept as the overview\'s instalment');
+  check.settleAll(s);
+  assert.strictEqual(l.life.monthly, 12400); assert.strictEqual(l.bank, 'Absa', 'kept after settling');
+});
+
+test('(6) three classic overviews (2026, 2025, 2024), only the 2024 one prints R0: the line ends with the Fact Find\'s R12,400 whatever order they are read in; an R0 beside a lump sum is never an instalment; a newer overview never replaces the Fact Find\'s figure', () => {
+  for (const order of [[OV26, OV25, OV24], [OV24, OV25, OV26]]) {
+    const s = LV.build(OV, clone(LV.FF)), { p, l } = debtLine(s);
+    docs.policyDebtsFromFF(s);          // the Load runs it BEFORE any classic overview (ov-ui)
+    const data = { [OV26]: ovData(p, '10/02/2026', 13000), [OV25]: ovData(p, '12/02/2025'), [OV24]: ovData(p, '24/01/2024', 0) };
+    for (const f of order) docs.applyOldFigures(s, data[f], f, data[f].date);
+    check.settleAll(s); docs.policyDebtsFromFF(s);
+    assert.strictEqual(l.life.monthly, 12400, order.join() + ': ' + l.life.monthly); assert.strictEqual(l.lsd.monthly, 12400); assert.strictEqual(l.bank, 'Absa');
+  }
+  const s = LV.build(OV, clone(LV.FF)), { p, l } = debtLine(s);
+  docs.applyOldFigures(s, ovData(p, '24/01/2024', 0), OV24, '24/01/2024');
+  assert.notStrictEqual(l.life.monthly, 0, 'an old overview\'s R0 beside the lump sum is not written');
+  const ui = app('js/ov-ui.js');
+  assert.ok(ui.indexOf('nfFF = D.policyDebtsFromFF(state)') > 0 && ui.indexOf('nfFF = D.policyDebtsFromFF(state)') < ui.indexOf('var back = function (i)'), 'the current Fact Find first, before the classic overviews are read and walked back');
+});
+
+test('(6) guards: another balance or another name is not that debt; a bank that differs is not that debt', () => {
+  const s = LV.build(OV, clone(LV.FF));
+  const a = debtLine(s, { debt: 'House - Riverside', life: { lump: 1250000, monthly: 0 } }).l;
+  const b = debtLine(s, { bank: 'Other Bank', life: { lump: 1250000, monthly: 0 } }).l;
+  const c = debtLine(s, { life: { lump: 900000, monthly: 0 } }).l;
+  docs.policyDebtsFromFF(s);
+  assert.strictEqual(a.life.monthly, 0); assert.strictEqual(b.life.monthly, 0); assert.strictEqual(c.life.monthly, 0);
+});

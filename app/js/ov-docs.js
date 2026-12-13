@@ -921,10 +921,15 @@
       calc.activeLines(p).forEach(function (l) {
         if (l.type !== 'debt' || l.paidBy === 'spouse' || !l.life || typeof l.life !== 'object' || !(calc.isNum(l.life.lump) && l.life.lump > 0) || (l.st === 'confirmed' && l.by === 'person')) return;
         var zero = function (m) { return m == null || m === '' || m === 0 || m === 'Not found'; };
-        if (!zero(l.life.monthly) || !bl(l.debt) || !bl(l.bank)) return;
-        var lt = calc.termMonths(l.term), hit = debts.filter(function (d) { if (!near(d.bal, l.life.lump)) return false; var dt = calc.termMonths(d.term); return !lt || !dt || lt === dt; });
+        /* Studio 3.10.35 (item 6 again, the Fix Skills chat's real test of 3.10.34): a line that prints the debt's NAME ('House - <town>') with no bank and an instalment of 0 (an old classic overview's R0 beside the lump sum is not a value) takes the
+           CURRENT Fact Find's instalment and bank too, when that one Fact Find debt has the same balance and term and the same name; the printed name stays */
+        if (!zero(l.life.monthly)) return;
+        var sameBank = function (d) { return bl(l.bank) || (!!d.prov && String(d.prov).trim().toLowerCase() === String(l.bank).trim().toLowerCase()); };
+        var lt = calc.termMonths(l.term), hit = debts.filter(function (d) { if (!near(d.bal, l.life.lump)) return false; var dt = calc.termMonths(d.term); return (!lt || !dt || lt === dt) && (bl(l.debt) || calc.sameDebtName(String(d.desc || d.type || ''), String(l.debt))) && sameBank(d); });
         if (hit.length !== 1) return;
-        var d = hit[0]; l.debt = d.desc || d.type || ''; if (d.prov) l.bank = d.prov;
+        var d = hit[0]; if (bl(l.debt)) l.debt = d.desc || d.type || ''; if (d.prov && bl(l.bank)) { l.bank = d.prov; l.oldsrc = l.oldsrc || {}; l.oldsrc.bank = { file: String((state.factFind && state.factFind.file) || 'the Fact Find'), date: '', kind: 'factfind' }; }
+        if (l.ovInst && l.ovInst.v === 0) delete l.ovInst;
+        if (l.ovFigs) ['life.monthly', 'lsd.monthly'].forEach(function (k) { if (Array.isArray(l.ovFigs[k])) { l.ovFigs[k] = l.ovFigs[k].filter(function (x) { return !(x && x.v === 0); }); if (!l.ovFigs[k].length) delete l.ovFigs[k]; } });
         if (calc.isNum(d.inst) && d.inst > 0) { l.life.monthly = d.inst; if (!l.lsd || typeof l.lsd !== 'object') l.lsd = { lump: null, monthly: null }; if (zero(l.lsd.monthly)) l.lsd.monthly = d.inst;
           l.oldsrc = l.oldsrc || {}; ['life.monthly', 'lsd.monthly'].forEach(function (k) { l.oldsrc[k] = { file: String((state.factFind && state.factFind.file) || 'the Fact Find'), date: '', kind: 'factfind' }; }); }
         l.st = 'verify'; delete l.match; n0++;
@@ -2578,7 +2583,7 @@
         if (l.type === 'debt') { var dd = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)) && s(x.name) && l.debt && (calc.sameDebtName(s(x.name), l.debt) || (!!l.docDebt && calc.sameDebtName(s(x.name), l.docDebt))); })[0];
           /* Studio 3.10.2: the overview may name the one debt differently from the schedule (Bond - <town> against House - <town>): with ONE debt in the block and ONE debt line on this policy or quote, they are the same debt */
           if (!dd) { var one = (Array.isArray(b.debts) ? b.debts : []).filter(function (x) { return x && calc.isNum(n(x.instalment)); }), mine = calc.activeLines(ow.o).filter(function (x) { return x.type === 'debt'; }); if (one.length === 1 && (Array.isArray(b.debts) ? b.debts : []).length === 1 && mine.length === 1) dd = one[0]; }
-          if (dd) { v = n(dd.instalment); var ffBal = ((state.factFind && state.factFind.facts && state.factFind.facts.debts) || []).filter(function (fd) { return fd && (calc.sameDebtName(s(fd.desc || fd.type), l.debt) || (!!l.docDebt && calc.sameDebtName(s(fd.desc || fd.type), l.docDebt))); }).map(function (fd) { return n(fd.bal); }); if (calc.lumpLike(v, l, ow.o, [n(dd.lump)].concat(ffBal))) v = null; } }          /* Studio 3.10.17 (g): a cover amount is never the instalment */
+          if (dd) { v = n(dd.instalment); var ffBal = ((state.factFind && state.factFind.facts && state.factFind.facts.debts) || []).filter(function (fd) { return fd && (calc.sameDebtName(s(fd.desc || fd.type), l.debt) || (!!l.docDebt && calc.sameDebtName(s(fd.desc || fd.type), l.docDebt))); }).map(function (fd) { return n(fd.bal); }); if (calc.lumpLike(v, l, ow.o, [n(dd.lump)].concat(ffBal))) v = null; if (v === 0 && l.life && calc.isNum(l.life.lump) && l.life.lump > 0) v = null; } }          /* Studio 3.10.35 (item 6): an overview's R0 beside the lump sum is not an instalment */          /* Studio 3.10.17 (g): a cover amount is never the instalment */
         else if (calc.isNum(n(b.deathIncomePortion))) v = n(b.deathIncomePortion);
         if (!calc.isNum(v)) return;
         if (!isFF(file)) { var w0 = l.oldsrc && l.oldsrc[keys[0]], cv0 = cellGet(l, keys[0]); if (w0 && w0.file && w0.kind !== 'factfind-json' && !isFF(w0.file) && w0.file !== String(file) && calc.isNum(cv0) && !(l.ovFigs && Array.isArray(l.ovFigs[keys[0]]) && l.ovFigs[keys[0]].some(function (x) { return x && x.file === w0.file; }))) ovFig(l, keys[0], cv0, w0.file, w0.date);          // the figure an earlier Load took from another overview
@@ -2588,7 +2593,7 @@
            Fact Find is checked; it fills the box only when the Fact Find has none for this debt, and then it replaces the quote's own figure (the quote's recover-from cover is never the instalment). An older Fact Find PDF keeps the old rule. */
         if (l.type === 'debt' && !isFF(file)) {
           if (!(l.ovInst && calc.isNum(l.ovInst.v) && l.ovInst.file !== String(file) && oldDkey(l.ovInst.date) > oldDkey(d))) l.ovInst = { v: v, file: String(file), date: d };          // Studio 3.10.25 (item 4): a newer overview's figure stays when an older one is read
-          var ffHas = l.oldsrc && ['life.monthly', 'lsd.monthly'].some(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind === 'factfind-json'; });
+          var ffHas = l.oldsrc && ['life.monthly', 'lsd.monthly'].some(function (k) { return l.oldsrc[k] && (l.oldsrc[k].kind === 'factfind-json' || l.oldsrc[k].kind === 'factfind'); });          /* Studio 3.10.35: the current Fact Find's figure (3.10.34 item 6) is never replaced by an overview's */
           if (ffHas || l.paidBy === 'spouse') return;
           keys.forEach(function (key) {
             var p = key.split('.'), c = l[p[0]]; if (!c || typeof c !== 'object' || c.monthly === 'N/A') return;
