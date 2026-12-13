@@ -549,10 +549,9 @@
       var bob = bkOf(it, it.key), broker = !not && (has || it.ffBroker) ? bob.text : '-';          /* Studio 3.5.3 (items 4, 5): Wealth Revolution (Valerie / Cameron), another broker, or not known */
       return [{ content: t(w ? calc.WILL_LEGACY : r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (!not && (has || it.ffBroker) ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(calc.clientShown(it) + (r[0] === 'shortterm' ? (calc.clientShown(it) ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')),          /* Studio 3.10.19 (item u): the approved client text, never the raw note */ styles: { halign: 'left', fontSize: FS.small + 1 } }];
     });
-    /* Studio 3.10.36 (C4, the Fix Skills chat's sweep): a completely empty row (no provider, no plan, no broker, no note) is never printed */
+    /* Studio 3.10.36 (C4, the Fix Skills chat's sweep): never a completely empty row (no provider, no plan, no broker, no note): the row the content standard keeps says 'Nothing on file' */
     var blank = function (c) { var v = String(c && typeof c === 'object' ? c.content : c == null ? '' : c).trim(); return v === '' || v === '-'; };
-    rows = rows.filter(function (cells) { return !cells.slice(1).every(blank); });
-    if (!rows.length) return legacyPDF(doc, empty(doc, y, 'Nothing on file.'), state);
+    rows.forEach(function (cells) { if (cells.slice(1).every(blank)) { if (cells[1] && typeof cells[1] === 'object') cells[1].content = t('Nothing on file'); else cells[1] = t('Nothing on file'); } });
     /* Studio 3.10.20: the Capital Legacy amber line is an internal check (Checks panel only): never in the Note column */
     return legacyPDF(doc, table(doc, y, { draw: drawOv,  head: [['Item', 'Provider', 'Plan / detail', 'Broker', 'Note']], colw: [48, 52, 52, 36, 85], align: ['left', 'left', 'left', 'left', 'left'], body: rows }), state);          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }

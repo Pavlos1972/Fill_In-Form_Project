@@ -1220,7 +1220,7 @@
         if (!line) { res.unmatched.push((num || q.number || 'a quote') + ' (no death-related line)'); return; }
         var cur = line.life && typeof line.life === 'object' ? line.life.monthly : null;
         var via0 = String((line.via && line.via['life.monthly']) || '');
-        if (calc.isNum(cur) && !(line.oldsrc && line.oldsrc['life.monthly']) && !/^from (policy |the BrightRock email)/.test(via0)) return;          // the quote printed it, or a person typed it: kept. Studio 3.10.26 (item 3): the e-mail comes first, before the policy's figure, and a re-read e-mail updates its own
+        if (calc.isNum(cur) && !(line.oldsrc && line.oldsrc['life.monthly']) && !/^from (policy |the BrightRock email|the FNA )/.test(via0)) return;          /* Studio 3.10.36 (D11): the e-mail comes before the FNA of the same review */          // the quote printed it, or a person typed it: kept. Studio 3.10.26 (item 3): the e-mail comes first, before the policy's figure, and a re-read e-mail updates its own
         if (line.oldsrc) delete line.oldsrc['life.monthly'];          /* Studio 3.8 (Paul, item 6): the quote's own e-mail comes before an overview or a Fact Find */
         if (!line.life || typeof line.life !== 'object') line.life = { lump: null, monthly: null };
         line.life.monthly = v; line.via = line.via || {}; line.via['life.monthly'] = 'from the BrightRock email' + (date ? ' ' + dm(date) : '');

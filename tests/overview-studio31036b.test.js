@@ -44,11 +44,11 @@ test('(B3) the "Searching the client folder..." bars are cleared when the Load e
 });
 
 /* ---------- C4: one Will & legacy row; no completely empty row ---------- */
-test('(C4) a Capital Legacy will and legacy plan are ONE row "Will & legacy protection plan"; a completely empty block-11 row is never printed', () => {
+test('(C4) a Capital Legacy will and legacy plan are ONE row "Will & legacy protection plan"; a completely empty block-11 row says Nothing on file on the PDF', () => {
   assert.strictEqual(calc.willLegacySame({ company: 'CL', product: 'Will' }, { company: 'Capital Legacy', policyNo: 'PN100200' }), true);
   assert.strictEqual(calc.willLegacySame({ company: 'Old Bank Trust' }, { company: 'Capital Legacy', policyNo: 'PN100200' }), false);
   assert.strictEqual(calc.willLegacySame({}, { company: 'Capital Legacy' }), true, 'an empty will row is never a second row');
-  assert.match(app('js/ov-pdf.js'), /rows = rows\.filter\(function \(cells\) \{ return !cells\.slice\(1\)\.every\(blank\); \}\);/);
+  assert.match(app('js/ov-pdf.js'), /if \(cells\.slice\(1\)\.every\(blank\)\) \{[^\n]*Nothing on file/);
   assert.match(app('js/ov-present.js'), /calc\.willLegacySame\(wl, lg\)/);
 });
 

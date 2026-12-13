@@ -82,9 +82,7 @@ srv.listen(0, async () => {
     ok(L.pols.every(x => x.ff && !x.notInFF), '(0) each schedule joined a Fact Find row (none is "Not in the Fact Find")');
     ok((L.pols.filter(x => x.no === '900000001')[0] || {}).type === 'keyman', '(0) the Business Keyman schedule is a keyman policy');
     const D = (await p.evaluate(() => window.__dlgs)).filter(d => /Insurer X/.test(d.text));          // Lena's own BrightRock row has no schedule here: it is asked about as before
-    ok(D.length === 1, '(3) ONE Insurer X Personal or business question (the leftover row only; the four schedules settle themselves by their labels): ' + D.length + ' ' + JSON.stringify(D.map(d => d.text.slice(0, 120))));
-    ok(D.length >= 1 && /Income Cover Delta/.test(D[0].text) && /no policy number/.test(D[0].text), '(3) the question names the row by its Fact Find product and cover: ' + JSON.stringify(D[0] && D[0].text.slice(0, 200)));
-    ok(D.length >= 1 && D[0].btns.some(x => /^cancel:Cancel$/.test(x)), '(3) the question has a Cancel button: ' + JSON.stringify(D[0] && D[0].btns));
+    ok(D.length === 0, '(3) Studio 3.10.36 (B2, Paul 13/12): NO Personal or business question any more: the leftover row is personal unless a document says business: ' + D.length + ' ' + JSON.stringify(D.map(d => d.text.slice(0, 120))));
     ok(L.left.length === 1 && L.left[0].type === null, '(3) Cancel changed nothing: the leftover row has no type chosen: ' + JSON.stringify(L.left));
     ok(!(await p.$('dialog.ptypedlg[open]')), '(3) Cancel closed the question');
     /* (1) and the mixed table (2) on the Studio */
