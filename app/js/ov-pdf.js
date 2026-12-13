@@ -493,7 +493,7 @@
     var cellOf = function (g, k) {
       var c = g[k], zero = g.astuteZero && g.astuteZero.list && g.astuteZero.list.indexOf(k) >= 0, has = c && calc.isNum(c.amount) && c.amount > 0;
       var src = c && c.from === 'astute' ? 'Astute ' + (c.date || '') : (g.statementDate ? 'Statement ' + g.statementDate : (g.src && g.src.kind === 'factfind' ? 'Fact Find' : '')), d = c && c.from === 'astute' ? c.date : g.statementDate, yr = calc.olderYear(state, d);
-      return { amount: has ? (k === 'ip' ? PM(c.amount) : A(c.amount)) : (zero ? 'Not supplied' : 'N/A'), ends: c && c.endAge != null && c.endAge !== '' && c.endAge !== 'Not found' ? (/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : String(c.endAge)) : 'N/A', wait: k === 'ip' ? (g.ipWaiting || 'N/A') : 'N/A', src: has || zero ? src + (yr ? '  [' + yr + ']' : '') : 'N/A' };          /* Studio 3.8 (3.7.1 b): N/A, never a dash */
+      return { amount: has ? (k === 'ip' ? PM(c.amount) : A(c.amount)) : (zero ? 'Not supplied' : 'N/A'), ends: c && c.endAge != null && c.endAge !== '' && c.endAge !== 'Not found' ? (/^\d+$/.test(String(c.endAge)) ? 'To age ' + c.endAge : String(c.endAge)) : 'N/A', wait: calc.groupWait(g, k) || 'N/A',          /* Studio 3.10.32 (item 18) */ src: has || zero ? src + (yr ? '  [' + yr + ']' : '') : 'N/A' };          /* Studio 3.8 (3.7.1 b): N/A, never a dash */
     };
     var body = ROWS.map(function (r) {
       var cs = gs.map(function (g) { return cellOf(g, r[0]); }), join = function (f) { return cs.map(f).join('\n'); };
@@ -522,7 +522,7 @@
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), fs = calc.retirementFunds(state), tt = calc.fundTotals(state), sh = calc.fundShow(tt);          // Studio 3.10.17 (e): never R0.00 for nothing
     if (!fs.length) return empty(doc, y, 'No retirement funds in place.');
     var rows = fs.map(function (f) {
-      var ee = calc.isNum(f.employee) ? PMP(f.employee) + (f.employeeFrom ? '\n(' + f.employeeFrom + ')' : '') : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
+      var ee = f.employee === 'N/A' ? 'N/A' : calc.isNum(f.employee) ? PMP(f.employee) + (f.employeeFrom ? '\n(' + f.employeeFrom + ')' : '') : (f.employerFund ? 'POI needed' : '-'), er = f.employer === 'N/A' ? 'N/A' : (calc.isNum(f.employer) ? PMP(f.employer) : 'POI needed');
       return [{ content: t(calc.tradeName(f.provider) + '\n' + (f.product || '') + (f.administrator ? '\nadministered by ' + f.administrator : '') + (f.employerFund ? '\nThrough employer' : '') + '\n' + bkLine(f.item)), ov: { tick: bkOf(f.item).st }, styles: { halign: 'left', fontStyle: 'bold', cellPadding: { top: 2, bottom: 2, left: 9, right: 2 } } },          /* Studio 3.5.3 (item 4): the broker on record (Paul: the Retirement funds page had none) */ center(f.type), center(calc.numShown(f).text || 'Not on file'), center(f.startDate || 'Not on file'), right(A(f.value)), { content: t(srcLine(f.source, f.date, state)), styles: { halign: 'left' } },
         right(ee + (f.words ? '\n' + t(calc.contribLine(f.words)) : '')), right(er), right(calc.isNum(f.rate) ? PC(f.rate) + (f.basis ? '\n' + t(f.basis) : '') : (f.basis ? t(f.basis) : '-'))];
     });

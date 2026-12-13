@@ -76,8 +76,8 @@ test('the policy folder carries the same number as Astute: it is shown as the po
 });
 
 test('versions: the Studio is 3.10.26, the reader stays 3.10.24', () => {
-  assert.ok(['3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31'].includes(docs.READER), docs.READER);
-  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=2026121(?:2d|2e|2f|2g|3a|3b)'), f));
+  assert.ok(['3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32'].includes(docs.READER), docs.READER);
+  ['ov-schema', 'ov-docs'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=2026121(?:2d|2e|2f|2g|3a|3b|3c)'), f));
 });
 
 /* ---- Studio 3.10.26 ONE BRIEF (WR Skills Fixes 1, Paul's GO 12/12 18:45), items 2, 3 and 4. Invented client Lena Voss, invented numbers. Each fails on 3.10.25. ---- */
@@ -170,7 +170,7 @@ test('(2) the counter offer says Signed once a signed copy of it exists, else wa
   const { s, c } = signedPair();
   assert.ok(/waiting for signature/i.test(calc.counterBadge(s, c)));
   docs.signedCopies(s, [{ name: 'BR COL Quote - 130000006 - (L Voss) - signed.pdf', rel: ['Quotes (Accepted)'] }]);
-  assert.ok(/signed/i.test(calc.counterBadge(s, c)) && !/waiting/i.test(calc.counterBadge(s, c)), calc.counterBadge(s, c));
+  assert.ok(/signed|accepted/i.test(calc.counterBadge(s, c)) && !/waiting/i.test(calc.counterBadge(s, c)), calc.counterBadge(s, c));          // Studio 3.10.32 (item 4): a signed copy in Quotes (Accepted) makes the quote accepted
 });
 
 test('(2) the Studio shows the two quotes in full, the signed one on top: no folded grey line, no View letter on the signed quote', () => {
@@ -247,7 +247,7 @@ test('3.10.27: a benefit is never taken from a running sentence, only from the b
 });
 
 test('3.10.27: the page version; the Load reads the Capital Legacy letter in lines (pdfLines), decoded', () => {
-  assert.ok(['3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31'].includes(OV.schema.pageVersion) || /^3\.10\.(2[89]|[3-9]\d)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
+  assert.ok(['3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32'].includes(OV.schema.pageVersion) || /^3\.10\.(2[89]|[3-9]\d)$/.test(OV.schema.pageVersion), OV.schema.pageVersion);
   const ui = app('js/ov-ui.js'), i = ui.indexOf("block === 'other' && /\\.pdf$/i.test(file.name)"), seg = ui.slice(i, i + 700);
   assert.ok(i > 0 && /OV\.view\.pdfLines\(file, 6\)/.test(seg) && /D\.puaDecode\(t\)/.test(seg), 'pdfLines first, then decoded');
 });

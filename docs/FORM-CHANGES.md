@@ -4,6 +4,13 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.32: 13 December 2026 (the Fix Skills chat's GO 13/12, 17 WRONG-data items, Paul's corrections of 14:48)
+
+- Contract revision **lll** (to be approved): optional `astuteNoValue` { `date`, `paid` } on an investment / fund item, `past` { company, product, policyNo, premium, src } on the medical aid item, `header.folderNums` { date, file, list }, `numFixed.agree`, `premiumPayer` on an investment / RA; a quote's `statusBy` may be `signed`. Items 18-22 (13/12, added): the group table's lump sum disability waiting period; the Astute broker line on an added item; rule 56 (employer as premium payer = employer contribution); a Fact Find PRESET legacy provider is no answer (the Fact Find's `leg_prov` / `has_legacy` with status preset are not read); `will_where` = 'Other provider' takes `will_where_other`. No Fact Find id or list changed.
+- Guards on opening and after a Load (no key): a line's monthly figure equal to its premium (another insurer's policy), a Liberty severe illness / lump sum disability amount under life cover, a preserver fund filed as a group pension, a past medical aid provider when the Fact Find says None, an empty quote (one amber check each, `guard.*`).
+- `folders.js` and `folders-ui.js` (shared by the Fact Find, the Risk Application, the Investment Application and the Studio): Review-named Servicing folders and RGAR sub-folders are listed on Load; after a verified Save of the overview JSON the client's folder keeps one overview JSON of that review. Tags `?v=20261213c` on all four pages. No id or list changed.
+- Reader 3.10.32: READS `astuteValue` and `linePrem` (Astute reports read by an older reader are read again once on the next Load).
+
 ## Client Overview Studio 3.10.31: 13 December 2026 (Paul's GO 13/12 14:04 and 14:06, relayed by the Fix Skills chat)
 
 - Contract revision **kkk** (APPROVED): optional `funeral.childScale` [{ `band`, `amount` }] on a group risk item (the children's funeral scale by age) and optional `fromAstute` { `date`, `file`, `page` } on a policy, investment or group item added from the newest Astute because it is not in the Fact Find (rule 49). Also the optional `lsd.waiting` (the lump sum disability's own waiting period, from the group reading's `lsdWaiting`). No key removed or renamed.
