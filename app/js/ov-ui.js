@@ -1190,7 +1190,7 @@
       if (!open) return '<article class="qcard folded" data-row="' + p + '">' + head + '</article>';
       return '<article class="qcard" data-row="' + p + '">' + head + '<div class="grid qh">' +
         lab('Requested', boolSel(p + '.requested', 'Requested', 'Not requested')) + lab('Note', area(p + '.note', 2), 'wide') + lab('Current value (R p.m. gross)', inp(p + '.currentValuePm', 'money')) +
-        lab('Future value (R p.m. gross)', inp(p + '.futureValuePm', 'money')) + lab('ACI (%)', inp(p + '.aci', 'pct')) + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + '</div></article>';
+        lab('Future value (R p.m. gross)', inp(p + '.futureValuePm', 'money')) + lab('Annual contribution increase (%)', inp(p + '.aci', 'pct')) + lab('Premium (R p.m.)', inp(p + '.premium', 'money')) + '</div></article>';
     }).join('') || emptyLine('No goal analysis report requested.')) + '<div class="adders"><button type="button" class="addrow" data-upc="goals" title="Opens the client\'s own folder: pick the report and the page reads it">+ Add goal report&hellip;</button></div></section>';
   }
   function goalsPage() { return pnote('This review\'s investment quotes and goal analysis reports; a quote from an earlier year is not shown.') + proposedBlock() + goalsBlock(); }
@@ -2006,8 +2006,9 @@
     } else if (block === 'payback') {          /* Studio 3.10.10 (row 11): a note on its policy, never cover */
       var pbk = D.applyPayback(state, data, name); res.msg = pbk.msg; if (!pbk.matched) res.warn = true; else res.item = pbk.item;
     } else if (block === 'astute') {
-      var a = D.applyAstute(state, data, name);
-      res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : ''); if (a.unmatched.length) res.warn = true;
+      var a = D.applyAstute(state, data, name), an = D.setAstuteNone(state, data, name, cls.date);
+      var anx = D.recordNums(state, 'astute', data, name, (data && data.reportDate) || cls.date) ? D.numberFix(state) : [];          /* Studio 3.10.30 (item 4): the policy number safeguard */          /* Studio 3.10.30 (item 1): the newest Astute's "no active policy" providers */
+      res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : '') + (an ? ' Astute finds no active policy with ' + an.providers.join(', ') + '.' : '') + (anx.length ? ' Policy number corrected (the Astute report and the classic overview agree): ' + anx.map(function (it) { return it.numFixed.old + ' to ' + it.numFixed.new; }).join(', ') + '.' : ''); if (a.unmatched.length) res.warn = true;
       [[a.policies, 'current policies'], [a.group, 'group benefits']].forEach(function (g) {                          // round 1.1: the fallback for what has no schedule or statement
         var r = g[0]; if (!r) return;
         if (r.filled.length) res.msg += ' Filled from this Astute report (no ' + (g[1] === 'current policies' ? 'schedule' : 'statement') + ' was read for them): ' + r.filled.join(', ') + '.';
@@ -2085,6 +2086,8 @@
     var clText = null, clPua = false;          /* Studio 3.10.26 (item 4): clPua = the PDF's text was in the private font code (decoded) */
     if (block === 'other' && /\.pdf$/i.test(file.name) && OV.view && (OV.view.pdfLines || OV.view.pdfText)) local = Promise.resolve().then(function () { return OV.view.pdfLines ? OV.view.pdfLines(file, 6) : OV.view.pdfText(file, 6); })          /* Studio 3.10.27 (WR Skills Fixes 1's post-install audit): the letter read in LINES with " | " between cells, so its table is seen (pdfText gives it flat) */.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; clText = D.puaDecode(t); clPua = clText !== String(t || ''); return /capital\s*legacy/i.test(clText) || (cls && cls.clWelcome) ? D.clPlanFromText(clText) : null; }).catch(function () { return null; });
     if (block === 'policies' && /\.pdf$/i.test(file.name) && OV.view && OV.view.pdfLines) local = Promise.resolve().then(function () { return OV.view.pdfLines(file, 12); }).then(function (t) { if (!String(t || '').replace(/[\s|]/g, '').length) { scan = true; return null; }          /* a text layer with NOTHING in it: a scan (Print-to-PDF of pictures) */ return D.libertyFromText(t); }).catch(function () { return null; });          /* Studio 3.10.7: a Liberty schedule is read on this computer first */
+    /* Studio 3.10.30 (items 1 and 2): an Astute report's "no active policy" providers and a goal report's shortfall contribution and its yearly increase are also read from the PDF's own text on this computer */
+    var sideText = (block === 'astute' || block === 'goals') && /\.pdf$/i.test(file.name) && OV.view && (OV.view.pdfLines || OV.view.pdfText) ? Promise.resolve().then(function () { return OV.view.pdfLines ? OV.view.pdfLines(file, 40) : OV.view.pdfText(file, 40); }).then(function (t) { return Array.isArray(t) ? t.join('\n') : String(t || ''); }).catch(function () { return ''; }) : Promise.resolve('');
     var get = local.then(function (lc) { if (lc) return lc;
       /* Studio 3.10.9 (the Fix Skills chat's real-file audit, fault 9): a scanned schedule with no text layer is read as pictures, each page turned upright first */
       if (scan && read && OV.view.pageImagesUpright) return OV.view.pageImagesUpright(file, 12).then(function (pi) { progStep(nb, 28, 'Reading the scanned pages (turned upright)…'); if (!pi.pages.length) throw new Error('The scan has no pages that could be drawn.'); lastScan = { file: file.name, turns: pi.pages.map(function (p) { return p.turn; }), images: pi.pages.length }; return D.readWithClaude({ apiKey: key.apiKey, model: key.model, images: pi.pages, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
@@ -2092,7 +2095,10 @@
       if (read && block === 'other' && clPua && clText && /capital\s*legacy/i.test(clText) && clText.replace(/\s/g, '').length > 40) return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: block, text: clText, textLabel: 'THE CAPITAL LEGACY LETTER (its text, decoded)', ctx: ctx }).then(function (r) { return r.data; }).catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; });
       return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
       .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : null; });
-    return get.then(function (data) {
+    return Promise.all([get, sideText]).then(function (both) {
+      var data = both[0], st = both[1];
+      if (st && block === 'goals') { var gt = D.goalFromText(st); if (gt) { data = data || { kind: /egar|education/i.test(file.name) ? 'egar' : 'rgar' }; if (gt.premium !== null) data.premium = gt.premium; if (gt.aci !== null) data.aci = gt.aci; } }          /* Studio 3.10.30 (item 2): the report's own text wins for the premium and its increase */
+      if (st && block === 'astute' && data) data.noActiveText = D.astuteNoActive(st);          /* Studio 3.10.30 (item 1) */
       var notice = '';
       if (data && D.isEmptyRead(block, data)) {
         if (block === 'followup') { notice = 'Read: nothing new for these covers'; data = { items: {} }; }          // the notes were read; they say nothing about medical aid, gap cover, will, legacy plan or short-term: not an error
@@ -2245,7 +2251,9 @@
     var textP = xl ? file.arrayBuffer().then(function (b) { return D.xlsxText(new Uint8Array(b), inflateRaw); }) : (pdf && OV.view && OV.view.pdfLines ? Promise.resolve().then(function () { return OV.view.pdfLines(file, 60); }) : Promise.resolve(''));
     var done = function (data, how) {
       var r = D.applyOldFigures(state, data, file.name, (cls && cls.date) || ''); check.settleAll(state); D.logDoc(state, file.name, 'oldfig', 'read');
+      var nfx = !isFF && data && D.recordNums(state, 'classic', data, file.name, r.date) ? D.numberFix(state) : [];          /* Studio 3.10.30 (item 4): the policy number safeguard */
       var more = D.oldReport(state, before, data, file.name).map(function (m) { return { msg: m, warn: !/ filled from /.test(m) }; });
+      if (nfx.length) more.push({ msg: 'Policy number corrected (the Astute report and the classic overview agree): ' + nfx.map(function (it) { return it.numFixed.old + ' to ' + it.numFixed.new; }).join(', ') + '.', warn: true });
       return { msg: file.name + ': ' + what + ' (' + how + '): ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from it (named in Checks); amber until you tick it.' : 'it gives no missing figure.'), warn: !!r.filled.length, more: more };
     };
     return textP.catch(function () { return ''; }).then(function (t) {

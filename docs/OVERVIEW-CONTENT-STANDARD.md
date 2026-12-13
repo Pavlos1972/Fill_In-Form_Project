@@ -87,6 +87,9 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Retirement and pension / provident funds | Through employer | yes | yes | yes |
 | Retirement and pension / provident funds | administered by | yes | yes | yes |
 | Retirement and pension / provident funds | POI needed | yes | yes | yes |
+| Retirement and pension / provident funds | A Fact Find investment or fund row of a provider the newest Astute has no active policy with (and no own newer document): NOT shown, not counted (Studio 3.10.30) | no | no | no |
+| Retirement and pension / provident funds | 'Astute dd/mm/yyyy: <provider> has no active policy - the Fact Find row is not shown.' (an amber check, Studio 3.10.30) | if any | no | no |
+| Every section | 'Policy number corrected from <old> to <new> (Astute dd/mm/yyyy and classic overview dd/mm/yyyy agree).' / 'Policy number differs: <item> vs <document> (<document> dd/mm/yyyy) - check.' (amber checks, Studio 3.10.30) | if any | no | no |
 | Retirement and pension / provident funds | Total employer contributions: POI needed | yes | yes | if any |
 | Retirement and pension / provident funds | Fact Find | yes | yes | yes |
 | Retirement and pension / provident funds | Value: two sources disagree. | yes | no | no |
@@ -173,6 +176,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Investments & goals | No investment quotes this review. | yes | no | no |
 | Investments & goals | Goal analysis reports | yes | no | no |
 | Investments & goals | Retirement Goal Analysis Report (RGAR) | yes | no | no |
+| Investments & goals | A goal report's line: current value p.m. · future value p.m. · annual contribution increase · premium (the report's 'Monthly recurring contribution required to fund remaining shortfall' and its 'Debit order increases every year at' %, never the client's existing RA contribution; an older report says the year it was done) (Studio 3.10.30) | if any | if any | if any |
 | Investments & goals | Client did not request one at this time. | yes | no | no |
 | Every section | To check | yes | no | no |
 | Every section | Accept | yes | no | no |

@@ -174,14 +174,14 @@ test('(s) an Astute report read before 3.10.17 is read again ONCE on the next Lo
   s.documents = [{ id: 'd1', file: F, block: 'astute', how: 'read', at: '2026-12-11T08:00:00.000Z', reader: '3.10.16' }];
   assert.strictEqual(docs.READS.fundNewest, '3.10.17');
   assert.strictEqual(docs.staleFiles(s)[F], 'astute', 'read again once');
-  s.documents.push({ id: 'd2', file: F, block: 'astute', how: 'read', at: '2026-12-11T09:00:00.000Z', reader: '3.10.17' });
+  s.documents.push({ id: 'd2', file: F, block: 'astute', how: 'read', at: '2026-12-11T09:00:00.000Z', reader: docs.READER });          // Studio 3.10.30: a reader at least as new as every READS entry (3.10.30 asks an Astute for noActive)
   assert.ok(!docs.staleFiles(s)[F], 'then never again');
 });
 
 test('3.10.18: the page, the reader, the contract revision ccc and the tags', () => {
-  assert.ok(['3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.18', '3.10.24'].includes(docs.READER), docs.READER);
+  assert.ok(['3.10.18', '3.10.19', '3.10.20', '3.10.21', '3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.18', '3.10.24', '3.10.30'].includes(docs.READER), docs.READER);
   const h = src('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'filesync'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[cdefg]|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g)'), f));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-present', 'ov-pdf', 'filesync'].forEach(f => assert.match(h, new RegExp('js/' + f + '\\.js\\?v=(?:20261211[cdefg]|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a)'), f));
   assert.match(src('index.html'), /js\/filesync\.js\?v=20261211c/);
   assert.ok(/Revision ccc/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'the contract names revision ccc');
 });
