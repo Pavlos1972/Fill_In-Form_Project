@@ -216,3 +216,4 @@ Keep the rates-of-return work and add: (1) RATES OF RETURN + READING RULE: every
 - Full browser suite on 3.10.30: 4,324 checks passed; 3 scripts failed only on old version / reader pins (t-overview-reread, t-overview-studio3102, t-overview-studio3103): widened, rerun ALL PASSED.
 
 - The Fix Skills chat: 3.10.30 RETEST PASSED on `ac835e0` (2,016/0; goldens; full Load/Save/PDF on the real test-client folder, no errors; items 1, 2, 4 PASS; the real Astute is image-only: the hide needs the keyed reading's noActive; FF note write-back not exercised). Waiting: Paul's yes to contract jjj and his own typed 'merge'.
+- RELEASED Studio 3.10.30 on Paul's own "Yes and merge" (also his yes to jjj): PR 190, squash `9793292`; Tests run 49080580365 on `55dbda7` success; resynced; Publish run 49080679820 deploy success; ZIP sent. Next: the Fix Skills chat installs it.
