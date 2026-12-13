@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.33: 13 December 2026 (Paul's YES 13/12 15:41, relayed by the Fix Skills chat)
+
+- 3.10.32 item 10 back ON (one overview JSON per review after a verified Save). No key, no Fact Find id or list changed. Tags `?v=20261213d` (ov-schema, ov-ui).
+
 ## Client Overview Studio 3.10.32: 13 December 2026 (the Fix Skills chat's GO 13/12, 17 WRONG-data items, Paul's corrections of 14:48)
 
 - Contract revision **lll** (to be approved): optional `astuteNoValue` { `date`, `paid` } on an investment / fund item, `past` { company, product, policyNo, premium, src } on the medical aid item, `header.folderNums` { date, file, list }, `numFixed.agree`, `premiumPayer` on an investment / RA; a quote's `statusBy` may be `signed`. Items 18-22 (13/12, added): the group table's lump sum disability waiting period; the Astute broker line on an added item; rule 56 (employer as premium payer = employer contribution); a Fact Find PRESET legacy provider is no answer (the Fact Find's `leg_prov` / `has_legacy` with status preset are not read); `will_where` = 'Other provider' takes `will_where_other`. No Fact Find id or list changed.

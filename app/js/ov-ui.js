@@ -239,8 +239,8 @@
     if (forceAs || state.newer || !fileHandle || !FU || !FU.prepareRename) return Promise.resolve(null);
     return FU.prepareRename(fileHandle, ovJsonName() + '.json', folderInfo()).catch(function () { return null; });
   }
-  /* Studio 3.10.32 (item 10) switched OFF before release (the Fix Skills chat, Paul's standing rule: NOTHING is deleted in OneDrive without his yes): the older overview JSON of the review is kept until 3.10.33 MOVES it into the client's '_to_delete (dd.mm.yy)' folder instead */
-  var ONE_OVERVIEW_ON = false;
+  /* Studio 3.10.33 (Paul's YES 13/12 15:41, relayed by the Fix Skills chat): item 10 back ON: after a verified Save the older overview JSON of the same client and review year in that folder is deleted, and the Save message says so (3.10.32 shipped it OFF) */
+  var ONE_OVERVIEW_ON = true;
   function saveJson(forceAs) { var prep = null; return prepRename(forceAs).then(function (p) { prep = p; return askWrite(forceAs ? [] : [fileHandle, ffHandle]); }).then(ownGuard).then(function () { return saveJsonNow(forceAs, prep); }); }
   function saveJsonNow(forceAs, prep) {
     if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return Promise.resolve(); }
