@@ -889,7 +889,7 @@
     });
     var order = schema.OTHER_KEYS.map(function (k) { return k.key; }); s.blocks.other.items.sort(function (a, b) { return order.indexOf(a.key) - order.indexOf(b.key); });
     s.creditMoved = moveCreditLife(s);          // Studio 3.10.17 (h): not saved
-    s.dups = dedupeQuotes(s);                                                                                  // not saved: how many extra copies of a quote were dropped on opening (the screen says so)
+    s.dups = dedupeQuotes(s); dropEmptyQuotes(s);                                                                                  // not saved: how many extra copies of a quote were dropped on opening (the screen says so)
     s.flattened = 0; s.blocks.policies.items.forEach(function (it) { if (flattenPolicyLines(it)) s.flattened++; });
     Object.keys(j).forEach(function (k) { if (!KNOWN[k]) other[k] = j[k]; });
     var RV = typeof FF !== 'undefined' && FF.review; s.history = RV ? RV.cleanHistory(j.history) : (Array.isArray(j.history) ? j.history.slice(-300) : []);          // Studio 3.6: the file's own change history
@@ -977,6 +977,23 @@
   /* Studio 3.10.31 (items 1-4, the Fix Skills chat 13/12, a real client audit on 3.10.30): figures that cannot be right are let go, on opening a file, after every Load and on every redraw (never one Paul typed), each with ONE amber
      check (state.guardFix, not saved): (4) an ABI above 100 (ABI is a percentage: an R100,000 benefit amount was stored as ABI 100000); (1) a funeral amount above R1,000,000 (a child scale whose figures ran together, 14200006); (2) a
      group scheme's income protector waiting period when the scheme has no income protector (copied from a personal policy); (3) a group scheme's monthly cost equal to the cent to a personal policy's premium (copied across). */
+  /* Studio 3.10.32 (item 14): a quote or proposal with nothing in it (no number, no premium, no figure, no pay-out guide, no document) is never kept: dropped when a file opens and after a Load (one amber check); a quote Paul added
+     by hand in this tab is kept while he fills it (made). Returns how many were dropped. */
+  var made = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+  function madeByHand(q) { if (made && q) made.add(q); return q; }
+  function dropEmptyQuotes(state) {
+    var B = state && state.blocks, n = 0; if (!B) return 0;
+    var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [];
+    Object.keys(B).forEach(function (bid) {
+      var bq = B[bid]; if (!bq || !Array.isArray(bq.quotes)) return;
+      var keep = bq.quotes.filter(function (q) { return !calc.emptyQuote(q) || (made && made.has(q)); });
+      if (keep.length === bq.quotes.length) return;
+      var k = bq.quotes.length - keep.length; n += k; bq.quotes = keep;
+      var one = (schema.blocksById[bid] && schema.blocksById[bid].one) || 'quote', text = k + ' empty ' + one + (k === 1 ? '' : 's') + ' (no number, premium or figures) not kept.';
+      if (!fix.some(function (x) { return x.kind === 'emptyquote' && x.block === bid; })) fix.push({ kind: 'emptyquote', block: bid, id: null, who: '', text: text });
+    });
+    return n;
+  }
   function dataGuards(state) {
     var B = state && state.blocks; if (!B) return 0;
     var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [], n = 0, typed = function (o, k) { return !!(o && o.typed && o.typed[k]); };
@@ -1000,6 +1017,40 @@
       if (str(g.ipWaiting) && !(g.ip && ((calc.isNum(g.ip.amount) && g.ip.amount > 0) || g.ip.amount === 'Not found')) && !typed(g, 'ipWaiting')) { var w = g.ipWaiting; g.ipWaiting = null; say('ipwait', 'group', g, who, 'No income protector on this scheme: the waiting period "' + w + '" is not its own (left blank).'); }
       if (calc.isNum(g.monthlyCost) && g.monthlyCost > 0 && !typed(g, 'monthlyCost')) { var same = prem.filter(function (p) { return Math.abs(p.premium - g.monthlyCost) < 0.005; })[0];
         if (same) { var mc = g.monthlyCost; g.monthlyCost = null; say('grpcost', 'group', g, who, 'Monthly cost ' + calc.fmtR(mc) + ' is the premium of ' + (calc.nameNo(same.insurer, same.policyNo) || 'a personal policy') + ', not this scheme\u2019s: left blank (only the scheme\u2019s own document gives it).'); } }
+    });
+    /* Studio 3.10.32 (item 2): a need line's monthly figure that is the line's or the policy's PREMIUM (to the cent) is never its income portion (Discovery / Old Mutual lines held the policy premium) */
+    var owners = calc.active(B.policies && B.policies.items).map(function (it) { return { x: it, block: 'policies' }; });
+    Object.keys(B).forEach(function (bid) { (B[bid] && B[bid].quotes || []).forEach(function (q) { if (q && !q.removed) owners.push({ x: q, block: bid }); }); });
+    owners.forEach(function (ow) {
+      var x = ow.x, p = x.premium, who = calc.nameNo(x.insurer, x.policyNo || x.number) || calc.tradeName(x.insurer) || 'A policy';
+      (x.lines || []).forEach(function (l) {
+        if (!l || l.removed) return;
+        if (calc.isNum(p) && p > 0 && !/bright\s*rock/i.test(String(x.insurer || '')) && l.type !== 'debt' && !(l.st === 'confirmed' && l.by === 'person')) ['life', 'lsd'].forEach(function (pid) {
+          var c = l[pid]; if (!c || typeof c !== 'object' || !calc.isNum(c.monthly) || Math.abs(c.monthly - p) >= 0.005 || (l.oldsrc && l.oldsrc[pid + '.monthly'])) return;
+          var v = c.monthly; c.monthly = null; say('lineprem', ow.block, x, who, (l.label || 'A line') + ': ' + calc.fmtR(v) + ' a month is the premium, not an income portion: left blank.');
+        });
+        /* Studio 3.10.32 (item 6): a non-BrightRock benefit line whose own name says severe illness or lump sum disability keeps its amount under THAT pillar, never under life cover */
+        var lp = l.type === 'other' && !/bright/i.test(String(x.insurer || '')) ? calc.labelPillar(l.label) : null;
+        if (lp && l.life && typeof l.life === 'object' && calc.isNum(l.life.lump) && l.life.lump > 0 && !(l.st === 'confirmed' && l.by === 'person')) {
+          if (!l[lp] || typeof l[lp] !== 'object') l[lp] = {};
+          if (!calc.isNum(l[lp].lump) || l[lp].lump === 0) { var mv = l.life.lump; l[lp].lump = mv; l.life.lump = null; say('pillar', ow.block, x, who, (l.label || 'A benefit') + ': ' + calc.fmtR(mv) + ' moved from life cover to ' + (lp === 'sev' ? 'severe illness' : 'lump sum disability') + ' (the benefit\u2019s own name).'); }
+        }
+      });
+    });
+    /* Studio 3.10.32 (item 15): a preservation fund is a retirement fund of its own kind, never a group pension */
+    calc.active(B.group && B.group.items).forEach(function (g) {
+      if (g.kind === 'risk' || g.kind === 'preservation' || typed(g, 'kind') || !/preserv/i.test([g.provider, g.product, g.fundName, g.administrator].join(' '))) return;
+      var was = g.kind; g.kind = 'preservation'; say('preserv', 'group', g, calc.tradeName(g.provider) || 'A fund', 'A preservation fund (was shown as ' + (was || 'a fund') + '): shown under Retirement funds as a preservation fund.');
+    });
+    /* Studio 3.10.32 (item 16): the Fact Find says NO medical aid: a provider and premium carried from an earlier year or document is not shown as current (kept as past, nothing deleted) */
+    var ma = state.factFind && state.factFind.facts && state.factFind.facts.other && state.factFind.facts.other.ma;
+    if (ma && String(ma.value || '').trim() === 'None') (B.other && B.other.items || []).forEach(function (it) {
+      if (!it || it.removed || it.key !== 'medical' || (it.st === 'confirmed' && it.by === 'person' && !(it.src && it.src.kind === 'previous'))) return;
+      var has = ['company', 'product', 'policyNo'].some(function (k) { return str(it[k]); }) || calc.isNum(it.premium); if (!has) return;
+      it.past = { company: it.company || null, product: it.product || null, policyNo: it.policyNo || null, premium: calc.isNum(it.premium) ? it.premium : null, src: it.src ? { kind: it.src.kind || '', file: it.src.file || '', date: it.src.date || '' } : null };
+      var nm = [calc.tradeName(it.company) || it.company, it.product].filter(Boolean).join(' ') || 'a medical aid';
+      it.company = null; it.product = null; it.policyNo = null; it.premium = null;
+      say('medical', 'other', it, 'Medical aid', 'The Fact Find says no medical aid: ' + nm + (calc.isNum(it.past.premium) ? ' (' + calc.fmtR(it.past.premium) + ' p.m.)' : '') + ' is not shown as current.');
     });
     return n;
   }
@@ -1091,5 +1142,5 @@
 
   return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
-    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dataGuards: dataGuards, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
+    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

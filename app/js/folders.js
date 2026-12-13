@@ -416,9 +416,19 @@
           for (var qr = 0; qr < qrevs.length; qr++) await files(qrevs[qr].handle, [k.name, qrevs[qr].name]);
         }
       }          // the quotes (and their change moment pay-out guides), the goal analysis reports and the proposals
+      else if (!isStandard(k.name) && !deadMarked(k.name) && /\b(rgar|egar|goal analysis|retirement goal)\b/.test(nk)) await files(k.handle, [k.name]);          /* Studio 3.10.32 (item 12): a client sub-folder like "OM - RGAR" holds the goal analysis report */
       else if (!isStandard(k.name) && !deadMarked(k.name)) {                                            // a policy folder's Comparative Quotes (never a dead policy folder's, round 2.4: Transferred, Cancelled, Lapsed, NTU, Not Taken Up, Declined or Withdrawn): a folder that never answers costs its own slice of the time (1.5), not the listing
         var cq = (function (kk) { return (async function () {
           var inner = await listDirs(kk.handle);
+          /* Studio 3.10.32 (item 5): a Servicing folder keeps one folder per review ("<Surname, Name> - (Review '25)") with its own Comparative Quotes: those are listed too */
+          for (var jr = 0; jr < inner.length; jr++) if (/review/.test(norm(inner[jr].name)) && !/comparative quotes/.test(norm(inner[jr].name)) && !deadMarked(inner[jr].name)) {
+            var rin = await listDirs(inner[jr].handle);
+            for (var jq = 0; jq < rin.length; jq++) if (/comparative quotes/.test(norm(rin[jq].name))) {
+              await files(rin[jq].handle, [kk.name, inner[jr].name, rin[jq].name]);
+              var rrevs = (await listDirs(rin[jq].handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review|inception/.test(norm(y.name)); });
+              for (var rr = 0; rr < rrevs.length; rr++) await files(rrevs[rr].handle, [kk.name, inner[jr].name, rin[jq].name, rrevs[rr].name]);
+            }
+          }
           for (var j = 0; j < inner.length; j++) if (/comparative quotes/.test(norm(inner[j].name))) {
             await files(inner[j].handle, [kk.name, inner[j].name]);
             var revs = (await listDirs(inner[j].handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review/.test(norm(y.name)); });                 // one folder for each review year ("2026 - Review"): its quotes are listed too
@@ -559,7 +569,7 @@
     if (!d && (m = /(?:^|\D)((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/.exec(n)) && ok(+m[1], +m[2], +m[3])) d = +m[1] * 10000 + +m[2] * 100 + +m[3];
     if (!d && (m = /(?:^|\D)(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*((?:19|20)\d{2})(?!\d)/i.exec(n))) { mo = MONTHS[m[2].toLowerCase()]; da = +m[1]; if (ok(+m[3], mo, da)) d = +m[3] * 10000 + mo * 100 + da; }
     if (!d && (m = /(?:^|[^a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*['\u2019](\d{2})(?!\d)/i.exec(n))) { y = 2000 + +m[2]; if (ok(y, MONTHS[m[1].toLowerCase()], 1)) d = y * 10000 + MONTHS[m[1].toLowerCase()] * 100; }          // "Mar '25": the month, no day
-    var yf = 0; (rel || []).forEach(function (r) { var mm = /^((?:19|20)\d{2})(?!\d)/.exec(norm(r)); if (mm) yf = Math.max(yf, +mm[1]); });
+    var yf = 0; (rel || []).forEach(function (r) { var mm = /^((?:19|20)\d{2})(?!\d)/.exec(norm(r)) || /review\s*\(?\s*((?:19|20)\d{2})\b/.exec(norm(r)); if (mm) yf = Math.max(yf, +mm[1]); else { var rv = /review\s*['\u2019]\s*(\d{2})\b/i.exec(String(r)); if (rv) yf = Math.max(yf, 2000 + +rv[1]); } });          /* Studio 3.10.32 (item 5): "(Review '25)" is 2025 */
     return { exact: d, year: yf, sort: d || yf * 10000 };
   }
   /* Of some files, the NEWEST (by dateKey; a tie on the date goes to the one whose name says summary, schedule or statement; a tie that is still a tie is SAID and nothing is picked: tied lists them). Returns { file, tie, tied }. */

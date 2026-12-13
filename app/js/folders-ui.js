@@ -511,6 +511,25 @@
     var nh = null; try { nh = await pickSave({ suggestedName: newName, id: 'wr-rename-save', types: [{ description: 'Saved file (.json)', accept: { 'application/json': ['.json'] } }] }, info || {}, w); } catch (e) { nh = null; }          /* Studio 3.10.31 (item 6) */
     return nh && nh.name !== handle.name ? { dir: null, picked: nh } : { dir: null, refused: true };
   }
+  /* Studio 3.10.32 (item 10, the Fix Skills chat's audit: an overview saved today kept a second JSON of the same review beside it): after the overview is written and read back, any OTHER overview file (.json) in the same folder that is
+     THIS client's (its own header names) and of the SAME review year is removed; another client's, another year's, or a file that cannot be read is never touched. Resolves the names removed. */
+  async function oneOverview(handle, info, year, keepText) {
+    var dir = await parentDir(handle).catch(function () { return null; }), dh = dir ? dir.handle : null;
+    if (!dh) { var cs = clientStart(info); if (cs && cs.getFileHandle) { try { var same = await cs.getFileHandle(handle.name); if (same && (!same.isSameEntry || await same.isSameEntry(handle))) dh = cs; } catch (e) { dh = null; } } }
+    if (!dh || !dh.entries) return [];
+    var gone = [], yr = String(year || '');
+    for await (var e of dh.entries()) {
+      var nm = e[0], fh = e[1]; if (!fh || fh.kind !== 'file' || nm === handle.name || !/\.json$/i.test(nm) || !/overview/i.test(nm)) continue;
+      try {
+        var j = JSON.parse(await (await fh.getFile()).text()), h = j && j.header || {};
+        if (!j || j.app !== 'wr-overview' || !F.clientMatches(F.clientFolderName(h.sname || '', h.fname || ''), info.sname, info.fname)) continue;
+        var d = /(\d{4})\s*$/.exec(String(h.overviewDate || h.meetingDate || '')), y = String(h.reviewYear || (d ? d[1] : ''));
+        if (!yr || y !== yr) continue;
+        await dh.removeEntry(nm); gone.push(nm);
+      } catch (x) { /* not readable: kept */ }
+    }
+    return gone;
+  }
   async function saveRenamed(handle, newName, blob, opts) {
     opts = opts || {};
     var prep = opts.prep && !opts.prep.same ? opts.prep : null;
@@ -519,7 +538,9 @@
       var gone = false; try { await handle.remove(); gone = true; } catch (e) { gone = false; }
       return { handle: prep.picked, renamed: true, removed: gone, old: handle.name, label: '' };
     }
-    var dir = prep ? prep.dir : await parentDirAsk(handle), label = dir ? dir.parts.join(' \\ ') : '';
+    var dir = prep ? prep.dir : await parentDirAsk(handle);
+    if (!dir && opts.names) { var cs0 = clientStart(opts.names); if (cs0 && cs0.getFileHandle) { try { var sm = await cs0.getFileHandle(handle.name); if (sm && sm.isSameEntry && await sm.isSameEntry(handle)) dir = { handle: cs0, parts: [expectedLabel(opts.names) || cs0.name] }; } catch (e) { dir = null; } } }          /* Studio 3.10.32 (item 10): the client's folder this tab found holds the file: renamed there, never kept under the old name */
+    var label = dir ? dir.parts.join(' \\ ') : '';
     var f = fitIn(dir, newName, opts.names), shortened = null; if (f && f.name) { shortened = { from: newName, to: f.name }; newName = f.name; }
     var wopts = { pdf: !!opts.pdf };
     if (handle.name === newName) { await FF.util.writeVerified(handle, blob, wopts); return { handle: handle, renamed: false, removed: false, label: label, shortened: shortened }; }
@@ -554,5 +575,5 @@
     if (r.kept) return what + ' saved under its old name ' + r.kept + ': the browser could not rename it here.';
     return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + (r.shortened ? ' (a shorter name: the full name was too long for Windows)' : '') + '.';
   }
-  FF.foldersUI = { pickSave: pickSave, rememberClient: rememberClient, clientStart: clientStart, expectedLabel: expectedLabel, clientPickerId: clientPickerId, ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, prepareRename: prepareRename, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { oneOverview: oneOverview, pickSave: pickSave, rememberClient: rememberClient, clientStart: clientStart, expectedLabel: expectedLabel, clientPickerId: clientPickerId, ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, prepareRename: prepareRename, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

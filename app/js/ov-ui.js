@@ -252,7 +252,10 @@
           if (v === 'different') { refreshChrome(); toast('The saved file does not match the overview, so your work is still kept here. Try Save again.', 7000); return; }
           dirty = false; onDisk = v === 'ok'; lastSaved = new Date(); saveDraft(); refreshChrome(); redraw();
           if (FS && h) { var orec = FS.record('overview', ovWho(), h.name, 'overview', h); if (orec) loadedAt = syncSeen = orec.at; if (ffRes && ffRes.r && ffRes.r.handle) { var frec = FS.record('factfind', ovWho(), ffRes.r.handle.name, 'overview', ffRes.r.handle); if (frec) ffSeen = frec.at; } }          // 3.6.1: the client's other open tabs (the Fact Find too) show this save
-          toast((renamed && (renamed.renamed || renamed.kept) ? FU.renamedText(renamed, 'The overview') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as…' : 'Saved.') + ffSayText(ffRes), lastFolder || ffRes ? 12000 : 0);
+          var msg = (renamed && (renamed.renamed || renamed.kept) ? FU.renamedText(renamed, 'The overview') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as…' : 'Saved.') + ffSayText(ffRes);
+          toast(msg, lastFolder || ffRes ? 12000 : 0);
+          /* Studio 3.10.32 (item 10): ONE overview file per review: another copy of THIS client's overview of the SAME review in that folder (an older 'updated dd.mm.yy' left beside it) is removed once this one is written and read back */
+          if (!forceAs && v === 'ok' && h && FU && FU.oneOverview) return FU.oneOverview(h, folderInfo(), schema.yearOf(state), text).then(function (gone) { if (gone && gone.length) toast(msg + ' The older copy ' + gone.join(', ') + ' of this review was removed (one overview file per review).', 14000); }).catch(function () { /* nothing removed */ });
         });
       }).catch(function (e) {          /* Studio 3.10.20: never silent: every failure, a closed prompt or Save window included, says the overview was NOT written (and whether the Fact Find was) */
         var aborted = !e || e.name === 'AbortError';
@@ -1756,6 +1759,7 @@
   function earlierReview(f) {
     var F = window.FF && FF.folders; if (!F || !F.dateKey) return false;
     var c = D.classify(f.name, (f.rel || []).join(' \\ ')); if (!c || !PAST_KIND[c.block]) return false;
+    if ((f.rel || []).some(function (r) { return /inception/i.test(String(r)); })) return true;          /* Studio 3.10.32 (item 5): the policy's inception quotes are History, never this review's */
     var k = F.dateKey(f.name, f.rel), y = k.exact ? Math.floor(k.exact / 10000) : k.year;
     return !!(y && y < calc.startYear(state));
   }
@@ -2226,9 +2230,10 @@
      (read on this computer); only then is a line named. Resolves a message or ''. */
   /* Studio 3.10.11 (item 11): every child line of a quote is checked against the quote's own text (each child's figures by name); same figures for two children is a check */
   function childrenAfterRead(q, file) {
-    if (!q || !calc.activeLines(q).some(function (l) { return l.type === 'child'; })) return Promise.resolve('');
+    var deathGap = !!q && q.kind && calc.activeLines(q).some(function (l) { return l.type === 'death' && l.life && typeof l.life === 'object' && (l.life.monthly == null || l.life.monthly === 'Not found'); });          /* Studio 3.10.32 (item 8) */
+    if (!q || !(deathGap || calc.activeLines(q).some(function (l) { return l.type === 'child'; }))) return Promise.resolve('');
     var pdf = /\.pdf$/i.test(file && file.name || '') && OV.view, textP = pdf && OV.view.pdfLines ? Promise.resolve().then(function () { return OV.view.pdfLines(file, 30); }).catch(function () { return ''; }) : pdf && OV.view.pdfText ? Promise.resolve().then(function () { return OV.view.pdfText(file, 30); }).catch(function () { return ''; }) : Promise.resolve('');          /* the page's own text layer, cells joined by " | " (the shape childFigsFromText reads) */
-    return textP.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; var nfix = D.fixChildren(q, String(t || ''), state); D.fixHousehold(q, String(t || '')); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
+    return textP.then(function (t) { t = Array.isArray(t) ? t.join('\n') : t; var nfix = D.fixChildren(q, String(t || ''), state), ndm = D.deathMonthly(q, String(t || '')); D.fixHousehold(q, String(t || '')); check.settleAll(state); return nfix ? nfix + (nfix === 1 ? ' child line was' : ' child lines were') + ' corrected from the quote\u2019s own text (named in Checks).' : ''; });
   }
   function balanceAfterRead(q, file) {
     if (!q || !(calc.balanceApplies(q) || calc.lineQuoteCheck(q))) return Promise.resolve('');
@@ -2405,6 +2410,9 @@
         });
       })
       .then(function () { return readCessions(o.cessions || [], log); })
+      .then(function () { if (o.folders) D.recordFolderNums(state, o.folders); var fx = D.numberFix(state); if (fx.length) log.push({ msg: fx.length + (fx.length === 1 ? ' policy number was' : ' policy numbers were') + ' corrected where two sources agree (named in Checks).', warn: true }); })          /* Studio 3.10.32 (item 3): on EVERY Load, also against the policy folders' names */
+      .then(function () { store.dropEmptyQuotes(state); })          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
+      .then(function () { var nd = D.policyDebtsFromFna(state); if (nd) log.push({ msg: nd + (nd === 1 ? ' debt instalment of a current policy was' : ' debt instalments of current policies were') + ' taken from this review\u2019s FNA (the schedule prints only the lump sum).', warn: true }); })
       .then(function () { var nf = (o.folders ? D.folderNumbers(state, o.folders) : 0) + nfEarly; if (nf) log.push({ msg: nf + (nf === 1 ? ' investment or fund number was' : ' investment or fund numbers were') + ' taken from its policy folder\u2019s name (Astute\u2019s account number is shown small beside it).', warn: false }); })          /* Studio 3.10.25 (item 1) */          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
         if (!o.pool && !files.length) return null;
@@ -3046,7 +3054,7 @@
     if (t.hasAttribute('data-upi')) { var ui = pathOf(t.getAttribute('data-upi')); pending = { block: ui[1], target: store.pathGet(state, ui[0]) }; $('#docOne').click(); return; }
     if (t.hasAttribute('data-addguide')) { var go = store.pathGet(state, t.getAttribute('data-addguide')); if (!go) return; if (go.cmp || go.cmpFile) { toastBad((go.kind ? 'This quote' : 'This policy') + ' already has its change moment pay-out guide (CP ' + (digits(go.cmp && go.cmp.number) || ownGuideNo(go)[0] || '?') + '). Remove it first.'); return; } pending = { block: 'cmp', owner: go, quote: go, guide: true }; $('#docOne').click(); return; }
     if (t.hasAttribute('data-delguide')) { if (!window.confirm('Remove this change moment pay-out guide and its whole block?')) return; var dg = store.pathGet(state, t.getAttribute('data-delguide')); if (dg) { dg.cmp = null; delete dg.cmpFile; delete dg.cmpWhy; } touch(); drawMain(); return; }
-    if (t.hasAttribute('data-addq')) { var nq = store.addQuote(state, t.getAttribute('data-addq')); openSet[nq.id] = true; touch(); drawMain(); var cards = document.querySelectorAll('.qcard'); if (cards.length) cards[cards.length - 1].scrollIntoView({ block: 'start' }); return; }
+    if (t.hasAttribute('data-addq')) { var nq = store.madeByHand(store.addQuote(state, t.getAttribute('data-addq'))); openSet[nq.id] = true; touch(); drawMain(); var cards = document.querySelectorAll('.qcard'); if (cards.length) cards[cards.length - 1].scrollIntoView({ block: 'start' }); return; }
     if (t.hasAttribute('data-addp')) { var np = store.newProposed(); state.blocks.proposed.items.push(np); openSet[np.id] = true; touch(); drawMain(); return; }
     if (t.hasAttribute('data-delpol')) { var dp = t.getAttribute('data-delpol'); store.setRemoved(state, dp, true); markRemoved(dp); touch(); drawMain(); return; }          // Studio 3.10 (item 8)
     if (t.hasAttribute('data-delsched')) { var ds = t.getAttribute('data-delsched'), sn = store.removeSchedule(state, ds); if (sn) { schedUndo[ds] = sn; markRemoved(ds + '.schedule'); touch(); drawMain(); } return; }
