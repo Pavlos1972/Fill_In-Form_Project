@@ -628,6 +628,8 @@
     for (var i = 0; i < t.length; i++) if (t[i][1].test(n)) return t[i][0];
     return '';
   }
+  /* Studio 3.10.36 (D10, rule 43 / 54: a client may ask for two reduced amounts): every reduced or shortfall quote of the newest year is ticked, whatever its date in that year (never 'older date'); an older YEAR still is not */
+  var ALL_DATES = { svReduced: 1, svShortfall: 1, reduced: 1, shortfallQuote: 1, svreduced: 1, svshortfall: 1, shortfall: 1 };
   function ageQuotes(entries) {
     var older = new Map(), maxY = {}, byFolder = {}, dated = {}, list = entries || [];
     var gk = function (x) { return x.kind + (x.sub ? '|' + x.sub : ''); };                                      // a group: a kind, and for proposals and goal reports the product or kind of report (round 1.8); every other kind is one group
@@ -648,13 +650,13 @@
       var g = gk(x), t = tail(x);
       if (ruled(x)) {
         if ((x.y || 0) < maxY[g]) older.set(x.id, (x.y ? 'older year (' + x.y + '): not ticked, the newest is ' + maxY[g] : 'no year found in its folder or name, and ' + maxY[g] + ' exists: not ticked') + t);
-        else if (/^sv/.test(x.kind) && dated[g]) {                                                           // round 2.1 (Paul: "newest only" for several servicing quotes of one kind on one policy): within the newest year, the newest date in the name
+        else if (/^sv/.test(x.kind) && dated[g] && !ALL_DATES[x.kind]) {                                                           // round 2.1 (Paul: "newest only" for several servicing quotes of one kind on one policy): within the newest year, the newest date in the name
           var inYear = dated[g].filter(function (y) { return (y.y || 0) >= maxY[g]; });
           if (!x.ex) { if (inYear.length) older.set(x.id, 'no date in its name, and a dated one exists: not ticked' + t); }
           else { var nw = inYear.filter(function (y) { return before(x.ex, y.ex); }); if (nw.length) older.set(x.id, 'older date (' + fmt(x.ex) + '): not ticked, the newest is ' + fmt(nw.reduce(function (m, y) { return y.ex > m ? y.ex : m; }, 0)) + t); }
         }
       }
-      else if (x.kind !== 'comparative' && dated[g]) {
+      else if (x.kind !== 'comparative' && dated[g] && !(ALL_DATES[x.kind] && x.ex && Math.floor(x.ex / 10000) === Math.floor(dated[g].reduce(function (m, y) { return y.ex > m ? y.ex : m; }, 0) / 10000))) {
         if (!x.ex) older.set(x.id, 'no date in its name, and a dated one exists: not ticked' + t);
         else {
           var newer = dated[g].filter(function (y) { return before(x.ex, y.ex); });

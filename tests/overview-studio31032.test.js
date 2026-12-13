@@ -299,6 +299,6 @@ test('3.10.32: the page version, the reader, the contract revision lll and the t
   const s = store.blank(), F = 'Astute report - 01.11.26.pdf'; s.documents = [{ id: 'd1', file: F, block: 'astute', how: 'read', reader: '3.10.31' }];
   assert.ok(docs.staleFiles(s)[F], 'an Astute report read before is read again ONCE');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision lll[^\n]*astuteNoValue[^\n]*past[^\n]*folderNums/);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213[cdefg]').test(app('overview.html')), f + ' has the new tag'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=20261213[cdefg][\s\S]*folders-ui\.js\?v=20261213c|folders-ui\.js\?v=20261213c[\s\S]*folders\.js\?v=20261213[cdefg]/, f));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213[cdefgh]').test(app('overview.html')), f + ' has the new tag'));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=20261213[cdefgh][\s\S]*folders-ui\.js\?v=20261213c|folders-ui\.js\?v=20261213c[\s\S]*folders\.js\?v=20261213[cdefgh]/, f));
 });

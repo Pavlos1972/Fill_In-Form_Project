@@ -181,18 +181,16 @@ test('item 10: a company-owned policy is business with no question; a personal s
 test('item 10 (correction 08/12): a Fact Find personal-risk row + an Astute report, no owner shown, is ASKED (Paul\'s real case); a schedule with no owner shown is asked too', () => {
   const { s, p } = withPolicy({}, 'astute'); p.ffKey = 'risk:liberty-2';
   s.factFind.facts.risk = (s.factFind.facts.risk || []).concat([{ ffKey: 'risk:liberty-2', prov: 'Liberty', spend: 900, broker: 'Other broker', notes: '' }]);
-  assert.deepStrictEqual(calc.useAsks(s).map(x => x.id), ['pb'], 'the pop-up is shown for it');
+  assert.deepStrictEqual(calc.useAsks(s).map(x => x.id), [], 'Studio 3.10.36 (B2, Paul 13/12 19:43): never asked, personal by default');
   assert.strictEqual(calc.policyUse(s, p).use, 'personal', 'until answered it stays under Personal risk policies');
   const b = withPolicy({});
-  assert.deepStrictEqual(calc.useAsks(b.s).map(x => x.id), ['pb'], 'a schedule that shows no owner: asked');
+  assert.deepStrictEqual(calc.useAsks(b.s).map(x => x.id), [], 'a schedule that shows no owner: personal, not asked (3.10.36)');
   const c = withPolicy({ owner: 'Engineering Partners CC' });
   assert.strictEqual(calc.policyUse(c.s, c.p).use, 'business', 'a CC as owner: business without asking');
 });
 test('item 10: a policy known only from an Astute report is asked; Business moves it, Personal keeps it; the answer is saved and not asked again', () => {
   const { s, p } = withPolicy({}, 'astute');
-  assert.deepStrictEqual(calc.useAsks(s).map(x => x.id), ['pb'], 'the question is asked for it');
-  assert.strictEqual(calc.policyTypeOf(s, p), '', 'the box is empty');
-  assert.strictEqual(calc.policyTypeLabel(s, p), 'Personal or business? - ask Paul');
+  assert.deepStrictEqual(calc.useAsks(s).map(x => x.id), [], 'not asked (3.10.36 B2): personal by default');
   p.policyType = 'keyman';
   assert.ok(!calc.policies(s).some(e => e.item === p) && calc.business(s).policies.some(x => x.fromDoc === 'pb'), 'Business: it moves under Business cover');
   const back = store.fromJSON(store.toJSON(s)), b2 = back.blocks.policies.items.filter(x => x.id === 'pb')[0];

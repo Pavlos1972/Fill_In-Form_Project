@@ -540,7 +540,7 @@
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), items = calc.active(state.blocks.other.items), by = function (k) { return items.filter(function (x) { return x.key === k; })[0]; };
     var holds = function (it) { return !!it && (['company', 'product', 'policyNo'].some(function (k) { return String(it[k] == null ? '' : it[k]).trim() !== ''; }) || calc.isNum(it.premium)); };
     var fo = (state.factFind && state.factFind.facts && state.factFind.facts.other) || {}, ans = { medical: fo.ma, gap: fo.gap, will: fo.will, shortterm: fo.shortterm };
-    var will = by('will'), leg = by('legacy'), same = will && holds(leg) && (!holds(will) || calc.norm(calc.tradeName(will.company)) === calc.norm(calc.tradeName(leg.company)));
+    var will = by('will'), leg = by('legacy'), same = calc.willLegacySame(will, leg);          /* Studio 3.10.36 (C4) */
     var rows = [['medical', 'Medical aid', 'No medical aid.'], ['gap', 'Gap cover', 'No gap cover.'], ['will', 'Will', 'No will recorded.'], ['legacy', 'Legacy protection plan', ''], ['shortterm', 'Short-term insurance', 'No short-term insurance recorded.']].filter(function (r) { var it = by(r[0]); return it && (r[0] !== 'legacy' || (holds(it) && !same)); }).map(function (r) {
       var it = by(r[0]), w = r[0] === 'will' && same ? leg : null, has = holds(it) || !!w, a = String((ans[r[0]] || {}).value || ''), bk = (ans[r[0]] || {}).broker;
       var not = !w && OV.pres && OV.pres.notHeld ? OV.pres.notHeld(state, it) : false;          /* Studio 3.10.22 (E): a cover the client does not have says so, with no broker */
@@ -549,6 +549,10 @@
       var bob = bkOf(it, it.key), broker = !not && (has || it.ffBroker) ? bob.text : '-';          /* Studio 3.5.3 (items 4, 5): Wealth Revolution (Valerie / Cameron), another broker, or not known */
       return [{ content: t(w ? calc.WILL_LEGACY : r[1]), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(prov), styles: { halign: 'left' } }, { content: t(plan || '-'), styles: { halign: 'left' } }, (!not && (has || it.ffBroker) ? { content: t(broker), ov: { tick: bob.st }, styles: { halign: 'left', cellPadding: { top: 2, bottom: 2, left: 10, right: 2 } } } : { content: t(broker), styles: { halign: 'left' } }), { content: t(calc.clientShown(it) + (r[0] === 'shortterm' ? (calc.clientShown(it) ? '  |  ' : '') + 'Managed by Cameron Maritz' : '')),          /* Studio 3.10.19 (item u): the approved client text, never the raw note */ styles: { halign: 'left', fontSize: FS.small + 1 } }];
     });
+    /* Studio 3.10.36 (C4, the Fix Skills chat's sweep): a completely empty row (no provider, no plan, no broker, no note) is never printed */
+    var blank = function (c) { var v = String(c && typeof c === 'object' ? c.content : c == null ? '' : c).trim(); return v === '' || v === '-'; };
+    rows = rows.filter(function (cells) { return !cells.slice(1).every(blank); });
+    if (!rows.length) return legacyPDF(doc, empty(doc, y, 'Nothing on file.'), state);
     /* Studio 3.10.20: the Capital Legacy amber line is an internal check (Checks panel only): never in the Note column */
     return legacyPDF(doc, table(doc, y, { draw: drawOv,  head: [['Item', 'Provider', 'Plan / detail', 'Broker', 'Note']], colw: [48, 52, 52, 36, 85], align: ['left', 'left', 'left', 'left', 'left'], body: rows }), state);          /* Studio 3.10.5 (Paul 08/12 18:30): the Capital Legacy plan beside the Will */
   }

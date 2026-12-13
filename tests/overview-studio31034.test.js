@@ -199,5 +199,5 @@ test('(12) in a policy folder\'s Policy Schedules the NEWEST by date wins ("2026
 
 test('3.10.34: the page version, the reader (an Astute product\'s status) and the tags', () => {
   assert.ok(['3.10.34', '3.10.35', '3.10.36'].includes(schema.pageVersion)); assert.ok(['3.10.34', '3.10.35', '3.10.36'].includes(docs.READER));
-  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'ov-check', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213[efg]'), f));
+  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'ov-check', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213[efgh]'), f));
 });

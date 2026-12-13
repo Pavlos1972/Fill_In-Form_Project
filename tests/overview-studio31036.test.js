@@ -69,7 +69,7 @@ test('(b) the Quotes (Accepted) copy with underscores marks THAT proposal Accept
 test('(b) the Load matches the signed copies AGAIN after the quotes are read (on a first Load the proposals were not there yet), after the kinds are settled', () => {
   const ui = app('js/ov-ui.js'), at = ui.indexOf('store.dropEmptyQuotes(state); })');
   const after = ui.slice(at, ui.indexOf('function askPolicyTypes') > at ? ui.indexOf('check.settleAll(state); return askPolicyTypes()') : ui.length);
-  assert.ok(at > 0 && /D\.proposalKinds\(state\)[\s\S]*D\.signedCopies\(state, \(o\.pool \|\| \[\]\)\.concat\(o\.accepted \|\| \[\]\)\)/.test(after), 'proposalKinds, then signedCopies, after the reads');
+  assert.ok(at > 0 && /D\.proposalKinds\(state, allF\)[\s\S]*D\.signedCopies\(state, allF\)[\s\S]*D\.settleAccepted\(state\)/.test(after), 'proposalKinds, then signedCopies, after the reads');
 });
 
 /* ---------- (c) the debt line's bank ---------- */
@@ -102,5 +102,5 @@ test('(c) an instalment from a document of its time with NO bank there: the bank
 test('3.10.36 everywhere', () => {
   assert.strictEqual(schema.pageVersion, '3.10.36');
   const html = app('overview.html');
-  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=20261213g'));
+  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=20261213[gh]'));
 });

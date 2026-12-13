@@ -224,6 +224,6 @@ test('3.10.31: the page version, the reader, the contract revision kkk and the t
   const s = store.blank(), F = 'Membership certificate.pdf'; s.documents = [{ id: 'd1', file: F, block: 'group', how: 'read', reader: '3.10.30' }];
   assert.strictEqual(docs.staleFiles(s)[F], 'group', 'a group certificate read before is read again ONCE');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision kkk[^\n]*childScale[^\n]*fromAstute/);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'folders-ui'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213[bcdefg]').test(app('overview.html')), f + ' has the new tag'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders-ui\.js\?v=20261213[bcdefg]/, f));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'folders-ui'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213[bcdefgh]').test(app('overview.html')), f + ' has the new tag'));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders-ui\.js\?v=20261213[bcdefgh]/, f));
 });

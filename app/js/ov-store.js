@@ -769,7 +769,7 @@
       var o = facts.other, ma = o.ma, gap = o.gap, wl = o.will, st = o.shortterm, mad = od.ma || {}, gapd = od.gap || {}, wd = od.will || {}, sd = od.shortterm || {}, text = '', pick;
       if (key === 'medical') {
         text = join([ma.value === 'None' ? 'No medical aid' : ma.value, mad.note]);
-        pick = { company: ma.provider, product: ma.plan, wr: isWR(ma.broker), note: text };
+        pick = ma.value === 'None' ? { note: text } : { company: ma.provider, product: ma.plan, wr: isWR(ma.broker), note: text };          // Studio 3.10.36 (E18): 'None' closes the provider boxes; a provider left in them is not an answer
       } else if (key === 'gap') {
         text = join([gap.value ? 'Gap cover: ' + gap.value : (ma.value === 'None' ? 'No medical aid, so no gap cover' : ''), gapd.note]);
         pick = { company: gap.provider, wr: isWR(gap.broker), note: text };
@@ -1046,10 +1046,13 @@
     Object.keys(B).forEach(function (bid) { (B[bid] && B[bid].quotes || []).forEach(function (q) { if (q && !q.removed) owners.push({ x: q, block: bid }); }); });
     owners.forEach(function (ow) {
       var x = ow.x, p = x.premium, who = calc.nameNo(x.insurer, x.policyNo || x.number) || calc.tradeName(x.insurer) || 'A policy';
-      (x.lines || []).forEach(function (l) {
+      /* Studio 3.10.36 (E16, the Fix Skills chat's sweep: R73.76, R4,362.85 and R3,151 stored as income portions): every premium the document prints counts (the policy's, including or excluding the fee, each line's own and each
+         extra benefit's), and a TICK of the figure does not keep it: only a figure Paul TYPED stays */
+      var prems = [p, x.premIncl, x.premExcl].concat((x.lines || []).map(function (l) { return l && l.premium; }), (x.extras || []).map(function (e) { return e && e.premium; })).filter(function (v) { return calc.isNum(v) && v > 0; });
+      (x.lines || []).forEach(function (l, li) {
         if (!l || l.removed) return;
-        if (calc.isNum(p) && p > 0 && !/bright\s*rock/i.test(String(x.insurer || '')) && l.type !== 'debt' && !(l.st === 'confirmed' && l.by === 'person')) ['life', 'lsd'].forEach(function (pid) {
-          var c = l[pid]; if (!c || typeof c !== 'object' || !calc.isNum(c.monthly) || Math.abs(c.monthly - p) >= 0.005 || (l.oldsrc && l.oldsrc[pid + '.monthly'])) return;
+        if (prems.length && !/bright\s*rock/i.test(String(x.insurer || '')) && l.type !== 'debt') ['life', 'lsd'].forEach(function (pid) {
+          var c = l[pid]; if (!c || typeof c !== 'object' || !calc.isNum(c.monthly) || !prems.some(function (v) { return Math.abs(c.monthly - v) < 0.005; }) || (l.oldsrc && l.oldsrc[pid + '.monthly']) || typed(x, 'lines.' + li + '.' + pid + '.monthly')) return;
           var v = c.monthly; c.monthly = null; say('lineprem', ow.block, x, who, (l.label || 'A line') + ': ' + calc.fmtR(v) + ' a month is the premium, not an income portion: left blank.');
         });
         /* Studio 3.10.32 (item 6): a non-BrightRock benefit line whose own name says severe illness or lump sum disability keeps its amount under THAT pillar, never under life cover */
@@ -1105,7 +1108,7 @@
     /* Studio 3.10.32 (item 16): the Fact Find says NO medical aid: a provider and premium carried from an earlier year or document is not shown as current (kept as past, nothing deleted) */
     var ma = state.factFind && state.factFind.facts && state.factFind.facts.other && state.factFind.facts.other.ma;
     if (ma && String(ma.value || '').trim() === 'None') (B.other && B.other.items || []).forEach(function (it) {
-      if (!it || it.removed || it.key !== 'medical' || (it.st === 'confirmed' && it.by === 'person' && !(it.src && it.src.kind === 'previous'))) return;
+      if (!it || it.removed || it.key !== 'medical' || ['company', 'product', 'premium'].some(function (k) { return typed(it, k); })) return;          // Studio 3.10.36 (E18): only what Paul TYPED stays; a tick of an older figure does not beat the Fact Find's 'None'
       var has = ['company', 'product', 'policyNo'].some(function (k) { return str(it[k]); }) || calc.isNum(it.premium); if (!has) return;
       it.past = { company: it.company || null, product: it.product || null, policyNo: it.policyNo || null, premium: calc.isNum(it.premium) ? it.premium : null, src: it.src ? { kind: it.src.kind || '', file: it.src.file || '', date: it.src.date || '' } : null };
       var nm = [calc.tradeName(it.company) || it.company, it.product].filter(Boolean).join(' ') || 'a medical aid';

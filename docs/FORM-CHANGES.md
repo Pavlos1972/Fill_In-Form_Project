@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.36: 13 December 2026 (the Fix Skills chat's real retest of 3.10.35)
 
-- No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm); reader stays 3.10.35. A review's Cover Proposal priced clearly below the FNA of the same policy and date is a servicing reduced quote (`svreduced`, an existing kind); the Quotes (Accepted) copy is matched after the reads; a policy debt's bank comes with its instalment.
+- No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm); reader 3.10.36 (READS.singlePremium: the Astute group reading asks for `singlePremium`, used on reading only, never saved). A review's Cover Proposal priced clearly below the FNA of the same policy and date is a servicing reduced quote (`svreduced`, an existing kind); the Quotes (Accepted) copy is matched after the reads; a policy debt's bank comes with its instalment. The consolidated brief (A1-E18, details in README): no id, list, sum or saved key; display and reading rules only (personal unless a document says business, no pop-up; payments lists never a policy; the Fact Find's 'None' medical aid wins).
 
 ## Client Overview Studio 3.10.35: 13 December 2026 (the Fix Skills chat's real test of 3.10.34)
 
