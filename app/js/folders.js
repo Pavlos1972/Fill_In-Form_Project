@@ -580,7 +580,12 @@
   }
   /* Of some files, the NEWEST (by dateKey; a tie on the date goes to the one whose name says summary, schedule or statement; a tie that is still a tie is SAID and nothing is picked: tied lists them). Returns { file, tie, tied }. */
   function newestOf(files) {
-    var c = (files || []).filter(function (f) { return f && f.role !== 'manual'; }).map(function (f) { var k = f.key || dateKey(f.name, f.rel); return { f: f, s: k.sort, w: /summary|schedule|statement/.test(norm(f.name)) ? 2 : 1, strong: SCHEDULE_NAME.test(norm(f.name)) }; });
+    /* Studio 3.10.34 (item 12, the Fix Skills chat 13/12): the NEWEST by date (year folder, then the date in the name) wins among a policy's schedules and statements; a name word (PS, IS, schedule, statement) only breaks a tie on
+       the same date. A file in the policy's own Policy Schedules (or Statements) folder is a schedule whatever its name ('2026\OM RA - <n> - 19.11.26' lost to '2024\OM RA PS - <n> - 25.10.24'); a rate of return report never is. */
+    var ROR = /(^|[^a-z])(ror|irr)([^a-z]|$)|rate\s*of\s*return|return\s*report/;
+    var inSched = function (f) { return (f.rel || []).some(function (r) { return /schedule|statement/.test(norm(r)); }); };
+    var c = (files || []).filter(function (f) { return f && f.role !== 'manual'; }).map(function (f) { var k = f.key || dateKey(f.name, f.rel), nn = norm(f.name); return { f: f, s: k.sort, w: /summary|schedule|s(a)?tatement/.test(nn) ? 3 : /(^|[^a-z])(ps|is)([^a-z]|$)/.test(nn) ? 2 : 1, ror: ROR.test(nn), strong: SCHEDULE_NAME.test(nn) || (inSched(f) && !ROR.test(nn) && !/letter|notice|change|form|quote|fna/.test(nn)) }; });
+    if (c.some(function (x) { return !x.ror && x.strong; })) c = c.filter(function (x) { return !x.ror; });          // a return report only when there is no schedule or statement
     if (c.some(function (x) { return x.strong; })) c = c.filter(function (x) { return x.strong; });
     c = c.filter(function (x) { return !/change\s*(of\s*)?(form|request|instruction)|amendment\s*form|alteration\s*form/.test(norm(x.f.name)); });          /* Studio 3.10.26 (item 4): a change form is never a schedule */
     var clw = function (x) { return /welcome/.test(norm(x.f.name)) && /^(cl|capital legacy)\b/.test(norm(String((x.f.rel || [])[0] || '')) + ' ' ) || (/welcome/.test(norm(x.f.name)) && /capital legacy/.test(norm(x.f.name))); };          /* Studio 3.10.26 (item 4): a Capital Legacy Welcome Letter IS the plan schedule */

@@ -185,6 +185,18 @@ test('(11) a Will with the Capital Legacy plan\'s number and premium and an empt
   lg.policyNo = 'PN7654321'; lg.premium = 120; assert.strictEqual(calc.legacyInWill(s), null, 'a legacy plan with its own number is its own');
 });
 
+/* ---------- (12) the newest schedule by date ---------- */
+test('(12) in a policy folder\'s Policy Schedules the NEWEST by date wins ("2026\\OM RA - <n> - 19.11.26" over "2024\\OM RA PS - <n> - 25.10.24"); a name word only breaks a tie on one date; a return report is never the statement', () => {
+  const F = require(APP + '/js/folders.js'), P = 'OM RA - 7012345 - (Linked to PK)';
+  const f26 = { name: 'OM RA - 7012345 - 19.11.26 - (A Brook).pdf', rel: [P, 'Policy Schedules', '2026'] }, f24 = { name: 'OM RA PS - 7012345 - 25.10.24 - (A Brook).pdf', rel: [P, 'Policy Schedules', '2024'] };
+  const ror = { name: 'OM RA ROR - 7012345 - 01.12.26 - (A Brook).pdf', rel: [P, 'Policy Schedules', '2026'] };
+  assert.strictEqual(F.newestOf([f24, f26]).file, f26);
+  assert.strictEqual(F.newestOf([f24, f26, ror]).file, f26, 'the return report is not the statement');
+  const tieA = { name: 'OM RA - 7012345 - 19.11.26 - (A Brook).pdf', rel: [P, 'Policy Schedules', '2026'] }, tieB = { name: 'OM RA PS - 7012345 - 19.11.26 - (A Brook).pdf', rel: [P, 'Policy Schedules', '2026'] };
+  assert.strictEqual(F.newestOf([tieA, tieB]).file, tieB, 'on one date the PS name breaks the tie');
+  const k = F.keyedNewest([f24, f26], () => 'x'); assert.strictEqual(k.tick.get(f26), true); assert.strictEqual(k.tick.get(f24), false);
+});
+
 test('3.10.34: the page version, the reader (an Astute product\'s status) and the tags', () => {
   assert.strictEqual(schema.pageVersion, '3.10.34'); assert.strictEqual(docs.READER, '3.10.34');
   ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'ov-check', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213e'), f));
