@@ -133,7 +133,59 @@ test('(7) two items of one provider the folder list does not know take the numbe
   assert.strictEqual(ra.policyNo, '4455667'); assert.strictEqual(tf.policyNo, '7788990');
 });
 
-test('3.10.34: the page version and the tags; the reader stays 3.10.32', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.34'); assert.strictEqual(docs.READER, '3.10.32');
-  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213e'), f));
+/* ---------- (8) the policy folder's number wins ---------- */
+test('(8) an investment holding its policy folder\'s number keeps it when the Astute and the classic overview agree on another number one digit away; Astute\'s account number stays apart', () => {
+  const F = require(APP + '/js/folders.js'), s = LV.build(OV, clone(LV.FF));
+  const it = store.addItem(s, 'investments', { id: 'ki1', provider: 'Kestrel Invest', product: 'Endowment', policyNo: '7712345', st: 'verify', by: 'page' });
+  docs.recordFolderNums(s, [F.parsePolicyFolder('Kestrel Invest - 7712345 - (Linked to PK)')]);
+  docs.recordNums(s, 'astute', { investments: [{ provider: 'Kestrel Invest', product: 'Endowment', policyNo: '7712354' }] }, 'Astute report - 01.12.26.pdf', '01/12/2026');
+  docs.recordNums(s, 'classic', { investments: [{ provider: 'Kestrel Invest', product: 'Endowment', policyNo: '7712354' }] }, 'Overview - 20.11.25.xlsx', '20/11/2025');
+  assert.deepStrictEqual(docs.numberFix(s), []); assert.strictEqual(it.policyNo, '7712345');
+});
+
+/* ---------- (9) one item per number ---------- */
+test('(9) the same RA from its schedule ("01 4780508") and from the Astute ("01004780508") is ONE item with the folder\'s number; an Astute reading never adds the copy', () => {
+  const F = require(APP + '/js/folders.js'), s = LV.build(OV, clone(LV.FF));
+  const a = store.addItem(s, 'investments', { id: 'm1', kind: 'ra', provider: 'Momentum', product: 'Retirement Annuity', policyNo: '01 4780508', gross: 250000, valueSource: { kind: 'schedule', date: '30/11/2026', file: 'Momentum RA statement.pdf' }, src: { kind: 'schedule', file: 'Momentum RA statement.pdf' }, st: 'verify', by: 'page', removed: false });
+  const b = store.addItem(s, 'investments', { id: 'm2', provider: 'Momentum', product: 'Retirement Annuity', policyNo: '01004780508', gross: 250000, fromAstute: { date: '01/12/2026', file: 'Astute report - 01.12.26.pdf' }, st: 'verify', by: 'page', removed: false });
+  docs.recordFolderNums(s, [F.parsePolicyFolder('Momentum RA - 01004780508 - (Linked to PK)')]);
+  assert.strictEqual(calc.oneInvestPerNumber(s), 1);
+  assert.ok(b.removed && !a.removed); assert.strictEqual(a.policyNo, '01004780508');
+  assert.strictEqual(calc.investments(s).filter(i => /momentum/i.test(i.provider)).length, 1);
+  assert.ok(calc.sameNo('01 4780508', '01004780508') && !calc.sameNo('01 4780508', '01 4780509'));
+  const t = LV.build(OV, clone(LV.FF));
+  store.addItem(t, 'investments', { id: 'm1', kind: 'ra', provider: 'Momentum', product: 'Retirement Annuity', policyNo: '01 4780508', st: 'verify', by: 'page', removed: false, src: { kind: 'schedule', file: 'x.pdf' } });
+  docs.applyAstute(t, { reportDate: '01/12/2026', investments: [{ provider: 'Momentum', product: 'Retirement Annuity', policyNo: '01004780508', gross: 250000 }] }, 'Astute report - 01.12.26.pdf');
+  assert.strictEqual(t.blocks.investments.items.filter(i => !i.removed && /momentum/i.test(i.provider)).length, 1, 'no copy added');
+});
+
+/* ---------- (10) an inactive Astute product ---------- */
+test('(10) a unit trust the Astute lists as Inactive (R0.00) is not shown as a current investment (one amber check), never added; listed Active again, it shows; the reading asks for the status', () => {
+  const s = LV.build(OV, clone(LV.FF));
+  const ut = store.addItem(s, 'investments', { id: 'u1', provider: 'Halvorsen Unit Trusts', product: 'Unit Trust', policyNo: 'UT550012', st: 'ff', by: 'page', removed: false, src: { kind: 'factfind', file: LV.FILE } });
+  docs.applyAstute(s, { reportDate: '01/12/2026', investments: [{ provider: 'Halvorsen Unit Trusts', product: 'Unit Trust', policyNo: 'UT550012', gross: 0, status: 'Inactive' }, { provider: 'Brannock Funds', product: 'Unit Trust', policyNo: 'BF100200', gross: 0, status: 'Inactive' }] }, 'Astute report - 01.12.26.pdf');
+  assert.deepStrictEqual(ut.astuteInactive, { date: '01/12/2026', file: 'Astute report - 01.12.26.pdf' });
+  assert.ok(calc.notActive(s, ut)); assert.ok(!calc.shownInvestments(s).includes(ut));
+  assert.ok(!s.blocks.investments.items.some(i => /brannock/i.test(i.provider || '')), 'an inactive product is never added');
+  const c = check.run(s).problems.filter(p => p.id === 'astute.none'); assert.strictEqual(c.length, 1); assert.match(c[0].message, /Inactive/);
+  docs.applyAstute(s, { reportDate: '05/12/2026', investments: [{ provider: 'Halvorsen Unit Trusts', product: 'Unit Trust', policyNo: 'UT550012', gross: 1000, status: 'Active' }] }, 'Astute report - 05.12.26.pdf');
+  assert.ok(!ut.astuteInactive && calc.shownInvestments(s).includes(ut));
+  assert.match(docs.promptFor('astute'), /"status": "Active" or "Inactive"/);
+  assert.strictEqual(docs.READS.astuteStatus, '3.10.34');
+});
+
+/* ---------- (11) Capital Legacy: one row ---------- */
+test('(11) a Will with the Capital Legacy plan\'s number and premium and an empty "Capital Legacy plan" legacy item: ONE row "Will & legacy protection plan"; no client text for the empty copy', () => {
+  const s = LV.build(OV, clone(LV.FF)), w = other(s, 'will'), lg = other(s, 'legacy');
+  Object.assign(w, { company: 'Capital Legacy', policyNo: 'PN1234567', premium: 350, st: 'verify', by: 'page' });
+  Object.assign(lg, { company: '', product: 'Capital Legacy plan', policyNo: '', premium: null, plan: null, startDate: null, clientText: 'You have a legacy plan with Capital Legacy.', clientTextApproved: false, st: 'verify', by: 'page' });
+  const o = reopen(s), lo = other(o, 'legacy');
+  assert.strictEqual(lo.company, 'Capital Legacy', 'joins the Will row (same provider)'); assert.ok(!lo.clientText, 'its draft let go');
+  assert.ok(calc.legacyInWill(o)); assert.ok(!calc.clientCovers(o).some(c => c.item === lo)); assert.ok(calc.clientCovers(o).some(c => c.item === other(o, 'will')));
+  lg.policyNo = 'PN7654321'; lg.premium = 120; assert.strictEqual(calc.legacyInWill(s), null, 'a legacy plan with its own number is its own');
+});
+
+test('3.10.34: the page version, the reader (an Astute product\'s status) and the tags', () => {
+  assert.strictEqual(schema.pageVersion, '3.10.34'); assert.strictEqual(docs.READER, '3.10.34');
+  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'ov-check', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213e'), f));
 });

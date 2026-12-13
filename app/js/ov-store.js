@@ -901,7 +901,8 @@
     if (Object.keys(other).length) s._extra = other;
     if (parseFloat(j.schema) > parseFloat(schema.version)) s.newer = true;
     if (calc.tieCounters) calc.tieCounters(s);
-    if (calc.dedupeDocs) calc.dedupeDocs(s);                                                                 // Studio 3.10.24 (item 6): one copy of an investment or a proposal (the newest)                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
+    if (calc.dedupeDocs) calc.dedupeDocs(s);
+    if (calc.oneInvestPerNumber) calc.oneInvestPerNumber(s);          // Studio 3.10.34 (item 9): one item per provider and number (a number read with its zeros lost)                                                                 // Studio 3.10.24 (item 6): one copy of an investment or a proposal (the newest)                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
     return s;
   }
 
@@ -1089,6 +1090,12 @@
       delete it.spouseOwn; (it.lines || []).forEach(function (l) { if (l && l.assured === 'other') delete l.assured; });
       say('spouseown', 'policies', it, calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', 'Owner ' + String(so.owner).trim() + ' is this client: the client\u2019s own policy, counted in the client\u2019s totals (it was taken for the spouse\u2019s).');
     });
+    /* Studio 3.10.34 (item 11): the legacy item that is only an empty copy of the Will's plan joins the Will row (the same provider: one row "Will & legacy protection plan"); its drafted client text is let go */
+    { var liw = calc.legacyInWill(state);
+      if (liw && !(liw.leg.st === 'confirmed' && liw.leg.by === 'person')) {
+        if (!str(liw.leg.company) && (str(liw.leg.product) || str(liw.leg.note))) { liw.leg.company = liw.will.company; n++; }
+        if (typeof liw.leg.clientText === 'string' && liw.leg.clientText.trim() && liw.leg.clientTextApproved !== true) { delete liw.leg.clientText; delete liw.leg.clientTextApproved; n++; }
+      } }
     /* Studio 3.10.34 (items 2 and 3): a client text drafted for an item that is empty or not shown (Astute: no active policy) is let go (never one Paul approved) */
     ['investments', 'group', 'other'].forEach(function (bid) { (B[bid] && B[bid].items || []).forEach(function (it) {
       if (!it || it.removed || typeof it.clientText !== 'string' || !it.clientText.trim() || it.clientTextApproved === true) return;

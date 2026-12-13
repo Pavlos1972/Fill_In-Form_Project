@@ -254,7 +254,7 @@
       add('astute.notff', x[0], calc.nameNo(it.insurer || it.provider, it.policyNo) || calc.tradeName(it.insurer || it.provider) || 'An Astute entry', 'Astute ' + (it.fromAstute.date || '') + ': not in the Fact Find - add it there too.');
     }); }); })();
     /* Studio 3.10.30 (item 1, Paul 13/12 08:32): a Fact Find investment or fund row of a provider the newest Astute has no active policy with is not shown: ONE amber line each, on the Studio only */
-    calc.notActiveItems(state).forEach(function (i) { ROW = i.id; var na = calc.notActive(state, i); add('astute.none', i.kind && i.kind !== 'ra' && !calc.isRA(i) && calc.groupItems(state).indexOf(i) >= 0 ? 'group' : 'investments', calc.nameNo(i.provider, i.policyNo) || calc.tradeName(i.provider) || 'A Fact Find row', 'Astute ' + (na.date || '') + ': ' + calc.tradeName(na.provider) + ' has no active policy - the Fact Find row is not shown.'); });
+    calc.notActiveItems(state).forEach(function (i) { ROW = i.id; var na = calc.notActive(state, i); add('astute.none', i.kind && i.kind !== 'ra' && !calc.isRA(i) && calc.groupItems(state).indexOf(i) >= 0 ? 'group' : 'investments', calc.nameNo(i.provider, i.policyNo) || calc.tradeName(i.provider) || 'A Fact Find row', (na.inactive ? 'Astute ' + (na.date || '') + ': ' + (calc.nameNo(i.provider, i.policyNo) || calc.tradeName(na.provider)) + ' is listed as Inactive - not shown as a current investment.' : 'Astute ' + (na.date || '') + ': ' + calc.tradeName(na.provider) + ' has no active policy - the Fact Find row is not shown.')); });
     calc.investments(state).forEach(function (i) {
       ROW = i.id;
       if (calc.notActive(state, i)) return;

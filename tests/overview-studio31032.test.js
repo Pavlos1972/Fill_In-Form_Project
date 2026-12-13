@@ -294,7 +294,7 @@ test('the funeral check about the children goes once the children\'s scale by ag
 });
 
 test('3.10.32: the page version, the reader, the contract revision lll and the tags', () => {
-  assert.ok(['3.10.32', '3.10.33', '3.10.34'].includes(schema.pageVersion)); assert.strictEqual(docs.READER, '3.10.32');
+  assert.ok(['3.10.32', '3.10.33', '3.10.34'].includes(schema.pageVersion)); assert.ok(['3.10.32', '3.10.34'].includes(docs.READER));
   assert.strictEqual(docs.READS.astuteValue, '3.10.32');
   const s = store.blank(), F = 'Astute report - 01.11.26.pdf'; s.documents = [{ id: 'd1', file: F, block: 'astute', how: 'read', reader: '3.10.31' }];
   assert.ok(docs.staleFiles(s)[F], 'an Astute report read before is read again ONCE');
