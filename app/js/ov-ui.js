@@ -239,6 +239,8 @@
     if (forceAs || state.newer || !fileHandle || !FU || !FU.prepareRename) return Promise.resolve(null);
     return FU.prepareRename(fileHandle, ovJsonName() + '.json', folderInfo()).catch(function () { return null; });
   }
+  /* Studio 3.10.32 (item 10) switched OFF before release (the Fix Skills chat, Paul's standing rule: NOTHING is deleted in OneDrive without his yes): the older overview JSON of the review is kept until 3.10.33 MOVES it into the client's '_to_delete (dd.mm.yy)' folder instead */
+  var ONE_OVERVIEW_ON = false;
   function saveJson(forceAs) { var prep = null; return prepRename(forceAs).then(function (p) { prep = p; return askWrite(forceAs ? [] : [fileHandle, ffHandle]); }).then(ownGuard).then(function () { return saveJsonNow(forceAs, prep); }); }
   function saveJsonNow(forceAs, prep) {
     if (state.newer) { toast('This file was made by a newer version, so it is read-only here.', 6000); return Promise.resolve(); }
@@ -255,7 +257,7 @@
           var msg = (renamed && (renamed.renamed || renamed.kept) ? FU.renamedText(renamed, 'The overview') : lastFolder ? 'Saved to ' + lastFolder + '. Wrong folder? Use Save as…' : 'Saved.') + ffSayText(ffRes);
           toast(msg, lastFolder || ffRes ? 12000 : 0);
           /* Studio 3.10.32 (item 10): ONE overview file per review: another copy of THIS client's overview of the SAME review in that folder (an older 'updated dd.mm.yy' left beside it) is removed once this one is written and read back */
-          if (!forceAs && v === 'ok' && h && FU && FU.oneOverview) return FU.oneOverview(h, folderInfo(), schema.yearOf(state), text).then(function (gone) { if (gone && gone.length) toast(msg + ' The older copy ' + gone.join(', ') + ' of this review was removed (one overview file per review).', 14000); }).catch(function () { /* nothing removed */ });
+          if (ONE_OVERVIEW_ON && !forceAs && v === 'ok' && h && FU && FU.oneOverview) return FU.oneOverview(h, folderInfo(), schema.yearOf(state), text).then(function (gone) { if (gone && gone.length) toast(msg + ' The older copy ' + gone.join(', ') + ' of this review was removed (one overview file per review).', 14000); }).catch(function () { /* nothing removed */ });
         });
       }).catch(function (e) {          /* Studio 3.10.20: never silent: every failure, a closed prompt or Save window included, says the overview was NOT written (and whether the Fact Find was) */
         var aborted = !e || e.name === 'AbortError';

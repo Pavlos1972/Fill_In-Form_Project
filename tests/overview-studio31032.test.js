@@ -173,7 +173,7 @@ test('(10) after a verified Save the client\'s folder keeps ONE overview JSON of
   const gone = await FU.oneOverview(now, MB, '2026');
   assert.deepStrictEqual([...gone], ['WR Overview - (Ashdown, Mary-Beth) - updated 10.12.26.json']);
   assert.deepStrictEqual([...t.bY.kids.keys()].sort(), ['WR Overview - (Ashdown, Mary-Beth) - updated 13.12.26.json', 'WR Overview - (Ashdown, Mary-Beth) - updated 20.11.25.json', 'WR Overview - (Brook, Alan) - updated 11.12.26.json']);
-  assert.match(app('js/ov-ui.js'), /FU\.oneOverview\(/);
+  assert.match(app('js/ov-ui.js'), /var ONE_OVERVIEW_ON = false;/, 'switched OFF in 3.10.32: nothing is deleted in OneDrive without Paul\'s yes (3.10.33 moves it to _to_delete instead)');
 });
 
 /* ---------- (11) FNA children ---------- */
