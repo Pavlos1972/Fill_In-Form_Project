@@ -71,13 +71,11 @@ srv.listen(0, async () => {
     await p.click('#pBtnClose').catch(() => {}); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     await p.evaluate(() => { const st = OV.app.state, it = JSON.parse(JSON.stringify(st.blocks.policies.items[0])); it.id = 'pastute'; it.insurer = 'Liberty'; it.product = 'Whole Life'; it.policyNo = '660011'; delete it.ffKey; delete it.policyType; it.quoteNo = '';
       it.src = { kind: 'astute', date: '01/11/2026', file: 'Astute 01.11.26.pdf', page: 3 }; it.premium = 900; it.lines = [OV.store.newLine('other', { label: 'Whole life', life: { lump: 1500000 } })]; st.blocks.policies.items.forEach(x => { x.owner = 'Mrs Lena Voss'; }); st.blocks.policies.items.push(it); });          // her own schedules name her as owner: only the Astute-only policy is asked
-    const asked = p.evaluate(() => OV.app.askPolicyTypes());
-    await p.waitForSelector('dialog.ptypedlg[open]', { timeout: 5000 });
-    const q = await p.evaluate(() => document.querySelector('dialog.ptypedlg').innerText.replace(/\s+/g, ' '));
-    ok(/Is Liberty 660011 \(Whole Life\) a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(q) || (/Liberty 660011 \(Whole Life\): /.test(q) && /Is it a personal policy or a business policy \(keyman \/ buy and sell \/ contingent liability\)\?/.test(q)), '(10) the question for the Astute-only policy, in Paul\'s words (Studio 3.10.11: insurer, number and why first)');
-    ok(await p.evaluate(() => ['Personal', 'Business - keyman', 'Business - buy and sell', 'Business - contingent liability'].every(l => [...document.querySelectorAll('dialog.ptypedlg button')].some(b => b.innerText.trim() === l))), '(10) the four buttons');
-    await p.click('dialog.ptypedlg [data-pt="keyman"]'); await asked; await p.waitForTimeout(200);
-    ok(await p.evaluate(() => OV.app.state.blocks.policies.items.filter(x => x.id === 'pastute')[0].policyType === 'keyman' && OV.calc.useAsks(OV.app.state).length === 0), '(10) the answer is saved; nothing more is asked');
+    /* Studio 3.10.36 (B2, Paul 13/12): no Personal or business question any more: personal unless a document says business; Paul can still choose the type in the policy's box */
+    await p.evaluate(() => OV.app.askPolicyTypes()); await p.waitForTimeout(300);
+    ok(!(await p.$('dialog.ptypedlg[open]')), '(10, 3.10.36) no Personal or business question opens');
+    ok(await p.evaluate(() => { const it = OV.app.state.blocks.policies.items.filter(x => x.id === 'pastute')[0], u = OV.calc.policyUse(OV.app.state, it); return u.use === 'personal' && u.definite && OV.calc.useAsks(OV.app.state).length === 0; }), '(10, 3.10.36) an Astute-only policy no document calls business is personal; nothing is asked');
+    await p.evaluate(() => { OV.app.state.blocks.policies.items.filter(x => x.id === 'pastute')[0].policyType = 'keyman'; OV.app.go('client'); }); await p.waitForTimeout(200);
     await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll(); }); await p.waitForTimeout(300);
     ok(!/660011/.test(await p.evaluate(() => document.querySelector('#main').innerText)), '(10) Business: it leaves Personal risk policies');
     await p.evaluate(() => { OV.app.go('biz:main'); }); await p.waitForTimeout(300);

@@ -290,7 +290,7 @@
     var file = { name: fname }, r = { result: text };
     (function () {
       try {
-        closeAll(); state = store.fromJSON(r.result); var healed = check.settleAll(state); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = CLIENT; loadedAt = Date.now(); progClear(); rememberHandle(handle || null); saveDraft(); redraw();
+        newTicket(); closeAll(); state = store.fromJSON(r.result); var healed = check.settleAll(state); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = CLIENT; loadedAt = Date.now(); progClear(); rememberHandle(handle || null); saveDraft(); redraw();
         var tidy = [state.dups ? state.dups + (state.dups === 1 ? ' extra copy of a quote was' : ' extra copies of a quote were') + ' removed (each quote is kept once)' : '', state.flattened ? state.flattened + (state.flattened === 1 ? ' policy of another insurer was' : ' policies of other insurers were') + ' put into one row with its benefits' : '', healed ? 'older quote lines were brought up to date (checked by the quote, no empty income portions, no life cover on the additional expense line)' : ''].filter(Boolean).join('; ');
         if (tidy) { dirty = true; onDisk = false; saveDraft(); refreshChrome(); }
         toast(state.newer ? 'Opened ' + file.name + ' read-only: it was made by a newer version.' : 'Opened ' + file.name + (tidy ? '. ' + tidy.charAt(0).toUpperCase() + tidy.slice(1) + '; save to keep it.' : ''), state.newer ? 7000 : tidy ? 9000 : 3500);
@@ -366,7 +366,7 @@
   }
   function newOverview() {
     if (dirty && !window.confirm('Start a new overview? Changes you have not saved will be lost.')) return;
-    closeAll(); state = store.blank(); fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = false; onDisk = true; lastSaved = null; cur = CLIENT; progClear(); saveDraft(); redraw();
+    newTicket(); closeAll(); state = store.blank(); fileHandle = null; ffHandle = null; fileBase = ''; rememberHandle(null); lastFolder = null; dirty = false; onDisk = true; lastSaved = null; cur = CLIENT; progClear(); saveDraft(); redraw();
   }
 
   /* The next review: this overview's client, policies, group benefits, investments and other cover carry over (each to be checked); the quotes start empty. Last year's file is not touched, so it must be saved first. */
@@ -877,6 +877,7 @@
   function setPolicyType(path, v) { var it = store.pathGet(state, path); if (!it) return; if (v) it.policyType = v; else delete it.policyType; touch(); redraw(); }
   /* the question (item 10 b): asked before a load finishes, once for each policy the rules cannot decide; the answer is saved, never asked again */
   function askPolicyTypes() {
+    return Promise.resolve();          /* Studio 3.10.36 (B2, Paul 13/12 19:43): the personal-or-business pop-up is removed: personal unless a document says business */
     var list = calc.useAsks(state); if (!list.length) return Promise.resolve();
     return list.reduce(function (pr, it) { return pr.then(function () { return askOneType(it); }); }, Promise.resolve());
   }
@@ -1072,7 +1073,7 @@
   /* ---------- 7.5 Medical aid, will & short-term: one row each ---------- */
   function otherRows() {
     var B = state.blocks.other.items, by = function (k) { return calc.active(B).filter(function (x) { return x.key === k; })[0]; }, will = by('will'), leg = by('legacy'), rows = [];
-    var same = will && leg && holdsOther(leg) && (!holdsOther(will) || calc.norm(calc.tradeName(will.company)) === calc.norm(calc.tradeName(leg.company)));
+    var same = calc.willLegacySame(will, leg);          /* Studio 3.10.36 (C4) */
     [['medical', 'Medical aid', 'No medical aid.'], ['gap', 'Gap cover', 'No gap cover.'], ['will', 'Will', 'No will recorded.'], ['legacy', 'Legacy protection plan', ''], ['shortterm', 'Short-term insurance', 'No short-term insurance recorded.']].forEach(function (r) {
       var it = by(r[0]); if (!it) return;
       if (r[0] === 'legacy' && (!holdsOther(it) || same)) return;          // the legacy plan is part of the Will row when it is the same provider (never a second empty row)
@@ -1915,9 +1916,15 @@
     try { var cr = JSON.parse(localStorage.getItem(CREDIT_KEY) || '{}'); if (cr.balance != null && isFinite(+cr.balance)) { cr.spent = (+cr.spent > 0 ? +cr.spent : 0) + c; localStorage.setItem(CREDIT_KEY, JSON.stringify({ balance: +cr.balance, spent: cr.spent })); } } catch (e) { }
     return c;
   }
+  /* Studio 3.10.36 (A1, the Fix Skills chat's sweep of 11 real clients: a client's late readings landed in the NEXT client opened): every Load has a ticket (loadGen). Open, New and a new Load from the client folder take a
+     new ticket; a reading that comes back for an older ticket never settles, so nothing after it runs (no figures, no document, no pop-up, no toast) */
+  var loadGen = 0;
+  function newTicket() { loadGen++; }
+  function ticketGone(gen) { return gen !== loadGen; }
+  function never() { return new Promise(function () { }); }
   (function () {
     var rwc = D.readWithClaude; if (typeof rwc !== 'function') return;
-    D.readWithClaude = function (o) { return rwc.apply(this, arguments).then(function (r) { try { if (r && r.usage) spendCredit(o && o.model, r.usage); } catch (e) { } return r; }); };
+    D.readWithClaude = function (o) { var g0 = loadGen; return rwc.apply(this, arguments).then(function (r) { if (ticketGone(g0)) return never(); try { if (r && r.usage) spendCredit(o && o.model, r.usage); } catch (e) { } return r; }, function (e) { if (ticketGone(g0)) return never(); throw e; }); };
   })();
   function openSettings() {
     var cur = aiKey(), dlg = document.createElement('dialog'), done = false; dlg.className = 'fdlg'; dlg.id = 'settingsDlg';
@@ -2077,7 +2084,7 @@
   /* One document into the overview. o: { block (forced), target (an item), replaces (a quote id), dir (the folder it was picked in), pool (the files of the client's folder: where a guide may be), guides }.
      Resolves { msg, warn } or { unknown: true, file }. A BrightRock quote that was read gets its change moment pay-out by itself (the guide "BR CMPO - <CP number>" is looked for and read). */
   function intakeOne(file, o) {
-    o = o || {}; if (file.wrTarget && !o.target) o = Object.assign({}, o, { target: file.wrTarget });                 // the legacy plan's own item is the target of a statement found in its policy folder
+    var gi = loadGen; o = o || {}; if (file.wrTarget && !o.target) o = Object.assign({}, o, { target: file.wrTarget });                 // the legacy plan's own item is the target of a statement found in its policy folder
     var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);
     if (cls && cls.block === 'cmp' && block !== 'cmp' && (D.QUOTE_OF[block] || block === 'policies')) { block = 'cmp'; o = Object.assign({}, o, { block: 'cmp' }); delete o.replaces; }          /* Studio 3.10.12 (item 2, WR Skills Fixes 2: a CMPO file was loaded as a second servicing quote): a change moment pay-out guide is never a quote or a schedule; it goes to the quote (or policy) with the same number */          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
     if (block === 'group' && o.block !== 'group' && D.personalOwner(state, {}, file.name)) block = 'policies';          /* Studio 3.10 (Paul, item 1): its name carries a personal policy's number, or names a personal policy's insurer with no scheme word */
@@ -2112,6 +2119,7 @@
       return read ? toBase64(file).then(function (b64) { progStep(nb, 28, 'Reading the document…'); return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: block, ctx: ctx }); }).then(function (r) { return r.data; })
       .catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }) : null; });
     return Promise.all([get, sideText]).then(function (both) {
+      if (ticketGone(gi)) return never();          /* Studio 3.10.36 (A1): read for a client no longer open */
       var data = both[0], st = both[1];
       if (st && block === 'goals') { var gt = D.goalFromText(st); if (gt) { data = data || { kind: /egar|education/i.test(file.name) ? 'egar' : 'rgar' }; if (gt.premium !== null) data.premium = gt.premium; if (gt.aci !== null) data.aci = gt.aci; } }          /* Studio 3.10.30 (item 2): the report's own text wins for the premium and its increase */
       if (st && block === 'astute' && data) data.noActiveText = D.astuteNoActive(st);          /* Studio 3.10.30 (item 1) */
@@ -2382,6 +2390,7 @@
   /* Documents, one after the other (each may be read by Claude, which takes a moment): QUOTES FIRST, then the pay-out guides (a guide needs its quote), then the ones the adviser had to sort. */
   function ingest(files, o) {
     o = Object.assign({}, o || {}); files = uniqueFiles([].slice.call(files)); unmatchedGuides = {}; o.guides = {};
+    var gen = loadGen, live = function (v) { return ticketGone(gen) ? never() : v; };          /* Studio 3.10.36 (A1): this Load's ticket; every step stops dead once the client changed */
     var unknown = [], count = 0, warns = 0, log = [], same = 0, rer = rereadSet(), rerN = 0, nfEarly = 0; lastLog = log;
     (o.notes || []).forEach(function (n) { log.push(n); });                                                 // what the policy folders said about the Fact Find (round 1.5): kept with the last load's messages
     if (o.counted) delete o.counted; else beginSearch(o.block ? [navBlockOf(o.block)].filter(Boolean) : null, o.block ? 'Waiting for the document' : 'Waiting for the documents');          // a load that started with the folder search has counted already
@@ -2392,6 +2401,7 @@
     var isAstute = function (f) { if (f.wrBlock) return false; var c = astuteOf(f); return o.block === 'astute' || (!o.block && c && c.block === 'astute'); };
     var isOld = function (f) { if (f.wrBlock) return false; var c = D.classify(f.name, dirOf(f, o) || (f.rel || []).join(' \\ ')); return o.block === 'oldfig' || (!o.block && c && c.block === 'oldfig'); };          // Studio 3.2 (item 2): old overviews and old Fact Finds are read LAST, only for a figure still missing          // Astute is the FALLBACK: it is read after the schedules and statements, the newest report last (round 1.1)
     function one(f, oo) {
+      if (ticketGone(gen)) return never();
       var num = (D.classify(f.name) || {}).number;
       if (oo.block === 'cmp' || (!oo.block && isGuide(f))) { if (num && o.guides[num]) { count++; return Promise.resolve(); } }          // its quote has read it already
       var c0 = D.classify(f.name, dirOf(f, oo)), q0 = c0 && D.QUOTE_OF[c0.block] && c0.number ? D.quoteIn(state, c0.block, c0.number) : null, was = !!rer[f.name] || !!(q0 && D.staleQuote(q0, state));          /* Studio 3.9.2: read by an older reader */
@@ -2423,7 +2433,8 @@
       })
       .then(function () { return readCessions(o.cessions || [], log); })
       .then(function () { if (o.folders) D.recordFolderNums(state, o.folders); var fx = D.numberFix(state); if (fx.length) log.push({ msg: fx.length + (fx.length === 1 ? ' policy number was' : ' policy numbers were') + ' corrected where two sources agree (named in Checks).', warn: true }); })          /* Studio 3.10.32 (item 3): on EVERY Load, also against the policy folders' names */
-      .then(function () { store.dropEmptyQuotes(state); })          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
+      .then(function () { store.dropEmptyQuotes(state); })
+      .then(function () { var allF = (o.pool || []).concat(o.accepted || [], files); D.proposalKinds(state, allF).forEach(function (x) { log.push({ msg: ((x.quote.src && x.quote.src.file) || x.quote.number) + (x.fna ? ': a Cover Proposal of the same policy priced clearly below the FNA (' + x.fna.number + '): a servicing reduced quote, not a second FNA.' : ': its signed copy\u2019s name says reduced: a servicing reduced quote, not an FNA.'), warn: true }); }); D.signedCopies(state, allF); var ra = D.settleAccepted(state); if (ra) log.push({ msg: ra + (ra === 1 ? ' Pending servicing quote was' : ' Pending servicing quotes were') + ' set to Not accepted: another quote on the same policy is accepted (rule 19).', warn: false }); })          /* Studio 3.10.36 (a, b): the proposals' kinds, then the signed copies AFTER the quotes are read (on a first Load they were not there yet) */          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
       .then(function () { var nd = D.policyDebtsFromFna(state); if (nd) log.push({ msg: nd + (nd === 1 ? ' debt instalment of a current policy was' : ' debt instalments of current policies were') + ' taken from this review\u2019s FNA (the schedule prints only the lump sum).', warn: true }); })
       .then(function () { var nf = D.policyDebtsFromFF(state); if (nf) log.push({ msg: nf + (nf === 1 ? ' debt line of a current policy took its' : ' debt lines of current policies took their') + ' name, bank and instalment from the Fact Find debt with the same balance and term (the schedule prints only the lump sum).', warn: true }); })          /* Studio 3.10.34 (item 6) */
       .then(function () { var nm = calc.oneInvestPerNumber(state); if (nm) log.push({ msg: nm + (nm === 1 ? ' investment copy was' : ' investment copies were') + ' merged (the same number read two ways).', warn: true }); })          /* Studio 3.10.34 (item 9) */
@@ -2440,13 +2451,13 @@
           return chain(first.map(function (x) { return x.file; }), function (f) { return Object.assign({}, o, { block: first.filter(function (x) { return x.file === f; })[0].block }); })
             .then(function () { return chain(last2.map(function (x) { return x.file; }), function () { return Object.assign({}, o, { block: 'cmp' }); }); });
         });
-      }).then(function () { check.settleAll(state); return askPolicyTypes(); }).then(function () {          // Studio 3.10 (item 10): personal or business, asked before the load finishes
-        check.settleAll(state); touch(); redraw(); finish(); readFactNotes();
+      }).then(function () { if (ticketGone(gen)) return never(); check.settleAll(state); return askPolicyTypes(); }).then(function () {          // Studio 3.10 (item 10): personal or business, asked before the load finishes
+        if (ticketGone(gen)) return never(); check.settleAll(state); touch(); redraw(); finish(); if (o.autoCounter && loading) { loading = 0; checkPass({ search: true }); } readFactNotes();          /* Studio 3.10.36 (B3): when the folder Load ends no block keeps its 'Searching the client folder' bar */
         if (count && aiOn() && !aiKey().apiKey) toastLink(count + (count === 1 ? ' document was' : ' documents were') + ' recorded, not read: reading needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000);
         else toast((count ? count + (count === 1 ? ' document' : ' documents') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.') + (same ? ' ' + same + (same === 1 ? ' was' : ' were') + ' already there (each quote is kept once).' : ''), 7000);
         refreshChrome();                                                                                 // the Checks panel lists what needs a look; there is no pop-up
         if (o.autoCounter) { var prev = lastLog; return autoCounters().then(function (lg) { if (lg && lg.length) lastLog = (prev || []).concat(lg); }); }          /* Studio 3.10.21 */
-      }).then(null, function (e) { finish(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
+      }).then(null, function (e) { if (ticketGone(gen)) return; finish(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
   }
   /* Studio 3.10.5 (Paul 08/12 18:39, item 4): BrightRock's cession confirmation letters, read from their own text on this computer (no key, nothing sent); a letter with no text layer is named and left (its page images need the key). */
   function readCessions(list, log) {
@@ -2727,8 +2738,10 @@
     var FU = window.FF && FF.foldersUI;
     if (!FU || !FU.clientFiles) { $('#docIn').click(); return; }
     loadedAt = Math.max(loadedAt, Date.now()); ffSeen = Math.max(ffSeen, loadedAt);          /* Studio 3.10.18 (item p): a Load sets the page's opened time: a save told before it is not "news" */
+    newTicket(); var lgen = loadGen;          /* Studio 3.10.36 (A1): a new Load cancels the old one */
     rereadAll = true;          /* Studio 3.10.7 (Paul 10:41, standing rule): every Load READS EVERYTHING AGAIN with the current reader, whatever was read before; what Paul ticked or typed is kept (docs.keepPerson) */
-    unopened = {}; beginSearch();                                                                         // every block waits: none says "nothing found" before its search is over
+    /* Studio 3.10.36 (B3): a new Load replaces any older one, whose count never ended */
+    unopened = {}; loading = 0; beginSearch();                                                                         // every block waits: none says "nothing found" before its search is over
     var w = null;
     /* The normal file window opens at once when a click is still fresh; after a long wait the browser would refuse it, so the message carries a button for the click that is needed. click false: never (the folder window just used the click). */
     function normal(why, click) {
@@ -2754,6 +2767,7 @@
             file.wrDir = (f.rel || []).join(' \\ '); if (f.group != null) { file.wrGroup = f.group; var g = (res.groups || [])[f.group]; var gp = g && (g.p || g); if (gp && (gp.linked || gp.notLinked)) file.wrLinked = gp.linked ? 'pk' : 'not';          /* Studio 3.5.3 (item 4): "(Linked to PK)" in the folder's name */ if (g && g.block && f.role !== 'manual') { file.wrBlock = g.block; if (g.special === 'legacy') file.wrTarget = state.blocks.other.items.filter(function (i) { return i.key === 'legacy'; })[0] || null; } }
             return file;
         }).then(function (op) {
+          if (ticketGone(lgen)) return never();          /* Studio 3.10.36 (A1) */
           var fs = op.files, opened = op.failed.map(function (x) { return { msg: openFailNote(x.f, x.why), warn: true }; });
           unopened = {}; op.failed.forEach(function (x) { if (earlierReview(x.f)) return; var b = blockOfListed(x.f, res); if (b) (unopened[b] = unopened[b] || []).push(x.f.name); });          // the block that asked for it says "found, could not be opened", never "none found"
           if (!fs.length) { lastLog = opened.concat(folderNotes(res).map(function (t) { return { msg: t, warn: true }; })); abandonSearch(); toast('None of the ' + op.failed.length + ' ticked ' + (op.failed.length === 1 ? 'file' : 'files') + ' could be opened. ' + opened[0].msg, 20000); return; }

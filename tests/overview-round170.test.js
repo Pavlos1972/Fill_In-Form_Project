@@ -69,7 +69,7 @@ test('a year or a month in the name is not older than a full date of the same ye
   assert.match(older.get(old.id), /older date \(03\/03\/2024\): not ticked, the newest is 10\/01\/2026/);
   const lone = q('shortfallQuote', { y: 2026, ex: date(2026, 0, 0) }), older2 = F.ageQuotes([q('shortfallQuote', { y: 2024, ex: date(2024, 3, 3) }), lone]);
   assert.ok(!older2.has(lone.id) && older2.size === 1, 'a bare year beside an older full date is the newest');
-  const mar = q('reduced', { y: 2026, ex: date(2026, 3, 0) }), mar3 = q('reduced', { y: 2026, ex: date(2026, 3, 3) }), jan = q('reduced', { y: 2026, ex: date(2026, 1, 10) });
+  const mar = q('fna', { y: 2026, ex: date(2026, 3, 0) }), mar3 = q('fna', { y: 2026, ex: date(2026, 3, 3) }), jan = q('fna', { y: 2026, ex: date(2026, 1, 10) });
   const o3 = F.ageQuotes([mar, mar3, jan]);
   assert.deepStrictEqual(named([mar, mar3, jan], o3), [mar.id + ':ok', mar3.id + ':ok', jan.id + ':old'], '"Mar 2026" and 03/03/2026 are the same month: both are the newest; January is older');
   assert.match(o3.get(jan.id), /the newest is 03\/03\/2026/, 'the reason names the newest full date');
@@ -175,7 +175,7 @@ test('walkPolicy: Servicing\'s schedules are candidates, its other documents are
 
 /* ---------- 4. the wiring ---------- */
 test('the page is 1.7, no key is added, tickPlan asks the one function, and the tags are new', () => {
-  assert.ok(/^(1\.[789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35))?)$/.test(schema.pageVersion), 'page 1.7, or 1.8 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.6'), 'compared as decimals');
+  assert.ok(/^(1\.[789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36))?)$/.test(schema.pageVersion), 'page 1.7, or 1.8 which came after it'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.6'), 'compared as decimals');
   const ui = app('js/ov-ui.js'), fo = app('js/folders.js'), html = app('overview.html');
   assert.ok(/F\.ageQuotes \? F\.ageQuotes\(entries\)/.test(ui) && !/var ruled = function/.test(ui) && !/var oldNo/.test(ui), 'tickPlan has no copy of the rule');
   assert.ok(/function ageQuotes\(entries\)/.test(fo) && /ageQuotes: ageQuotes/.test(fo));

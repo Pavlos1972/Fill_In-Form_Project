@@ -715,6 +715,39 @@
   /* Studio 3.10.24 (item 3, Paul 12/12 14:53): a BrightRock quote or counter offer whose death-related lump sum equals the CURRENT policy's (to the cent) takes the policy's death-related income portion (from its schedule or
      the classic overview), naming that source, instead of "Not available". Only a figure the quote's own document does not give; never one Paul typed or ticked. The policy: the quote's own (servicing), else the client's
      one current BrightRock policy. Returns how many it filled. */
+  /* Studio 3.10.36 (D11, the Fix Skills chat's sweep: a reduced quote's death-related income portion 'Not found' while its FNA of the same review prints it): the order is the BrightRock e-mail, the classic overview, then the FNA of
+     the SAME review (same policy for a servicing quote; the same year, or a date missing); only a box with nothing in it, never one Paul typed or one a document gave */
+  /* Studio 3.10.36 (D12, the Fix Skills chat's sweep: a reduced quote's debt 'Mahindra ...' with no bank while the FNA of the same review gives Nedbank for the same debt): a QUOTE's debt line with no bank takes the bank of
+     the same debt (by name) on the FNA of the same review, else of the one Fact Find debt of that name; never a current policy's line (its bank is from documents of its time) */
+  function debtBankFromFna(state) {
+    var n = 0, bl = function (v) { return v == null || String(v).trim() === ''; }, yr = function (x) { var d = schema.parseDMY(x && x.date); return d ? d.y : 0; }, pk = function (x) { return x.onPolicy ? String(x.onPolicy.id || x.onPolicy.number || '') : ''; };
+    var qs = calc.allQuotes(state).filter(function (q) { return q && !q.removed; });
+    qs.forEach(function (q) {
+      if (q.kind === 'fna' || q.kind === 'svfna') return; var sv = calc.isServicing(q);
+      var fnas = qs.filter(function (f) { if (f.kind !== (sv ? 'svfna' : 'fna') || f.counterOf) return false; if (sv && pk(f) !== pk(q)) return false; var a = yr(f), b = yr(q); return !(a && b && a !== b); });
+      calc.activeLines(q).forEach(function (l) {
+        if (l.type !== 'debt' || !bl(l.bank) || bl(l.debt) || (l.typed && l.typed.bank)) return;
+        var hits = []; fnas.forEach(function (f) { calc.activeLines(f).forEach(function (x) { if (x.type === 'debt' && !bl(x.bank) && !bl(x.debt) && norm(String(x.debt)) === norm(String(l.debt)) && hits.indexOf(String(x.bank)) < 0) hits.push(String(x.bank)); }); });
+        var from = 'the FNA of the same review';          // the SAME debt by its whole name ('House' is not 'House - Riverside', 3.5.3); the Fact Find's bank of THAT name is the older rule's (3.5.4)
+        if (hits.length !== 1) return;
+        l.bank = hits[0]; l.via = l.via || {}; l.via.bank = 'from ' + from; n++;
+      });
+    });
+    return n;
+  }
+  function deathFromFna(state) {
+    var n = 0, deathOf = function (x) { var d = calc.activeLines(x).filter(function (l) { return l.type === 'death'; }); return d.length === 1 ? d[0] : null; }, yr = function (x) { var d = schema.parseDMY(x && x.date); return d ? d.y : 0; };
+    var empty = function (v) { return v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO; };
+    calc.allQuotes(state).forEach(function (q) {
+      if (q.removed || q.counterOf || !/^(svreduced|svshortfall|reduced|shortfall)$/.test(String(q.kind || ''))) return;
+      var ql = deathOf(q); if (!ql || !(ql.life && typeof ql.life === 'object') || !empty(ql.life.monthly) || (ql.st === 'confirmed' && ql.by === 'person') || (ql.typed && ql.typed['life.monthly']) || (ql.oldsrc && ql.oldsrc['life.monthly'])) return;
+      var sv = calc.isServicing(q), pk = function (x) { return x.onPolicy ? String(x.onPolicy.id || x.onPolicy.number || '') : ''; };
+      var fnas = calc.allQuotes(state).filter(function (f) { if (f.removed || f.counterOf || f.kind !== (sv ? 'svfna' : 'fna')) return false; if (sv && pk(f) !== pk(q)) return false; var a = yr(f), b = yr(q); if (a && b && a !== b) return false; var fl = deathOf(f), fm = fl && calc.lineVal(fl, 'life', 'monthly'); return isNum(fm) && fm > 0; });
+      if (fnas.length !== 1) return;
+      var fl = deathOf(fnas[0]); ql.life.monthly = calc.lineVal(fl, 'life', 'monthly'); ql.via = ql.via || {}; ql.via['life.monthly'] = 'from the FNA ' + (fnas[0].number || '') + ' of the same review'; n++;
+    });
+    return n;
+  }
   function deathFromPolicy(state) {
     var n = 0, pols = calc.active(state.blocks.policies.items).filter(function (p) { return /bright/i.test(String(p.insurer || '')); });
     var deathOf = function (x) { var d = calc.activeLines(x).filter(function (l) { return l.type === 'death'; }); return d.length === 1 ? d[0] : null; };
@@ -754,6 +787,8 @@
     calc.rawAll(state).forEach(function (c) { if (!c.removed && calc.counterOld(state, c)) { c.oldCounterOf = c.counterOf; delete c.counterOf; c.removed = true; c.oldCounter = true; n++; } });          // Studio 3.10.25 (item 5): an old counter offer tied to this review's quote is untied (kept, marked removed)
     n += calc.settleOther(state);          // Studio 3.10.25 (item 3): an empty second will / legacy item of the same provider merged
     n += deathFromPolicy(state);          // Studio 3.10.24 (item 3): a quote with the policy's death-related lump sum takes the policy's income portion
+    n += deathFromFna(state);
+    n += debtBankFromFna(state);          // Studio 3.10.36 (D12): a quote's debt with no bank takes the bank of the same debt on the FNA of the same review, else the Fact Find's          // Studio 3.10.36 (D11): a reduced or shortfall quote with no income portion of its own takes the FNA of the same review's
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
     n += calc.settlePolicyTerms(state);
