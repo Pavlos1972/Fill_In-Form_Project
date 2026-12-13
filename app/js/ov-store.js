@@ -650,7 +650,8 @@
       asked: quotesAsked(f, rows),
       answers: { hasRisk: f('has_risk'), hasGroup: f('has_group'), hasRa: f('has_ra'), hasPp: f('has_pp'), hasInv: f('has_inv'), raqReqs: rows('raq').map(function (d) { return str(d.req); }).filter(Boolean), refSti: f('ref_sti') },     // what the Fact Find answered, for the Presentation's sentences (never guessed: an empty answer says so)
       other: { ma: { value: f('ma'), provider: f('ma_prov'), plan: f('ma_plan'), broker: fb('ma_broker') }, gap: { value: f('gap'), provider: f('gap_prov'), broker: fb('gap_broker') },
-        will: { value: f('will'), where: f('will_where') === 'Other' ? f('will_where_other') : f('will_where'), up: f('will_up'), broker: fb('will_broker'), date: f('will_date') },
+        will: { value: f('will'), where: /^other( provider)?$/i.test(f('will_where')) ? (f('will_where_other') || '') : f('will_where'),          /* Studio 3.10.32 (item 22): 'Other provider' shows the typed name */
+        up: f('will_up'), broker: fb('will_broker'), date: f('will_date') },
         shortterm: { value: f('sti'), broker: fb('sti_broker'), personal: money(f('sti_personal')) } },
       business: (function () {          // round 2.8 (rulebook section 9): the business, from the Fact Find's Occupation page and its Business Assurance priority (no ID or cell number of a partner is copied)
         var q = function (type, req, o) { return Object.assign({ type: type, req: f(req) }, o); };
@@ -660,7 +661,8 @@
           quotes: [q('Buy & sell', 'bs_req', { insurer: f('bs_ins'), amount: money(f('bs_value')), basis: f('bs_basis') }), q('Contingent liability', 'cl_req', { lender: f('cl_lender'), amount: money(f('cl_bal')), life: f('cl_life') }), q('Keyman', 'km_req', { keyman: f('km_name'), role: f('km_role'), amount: money(f('km_amt')), basis: f('km_basis') })].filter(function (x) { return !!x.req; }),
           priority: f('pr_biz') };
       })(),
-      legacy: { value: f('has_legacy'), provider: f('leg_prov'), number: f('leg_no'), product: f('leg_prod'), start: f('leg_start'), premium: money(f('leg_prem')), planValue: money(f('leg_val')), broker: fb('leg_broker'), note: f('n_legacy') },          // Fact Find 6.4: the Estate protection (Capital Legacy) block
+      legacy: { value: fb('has_legacy'), provider: fb('leg_prov'),          /* Studio 3.10.32 (item 21): a preset (the starting 'Capital Legacy') is no answer */
+        number: f('leg_no'), product: f('leg_prod'), start: f('leg_start'), premium: money(f('leg_prem')), planValue: money(f('leg_val')), broker: fb('leg_broker'), note: f('n_legacy') },          // Fact Find 6.4: the Estate protection (Capital Legacy) block
       otherDetail: { ma: { note: f('n_ma') }, gap: { note: f('n_gap') }, will: { note: f('n_will'), ref: f('ref_will') }, shortterm: { note: f('n_sti'), car: f('sti_car'), house: f('sti_house'), struct: f('sti_struct'), biz: f('sti_biz'), bizSpend: money(f('sti_biz_spend')), ref: f('ref_sti') } }          // round 2: what the Fact Find's notes and answers say about each cover of block 11
     };
   }
@@ -1010,7 +1012,12 @@
     calc.active(B.group && B.group.items).forEach(function (g) {
       var who = calc.tradeName(g.provider) || 'Group scheme'; abi(g, g, 'group', who);
       if (g.kind !== 'risk') return;
-      var f = g.funeral; if (f && typeof f === 'object') ['amount', 'spouse', 'children'].forEach(function (k) {
+      var f = g.funeral;
+      if (f && typeof f === 'object' && calc.childScaleText(f.childScale)) {          /* Studio 3.10.32: the children's scale is read: the funeral check about the children goes */
+        for (var fi = fix.length - 1; fi >= 0; fi--) if (fix[fi].kind === 'funeral' && fix[fi].id === g.id && /children/i.test(fix[fi].text)) fix.splice(fi, 1);
+        if (calc.badFuneral(f.children)) f.children = null;
+      }
+      if (f && typeof f === 'object') ['amount', 'spouse', 'children'].forEach(function (k) {
         if (!calc.badFuneral(f[k]) || (k === 'amount' && typed(g, 'funeral.amount'))) return; var v = f[k]; f[k] = null;
         say('funeral', 'group', g, who, k === 'children' && !calc.childScaleText(f.childScale) ? 'Funeral cover for the children: ' + v + ' is not one amount (the scale by age could not be read): left blank - check the certificate.' : 'Funeral cover' + (k === 'amount' ? '' : ' (' + k + ')') + ': ' + calc.fmtR(v) + ' is not a funeral amount (above ' + calc.fmtR(calc.FUNERAL_MAX) + '): left blank - check the certificate.');
       });

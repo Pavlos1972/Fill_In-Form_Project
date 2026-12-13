@@ -240,12 +240,65 @@ test('guard (17): a re-issued SET (a newer shortfall AND a newer reduced quote o
   assert.deepStrictEqual(calc.clientQuotes(s, 'svReduced').map(x => x.number), ['130000032']); assert.deepStrictEqual(calc.clientQuotes(s, 'svShortfall').map(x => x.number), ['130000031']);
 });
 
+/* ---------- (18) the group table's lump sum disability waiting period ---------- */
+const grp = s => s.blocks.group.items.filter(g => g.kind === 'risk')[0];
+test('(18) the group table\'s Lump sum disability row shows its own waiting period (lsd.waiting), never N/A, on the Studio, the PDF and the Presentation', () => {
+  const s = lena(), g = grp(s);
+  docs.applyGroup(s, g, { provider: 'Brennan Mills', statementDate: '01/10/2026', life: { amount: 900000, endAge: 65 }, lsd: { amount: 600000, endAge: 65 }, lsdWaiting: '6 months', ip: { amount: null } }, 'Membership certificate.pdf');
+  assert.strictEqual(calc.groupWait(g, 'lsd'), '6 months'); assert.strictEqual(calc.groupWait(g, 'life'), 'N/A');
+  assert.match(app('js/ov-pdf.js'), /wait: calc\.groupWait\(g, k\) \|\| 'N\/A'/); assert.match(app('js/ov-ui.js'), /k === 'ip' \|\| k === 'lsd' \? calc\.groupWait\(g, k\)/); assert.match(app('js/ov-present.js'), /r\[0\] === 'ip' \|\| r\[0\] === 'lsd' \? esc\(calc\.groupWait\(g, r\[0\]\)/);
+});
+
+/* ---------- (19) the Astute broker line ---------- */
+test('(19) a policy added from the Astute takes the block\'s printed broker: not Paul / WR = Another broker (red X) with the name; never "Broker on record not known"', () => {
+  const s = lena(), A = { reportDate: '01/11/2026', policies: [{ insurer: 'Ostrander Life', product: 'Ostrander Plan', policyNo: '7123456', premium: 410, life: 750000, broker: 'Delport Financial Services', page: 3 }] };
+  docs.setAstuteDate(s, A, null); docs.applyAstute(s, clone(A), 'Astute report - 01.11.26.pdf');
+  const it = calc.active(s.blocks.policies.items).filter(i => i.policyNo === '7123456')[0]; assert.ok(it && it.fromAstute);
+  const b = calc.brokerOf(it); assert.strictEqual(b.st, 'not'); assert.match(b.text, /Delport Financial Services/);
+  assert.match(app('js/ov-docs.js'), /"broker": "the Broker line of this block as printed, or null"/);
+});
+
+/* ---------- (20) rule 56: the employer as premium payer ---------- */
+test('(20) rule 56: an RA whose Astute block names the EMPLOYER as Premium Payer: its monthly premium is the EMPLOYER contribution (employee N/A); one the client pays stays the employee\'s', () => {
+  const s = lena(), A = { reportDate: '01/11/2026', investments: [{ provider: 'Calloway', product: 'Strata Retirement Annuity', policyNo: 'CW-882', gross: 95000, monthly: 1500, premiumPayer: 'Corvane Logistics (Pty) Ltd', page: 2 }, { provider: 'Pellam', product: 'Pellam Retirement Annuity', policyNo: 'PL-310', gross: 40000, monthly: 700, premiumPayer: 'Mrs L Voss', page: 3 }] };
+  docs.setAstuteDate(s, A, null); docs.applyAstute(s, clone(A), 'Astute report - 01.11.26.pdf');
+  const rf = calc.retirementFunds(s), er = rf.filter(f => f.policyNo === 'CW-882')[0], ee = rf.filter(f => f.policyNo === 'PL-310')[0];
+  assert.ok(er && ee); assert.strictEqual(er.employer, 1500); assert.strictEqual(er.employee, 'N/A');
+  assert.strictEqual(ee.employee, 700); assert.strictEqual(ee.employer, 'N/A');
+  assert.match(app('js/ov-docs.js'), /"premiumPayer": "the Premium Payer as printed/);
+});
+
+/* ---------- (21) a Fact Find preset is no legacy plan ---------- */
+test('(21) a Fact Find PRESET provider (leg_prov = Capital Legacy, has_legacy empty) creates no legacy plan, no amber line and no row; a real answer does', () => {
+  const ff = clone(LV.FF); ff.f.leg_prov = { v: 'Capital Legacy', st: 'preset' }; ff.f.has_legacy = { v: '', st: 'empty' };
+  const s = lena(ff); assert.strictEqual(s.factFind.facts.legacy.provider, ''); assert.strictEqual(calc.legacyMissing(s), '');
+  assert.ok(!s.blocks.other.items.filter(x => x.key === 'legacy')[0].company);
+  const ff2 = clone(LV.FF); ff2.f.leg_prov = { v: 'Capital Legacy', st: 'ok' }; ff2.f.has_legacy = { v: 'Yes', st: 'ok' }; const t = lena(ff2);
+  assert.strictEqual(t.blocks.other.items.filter(x => x.key === 'legacy')[0].company, 'Capital Legacy'); assert.ok(calc.legacyMissing(t));
+});
+
+/* ---------- (22) a will held with another provider ---------- */
+test('(22) a will held with "Other provider" shows the typed provider name, never the words "Other provider"', () => {
+  const ff = clone(LV.FF); ff.f.will = { v: 'Yes' }; ff.f.will_where = { v: 'Other provider' }; ff.f.will_where_other = { v: 'Harbour Trust Wills' };
+  const w = lena(ff).blocks.other.items.filter(x => x.key === 'will')[0];
+  assert.strictEqual(w.company, 'Harbour Trust Wills'); assert.doesNotMatch(w.note, /Other provider/);
+});
+
+/* ---------- the funeral check once the children's scale is read ---------- */
+test('the funeral check about the children goes once the children\'s scale by age is read and saved', () => {
+  const s = lena(), g = grp(s); g.funeral = { amount: 30000, spouse: 30000, children: 14200006 };
+  const o = reopen(s); assert.strictEqual(ids(o, 'guard.funeral').length, 1);
+  const g2 = grp(o); docs.applyGroup(o, g2, { provider: 'Brennan Mills', statementDate: '01/10/2026', funeral: { amount: 30000, childScale: [{ band: '14+', amount: 20000 }, { band: '1-5', amount: 5000 }] } }, 'Membership certificate.pdf');
+  store.dedupeQuotes(o); assert.strictEqual(ids(o, 'guard.funeral').length, 0);
+  assert.strictEqual(ids(reopen(o), 'guard.funeral').length, 0);
+});
+
 test('3.10.32: the page version, the reader, the contract revision lll and the tags', () => {
   assert.strictEqual(schema.pageVersion, '3.10.32'); assert.strictEqual(docs.READER, '3.10.32');
   assert.strictEqual(docs.READS.astuteValue, '3.10.32');
   const s = store.blank(), F = 'Astute report - 01.11.26.pdf'; s.documents = [{ id: 'd1', file: F, block: 'astute', how: 'read', reader: '3.10.31' }];
   assert.ok(docs.staleFiles(s)[F], 'an Astute report read before is read again ONCE');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision lll[^\n]*astuteNoValue[^\n]*past[^\n]*folderNums/);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213c').test(app('overview.html')), f + ' has the new tag'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213c').test(app('overview.html')), f + ' has the new tag'));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=20261213c[\s\S]*folders-ui\.js\?v=20261213c|folders-ui\.js\?v=20261213c[\s\S]*folders\.js\?v=20261213c/, f));
 });
