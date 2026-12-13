@@ -89,6 +89,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Retirement and pension / provident funds | POI needed | yes | yes | yes |
 | Retirement and pension / provident funds | A Fact Find investment or fund row of a provider the newest Astute has no active policy with (and no own newer document): NOT shown, not counted (Studio 3.10.30) | no | no | no |
 | Retirement and pension / provident funds | 'Astute dd/mm/yyyy: <provider> has no active policy - the Fact Find row is not shown.' (an amber check, Studio 3.10.30) | if any | no | no |
+| Every section | 'Policy number corrected from <old> to <new> (Astute dd/mm/yyyy and classic overview dd/mm/yyyy agree).' / 'Policy number differs: <item> vs <document> (<document> dd/mm/yyyy) - check.' (amber checks, Studio 3.10.30) | if any | no | no |
 | Retirement and pension / provident funds | Total employer contributions: POI needed | yes | yes | if any |
 | Retirement and pension / provident funds | Fact Find | yes | yes | yes |
 | Retirement and pension / provident funds | Value: two sources disagree. | yes | no | no |

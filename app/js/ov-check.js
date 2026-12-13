@@ -237,6 +237,12 @@
       var w = String(g.contribWords || ''), ee = /\bEE\s*([\d.]+)\s*%/i.exec(w), er = /\bER\s*([\d.]+)\s*%/i.exec(w);
       [[ee, g.employee, 'employee', 'EE'], [er, g.employer, 'employer', 'ER']].forEach(function (x) { if (!x[0] || !isNum(x[1])) return; var pc = parseFloat(x[0][1]); if ((pc === 0) !== (x[1] === 0)) add('fund.contrib', 'group', g.provider || 'A retirement fund', 'The statement says ' + x[3] + ' ' + x[0][1] + '%; the payslip shows ' + fmtR(x[1]) + ' p.m. ' + x[2] + ' contribution.'); });
     });
+    /* Studio 3.10.30 (item 4, Paul's yes 13/12 08:35): the policy number safeguard: a number corrected because the Astute and the classic overview agree, and a number one document prints differently (only flagged) */
+    (function () { var B = state.blocks; calc.numItems(state).forEach(function (it) {
+      ROW = it.id; var bk = calc.active(B.policies.items).indexOf(it) >= 0 ? 'policies' : calc.active(B.investments.items).indexOf(it) >= 0 ? 'investments' : 'group', who = calc.tradeName(it.insurer || it.provider) || 'An item', me = it.policyNo || it.memberNo || '';
+      if (it.numFixed && calc.digitsOf(it.numFixed.new) === calc.digitsOf(me)) add('number.fixed', bk, who + ' ' + me, 'Policy number corrected from ' + it.numFixed.old + ' to ' + it.numFixed.new + ' (Astute ' + (it.numFixed.astute || '') + ' and classic overview ' + (it.numFixed.classic || '') + ' agree).');
+      calc.numDiffs(state, it).forEach(function (x) { add('number.diff', bk, who + ' ' + me, 'Policy number differs: ' + me + ' vs ' + x.no + ' (' + x.doc + (x.date ? ' ' + x.date : '') + ') - check.'); });
+    }); })();
     /* Studio 3.10.30 (item 1, Paul 13/12 08:32): a Fact Find investment or fund row of a provider the newest Astute has no active policy with is not shown: ONE amber line each, on the Studio only */
     calc.notActiveItems(state).forEach(function (i) { ROW = i.id; var na = calc.notActive(state, i); add('astute.none', i.kind && i.kind !== 'ra' && !calc.isRA(i) && calc.groupItems(state).indexOf(i) >= 0 ? 'group' : 'investments', calc.nameNo(i.provider, i.policyNo) || calc.tradeName(i.provider) || 'A Fact Find row', 'Astute ' + (na.date || '') + ': ' + calc.tradeName(na.provider) + ' has no active policy - the Fact Find row is not shown.'); });
     calc.investments(state).forEach(function (i) {

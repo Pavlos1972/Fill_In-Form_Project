@@ -147,6 +147,58 @@ test('(2) the reading prompt names the remaining-shortfall contribution and its 
   assert.match(app('js/ov-ui.js'), /D\.goalFromText\(st\)/, 'the Load reads the report\'s own text too');
 });
 
+/* ---------- (4) the policy number safeguard (Paul's yes 13/12 08:35) ---------- */
+const GOOD = '59012345600', DROPPED = '5901234560';
+function numSetup(o) {
+  o = o || {};
+  const ff = ffWith(); ff.l.ret_ra = [{ d: { prov: 'Kestrel Investments', status: 'Current', val: 'R 60 000.00', contrib: 'R 800.00', broker: '' } }]; ff.l.inv = [];
+  const s = LV.build(OV, ff), it = byProv(s, 'Kestrel Investments');
+  it.policyNo = o.mine || DROPPED; it.valueSource = { kind: 'schedule', date: '20/11/2026', file: 'Kestrel RA statement - 20.11.26.pdf' }; it.docv = { kind: 'schedule', date: '20/11/2026', file: 'Kestrel RA statement - 20.11.26.pdf', v: { gross: 61000, monthly: 800 } }; it.gross = 61000; it.st = 'verify';
+  if (o.typed) it.typed = { policyNo: true };
+  docs.recordNums(s, 'astute', { investments: [{ provider: 'Kestrel Investments', product: 'Retirement annuity', policyNo: o.astute || GOOD }] }, 'Astute report - 01.11.26.pdf', '01/11/2026');
+  if (o.classic !== null) docs.recordNums(s, 'classic', { blocks: [], investments: [{ provider: 'Kestrel Investments', policyNo: o.classic || '590 1234 5600' }] }, 'WR Overview - 15.10.26 - (Voss, Lena).xlsx', '15/10/2026');
+  return { s, ff, it, fixed: docs.numberFix(s) };
+}
+const numProbs = s => check.run(s).problems.filter(p => /^number\./.test(p.id)).map(p => p.message);
+
+test('(4) one digit dropped: the Astute and the classic overview AGREE (digits only, spaces ignored): the item takes their number; ONE amber check "Policy number corrected from <old> to <new> (...agree)"', () => {
+  assert.ok(calc.oneEdit(GOOD, DROPPED) && calc.oneEdit('123456', '124356') && calc.oneEdit('123456', '1234567') && !calc.oneEdit('123456', '123457') && !calc.oneEdit('123456', '1256'));
+  const { s, it, fixed } = numSetup();
+  assert.strictEqual(fixed.length, 1); assert.strictEqual(calc.digitsOf(it.policyNo), GOOD);
+  assert.deepStrictEqual(numProbs(s), ['Policy number corrected from ' + DROPPED + ' to 590 1234 5600 (Astute 01/11/2026 and classic overview 15/10/2026 agree).']);
+  assert.ok(check.run(s).problems.filter(p => p.id === 'number.fixed').every(p => p.severity === 'amber'));
+});
+
+test('(4) only ONE document gives a number (or the two disagree): nothing changes, an amber check "Policy number differs: <item> vs <document> - check"', () => {
+  const a = numSetup({ classic: null });
+  assert.strictEqual(a.fixed.length, 0); assert.strictEqual(a.it.policyNo, DROPPED);
+  assert.deepStrictEqual(numProbs(a.s), ['Policy number differs: ' + DROPPED + ' vs ' + GOOD + ' (Astute 01/11/2026) - check.']);
+  const b = numSetup({ classic: '59012345611' });
+  assert.strictEqual(b.fixed.length, 0); assert.strictEqual(b.it.policyNo, DROPPED);
+  assert.strictEqual(numProbs(b.s).length, 2, JSON.stringify(numProbs(b.s)));
+});
+
+test('(4) a larger difference is only flagged; a number Paul typed is never changed', () => {
+  const big = numSetup({ mine: '5901299999' });
+  assert.strictEqual(big.fixed.length, 0); assert.strictEqual(big.it.policyNo, '5901299999');
+  assert.ok(numProbs(big.s).length === 2 && numProbs(big.s).every(m => /^Policy number differs: 5901299999 vs /.test(m)), JSON.stringify(numProbs(big.s)));
+  const typed = numSetup({ typed: true });
+  assert.strictEqual(typed.fixed.length, 0); assert.strictEqual(typed.it.policyNo, DROPPED, 'typed: kept');
+  assert.ok(numProbs(typed.s).every(m => /^Policy number differs: /.test(m)));
+  const same = numSetup({ mine: GOOD });
+  assert.deepStrictEqual(numProbs(same.s), [], 'the same number: nothing to say');
+});
+
+test('(4) Save: the Fact Find row follows (its notes carry the corrected number, with a history line); a new review starts with no record', () => {
+  const { s, ff } = numSetup();
+  const r = store.ffWriteBack(s, JSON.stringify(ff), '13/12/2026'), j = JSON.parse(r.text || JSON.stringify(ff));
+  assert.match(String(j.l.ret_ra[0].d.notes), /policy number 590 1234 5600/);
+  assert.ok((r.changes || []).some(c => /notes/.test(c.what) && /590 1234 5600/.test(c.new)), JSON.stringify(r.changes));
+  const h = store.blank().header; assert.ok('astuteNums' in h && 'classicNums' in h);
+  assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision jjj[^\n]*astuteNums[^\n]*classicNums[^\n]*numFixed/);
+  assert.match(app('js/ov-ui.js'), /D\.recordNums\(state, 'astute'/); assert.match(app('js/ov-ui.js'), /D\.recordNums\(state, 'classic'/);
+});
+
 test('3.10.30: the page version, the reader, the contract revision jjj and the tags', () => {
   assert.strictEqual(schema.pageVersion, '3.10.30'); assert.strictEqual(docs.READER, '3.10.30');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision jjj[^\n]*astuteNone/);

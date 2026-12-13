@@ -2006,8 +2006,9 @@
     } else if (block === 'payback') {          /* Studio 3.10.10 (row 11): a note on its policy, never cover */
       var pbk = D.applyPayback(state, data, name); res.msg = pbk.msg; if (!pbk.matched) res.warn = true; else res.item = pbk.item;
     } else if (block === 'astute') {
-      var a = D.applyAstute(state, data, name), an = D.setAstuteNone(state, data, name, cls.date);          /* Studio 3.10.30 (item 1): the newest Astute's "no active policy" providers */
-      res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : '') + (an ? ' Astute finds no active policy with ' + an.providers.join(', ') + '.' : ''); if (a.unmatched.length) res.warn = true;
+      var a = D.applyAstute(state, data, name), an = D.setAstuteNone(state, data, name, cls.date);
+      var anx = D.recordNums(state, 'astute', data, name, (data && data.reportDate) || cls.date) ? D.numberFix(state) : [];          /* Studio 3.10.30 (item 4): the policy number safeguard */          /* Studio 3.10.30 (item 1): the newest Astute's "no active policy" providers */
+      res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : '') + (an ? ' Astute finds no active policy with ' + an.providers.join(', ') + '.' : '') + (anx.length ? ' Policy number corrected (the Astute report and the classic overview agree): ' + anx.map(function (it) { return it.numFixed.old + ' to ' + it.numFixed.new; }).join(', ') + '.' : ''); if (a.unmatched.length) res.warn = true;
       [[a.policies, 'current policies'], [a.group, 'group benefits']].forEach(function (g) {                          // round 1.1: the fallback for what has no schedule or statement
         var r = g[0]; if (!r) return;
         if (r.filled.length) res.msg += ' Filled from this Astute report (no ' + (g[1] === 'current policies' ? 'schedule' : 'statement') + ' was read for them): ' + r.filled.join(', ') + '.';
@@ -2250,7 +2251,9 @@
     var textP = xl ? file.arrayBuffer().then(function (b) { return D.xlsxText(new Uint8Array(b), inflateRaw); }) : (pdf && OV.view && OV.view.pdfLines ? Promise.resolve().then(function () { return OV.view.pdfLines(file, 60); }) : Promise.resolve(''));
     var done = function (data, how) {
       var r = D.applyOldFigures(state, data, file.name, (cls && cls.date) || ''); check.settleAll(state); D.logDoc(state, file.name, 'oldfig', 'read');
+      var nfx = !isFF && data && D.recordNums(state, 'classic', data, file.name, r.date) ? D.numberFix(state) : [];          /* Studio 3.10.30 (item 4): the policy number safeguard */
       var more = D.oldReport(state, before, data, file.name).map(function (m) { return { msg: m, warn: !/ filled from /.test(m) }; });
+      if (nfx.length) more.push({ msg: 'Policy number corrected (the Astute report and the classic overview agree): ' + nfx.map(function (it) { return it.numFixed.old + ' to ' + it.numFixed.new; }).join(', ') + '.', warn: true });
       return { msg: file.name + ': ' + what + ' (' + how + '): ' + (r.filled.length ? r.filled.length + (r.filled.length === 1 ? ' missing figure' : ' missing figures') + ' filled from it (named in Checks); amber until you tick it.' : 'it gives no missing figure.'), warn: !!r.filled.length, more: more };
     };
     return textP.catch(function () { return ''; }).then(function (t) {
