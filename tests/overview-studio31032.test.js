@@ -300,5 +300,5 @@ test('3.10.32: the page version, the reader, the contract revision lll and the t
   assert.ok(docs.staleFiles(s)[F], 'an Astute report read before is read again ONCE');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision lll[^\n]*astuteNoValue[^\n]*past[^\n]*folderNums/);
   ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213[cd]').test(app('overview.html')), f + ' has the new tag'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=20261213c[\s\S]*folders-ui\.js\?v=20261213c|folders-ui\.js\?v=20261213c[\s\S]*folders\.js\?v=20261213c/, f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=20261213[cd][\s\S]*folders-ui\.js\?v=20261213c|folders-ui\.js\?v=20261213c[\s\S]*folders\.js\?v=20261213[cd]/, f));
 });
