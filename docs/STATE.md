@@ -228,3 +228,22 @@ Keep the rates-of-return work and add: (1) RATES OF RETURN + READING RULE: every
 - RELEASED Studio 3.10.31 on Paul's own "Merge": PR 191, squash 3d75302; Tests 49111596309 on cd2cd05; resynced; Publish 49111699432 deploy success; ZIP sent. Next: 3.10.32 (17 items) waits for the build word; may now be committed.
 - Rule 41 corrected (15:45): insuredOnly = two-lives block, the CLIENT's cover counted, owner shown not counted, 'premium paid by <owner>'; keep as built 11/12. Fix Skills rulebook OVERVIEW-MASTER-RULES.md v2 (supersedes the Rules Register); nothing new beyond 3.10.32.
 - Fix Skills chat: 3.10.31 received, lsd.waiting approved, installing. 3.10.32 GO (17 items + corrections). BUILDING. Old build for rule 8: scratchpad/old31031/app (git archive origin/main).
+- 3.10.32 DESIGN (causes found, Chat 7, 13/12): 
+  (1) applyAstute investments: prompt adds singlePremium + valueKind; gross only a value (fund/termination/surrender/death); gross == singlePremium or valueKind single/lump/paid -> null; old docv kind astute gross cleared; amber (persisted key astuteNoValue {date, paid}). READS astuteValue.
+  (2) LINE spec adds "premium" (never in monthly); line(): monthly == l.premium -> null; apply policy/quote: line monthly == doc premium (cent) -> null; dataGuard on saved: line life/lsd monthly == item premium -> cleared amber.
+  (3) header.folderNums from Load policy folders; numSources adds 'folder'; numberFix: any TWO sources agree -> fix; run numberFix at end of every Load; calc.ownPolicy: one policy of same insurer oneEdit from onPolicy.number -> tie.
+  (4) signedCopies set only signedFile: now status accepted (statusBy 'signed') unless statusBy person; autoDecline competitors.
+  (5) folders.js: policy/servicing folder -> subfolder named /review/ -> its Comparative Quotes listed; dateKey: rel "(Review 'YY)" -> year 20YY; earlierReview: rel /inception/ -> past.
+  (6) line(): non-BrightRock 'other' line whose label says severe/critical/dread/living lifestyle (sev) or disability/absolute protector (lsd) with the amount only under life -> moved; dataGuard same on saved quotes/policies.
+  (7) calc.linkFfRows: final pass per insurer: numberless FF skeletons <-> unlinked docs: premium match, then in order. (joint-life two lines: NOT changed, rule 40.)
+  (8) calc.noInfo debt: monthly 0 beside lump>0 (no oldsrc/via/person) -> 'Not available' never R0; policy debt line instalment from this review's FNA same debt (oldsrc kind fna); childrenAfterRead also runs for a death line with blank monthly: 'or R x monthly' from the quote text.
+  (9) addAstutePolicy no longer forces policyType personal; policyUse bizpol match by premium when several of that insurer.
+  (10) after JSON Save: FU.oneOverview removes other overview JSONs of the same client AND same review year in that folder (after the new file is verified); saveRenamed with no dir uses clientStart dir when it holds the file.
+  (11) childNames: duplicates still ambiguous -> order of the FF children's first names in the quote text, else FF order.
+  (12) folders.js: a non-standard folder named /rgar|egar|goal/ -> files listed; fillWill also fills the legacy item's premium/startDate (Capital Legacy).
+  (13) folderNumbers: folder kind 'policies' with investment words also used for investments.
+  (14) dataGuards: a quote with no insurer, no number, no premium, no line figures, no file -> dropped (amber once).
+  (15) dataGuards + applyAstuteGroup: a non-risk group item whose provider/product/fundName says preserv -> kind preservation.
+  (16) dataGuards: FF other.ma.value 'None' -> medical item company/product/premium/policyNo not typed -> moved to it.past {...}; amber.
+  (17) calc.shownQuotes: blocks svReduced / svShortfall keep every main quote of this review (newest-only never drops one).
+  Tests: tests/overview-studio31032.test.js (to write); old build scratchpad/old31031/app.
