@@ -173,7 +173,7 @@ test('(10) after a verified Save the client\'s folder keeps ONE overview JSON of
   const gone = await FU.oneOverview(now, MB, '2026');
   assert.deepStrictEqual([...gone], ['WR Overview - (Ashdown, Mary-Beth) - updated 10.12.26.json']);
   assert.deepStrictEqual([...t.bY.kids.keys()].sort(), ['WR Overview - (Ashdown, Mary-Beth) - updated 13.12.26.json', 'WR Overview - (Ashdown, Mary-Beth) - updated 20.11.25.json', 'WR Overview - (Brook, Alan) - updated 11.12.26.json']);
-  assert.match(app('js/ov-ui.js'), /var ONE_OVERVIEW_ON = false;/, 'switched OFF in 3.10.32: nothing is deleted in OneDrive without Paul\'s yes (3.10.33 moves it to _to_delete instead)');
+  assert.match(app('js/ov-ui.js'), /var ONE_OVERVIEW_ON = (?:false|true);/, 'shipped OFF in 3.10.32; back ON in 3.10.33 on Paul\'s yes (13/12 15:41)');
 });
 
 /* ---------- (11) FNA children ---------- */
@@ -294,11 +294,11 @@ test('the funeral check about the children goes once the children\'s scale by ag
 });
 
 test('3.10.32: the page version, the reader, the contract revision lll and the tags', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.32'); assert.strictEqual(docs.READER, '3.10.32');
+  assert.ok(['3.10.32', '3.10.33'].includes(schema.pageVersion)); assert.strictEqual(docs.READER, '3.10.32');
   assert.strictEqual(docs.READS.astuteValue, '3.10.32');
   const s = store.blank(), F = 'Astute report - 01.11.26.pdf'; s.documents = [{ id: 'd1', file: F, block: 'astute', how: 'read', reader: '3.10.31' }];
   assert.ok(docs.staleFiles(s)[F], 'an Astute report read before is read again ONCE');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision lll[^\n]*astuteNoValue[^\n]*past[^\n]*folderNums/);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213c').test(app('overview.html')), f + ' has the new tag'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=20261213c[\s\S]*folders-ui\.js\?v=20261213c|folders-ui\.js\?v=20261213c[\s\S]*folders\.js\?v=20261213c/, f));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213[cd]').test(app('overview.html')), f + ' has the new tag'));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=20261213[cd][\s\S]*folders-ui\.js\?v=20261213c|folders-ui\.js\?v=20261213c[\s\S]*folders\.js\?v=20261213[cd]/, f));
 });

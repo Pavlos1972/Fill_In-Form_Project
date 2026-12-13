@@ -1049,6 +1049,23 @@
       if (g.kind === 'risk' || g.kind === 'preservation' || typed(g, 'kind') || !/preserv/i.test([g.provider, g.product, g.fundName, g.administrator].join(' '))) return;
       var was = g.kind; g.kind = 'preservation'; say('preserv', 'group', g, calc.tradeName(g.provider) || 'A fund', 'A preservation fund (was shown as ' + (was || 'a fund') + '): shown under Retirement funds as a preservation fund.');
     });
+    /* Studio 3.10.33 (b): files saved before 3.10.32 are REPAIRED on opening and after a Load (a Load fills only empty boxes, so the stale values stayed):
+       a legacy item whose only source is the Fact Find's PRESET (has_legacy not Yes, no plan number, no plan schedule, no Capital Legacy will) is cleared with its client text; a Will whose company reads 'Other provider' takes the typed name */
+    { var facts0 = (state.factFind && state.factFind.facts) || {}, fl0 = facts0.legacy || {}, fw0 = (facts0.other && facts0.other.will) || {};
+      (B.other && B.other.items || []).forEach(function (it) {
+        if (!it || it.removed || (it.st === 'confirmed' && it.by === 'person')) return;
+        if (it.key === 'legacy' && str(it.company) && it.src && it.src.kind === 'factfind' && !it.plan && !str(it.policyNo) && fl0.value !== 'Yes' && !/capital\s*legacy/i.test(String(fw0.where || '')) && !calc.isNum(it.premium)) {
+          var was = it.company; it.company = ''; it.product = ''; if (/legacy protection plan/i.test(String(it.note || '')) && !/^no legacy/i.test(String(it.note || ''))) it.note = '';
+          delete it.clientText; delete it.clientTextApproved; it.st = 'empty'; it.src = null;
+          say('legacy', 'other', it, 'Legacy protection plan', was + ' came only from the Fact Find\u2019s starting value (no answer to "Has a legacy protection plan"): not shown as a plan.');
+        }
+        if (it.key === 'will' && /^other( provider)?$/i.test(String(it.company || '').trim())) {
+          var nm = /^other( provider)?$/i.test(String(fw0.where || '').trim()) ? '' : String(fw0.where || '').trim();
+          it.company = nm; it.note = String(it.note || '').replace(/held with Other provider/i, nm ? 'held with ' + nm : 'held with another provider');
+          delete it.clientText; delete it.clientTextApproved;
+          say('will', 'other', it, 'Will', nm ? 'Will held with ' + nm + ' (the Fact Find\u2019s typed name), not "Other provider".' : 'Will held with another provider: the name is not on file - Load again to read it from the Fact Find.');
+        }
+      }); }
     /* Studio 3.10.32 (item 16): the Fact Find says NO medical aid: a provider and premium carried from an earlier year or document is not shown as current (kept as past, nothing deleted) */
     var ma = state.factFind && state.factFind.facts && state.factFind.facts.other && state.factFind.facts.other.ma;
     if (ma && String(ma.value || '').trim() === 'None') (B.other && B.other.items || []).forEach(function (it) {
