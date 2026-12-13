@@ -1012,9 +1012,34 @@
     if (sp.length && sp[0].charAt(0) === fn[0].charAt(0)) return inits.join('') === fn.map(function (w) { return w.charAt(0); }).join('');
     return true;
   }
+  /* Studio 3.10.37 (6, the Fix Skills chat: the same file Loaded twice; the 2nd Load showed the STANLIB item under Astute's account number, no value, and the inactive one shown again): an investment or fund whose ONLY number is Astute's
+     account number (policyNo = astuteNo, or no number but astuteNo) while another item of the same provider holds that account number as its astuteNo beside its own confirmed number (folder or statement) is that item: it is
+     merged into it (its Fact Find link and anything the other lacks move across; it is marked removed, never deleted); a number Paul typed is never touched. Returns how many were merged. */
+  function oneItemPerAccount(state) {
+    var B = state.blocks, n = 0, d = function (v) { return String(v == null ? '' : v).replace(/\D/g, '').replace(/^0+/, ''); }, nk = function (v) { return calc.norm(calc.tradeName(v) || v || '').replace(/ /g, ''); };
+    [B.investments && B.investments.items, B.group && B.group.items].forEach(function (list) {
+      var live = calc.active(list || []).filter(function (i) { return i.kind !== 'risk'; });
+      live.forEach(function (b) {
+        if (b.removed || (b.typed && b.typed.policyNo)) return; var acc = d(b.astuteNo) || '', own = d(b.policyNo); if (!acc || (own && own !== acc)) return;
+        var a = live.filter(function (x) { return x !== b && !x.removed && d(x.astuteNo) === acc && d(x.policyNo) && d(x.policyNo) !== acc && nk(x.provider || x.insurer) && nk(x.provider || x.insurer) === nk(b.provider || b.insurer); });
+        if (a.length !== 1) return; a = a[0];
+        if (b.ffKey && !a.ffKey) a.ffKey = b.ffKey;
+        ['product', 'startDate', 'premium', 'gross', 'value', 'broker'].forEach(function (k) { if ((a[k] == null || a[k] === '') && b[k] != null && b[k] !== '') a[k] = b[k]; });
+        b.removed = true; n++;          // no new key: the item stays in the file, removed
+      });
+    });
+    return n;
+  }
   function dataGuards(state) {
     var B = state && state.blocks; if (!B) return 0;
     var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [], n = 0, typed = function (o, k) { return !!(o && o.typed && o.typed[k]); };
+    n += oneItemPerAccount(state);          // Studio 3.10.37 (6)
+    /* Studio 3.10.37 (7, the Fix Skills chat: a file saved before 3.10.36 holds a policy made from 'Lib ICB Payments - <no> - dd.mm.yy'): a policy whose only document is a payments list is not a current policy: marked removed (kept in the file), said once */
+    calc.active(B.policies && B.policies.items).forEach(function (it) {
+      if (!it.src || !calc.paymentsList(String(it.src.file || '').replace(/\.[A-Za-z0-9]{2,5}$/, '')) || it.ffKey || typed(it, 'policyNo') || typed(it, 'premium')) return;
+      it.removed = true; n++;
+      if (!fix.some(function (x) { return x.kind === 'payments' && x.id === it.id; })) fix.push({ kind: 'payments', block: 'policies', id: it.id, who: calc.nameNo(it.insurer, it.policyNo) || 'A policy', text: (it.src.file || '') + ' is a list of payments, not a policy schedule: not shown as a current policy.' });
+    });
     function say(kind, block, it, who, text) { n++; if (!fix.some(function (x) { return x.text === text && x.id === (it && it.id); })) fix.push({ kind: kind, block: block, id: it && it.id || null, who: who, text: text }); }
     function abi(o, it, block, who, quiet) { if (o && typeof o === 'object' && calc.badAbi(o.abi) && !typed(it, 'abi')) { var v = o.abi; o.abi = null; if (!quiet) say('abi', block, it, who, 'ABI ' + v + ' is not a percentage (above ' + calc.ABI_MAX + '): left blank - check the document.'); } }
     calc.active(B.policies && B.policies.items).forEach(function (it) {
@@ -1048,11 +1073,11 @@
       var x = ow.x, p = x.premium, who = calc.nameNo(x.insurer, x.policyNo || x.number) || calc.tradeName(x.insurer) || 'A policy';
       /* Studio 3.10.36 (E16, the Fix Skills chat's sweep: R73.76, R4,362.85 and R3,151 stored as income portions): every premium the document prints counts (the policy's, including or excluding the fee, each line's own and each
          extra benefit's), and a TICK of the figure does not keep it: only a figure Paul TYPED stays */
-      var prems = [p, x.premIncl, x.premExcl].concat((x.lines || []).map(function (l) { return l && l.premium; }), (x.extras || []).map(function (e) { return e && e.premium; })).filter(function (v) { return calc.isNum(v) && v > 0; });
+      var ffr = calc.ffRowOf ? calc.ffRowOf(state, x) : null, prems = [p, x.premIncl, x.premExcl, ffr && ffr.spend].concat((x.lines || []).map(function (l) { return l && l.premium; }), (x.extras || []).map(function (e) { return e && e.premium; })).filter(function (v) { return calc.isNum(v) && v > 0; });
       (x.lines || []).forEach(function (l, li) {
         if (!l || l.removed) return;
         if (prems.length && !/bright\s*rock/i.test(String(x.insurer || '')) && l.type !== 'debt') ['life', 'lsd'].forEach(function (pid) {
-          var c = l[pid]; if (!c || typeof c !== 'object' || !calc.isNum(c.monthly) || !prems.some(function (v) { return Math.abs(c.monthly - v) < 0.005; }) || (l.oldsrc && l.oldsrc[pid + '.monthly']) || typed(x, 'lines.' + li + '.' + pid + '.monthly')) return;
+          var c = l[pid]; if (!c || typeof c !== 'object' || !calc.isNum(c.monthly) || !prems.some(function (v) { return Math.abs(c.monthly - v) < 0.005; }) || typed(x, 'lines.' + li + '.' + pid + '.monthly')) return;          // Studio 3.10.37 (7): also a figure an old overview gave (a file saved by an earlier build held the premium there)
           var v = c.monthly; c.monthly = null; say('lineprem', ow.block, x, who, (l.label || 'A line') + ': ' + calc.fmtR(v) + ' a month is the premium, not an income portion: left blank.');
         });
         /* Studio 3.10.32 (item 6): a non-BrightRock benefit line whose own name says severe illness or lump sum disability keeps its amount under THAT pillar, never under life cover */
@@ -1205,5 +1230,5 @@
 
   return { ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
-    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
+    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, oneItemPerAccount: oneItemPerAccount, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

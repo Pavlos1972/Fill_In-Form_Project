@@ -740,11 +740,19 @@
     var empty = function (v) { return v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO; };
     calc.allQuotes(state).forEach(function (q) {
       if (q.removed || q.counterOf || !/^(svreduced|svshortfall|reduced|shortfall)$/.test(String(q.kind || ''))) return;
-      var ql = deathOf(q); if (!ql || !(ql.life && typeof ql.life === 'object') || !empty(ql.life.monthly) || (ql.st === 'confirmed' && ql.by === 'person') || (ql.typed && ql.typed['life.monthly']) || (ql.oldsrc && ql.oldsrc['life.monthly'])) return;
+      var ql = deathOf(q);
+      /* Studio 3.10.37 (8): a figure an earlier build copied from the FNA whose lump sum differs is taken back (Not found: the BrightRock e-mail or the classic overview fills it) */
+      if (ql && ql.life && typeof ql.life === 'object' && ql.via && /^from the FNA /.test(String(ql.via['life.monthly'] || '')) && !(ql.typed && ql.typed['life.monthly'])) {
+        var src0 = calc.allQuotes(state).filter(function (f) { return f && !f.removed && (f.kind === 'svfna' || f.kind === 'fna') && !!f.number && String(ql.via['life.monthly']).indexOf('from the FNA ' + f.number + ' ') === 0; })[0];
+        var fl0 = src0 ? deathOf(src0) : null, a0 = calc.lineVal(ql, 'life', 'lump'), b0 = fl0 ? calc.lineVal(fl0, 'life', 'lump') : null;
+        if (!fl0 || !isNum(a0) || !isNum(b0) || Math.round(a0) !== Math.round(b0)) { ql.life.monthly = 'Not found'; delete ql.via['life.monthly']; n++; }
+      } if (!ql || !(ql.life && typeof ql.life === 'object') || !empty(ql.life.monthly) || (ql.st === 'confirmed' && ql.by === 'person') || (ql.typed && ql.typed['life.monthly']) || (ql.oldsrc && ql.oldsrc['life.monthly'])) return;
       var sv = calc.isServicing(q), pk = function (x) { return x.onPolicy ? String(x.onPolicy.id || x.onPolicy.number || '') : ''; };
       var fnas = calc.allQuotes(state).filter(function (f) { if (f.removed || f.counterOf || f.kind !== (sv ? 'svfna' : 'fna')) return false; if (sv && pk(f) !== pk(q)) return false; var a = yr(f), b = yr(q); if (a && b && a !== b) return false; var fl = deathOf(f), fm = fl && calc.lineVal(fl, 'life', 'monthly'); return isNum(fm) && fm > 0; });
       if (fnas.length !== 1) return;
-      var fl = deathOf(fnas[0]); ql.life.monthly = calc.lineVal(fl, 'life', 'monthly'); ql.via = ql.via || {}; ql.via['life.monthly'] = 'from the FNA ' + (fnas[0].number || '') + ' of the same review'; n++;
+      var fl = deathOf(fnas[0]), qlump = calc.lineVal(ql, 'life', 'lump'), flump = calc.lineVal(fl, 'life', 'lump');
+      if (!isNum(qlump) || !isNum(flump) || Math.round(qlump) !== Math.round(flump)) return;          /* Studio 3.10.37 (8): an income portion belongs to its lump sum: copied only when the death-related lump sums match (R100,000 is not R319,000) */
+      ql.life.monthly = calc.lineVal(fl, 'life', 'monthly'); ql.via = ql.via || {}; ql.via['life.monthly'] = 'from the FNA ' + (fnas[0].number || '') + ' of the same review'; n++;
     });
     return n;
   }

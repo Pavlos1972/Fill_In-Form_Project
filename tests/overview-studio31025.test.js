@@ -74,8 +74,9 @@ test('(4) the classic overview Excel at the top of "1. Overview" is a classic ov
   assert.strictEqual(docs.studioOwn('WR Overview - (Voss, Lena) - updated 10.12.26.pdf'), true);
   const e = (name, dir, mod) => ({ name, dir, date: (docs.classify(name, dir) || {}).date || '', item: mod ? { lastModified: Date.parse(mod) } : {} });
   const pk = docs.pickOldSources([e('Lena Voss.xlsx', '1. Overview', '2026-02-10'), e('Overview - 15.03.24.pdf', '1. Overview\\2024'), e('Overview - 20.11.25.pdf', '1. Overview\\2025'), e('WR Overview - (Voss, Lena) - updated 10.12.26.pdf', '1. Overview')]);
-  assert.strictEqual(pk.overview.name, 'Lena Voss.xlsx');
-  assert.deepStrictEqual(pk.older.map(x => x.name), ['Overview - 20.11.25.pdf', 'Overview - 15.03.24.pdf']);
+  /* Studio 3.10.37 (4, the Fix Skills chat 13/12): an UNDATED overview never beats a dated one (its modified date is not its date): the newest dated is read first, the undated Excel is walked back to last */
+  assert.strictEqual(pk.overview.name, 'Overview - 20.11.25.pdf');
+  assert.deepStrictEqual(pk.older.map(x => x.name), ['Overview - 15.03.24.pdf', 'Lena Voss.xlsx']);
   const s = LV.build(OV); const p = s.blocks.policies.items[0]; const d = calc.activeLines(p).filter(l => l.type === 'debt')[0]; d.life.monthly = null; d.bank = '';
   assert.ok(docs.policyGaps(s).some(g => g.what === 'instalment') && docs.policyGaps(s).some(g => g.what === 'bank'), 'the walk-back looks for these');
   assert.match(app('js/ov-ui.js'), /D\.policyGaps\(state\)\.length/);
@@ -123,6 +124,6 @@ test('(6) an amended quote set replacing an earlier set: the earlier quote whose
 });
 
 test('versions: the Studio is 3.10.25', () => {
-  assert.ok(['3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36'].includes(docs.READER), 'the reader stays: no document is read (or paid for) again');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h)'), f));
+  assert.ok(['3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37'].includes(docs.READER), 'the reader stays: no document is read (or paid for) again');
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i)'), f));
 });

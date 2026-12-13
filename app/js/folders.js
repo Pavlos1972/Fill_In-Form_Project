@@ -664,6 +664,9 @@
         }
       }
     });
+    /* Studio 3.10.37 (3, the Fix Skills chat: 'Comparative Quotes\2013\FNA 12112013.pdf' still ticked): a quote or report of a year three or more years before this one (the inception era) is history: listed, not ticked */
+    var nowY = new Date().getFullYear();
+    list.forEach(function (x) { if (x.kind === 'cmp' || older.has(x.id)) return; var yy = x.y || (x.ex ? Math.floor(x.ex / 10000) : 0); if (yy && yy <= nowY - 3) older.set(x.id, 'from ' + yy + ', an earlier review: history, not ticked' + tail(x)); });
     var oldNo = {}, newNo = {};
     list.forEach(function (x) { if (x.kind === 'cmp' || !x.no) return; (older.has(x.id) ? oldNo : newNo)[x.no] = true; });
     list.forEach(function (x) { if (x.kind !== 'cmp' || !x.no || older.has(x.id)) return; if (oldNo[x.no] && !newNo[x.no]) older.set(x.id, 'the guide of an older quote: not ticked'); });

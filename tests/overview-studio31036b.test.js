@@ -23,7 +23,7 @@ function svQuote(s, bid, o, file) { const p = pol(s); return docs.applyQuote(s, 
 test('(A1) a Load carries a ticket: Open, New and a new Load cancel the old one; a cancelled Load opens no pop-up, toast or read', () => {
   const ui = app('js/ov-ui.js');
   assert.match(ui, /function newTicket\(\)/); assert.match(ui, /function ticketGone\(gen\)/);
-  assert.match(ui, /newTicket\(\); var lgen = loadGen;/, 'a new Load takes a new ticket');
+  assert.match(ui, /newTicket\(\);[^\n]*var lgen = loadGen;/, 'a new Load takes a new ticket');
   assert.ok((ui.match(/newTicket\(\)/g) || []).length >= 4, 'Open, New and Load each take a ticket');
   assert.match(ui, /if \(ticketGone\(gen\)\) return never\(\);/, 'every step of a cancelled Load stops');
 });
@@ -106,7 +106,7 @@ test('(D10) two reduced quotes of the same year (17.11 and 18.11) are BOTH ticke
 test('(D11, D12) a reduced quote with no death income portion takes the FNA of the same review’s; its debt line with no bank takes the same debt’s bank on that FNA', () => {
   const s = lena(); clearSv(s);
   const fna = svQuote(s, 'svFna', { number: '130000831', premium: 5200, date: '17/11/2026', lines: [line('death', { label: 'Death-related needs', life: { lump: 2500000, monthly: 4100 } }), line('debt', { debt: 'Vehicle - Kestrel', bank: 'Harbour Bank', life: { lump: 300000, monthly: 6000 } })] }, 'BR Serv FNA - 130000831.pdf');
-  const r = svQuote(s, 'svReduced', { number: '130000832', premium: 4300, date: '18/11/2026', lines: [line('death', { label: 'Death-related needs', life: { lump: 2000000, monthly: null } }), line('debt', { debt: 'Vehicle - Kestrel', bank: '', life: { lump: 300000, monthly: 6000 } })] }, 'BR Serv Reduced - 130000832.pdf');
+  const r = svQuote(s, 'svReduced', { number: '130000832', premium: 4300, date: '18/11/2026', lines: [line('death', { label: 'Death-related needs', life: { lump: 2500000, monthly: null } }), line('debt', { debt: 'Vehicle - Kestrel', bank: '', life: { lump: 300000, monthly: 6000 } })] }, 'BR Serv Reduced - 130000832.pdf');
   fna.kind = 'svfna'; r.kind = 'svreduced';
   check.settleAll(s);
   const d = r.lines.filter(l => l.type === 'death')[0], b = r.lines.filter(l => l.type === 'debt')[0];
