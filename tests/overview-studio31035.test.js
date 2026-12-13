@@ -137,20 +137,20 @@ test('(6) a debt line WITH its name, no bank and R0 that an old 2024 overview ga
   assert.strictEqual(l.life.monthly, 12400); assert.strictEqual(l.bank, 'Absa', 'kept after settling');
 });
 
-test('(6) three classic overviews (2026, 2025, 2024), only the 2024 one prints R0: the line ends with the Fact Find\'s R12,400 whatever order they are read in; an R0 beside a lump sum is never an instalment; a newer overview never replaces the Fact Find\'s figure', () => {
-  for (const order of [[OV26, OV25, OV24], [OV24, OV25, OV26]]) {
+test('(6) three classic overviews (2026, 2025, 2024) where only the 2024 one prints the debt, with R0: its R0 beside the lump sum is never an instalment, and the current Fact Find fills the gap after the overviews (R12,400, Absa); a newer overview\'s REAL figure still wins (3.10.24 item 1)', () => {
+  const run = (prints) => {
     const s = LV.build(OV, clone(LV.FF)), { p, l } = debtLine(s);
-    docs.policyDebtsFromFF(s);          // the Load runs it BEFORE any classic overview (ov-ui)
-    const data = { [OV26]: ovData(p, '10/02/2026', 13000), [OV25]: ovData(p, '12/02/2025'), [OV24]: ovData(p, '24/01/2024', 0) };
-    for (const f of order) docs.applyOldFigures(s, data[f], f, data[f].date);
-    check.settleAll(s); docs.policyDebtsFromFF(s);
-    assert.strictEqual(l.life.monthly, 12400, order.join() + ': ' + l.life.monthly); assert.strictEqual(l.lsd.monthly, 12400); assert.strictEqual(l.bank, 'Absa');
-  }
-  const s = LV.build(OV, clone(LV.FF)), { p, l } = debtLine(s);
-  docs.applyOldFigures(s, ovData(p, '24/01/2024', 0), OV24, '24/01/2024');
-  assert.notStrictEqual(l.life.monthly, 0, 'an old overview\'s R0 beside the lump sum is not written');
+    for (const [f, date] of [[OV26, '10/02/2026'], [OV25, '12/02/2025'], [OV24, '24/01/2024']]) docs.applyOldFigures(s, ovData(p, date, prints[f]), f, date);          // newest first, as the Load reads and walks back
+    check.settleAll(s); docs.policyDebtsFromFF(s); check.settleAll(s);
+    return l;
+  };
+  const a = run({ [OV24]: 0 });
+  assert.strictEqual(a.life.monthly, 12400, String(a.life.monthly)); assert.strictEqual(a.lsd.monthly, 12400); assert.strictEqual(a.bank, 'Absa');
+  assert.ok(!(a.ovInst && a.ovInst.v === 0), 'the old R0 is not kept');
+  const b = run({ [OV26]: 13000, [OV24]: 0 });
+  assert.strictEqual(b.life.monthly, 13000, 'the newest overview that prints a real instalment keeps it (a document of its time)');
   const ui = app('js/ov-ui.js');
-  assert.ok(ui.indexOf('nfFF = D.policyDebtsFromFF(state)') > 0 && ui.indexOf('nfFF = D.policyDebtsFromFF(state)') < ui.indexOf('var back = function (i)'), 'the current Fact Find first, before the classic overviews are read and walked back');
+  assert.ok(ui.indexOf('D.policyDebtsFromFF(state)') > ui.indexOf('var back = function (i)'), 'the Fact Find fills after the classic overviews');
 });
 
 test('(6) guards: another balance or another name is not that debt; a bank that differs is not that debt', () => {

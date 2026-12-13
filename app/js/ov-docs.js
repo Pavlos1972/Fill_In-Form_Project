@@ -2593,7 +2593,7 @@
            Fact Find is checked; it fills the box only when the Fact Find has none for this debt, and then it replaces the quote's own figure (the quote's recover-from cover is never the instalment). An older Fact Find PDF keeps the old rule. */
         if (l.type === 'debt' && !isFF(file)) {
           if (!(l.ovInst && calc.isNum(l.ovInst.v) && l.ovInst.file !== String(file) && oldDkey(l.ovInst.date) > oldDkey(d))) l.ovInst = { v: v, file: String(file), date: d };          // Studio 3.10.25 (item 4): a newer overview's figure stays when an older one is read
-          var ffHas = l.oldsrc && ['life.monthly', 'lsd.monthly'].some(function (k) { return l.oldsrc[k] && (l.oldsrc[k].kind === 'factfind-json' || l.oldsrc[k].kind === 'factfind'); });          /* Studio 3.10.35: the current Fact Find's figure (3.10.34 item 6) is never replaced by an overview's */
+          var ffHas = l.oldsrc && ['life.monthly', 'lsd.monthly'].some(function (k) { return l.oldsrc[k] && l.oldsrc[k].kind === 'factfind-json'; });
           if (ffHas || l.paidBy === 'spouse') return;
           keys.forEach(function (key) {
             var p = key.split('.'), c = l[p[0]]; if (!c || typeof c !== 'object' || c.monthly === 'N/A') return;

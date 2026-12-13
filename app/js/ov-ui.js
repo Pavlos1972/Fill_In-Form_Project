@@ -2382,7 +2382,7 @@
   /* Documents, one after the other (each may be read by Claude, which takes a moment): QUOTES FIRST, then the pay-out guides (a guide needs its quote), then the ones the adviser had to sort. */
   function ingest(files, o) {
     o = Object.assign({}, o || {}); files = uniqueFiles([].slice.call(files)); unmatchedGuides = {}; o.guides = {};
-    var unknown = [], count = 0, warns = 0, log = [], same = 0, rer = rereadSet(), rerN = 0, nfEarly = 0, nfFF = 0; lastLog = log;
+    var unknown = [], count = 0, warns = 0, log = [], same = 0, rer = rereadSet(), rerN = 0, nfEarly = 0; lastLog = log;
     (o.notes || []).forEach(function (n) { log.push(n); });                                                 // what the policy folders said about the Fact Find (round 1.5): kept with the last load's messages
     if (o.counted) delete o.counted; else beginSearch(o.block ? [navBlockOf(o.block)].filter(Boolean) : null, o.block ? 'Waiting for the document' : 'Waiting for the documents');          // a load that started with the folder search has counted already
     var ended = false, finish = function () { if (ended) return; ended = true; return endSearch(); };
@@ -2409,8 +2409,7 @@
         as.slice(0, -1).forEach(function (f) { log.push({ msg: 'Astute report ' + f.name + ' was not read: a newer Astute report (' + as[as.length - 1].name + ') was read instead.', warn: false }); });
         return chain(as.slice(-1), function () { return o; });
       })
-      .then(function () { nfEarly = o.folders ? D.folderNumbers(state, o.folders) : 0; })
-      .then(function () { nfFF = D.policyDebtsFromFF(state); })          /* Studio 3.10.35 (item 6): the CURRENT Fact Find first for a debt's missing instalment and bank, BEFORE any classic overview is read (an older overview is then never walked back to for it) */          /* Studio 3.10.27 (WR Skills Fixes 1): the folder numbers are set BEFORE the classic overview is read, so its rows match (also an item saved before 3.10.25) */
+      .then(function () { nfEarly = o.folders ? D.folderNumbers(state, o.folders) : 0; })          /* Studio 3.10.27 (WR Skills Fixes 1): the folder numbers are set BEFORE the classic overview is read, so its rows match (also an item saved before 3.10.25) */
       .then(function () {                                                                                // Studio 3.2: the old overviews and Fact Finds, newest first, only while a figure is still missing
         /* Studio 3.5 (Paul 14:47): ONLY the client's NEWEST overview is read for a missing figure ("the latest overview, and that is it"); older overviews and old Fact Finds are never read for figures */
         var pk = D.pickOldSources(files.filter(isOld).map(function (f) { var dir = dirOf(f, o) || (f.rel || []).join(' \\ '); return { name: f.name, dir: dir, date: (D.classify(f.name, dir) || {}).date, item: f }; }), reviewStartKey());
@@ -2426,7 +2425,7 @@
       .then(function () { if (o.folders) D.recordFolderNums(state, o.folders); var fx = D.numberFix(state); if (fx.length) log.push({ msg: fx.length + (fx.length === 1 ? ' policy number was' : ' policy numbers were') + ' corrected where two sources agree (named in Checks).', warn: true }); })          /* Studio 3.10.32 (item 3): on EVERY Load, also against the policy folders' names */
       .then(function () { store.dropEmptyQuotes(state); })          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
       .then(function () { var nd = D.policyDebtsFromFna(state); if (nd) log.push({ msg: nd + (nd === 1 ? ' debt instalment of a current policy was' : ' debt instalments of current policies were') + ' taken from this review\u2019s FNA (the schedule prints only the lump sum).', warn: true }); })
-      .then(function () { var nf = D.policyDebtsFromFF(state) + nfFF; nfFF = 0; if (nf) log.push({ msg: nf + (nf === 1 ? ' debt line of a current policy took its' : ' debt lines of current policies took their') + ' name, bank and instalment from the Fact Find debt with the same balance and term (the schedule prints only the lump sum).', warn: true }); })          /* Studio 3.10.34 (item 6) */
+      .then(function () { var nf = D.policyDebtsFromFF(state); if (nf) log.push({ msg: nf + (nf === 1 ? ' debt line of a current policy took its' : ' debt lines of current policies took their') + ' name, bank and instalment from the Fact Find debt with the same balance and term (the schedule prints only the lump sum).', warn: true }); })          /* Studio 3.10.34 (item 6) */
       .then(function () { var nm = calc.oneInvestPerNumber(state); if (nm) log.push({ msg: nm + (nm === 1 ? ' investment copy was' : ' investment copies were') + ' merged (the same number read two ways).', warn: true }); })          /* Studio 3.10.34 (item 9) */
       .then(function () { var nf = (o.folders ? D.folderNumbers(state, o.folders) : 0) + nfEarly; if (nf) log.push({ msg: nf + (nf === 1 ? ' investment or fund number was' : ' investment or fund numbers were') + ' taken from its policy folder\u2019s name (Astute\u2019s account number is shown small beside it).', warn: false }); })          /* Studio 3.10.25 (item 1) */          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
