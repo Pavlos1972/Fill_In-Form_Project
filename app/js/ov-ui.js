@@ -88,7 +88,7 @@
     o = o || {}; lastWritten = null; if (!handle) lastFolder = null;
     if (!window.showSaveFilePicker) { download(blob, name); return Promise.resolve(null); }
     var accept = {}, open, FU = window.FF && FF.foldersUI; accept[blob.type] = [ext];
-    var picker = function (start) { var po = { suggestedName: name, types: [{ description: type, accept: accept }] }; if (start || startIn) po.startIn = start || startIn; else po.id = id; return window.showSaveFilePicker(po); };
+    var picker = function (start) { var po = { suggestedName: name, types: [{ description: type, accept: accept }] }; if (start || startIn) po.startIn = start || startIn; else po.id = id; return FU && FU.pickSave ? FU.pickSave(po, folderInfo()) : window.showSaveFilePicker(po); };          /* Studio 3.10.31 (item 6): the client's own folder or window id, never another client's folder */
     if (handle) open = Promise.resolve(handle.requestPermission ? handle.requestPermission({ mode: 'readwrite' }) : 'granted').then(function (p) { if (p !== 'granted') throw new Error('Chrome did not allow changes to that file.'); return FU && FU.fitOpened ? FU.fitOpened(handle, folderInfo()) : { handle: handle }; });
     else if (o.auto && FU && !forceNormal) open = FU.open({ kind: 'overview', info: folderInfo(), name: name, hints: [ffHandle].filter(Boolean), sibling: o.sibling || null, openedHandle: fileHandle, picker: picker, toast: toast, startedAt: Date.now(),
       retry: function () { forceNormal = true; $(ext === '.pdf' ? '#btnPdf' : '#btnSave').click(); } });
@@ -237,7 +237,7 @@
   function prepRename(forceAs) {
     var FU = window.FF && FF.foldersUI;
     if (forceAs || state.newer || !fileHandle || !FU || !FU.prepareRename) return Promise.resolve(null);
-    return FU.prepareRename(fileHandle, ovJsonName() + '.json').catch(function () { return null; });
+    return FU.prepareRename(fileHandle, ovJsonName() + '.json', folderInfo()).catch(function () { return null; });
   }
   function saveJson(forceAs) { var prep = null; return prepRename(forceAs).then(function (p) { prep = p; return askWrite(forceAs ? [] : [fileHandle, ffHandle]); }).then(ownGuard).then(function () { return saveJsonNow(forceAs, prep); }); }
   function saveJsonNow(forceAs, prep) {
@@ -2008,7 +2008,7 @@
     } else if (block === 'astute') {
       var a = D.applyAstute(state, data, name), an = D.setAstuteNone(state, data, name, cls.date);
       var anx = D.recordNums(state, 'astute', data, name, (data && data.reportDate) || cls.date) ? D.numberFix(state) : [];          /* Studio 3.10.30 (item 4): the policy number safeguard */          /* Studio 3.10.30 (item 1): the newest Astute's "no active policy" providers */
-      res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : '') + (an ? ' Astute finds no active policy with ' + an.providers.join(', ') + '.' : '') + (anx.length ? ' Policy number corrected (the Astute report and the classic overview agree): ' + anx.map(function (it) { return it.numFixed.old + ' to ' + it.numFixed.new; }).join(', ') + '.' : ''); if (a.unmatched.length) res.warn = true;
+      res.msg = name + ': Astute values filled in for ' + a.filled + (a.filled === 1 ? ' investment' : ' investments') + (a.unmatched.length ? '; not in the Fact Find: ' + a.unmatched.join(', ') + '.' : '.') + ([].concat(a.added || [], (a.group && a.group.added) || []).length ? ' Added from the report (active, not in the Fact Find - add it there too): ' + [].concat(a.added || [], (a.group && a.group.added) || []).join(', ') + '.' : '') + (astuteSet ? ' The Astute report date ' + astuteSet + ' was filled into Client details.' : '') + (an ? ' Astute finds no active policy with ' + an.providers.join(', ') + '.' : '') + (anx.length ? ' Policy number corrected (the Astute report and the classic overview agree): ' + anx.map(function (it) { return it.numFixed.old + ' to ' + it.numFixed.new; }).join(', ') + '.' : ''); if (a.unmatched.length) res.warn = true;
       [[a.policies, 'current policies'], [a.group, 'group benefits']].forEach(function (g) {                          // round 1.1: the fallback for what has no schedule or statement
         var r = g[0]; if (!r) return;
         if (r.filled.length) res.msg += ' Filled from this Astute report (no ' + (g[1] === 'current policies' ? 'schedule' : 'statement') + ' was read for them): ' + r.filled.join(', ') + '.';

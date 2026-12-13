@@ -243,6 +243,13 @@
       if (it.numFixed && calc.digitsOf(it.numFixed.new) === calc.digitsOf(me)) add('number.fixed', bk, who + ' ' + me, 'Policy number corrected from ' + it.numFixed.old + ' to ' + it.numFixed.new + ' (Astute ' + (it.numFixed.astute || '') + ' and classic overview ' + (it.numFixed.classic || '') + ' agree).');
       calc.numDiffs(state, it).forEach(function (x) { add('number.diff', bk, who + ' ' + me, 'Policy number differs: ' + me + ' vs ' + x.no + ' (' + x.doc + (x.date ? ' ' + x.date : '') + ') - check.'); });
     }); })();
+    /* Studio 3.10.31 (items 1-4): a figure that cannot be right was let go (ABI above 100, a funeral amount above R1,000,000, a group waiting period or monthly cost that is not the scheme's own): ONE amber line each */
+    (state.guardFix || []).forEach(function (x) { ROW = x.id; add('guard.' + x.kind, x.block, x.who, x.text); });
+    /* Studio 3.10.31 (item 5, rule 49, Paul 13/12): an ACTIVE item on the newest Astute that is not in the Fact Find is shown (it was added from the report): ONE amber line each */
+    (function () { var B = state.blocks; [['policies', B.policies.items], ['investments', B.investments.items], ['group', B.group.items]].forEach(function (x) { calc.active(x[1]).forEach(function (it) {
+      if (!it.fromAstute || it.ffKey) return; ROW = it.id;
+      add('astute.notff', x[0], calc.nameNo(it.insurer || it.provider, it.policyNo) || calc.tradeName(it.insurer || it.provider) || 'An Astute entry', 'Astute ' + (it.fromAstute.date || '') + ': not in the Fact Find - add it there too.');
+    }); }); })();
     /* Studio 3.10.30 (item 1, Paul 13/12 08:32): a Fact Find investment or fund row of a provider the newest Astute has no active policy with is not shown: ONE amber line each, on the Studio only */
     calc.notActiveItems(state).forEach(function (i) { ROW = i.id; var na = calc.notActive(state, i); add('astute.none', i.kind && i.kind !== 'ra' && !calc.isRA(i) && calc.groupItems(state).indexOf(i) >= 0 ? 'group' : 'investments', calc.nameNo(i.provider, i.policyNo) || calc.tradeName(i.provider) || 'A Fact Find row', 'Astute ' + (na.date || '') + ': ' + calc.tradeName(na.provider) + ' has no active policy - the Fact Find row is not shown.'); });
     calc.investments(state).forEach(function (i) {

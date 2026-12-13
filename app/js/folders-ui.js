@@ -101,6 +101,44 @@
   function withTimeout(p, ms) {
     return new Promise(function (resolve, reject) { var t = setTimeout(function () { reject(new Error('looking through the folders took too long')); }, ms); p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); }); });
   }
+  /* Studio 3.10.31 (item 6, Paul 13/12 14:06, a WRONG-FOLDER save, 'this has happened several times'): the Save window opened in ANOTHER client's folder. Cause: every Save window this page opened without a starting folder (the
+     connected folders not answering or not allowed, a search that failed, the rename windows) took Chrome's LAST folder used, whichever client that was. Now: (1) the client's own folder, once found in this tab (by a Load or a Save),
+     is kept per client (clientDirs) and every Save window of that client starts there (1. Overview\<year> when known, else the client's folder); (2) a window with no folder known gets the CLIENT'S OWN window id, so Chrome never
+     offers another client's last folder; (3) a folder chosen in the window that lies in ANOTHER client's "Surname, First" folder is refused ("That is <other client>'s folder - not saved", Choose again / Cancel); (4) the message
+     before the window names the folder it expected. A folder outside the connected folders cannot be told: it is saved as chosen, as before. */
+  var clientDirs = {};
+  function clientKey(info) { return info && F.norm(info.sname) ? F.norm(info.sname) + '|' + F.tokens(info.fname || '').join(' ') : ''; }
+  function rememberClient(info, client, apps, label) {
+    var k = clientKey(info); if (!k || !client || !client.handle) return;
+    var cur = clientDirs[k] || {}; clientDirs[k] = { client: client.handle, apps: apps || cur.apps || null, label: label || cur.label || (client.parts ? client.parts.join(' \\ ') : ''), clientLabel: client.parts ? client.parts.join(' \\ ') : cur.clientLabel || '' };
+  }
+  function clientStart(info) { var c = clientDirs[clientKey(info)]; return c ? (c.apps || c.client) : null; }
+  function expectedLabel(info) { var c = clientDirs[clientKey(info)]; return c ? (c.label || c.clientLabel || '') : ''; }
+  function clientPickerId(info, base) {
+    var k = clientKey(info); if (!k) return base;
+    var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+    return ('wr-' + (base || 'save').replace(/[^a-z0-9_-]/gi, '').slice(0, 12) + '-' + h.toString(36)).slice(0, 32);
+  }
+  async function otherClientOf(handle, info) {
+    var dir = await parentDir(handle).catch(function () { return null; }); if (!dir) return '';
+    return (dir.parts || []).filter(function (p) { return F.parseClient(p) && !/^\d/.test(p) && !F.clientMatches(p, info.sname, info.fname); })[0] || '';
+  }
+  /* every Save window of this page: the client's own folder (or the client's own window id), and a refusal of another client's folder */
+  async function pickSave(po, info, w) {
+    w = w || (typeof window !== 'undefined' ? window : null); po = Object.assign({}, po);
+    var st = po.startIn || clientStart(info); if (st) { po.startIn = st; delete po.id; } else po.id = clientPickerId(info, po.id);
+    for (;;) {
+      var h = await w.showSaveFilePicker(po);
+      var o = await ownedBy(h, info).catch(function () { return 'unknown'; });
+      if (o !== 'no') return h;
+      var other = await otherClientOf(h, info).catch(function () { return ''; });
+      try { var f = await h.getFile(); if (f && f.size === 0 && h.remove) await h.remove(); } catch (e) { /* an empty file the window made stays */ }
+      var exp = expectedLabel(info);
+      var again = await yesNo('That is ' + (other || 'another client') + '\u2019s folder - not saved', ['This overview is ' + F.clientFolderName(info.sname, info.fname) + '\u2019s.', exp ? 'Expected folder: ' + exp + '.' : 'Choose a folder inside ' + F.clientFolderName(info.sname, info.fname) + '.'], 'Choose again', 'Cancel');
+      if (!again) throw abort();
+      if (!po.startIn && clientStart(info)) { po.startIn = clientStart(info); delete po.id; }
+    }
+  }
   function keyOf(info) { return JSON.stringify([info.kind || '', F.norm(info.sname), F.norm(info.fname), (info.insurers || [])[0] || '', (info.products || []).join(' '), (info.kinds || []).join(' '), info.premium || 0]); }
 
   /* ---------- the flow of a first Save ----------
@@ -109,6 +147,8 @@
   async function open(ctx) {
     var started = ctx.startedAt || Date.now(), activation = started, key = keyOf(ctx.info), ff = ctx.kind === 'factfind', ov = ctx.kind === 'overview', made = false;
     async function fallback(reason, deepest, needsClick) {
+      var exp = expectedLabel(ctx.info); if (reason && exp && reason.indexOf(exp) < 0) reason += ' Expected folder: ' + exp + '.';          /* Studio 3.10.31 (item 6) */
+      deepest = deepest || clientStart(ctx.info);
       if (reason) ctx.toast(reason, 20000);
       if (reason && (needsClick || Date.now() - activation > 3000)) {                       // the browser's Save window needs a fresh click: a slow search or a prompt has used this one up
         toastButton(reason, 'Choose where to save', function () { ctx.retry(); });
@@ -118,7 +158,7 @@
     }
     await load();
     var all = withPaths(), keys = Object.keys(all);
-    if (!F.enabled() || !keys.length) return { handle: await ctx.picker(null), folder: null };            // not connected: the normal Save window
+    if (!F.enabled() || !keys.length) return { handle: await ctx.picker(clientStart(ctx.info)), folder: null };            // not connected: the normal Save window (Studio 3.10.31: in the client's own folder when this tab knows it)
     /* Client Overview Studio 1.0: a connected folder whose saved link Chrome never answers about (measured on Paul's laptop: both stored folders loaded at once and queryPermission got no answer for as long as it was waited for) held a Save up for ever, with no word.
        Every folder is asked about at the same moment with a limit; only a folder Chrome says "not yet" about is asked for (a click is behind it, the adviser has time to say Allow); a silent one is named, and the Save falls back to its window with the reason. */
     var T = TIMEOUTS, liveRoots = {}, silent = [], askDeadline = Date.now() + (T.saveAsk || 15000);
@@ -155,6 +195,7 @@
         }
         cache[key] = cand; cache[key + '|ok'] = true;
         apps = cand.apps; rootKey = cand.client.rootKey; rel = F.relOf(cand); label = F.labelOf(cand);
+        rememberClient(ctx.info, cand.client, cand.apps, label);          /* Studio 3.10.31 (item 6): kept for every later Save window of this client (the PDF, the Fact Find write-back) */
       }
       var rootPath = (all[rootKey] || {}).path, chk = F.pathCheck(rootPath, rel, ctx.name), longName = null;
       /* Risk Application 1.8 / Studio 3.10.3 (Paul 08/12/2026, item 3): a path that would pass the Windows limit is saved under a shorter name (no p.m., the client's initials + surname, no cents) when one fits; the PDF follows the saved file's step */
@@ -163,7 +204,7 @@
         if (fit && fit.step) { longName = ctx.name; ctx.name = fit.name; cache[key + '|step'] = fit.step; chk = F.pathCheck(rootPath, rel, ctx.name); }
       }
       if (chk.known && !chk.ok) return fallback(F.tooLongText(chk, ctx.name), apps || (cand && cand.client && cand.client.handle));
-      if (ov && !apps) { apps = await F.ensureOverview(cand); made = true; cand.apps = apps; }                  // the one folder this page makes: 1. Overview and the year, inside the client's folder, after the path length is known to fit
+      if (ov && !apps) { apps = await F.ensureOverview(cand); made = true; cand.apps = apps; rememberClient(ctx.info, cand.client, apps, label); }                  // the one folder this page makes: 1. Overview and the year, inside the client's folder, after the path length is known to fit
       var probe = await F.probeFile(apps, ctx.name, ctx.openedHandle), handle, created = false;
       if (probe.exists && !probe.same) {
         var rep = await yesNo('Replace the existing file?', ['A file with this name is already in ' + label + ':', ctx.name], 'Replace it', 'Keep it and choose where to save'); activation = Date.now();
@@ -292,6 +333,7 @@
     if (f.slow) return { reason: 'slow-find' };
     var clients = f.clients;
     if (!clients.length) return { reason: f.broken.some(function (b) { return b.top; }) ? 'stale' : 'client', skipped: f.skipped, broken: f.broken };
+    if (clients.length === 1) rememberClient(info, clients[0], null, null);          /* Studio 3.10.31 (item 6): a Load keeps the client's own folder for the Save windows */
     say('list'); var parts = [];
     for (var c = 0; c < clients.length; c++) { var one = await listClient(clients[c], T); if (one.slow) return { reason: 'slow-list' }; parts.push(one); }
     var out = F.mergeClientLists(parts); out.label = clients[0].parts.join(' \\ '); out.skipped = f.skipped; out.broken = f.broken;
@@ -450,7 +492,7 @@
   async function renameByPicker(handle, newName, blob, wopts) {
     var w = typeof window !== 'undefined' ? window : null;
     if (!w || !w.showSaveFilePicker || !handle.remove) return null;
-    var nh; try { nh = await w.showSaveFilePicker({ suggestedName: newName, id: 'wr-rename-save', types: [{ description: 'Saved file (.json)', accept: { 'application/json': ['.json'] } }] }); } catch (e) { return null; }
+    var nh; try { nh = await pickSave({ suggestedName: newName, id: 'wr-rename-save', types: [{ description: 'Saved file (.json)', accept: { 'application/json': ['.json'] } }] }, (wopts && wopts.names) || {}, w); } catch (e) { return null; }          /* Studio 3.10.31 (item 6) */
     if (!nh || nh.name === handle.name) return null;
     await FF.util.writeVerified(nh, blob, wopts);
     var removed = false; try { await handle.remove(); removed = true; } catch (e) { removed = false; }
@@ -459,14 +501,14 @@
   /* Studio 3.10.22 (C, the Fix Skills chat's real Save on 3.10.20: written at today's time, still under the previous day's name): since 3.10.19 a Save first drafts the client texts (Claude calls), so by the time it renamed the file
      Chrome no longer counted the click: the connected folder's permission prompt and the Save window were refused and the file was written under its old name. Everything that needs the click is now done AT the click, before the
      drafts: the connected folders are asked, and when the file's folder is still not known and the browser cannot move it, the Save window opens at once under today's name. saveRenamed then uses what was prepared. */
-  async function prepareRename(handle, newName) {
+  async function prepareRename(handle, newName, info) {
     if (!handle || handle.name === newName) return { same: true };
     var dir = await parentDirAsk(handle).catch(function () { return null; });
     if (dir) return { dir: dir };
     if (handle.move) return { dir: null };
     var w = typeof window !== 'undefined' ? window : null;
     if (!w || !w.showSaveFilePicker || !handle.remove) return { dir: null };
-    var nh = null; try { nh = await w.showSaveFilePicker({ suggestedName: newName, id: 'wr-rename-save', types: [{ description: 'Saved file (.json)', accept: { 'application/json': ['.json'] } }] }); } catch (e) { nh = null; }
+    var nh = null; try { nh = await pickSave({ suggestedName: newName, id: 'wr-rename-save', types: [{ description: 'Saved file (.json)', accept: { 'application/json': ['.json'] } }] }, info || {}, w); } catch (e) { nh = null; }          /* Studio 3.10.31 (item 6) */
     return nh && nh.name !== handle.name ? { dir: null, picked: nh } : { dir: null, refused: true };
   }
   async function saveRenamed(handle, newName, blob, opts) {
@@ -489,7 +531,7 @@
     }
     await FF.util.writeVerified(handle, blob, wopts);
     if (handle.move) { try { var was = handle.name; await handle.move(newName); return { handle: handle, renamed: true, removed: true, old: was, label: '' }; } catch (e) { /* the browser would not move it */ } }
-    if (!opts.pdf && !prep) { var pk = await renameByPicker(handle, newName, blob, wopts).catch(function () { return null; }); if (pk) return pk; }
+    if (!opts.pdf && !prep) { var pk = await renameByPicker(handle, newName, blob, Object.assign({}, wopts, { names: opts.names })).catch(function () { return null; }); if (pk) return pk; }
     return { handle: handle, renamed: false, removed: false, kept: handle.name, label: '' };
   }
   /* Start next review (6.2): next year's folder of the client's "2. Fact Find" ("2. Fact Find\\<year>", made when missing), found from where last year's file lies, else from the client's names. Resolves { handle, label } or null. */
@@ -512,5 +554,5 @@
     if (r.kept) return what + ' saved under its old name ' + r.kept + ': the browser could not rename it here.';
     return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + (r.shortened ? ' (a shorter name: the full name was too long for Windows)' : '') + '.';
   }
-  FF.foldersUI = { ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, prepareRename: prepareRename, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { pickSave: pickSave, rememberClient: rememberClient, clientStart: clientStart, expectedLabel: expectedLabel, clientPickerId: clientPickerId, ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, prepareRename: prepareRename, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

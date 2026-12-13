@@ -11,7 +11,7 @@ const code = f => app(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '
 
 test('the layout is still 0.1, the saved file gains no key, the changed scripts have new tags', () => {
   const schema = require('../app/js/ov-schema.js');
-  assert.ok(/^(0\.9[89]|1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30))?)$/.test(schema.pageVersion), 'the page version moves on (1.0 now)'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(0\.9[89]|1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31))?)$/.test(schema.pageVersion), 'the page version moves on (1.0 now)'); assert.strictEqual(schema.version, '0.1');
   const h = app('overview.html');
   ['ov-schema', 'ov-ui', 'folders-ui'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213)[a-z])').test(h), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213)[a-z])/.test(app(f)), f));
@@ -27,6 +27,10 @@ test('the permission question is asked after queryWait even when Chrome has not 
 
 test('the client\'s folder window is opened without a stored folder as its start (a stored folder may be the one Chrome does not answer about) (folders-ui.js)', () => {
   const c = code('js/folders-ui.js');
-  assert.ok(!/startIn/.test(c), 'no startIn anywhere in the code');
+  /* Studio 3.10.31 (item 6, Paul 13/12): a SAVE window starts in the client's own folder found in THIS tab (clientStart: a folder Chrome has just answered about), never a stored folder; the folder window itself still has none */
+  const pick = c.slice(c.indexOf('async function pickClientFolder'), c.indexOf('async function clientFolder('));
+  assert.ok(pick.length > 50 && !/startIn/.test(pick), 'the client folder window: no startIn');
+  const bare = c.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.ok((bare.match(/startIn\s*=/g) || []).every(() => /po\.startIn = st;/.test(bare)) && !/startIn:\s*(roots|all|withPaths|r\.live)/.test(bare), 'a Save window starts only in this tab\'s found client folder, never a stored folder');
   assert.ok(/id: 'wr-client-folder', mode: 'read'/.test(c));
 });

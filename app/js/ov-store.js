@@ -853,7 +853,7 @@
   function toJSON(state) {
     dedupeById(state); oneLegacyItem(state);          // Studio 3.10.17 (c, d): one quote per id, one item per policy number in the saved file
     state.modified = new Date().toISOString(); state.computed = computed(state);
-    var out = Object.assign({}, state._extra || {}, state); delete out._extra; delete out.newer; delete out.dups; delete out.flattened;
+    var out = Object.assign({}, state._extra || {}, state); delete out._extra; delete out.newer; delete out.dups; delete out.flattened; delete out.guardFix;
     var sc = {}; Object.keys(state.sectionComments || {}).forEach(function (k) { var v = state.sectionComments[k]; if (typeof v === 'string' && v.trim()) sc[k] = v; });          /* Studio 3.10.13 (item 4): only the filled comments are saved; none, no key */
     if (Object.keys(sc).length) out.sectionComments = sc; else delete out.sectionComments;
     return JSON.stringify(out, null, 2);
@@ -974,6 +974,35 @@
     ['policyNo', 'startDate', 'premium'].forEach(function (k) { if (typed[k] || will[k] == null || will[k] === '') return; if (k !== 'policyNo' && leg[k] != null && leg[k] !== '' && String(leg[k]) !== String(will[k])) return; will[k] = null; n++; });
     return n;
   }
+  /* Studio 3.10.31 (items 1-4, the Fix Skills chat 13/12, a real client audit on 3.10.30): figures that cannot be right are let go, on opening a file, after every Load and on every redraw (never one Paul typed), each with ONE amber
+     check (state.guardFix, not saved): (4) an ABI above 100 (ABI is a percentage: an R100,000 benefit amount was stored as ABI 100000); (1) a funeral amount above R1,000,000 (a child scale whose figures ran together, 14200006); (2) a
+     group scheme's income protector waiting period when the scheme has no income protector (copied from a personal policy); (3) a group scheme's monthly cost equal to the cent to a personal policy's premium (copied across). */
+  function dataGuards(state) {
+    var B = state && state.blocks; if (!B) return 0;
+    var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [], n = 0, typed = function (o, k) { return !!(o && o.typed && o.typed[k]); };
+    function say(kind, block, it, who, text) { n++; if (!fix.some(function (x) { return x.text === text && x.id === (it && it.id); })) fix.push({ kind: kind, block: block, id: it && it.id || null, who: who, text: text }); }
+    function abi(o, it, block, who, quiet) { if (o && typeof o === 'object' && calc.badAbi(o.abi) && !typed(it, 'abi')) { var v = o.abi; o.abi = null; if (!quiet) say('abi', block, it, who, 'ABI ' + v + ' is not a percentage (above ' + calc.ABI_MAX + '): left blank - check the document.'); } }
+    calc.active(B.policies && B.policies.items).forEach(function (it) {
+      var who = calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy';
+      abi(it, it, 'policies', who); (it.lines || []).forEach(function (l) { abi(l, it, 'policies', who); });
+      (it.figSrc || []).forEach(function (x) { if (x) abi(x.v, it, 'policies', who, true); });
+    });
+    Object.keys(B).forEach(function (bid) { (B[bid] && B[bid].quotes || []).forEach(function (q) { if (!q || q.removed) return; var who = calc.nameNo(q.insurer, q.policyNo) || 'A quote'; abi(q, q, bid, who); (q.lines || []).forEach(function (l) { abi(l, q, bid, who); }); }); });
+    calc.active(B.investments && B.investments.items).forEach(function (it) { abi(it, it, 'investments', calc.nameNo(it.provider, it.policyNo) || 'An investment'); });
+    var prem = calc.active(B.policies && B.policies.items).filter(function (p) { return calc.isNum(p.premium) && p.premium > 0; });
+    calc.active(B.group && B.group.items).forEach(function (g) {
+      var who = calc.tradeName(g.provider) || 'Group scheme'; abi(g, g, 'group', who);
+      if (g.kind !== 'risk') return;
+      var f = g.funeral; if (f && typeof f === 'object') ['amount', 'spouse', 'children'].forEach(function (k) {
+        if (!calc.badFuneral(f[k]) || (k === 'amount' && typed(g, 'funeral.amount'))) return; var v = f[k]; f[k] = null;
+        say('funeral', 'group', g, who, k === 'children' && !calc.childScaleText(f.childScale) ? 'Funeral cover for the children: ' + v + ' is not one amount (the scale by age could not be read): left blank - check the certificate.' : 'Funeral cover' + (k === 'amount' ? '' : ' (' + k + ')') + ': ' + calc.fmtR(v) + ' is not a funeral amount (above ' + calc.fmtR(calc.FUNERAL_MAX) + '): left blank - check the certificate.');
+      });
+      if (str(g.ipWaiting) && !(g.ip && ((calc.isNum(g.ip.amount) && g.ip.amount > 0) || g.ip.amount === 'Not found')) && !typed(g, 'ipWaiting')) { var w = g.ipWaiting; g.ipWaiting = null; say('ipwait', 'group', g, who, 'No income protector on this scheme: the waiting period "' + w + '" is not its own (left blank).'); }
+      if (calc.isNum(g.monthlyCost) && g.monthlyCost > 0 && !typed(g, 'monthlyCost')) { var same = prem.filter(function (p) { return Math.abs(p.premium - g.monthlyCost) < 0.005; })[0];
+        if (same) { var mc = g.monthlyCost; g.monthlyCost = null; say('grpcost', 'group', g, who, 'Monthly cost ' + calc.fmtR(mc) + ' is the premium of ' + (calc.nameNo(same.insurer, same.policyNo) || 'a personal policy') + ', not this scheme\u2019s: left blank (only the scheme\u2019s own document gives it).'); } }
+    });
+    return n;
+  }
   /* Studio 3.10.17 (c, WR Skills Fixes 1: after a Load the SAME quote object was stored twice in a block's quotes, the same id): ONE quote per id in every block, on opening a file and on every Save. The copy with more lines (else
      the first) stays; nothing else changes. Returns how many copies were dropped. */
   function dedupeById(state) {
@@ -995,7 +1024,7 @@
   /* A quote that is in a block twice (the same number: a document read twice, a folder listing the same file twice) is kept ONCE: the copy with the change moment pay-out, else with more lines, else the first one.
      The extra copy is dropped from the file; a "replaced by" link to it is pointed at the copy that stays. Returns how many copies were dropped. */
   function dedupeQuotes(state) {
-    oneLegacyItem(state); moveCreditLife(state); onePolicyPerNumber(state);          // 3.10.17 (h): also after every Load (a Fact Find row listed under investments)
+    oneLegacyItem(state); moveCreditLife(state); onePolicyPerNumber(state); dataGuards(state);          // 3.10.17 (h): also after every Load (a Fact Find row listed under investments); 3.10.31 (items 1-4): figures that cannot be right
     var dropped = dedupeById(state), score = function (q) { return (q.cmp ? 1000 : 0) + calc.activeLines(q).filter(function (l) { return l.st !== 'ff' && l.st !== 'empty'; }).length * 10 + calc.activeLines(q).length + (q.st === 'confirmed' ? 5 : 0) + (q.policyNo ? 3 : 0); };
     /* Studio 3.10.12 (item 2, WR Skills Fixes 2): ONE quote per CP number, always. A servicing quote is one quote whichever servicing kind it was filed under (a re-read can file the same CP under another kind),
        so the servicing kinds are compared together; the new-business kinds likewise. Run on opening a file, after a Load and after a re-read. */
@@ -1062,5 +1091,5 @@
 
   return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
-    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
+    clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dataGuards: dataGuards, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

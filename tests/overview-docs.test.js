@@ -123,7 +123,7 @@ test('an investment statement fills value, date, source and the annual increase;
   D.applyInvestment(s, ra, { product: 'RA', policyNo: 'R-1', valueDate: '20/11/2026', gross: 76661.06, penalty: 0, returnRate: 8.2, aci: 'Not found', monthly: 637.85 }, 'Test RA schedule.pdf');
   assert.deepStrictEqual([ra.gross, ra.valueDate, ra.aci, ra.monthly, ra.valueSource.kind, ra.valueSource.date, ra.valueSource.file, ra.st], [76661.06, '20/11/2026', 'Not found', 637.85, 'schedule', '20/11/2026', 'Test RA schedule.pdf', 'verify']);
   const r = D.applyAstute(s, { reportDate: '20/11/2026', investments: [{ provider: 'Test RA Co', gross: 1 }, { provider: 'Unknown Co', gross: 2 }] }, 'Astute.pdf');
-  assert.deepStrictEqual([r.filled, r.unmatched], [0, ['Unknown Co']]); assert.strictEqual(ra.gross, 76661.06, 'the schedule\'s value stays');
+  assert.deepStrictEqual([r.filled, r.unmatched, r.added], [1, [], ['Unknown Co']], 'Studio 3.10.31 (rule 49, Paul 13/12): an active investment the Fact Find does not list is added from the Astute (it was only named before)'); assert.strictEqual(ra.gross, 76661.06, 'the schedule\'s value stays');
   const s2 = filled(), ra2 = s2.blocks.investments.items[0], r2 = D.applyAstute(s2, { reportDate: '20/11/2026', investments: [{ provider: 'Test RA Co', gross: 52000, monthly: 600 }] }, 'Astute.pdf');
   assert.strictEqual(r2.filled, 1); assert.deepStrictEqual([ra2.gross, ra2.valueSource.kind, ra2.valueSource.date, ra2.valueSource.file], [52000, 'astute', '20/11/2026', 'Astute.pdf']);
 });
