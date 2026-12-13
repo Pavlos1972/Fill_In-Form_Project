@@ -215,3 +215,4 @@ Keep the rates-of-return work and add: (1) RATES OF RETURN + READING RULE: every
 - ADDED item (4) to 3.10.30 (Paul's yes 13/12 08:35): policy number safeguard: header.astuteNums/classicNums (docs.recordNums, newest only), calc.numSources/numDiffs/oneEdit, docs.numberFix (after Astute and after classic overview reads in ov-ui), numFixed on the item; checks number.fixed / number.diff; typed.policyNo never changed. 4 more unit tests.
 - Full browser suite on 3.10.30: 4,324 checks passed; 3 scripts failed only on old version / reader pins (t-overview-reread, t-overview-studio3102, t-overview-studio3103): widened, rerun ALL PASSED.
 
+- The Fix Skills chat: 3.10.30 RETEST PASSED on `ac835e0` (2,016/0; goldens; full Load/Save/PDF on the real test-client folder, no errors; items 1, 2, 4 PASS; the real Astute is image-only: the hide needs the keyed reading's noActive; FF note write-back not exercised). Waiting: Paul's yes to contract jjj and his own typed 'merge'.
