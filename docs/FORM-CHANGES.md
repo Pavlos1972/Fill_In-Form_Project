@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.34: 13 December 2026 (the Fix Skills chat's GO, Paul's 15:22 rule)
+
+- No id, list, sum or saved-file key changed; reader stays 3.10.32. An owner written as initials + surname is the client (spouseOwn cleared, guard.spouseown); no client text for an empty block-11 item or an item not shown; a business policy's client text says business cover of its kind.
+
 ## Client Overview Studio 3.10.33: 13 December 2026 (Paul's YES 13/12 15:41, relayed by the Fix Skills chat)
 
 - 3.10.32 item 10 back ON (one overview JSON per review after a verified Save); files saved before 3.10.32 repaired (a legacy plan from the Fact Find's preset only; a Will 'Other provider'); the Studio's own exported PDF never a source overview on Load (`folders.js`, shared by all four pages, lists it no more). No key, no Fact Find id or list changed. Tags `?v=20261213d` (ov-schema, ov-ui, ov-docs, ov-store; folders.js on all four pages).

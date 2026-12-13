@@ -996,6 +996,21 @@
     });
     return n;
   }
+  /* Studio 3.10.34 (item 1): is this owner name the client? The client's surname, and the client's first name or the client's first initial (all the client's initials when the spouse shares that initial). Only a clear yes. */
+  function ownerIsClient(state, owner) {
+    var h = (state && state.header) || {}, fh = (state && state.factFind && state.factFind.facts && state.factFind.facts.header) || {};
+    var low = function (v) { return String(v || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(Boolean); };
+    var sn = low(h.sname || fh.sname), fn = low(h.fname || fh.fname), sp = low(fh.spouse);
+    var raw = String(owner || '').replace(/[^A-Za-z\s'-]/g, ' ').split(/\s+/).filter(Boolean).filter(function (w) { return !/^(mr|mrs|ms|miss|dr|prof|mev|mnr|adv|rev)$/i.test(w); });
+    if (!sn.length || !fn.length || raw.length <= sn.length) return false;
+    var tail = raw.slice(-sn.length).map(function (w) { return w.toLowerCase(); }); if (tail.join(' ') !== sn.join(' ')) return false;
+    var rest = raw.slice(0, -sn.length), firsts = [], inits = [];
+    rest.forEach(function (w) { if (/^[A-Z]{1,3}$/.test(w) || w.length === 1) w.toLowerCase().split('').forEach(function (c) { inits.push(c); }); else { firsts.push(w.toLowerCase()); inits.push(w.charAt(0).toLowerCase()); } });
+    if (firsts.length) return firsts[0] === fn[0];
+    if (!inits.length || inits[0] !== fn[0].charAt(0)) return false;
+    if (sp.length && sp[0].charAt(0) === fn[0].charAt(0)) return inits.join('') === fn.map(function (w) { return w.charAt(0); }).join('');
+    return true;
+  }
   function dataGuards(state) {
     var B = state && state.blocks; if (!B) return 0;
     var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [], n = 0, typed = function (o, k) { return !!(o && o.typed && o.typed[k]); };
@@ -1066,6 +1081,20 @@
           say('will', 'other', it, 'Will', nm ? 'Will held with ' + nm + ' (the Fact Find\u2019s typed name), not "Other provider".' : 'Will held with another provider: the name is not on file - Load again to read it from the Fact Find.');
         }
       }); }
+    /* Studio 3.10.34 (item 1, the Fix Skills chat 13/12): a policy marked as the spouse's own whose OWNER is the client (initials or first name + the client's surname, e.g. "LM <SURNAME>") is the client's own policy: counted, no
+       spouse or joint wording, no spouse.ffrow check (a file read before 3.10.34 took capital initials for a first name) */
+    calc.active(B.policies && B.policies.items).forEach(function (it) {
+      var so = it.spouseOwn; if (!so || typeof so !== 'object' || it.joint || it.insuredOnly || typed(it, 'spouseOwn')) return;
+      if (!ownerIsClient(state, so.owner)) return;
+      delete it.spouseOwn; (it.lines || []).forEach(function (l) { if (l && l.assured === 'other') delete l.assured; });
+      say('spouseown', 'policies', it, calc.nameNo(it.insurer, it.policyNo) || calc.tradeName(it.insurer) || 'A policy', 'Owner ' + String(so.owner).trim() + ' is this client: the client\u2019s own policy, counted in the client\u2019s totals (it was taken for the spouse\u2019s).');
+    });
+    /* Studio 3.10.34 (items 2 and 3): a client text drafted for an item that is empty or not shown (Astute: no active policy) is let go (never one Paul approved) */
+    ['investments', 'group', 'other'].forEach(function (bid) { (B[bid] && B[bid].items || []).forEach(function (it) {
+      if (!it || it.removed || typeof it.clientText !== 'string' || !it.clientText.trim() || it.clientTextApproved === true) return;
+      if (bid === 'other' ? calc.otherHasCover(it) : !calc.notActive(state, it)) return;
+      delete it.clientText; delete it.clientTextApproved; n++;
+    }); });
     /* Studio 3.10.32 (item 16): the Fact Find says NO medical aid: a provider and premium carried from an earlier year or document is not shown as current (kept as past, nothing deleted) */
     var ma = state.factFind && state.factFind.facts && state.factFind.facts.other && state.factFind.facts.other.ma;
     if (ma && String(ma.value || '').trim() === 'None') (B.other && B.other.items || []).forEach(function (it) {
@@ -1164,7 +1193,7 @@
     return out;
   }
 
-  return { takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

@@ -213,7 +213,7 @@
   var CT_MAX = 15;
   function draftClientTexts() {
     var key = aiKey(); if (state.newer || !aiOn() || !key.apiKey) return Promise.resolve(0);
-    var todo = calc.clientCovers(state).filter(function (c) { return D.needsClientDraft(c.item); }).slice(0, CT_MAX);          /* Studio 3.10.22 (D): an unapproved draft that is too long or holds a figure is drafted again; an approved one never */
+    var todo = calc.clientCovers(state).filter(function (c) { return D.needsClientDraft(c.item, state, c.block); }).slice(0, CT_MAX);          /* Studio 3.10.22 (D): an unapproved draft that is too long or holds a figure is drafted again; an approved one never */
     if (!todo.length) return Promise.resolve(0);
     var made = 0, failed = 0;
     toast('Drafting the client text of ' + todo.length + (todo.length === 1 ? ' cover' : ' covers') + '…', 4000);

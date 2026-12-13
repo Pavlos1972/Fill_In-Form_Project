@@ -309,6 +309,8 @@
   function clientFacts(state, it, block) {
     var out = { kind: block === 'policies' ? 'risk policy' : block === 'investments' ? 'investment' : block === 'group' ? 'employer group benefit or fund' : 'other cover' };
     Object.keys(it || {}).forEach(function (k) { if (CT_SKIP.test(k)) return; var v = it[k]; if (v == null || v === '' || (typeof v === 'object' && !Object.keys(v).length)) return; out[k] = /^notes?$/.test(k) ? cleanNote(v) : v; });
+    var biz = block === 'policies' ? bizKind(state, it) : '';
+    if (biz) { out.kind = 'BUSINESS risk policy: ' + biz + ' cover, owned for the business, NOT personal cover'; out.mustSay = 'the sentence must say it is ' + biz + ' cover for the business (for example: "Your business has ' + biz + ' cover with <insurer>."), never personal cover'; }          /* Studio 3.10.34 (item 4) */
     if (block === 'policies' && it) { var t = calc.totals(it); out.cover = { life: t.life.lump || null, severeIllness: t.sev.lump || null, lumpSumDisability: t.lsd.lump || null, incomeProtectorPerMonth: t.ip.monthly || null };
       out.benefitLines = calc.activeLines(it).map(function (l) { return { label: l.label || l.type, life: l.life && l.life.lump, sev: l.sev && l.sev.lump, lsd: l.lsd && l.lsd.lump, ip: l.ip && l.ip.monthly, term: l.term || null }; }); }
     return JSON.stringify(out, null, 1);
@@ -324,14 +326,19 @@
     return !/[.!?;]\s+\S/.test(t);
   }
   /* An unapproved draft that breaks the rule is drafted again; an approved text (Paul's) is never touched; an empty one is drafted */
-  function needsClientDraft(it) { if (!it) return false; var t = typeof it.clientText === 'string' ? it.clientText.trim() : ''; return !t || (it.clientTextApproved !== true && !clientTextOk(t)); }
+  /* Studio 3.10.34 (item 4, the Fix Skills chat 13/12): a business policy's client text says it is business cover of its kind (keyman, buy and sell, contingent liability), never personal cover: an unapproved draft that does not say so is drafted again */
+  var BIZ_KIND = { keyman: 'keyman', buysell: 'buy and sell', contingent: 'contingent liability', business: 'business', other: 'business' };
+  function bizKind(state, it) { if (!it || !calc.policyUse) return ''; var u = calc.policyUse(state, it); return u && u.use === 'business' ? (BIZ_KIND[u.type] || 'business') : ''; }
+  function bizTextOk(t, kind) { if (!kind) return true; t = String(t || '').toLowerCase(); if (/\bpersonal\b/.test(t)) return false; if (kind === 'keyman') return /key\s*-?\s*(?:man|person)/.test(t); if (kind === 'buy and sell') return /buy[\s-]*(?:and|&)[\s-]*sell/.test(t); if (kind === 'contingent liability') return /contingent/.test(t); return /business/.test(t); }
+  function needsClientDraft(it, state, block) { if (!it) return false; var t = typeof it.clientText === 'string' ? it.clientText.trim() : ''; if (!t) return true; if (it.clientTextApproved === true) return false; return !clientTextOk(t) || ((!block || block === 'policies') && !bizTextOk(t, bizKind(state, it))); }
   function draftClientText(o) {
-    var ask = function (again) { return readWithClaude({ apiKey: o.apiKey, model: o.model, fetch: o.fetch, block: 'clienttext', text: clientFacts(o.state, o.item, o.block) + (again ? '\n\nYOUR LAST ANSWER BROKE THE RULE ("' + again + '"): ONE sentence, at most 15 words, no figures.' : ''), textLabel: 'THE FACTS' }); };
+    var ask = function (again) { return readWithClaude({ apiKey: o.apiKey, model: o.model, fetch: o.fetch, block: 'clienttext', text: clientFacts(o.state, o.item, o.block) + (again ? '\n\nYOUR LAST ANSWER BROKE THE RULE ("' + again + '"): ONE sentence, at most 15 words, no figures' + (o.block === 'policies' && bizKind(o.state, o.item) ? ', and say it is ' + bizKind(o.state, o.item) + ' cover for the business, never personal cover' : '') + '.' : ''), textLabel: 'THE FACTS' }); };
     var usage = null;
     return ask('').then(function (r) {
       usage = r.usage || null; var t = cleanClientText(r && r.data && r.data.clientText); if (!t) throw new Error('Claude returned no client text.');
-      if (clientTextOk(t)) return { text: t, usage: usage };
-      return ask(t).then(function (r2) { var t2 = cleanClientText(r2 && r2.data && r2.data.clientText); if (!clientTextOk(t2)) throw new Error('Claude\u2019s client text was too long or held a figure.'); return { text: t2, usage: r2.usage || usage, retried: true }; });
+      var bk = o.block === 'policies' ? bizKind(o.state, o.item) : '', good = function (x) { return clientTextOk(x) && bizTextOk(x, bk); };
+      if (good(t)) return { text: t, usage: usage };
+      return ask(t).then(function (r2) { var t2 = cleanClientText(r2 && r2.data && r2.data.clientText); if (!good(t2)) throw new Error('Claude\u2019s client text was too long or held a figure.'); return { text: t2, usage: r2.usage || usage, retried: true }; });
     });
   }
   function setClientDraft(it, text) { if (!it || !String(text || '').trim()) return false; it.clientText = String(text).trim(); it.clientTextApproved = false; return true; }
@@ -623,6 +630,9 @@
     if (sw.length && t.length >= sw.length && t.slice(-sw.length).every(function (w, i) { return nearWord(w, sw[i]); })) t = t.slice(0, -sw.length);
     else if (t.length > 1) t = t.slice(0, -1);
     else if (t.length === 1 && t[0].length > 1 && sw.some(function (x) { return nearWord(t[0], x); })) t = [];
+    /* Studio 3.10.34 (item 1, the Fix Skills chat 13/12): initials written together in capitals ("LM <SURNAME>") are initials, never a first name: the client's own keyman policy was taken for the spouse's */
+    var caps = {}; String(v || '').replace(/[^A-Za-z\s'-]/g, ' ').split(/\s+/).forEach(function (w) { if (/^[A-Z]{2,3}$/.test(w) && !/^(MR|MRS|MS|DR|MEV|MNR|ADV|REV)$/.test(w)) caps[w.toLowerCase()] = 1; });
+    t = [].concat.apply([], t.map(function (w) { return caps[w] && !sw.some(function (x) { return nearWord(w, x); }) ? w.split('') : [w]; }));
     var first = t.filter(function (w) { return w.length > 1; }), initials = t.map(function (w) { return w.charAt(0); });
     return { title: title, sex: title ? TITLE_SEX[title] : null, first: first, initials: initials };
   }

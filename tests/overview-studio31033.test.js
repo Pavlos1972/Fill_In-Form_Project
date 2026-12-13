@@ -24,8 +24,8 @@ test('(a) 3.10.33: one overview JSON per review is ON again (Paul\'s yes): Save 
   assert.match(ui, /The older copy ' \+ gone\.join\(', '\) \+ ' of this review was removed/, 'the Save message says so');
 });
 test('3.10.33: the page version and the tags; the reader stays 3.10.32', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.33'); assert.strictEqual(docs.READER, '3.10.32');
-  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213d'), f));
+  assert.ok(['3.10.33', '3.10.34'].includes(schema.pageVersion)); assert.strictEqual(docs.READER, '3.10.32');
+  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=20261213[de]'), f));
 });
 
 /* ---------- (b) repair of files saved before 3.10.32 ---------- */
