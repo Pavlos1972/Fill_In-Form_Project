@@ -26,7 +26,7 @@ const pol = (s, ins) => s.blocks.policies.items.filter(i => i.insurer === ins)[0
 const entry = (s, it) => calc.policies(s).filter(e => e.item === it)[0];
 
 test('the page is 1.1 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30))?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31))?)$/.test(schema.pageVersion), 'the page version is 1.1 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.0'), 'compared as decimals');
   const h = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-view', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[a-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213)[a-z])').test(h), f + ' has a new tag'));
@@ -177,14 +177,14 @@ test('Astute fills a current policy that has no schedule: only empty boxes, ONE 
   const t = calc.totals(bud); assert.strictEqual(t.life.lump, 750000); assert.strictEqual(t.ip.monthly, 12000);
 });
 
-test('a schedule always beats Astute: a policy whose schedule was read is left alone, a later schedule replaces what Astute filled, a person\'s check is never touched, an older Astute never overwrites a newer one, a policy the Fact Find does not list is not added', () => {
+test('a schedule always beats Astute: a policy whose schedule was read is left alone, a later schedule replaces what Astute filled, a person\'s check is never touched, an older Astute never overwrites a newer one, a policy the Fact Find does not list is added from the Astute (rule 49, 3.10.31)', () => {
   const s = fresh(), bud = pol(s, 'Budget Insurance'), lib = pol(s, 'Liberty');
   bud.src = { kind: 'schedule', file: 'Budget schedule.pdf', date: '01/11/2026' }; bud.st = 'verify'; bud.lines = [{ id: 'x1', type: 'other', label: 'Plan', life: { lump: 111111 }, st: 'verify', src: { kind: 'schedule' } }];
   let r = docs.applyAstutePolicies(s, ASTUTE(), 'a.pdf', '20/11/2026'); assert.deepStrictEqual(r.filled, []); assert.match(r.skipped[0], /its schedule is as new, or the figures agree/); assert.strictEqual(bud.lines[0].life.lump, 111111);          /* Studio 3.10.8 (Paul 13:04): no longer "a schedule always wins"; a schedule with no date stays (nothing to compare) */
   const s2 = fresh(), b2 = pol(s2, 'Budget Insurance'); b2.st = 'confirmed'; b2.by = 'person'; r = docs.applyAstutePolicies(s2, ASTUTE(), 'a.pdf', '20/11/2026'); assert.strictEqual(r.filled.length, 1, 'Studio 3.10.9 (audit fault 1, Paul\'s rule 9): a tick never beats a newer document; only a typed figure does'); assert.strictEqual(b2.lines.length, 1);
   const s3 = fresh(), b3 = pol(s3, 'Budget Insurance'); docs.applyAstutePolicies(s3, ASTUTE(), 'new.pdf', '20/11/2026');
   r = docs.applyAstutePolicies(s3, ASTUTE({ policies: [{ insurer: 'Budget Insurance', policyNo: '100200300', life: 1, page: 2 }] }), 'old.pdf', '01/06/2026'); assert.match(r.skipped[0], /Astute report of a later date/); assert.strictEqual(b3.lines[0].life.lump, 750000, 'the newer report stands'); assert.strictEqual(b3.src.date, '20/11/2026');
-  const s4 = fresh(); r = docs.applyAstutePolicies(s4, ASTUTE({ policies: [{ insurer: 'Test Assurance', product: 'X', policyNo: '999', life: 5 }] }), 'a.pdf', '20/11/2026'); assert.deepStrictEqual(r.filled, []); assert.match(r.unmatched[0], /Test Assurance 999/); assert.strictEqual(s4.blocks.policies.items.length, 3, 'nothing was added');
+  const s4 = fresh(); r = docs.applyAstutePolicies(s4, ASTUTE({ policies: [{ insurer: 'Test Assurance', product: 'X', policyNo: '999', life: 5 }] }), 'a.pdf', '20/11/2026'); assert.match(r.filled[0], /Test Assurance 999 \(added: not in the Fact Find\)/); assert.deepStrictEqual(r.unmatched, []); assert.strictEqual(s4.blocks.policies.items.length, 4, 'Studio 3.10.31 (rule 49, Paul 13/12, replaces "nothing is added"): an ACTIVE policy on the newest Astute that is not in the Fact Find is shown'); assert.ok(s4.blocks.policies.items[3].fromAstute && s4.blocks.policies.items[3].notInFF, 'marked from the Astute, not in the Fact Find');
   // a schedule read LATER claims the item Astute filled (it replaces the Astute line)
   const s5 = fresh(), b5 = pol(s5, 'Budget Insurance'); docs.applyAstutePolicies(s5, ASTUTE(), 'a.pdf', '20/11/2026');
   const hit = docs.matchItem(s5.blocks.policies.items, { policyNo: '100200300', premium: 900, insurer: 'Budget Insurance' }, x => x.insurer); assert.ok(hit && !hit.ambiguous && hit === b5, 'an Astute-filled item can still be claimed by its schedule');

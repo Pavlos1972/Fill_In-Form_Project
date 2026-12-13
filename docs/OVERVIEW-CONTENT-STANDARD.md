@@ -89,6 +89,11 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Retirement and pension / provident funds | POI needed | yes | yes | yes |
 | Retirement and pension / provident funds | A Fact Find investment or fund row of a provider the newest Astute has no active policy with (and no own newer document): NOT shown, not counted (Studio 3.10.30) | no | no | no |
 | Retirement and pension / provident funds | 'Astute dd/mm/yyyy: <provider> has no active policy - the Fact Find row is not shown.' (an amber check, Studio 3.10.30) | if any | no | no |
+| Retirement funds / Investments / Current policies | An ACTIVE item on the newest Astute that is not in the Fact Find: shown, source Astute dd/mm/yyyy (Studio 3.10.31, rule 49) | yes | yes | yes |
+| Retirement funds / Investments / Current policies | 'Astute dd/mm/yyyy: not in the Fact Find - add it there too.' (an amber check, Studio 3.10.31) | if any | no | no |
+| Group risk benefits | Funeral cover: children by age: <band> R<amount>; ... (the certificate's scale by age; never a funeral amount above R1,000,000; Studio 3.10.31) | if any | yes | yes |
+| Group risk benefits | Lump sum disability: R<amount>, to age <n>, waiting period <as printed> (Studio 3.10.31); no income waiting period without an income benefit | if any | yes | yes |
+| Every section | 'ABI <v> is not a percentage (above 100): left blank - check the document.' and the other `guard.*` amber checks (funeral amount, group income waiting period, group monthly cost; Studio 3.10.31) | if any | no | no |
 | Every section | 'Policy number corrected from <old> to <new> (Astute dd/mm/yyyy and classic overview dd/mm/yyyy agree).' / 'Policy number differs: <item> vs <document> (<document> dd/mm/yyyy) - check.' (amber checks, Studio 3.10.30) | if any | no | no |
 | Retirement and pension / provident funds | Total employer contributions: POI needed | yes | yes | if any |
 | Retirement and pension / provident funds | Fact Find | yes | yes | yes |
