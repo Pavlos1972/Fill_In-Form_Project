@@ -721,6 +721,10 @@
     if (accepted(q) && issued(live) && !isServicing(q)) return null;                                     // it became a policy: it is current (block 1), whatever its year
     if (accepted(q)) { var s = schema.parseDMY(live.startDate), sk = s ? s.y * 10000 + s.m * 100 + s.d : 0, ok = overviewKey(state); if (sk && (!ok || sk >= ok)) return null; }   // accepted and not in force yet: pending
     if (isFnaKind(q)) return thisYearFna(state) ? 'An older FNA: there is a ' + yr + ' FNA' : null;      // the latest FNA of an earlier review stays as Background while there is none this review
+    if ((q.kind === 'svreduced' || q.kind === 'svshortfall') && q.onPolicy) {          /* Studio 3.10.36 (a): a reduced (or shortfall) proposal priced beside the FNA that is shown (same policy, same date) belongs to that FNA's review: never History while it is shown */
+      var pk0 = String(q.onPolicy.id || q.onPolicy.number || ''), mate = rawQuotes(state, 'svFna').filter(function (f) { var fd = schema.parseDMY(f.date); return f && !f.removed && !f.counterOf && f.onPolicy && String(f.onPolicy.id || f.onPolicy.number || '') === pk0 && fd && fd.y === d.y && fd.m === d.m && fd.d === d.d; })[0];
+      if (mate && !historyWhy(state, mate)) return null;
+    }
     return 'From ' + d.y + ', an earlier review';
   }
   /* Studio 3.10.32 (item 6): the pillar a non-BrightRock benefit's own name gives: severe illness (Living Lifestyle, Critical illness, Dread disease) or lump sum disability (Absolute Protector, Capital disability); else null */

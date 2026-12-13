@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.36: 13 December 2026 (the Fix Skills chat's real retest of 3.10.35)
+
+- No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm); reader stays 3.10.35. A review's Cover Proposal priced clearly below the FNA of the same policy and date is a servicing reduced quote (`svreduced`, an existing kind); the Quotes (Accepted) copy is matched after the reads; a policy debt's bank comes with its instalment.
+
 ## Client Overview Studio 3.10.35: 13 December 2026 (the Fix Skills chat's real test of 3.10.34)
 
 - No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm). The quote reading asks for `proposalKind` (fna / reduced / shortfall, used on reading only, never saved); reader 3.10.35 (READS.proposalKind). A BrightRock "Cover Proposal" in a policy folder is a servicing FNA quote by its name; a file in "Quotes (Accepted)" is a signed copy. A debt's missing instalment and bank: an overview's R0 beside a lump sum is never an instalment; with no real overview figure the current Fact Find's matching debt gives instalment and bank (no key).
