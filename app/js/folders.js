@@ -421,12 +421,18 @@
         var cq = (function (kk) { return (async function () {
           var inner = await listDirs(kk.handle);
           /* Studio 3.10.32 (item 5): a Servicing folder keeps one folder per review ("<Surname, Name> - (Review '25)") with its own Comparative Quotes: those are listed too */
-          for (var jr = 0; jr < inner.length; jr++) if (/review/.test(norm(inner[jr].name)) && !/comparative quotes/.test(norm(inner[jr].name)) && !deadMarked(inner[jr].name)) {
-            var rin = await listDirs(inner[jr].handle);
+          /* Studio 3.10.34 (item 5, the Fix Skills chat 13/12): also one level down, in the policy folder's Servicing folder ("Servicing\<Surname, Name> - (Review '25)\Comparative Quotes"): the newer review FNA was never read */
+          var rdirs = inner.filter(function (d) { return /review/.test(norm(d.name)) && !/comparative quotes/.test(norm(d.name)) && !deadMarked(d.name); }).map(function (d) { return { d: d, rel: [kk.name, d.name] }; });
+          for (var js = 0; js < inner.length; js++) if (/servic/.test(norm(inner[js].name)) && !/review/.test(norm(inner[js].name)) && !deadMarked(inner[js].name)) {
+            var sin = await listDirs(inner[js].handle);
+            for (var jt = 0; jt < sin.length; jt++) if (/review/.test(norm(sin[jt].name)) && !/comparative quotes/.test(norm(sin[jt].name)) && !deadMarked(sin[jt].name)) rdirs.push({ d: sin[jt], rel: [kk.name, inner[js].name, sin[jt].name] });
+          }
+          for (var jr = 0; jr < rdirs.length; jr++) {
+            var rin = await listDirs(rdirs[jr].d.handle);
             for (var jq = 0; jq < rin.length; jq++) if (/comparative quotes/.test(norm(rin[jq].name))) {
-              await files(rin[jq].handle, [kk.name, inner[jr].name, rin[jq].name]);
+              await files(rin[jq].handle, rdirs[jr].rel.concat([rin[jq].name]));
               var rrevs = (await listDirs(rin[jq].handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review|inception/.test(norm(y.name)); });
-              for (var rr = 0; rr < rrevs.length; rr++) await files(rrevs[rr].handle, [kk.name, inner[jr].name, rin[jq].name, rrevs[rr].name]);
+              for (var rr = 0; rr < rrevs.length; rr++) await files(rrevs[rr].handle, rdirs[jr].rel.concat([rin[jq].name, rrevs[rr].name]));
             }
           }
           for (var j = 0; j < inner.length; j++) if (/comparative quotes/.test(norm(inner[j].name))) {
@@ -574,7 +580,12 @@
   }
   /* Of some files, the NEWEST (by dateKey; a tie on the date goes to the one whose name says summary, schedule or statement; a tie that is still a tie is SAID and nothing is picked: tied lists them). Returns { file, tie, tied }. */
   function newestOf(files) {
-    var c = (files || []).filter(function (f) { return f && f.role !== 'manual'; }).map(function (f) { var k = f.key || dateKey(f.name, f.rel); return { f: f, s: k.sort, w: /summary|schedule|statement/.test(norm(f.name)) ? 2 : 1, strong: SCHEDULE_NAME.test(norm(f.name)) }; });
+    /* Studio 3.10.34 (item 12, the Fix Skills chat 13/12): the NEWEST by date (year folder, then the date in the name) wins among a policy's schedules and statements; a name word (PS, IS, schedule, statement) only breaks a tie on
+       the same date. A file in the policy's own Policy Schedules (or Statements) folder is a schedule whatever its name ('2026\OM RA - <n> - 19.11.26' lost to '2024\OM RA PS - <n> - 25.10.24'); a rate of return report never is. */
+    var ROR = /(^|[^a-z])(ror|irr)([^a-z]|$)|rate\s*of\s*return|return\s*report/;
+    var inSched = function (f) { return (f.rel || []).some(function (r) { return /schedule|statement/.test(norm(r)); }); };
+    var c = (files || []).filter(function (f) { return f && f.role !== 'manual'; }).map(function (f) { var k = f.key || dateKey(f.name, f.rel), nn = norm(f.name); return { f: f, s: k.sort, w: /summary|schedule|s(a)?tatement/.test(nn) ? 3 : /(^|[^a-z])(ps|is)([^a-z]|$)/.test(nn) ? 2 : 1, ror: ROR.test(nn), strong: SCHEDULE_NAME.test(nn) || (inSched(f) && !ROR.test(nn) && !/letter|notice|change|form|quote|fna/.test(nn)) }; });
+    if (c.some(function (x) { return !x.ror && x.strong; })) c = c.filter(function (x) { return !x.ror; });          // a return report only when there is no schedule or statement
     if (c.some(function (x) { return x.strong; })) c = c.filter(function (x) { return x.strong; });
     c = c.filter(function (x) { return !/change\s*(of\s*)?(form|request|instruction)|amendment\s*form|alteration\s*form/.test(norm(x.f.name)); });          /* Studio 3.10.26 (item 4): a change form is never a schedule */
     var clw = function (x) { return /welcome/.test(norm(x.f.name)) && /^(cl|capital legacy)\b/.test(norm(String((x.f.rel || [])[0] || '')) + ' ' ) || (/welcome/.test(norm(x.f.name)) && /capital legacy/.test(norm(x.f.name))); };          /* Studio 3.10.26 (item 4): a Capital Legacy Welcome Letter IS the plan schedule */

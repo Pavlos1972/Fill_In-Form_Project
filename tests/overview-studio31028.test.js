@@ -55,6 +55,6 @@ test('(3) a "CL Will - PN<number>" folder\'s Welcome Letter is the plan\'s sched
 });
 test('(1) the stale-guide pass reads a File as it is, a listing entry by its handle (source); the version is 3.10.28 with new script tags', () => {
   assert.match(app('js/ov-ui.js'), /hit\.handle && hit\.handle\.getFile \? hit\.handle\.getFile\(\) : Promise\.resolve\(hit\)/);
-  assert.ok(['3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33'].includes(OV.schema.pageVersion), OV.schema.pageVersion);
-  ['ov-docs', 'ov-ui', 'ov-schema', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=2026121(?:2f|2g|3a|3b|3c|3d)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(['3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34'].includes(OV.schema.pageVersion), OV.schema.pageVersion);
+  ['ov-docs', 'ov-ui', 'ov-schema', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=2026121(?:2f|2g|3a|3b|3c|3d|3e)').test(app('overview.html')), f + ' has the new tag'));
 });

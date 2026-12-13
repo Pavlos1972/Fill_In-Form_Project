@@ -213,7 +213,7 @@
   var CT_MAX = 15;
   function draftClientTexts() {
     var key = aiKey(); if (state.newer || !aiOn() || !key.apiKey) return Promise.resolve(0);
-    var todo = calc.clientCovers(state).filter(function (c) { return D.needsClientDraft(c.item); }).slice(0, CT_MAX);          /* Studio 3.10.22 (D): an unapproved draft that is too long or holds a figure is drafted again; an approved one never */
+    var todo = calc.clientCovers(state).filter(function (c) { return D.needsClientDraft(c.item, state, c.block); }).slice(0, CT_MAX);          /* Studio 3.10.22 (D): an unapproved draft that is too long or holds a figure is drafted again; an approved one never */
     if (!todo.length) return Promise.resolve(0);
     var made = 0, failed = 0;
     toast('Drafting the client text of ' + todo.length + (todo.length === 1 ? ' cover' : ' covers') + '…', 4000);
@@ -2415,6 +2415,8 @@
       .then(function () { if (o.folders) D.recordFolderNums(state, o.folders); var fx = D.numberFix(state); if (fx.length) log.push({ msg: fx.length + (fx.length === 1 ? ' policy number was' : ' policy numbers were') + ' corrected where two sources agree (named in Checks).', warn: true }); })          /* Studio 3.10.32 (item 3): on EVERY Load, also against the policy folders' names */
       .then(function () { store.dropEmptyQuotes(state); })          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
       .then(function () { var nd = D.policyDebtsFromFna(state); if (nd) log.push({ msg: nd + (nd === 1 ? ' debt instalment of a current policy was' : ' debt instalments of current policies were') + ' taken from this review\u2019s FNA (the schedule prints only the lump sum).', warn: true }); })
+      .then(function () { var nf = D.policyDebtsFromFF(state); if (nf) log.push({ msg: nf + (nf === 1 ? ' debt line of a current policy took its' : ' debt lines of current policies took their') + ' name, bank and instalment from the Fact Find debt with the same balance and term (the schedule prints only the lump sum).', warn: true }); })          /* Studio 3.10.34 (item 6) */
+      .then(function () { var nm = calc.oneInvestPerNumber(state); if (nm) log.push({ msg: nm + (nm === 1 ? ' investment copy was' : ' investment copies were') + ' merged (the same number read two ways).', warn: true }); })          /* Studio 3.10.34 (item 9) */
       .then(function () { var nf = (o.folders ? D.folderNumbers(state, o.folders) : 0) + nfEarly; if (nf) log.push({ msg: nf + (nf === 1 ? ' investment or fund number was' : ' investment or fund numbers were') + ' taken from its policy folder\u2019s name (Astute\u2019s account number is shown small beside it).', warn: false }); })          /* Studio 3.10.25 (item 1) */          /* Studio 3.10.5 (Paul 08/12 18:39, item 4): read on this computer, after the policies are in */
       .then(function () {          /* Studio 3.5.1 (Paul 16:19): a pay-out block saved by an older version, whose guide is in the folder, is read again by itself */
         if (!o.pool && !files.length) return null;

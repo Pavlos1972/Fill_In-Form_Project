@@ -30,10 +30,10 @@ const MAIL_NAME = 'Fw L Voss BR Amended Servicing FNA shortfall reduced quotes n
 function lena() { const s = LV.build(OV); calc.allQuotes(s).forEach(q => { deathOf(q).life.monthly = null; }); return s; }
 
 test('the page is 3.10.22 (compared as decimals), the changed scripts carry new tags', () => {
-  assert.ok(['3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33'].includes(schema.pageVersion), schema.pageVersion);
-  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d)').test(app('overview.html')), f + ' has the new tag'));
-  assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d)/.test(app('overview.html')));
-  assert.ok(['3.10.18', '3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33'].includes(docs.READER), 'the reader stays 3.10.18 until 3.10.24 (the household re-read)');
+  assert.ok(['3.10.22', '3.10.23', '3.10.24', '3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34'].includes(schema.pageVersion), schema.pageVersion);
+  ['ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-present', 'ov-pdf'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(/folders\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e)/.test(app('overview.html')) && /folders-ui\.js\?v=(?:20261211g|20261212a|20261212b|20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e)/.test(app('overview.html')));
+  assert.ok(['3.10.18', '3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34'].includes(docs.READER), 'the reader stays 3.10.18 until 3.10.24 (the household re-read)');
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'); assert.ok(/Revision eee/.test(c) && /`brEmail`/.test(c), 'the contract names revision eee and brEmail');
 });
 
@@ -131,7 +131,7 @@ test('(D) a client text is ONE short sentence (at most 15 words) with no figure;
   assert.ok(!docs.needsClientDraft({ clientText: 'You have life cover of R1 500 000 with BrightRock.', clientTextApproved: true }), 'Paul approved it: never touched');
   assert.ok(!docs.needsClientDraft({ clientText: 'You have medical aid in place.', clientTextApproved: false }), 'a good draft waits for Paul');
   const p = docs.promptFor('clienttext'); assert.match(p, /at most 15 words/); assert.match(p, /NO figures/); assert.match(p, /You have medical aid in place\./);
-  assert.ok(/D\.needsClientDraft\(c\.item\)/.test(app('js/ov-ui.js')), 'Save drafts by that rule');
+  assert.ok(/D\.needsClientDraft\(c\.item(?:, state, c\.block)?\)/.test(app('js/ov-ui.js')), 'Save drafts by that rule');
 });
 
 /* ---------- (E) ---------- */
