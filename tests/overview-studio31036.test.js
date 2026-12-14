@@ -100,7 +100,7 @@ test('(c) an instalment from a document of its time with NO bank there: the bank
 });
 
 test('3.10.36 everywhere', () => {
-  assert.ok(['3.10.36', '3.10.37', '3.10.38', '3.10.39'].includes(schema.pageVersion));
+  assert.ok(['3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40'].includes(schema.pageVersion));
   const html = app('overview.html');
-  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=(?:20261213[ghi]|20261214a|20261214b)'));
+  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=(?:20261213[ghi]|20261214a|20261214b|20261214c)'));
 });

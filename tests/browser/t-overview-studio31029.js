@@ -71,9 +71,16 @@ srv.listen(0, async () => {
     return { cards, line: line ? { top: box(line).top, text: line.textContent, bg: getComputedStyle(line).backgroundColor } : null,
       tab: tab ? { top: box(tab).top, rows: [...tab.querySelectorAll('tbody tr')].map(r => ({ t: r.innerText.replace(/\s+/g, ' ').trim(), less: r.classList.contains('less'), hi: [...r.querySelectorAll('td.lessv')].map(c => getComputedStyle(c).backgroundColor) })) } : null }; });
   const pdfText = pg => pg.evaluate(() => OV.app.makePdf().output()).then(x => x.replace(/\\([()])/g, '$1'));
-  const pres = pg => pg.evaluate(async () => { OV.present.open(); OV.present.go('svShortfall'); await new Promise(z => setTimeout(z, 500)); const sl = document.querySelector('#pSlide') || document.querySelector('#pres');
-    const r = { chain: [...sl.querySelectorAll('.pchain')].map(c => ({ id: c.getAttribute('data-chain'), top: c.getBoundingClientRect().top, head: c.innerText.replace(/\s+/g, ' ').slice(0, 260) })),
-      line: (sl.querySelector('.pcolline') || {}).textContent || '', tab: [...sl.querySelectorAll('.predtab tbody tr')].map(r => ({ t: r.innerText.replace(/\s+/g, ' ').trim(), less: r.classList.contains('less') })), text: sl.innerText };
+  /* Studio 3.10.40 (Paul 14/12 12:38): one Presentation tab per quote of the chain; each tab is read in turn (its quote, the premium line, and the Cover difference sub-tab) */
+  const pres = pg => pg.evaluate(async () => { OV.present.open(); OV.present.go('svShortfall'); const w = () => new Promise(z => setTimeout(z, 400)); await w(); const sl = document.querySelector('#pSlide') || document.querySelector('#pres');
+    const r = { chain: [], line: '', tab: [], tabs: [...sl.querySelectorAll('[data-svtab]')].map(x => x.textContent.trim()), text: '' };
+    const ids = [...sl.querySelectorAll('[data-svtab]')].map(x => x.getAttribute('data-svtab')).filter(id => /^(Signed|Counter|Reduced counter)/.test(sl.querySelector('[data-svtab="' + id + '"]').textContent.trim()));
+    for (const id of ids) { sl.querySelector('[data-svtab="' + id + '"]').click(); await w();
+      const qb = [...sl.querySelectorAll('.psubs .psub')].filter(x => x.textContent.trim() === 'The quote')[0]; if (qb && !qb.classList.contains('on')) { qb.click(); await w(); }
+      [...sl.querySelectorAll('.pchain')].forEach(c => r.chain.push({ id: c.getAttribute('data-chain'), tab: r.chain.length, head: c.innerText.replace(/\s+/g, ' ').slice(0, 260) }));
+      if (sl.querySelector('.pcolline')) r.line = sl.querySelector('.pcolline').textContent; r.text += sl.innerText;
+      const cd = [...sl.querySelectorAll('.psubs .psub')].filter(x => x.textContent.trim() === 'Cover difference')[0];
+      if (cd) { cd.click(); await w(); r.tab = [...sl.querySelectorAll('.predtab tbody tr')].map(x => ({ t: x.innerText.replace(/\s+/g, ' ').trim(), less: x.classList.contains('less') })); } }
     OV.present.close(); return r; });
   try {
     /* ---------- A: signed + COL with a 12% loading ---------- */
@@ -89,7 +96,7 @@ srv.listen(0, async () => {
     ok(iS >= 0 && iC > iS, 'A PDF: the signed quote is printed in full, before the COL');
     ok(iL > iC && /Added: Income protector: a 12% loading\./.test(PA), 'A PDF: the premium line under the COL');
     const RA = await pres(pa);
-    ok(RA.chain.length === 2 && RA.chain[0].top < RA.chain[1].top && /Signed/i.test(RA.chain[0].head) && /130000001/.test(RA.chain[0].head) && /130000006/.test(RA.chain[1].head), 'A Presentation: the signed quote in full first, the COL below it: ' + JSON.stringify(RA.chain.map(c => c.head.slice(0, 90))));
+    ok(RA.chain.length === 2 && RA.chain[0].tab < RA.chain[1].tab && /Signed/i.test(RA.chain[0].head) && /130000001/.test(RA.chain[0].head) && /130000006/.test(RA.chain[1].head), 'A Presentation: the signed quote in full first, the COL in the next tab (3.10.40): ' + JSON.stringify(RA.chain.map(c => c.head.slice(0, 90))));
     ok(RA.line === LINE_TEXT, 'A Presentation: the premium line: ' + RA.line);
     ok(RA.tab.length === 0 && SA.tab === null, 'A: no difference table without a Reduced COL');
 
@@ -134,7 +141,7 @@ srv.listen(0, async () => {
     ok(j1 >= 0 && j2 > j1 && j3 > j2 && jT > j3, 'B PDF: signed, COL, Reduced COL, then the difference table: ' + [j1, j2, j3, jT].join(','));
     ok(/R700,000\.00/.test(PB.slice(jT)) && /R4,800\.00/.test(PB.slice(jT)), 'B PDF: the table prints the reduced cover and the premiums');
     const RB = await pres(p);
-    ok(RB.chain.length === 3 && RB.chain[0].top < RB.chain[1].top && RB.chain[1].top < RB.chain[2].top, 'B Presentation: three quotes, one under the other: ' + JSON.stringify(RB.chain.map(c => c.head.slice(0, 70))));
+    ok(RB.chain.length === 3 && /130000001/.test(RB.chain[0].head) && /130000006/.test(RB.chain[1].head) && /130000008/.test(RB.chain[2].head), 'B Presentation: three quotes, one tab each, in order (3.10.40): ' + JSON.stringify(RB.chain.map(c => c.head.slice(0, 70))));
     ok(RB.tab.some(r => /^Household needs Life cover/.test(r.t) && r.less) && RB.tab.some(r => /^Monthly premium/.test(r.t) && /R4,800\.00/.test(r.t)), 'B Presentation: the cover difference table with the reduction marked: ' + JSON.stringify(RB.tab.slice(0, 3)));
     /* one acceptance: the client signs the Reduced COL */
     const acc = await p.evaluate(() => { const s = OV.app.state, qs = s.blocks.svShortfall.quotes, i = qs.findIndex(q => q.number === '130000008'); OV.store.setStatus(s, 'blocks.svShortfall.quotes.' + i, 'accepted'); OV.check.settleAll(s);

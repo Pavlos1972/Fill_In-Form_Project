@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.40: 14 December 2026 (Paul's word 14/12 12:38-12:39, relayed by the Fix Skills chat)
+
+- No Fact Find id, list or sum changed; no saved-overview key; reader stays 3.10.38. Presentation only (`ov-present.js`): one tab per servicing quote of a policy, the counter offer terms and the cover difference under their own sub-tabs. Tags `?v=20261214c` (ov-schema, ov-present).
+
 ## Fact Find 6.7 and Client Overview Studio 3.10.39: 14 December 2026 (Paul's word 14/12, relayed by the Fix Skills chat: F1-F16, M1-M10, D1, S1-S4)
 
 - **Added (Life area, BrightRock lane, row `chg`, "Benefit change quote"):** `bf_chg_req` (Request), `bf_chg_type` (Type of quote: New Business / Servicing / N/A), `bf_chg_pol` (policy number); list `bfchg` (columns `ben` Benefit or need, `chg` Action: Add / Increase to / Increase by / Remove / Keep as is, `amt` amount (optional), `note`), shown only when the quote is requested.
