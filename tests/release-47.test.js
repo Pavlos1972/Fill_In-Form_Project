@@ -104,6 +104,6 @@ test('a saved file keeps the answer in h_dia, with its status, and opens unchang
 });
 
 test('no id, list, list column or choice changed', () => {
-  assert.deepStrictEqual(Object.keys(schema.lists).sort(), ['appts', 'bfred', 'bizpol', 'debts', 'grp', 'inv', 'invq', 'kids', 'meetings', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
+  assert.deepStrictEqual(Object.keys(schema.lists).sort(), ['appts', 'bfchg', 'bfred', 'bizpol', 'chgq', 'debts', 'grp', 'inv', 'invq', 'kids', 'meetings', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
   assert.ok(schema.fieldsById.h_gen && schema.fieldsById.h_chol && schema.fieldsById.h_bp && schema.fieldsById.h_bmi && schema.fieldsById.h_oth && schema.fieldsById.h_notes);
 });

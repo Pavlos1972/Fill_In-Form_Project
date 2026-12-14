@@ -38,3 +38,47 @@ test('F14: Short-term (Cameron) has the broker-on-record choice, set by itself w
   set(s, 'sti_broker', 'Other broker'); assert.notStrictEqual(v(s, 'ref_sti'), 'Already with Cameron (broker on record)', 'another broker: the default goes');
   const t = fresh(); set(t, 'ref_sti', 'Not required'); set(t, 'sti', 'Yes'); set(t, 'sti_broker', 'Cameron Maritz'); assert.strictEqual(v(t, 'ref_sti'), 'Not required', 'a typed answer stays');
 });
+
+/* ---- F11 (Paul 14/12 11:10): the benefit-led Benefit change quote, in both lanes ---- */
+const A = require(base + '/js/actions.js'), SUM = require(base + '/js/summary.js'), VAL = require(base + '/js/validate.js');
+const REQ = 'Request a quote';
+const chgClient = () => { const s = fresh(); set(s, 'fname', 'Nomsa'); set(s, 'pr_life', schema.PRIORITY); store.addRow(s, 'risk', { prov: 'BrightRock' }); return s; };
+
+test('F11: a Benefit change quote in both lanes: request, type, policy number (insurer on the standard side), and a What to change list', () => {
+  const life = schema.sections.find(x => x.id === 'prio').blocks.filter(b => b.pri === 'life' && b.row === 'chg');
+  assert.deepStrictEqual(life.map(b => b.lane), ['br', 'std']);
+  assert.deepStrictEqual(life.map(b => b.fields.map(f => f.id).join() + '|' + b.list), ['bf_chg_req,bf_chg_type,bf_chg_pol|bfchg', 'chg_req,chg_type,chg_ins,chg_pol|chgq']);
+  ['bfchg', 'chgq'].forEach(k => {
+    assert.deepStrictEqual(schema.lists[k].cols.map(c => c.k), ['ben', 'chg', 'amt', 'note']);
+    assert.deepStrictEqual(schema.lists[k].cols[1].o, ['Add', 'Increase to', 'Increase by', 'Remove', 'Keep as is']);
+    assert.ok(schema.lists[k].cols[0].o.includes('Severe illness') && schema.lists[k].cols[0].o.includes('Income protector'));
+  });
+  assert.ok(!life.some(b => b.fields.some(f => /monthly|amount/i.test(f.l))), 'no monthly amount is asked');
+});
+
+test('F11: the action point names the policy and each change; no "monthly amount is missing"; never a reduced quote', () => {
+  const s = chgClient();
+  set(s, 'bf_chg_req', REQ); set(s, 'bf_chg_type', 'Servicing'); set(s, 'bf_chg_pol', '40012345');
+  store.addRow(s, 'bfchg', { ben: 'Severe illness', chg: 'Add', amt: 'R 500 000.00' });
+  store.addRow(s, 'bfchg', { ben: 'Life cover', chg: 'Increase to', amt: 'R 2 000 000.00' });
+  store.addRow(s, 'bfchg', { ben: 'Income protector', chg: 'Keep as is' });
+  const pts = A.local(s).join('\n');
+  assert.match(pts, /Request a BrightRock servicing benefit change quote on policy 40012345: add severe illness of R ?500 000(?:\.00)?, increase life cover to R ?2 000 000(?:\.00)?, keep income protector as is\./);
+  assert.ok(!/reduced quote/i.test(pts));
+  const q = A.facts(s).quotes.find(x => x.quote === 'Benefit change quote');
+  assert.ok(q && !q.monthly_amount && q.changes.length === 3);
+  const w = JSON.stringify(VAL.check(store.ctxFor(s)));
+  assert.ok(!/monthly amount is missing/.test(w));
+  set(s, 'chg_req', REQ); set(s, 'chg_type', 'New Business'); set(s, 'chg_ins', 'Old Mutual');
+  store.addRow(s, 'chgq', { ben: 'Lump sum disability', chg: 'Remove' });
+  assert.match(A.local(s).join('\n'), /Request a standard new business benefit change quote from Old Mutual: remove lump sum disability\./);
+});
+
+test('F11: the PDF prints the request and What to change; the area summary names the changes', () => {
+  const s = chgClient(); set(s, 'bf_chg_req', REQ); set(s, 'bf_chg_type', 'Servicing'); store.addRow(s, 'bfchg', { ben: 'Household protector', chg: 'Increase by', amt: 'R 1 000.00' });
+  const pdfSrc = require('fs').readFileSync(base + '/js/pdf.js', 'utf8');
+  assert.match(pdfSrc, /chg: 'Benefit change quote'/); assert.match(pdfSrc, /What to change:/);
+  const lines = SUM.local ? SUM.local(s, 'life') : null;
+  const txt = JSON.stringify(lines || SUM.areaData(s, 'life'));
+  assert.match(txt, /benefit change quote|bfchg/i);
+});

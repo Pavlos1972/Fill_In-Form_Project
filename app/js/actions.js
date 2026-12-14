@@ -50,7 +50,7 @@
     if (/^follow up with\b[^.]*\bon\b/.test(t)) { for (var i = 0; i < AREA_TITLE_GROUP.length; i++) if (AREA_TITLE_GROUP[i][0].test(t)) return hit(AREA_TITLE_GROUP[i][1]); }
     if (BIZ_WORDS.test(t) && /\bquotes?\b|\bbusiness assurance\b(?![^.]*\bschedule)/.test(t)) return hit(3);
     if (f === 'loa' || f === 'schedules' || f === 'business_policies' || /\bloa\b|letter of authority|\bschedules?\b/.test(t)) return hit(1);
-    if (f === 'credit_life' || f === 'spend' || /credit life|\bfna\b|shortfall|reduced|like-for-like|brightrock|life quote|life cover|personal risk|disability|dread|income protect|prefers to spend/.test(t)) return hit(2);
+    if (f === 'credit_life' || f === 'spend' || /credit life|\bfna\b|shortfall|reduced|like-for-like|benefit change|brightrock|life quote|life cover|personal risk|disability|dread|income protect|prefers to spend/.test(t)) return hit(2);
     if (/retirement annuit|\brgar\b|retirement goal|retirement planning|pension|provident|preservation/.test(t)) return hit(4);
     if (/\begar\b|education/.test(t)) return hit(6);
     if (/invest|tax-free|endowment|unit trust|living annuity|offshore/.test(t)) return hit(5);
@@ -192,6 +192,10 @@
     if (shows('sf_req') && v('sf_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Shortfall quote', kind: STD, type: shows('sf_type') ? v('sf_type') : '', insurers: shows('sf_ins') ? parts(v('sf_ins')) : [] }));
     if (shows('lfl_req') && v('lfl_req') === 'Request a quote') out.quotes.push(lfl(clean({ quote: 'Like-for-like quote', kind: STD, type: shows('lfl_type') ? v('lfl_type') : '', insurers: shows('lfl_ins') ? parts(v('lfl_ins')) : [] })));
     if (listOn('redq')) (state.l.redq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(sized(clean({ quote: 'Reduced quote', kind: STD, type: r.d.type, insurers: parts(r.d.ins), monthly_amount: amt(r.d.amt) }), r)); });
+    /* 6.7 (F11, Paul 14/12): a benefit-led quote: no monthly amount, the named changes instead (each row of its What to change list). */
+    var changes = function (key) { return (state.l[key] || []).filter(function (r) { return String(r.d.ben || '').trim() && String(r.d.chg || '').trim(); }).map(function (r) { return clean({ benefit: String(r.d.ben).trim(), change: r.d.chg, amount: amt(r.d.amt), note: String(r.d.note || '').trim() }); }); };
+    if (shows('bf_chg_req') && v('bf_chg_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Benefit change quote', kind: BR, type: shows('bf_chg_type') ? v('bf_chg_type') : '', policy: shows('bf_chg_pol') ? v('bf_chg_pol') : '', changes: changes('bfchg') }));
+    if (shows('chg_req') && v('chg_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Benefit change quote', kind: STD, type: shows('chg_type') ? v('chg_type') : '', insurers: shows('chg_ins') && v('chg_ins') ? [v('chg_ins')] : [], policy: shows('chg_pol') ? v('chg_pol') : '', changes: changes('chgq') }));
     if (listOn('raq')) (state.l.raq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Retirement annuity quote', insurer: r.d.ins, monthly_amount: amt(r.d.monthly), lump_sum: amt(r.d.lump) })); });
     if (shows('rgar_req') && v('rgar_req') === 'Request an RGAR') out.quotes.push(clean({ quote: 'Retirement goal analysis (RGAR)', retire_at: v('ret_age'), net_income_wanted_per_month: amt(v('ret_net')) }));
     /* 5.9: an education quote names the child it is for. The quote list has no child column, so the children are taken in order when there is one education quote for each named child; otherwise each quote says
@@ -333,9 +337,24 @@
   var OPPORTUNITY = 'currently with another broker: an opportunity to quote; the client will decide';
   function oppText(r) { return !r.takeover ? '' : ' (' + (r.takeover_of && r.takeover_of !== r.about ? 'the ' + r.takeover_of + ' is ' : '') + OPPORTUNITY + ')'; }
   /* One quote or analysis asked for, as a point: "Request a BrightRock Fractured FNA quote (New Business): BR FNA Quote based on Fact Find." */
+  /* 6.7 (F11): "Request a BrightRock servicing quote on policy 123: add severe illness of R500,000, increase life cover to R2,000,000, keep income protector as is." */
+  function changeText(c) {
+    var ben = /^[A-Z][a-z]/.test(c.benefit) && !/^BrightRock/.test(c.benefit) ? c.benefit.charAt(0).toLowerCase() + c.benefit.slice(1) : c.benefit, a = c.amount ? ' ' : '';
+    var t = c.change === 'Add' ? 'add ' + ben + (c.amount ? ' of ' + c.amount : '') : c.change === 'Increase to' ? 'increase ' + ben + (c.amount ? ' to ' + c.amount : '') : c.change === 'Increase by' ? 'increase ' + ben + (c.amount ? ' by ' + c.amount : '')
+      : c.change === 'Remove' ? 'remove ' + ben : c.change === 'Keep as is' ? 'keep ' + ben + ' as is' : lower1(c.change) + ' ' + ben + a + (c.amount || '');
+    return t + (c.note ? ' (' + c.note + ')' : '');
+  }
+  function lower1(s) { s = String(s || ''); return s.charAt(0).toLowerCase() + s.slice(1); }
+  function changePoint(q) {
+    var kind = q.type === 'Servicing' ? 'servicing' : q.type === 'New Business' ? 'new business' : '', ins = q.insurers || [];
+    var head = 'Request ' + (q.kind === BR ? 'a BrightRock ' + (kind ? kind + ' ' : '') + 'benefit change quote' : 'a standard ' + (kind ? kind + ' ' : '') + 'benefit change quote' + (ins.length ? ' from ' + andList(ins) : ' (insurer still to be chosen)'));
+    var list = (q.changes || []).map(changeText);
+    return fin(head + (q.policy ? ' on policy ' + q.policy : '') + (list.length ? ': ' + list.join(', ') : ' (what to change still to be listed)'));
+  }
   function quotePoint(q) {
       var n = q.quote, bits = [];
       if (q.kind === BR || q.kind === STD) {                                                         // a life quote: which kind it is comes first
+        if (n === 'Benefit change quote') return changePoint(q);
         var what = n === 'FNA quote' ? 'FNA' : n.replace(/ quote$/, '').toLowerCase(), ins = q.insurers || [], extra = [];
         if (q.type) extra.push(q.type);
         var size = q.at_current_spend ? ' at the current spend' + (q.monthly_amount ? ' of ' + q.monthly_amount + ' p.m.' : '') : q.monthly_amount ? (q.quote === 'Reduced quote' ? ' at ' : ' for ') + q.monthly_amount + ' p.m.' : '';

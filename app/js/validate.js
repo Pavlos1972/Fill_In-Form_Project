@@ -270,7 +270,7 @@
     function asked(id, val) { return shown(ctx, id) && v(id) === (val || REQUEST); }
     function reqRows(key) { return listShown(ctx, key) && ctx.rows(key).some(function (r) { return r.d.req === REQUEST; }); }
     var TODO = {
-      life: function () { return ['bf_fna_req', 'bf_sf_req', 'fna_req', 'sf_req'].some(function (id) { return asked(id); }) || reqRows('bfred') || reqRows('redq'); },
+      life: function () { return ['bf_fna_req', 'bf_sf_req', 'fna_req', 'sf_req', 'bf_chg_req', 'chg_req'].some(function (id) { return asked(id); }) || reqRows('bfred') || reqRows('redq'); },
       ra: function () { return reqRows('raq'); },
       rgar: function () { return asked('rgar_req', 'Request an RGAR'); },
       inv: function () { return reqRows('invq'); },

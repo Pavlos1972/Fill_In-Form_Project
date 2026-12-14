@@ -533,6 +533,8 @@
     shares: ['partner', 'partners', 'shareholder', 'shareholders', 'co owner', 'co owners', 'co director', 'co directors'],
     redq: ['reduced quote', 'reduced quotes', 'standard reduced quote', 'standard reduced quotes'],
     bfred: ['fractured reduced quote', 'fractured reduced quotes', 'brightrock reduced quote', 'brightrock reduced quotes', 'brightrock fractured reduced quote', 'brightrock fractured reduced quotes', 'reduced fractured quote'],
+    bfchg: ['brightrock change', 'brightrock changes', 'brightrock benefit change', 'brightrock benefit changes', 'fractured benefit change', 'fractured benefit changes', 'brightrock benefit change quote'],          // 6.7 (F11): what to change in a benefit change quote
+    chgq: ['standard benefit change', 'standard benefit changes', 'standard change', 'standard changes', 'standard benefit change quote'],
     raq: ['ra quote', 'ra quotes', 'retirement annuity quote', 'retirement annuity quotes'],
     invq: ['investment quote', 'investment quotes']
   };
@@ -573,8 +575,8 @@
         L.cols.forEach(function (c) {
           if (c.calc) return;
           var id = b.list + '.' + c.k;
-          var e = { id: id, list: b.list, k: c.k, label: c.l, lane: b.lane || '', sec: sec.id, blk: bi, blkTitle: b.title || '', cond: b.cond, secCond: sec.cond, t: c.t === 'area' ? 'area' : (c.o ? 'sel' : 'txt'),
-            options: c.o || null, free: !!c.free, money: !!c.money, date: !!c.date, none: false, vid: LIST_VID[id] || null, lt: content(String(c.l).replace(/\([^)]*\)/g, ' ')), lx: bracketWords(c.l), bt: content(L.title), order: fields.length };
+          var e = { id: id, list: b.list, k: c.k, label: c.vl || c.l, lane: b.lane || '', sec: sec.id, blk: bi, blkTitle: b.title || '', cond: b.cond, secCond: sec.cond, t: c.t === 'area' ? 'area' : (c.o ? 'sel' : 'txt'),
+            options: c.o || null, free: !!c.free, money: !!c.money, date: !!c.date, none: false, vid: LIST_VID[id] || null, lt: content(String(c.vl || c.l).replace(/\([^)]*\)/g, ' ')), lx: bracketWords(c.l), bt: content(L.title), order: fields.length };
           fields.push(e); byId[id] = e; lists[b.list].cols.push(id);
         });
       });
@@ -1306,7 +1308,7 @@
   /* What a sentence that introduces a row says about it: "a home loan with ABSA bank" -> type Home loan, provider ABSA; "a daughter called Thandi, born
      22 August 2019" -> name, gender, date of birth. Only what is clear is taken; leftover says how many words were not understood, so Claude can read the rest. */
   var INTERVIEW = { debts: ['type', 'prov', 'desc', 'inst', 'bal'], risk: ['prov', 'spend', 'broker'], grp: ['prov', 'spend', 'broker'], ret_ra: ['prov', 'val', 'contrib'], ret_pp: ['type', 'prov', 'val', 'contrib'], bizpol: ['type', 'prov', 'cover', 'prem'], inv: ['type', 'prov', 'val', 'prem'],
-    kids: ['name', 'sname', 'gender', 'dob', 'cost'], shares: ['name', 'pct'], redq: ['req', 'ins', 'amt'], bfred: ['req', 'amt'], raq: ['req', 'ins', 'monthly', 'lump'], invq: ['purpose', 'product', 'ins', 'monthly', 'lump'] };
+    kids: ['name', 'sname', 'gender', 'dob', 'cost'], shares: ['name', 'pct'], redq: ['req', 'ins', 'amt'], bfred: ['req', 'amt'], bfchg: ['ben', 'chg', 'amt'], chgq: ['ben', 'chg', 'amt'], raq: ['req', 'ins', 'monthly', 'lump'], invq: ['purpose', 'product', 'ins', 'monthly', 'lump'] };
   var ROW_COLS = { debts: ['type', 'prov'], risk: ['prov'], grp: ['prov'], ret_ra: ['prov'], ret_pp: ['type', 'prov'], bizpol: ['type', 'prov'], inv: ['type', 'prov'] };
   var ROW_SYN = {
     'debts.type': { 'Home loan': ['bond', 'mortgage', 'house loan', 'home bond', 'property loan'], 'Vehicle finance': ['car finance', 'vehicle loan', 'car loan', 'car payment', 'vehicle'], 'Credit card': ['card'], 'Revolving credit': ['overdraft', 'revolving'] },

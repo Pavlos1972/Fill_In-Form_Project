@@ -128,6 +128,4 @@ test('the block for the policy is never shown (6.7, F16: Paul 14/12); its two bo
   assert.ok(b && b.cond && b.cond.never && b.hide);
   const s = fresh(); withBR(s, 'BrightRock'); assert.strictEqual(calc.showIf(b.cond, store.ctxFor(s)), false);
   assert.ok(schema.fieldsById.br_aci && schema.fieldsById.br_dd_cover, 'the ids are kept');
-}); assert.strictEqual(calc.showIf(b.cond, store.ctxFor(s)), false);
-  withBR(s, 'BrightRock'); assert.strictEqual(calc.showIf(b.cond, store.ctxFor(s)), true);
 });

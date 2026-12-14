@@ -70,7 +70,7 @@ test('the two boxes ask for headings; the Current Client notes keep theirs; no i
   assert.strictEqual(schema.fieldsById.pa_actions.heads, 'pa');
   assert.strictEqual(schema.fieldsById.cc_notes.heads, 1);
   ['focus', 'pa_actions'].forEach(id => { const f = schema.fieldsById[id]; assert.ok(f.t === 'area' && f.opt && f.nonotes && f.wide, id + ' is the same kind of box as before'); });
-  assert.deepStrictEqual(Object.keys(schema.lists).sort(), ['appts', 'bfred', 'bizpol', 'debts', 'grp', 'inv', 'invq', 'kids', 'meetings', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
+  assert.deepStrictEqual(Object.keys(schema.lists).sort(), ['appts', 'bfchg', 'bfred', 'bizpol', 'chgq', 'debts', 'grp', 'inv', 'invq', 'kids', 'meetings', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
 });
 
 test('in the text the form writes, the heading lines are exactly the area titles and the opening line, and nothing else', () => {

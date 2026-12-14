@@ -176,6 +176,12 @@
       var gone = function (x) { return x && x.condMsg && !calc.showIf(x.cond, ctx) && !calc.showIf('own' in x ? x.own : x.cond, ctx); };
       function cell(b) { return cellBody(b) + (b.note ? '\n' + b.note : ''); }                       // a note under the block's boxes is printed under them
       function cellBody(b) {
+        if (b.list && b.fields) {                                                                   // 6.7 (F11): the benefit change quote: its boxes, then What to change once it is asked for
+          var top = cellBody({ fields: b.fields });
+          if (b.listCond && !calc.showIf(b.listCond, ctx)) return top;
+          var CL = schema.lists[b.list], cr = state.l[b.list] || [];
+          return top + '\nWhat to change:' + (cr.length ? '' : ' none listed yet.') + cr.map(function (r, i) { return '\n' + CL.cards + ' ' + (i + 1) + ': ' + [r.d.ben, r.d.chg, r.d.amt ? util.formatMoney(r.d.amt) : '', r.d.note].filter(function (x) { return x && String(x).trim(); }).join(', '); }).join('');
+        }
         if (b.list) {
           var L = schema.lists[b.list], rows = state.l[b.list];
           if (!rows.length) return 'None recorded.';
@@ -183,8 +189,8 @@
         }
         return b.fields.filter(function (f) { return calc.showIf(f.cond, ctx); }).map(function (f, i) { var v = fieldValue(f, state, ctx); return i === 0 ? v : (v || '') && (f.sl || f.l) + ': ' + v; }).filter(function (x) { return x !== '' && x != null; }).join('\n');
       }
-      var body = ['fna', 'sf', 'lfl', 'red'].map(function (row) {
-        var a = pick('br', row), b = pick('std', row), name = { fna: 'FNA quote', sf: 'Shortfall quote', lfl: 'Like-for-like quote', red: 'Reduced quotes' }[row];
+      var body = ['fna', 'sf', 'lfl', 'red', 'chg'].map(function (row) {
+        var a = pick('br', row), b = pick('std', row), name = { fna: 'FNA quote', sf: 'Shortfall quote', lfl: 'Like-for-like quote', red: 'Reduced quotes', chg: 'Benefit change quote' }[row];
         if (gone(a) && gone(b)) return [{ content: name, styles: { fontStyle: 'bold' } }, { content: t(a.condMsg), colSpan: 2, styles: { fontStyle: 'italic', textColor: MUTED } }];
         return [{ content: name, styles: { fontStyle: 'bold' } }, t(cell(a)), t(cell(b))];
       });

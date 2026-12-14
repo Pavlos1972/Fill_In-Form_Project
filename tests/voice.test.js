@@ -469,7 +469,7 @@ const briefL = p => p.actions.map(a => a.do + (a.list ? '(' + a.list + ')' : '')
 const thandi = { rows: { kids: [{ name: 'Thandi' }] }, curRow: { kids: 0 } };
 
 test('the lists are in the voice index, and a partner\'s ID and cell number are private', () => {
-  assert.deepStrictEqual(Object.keys(idx.lists).sort(), ['bfred', 'bizpol', 'debts', 'grp', 'inv', 'invq', 'kids', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
+  assert.deepStrictEqual(Object.keys(idx.lists).sort(), ['bfchg', 'bfred', 'bizpol', 'chgq', 'debts', 'grp', 'inv', 'invq', 'kids', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
   assert.ok(idx.byId['kids.dob'].date && idx.byId['debts.bal'].money && idx.byId['risk.prov'].options);
   assert.ok(V.PRIVATE_IDS.includes('shares.id') && V.PRIVATE_IDS.includes('shares.cell'));
   assert.ok(!idx.byId['kids.cost'].none);

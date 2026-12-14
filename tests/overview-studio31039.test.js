@@ -28,3 +28,15 @@ test('F12: a different figure already in the Fact Find is a clash, never written
   assert.strictEqual(j.f.br_dd_cover.v, 'R 600 000.00');
   assert.ok((wb.clashes || []).some(c => c.key === 'f:br_dd_cover'));
 });
+
+test('F11: a Fact Find Benefit change quote counts as asked: Servicing = straight increase, or a change when anything is removed; New Business = FNA (BrightRock) or comparative (standard)', () => {
+  const ff = (f, l) => ({ app: 'wr-fact-find', schema: '6.7', f: Object.fromEntries(Object.entries(Object.assign({ fname: 'Nomsa', sname: 'Tau' }, f)).map(([k, v]) => [k, { v: v, st: 'confirmed' }])), l: l || {} });
+  const blocks = j => store.factsFrom(j).asked.blocks;
+  const up = blocks(ff({ bf_chg_req: 'Request a quote', bf_chg_type: 'Servicing' }, { bfchg: [{ d: { ben: 'Life cover', chg: 'Increase to', amt: 'R 2 000 000.00' } }] }));
+  assert.ok(up.svIncrease && !up.svChange && !up.reduced && !up.svReduced);
+  const rm = blocks(ff({ bf_chg_req: 'Request a quote', bf_chg_type: 'Servicing' }, { bfchg: [{ d: { ben: 'Lump sum disability', chg: 'Remove' } }] }));
+  assert.ok(rm.svChange && !rm.svIncrease);
+  assert.ok(blocks(ff({ bf_chg_req: 'Request a quote', bf_chg_type: 'New Business' })).fna);
+  assert.ok(blocks(ff({ chg_req: 'Request a quote', chg_type: 'New Business', chg_ins: 'Old Mutual' })).comparative);
+  assert.ok(blocks(ff({ chg_req: 'Request a quote', chg_type: 'Servicing' }, { chgq: [{ d: { ben: 'Severe illness', chg: 'Add' } }] })).svIncrease);
+});

@@ -112,5 +112,5 @@ test('voice treats the gap boxes as switched off while Medical aid is None (the 
 test('the Gap cover rule changed no id, list or choice', () => {
   assert.deepStrictEqual(schema.fieldsById.gap.o, ['Yes', 'No', 'Not sure']);
   assert.deepStrictEqual(schema.fieldsById.ma.o, ['Medical aid', 'Hospital plan', 'None']);
-  assert.deepStrictEqual(Object.keys(schema.lists).sort(), ['appts', 'bfred', 'bizpol', 'debts', 'grp', 'inv', 'invq', 'kids', 'meetings', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
+  assert.deepStrictEqual(Object.keys(schema.lists).sort(), ['appts', 'bfchg', 'bfred', 'bizpol', 'chgq', 'debts', 'grp', 'inv', 'invq', 'kids', 'meetings', 'raq', 'redq', 'ret_pp', 'ret_ra', 'risk', 'shares']);
 });

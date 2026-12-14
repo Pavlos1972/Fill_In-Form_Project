@@ -640,6 +640,11 @@
     if (req('bf_fna_req')) out[serv(f('bf_fna_type')) ? 'svFna' : 'fna'] = true;
     if (req('bf_sf_req')) out[serv(f('bf_sf_type')) ? 'svShortfall' : 'shortfallQuote'] = true;
     rows('bfred').forEach(function (d) { if (d.req === 'Request a quote') out[serv(d.type) ? 'svReduced' : 'reduced'] = true; });
+    /* Fact Find 6.7 (F11): a benefit change quote: on a current policy (Servicing) a straight increase, or a change when anything is removed; New Business is an FNA (BrightRock) or a comparative quote (standard). */
+    [['bf_chg_req', 'bf_chg_type', 'bfchg', 'fna'], ['chg_req', 'chg_type', 'chgq', 'comparative']].forEach(function (q) {
+      if (!req(q[0])) return;
+      if (serv(f(q[1]))) out[rows(q[2]).some(function (d) { return d.chg === 'Remove'; }) ? 'svChange' : 'svIncrease'] = true; else out[q[3]] = true;
+    });
     if (req('fna_req') || req('sf_req') || rows('redq').some(function (d) { return d.req === 'Request a quote'; })) out.comparative = true;
     if (rows('raq').some(function (d) { return d.req === 'Request a quote'; }) || rows('invq').some(function (d) { return d.req === 'Request a quote'; })) out.proposed = true;
     return out;

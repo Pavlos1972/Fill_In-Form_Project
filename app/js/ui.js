@@ -518,6 +518,7 @@
     if (b.help) inner += '<p class="help">' + esc(b.help) + '</p>';
     if (b.apptprompt && b.fields) inner += gridHTML(b, c) + apptPromptHTML(); else if (b.protector) inner += protectorHTML(b, c); else if (b.actions) inner += paHTML(b, c); else if (b.focus) inner += focusHTML(b, c); else if (b.endline) inner += endLineHTML(b); else if (b.fields) inner += gridHTML(b, c);
     if (b.list && schema.lists[b.list].fold) inner += foldHTML(b.list);
+    else if (b.list && b.listCond && !calc.showIf(b.listCond, c)) { /* 6.7 (F11): the What to change list shows once its quote is asked for */ }
     else if (b.list) { if (!b.title && !notitle && schema.lists[b.list].title !== sec.title) inner += '<div class="block-title">' + esc(schema.lists[b.list].title) + '</div>'; inner += listHTML(b.list); }
     if (b.note) inner += '<p class="blocknote">' + esc(b.note) + '</p>';
     return h + (ok ? inner : '<div class="off" inert>' + inner + '</div>');
@@ -528,7 +529,7 @@
     var gone = function (x) { return x && x.condMsg && !calc.showIf(x.cond, c) && !calc.showIf('own' in x ? x.own : x.cond, c); };
     var h = '<div class="lanes"><div class="lh br"><b>BrightRock: Fractured</b><span>built on the BrightRock Risk Calculation page</span><button type="button" class="btn ghost" data-sec="calc">Open BrightRock Risk Calculation &rarr;</button></div>' +
       '<div class="lh std"><b>Standard</b><span>every other insurer (BrightRock too, when it is a standard quote)</span></div>';
-    ['fna', 'sf', 'lfl', 'red'].forEach(function (row) {
+    ['fna', 'sf', 'lfl', 'red', 'chg'].forEach(function (row) {
       var a = pick('br', row), b = pick('std', row);
       if (gone(a) && gone(b)) { h += '<div class="lc both"><div class="block-title">' + esc(a.title) + '</div><div class="note">' + esc(a.condMsg) + '</div></div>'; return; }
       h += '<div class="lc br">' + blockHTML(a, sec, c) + '</div><div class="lc std">' + blockHTML(b, sec, c) + '</div>';
