@@ -14,7 +14,7 @@
 
 Items F1-F16, M1-M10, D1, S1-S4 (detail: `docs/HISTORY.md` section 0, top row). Tests `tests/factfind67.test.js`, `tests/overview-studio31039.test.js`. Tags `20261214b`. Next: the Fix Skills chat retests on the same voice log (scratchpad only, never committed); wait for Paul's own typed "merge"; then the release routine (version-list line in CLAUDE.md, PR, Tests, merge, Publish, ZIP, FOR THE FIX SKILLS CHAT block). The stability plan waits for Paul's GO.
 Checks on `ce13b3e`: 2,155 unit tests pass, 0 fail; browser suite 4,362 checks, 0 scripts failed; both goldens unchanged. Pushed; READY FOR RETEST sent.
-The Fix Skills chat's RETEST of `90b1959` PASSED (14/12): unit 2,155/0 on Paul's laptop; merge first, then install and real-page tests. Waiting for Paul's own typed "merge".
+The Fix Skills chat's RETEST of `90b1959` PASSED (14/12): unit 2,155/0 on Paul's laptop; merge first, then install and real-page tests. RELEASED on Paul's own typed "merge": PR 199, `2afb1d1`, deploy success (Publish 49266973314), ZIP sent. Next: the Fix Skills chat installs and tests on real pages.
 
 ## 3.10.25 QUEUED, BUILDING (WR Skills Fixes 1, Paul's GO 12/12 17:26; freeze: WRONG-data fixes from two real clients after Load on 3.10.24; six items, nothing removed)
 
