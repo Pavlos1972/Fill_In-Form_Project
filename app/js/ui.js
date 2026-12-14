@@ -302,13 +302,47 @@
     r.onload = function () {
       try {
         var opened = store.fromJSON(r.result); logBoundary();
+        backupNow('replaced by Open');                                                               // 6.7 (S1): kept before it is replaced
         state = opened; vmFreshForm(); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, '');
         dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name); spouseSoon();
       } catch (e) { toast(e.message || 'Could not open that file.'); }
     };
     r.readAsText(file);
   }
+  /* 6.7 (S1-S3, Paul 14/12: a real meeting's Fact Find was never found saved): a form with unsaved changes is never replaced without a question, and what is replaced is kept as a backup (Recover…). */
+  function backupNow(why) { if (!dirty && onDisk) return false; try { return !!(FS && FS.keepBackup(store.toJSON(state), ffWho(), why)); } catch (e) { return false; } }
+  function askUnsaved(what, go) {
+    if (!dirty || onDisk) return go();
+    var d = document.createElement('dialog'), who = store.clientName(state) || 'this client';
+    d.innerHTML = '<h2>Unsaved changes</h2><p class="help">The Fact Find for ' + esc(who) + ' has changes that are not saved. ' + esc(what) + '</p>' +
+      '<div class="dlg-actions"><button class="btn ghost small" id="unsCancel" type="button">Cancel</button><span class="grow"></span><button class="btn ghost small" id="unsGo" type="button">Continue without saving (keep a backup)</button><button class="btn small" id="unsSave" type="button">Save first</button></div>';
+    document.body.appendChild(d);
+    var close = function () { d.close(); d.remove(); };
+    d.querySelector('#unsCancel').addEventListener('click', close);
+    d.querySelector('#unsGo').addEventListener('click', function () { close(); backupNow('replaced without saving'); go(); });
+    d.querySelector('#unsSave').addEventListener('click', function () { close(); Promise.resolve(saveJson(false)).then(function () { if (!dirty) toast('Saved. Now click Open\u2026 again.', 7000); else toast('Not saved, so nothing else was opened.', 7000); }, function () { toast('Not saved, so nothing else was opened.', 7000); }); });
+    d.showModal(); d.querySelector('#unsSave').focus();
+  }
+  function recoverList() {
+    var list = FS ? FS.backups() : [];
+    if (!list.length) { toast('No replaced unsaved work is kept in this browser.'); return; }
+    var d = document.createElement('dialog');
+    d.innerHTML = '<h2>Recover unsaved work</h2><p class="help">Forms with unsaved changes that were replaced in this browser (newest first). Opening one replaces what is on screen (it is kept here too).</p><ul class="recover">' +
+      list.map(function (b, i) { return '<li><button class="btn ghost small" type="button" data-rec="' + i + '">' + esc([b.who && b.who.fname, b.who && b.who.sname].filter(Boolean).join(' ') || 'New client') + ', ' + esc(new Date(b.at).toLocaleString()) + (b.why ? ' (' + esc(b.why) + ')' : '') + '</button></li>'; }).join('') +
+      '</ul><div class="dlg-actions"><span class="grow"></span><button class="btn small" id="recClose" type="button">Close</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#recClose').addEventListener('click', function () { d.close(); d.remove(); });
+    d.querySelectorAll('[data-rec]').forEach(function (btn) { btn.addEventListener('click', function () {
+      var b = list[+btn.dataset.rec]; d.close(); d.remove();
+      try { backupNow('replaced by a recovered copy'); state = store.fromJSON(b.text); vmFreshForm(); fileHandle = null; fileBase = ''; dirty = true; onDisk = false; cur = 'info'; saveDraft(); redraw(); toast('Recovered the unsaved work: Save it now.', 8000); } catch (e) { toast('Could not recover that copy.'); }
+    }); });
+    d.showModal();
+  }
   function chooseFile() {
+    if (dirty && !onDisk) return askUnsaved('Opening another file replaces them.', chooseFileNow);
+    chooseFileNow();
+  }
+  function chooseFileNow() {
     if (!window.showOpenFilePicker) { $('#fileIn').click(); return; }
     window.showOpenFilePicker({ id: 'fact-find-data', types: [{ description: 'Fact Find', accept: { 'application/json': ['.json'] } }] })
       .then(function (hs) { return hs[0].getFile().then(function (f) { openFile(f, hs[0]); }); })
@@ -807,6 +841,7 @@
     $('#nav').innerHTML = nav;
   }
   function refreshChrome() {
+    if (!dirty || onDisk) { var ub = document.getElementById('unsavedBar'); if (ub) ub.remove(); }          // 6.7 (S4): saved, so the red bar goes
     if ((state.unplaced || []).length) {                                                            // 3.8: a "heard but not placed" item the form now covers is closed (the five children are on the form now)
       var closedNow = state.unplaced.filter(function (u) { return store.unplacedCovered(state, u); }).map(function (u) { return u.text; });
       if (closedNow.length && store.closeCovered(state, typeof vm === 'object' && vm ? vm.unplacedSeen : null)) { closedNow.forEach(function (t) { if (typeof vmLog === 'function') vmLog('closed, the form holds it now: ' + t.slice(0, 80)); }); if (typeof unplacedRender === 'function') unplacedRender(); }
@@ -1057,6 +1092,7 @@
 
   $('#btnNew').addEventListener('click', newClient);
   $('#btnOpen').addEventListener('click', chooseFile);
+  if ($('#btnRecover')) $('#btnRecover').addEventListener('click', recoverList);
   $('#fileIn').addEventListener('change', function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; });
   $('#btnSave').addEventListener('click', function () { saveJson(false); });
   $('#btnSaveAs').addEventListener('click', function () { saveJson(true); });
@@ -3435,8 +3471,17 @@
     });
     lsn.start();
   }
+  /* 6.7 (S4): listening stopped with changes not saved: a red bar says so until the form is saved. */
+  function unsavedBar() {
+    var old = document.getElementById('unsavedBar'); if (old) old.remove();
+    if (!dirty || onDisk) return;
+    var b = document.createElement('div'); b.id = 'unsavedBar'; b.className = 'syncbar unsaved'; b.setAttribute('role', 'alert');
+    b.innerHTML = '<span><b>Meeting not saved</b> - the changes of this meeting are only in this browser.</span><button type="button" class="btn small" id="unsavedSave">Save now</button>';
+    document.body.appendChild(b);
+    b.querySelector('#unsavedSave').addEventListener('click', function () { Promise.resolve(saveJson(false)).then(function () { if (!dirty) b.remove(); }); });
+  }
   function listenStop() {
-    if (lsn) { var l = lsn; lsn = null; l.stop(); }
+    if (lsn) { var l = lsn; lsn = null; l.stop(); unsavedBar(); }
     lsnState = 'off'; listenRender(); listenShow('', '');
     var lv = $('#lvl'); if (lv) lv.style.width = '0';
     var lc = $('#lvlc'), lw = $('#lvlcWrap'); if (lc) lc.style.width = '0'; if (lw) lw.hidden = true;
@@ -3553,8 +3598,9 @@
     if (!FU || !FU.factFindFile) return fall();
     FU.factFindFile({ sname: who.sname, fname: who.fname }, false).then(function (r) {
       if (!r || !r.text) return fall();
-      try { state = store.fromJSON(r.text); vmFreshForm(); fileHandle = r.handle || null; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; draftHold = false; loadedAt = syncSeen = rec.at; rememberHandle(r.handle || null); saveDraft(); redraw();
-        toast('Opened ' + r.name + ': it was saved by ' + by + ' at ' + at + ', after the unsaved changes this browser kept (those older changes are not used).', 9000); }
+      try { if (FS.keepBackup && stale) FS.keepBackup(store.toJSON(stale), who, 'older unsaved changes; a newer file was opened');          // 6.7 (S2): never dropped silently
+        state = store.fromJSON(r.text); vmFreshForm(); fileHandle = r.handle || null; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; draftHold = false; loadedAt = syncSeen = rec.at; rememberHandle(r.handle || null); saveDraft(); redraw();
+        toast('Opened ' + r.name + ': it was saved by ' + by + ' at ' + at + ', after the unsaved changes this browser kept. Those older changes are kept as a backup: Recover\u2026 brings them back.', 10000); }
       catch (e) { fall(); }
     }, fall);
   }
@@ -3591,6 +3637,7 @@
     viaHandle.catch(function () { return FU && FU.factFindFile ? FU.factFindFile({ sname: who.sname, fname: who.fname }, false) : null; }).then(function (r) {
       if (!r || !r.text) { toast('This client\u2019s Fact Find was saved by ' + by + ' at ' + at + ', but this page could not open it: use Open\u2026', 9000); return; }
       var opened = store.fromJSON(r.text); if (!FS.sameWho(ffWho(opened), who)) return;
+      backupNow('replaced by Reload (saved by ' + by + ')');                                         // 6.7 (S3): the unsaved changes here are kept before the reload
       state = opened; fileHandle = r.handle || fileHandle; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; loadedAt = syncSeen = Math.max(rec.at, loadedAt); rememberHandle(fileHandle); saveDraft(); redraw();
       var sb = document.getElementById('syncBar'); if (sb) sb.remove();
       toast('Updated by ' + by + ': ' + r.name + ' was saved there at ' + at + ' and is shown here.', 8000);

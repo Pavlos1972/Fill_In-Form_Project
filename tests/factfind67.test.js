@@ -176,3 +176,16 @@ test('M7 / M8 / M10: the box holds it, so never "not placed"; "not a priority ri
 test('D1: a clip with no answer after 5 s is sent once more; the first good answer wins', () => {
   assert.match(LSN, /clip sent again/); assert.match(LSN, /o\.resendMs \|\| 5000/);
 });
+
+/* ---- S1-S4 (Paul 14/12: the meeting's Fact Find was not found saved): nothing unsaved is replaced without a question or a backup ---- */
+test('S1-S4: Open asks first; a replaced unsaved form is kept as a backup per client (Recover…); the red "Meeting not saved" bar after listening stops', () => {
+  const FSY = require(base + '/js/filesync.js');
+  assert.strictEqual(typeof FSY.backupAdd, 'function');
+  let list = []; for (let i = 0; i < 5; i++) list = FSY.backupAdd(list, { who: { fname: 'Ayanda', sname: 'Khumalo' }, text: 't' + i });
+  list = FSY.backupAdd(list, { who: { fname: 'Pieter', sname: 'Botha' }, text: 'p' });
+  assert.deepStrictEqual(list.map(x => x.text), ['p', 't4', 't3', 't2'], 'the last three of each client, newest first');
+  assert.match(UI, /function chooseFile\(\) \{\n    if \(dirty && !onDisk\) return askUnsaved\(/);
+  assert.match(UI, /backupNow\('replaced by Open'\)/); assert.match(UI, /backupNow\('replaced by Reload/); assert.match(UI, /FS\.keepBackup\(store\.toJSON\(stale\)/);
+  assert.match(UI, /<b>Meeting not saved<\/b>/); assert.match(UI, /l\.stop\(\); unsavedBar\(\);/);
+  assert.match(fs.readFileSync(base + '/index.html', 'utf8'), /id="btnRecover"/);
+});
