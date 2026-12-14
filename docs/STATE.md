@@ -13,6 +13,7 @@
 ## FACT FIND 6.7 + STUDIO 3.10.39 BUILT, READY FOR RETEST (14 Dec; Paul's GO "yes")
 
 Items F1-F16, M1-M10, D1, S1-S4 (detail: `docs/HISTORY.md` section 0, top row). Tests `tests/factfind67.test.js`, `tests/overview-studio31039.test.js`. Tags `20261214b`. Next: the Fix Skills chat retests on the same voice log (scratchpad only, never committed); wait for Paul's own typed "merge"; then the release routine (version-list line in CLAUDE.md, PR, Tests, merge, Publish, ZIP, FOR THE FIX SKILLS CHAT block). The stability plan waits for Paul's GO.
+Checks on `ce13b3e`: 2,155 unit tests pass, 0 fail; browser suite 4,362 checks, 0 scripts failed; both goldens unchanged. Pushed; READY FOR RETEST sent.
 
 ## 3.10.25 QUEUED, BUILDING (WR Skills Fixes 1, Paul's GO 12/12 17:26; freeze: WRONG-data fixes from two real clients after Load on 3.10.24; six items, nothing removed)
 
