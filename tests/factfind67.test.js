@@ -82,3 +82,20 @@ test('F11: the PDF prints the request and What to change; the area summary names
   const txt = JSON.stringify(lines || SUM.areaData(s, 'life'));
   assert.match(txt, /benefit change quote|bfchg/i);
 });
+
+/* ---- F13 (Paul 14/12): the spouse is also a client: her or his own Fact Find pre-fills the spouse's details ---- */
+const spouseFile = o => JSON.stringify({ app: 'wr-fact-find', schema: '6.7', f: Object.fromEntries(Object.entries(Object.assign({ fname: 'Lerato', sname: 'Mokoena', cell: '082 555 0199', occ: 'Teacher', marr_date: '14/03/2010' }, o || {})).map(([k, v]) => [k, { v: v, st: 'confirmed' }])), l: {} });
+test('F13: the spouse\'s telephone, occupation and date of marriage come from the spouse\'s own Fact Find, amber, empty boxes only', () => {
+  const s = fresh(); set(s, 'fname', 'Sipho'); set(s, 'sname', 'Mokoena'); set(s, 'marital', 'Married in community of property'); set(s, 'sp_name', 'Lerato');
+  assert.deepStrictEqual(store.spouseWho(s), { fname: 'Lerato', sname: 'Mokoena' });
+  set(s, 'sp_occ', 'Nurse', 'confirmed');
+  const got = store.spouseFill(s, spouseFile());
+  assert.deepStrictEqual(got.sort(), ['marr_date', 'sp_tel']);
+  assert.deepStrictEqual([v(s, 'sp_tel'), s.f.sp_tel.st, v(s, 'marr_date'), s.f.marr_date.st], ['082 555 0199', 'verify', '14/03/2010', 'verify']);
+  assert.strictEqual(v(s, 'sp_occ'), 'Nurse', 'a confirmed answer is never written over');
+  const t = fresh(); set(t, 'fname', 'Sipho'); set(t, 'sname', 'Mokoena'); set(t, 'marital', 'Married in community of property'); set(t, 'sp_name', 'Lerato');
+  assert.deepStrictEqual(store.spouseFill(t, spouseFile({ fname: 'Thabo' })), [], 'another person\'s file fills nothing');
+  assert.deepStrictEqual(store.spouseFill(t, spouseFile({ fname: 'Sipho' })), [], 'the client\'s own file is never the spouse\'s');
+  const ui = require('fs').readFileSync(base + '/js/ui.js', 'utf8');
+  assert.match(ui, /function spouseSoon\(\)/); assert.match(ui, /FU\.factFindFile\(\{ sname: who\.sname, fname: who\.fname \}, false\)/);
+});

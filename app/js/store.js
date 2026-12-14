@@ -101,6 +101,31 @@
   function hasBrightRock(state) { return (state.l.risk || []).some(function (r) { return /bright\s*rock/i.test(String(r.d && r.d.prov || '')); }); }
   /* 6.7 (F14, Paul 14/12): short-term with Cameron already the broker on record: the Short-term (Cameron) choice says so by itself (a default, changed freely), so no referral and no action point is made. */
   var STI_CAMERON = 'Already with Cameron (broker on record)';
+  /* 6.7 (F13, Paul 14/12): when the spouse is also a client, the spouse's own Fact Find gives the spouse's telephone, occupation and the date of marriage. spouseWho names whose file to look for (the spouse's
+     first name, and the surname said with it or the client's own); spouseFill takes that file's text and fills only EMPTY boxes (or a starting value), amber 'verify', never a box typed, heard or confirmed.
+     The file must be the spouse's: its first name is the spouse's and it is not the client's own file. Returns the ids filled. */
+  function spouseWho(state) {
+    var w = String((state.f.sp_name && state.f.sp_name.v) || '').trim().split(/\s+/).filter(Boolean), own = String((state.f.sname && state.f.sname.v) || '').trim();
+    if (!w.length) return null;
+    return { fname: w[0], sname: w.length > 1 ? w[w.length - 1] : own };
+  }
+  var SPOUSE_FROM = [['sp_tel', ['cell', 'work_cell', 'home']], ['sp_occ', ['occ']], ['marr_date', ['marr_date']]];
+  function spouseFill(state, text) {
+    var who = spouseWho(state), j; if (!who) return [];
+    try { j = typeof text === 'string' ? JSON.parse(text) : text; } catch (e) { return []; }
+    var g = function (id) { var c = j && j.f && j.f[id]; return c && c.v != null ? String(c.v).trim() : ''; }, low = function (x) { return String(x || '').trim().toLowerCase(); };
+    if (!j || j.app !== APP_ID || low(g('fname')) !== low(who.fname)) return [];
+    if (low(g('fname')) === low(state.f.fname && state.f.fname.v) && low(g('sname')) === low(state.f.sname && state.f.sname.v)) return [];          // the client's own file is never the spouse's
+    var out = [];
+    SPOUSE_FROM.forEach(function (m) {
+      var cell = state.f[m[0]]; if (!cell) return;
+      if (String(cell.v || '').trim() !== '' && cell.st !== 'preset') return;
+      var val = m[1].map(g).filter(Boolean)[0]; if (!val) return;
+      if (m[0] === 'marr_date' && !schema.fieldsById.marr_date) return;
+      setField(state, m[0], val, 'verify'); out.push(m[0]);
+    });
+    return out;
+  }
   function stiFollow(state) {
     var r = state.f.ref_sti, on = state.f.sti && state.f.sti.v === 'Yes' && state.f.sti_broker && /cameron/i.test(String(state.f.sti_broker.v || ''));
     if (!r) return;
@@ -749,5 +774,5 @@
     return { tot: tot, fill: fill, ver: ver };
   }
 
-  return { legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
+  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
 });

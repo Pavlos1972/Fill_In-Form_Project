@@ -32,7 +32,7 @@
   function rememberHandle(h) { return idb(function (st, done) { var r = h ? st.put(h, 'current') : st.delete('current'); r.onsuccess = function () { done(true); }; r.onerror = function () { done(null); }; }); }
   function recallHandle() { return idb(function (st, done) { var r = st.get('current'); r.onsuccess = function () { done(r.result || null); }; r.onerror = function () { done(null); }; }); }
   function loadDraft() { try { var t = localStorage.getItem(DRAFT_KEY); return t ? store.fromJSON(t) : null; } catch (e) { return null; } }
-  function touch() { dirty = true; onDisk = false; saveDraft(); refreshChrome(); if (cur === 'admin' && typeof paSoon === 'function') paSoon(); if (cur === 'prio' && typeof focusSoon === 'function') focusSoon(); }
+  function touch() { dirty = true; onDisk = false; saveDraft(); refreshChrome(); spouseSoon(); if (cur === 'admin' && typeof paSoon === 'function') paSoon(); if (cur === 'prio' && typeof focusSoon === 'function') focusSoon(); }
   /* A South African ID number holds the date of birth (YYMMDD), and the date of birth always follows it: when the ID number is entered or changed,
      the date goes into the date of birth box, replacing whatever was there (a date entered before the ID, or the date of the previous ID), and a note says so.
      A date typed or said after the ID is left as it is (the Checks panel warns when it does not match). The date takes the status of the ID number:
@@ -277,13 +277,33 @@
     if (!w) download(makePdf().output('blob'), store.pdfFileName(state) + '.pdf');
   }
   /* Opens a saved client. With Chrome's file picker the file is remembered, so Save writes back to it. */
+  /* 6.7 (F13, Paul 14/12): the spouse is also a client: her or his own Fact Find, found in the connected folders, gives the spouse's telephone, occupation and date of marriage (amber, empty boxes only).
+     Looked for once per spouse name, a moment after it is typed or a file is opened; a folder not yet open to this page is never asked for. */
+  var spouseTried = '', spouseTimer = null;
+  function spouseSoon() {
+    var who = store.spouseWho(state), FU = window.FF && FF.foldersUI;
+    if (!who || !FU || !FU.factFindFile) return;
+    var key = (who.fname + '|' + who.sname + '|' + ((state.f.fname && state.f.fname.v) || '')).toLowerCase();
+    if (key === spouseTried || !['sp_tel', 'sp_occ', 'marr_date'].some(function (id) { return state.f[id] && (String(state.f[id].v || '').trim() === '' || state.f[id].st === 'preset'); })) return;
+    clearTimeout(spouseTimer);
+    spouseTimer = setTimeout(function () {
+      spouseTried = key;
+      FU.factFindFile({ sname: who.sname, fname: who.fname }, false).then(function (r) {
+        if (!r || !r.text || store.spouseWho(state) == null) return;
+        var got = store.spouseFill(state, r.text);
+        if (!got.length) return;
+        touch(); redraw();
+        toast('Spouse details filled from ' + who.fname + '\u2019s own Fact Find (' + got.map(function (id) { return schema.fieldsById[id].l; }).join(', ') + '): amber, please check them.', 8000);
+      }, function () { /* no connected folder: nothing to do */ });
+    }, 1500);
+  }
   function openFile(file, handle) {
     var r = new FileReader();
     r.onload = function () {
       try {
         var opened = store.fromJSON(r.result); logBoundary();
         state = opened; vmFreshForm(); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, '');
-        dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name);
+        dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name); spouseSoon();
       } catch (e) { toast(e.message || 'Could not open that file.'); }
     };
     r.readAsText(file);
