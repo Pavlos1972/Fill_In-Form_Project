@@ -1021,8 +1021,9 @@
       var bq = B[bid]; if (!bq || !Array.isArray(bq.quotes)) return;
       var keep = bq.quotes.filter(function (q) { return !calc.emptyQuote(q) || (made && made.has(q)); });
       if (keep.length === bq.quotes.length) return;
-      var k = bq.quotes.length - keep.length; n += k; bq.quotes = keep;
-      var one = (schema.blocksById[bid] && schema.blocksById[bid].one) || 'quote', text = k + ' empty ' + one + (k === 1 ? '' : 's') + ' (no number, premium or figures) not kept.';
+      var gone = bq.quotes.filter(function (q) { return keep.indexOf(q) < 0; }), k = gone.length; n += k; bq.quotes = keep;
+      var files = gone.map(function (q) { return q.src && q.src.file; }).filter(Boolean);          /* Studio 3.10.43 (1): the check names the file(s) */
+      var one = (schema.blocksById[bid] && schema.blocksById[bid].one) || 'quote', text = k + ' empty ' + one + (k === 1 ? '' : 's') + ' (no number, premium or figures) not kept' + (files.length ? ': ' + files.join(', ') + ' gave no date, no line and no premium' : '') + '.';
       if (!fix.some(function (x) { return x.kind === 'emptyquote' && x.block === bid; })) fix.push({ kind: 'emptyquote', block: bid, id: null, who: '', text: text });
     });
     return n;
