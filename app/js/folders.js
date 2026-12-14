@@ -474,6 +474,24 @@
     return out;
   }
 
+  /* Studio 3.10.41 (the Fix Skills chat, Paul's GO 14/12 15:08): the files that may hold the REASON for a loading or an exclusion: in every live policy (deal) folder, and a Counter Offer Letter folder directly in the client's folder, every
+     .eml / .msg / .txt / .pdf up to four folders deep (a Counter Offer Letter folder's year folders, EVERY year, a Comparative Quotes folder and its review folders). A folder marked dead is skipped. Only reads; the page decides which files
+     are worth opening (docs.reasonFileWanted). Returns [{ name, rel: [folder names], handle, year }] (year: the newest year folder on the way, else null). */
+  async function reasonDocuments(client) {
+    var out = [], bad = out.unreadable = [], skip = function (label, e) { bad.push({ path: label, why: failWhy(e) }); }, isMail = function (n) { return /\.(eml|msg|txt|pdf)$/i.test(n); };
+    async function walk(dir, rel, depth, year) {
+      try { for await (var e of dir.entries()) { if (e[1].kind === 'file') { if (isMail(e[0])) out.push({ name: e[0], rel: rel, handle: e[1], year: year }); } else if (depth < 4 && !deadMarked(e[0])) { var y = /^((?:19|20)\d\d)\b/.exec(String(e[0]).trim()); await walk(e[1], rel.concat([e[0]]), depth + 1, y ? +y[1] : year); } } } catch (er) { skip(rel.join(' \\ '), er); }
+    }
+    var kids; try { kids = await rawListDirs(client.handle); } catch (e) { skip(client.handle && client.handle.name || '', e); return out; }
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (COUNTER_FOLDER.test(norm(k.name))) { await walk(k.handle, [k.name], 1, null); continue; }
+      if (isStandard(k.name) || deadMarked(k.name)) continue;
+      await walk(k.handle, [k.name], 1, null);
+    }
+    return out;
+  }
+
   /* Waits for p at most ms milliseconds: true when it finished (or failed) in time, false when the time ran out (p is left to finish by itself and is never waited for again). */
   function within(p, ms) { return new Promise(function (resolve) { var t = setTimeout(function () { resolve(false); }, Math.max(1, ms)); Promise.resolve(p).then(function () { clearTimeout(t); resolve(true); }, function () { clearTimeout(t); resolve(true); }); }); }
   /* ---------- the client's POLICY FOLDERS (Client Overview Studio 1.5) ----------
@@ -982,7 +1000,7 @@
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, shorterNames: shorterNames, fittingName: fittingName, tooLongText: tooLongText,
     latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
-    listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dirOf: dirOf, ensureFactFindYear: ensureFactFindYear, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
+    listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dirOf: dirOf, ensureFactFindYear: ensureFactFindYear, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, reasonDocuments: reasonDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };
 });

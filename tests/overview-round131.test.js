@@ -200,6 +200,6 @@ test('1.4 (review): the local reader copes with how real replies arrive: an Outl
   assert.strictEqual(docs.uwReasonLocal('Our decision is based on the information we received - asthma').reason, 'asthma');
   // a reply that does not have the paragraph is read as no reason, whatever the page's reading switch says (the page never sends a text e-mail anywhere)
   assert.strictEqual(docs.uwReasonLocal('Unfortunately the original terms we have offered will stand.', 'Unfortunately the original terms we have offered will stand.'), null);
-  const ui = app('js/ov-ui.js'); assert.ok(!/block: 'uwemail', text:/.test(ui), 'a text e-mail is never sent to the reading'); assert.ok(/block: 'uwemail'/.test(ui), 'a PDF or a picture of the e-mail still can be (it cannot be read here)');
+  const ui = app('js/ov-ui.js'), hand = (/function readUwEmail\(qid, file\) \{[\s\S]*?\n  \}\n/.exec(ui) || [''])[0]; assert.ok(hand && !/block: 'uwemail', text:/.test(hand), 'an e-mail chosen or pasted by hand is never sent to the reading as text (Studio 3.10.41: only the Load\'s hunt sends the text of an e-mail in other wording, after the local reader found nothing)'); assert.ok(/block: 'uwemail'/.test(ui), 'a PDF or a picture of the e-mail still can be (it cannot be read here)');
   assert.ok(/here\\S\{0,8\}s/.test(app('js/ov-docs.js')) && /a summary of the terms/.test(app('js/ov-docs.js')));
 });

@@ -230,6 +230,7 @@
     if (T.loadings.length) y = table(doc, y, { head: [['Loading on', 'Loading']], colw: [60, 213], align: ['left', 'left'], body: T.loadings.map(function (l) { return [{ content: t(l.label), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(l.text), styles: { halign: 'left', fontStyle: 'bold', textColor: RED } }]; }) }) + 2;
     if (T.exclusions.length) y = table(doc, y, { head: [['Exclusion', 'Type', 'Benefits it covers', 'What it means']], colw: [24, 26, 50, 173], align: ['left', 'left', 'left', 'left'],
       body: T.exclusions.map(function (e) { return [{ content: t(e.label), styles: { halign: 'left', fontStyle: 'bold', textColor: RED } }, { content: t(e.type), styles: { halign: 'left' } }, { content: t(e.benefit), styles: { halign: 'left', fontStyle: 'bold' } }, { content: t(e.what), styles: { halign: 'left' } }]; }) }) + 2;
+    { var rs = calc.reasonShown(T.reason, true); if (rs) y = note(doc, y, 'Reason: ' + String(rs.text).trim() + (calc.reasonSrcWords(rs) && rs.src ? ' (' + calc.reasonSrcWords(rs).replace(/\u2019/g, '\'') + ')' : ''), INK) + 1; }          /* Studio 3.10.41: the reason for the loadings, once Paul ticked it */
     if (T.typed && T.srcText) y = note(doc, y, T.srcText, MUTED);
     return y;
   }
