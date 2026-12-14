@@ -2200,6 +2200,11 @@
     return p(Math.floor(q / 60) % 24) + ':' + p(q % 60);
   }
   function meetingText() { var d = util.parseDate(state.f.date && state.f.date.v) || util.parseDate(util.isoToday()); return d ? util.weekdayName(d) + ' ' + util.formatDate(d) : ''; }
+  /* 6.7 (M6): a line cut off at the clip limit is continued by the next line of the same speaker: the two are read together (Claude is told the earlier part). */
+  function vmContinues(entry, recent) {
+    var e = entry || vmCur, p = recent && recent.length ? recent[recent.length - 1] : null;
+    return e && p && p.who === e.who && p.m && p.m.cut && (!e.at || !p.at || e.at - p.at < 8000) ? String(p.text || '') : '';
+  }
   function vmAsk(who, text, note, entry, keep) {
     var t0 = Date.now(), set = FF.lookup.getSettings(), tcr = vm.target ? vmCellRef(vm.target) : null, tid = !vm.noteMode && vm.target && !/^count:/.test(vm.target) && vmField(vm.target) ? (tcr ? tcr.list + '.' + tcr.k : vm.target) : null, fl = vmFilled(), aw = vmAwaiting(), tgt = vm.target;
     var rows = {}, sec = cur; Object.keys(state.l).forEach(function (k) { rows[k] = state.l[k].map(function (r) { return JSON.parse(JSON.stringify(r.d)); }); });    // the rows and the section as they are now, whenever the request is made
@@ -2211,7 +2216,7 @@
       return VAI.decide({
         apiKey: set.apiKey, ask: !set.apiKey && FF.voiceBackend && FF.voiceBackend.available ? FF.voiceBackend.ask : null, model: set.voiceModel, hedgeMs: 3500, idx: vidx, who: who, text: text, fetchImpl: entry || vmCur ? loggedFetch(entry || vmCur) : meteredFetch,
         ctx: { emptied: vmEmptiedList(), meeting: meetingText(), started: meetingStarted(), sectionId: sec, targetId: tid, targetRow: tcr ? tcr.i + 1 : null, targetValue: tv, targetFilled: tfilled, alternatives: entry && entry.m && entry.shown === entry.text ? entry.m.also : null, filled: fl.filled, filledPrivate: fl.filledPrivate, hidden: vmHiddenMap(), awaiting: aw.awaiting, privateHeld: aw.held, note: note, concluded: Object.keys(vm.done),
-          listRows: function (key) { return rows[key] || []; }, recent: recent }
+          listRows: function (key) { return rows[key] || []; }, recent: recent, continues: vmContinues(entry, recent) }
       }).then(function (r) { vmSlotFree(); return r; }, function (e) { vmSlotFree(); throw e; });
     }).then(function (r) { vm.busy--; vmRender(); if (entry) entry.claudeMs = Date.now() - t0; return r; }, function (err) {
       vm.busy--; vmRender();
@@ -2339,14 +2344,36 @@
   /* "Remove debt 2", "delete the car debt": the debt goes completely, the others are renumbered, nothing is asked first; "undo" brings it back. */
   function vmRemoveDebt(text, entry) {
     if (vm.noteMode || vm.wipe || (entry && entry.who === 'client') || !state.l.debts.length) return false;
-    var cur = vm.rowCur.debts == null ? -1 : vm.rowCur.debts, ref = V.removeDebtRef(text, state.l.debts.map(function (r) { return r.d; }), cur);
+    if (!V.removalAllowed(text, cur)) return false;                                               // 6.7 (F1): quote talk, or the Client priorities page, never edits the Debts list
+    var curRow = vm.rowCur.debts == null ? -1 : vm.rowCur.debts, ref = V.removeDebtRef(text, state.l.debts.map(function (r) { return r.d; }), curRow);
     if (!ref) return false;
     var was = vmCur; vmCur = entry || vmCur;
     try {
       if (ref.error) { vmLog('did not remove a debt: ' + ref.error); toast('No debt was removed: ' + ref.error + '.'); return true; }
-      (ref.is || [ref.i]).slice().sort(function (a, b) { return b - a; }).forEach(function (i) { vmRemoveRow('debts', i); });          // the last first, so the numbers of the others do not move
+      vmAskRemove('debts', ref.is || [ref.i]);                                                     // 6.7 (F1): asked first; removed only on a yes
     } finally { vmCur = was; }
     return true;
+  }
+  /* 6.7 (F1, Paul 14/12): a row is taken away only after a yes. The question names the row(s); a yes within 90 seconds removes them (and "undo" still brings them back), a no or anything else keeps them. */
+  function vmAskRemove(list, is) {
+    var rows = state.l[list], names = is.map(function (i) { return list === 'debts' ? vmDebtName(rows[i], i) : (schema.lists[list].cards || 'row') + ' ' + (i + 1); });
+    vm.removeAsk = { list: list, is: is.slice(), names: names, at: Date.now(), keys: is.map(function (i) { return JSON.stringify(rows[i].d); }) };
+    vmLog('asked before removing ' + names.join(' and ') + ': waiting for a yes');
+    toast('Remove ' + names.join(' and ') + '? Say yes to remove, or no to keep.', 9000);
+    return true;
+  }
+  function vmRemoveAnswer(text) {
+    var ask = vm.removeAsk; if (!ask) return false;
+    var ans = V.wipeAnswer(text); vm.removeAsk = null;
+    if (ans === 'yes' && Date.now() - ask.at < 90000) {
+      var rows = state.l[ask.list], ok = ask.is.every(function (i, k) { return rows[i] && JSON.stringify(rows[i].d) === ask.keys[k]; });
+      if (!ok) { vmLog('did not remove: the rows changed since the question'); return true; }
+      ask.is.slice().sort(function (a, b) { return b - a; }).forEach(function (i) { vmRemoveRow(ask.list, i); });          // the last first, so the numbers of the others do not move
+      return true;
+    }
+    if (ans === 'no') { vmLog('kept ' + ask.names.join(' and ') + ' (the answer was no)'); toast('Kept ' + ask.names.join(' and ') + '.'); return true; }
+    vmLog('kept ' + ask.names.join(' and ') + ': no yes was said');
+    return false;
   }
   /* A row taken away completely (3.6): the rows after it are renumbered, "undo" brings it back, and it is remembered as taken away on purpose: the catch-up check may not put what it held back, and the "do not refill" marks
      of the rows after it move up with them. */
@@ -2392,7 +2419,8 @@
         if (vmCur && !SAID_CLEAR.test(vmCur.text)) { vmLog('did not remove a row: the words were not said'); return; }
         var rrn = state.l[a.list].length, rri = a.row === 'last' ? rrn - 1 : a.row - 1;
         if (rri < 0 || rri >= rrn) { vmLog('did not remove a row: there is no ' + (schema.lists[a.list].cards || 'row').toLowerCase() + ' ' + a.row); return; }
-        return void vmRemoveRow(a.list, rri);
+        if (a.list === 'debts' && vmCur && !V.removalAllowed(vmCur.text, cur)) { vmLog('did not remove a debt: the talk was about quotes or the Client priorities page'); return; }       // 6.7 (F1)
+        return void vmAskRemove(a.list, [rri]);
       }
       case 'note':
         if (!vm.noteMode) vmStartNotes({});                                     // a note with no "let me take some notes" before it starts them
@@ -2496,7 +2524,9 @@
     }
     if ((id === 'next_appt' || id === 'next_time') && id !== vm.target) {                                        // a date said about something else ("give me a call again on the 21st") is not the appointment (3.6)
       var talk = vm.recent.slice(-4).map(function (e) { return e.text; }).concat([said]).join(' ');
-      if (!/\b(?:appointment|next meeting|follow[- ]?up|see you (?:again|next)|meet again|next time we|catch up|come back to you|set up (?:our|the) next)\b/i.test(talk)) {
+      var same = String(state.f[id] && state.f[id].v || '').trim() !== '' && String(res.value).replace(/\D/g, '') === String(state.f[id].v).replace(/\D/g, '') && /\d/.test(String(res.value));       // 6.7 (M7): the box already holds it: never "not placed"
+      if (same) { vmLog('left ' + label + ' as it is: it already holds ' + state.f[id].v); return true; }
+      if (!/\b(?:appointment|next meeting|meeting request|meeting invite|new meeting|send (?:you )?(?:a|the) (?:meeting|invite)|follow[- ]?up|see you (?:again|next)|meet again|next time we|catch up|come back to you|set up (?:our|the) next)\b/i.test(talk)) {
         vmLog('did not fill ' + label + ': the talk was not about the next appointment');
         vmUnplace({ text: label + ': ' + vmShown(id, res.value) + ' was said, but not about the next appointment', why: 'the talk was about something else', sec: f && f.sec });
         return true;
@@ -2534,6 +2564,12 @@
   }
   /* One after another, so a note written by Claude lands before the next thing in the line. */
   function vmRun(actions) {
+    if (vmCur && vmCur.text) {                                   // 6.7: the last check with the lines before this one (F2, F3, F4, F9, F10, M9)
+      var gi = vm.recent.indexOf(vmCur), gprev = (gi >= 0 ? vm.recent.slice(Math.max(0, gi - 3), gi) : vm.recent.slice(-4, -1)).filter(function (x) { return !vmCur.at || !x.at || vmCur.at - x.at <= 120000; });
+      var guarded = V.guardLine(actions, { text: vmCur.text, who: vmCur.who, prev: gprev.map(function (x) { return { text: x.text, who: x.who }; }), value: function (id) { return state.f[id] ? state.f[id].v : ''; } });
+      (guarded.dropped || []).forEach(function (d) { vmLog('left out ' + (d.a.field || d.a.section || (d.a.cmd && d.a.cmd.type) || d.a.do) + ': ' + d.why); });
+      actions = guarded;
+    }
     if (vm.run) actions = actions.filter(function (a) { return !(/^(?:fill|confirm|cell)$/.test(a.do) && a.field === vm.run.box); });   // the number being said owns its box until it is complete
     if (vm.erun) actions = actions.filter(function (a) { return !(/^(?:fill|confirm|cell)$/.test(a.do) && a.field === vm.erun.box); });   // and so does an email address
     actions.forEach(function (a, i) {                            // a section that is finished is followed by the next one, unless the same line goes somewhere else itself
@@ -2620,7 +2656,9 @@
     if (!entry || entry.who === 'adviser' || vm.noteMode || vm.wipe) return Promise.resolve();
     var ri = vm.recent.indexOf(entry); if (ri < 1) return Promise.resolve();
     var text = entry.text, words = text.split(/\s+/).filter(Boolean).length, said = text;
-    var prevs = vm.recent.slice(Math.max(0, ri - 3), ri).filter(function (e) { return e.who !== 'client' && entry.at - e.at <= RB_WINDOW && (entry.who !== 'unclear' || e.who === 'adviser' || vmReadBack(e.text) || /\?\s*$/.test(String(e.shown || e.text))); });
+    /* 6.7 (M10, a real meeting): "Yeah, yeah" about the legacy plan also confirmed the will date read out two questions earlier. Only what was read in the line just before is agreed to (the adviser's last line). */
+    var lastOther = null; for (var lk = ri - 1; lk >= 0 && lk >= ri - 3; lk--) { if (vm.recent[lk].who !== entry.who) { lastOther = vm.recent[lk]; break; } }
+    var prevs = (lastOther ? [lastOther] : []).filter(function (e) { return e.who !== 'client' && entry.at - e.at <= RB_WINDOW && (entry.who !== 'unclear' || e.who === 'adviser' || vmReadBack(e.text) || /\?\s*$/.test(String(e.shown || e.text))); });
     if (!prevs.length) return Promise.resolve();
     var agrees = words <= 8 && V.isConfirm(text, true), ids = [];
     vidx.fields.forEach(function (f) {
@@ -2688,6 +2726,10 @@
     if (!strict && !tail && !(run && tk.length <= 14 && d.length >= 3 && !RUN_UNITS.test(raw))) return null;
     if (!d) return run ? { hold: true, note: 'still holding ' + vmGroup(box, run.d) + ' (' + run.d.length + ' of ' + run.want + ' digits): waiting for the rest' } : null;
     var len = numLen(box), phone = !idLike(box), want = function (x) { return phone && /^27/.test(x) ? 11 : len; };
+    /* 6.7 (F8, a real meeting): "Yeah, 0411" after the number was read back repeats part of it to agree: it never starts the number again. The same digits said again while a number is held are not added twice. */
+    var held = vmValue(box).replace(/\D/g, ''), agrees = /^(?:yes|yeah|yep|yup|ja|correct|right|that s right|thats right|exactly)\b/.test(V.norm(raw));
+    if (!run && held.length >= want(held) && d.length < held.length && held.indexOf(d) >= 0 && (agrees || held.slice(-d.length) === d)) return null;
+    if (run && d.length >= 3 && run.d.slice(-d.length) === d && agrees) return { hold: true, note: 'still holding ' + vmGroup(box, run.d) + ': the digits said again were not added twice' };
     if (!run && (d.length < 2 || !(named || !vm.answered || vmValue(box) === '' || d.charAt(0) === '0'))) return null;
     if (!run && d.length >= want(d)) return null;  // the whole number in one line: read as usual
     var all = (run ? run.d : '') + d;
@@ -2771,6 +2813,12 @@
     var r = vm.erun; vm.erun = null;
     if (!r) return;
     var part = V.spokenEmail(vmEmailText(r.t));
+    /* 6.7 (F7, a real meeting): half an address (no @, or no domain after it) is never written into the box: it is held as heard-but-not-placed, so the box stays empty until the whole address is said or typed. */
+    if (part && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(part)) {
+      if (part.length >= 3 && /[a-z]/i.test(part)) vmUnplace({ text: (r.box === 'wemail' ? 'Work e-mail' : 'Personal e-mail') + ', heard only in part: ' + part, why: 'the e-mail address was not finished (' + (part.indexOf('@') < 0 ? 'no @' : 'no domain') + '): nothing was written; type it, or ask the client again', sec: 'info' });
+      vmLog('the email address was not finished: nothing was written, held as not placed'); toast('The email address was not finished: nothing was written. Type it, or ask the client again.');
+      return;
+    }
     if (/^[^@\s]+@[^@\s]+$/.test(part) && vmApply(r.box, { kind: 'fill', value: vmEmailNames(part).value, status: 'verify' })) { vmLog('the email address was not finished: put in the box as heard, check it'); toast('The email address was not finished. Check it, or say it again.'); }
     else if (part && part.length >= 3 && /[a-z]/i.test(part) && vmApply(r.box, { kind: 'fill', value: part, status: 'verify' })) {          // what was heard, without the part after the @: it is shown, amber, and said
       vmNote(r.box, 'No @ yet: type the address, or ask the client for the part after the @'); vmLog('the email address was not finished (no @ yet): put in the box as heard'); toast('The email address was not finished: no @ yet. Type it, or ask the client for the part after the @.');
@@ -2998,12 +3046,17 @@
         return closing.then(function () { return vmProcessAuto(rest, entry); });
       }
     }
+    if (vm.removeAsk && vmRemoveAnswer(text)) return Promise.resolve();   // 6.7 (F1): the yes or no to "Remove debt 2?"
     if (vmRemoveDebt(text, entry)) return Promise.resolve();             // "remove debt 2": done here, never left to Claude
     vmNoMoreDebts(text, entry);                                         // "no more debts": the line is written under the last debt, and the line is read as usual
     if (entry && entry.quick) return vmCheckQuick(text, entry);
     if (vmEditDigits(text)) return Promise.resolve();                    // "add an 8 to the end"
     if (vmClearNamed(text)) return Promise.resolve();                    // "scratch the first name and the surname"
     var pl = vmPlanFor(text, entry);
+    if (!pl.actions.some(function (a) { return a.field && /^pr_/.test(a.field); })) {        // 6.7 (M8): "that's not a priority right now" goes to the area the talk was about
+      var pri = V.priorityFor(text, vm.recent.slice(-5, -1).map(function (e) { return e.text; }), schema);
+      if (pri && state.f[pri.field] && state.f[pri.field].st !== 'confirmed' && state.f[pri.field].v !== pri.value) { pl.actions.push({ do: 'fill', field: pri.field, res: { kind: 'fill', value: pri.value, status: 'heard' }, tentative: false }); }
+    }
     var startsNotes = pl.actions.some(function (a) { return a.do === 'cmd' && a.cmd && a.cmd.type === 'notes'; });   // this computer's guess that the notes begin is not trusted: "in the notes", "scratch all notes" and "deleting so stop notes" all looked like it, and the notes then took the next ten lines
     var words = text.split(/\s+/).length, onlyCommand = pl.actions.length > 0 && pl.actions.every(function (a) { return (a.do === 'cmd' && !(vmAIReady() && /^(?:undo|clear|clearAll)$/.test(a.cmd && a.cmd.type))) || (a.do === 'done' && a.via === 'said'); }) && words <= 10 && !startsNotes;   // an adviser's "that concludes the debts" is plain enough to follow without asking Claude; undo and clear destroy work: with Claude available it decides, from the lines before, whether they were really asked for
     /* A bare "yes" or "correct" may agree to several boxes that were just read back: Claude decides which, from the lines before it. */

@@ -21,10 +21,10 @@ test('a blip shorter than a word is not a line, and two sentences with a pause a
   const two = feed(L.segmenter(), [noise(0.5), speech(1), noise(1), speech(1.2), noise(1)]);
   assert.strictEqual(two.length, 2);
 });
-test('a short pause inside a sentence does not split it, and a very long speech is cut at 14 seconds', () => {
+test('a short pause inside a sentence does not split it, and a very long speech is cut (6.7, M6: at a pause after 10.5 s, else at 17 s)', () => {
   assert.strictEqual(feed(L.segmenter(), [noise(0.5), speech(1), noise(0.4), speech(1), noise(1.2)]).length, 1);
   const long = feed(L.segmenter(), [noise(0.5), speech(20), noise(1.5)]);
-  assert.ok(long.length >= 2 && secs(long[0]) <= 14.1, long.map(secs).join(','));
+  assert.ok(long.length >= 2 && secs(long[0]) <= 17.1 && long[0].cut === true, long.map(secs).join(','));
 });
 test('flush hands back a line that is still being said', () => {
   const seg = L.segmenter();
