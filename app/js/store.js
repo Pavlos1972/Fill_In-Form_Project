@@ -99,16 +99,24 @@
      had set goes back to "?" and to R 500 000.00. */
   var BR_ACI = ['lc_f_aciv', 'pd_f_aciv', 'ip_aciv', 'dd_aciv'], BR_DREAD_MIN = 500000;
   function hasBrightRock(state) { return (state.l.risk || []).some(function (r) { return /bright\s*rock/i.test(String(r.d && r.d.prov || '')); }); }
+  /* 6.7 (F14, Paul 14/12): short-term with Cameron already the broker on record: the Short-term (Cameron) choice says so by itself (a default, changed freely), so no referral and no action point is made. */
+  var STI_CAMERON = 'Already with Cameron (broker on record)';
+  function stiFollow(state) {
+    var r = state.f.ref_sti, on = state.f.sti && state.f.sti.v === 'Yes' && state.f.sti_broker && /cameron/i.test(String(state.f.sti_broker.v || ''));
+    if (!r) return;
+    if (on && (String(r.v || '').trim() === '' || (r.st === 'preset' && r.v !== STI_CAMERON))) state.f.ref_sti = { v: STI_CAMERON, st: 'preset' };
+    else if (!on && r.st === 'preset' && r.v === STI_CAMERON) state.f.ref_sti = { v: '', st: 'empty' };
+  }
   function brFollow(state) {
     var on = hasBrightRock(state), box = function (id) { return state.f[id]; }, s = box('br_aci'), from = on && s ? String(s.v || '').trim() : '';
     BR_ACI.forEach(function (id) {
       var t = box(id); if (!t || !s) return;
-      if (from) { if (t.st === 'preset' && t.v !== from) state.f[id] = { v: from, st: 'preset' }; }
+      if (from) { if ((t.st === 'preset' || String(t.v || '').trim() === '') && t.v !== from) state.f[id] = { v: from, st: 'preset' }; }          // 6.7 (F15, Paul 14/12): an EMPTY box takes the policy's ACI too, whatever its status (a box marked empty or not asked stayed empty)
       else if (t.st === 'preset' && t.v !== '') state.f[id] = { v: '', st: 'empty' };
     });
     var d = box('dd_cover'), sc = box('br_dd_cover'); if (!d || !sc) return;
     var pol = on && String(sc.v || '').trim() !== '' && util.isAmount(sc.v) ? util.num(sc.v) : 0, want = util.formatMoney(String(Math.max(BR_DREAD_MIN, pol)));
-    if (d.st === 'preset' && d.v !== want) state.f.dd_cover = { v: want, st: 'preset' };
+    if ((d.st === 'preset' || String(d.v || '').trim() === '') && d.v !== want) state.f.dd_cover = { v: want, st: 'preset' };          // 6.7 (F15): an empty Dread cover box follows the policy too
   }
   /* One ACI for every benefit (4.0): the ACI is the same for all benefits of a BrightRock quote (and of the policy), so a value entered in any ACI value box of the BrightRock Risk Calculation page, typed or said, is put in
      all the others, over what they held. Entered in one of the four quote boxes, the others get the same status (typed stays typed), and the policy's ACI box too while the policy block shows; entered in the policy's box
@@ -141,6 +149,7 @@
     astuteAll(state);
     if (id === 'br_aci' || BR_ACI.indexOf(id) >= 0) aciSync(state, id);
     brFollow(state);
+    stiFollow(state);
     psSaved(state);
     autoprio.apply(state);                                                                                   // the outcomes the facts give (autoprio.js)
   }
@@ -371,6 +380,7 @@
     brokerChoices(s);
     openDefaults(s);
     genderFromId(s);                                                                                 // a valid ID number fills an empty gender (4.2)
+    stiFollow(s);
     brFollow(s);                                                                                     // the BrightRock policy's ACI and Dread (3.9); an ACI value still holding the old "?" default is filled from the policy, or emptied (4.0)
     Object.keys(schema.fieldsById).forEach(function (id) { var d = schema.fieldsById[id]; if (d.pct && s.f[id] && String(s.f[id].v).trim() === '?') s.f[id] = { v: '', st: 'empty' }; });       // then a "?" that was typed: the placeholder is gone (4.0), an older file opens with the box empty
     autoprio.apply(s);                                                                               // an older file with an empty decision gets the outcomes the facts already give

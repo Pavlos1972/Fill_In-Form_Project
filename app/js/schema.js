@@ -411,7 +411,8 @@
       ] },
       HEAD('st'),
       { pri: 'st', title: 'Referral', fields: [
-        { id: 'ref_sti', l: 'Short-term (Cameron)', t: 'sel', o: ['Cameron to contact client', 'Not required'] }
+        { id: 'ref_sti', l: 'Short-term (Cameron)', t: 'sel', o: ['Cameron to contact client', 'Not required', 'Already with Cameron (broker on record)'] }          // 6.7 (F14, Paul 14/12): Cameron already the broker on record: no referral
+
       ] },
       { fields: [N('n_prio')] }
     ] },
@@ -424,7 +425,8 @@
          the Yearly premium increase, which is the ACI of all four benefits; and the cover "That you can recover from" (the Dread-like cover), summed over the needs. Typed here, or written by a skill that reads the schedule.
          Shown only when the existing personal risk policies hold a BrightRock policy. The ACI value of each fractured quote below follows it (store.brFollow); the ABI never does; the Dread cover quoted is the greater of
          R 500 000.00 and this. */
-      { title: 'Current BrightRock policy (from the policy schedule)', layout: 'g12', hide: 1, cond: { rowHas: { list: 'risk', k: 'prov', re: 'bright\\s*rock' } },
+      { title: 'Current BrightRock policy (from the policy schedule)', layout: 'g12', hide: 1, cond: { never: 1 },          // 6.7 (F16, Paul 14/12): no longer shown on the page or the PDF; the two boxes stay in the file (the review skill and the Studio write them) and their figures show in the boxes below (store.brFollow)
+
         help: 'Type these from the client\'s BrightRock policy schedule (BR Cover Summary). The Yearly premium increase is the ACI of every BrightRock Fractured quote below (the ABI is never filled from it). The Dread disease cover quoted is the greater of R 500 000.00 and the cover on the policy \u201cthat you can recover from\u201d (added up over the needs).', fields: [
         { id: 'br_aci', pct: 1, l: 'Yearly premium increase on the policy (the ACI)', t: 'txt', opt: 1, s: 6 },
         { id: 'br_dd_cover', money: 1, l: 'Cover that you can recover from, on the policy (R)', t: 'txt', opt: 1, s: 6 }
@@ -592,5 +594,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '6.6', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '6.7', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
 });

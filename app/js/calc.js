@@ -130,6 +130,7 @@
   /* cond: { f, eq } | { f, in } | { f, nin } | { f, has } (a tick-box box holds that choice) | { rows: list } (the list has a row) | { all: [cond, ...] } */
   function showIf(cond, ctx) {
     if (!cond) return true;
+    if (cond.never) return false;                                                                      // 6.7 (F16): a block kept in the file but never shown
     if (cond.all) return cond.all.every(function (c) { return showIf(c, ctx); });
     if (cond.any) return cond.any.some(function (c) { return showIf(c, ctx); });                       // 5.9: one of them (Business Assurance)
     if ('rows' in cond) return ctx.rows(cond.rows).length > 0;                                          // a list has at least one row

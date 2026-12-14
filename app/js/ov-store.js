@@ -604,6 +604,21 @@
       var cp = j.f.pa_actions || { v: '', st: 'empty' }, nv = paInsert(cp.v, '- ' + line);
       if (nv !== str(cp.v)) { j.f.pa_actions = { v: nv, st: cp.st && cp.st !== 'empty' ? cp.st : 'verify' }; hist('Action points for Sitamah', '', '- ' + line); }
     }
+    /* Studio 3.10.39 (F12, Paul 14/12): the client's current BrightRock policy's severe illness ("cover that you can recover from") and its ACI never reached the Fact Find, so the dread disease quote kept the R 500 000.00 default.
+       With ONE BrightRock policy of the client's own, read from its document, an EMPTY br_dd_cover / br_aci gets the policy's figure (to verify) and the dread cover quoted follows (the greater of R 500 000.00 and the policy);
+       a different figure already there is a clash, never written over. */
+    var brPol = calc.active(B.policies.items).filter(function (x) { return calc.isBR(x) && !(x.spouseOwn && typeof x.spouseOwn === 'object') && docRead(x); });
+    if (brPol.length === 1) {
+      var brSev = calc.sumLines(calc.ownLines(brPol[0])).sev.lump, brC = j.f.br_dd_cover, brV = brC ? money(brC.v) : null;
+      if (calc.isNum(brSev) && brSev > 0) {
+        if (!brC || str(brC.v) === '') { j.f.br_dd_cover = { v: FF_MONEY(brSev), st: 'verify' }; hist('Cover that you can recover from, on the BrightRock policy', '', FF_MONEY(brSev) + ' (from the policy schedule)'); }
+        else if (calc.isNum(brV) && Math.abs(brV - brSev) >= 0.5) clashes.push({ key: 'f:br_dd_cover', label: 'BrightRock policy', what: 'Cover that you can recover from', ff: brV, ov: calc.r2(brSev), src: 'the policy schedule' });
+        var ddC = j.f.dd_cover, ddWant = FF_MONEY(Math.max(500000, money((j.f.br_dd_cover || {}).v) || 0));
+        if ((!ddC || ddC.st === 'preset' || str(ddC.v) === '') && (!ddC || str(ddC.v) !== ddWant)) { j.f.dd_cover = { v: ddWant, st: 'preset' }; hist('Dread disease cover (fractured)', ddC ? str(ddC.v) : '', ddWant); }
+      }
+      var brA = brPol[0].aci, aC = j.f.br_aci;
+      if (calc.isNum(brA) && brA > 0 && (!aC || str(aC.v) === '')) { j.f.br_aci = { v: calc.fmtPct(brA), st: 'verify' }; hist('Yearly premium increase on the BrightRock policy (the ACI)', '', calc.fmtPct(brA) + ' (from the policy schedule)'); }
+    }
     var wrRead = calc.active(B.policies.items).filter(function (x) { return x.wr && docRead(x) && x.src.kind === 'schedule'; });
     if (wrRead.length) { var cur = j.f.ps_risk ? str(j.f.ps_risk.v) : ''; if (cur.indexOf('Policy Schedules saved in Client File') < 0 && (!j.f.ps_risk || j.f.ps_risk.st !== 'confirmed' || !cur)) { j.f.ps_risk = { v: 'Policy Schedules saved in Client File', st: 'verify' }; hist('Personal risk cover: Schedule(s) requested', cur, 'Policy Schedules saved in Client File'); } }
     if (movedInv.length) j.l.inv = (j.l.inv || []).filter(function (x) { return movedInv.indexOf(x) < 0; });
