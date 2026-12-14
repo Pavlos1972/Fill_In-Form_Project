@@ -4,6 +4,15 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Fact Find 6.7 and Client Overview Studio 3.10.39: 14 December 2026 (Paul's word 14/12, relayed by the Fix Skills chat: F1-F16, M1-M10, D1, S1-S4)
+
+- **Added (Life area, BrightRock lane, row `chg`, "Benefit change quote"):** `bf_chg_req` (Request), `bf_chg_type` (Type of quote: New Business / Servicing / N/A), `bf_chg_pol` (policy number); list `bfchg` (columns `ben` Benefit or need, `chg` Action: Add / Increase to / Increase by / Remove / Keep as is, `amt` amount (optional), `note`), shown only when the quote is requested.
+- **Added (Life area, Standard lane, row `chg`):** `chg_req`, `chg_type`, `chg_ins` (insurer), `chg_pol`; list `chgq` (the same four columns).
+- `ref_sti` (Short-term (Cameron)): a third option **Already with Cameron (broker on record)**; set by itself when the short-term broker on record is Cameron.
+- `br_aci`, `br_dd_cover`: the block *Current BrightRock policy* is no longer shown (page and PDF); the ids stay in the file and are still written by the skills and the Studio. An empty ACI value box (`lc_f_aciv` and the other three) and the Dread cover now follow the policy too.
+- No sum or tax table changed. `review.js` MEETING_LISTS adds `bfchg`, `chgq`; MEETING_IDS follows the schema. `worked` block unchanged.
+- **Studio 3.10.39:** no saved-overview key; reader stays 3.10.38. `blocksAsked` counts `bf_chg` / `chg` (Servicing: svIncrease, svChange when a Remove is listed; New Business: FNA / comparative). The Fact Find write-back puts a current BrightRock policy's severe illness into `br_dd_cover` when that box is empty.
+
 ## Client Overview Studio 3.10.38: 14 December 2026 (Paul's word 14/12 08:41: Lapsed / Cancelled Astute policies)
 
 - No Fact Find id, list or sum changed. Contract revision nnn: `astuteInactive` may sit on a policy or group benefit and carries an optional `status` (to be approved by the Fix Skills chat). Reader 3.10.38 (READS.astuteLive: the Astute reading asks for each policy's, benefit's and fund's printed `status`; every Astute report is read again once). The Fact Find write-back adds no row for a not-live item and writes one 'Not live per Astute dd/mm/yyyy: <status> - remove this row' line in an existing row's notes.
