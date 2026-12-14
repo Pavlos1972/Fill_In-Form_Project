@@ -713,12 +713,17 @@
     /* Paul 08/12 15:22 (standing rule, item 4c): a quote DECLINED BY THE INSURER never goes to History either: it stays with its red Declined by <insurer> badge and the reason for the decline. */
     var live = rawLive(state, q);
     if (q.fromReview && typeof q.fromReview === 'object') {          // Studio 3.6 (Paul 03/12): a quote carried from last review's overview is History, whatever its date (or none)
+      if (!isFnaKind(q)) return 'From the last review' + (q.fromReview.date ? ' (' + q.fromReview.date + ')' : '');          /* Studio 3.10.41 (Paul's GO 15:38, hard rule): only the FNA may be from an earlier review */
       if (accepted(q) && issued(live) && !isServicing(q)) return null;
       if (accepted(q)) { var s0 = schema.parseDMY(live.startDate), sk0 = s0 ? s0.y * 10000 + s0.m * 100 + s0.d : 0, ok0 = overviewKey(state); if (sk0 && (!ok0 || sk0 >= ok0)) return null; }
       if (isFnaKind(q) && !thisYearFna(state)) return null;          // last review's FNA stays as Background while this review has none (the newest of them only: shownQuotes)
       return 'From the last review' + (q.fromReview.date ? ' (' + q.fromReview.date + ')' : '');
     }
     if (!d || d.y >= yr) return null;                                                                     // a quote with no date cannot be told apart from this review's: it stays
+    /* Studio 3.10.41 (Paul's GO 14/12 15:38, a HARD rule, from a real client: last year's accepted and not-accepted servicing reduced quotes were shown beside this year's servicing change): a servicing or new-policy quote dated before
+       this review started is History, WHATEVER its status (an accepted one is already in the policy, a not-accepted one is dead); never shown, printed, presented, counted, checked or dotted. ONLY the FNA (fna, svFna) may be from an earlier
+       review, and only as the client's latest FNA (below, unchanged). Undated quotes: unchanged (above). */
+    if (!isFnaKind(q)) return 'From ' + d.y + ', an earlier review';
     if (accepted(q) && issued(live) && !isServicing(q)) return null;                                     // it became a policy: it is current (block 1), whatever its year
     if (accepted(q)) { var s = schema.parseDMY(live.startDate), sk = s ? s.y * 10000 + s.m * 100 + s.d : 0, ok = overviewKey(state); if (sk && (!ok || sk >= ok)) return null; }   // accepted and not in force yet: pending
     if (isFnaKind(q)) return thisYearFna(state) ? 'An older FNA: there is a ' + yr + ' FNA' : null;      // the latest FNA of an earlier review stays as Background while there is none this review
@@ -1588,7 +1593,9 @@
   function policies(state) {
     var items = riskItems(state).filter(function (it) { return !isBusiness(state, it) && !it.ffAmbig; }), out = items.map(function (i) { return { item: i, derived: false }; });
     var have = {}; items.forEach(function (i) { if (i.policyNo) have[norm(i.policyNo)] = 1; });
-    mainQuotes(state).forEach(function (root) {
+    var mq = mainQuotes(state);
+    rawAll(state).forEach(function (q) { if (q && !q.removed && !parentOf(state, q) && mq.indexOf(q) < 0 && !isServicing(q) && accepted(q) && historyWhy(state, q)) mq.push(q); });          /* Studio 3.10.41: an earlier review's accepted quote is History, but the policy it became stays in block 1 */
+    mq.forEach(function (root) {
       if (isServicing(root)) return;                                                                          // round 2.0: an accepted servicing quote changes the policy it is about: it never becomes a second policy
       var q = chainIssued(state, root);                                                                       // round 1.2: when the insurer sent a counter offer, the policy that issues is the counter offer the client accepted
       if (!q || have[norm(q.policyNo)]) return;

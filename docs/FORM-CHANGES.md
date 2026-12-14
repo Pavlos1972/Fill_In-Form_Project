@@ -7,6 +7,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 ## Client Overview Studio 3.10.41: 14 December 2026 (Paul's GO 14/12 15:08, relayed by the Fix Skills chat)
 
 - No Fact Find id, list or sum changed. Saved overview: contract revision ooo (optional `terms.reason` on a current policy and on any quote's own terms; `src.kind` `uwemail` with `sender`, `subject`, `date`). Reader stays 3.10.38. Tags `?v=20261214d` (ov-schema, ov-calc, ov-docs, ov-pdf, ov-ui, ov-present; folders.js and folders-ui.js on all four pages).
+- ADDED (Paul's GO 15:38): `calc.historyWhy`: a servicing or new-policy quote dated before this review is History whatever its status; only the FNA may be older; `calc.policies` keeps the policy an earlier accepted quote became. No key.
 
 ## Client Overview Studio 3.10.40: 14 December 2026 (Paul's word 14/12 12:38-12:39, relayed by the Fix Skills chat)
 

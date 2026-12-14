@@ -30,7 +30,7 @@ test('a quote the client did not take up, or the insurer declined, stays on its 
   assert.ok(/data-revive=/.test(app('js/ov-ui.js')) && !/navhist/.test(app('js/ov-ui.js')) && /Not used \(earlier years\)/.test(app('js/ov-ui.js')), 'Studio 3.0 (spec 6): History is listed only in the folded Not used list of the Load window, with Back to this review; no History entry in the menu');
 });
 
-test('a quote from an earlier review is History, never a proposal; one that became a policy is current; one accepted and not in force yet is pending', () => {
+test('a quote from an earlier review is History, never a proposal, whatever its status (Studio 3.10.41); one that became a policy stays in block 1', () => {
   const s = marsh();
   const old = add(s, 'comparative', '120000020', '14/06/2025', { insurer: 'Other Co' });
   const svOld = add(s, 'svincrease', '120000021', '03/03/2025', { status: 'accepted', uw: 'standard', startDate: '01/04/2025' });
@@ -38,11 +38,11 @@ test('a quote from an earlier review is History, never a proposal; one that beca
   const issued = add(s, 'reduced', '120000022', '10/05/2025', { status: 'accepted', uw: 'standard', policyNo: 'P-500', startDate: '01/07/2025' });
   assert.strictEqual(calc.quoteRole(s, old).why, 'From 2025, an earlier review');
   assert.strictEqual(role(s, old), 'history'); assert.strictEqual(role(s, svOld), 'history');
-  assert.strictEqual(role(s, svPend), 'pending', 'accepted, takes effect after the overview date: pending');
-  assert.strictEqual(role(s, issued), 'current', 'it became a policy: current, whatever its year');
+  assert.strictEqual(role(s, svPend), 'history', 'Studio 3.10.41 (Paul 15:38, hard rule): a quote of an earlier review is History whatever its status (it was pending before)');
+  assert.strictEqual(role(s, issued), 'history', 'Studio 3.10.41: it became a policy, so the quote itself is History (it was current before)');
   assert.ok(calc.policies(s).some(e => e.item && e.item.policyNo === 'P-500'), 'and it is still in block 1');
   assert.strictEqual(nums(calc.shownQuotes(s, 'comparative')), '', 'a 2025 comparative quote is not shown');
-  assert.ok(nums(calc.shownQuotes(s, 'svIncrease')).includes('120000002') && !nums(calc.shownQuotes(s, 'svIncrease')).includes('120000021'));
+  assert.ok(!nums(calc.shownQuotes(s, 'svIncrease')).includes('120000002') && !nums(calc.shownQuotes(s, 'svIncrease')).includes('120000021'));
 });
 
 test('a review that started in one year and was written up in the next keeps its quotes of the first year (the November Fact Find, the January overview)', () => {

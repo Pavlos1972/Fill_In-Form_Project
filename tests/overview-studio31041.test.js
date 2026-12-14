@@ -83,3 +83,48 @@ test('3.10.41: the Studio, the Presentation and the PDF draw the reason; none fo
   const h = src('overview.html');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-pdf', 'ov-ui', 'ov-present', 'folders', 'folders-ui'].forEach(f => assert.ok(h.indexOf('js/' + f + '.js?v=20261214d') >= 0, f));
 });
+
+/* ---------- ADDED to 3.10.41 (the Fix Skills chat, Paul's GO 14/12 15:38): only THIS review's quotes; an earlier review's are History whatever their status; only the FNA may be older ---------- */
+const check = require(path.join(APP, 'js/ov-check.js'));
+const addQ = (s, kind, num, date, extra) => { const q = store.addQuote(s, kind); q.number = num; q.date = date; q.premium = 1000; q.insurer = 'BrightRock'; Object.assign(q, extra || {}); return q; };
+function lastYear() {
+  const s = LV.build(OV), pol = s.blocks.policies.items[0], on = { id: pol.id, insurer: 'BrightRock', number: pol.policyNo };
+  schema.QUOTE_KINDS.forEach(k => { const b = schema.blockOfQuote[k]; if (s.blocks[b] && s.blocks[b].quotes) s.blocks[b].quotes = []; });
+  s.header.meetingDate = '01/12/2026'; s.header.overviewDate = '04/12/2026';
+  const acc = addQ(s, 'svreduced', '125000001', '20/11/2025', { status: 'accepted', onPolicy: on, startDate: '01/01/2026' });
+  const nacc = addQ(s, 'svreduced', '125000002', '20/11/2025', { status: 'notaccepted', onPolicy: on });
+  const chg = addQ(s, 'svchange', '130000050', '25/11/2026', { onPolicy: on });
+  const fna = addQ(s, 'svfna', '125000009', '20/11/2025', { onPolicy: on });
+  const nb = addQ(s, 'reduced', '125000020', '15/10/2025', { status: 'notaccepted' }), nbAcc = addQ(s, 'shortfall', '125000021', '15/10/2025', { status: 'accepted', startDate: '01/09/2027' });
+  return { s, pol, acc, nacc, chg, fna, nb, nbAcc };
+}
+const nums = l => l.map(q => q.number).sort().join(',');
+
+test('3.10.41 (Paul 15:38): last year\'s accepted and not-accepted servicing reduced quotes are History; this year\'s servicing change is the only servicing quote shown; last year\'s FNA, the latest, stays', () => {
+  const { s, acc, nacc, chg, fna } = lastYear();
+  assert.equal(nums(calc.shownQuotes(s, 'svReduced')), '', 'no earlier-review reduced quote is shown, whatever its status');
+  assert.equal(nums(calc.shownQuotes(s, 'svChange')), '130000050');
+  assert.equal(calc.quoteRole(s, acc).role, 'history'); assert.equal(calc.quoteRole(s, nacc).role, 'history'); assert.equal(calc.quoteRole(s, chg).role, 'proposal');
+  assert.equal(nums(calc.fnaAll(s)), '125000009', 'only the FNA may be from an earlier review');
+  assert.ok(calc.earlierOf(s, fna), 'it says it is the latest FNA, from 2025');
+  assert.ok(calc.historyList(s).some(x => x.q === acc) && calc.historyList(s).some(x => x.q === nacc), 'both are in the History list (Back to this review stays)');
+});
+
+test('3.10.41: new-policy quotes of an earlier review are History too, whatever their status (an accepted one not yet in force included); never counted or checked', () => {
+  const { s, nb, nbAcc, acc, nacc } = lastYear();
+  assert.equal(calc.quoteRole(s, nb).role, 'history'); assert.equal(calc.quoteRole(s, nbAcc).role, 'history');
+  assert.equal(nums(calc.shownQuotes(s, 'reduced')) + nums(calc.shownQuotes(s, 'shortfallQuote')), '');
+  const probs = JSON.stringify(check.run(s).problems);
+  ['125000001', '125000002', '125000020', '125000021'].forEach(n => assert.ok(probs.indexOf(n) < 0, n + ' is in no check'));
+  acc.date = ''; assert.equal(calc.quoteRole(s, acc).role === 'history', false, 'an undated quote is unchanged: it stays');
+  nacc.date = '01/12/2026'; assert.ok(calc.shownQuotes(s, 'svReduced').indexOf(nacc) >= 0, 'this review\'s not-accepted quote stays on its page (Paul 08/12)');
+});
+
+test('3.10.41: a policy that an earlier review\'s accepted new-business quote became stays in block 1 (the quote itself is History)', () => {
+  const s = LV.build(OV); s.blocks.policies.items = [];
+  schema.QUOTE_KINDS.forEach(k => { const b = schema.blockOfQuote[k]; if (s.blocks[b] && s.blocks[b].quotes) s.blocks[b].quotes = []; });
+  s.header.meetingDate = '01/12/2026';
+  const q = addQ(s, 'reduced', '125000030', '10/05/2025', { status: 'accepted', uw: 'standard', policyNo: 'P-777', startDate: '01/07/2025' });
+  assert.equal(calc.quoteRole(s, q).role, 'history');
+  assert.ok(calc.policies(s).some(e => e.item && e.item.policyNo === 'P-777'));
+});
