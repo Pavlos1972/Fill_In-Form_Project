@@ -560,7 +560,7 @@
   }
   function proposedView(b) {
     var items = calc.shownProposed(state());
-    if (!items.length) return head(b) + empty('No investment quotes this review.');
+    if (!items.length) return head(b) + empty(calc.requestedProposals(state()).length ? calc.REQUESTED : 'No investment quotes this review.');          // Studio 3.10.43 (4)
     return head(b) + tbl([20, 18, 14, 12, 12, 13, 11], th('Type', '', 'l') + th('Provider', '', 'l') + th('Quote number', '', 'l') + th('Lump sum') + th('Monthly') + th('Net invested') + th('ACI'),
       items.map(function (i) { return '<tr>' + td('<b>' + esc(i.type) + '</b>' + vp(idxOf('proposed', 'items', i)) + apb(idxOf('proposed', 'items', i)), 'l') + td(esc(calc.tradeName(i.provider) || '-'), 'l') + td(esc(i.quote || '-'), 'l') + td(A(i.lump)) + td(calc.isNum(i.monthly) ? PMP(i.monthly) : A(null)) + td(A(i.netInvested)) + td(PC(i.aci)) + '</tr>'; }).join(''));
   }

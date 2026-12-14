@@ -79,7 +79,7 @@
     if (id === 'fna') return false;          /* Studio 3.8 (Paul, item 9): every FNA is on Needs & shortfall, never a quote tab */
     if (id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
     if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.reviewQuotes(state, id).length > 0;
-    if (id === 'proposed') return calc.shownProposed(state).length > 0;
+    if (id === 'proposed') return calc.shownProposed(state).length > 0 || calc.requestedProposals(state).length > 0;          // Studio 3.10.43 (4): the section shows 'Requested, not received yet'
     if (id === 'goals') return calc.active(B.goals && B.goals.items).some(function (g) { return g.requested; });
     return false;
   }

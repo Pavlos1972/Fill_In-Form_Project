@@ -79,7 +79,7 @@
   var SHORT = { policies: 'Risk policies', group: 'Group', investments: 'Investments', retire: 'Retirement', other: 'Medical aid etc.', needs: 'Needs & shortfall', servicing: 'Servicing', newq: 'New policies', goals: 'Investments & goals', business: 'Business' };
   function svQuotes(state) { var out = []; schema.BLOCKS.forEach(function (b) { if (b.servicing) calc.reviewQuotes(state, b.id).forEach(function (q) { out.push(q); }); }); return out; }
   function nbQuotes(state) { var out = []; ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { out.push(q); }); }); return out; }
-  function goalsHold(state) { return calc.shownProposed(state).length > 0 || calc.active(state.blocks.goals.items).some(function (g) { return g.requested; }); }
+  function goalsHold(state) { return calc.shownProposed(state).length > 0 || calc.requestedProposals(state).length > 0 || calc.active(state.blocks.goals.items).some(function (g) { return g.requested; }); }
   function seqOf(state) {
     return schema.PAGES.filter(function (p) {
       if (p.group === 'now' || p.id === 'now:needs') return true;
@@ -581,6 +581,7 @@
   /* ---------- 11 Investments & goals ---------- */
   function goalsPage(doc, state, b) {
     var y = pageTitle(doc, pn(state, b) + '. ' + b.title), items = calc.shownProposed(state), gl = calc.active(state.blocks.goals.items);
+    if (!items.length && calc.requestedProposals(state).length) { setText(doc, DEEP, FS.sub + 1, true); doc.text('Proposed investments', M, y + 5); y += 8; setText(doc, INK, FS.body, false); doc.text(calc.REQUESTED, M, y + 4); y += 10; }          // Studio 3.10.43 (4)
     if (items.length) {
       setText(doc, DEEP, FS.sub + 1, true); doc.text('Proposed investments', M, y + 5); y += 8;
       y = table(doc, y, { head: [['Type', 'Provider', 'Quote number', 'Lump sum', 'Monthly', 'Net invested', 'ACI']], colw: [55, 50, 38, 34, 34, 34, 28], align: ['left', 'left', 'left'],
