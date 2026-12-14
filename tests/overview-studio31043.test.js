@@ -118,6 +118,6 @@ test('3.10.43 (7): the budget words of an e-mail read on this computer; the last
 
 test('3.10.43: the version and the tags', () => {
   const html = src('overview.html');
-  assert.equal(schema.PAGE_VERSION || schema.pageVersion, '3.10.43');
-  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-check'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214f') >= 0, f));
+  assert.ok(['3.10.43', '3.10.44'].includes(schema.PAGE_VERSION || schema.pageVersion));
+  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-store', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-check'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214f') >= 0 || html.indexOf('js/' + f + '.js?v=20261214g') >= 0, f));
 });

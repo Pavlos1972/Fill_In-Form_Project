@@ -24,7 +24,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(JSON.stringify(nav.heads) === JSON.stringify(['Where the client is now', 'This review']), '1. the menu has the spec\'s headings (Business only for a business owner): ' + JSON.stringify(nav.heads));
   ok(nav.h2 === 'Personal risk policies' && nav.entries[0] === 'policies=Personal risk policies 1 policy', '1. the first page is Personal risk policies (Studio 3.0)');
   ok(nav.entries.some(e => /^now:needs=Needs & shortfall (?:1 to check )?No 2026 FNA - using the 2025 FNA \(/.test(e)), '1. the FNA from an earlier review is on Needs & shortfall (Studio 3.9: at the top of This review), its grey line says so: ' + JSON.stringify(nav.entries));
-  ok(nav.entries.some(e => e === 'review:servicing=Servicing quotes 1 quote') && nav.entries.some(e => e === 'review:new=New policy quotes 1 quote'), '1. This review: Servicing quotes and New policy quotes, one quote each');
+  ok(nav.entries.some(e => e === 'review:servicing=Servicing quotes 1 quote') && nav.entries.some(e => /^review:new=New policy quotes (?:1 to check )?1 quote$/.test(e))          /* Studio 3.10.44 (2): the reduced quote's budget note may be the one to check */, '1. This review: Servicing quotes and New policy quotes, one quote each');
   await p.screenshot({ path: out + '/r26-menu.png', clip: { x: 0, y: 0, width: 1440, height: 1100 } });
   /* the last FNA's page */
   await p.click('#nav button[data-block="now:needs"]'); await p.waitForTimeout(250);
