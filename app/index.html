@@ -82,7 +82,6 @@
       <button class="btn ghost small" id="btnNew" type="button">New</button>
       <button class="btn ghost small" id="btnOpen" type="button">Open…</button>
       <button class="btn ghost small" id="btnFolders" type="button" title="Connect your New Business and Client Files folders, so a first Save goes straight into the client&#39;s 2. Fact Find folder">Folders…</button>
-      <button class="btn ghost small" id="btnRecover" type="button" title="Unsaved changes of a form that was replaced (by Open…, a newer file or Reload) are kept in this browser: bring one back">Recover…</button>
     </div>
     <div class="grp mid">
       <button class="btn ghost small" id="btnTimer" type="button" aria-pressed="false" title="Meeting timer. Click to start; it also starts by itself when you press Listen."><span class="vm-dot"></span>Meeting <span id="tmText">0:00:00</span></button>
@@ -142,7 +141,7 @@
   <p class="help">The Listen button in the top bar uses the microphone. Whisper keeps the sound on this computer: the speech model is downloaded once (about 40 MB for Tiny) and kept in this browser. Chrome's own recognition is instant, but Google hears the audio, so use it for practice talk only, never with a client. A change here applies the next time Listen is pressed.</p>
   <p class="help"><b>Keep the keys safe.</b> Both keys are saved in this browser, on this computer, as plain text, and this web address is shared with every page published under pavlos1972.github.io. Set a spending limit on each key in its console, and press <b>Remove saved keys</b> before leaving a shared or borrowed computer.</p>
   <p class="help" id="setResult"></p>
-  <div class="dlg-actions"><button class="btn ghost small" id="setTest" type="button">Test</button><button class="btn ghost small" id="setForget" type="button">Remove saved keys</button><span class="grow"></span><button class="btn ghost small" id="setCancel" type="button">Cancel</button><button class="btn small" id="setSave" type="button">Save</button></div>
+  <div class="dlg-actions"><button class="btn ghost small" id="setTest" type="button">Test</button><button class="btn ghost small" id="btnRecover" type="button" title="Unsaved changes of a form that was replaced (by Open…, New, a newer file or Reload) are kept in this browser: bring one back">Recover unsaved work…</button><button class="btn ghost small" id="setForget" type="button">Remove saved keys</button><span class="grow"></span><button class="btn ghost small" id="setCancel" type="button">Cancel</button><button class="btn small" id="setSave" type="button">Save</button></div>
 </dialog>
 <div class="toast" id="toast" hidden></div>
 <input id="vdText" type="text" placeholder="Test line. Type a line (client: ... for the client), press Enter" autocomplete="off" hidden>

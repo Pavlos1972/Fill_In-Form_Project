@@ -319,7 +319,7 @@
     document.body.appendChild(d);
     var close = function () { d.close(); d.remove(); };
     d.querySelector('#unsCancel').addEventListener('click', close);
-    d.querySelector('#unsGo').addEventListener('click', function () { close(); backupNow('replaced without saving'); go(); });
+    d.querySelector('#unsGo').addEventListener('click', function () { close(); if (backupNow('replaced without saving')) toast('A backup of the unsaved work is kept: Settings, Recover unsaved work\u2026', 7000); go(); });
     d.querySelector('#unsSave').addEventListener('click', function () { close(); Promise.resolve(saveJson(false)).then(function () { if (!dirty) toast('Saved. Now click Open\u2026 again.', 7000); else toast('Not saved, so nothing else was opened.', 7000); }, function () { toast('Not saved, so nothing else was opened.', 7000); }); });
     d.showModal(); d.querySelector('#unsSave').focus();
   }
@@ -1092,7 +1092,7 @@
 
   $('#btnNew').addEventListener('click', newClient);
   $('#btnOpen').addEventListener('click', chooseFile);
-  if ($('#btnRecover')) $('#btnRecover').addEventListener('click', recoverList);
+  if ($('#btnRecover')) $('#btnRecover').addEventListener('click', function () { var dlg = $('#settings'); if (dlg && dlg.open) dlg.close(); recoverList(); });          // 6.7 (S4): in Settings, so the top bar stays one row
   $('#fileIn').addEventListener('change', function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; });
   $('#btnSave').addEventListener('click', function () { saveJson(false); });
   $('#btnSaveAs').addEventListener('click', function () { saveJson(true); });
@@ -2693,7 +2693,7 @@
     var ri = vm.recent.indexOf(entry); if (ri < 1) return Promise.resolve();
     var text = entry.text, words = text.split(/\s+/).filter(Boolean).length, said = text;
     /* 6.7 (M10, a real meeting): "Yeah, yeah" about the legacy plan also confirmed the will date read out two questions earlier. Only what was read in the line just before is agreed to (the adviser's last line). */
-    var lastOther = null; for (var lk = ri - 1; lk >= 0 && lk >= ri - 3; lk--) { if (vm.recent[lk].who !== entry.who) { lastOther = vm.recent[lk]; break; } }
+    var lastOther = entry.who === 'unclear' ? vm.recent[ri - 1] : null; for (var lk = ri - 1; !lastOther && lk >= 0 && lk >= ri - 3; lk--) { if (vm.recent[lk].who !== entry.who) { lastOther = vm.recent[lk]; break; } }          // one microphone: the line just before
     var prevs = (lastOther ? [lastOther] : []).filter(function (e) { return e.who !== 'client' && entry.at - e.at <= RB_WINDOW && (entry.who !== 'unclear' || e.who === 'adviser' || vmReadBack(e.text) || /\?\s*$/.test(String(e.shown || e.text))); });
     if (!prevs.length) return Promise.resolve();
     var agrees = words <= 8 && V.isConfirm(text, true), ids = [];
