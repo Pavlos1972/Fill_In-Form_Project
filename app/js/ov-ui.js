@@ -2038,6 +2038,7 @@
         if (r.skipped.length) res.msg += ' Left as they are: ' + r.skipped.join('; ') + '.';
         if (r.unmatched.length) { res.msg += ' In Astute but not in the Fact Find\u2019s ' + g[1] + ': ' + r.unmatched.join(', ') + '.'; res.warn = true; }
       });
+      { var nlAll = [].concat(a.notLive || [], (a.policies && a.policies.notLive) || [], (a.group && a.group.notLive) || []); if (nlAll.length) res.msg += ' Not used (not live on this report): ' + nlAll.join('; ') + '.'; }          /* Studio 3.10.38 (Paul 14/12 08:41) */
     } else if ((block === 'group' || (block === 'investments' && !o.target && D.fundKindOf(data, name) && /pension|provident|preservation|retirement fund|umbrella|forbes/i.test([data.provider, data.product, name].join(' ')))) && !o.target) {          /* Studio 3.7 (Paul, 04/12/2026, items 1 to 3): every group-related document is placed by what it holds; a fund statement read as an investment goes to its fund row, never to Investments */
       var gd = block === 'investments' ? { provider: data.provider, kind: data.product, value: data.gross, statementDate: data.valueDate, startDate: data.startDate, policyNo: data.policyNo, returnRate: data.returnRate, returnBasis: data.returnBasis, broker: data.broker } : data;
       var pg = D.placeGroupDoc(state, gd, name, { employer: o.employer, names: (o.pool || []).map(function (f) { return f.name; }) }), gi = pg.item; block = 'group';
