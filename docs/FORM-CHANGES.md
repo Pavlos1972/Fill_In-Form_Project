@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.42: 14 December 2026 (Paul's GO 14/12 16:46, relayed by the Fix Skills chat)
+
+- No Fact Find id, list or sum changed. No saved-overview key (the inherited loading reason is worked out on screen, never saved; contract unchanged at ooo). Reader stays 3.10.38. Tags `?v=20261214e` (ov-schema, ov-calc, ov-ui, ov-present); ov-docs, ov-pdf, folders and folders-ui keep `20261214d`.
+- Display only: (1) `calc.inheritedReason`: a quote with exactly the policy's loadings and no reason of its own shows the policy's reason; (2) the Presentation's quote slides share one scale (the tallest quote's).
+
 ## Client Overview Studio 3.10.41: 14 December 2026 (Paul's GO 14/12 15:08, relayed by the Fix Skills chat)
 
 - No Fact Find id, list or sum changed. Saved overview: contract revision ooo (optional `terms.reason` on a current policy and on any quote's own terms; `src.kind` `uwemail` with `sender`, `subject`, `date`). Reader stays 3.10.38. Tags `?v=20261214d` (ov-schema, ov-calc, ov-docs, ov-pdf, ov-ui, ov-present; folders.js and folders-ui.js on all four pages).

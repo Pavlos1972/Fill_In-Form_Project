@@ -1348,7 +1348,7 @@
     if (!r || !String(r.text || '').trim()) return '';
     var w = calc.reasonSrcWords(r), ok = calc.reasonFixed(r), dis = state.newer ? ' disabled' : '';
     return '<p class="uwreason' + (ok ? '' : ' tocheck') + '" data-reason-of="' + esc(id) + '"' + (reasonTitle(r) ? ' title="' + esc(reasonTitle(r)) + '"' : '') + '><b>Reason</b> ' + esc(String(r.text).trim()) + (w ? ' <small class="foot">(' + esc(w) + ')</small>' : '') +
-      (ok ? '' : ' <button type="button" class="x" data-reasonok="' + esc(id) + '"' + dis + '>Reason checked</button>') + '</p>';
+      (ok ? '' : ' <button type="button" class="x" data-reasonok="' + esc(r.inherited && r.policyId ? r.policyId : id) + '"' + dis + '>Reason checked</button>') + '</p>';          /* Studio 3.10.42 (1): an inherited reason is ticked on its policy */
   }
   /* Reason checked: the reason of a policy (its id) or a quote ('q-' + its id) is ticked by Paul. */
   function reasonOk(id) {
@@ -2949,7 +2949,7 @@
     }).then(function () {
       unread.forEach(function (n) { log.push({ msg: n + ': an underwriting e-mail was found, not read: reading it needs your Anthropic key.', warn: true }); });
       targets.forEach(function (t) {
-        if (found.indexOf(t) >= 0 || calc.itemReason(t.item)) return;
+        if (found.indexOf(t) >= 0 || calc.itemReason(t.item) || (t.kind === 'quote' && calc.inheritedReason(state, t.item))) return;          /* Studio 3.10.42 (1): a quote that takes the policy's reason has no 'not found' check */
         var who = reasonWho(t), br = /bright/i.test(String(t.item.insurer || ''));
         state.guardFix.push({ kind: 'noreason', block: t.kind === 'policy' ? 'policies' : (schema.blockOfQuote[t.item.kind] || 'policies'), id: t.item.id, who: who, text: who + ': Reason for the ' + (t.loadings ? 'loading' : 'exclusion') + ' not found - save the ' + (br ? 'BrightRock' : 'insurer\u2019s') + ' e-mail in the policy\u2019s Counter Offer Letter folder.' });
       });
