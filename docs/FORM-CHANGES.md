@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.43: 14 December 2026 (Paul's GO 14/12 19:56, relayed by the Fix Skills chat)
+
+- No Fact Find id, list or sum changed. Saved overview: contract revision ppp (optional `header.premiumBudgetSrc` = `{ kind, file, date }`, the source of `header.premiumBudget`). Reader stays 3.10.38. Tags `?v=20261214f` (ov-schema, ov-calc, ov-store, ov-check, ov-pres, ov-docs, ov-pdf, ov-ui, ov-present).
+- Seven wrong-data fixes: an empty read quote dropped (`calc.emptyRead`); numberless Fact Find rows joined to as many schedules (loose insurer); business products and company owners always Business; a Fact Find request alone = 'Requested, not received yet' (`calc.requestOnly`, `calc.REQUESTED`); claim payment papers never policies (`calc.claimPaper`); a Fact Find answer None beats its notes (`docs.ffSaysNone`); the newest budget wins (`calc.settleBudget`, `docs.budgetIn`).
+
 ## Client Overview Studio 3.10.42: 14 December 2026 (Paul's GO 14/12 16:46, relayed by the Fix Skills chat)
 
 - No Fact Find id, list or sum changed. No saved-overview key (the inherited loading reason is worked out on screen, never saved; contract unchanged at ooo). Reader stays 3.10.38. Tags `?v=20261214e` (ov-schema, ov-calc, ov-ui, ov-present); ov-docs, ov-pdf, folders and folders-ui keep `20261214d`.

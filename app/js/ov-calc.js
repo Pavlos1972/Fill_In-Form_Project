@@ -2891,12 +2891,12 @@
   /* Studio 3.10.43 (4, the Fix Skills chat's sweep of 3.10.42): a quote or proposal is shown ONLY when a real document of this review is on file; a Fact Find request alone (a proposal row the Fact Find made, no document read,
      nothing typed by Paul) is never an empty proposal with no provider: the section shows one plain line instead */
   var REQUESTED = 'Requested, not received yet';
-  function requestOnly(it) { return !!it && !it.removed && (it.st === 'ff' || it.st === 'empty') && !(it.src && it.src.file) && !(it.typed && Object.keys(it.typed).some(function (k) { return it.typed[k]; })); }
-  function proposedThisReview(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { var d = schema.parseDMY(it.date); return !d || d.y >= startYear(state) || it.status === 'accepted'; }); }
+  function requestOnly(it) { return !!it && !it.removed && (it.st === 'ff' || it.st === 'empty') && !(it.src && it.src.file && it.src.kind !== 'factfind') && !(it.typed && Object.keys(it.typed).some(function (k) { return it.typed[k]; })); }
+  function proposedThisReview(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { var d = schema.parseDMY(it.date); return !d || d.y >= startYear(state) || it.status === 'accepted'; }); }          // Studio 3.10.24 (item 6): an earlier review's proposal shows only when accepted
   function shownProposed(state) { return proposedThisReview(state).filter(function (it) { return !requestOnly(it); }); }
   function requestedProposals(state) { return proposedThisReview(state).filter(requestOnly); }
   /* the quote sections: asked for in the Fact Find and nothing of this review shown */
-  function requestedNone(state, ids) { var ab = askedBlocks(state); return !!ab && ids.some(function (id) { return ab[id] === true; }) && !ids.some(function (id) { return shownQuotes(state, id).length > 0; }); }          // Studio 3.10.24 (item 6): an earlier review's proposal shows only when accepted
+  function requestedNone(state, ids) { var ab = askedBlocks(state); return !!ab && ids.some(function (id) { return ab[id] === true; }) && !ids.some(function (id) { return shownQuotes(state, id).length > 0; }); }
   /* Studio 3.10.24 (item 6, Paul 12/12 14:53): ONE copy of an investment or a proposal. A real file held 5 identical copies of one proposal, one per Load. Copies of the SAME document (its file name), or for a proposal the same
      provider and quote number, keep the newest (latest source date, else the last one loaded); the others are marked removed, never deleted (no new key). A Fact Find row is never removed. Returns how many it marked. */
   function docFileKey(x) { var f = (x && x.src && x.src.file) || (x && x.valueSource && x.valueSource.file) || ''; return norm(String(f).replace(/^.*[\\\/]/, '').replace(/\.[a-z0-9]{2,5}$/i, '')); }

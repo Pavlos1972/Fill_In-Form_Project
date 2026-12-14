@@ -120,7 +120,9 @@ test('Studio 3.0 (spec 7, 10, 11): the pages: policies with their total, group b
   const sf = page(POS.needs);
   ['6. Needs & shortfall', 'Shortfall', 'Group risk benefits', 'Investments', 'Retirement & pension funds', 'Current cover', 'R3,900,000', 'R810,000'].forEach(x => assert.ok(sf.includes(x), 'needs & shortfall: ' + x));
   assert.ok(sf.includes(calc.fmtR(3900000 - 810000 - 50000)), 'the life cover shortfall is worked out the same as on the screen (Studio 3.0 spec 7.6: the RA counts as a retirement fund)');
-  ['8. Investments & goals', 'Proposed investments', 'Retirement annuity (RA)', 'Old Mutual', 'R5,000', 'Goal analysis reports', 'Retirement Goal Analysis Report (RGAR)', 'Client did not request one at this time'].forEach(x => assert.ok(page(POS.goals).includes(x), 'investments & goals: ' + x));
+  /* Studio 3.10.43 (4): the RA asked for in the Fact Find with no proposal document on file is one plain line, never a proposal with the Fact Find's figures */
+  ['8. Investments & goals', 'Proposed investments', 'Requested, not received yet', 'Goal analysis reports', 'Retirement Goal Analysis Report (RGAR)', 'Client did not request one at this time'].forEach(x => assert.ok(page(POS.goals).includes(x), 'investments & goals: ' + x));
+  assert.ok(!page(POS.goals).includes('R5,000'), 'no figure from the Fact Find request alone');
   ['5. Medical aid, will & short-term', 'Medical aid', 'Test Medical', 'Short-term insurance'].forEach(x => assert.ok(page(POS.other).includes(x), 'other: ' + x));
   ['Accepted', 'BrightRock Reduced CP 2', 'Other Co Comparative Quote 100000004', 'BrightRock Shortfall CP 100000003'].forEach(x => assert.ok(page(POS.newq).includes(x), 'new policy quotes: ' + x));
 });

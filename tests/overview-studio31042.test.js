@@ -55,6 +55,6 @@ test('3.10.42: the Load skips the check for an inherited reason; the button tick
   assert.ok(/t\.kind === 'quote' && calc\.inheritedReason\(state, t\.item\)/.test(ui));
   assert.ok(/r\.inherited && r\.policyId \? r\.policyId : id/.test(ui));
   assert.ok(/function quoteSlidesMaxH\(\)/.test(pr) && /if \(isQuoteSlide\(sl\)\) \{ if \(qmax === null\) qmax = quoteSlidesMaxH\(\)/.test(pr));
-  assert.equal(schema.PAGE_VERSION || schema.pageVersion, '3.10.42');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-present'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214e') >= 0, f));
+  assert.ok(['3.10.42', '3.10.43'].includes(schema.PAGE_VERSION || schema.pageVersion));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-present'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214e') >= 0 || html.indexOf('js/' + f + '.js?v=20261214f') >= 0, f));
 });
