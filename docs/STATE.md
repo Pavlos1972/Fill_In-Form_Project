@@ -10,7 +10,7 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## STUDIO 3.10.40 BUILT, READY FOR RETEST (14 Dec; Presentation only: one tab per servicing quote of a policy). Detail `docs/HISTORY.md` section 0, top row. Checks: unit 2,158/0; browser suite 4,385 checks, 2 scripts failed only on old version pins (fixed, both pass alone); both goldens pass. Wait for Paul's own typed "merge".
+## STUDIO 3.10.40 RELEASED (PR 200, `9266cff`, deploy success; the Fix Skills chat installs and retests) (14 Dec; Presentation only: one tab per servicing quote of a policy). Detail `docs/HISTORY.md` section 0, top row. Checks: unit 2,158/0; browser suite 4,385 checks, 2 scripts failed only on old version pins (fixed, both pass alone); both goldens pass. Merged on Paul's own typed "merge". Next: wait for the Fix Skills chat's retest report; build nothing new without a brief.
 
 ## FACT FIND 6.7 + STUDIO 3.10.39 BUILT, READY FOR RETEST (14 Dec; Paul's GO "yes")
 
