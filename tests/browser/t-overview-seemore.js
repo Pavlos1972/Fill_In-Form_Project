@@ -24,6 +24,7 @@ srv.listen(0, async () => {
   await pg.evaluate(ff => {
     const S = OV.store, D = OV.docs, st = S.blank(); S.fillFromFactFind(st, JSON.stringify(ff), 'ff.json');
     D.applyPolicy(st, st.blocks.policies.items[0], { insurer: 'Other Insurer', policyNo: 'P-100', premium: 1200, aci: 10, aciText: 'CPI + 2%', abi: 5, lines: [{ type: 'other', label: 'Cover', life: { lump: 1000000 }, ip: { monthly: 10000 } }] }, 'sched.pdf');
+    st.blocks.proposed.items.forEach(x => { x.st = 'verify'; x.src = { kind: 'proposed', file: 'OM RA Quote - 18.11.26.pdf' }; });          // Studio 3.10.43 (4): a proposal is shown only with its own document
     const fna = D.applyQuote(st, 'fna', { insurer: 'BrightRock', number: '100000001', date: '19/11/2026', aci: 7.5, aciText: '7.5% + age rater', premium: 2900, lines: [
       { type: 'household', life: { lump: 800000, monthly: 5000 }, lsd: { lump: 800000, monthly: 17500 }, ip: { monthly: 17500 }, abi: 5 }, { type: 'child', name: 'Amy', sname: 'See', life: { lump: 500000, monthly: 5000 }, abi: 5 }, { type: 'debt', debt: 'Home loan', bank: 'Test Bank', life: { lump: 1200000, monthly: 12000 }, ip: { monthly: 12000 }, abi: 0 },          // Studio 3.2 (item 10): it balances, R29,500 p.m. under all three
       { type: 'death', life: { lump: 600000, monthly: 7500 }, abi: 3 }, { type: 'dread', sev: { lump: 500000 }, abi: 3 }] }, 'fna.pdf').quote;

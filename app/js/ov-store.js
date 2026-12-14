@@ -16,7 +16,7 @@
   /* ---------- a blank overview ---------- */
   function blank() {
     var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null,
-      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, astuteNone: null, astuteNums: null, classicNums: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, previous: null, reviewYear: null },
+      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, astuteNone: null, astuteNums: null, classicNums: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, premiumBudgetSrc: null, previous: null, reviewYear: null },
       factFind: null, documents: [], settings: { standards: clone(schema.STANDARDS), tolerance: 1.00 },
       blocks: { policies: { items: [] }, fna: { quotes: [] }, group: { items: [] }, shortfallQuote: { quotes: [] }, reduced: { quotes: [] }, comparative: { quotes: [] }, investments: { items: [] }, proposed: { items: [] }, goals: { items: [] }, other: { items: [] },
         svFna: { quotes: [] }, svShortfall: { quotes: [] }, svReduced: { quotes: [] }, svIncrease: { quotes: [] }, svReduction: { quotes: [] }, svChange: { quotes: [] } },
@@ -746,7 +746,7 @@
         return;
       }
       var it = findByKey(B.policies.items, r.ffKey);
-      if (!it) { var adopt = B.policies.items.filter(function (x) { return x.notInFF && !x.ffKey && !x.removed && x.insurer && r.prov && calc.norm(x.insurer) === calc.norm(r.prov); })[0];          // round 2.0: a schedule added while the Fact Find did not list the policy joins the Fact Find's row when it appears
+      if (!it) { var adopt = B.policies.items.filter(function (x) { return x.notInFF && !x.ffKey && !x.removed && x.insurer && r.prov && calc.norm(calc.tradeName(x.insurer) || x.insurer) === calc.norm(calc.tradeName(r.prov) || r.prov); })[0];          // round 2.0: a schedule added while the Fact Find did not list the policy joins the Fact Find's row when it appears
         if (adopt) { adopt.ffKey = r.ffKey; delete adopt.notInFF; adopt.wr = isWR(r.broker); adopt.broker = r.broker; if (!calc.isNum(adopt.premium)) adopt.premium = r.spend; rep.updated++; }
         else { B.policies.items.push({ id: 'ff-' + r.ffKey.replace(/[^a-z0-9]+/g, '-'), ffKey: r.ffKey, wr: isWR(r.broker), insurer: r.prov, product: '', policyNo: '', doc: null, broker: r.broker, premium: r.spend, aci: null, aciText: null, abi: null, ipAge: null,
         benefits: {}, cession: null, lines: [], cmp: null, st: 'ff', src: src, by: 'page', removed: false }); rep.added++; } }
@@ -865,7 +865,7 @@
       if (h[key] == null || h[key] === '') h[key] = v; else if (JSON.stringify(h[key]) !== JSON.stringify(v)) kept.push(label);
     };
     put('fname', hf.fname, 'first names'); put('sname', hf.sname, 'surname'); put('dob', hf.dob, 'date of birth'); put('netIncome', hf.net, 'net income'); put('grossIncome', hf.gross, 'gross income');
-    put('disabilityAge', hf.ipAge, 'disability age'); put('meetingDate', hf.date, 'meeting date'); put('sevRequest', hf.sevRequest, 'severe illness request'); put('premiumBudget', hf.premiumBudget, 'premium budget');
+    put('disabilityAge', hf.ipAge, 'disability age'); put('meetingDate', hf.date, 'meeting date'); put('sevRequest', hf.sevRequest, 'severe illness request'); if (calc.isNum(hf.premiumBudget)) calc.settleBudget(state, hf.premiumBudget, { kind: 'factfind', file: name || 'the Fact Find', date: hf.date || null });          /* Studio 3.10.43 (7): the budget follows the NEWEST dated source, never kept from the first Fact Find */
     var changed = first ? 0 : diffFacts(state.factFind.facts, facts);
     var rep = syncBlocks(state, facts, name);
     state.factFind = { file: String(name || ''), schema: String(j.schema || ''), readAt: new Date().toISOString(), changed: changed, facts: facts };
@@ -1021,8 +1021,9 @@
       var bq = B[bid]; if (!bq || !Array.isArray(bq.quotes)) return;
       var keep = bq.quotes.filter(function (q) { return !calc.emptyQuote(q) || (made && made.has(q)); });
       if (keep.length === bq.quotes.length) return;
-      var k = bq.quotes.length - keep.length; n += k; bq.quotes = keep;
-      var one = (schema.blocksById[bid] && schema.blocksById[bid].one) || 'quote', text = k + ' empty ' + one + (k === 1 ? '' : 's') + ' (no number, premium or figures) not kept.';
+      var gone = bq.quotes.filter(function (q) { return keep.indexOf(q) < 0; }), k = gone.length; n += k; bq.quotes = keep;
+      var files = gone.map(function (q) { return q.src && q.src.file; }).filter(Boolean);          /* Studio 3.10.43 (1): the check names the file(s) */
+      var one = (schema.blocksById[bid] && schema.blocksById[bid].one) || 'quote', text = k + ' empty ' + one + (k === 1 ? '' : 's') + ' (no number, premium or figures) not kept' + (files.length ? ': ' + files.join(', ') + ' gave no date, no line and no premium' : '') + '.';
       if (!fix.some(function (x) { return x.kind === 'emptyquote' && x.block === bid; })) fix.push({ kind: 'emptyquote', block: bid, id: null, who: '', text: text });
     });
     return n;
@@ -1066,9 +1067,10 @@
     n += oneItemPerAccount(state);          // Studio 3.10.37 (6)
     /* Studio 3.10.37 (7, the Fix Skills chat: a file saved before 3.10.36 holds a policy made from 'Lib ICB Payments - <no> - dd.mm.yy'): a policy whose only document is a payments list is not a current policy: marked removed (kept in the file), said once */
     calc.active(B.policies && B.policies.items).forEach(function (it) {
-      if (!it.src || !calc.paymentsList(String(it.src.file || '').replace(/\.[A-Za-z0-9]{2,5}$/, '')) || it.ffKey || typed(it, 'policyNo') || typed(it, 'premium')) return;
+      var fb = it.src && String(it.src.file || '').replace(/\.[A-Za-z0-9]{2,5}$/, ''), pay = fb && calc.paymentsList(fb), clm = fb && calc.claimPaper(fb);          /* Studio 3.10.43 (5): a claim payment letter too */
+      if (!it.src || !(pay || clm) || it.ffKey || typed(it, 'policyNo') || typed(it, 'premium')) return;
       it.removed = true; n++;
-      if (!fix.some(function (x) { return x.kind === 'payments' && x.id === it.id; })) fix.push({ kind: 'payments', block: 'policies', id: it.id, who: calc.nameNo(it.insurer, it.policyNo) || 'A policy', text: (it.src.file || '') + ' is a list of payments, not a policy schedule: not shown as a current policy.' });
+      if (!fix.some(function (x) { return x.kind === 'payments' && x.id === it.id; })) fix.push({ kind: 'payments', block: 'policies', id: it.id, who: calc.nameNo(it.insurer, it.policyNo) || 'A policy', text: (it.src.file || '') + (clm ? ' is a claim payment, not a policy schedule: not shown as a current policy.' : ' is a list of payments, not a policy schedule: not shown as a current policy.') });
     });
     function say(kind, block, it, who, text) { n++; if (!fix.some(function (x) { return x.text === text && x.id === (it && it.id); })) fix.push({ kind: kind, block: block, id: it && it.id || null, who: who, text: text }); }
     function abi(o, it, block, who, quiet) { if (o && typeof o === 'object' && calc.badAbi(o.abi) && !typed(it, 'abi')) { var v = o.abi; o.abi = null; if (!quiet) say('abi', block, it, who, 'ABI ' + v + ' is not a percentage (above ' + calc.ABI_MAX + '): left blank - check the document.'); } }

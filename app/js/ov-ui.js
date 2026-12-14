@@ -1111,7 +1111,7 @@
   /* ---------- 7.6 Needs & shortfall: the FNA shown and the shortfall worked from it ---------- */
   function needsHTML() {
     var fs = calc.fnaShown(state), s = calc.shortfall(state), y = schema.reviewYear(state);
-    if (!fs) return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds.') + emptyLine('No FNA on file.') + removedNotes(['fna', 'svFna']);          /* Studio 3.8 (item 9): a removed FNA's Undo is here, where the FNA was */
+    if (!fs) return pnote('The FNA this review is worked from, and the shortfall: the need less group benefits, investments and retirement funds.') + emptyLine(calc.requestedNone(state, ['fna', 'svFna']) ? calc.REQUESTED : 'No FNA on file.') + removedNotes(['fna', 'svFna']);          /* Studio 3.8 (item 9): a removed FNA's Undo is here, where the FNA was */
     var q = fs.quote, bid = schema.blockOfQuote[q.kind], i = state.blocks[bid].quotes.indexOf(q), p = 'blocks.' + bid + '.quotes.' + i, d = schema.parseDMY(q.date);
     var head = calc.fnaHeadline(state, fs);          /* Studio 3.8 (Paul, item 9): the FNA is on this page only */          /* Studio 3.5.5 (Paul): the FNA's CP number and date on its heading, with his sentence when it is from an earlier review */
     var sf = shortfallTable();
@@ -1158,13 +1158,13 @@
   function servicingPage() {
     var groups = svPolicies();
     return pnote('Quotes on a current policy this review, grouped by policy; the kind of quote is worked out from its lines against the policy.') +
-      (groups.length ? groups.map(function (e) { return '<section class="revsec" data-sec="pol:' + esc(e.key) + '"><h3 class="secth">' + esc(e.label) + '</h3>' + e.quotes.map(cardOf).join('') + '</section>'; }).join('') : emptyLine('No servicing quotes this review.')) + removedNotes(SV_IDS.filter(function (x) { return x !== 'svFna'; })) +
+      (groups.length ? groups.map(function (e) { return '<section class="revsec" data-sec="pol:' + esc(e.key) + '"><h3 class="secth">' + esc(e.label) + '</h3>' + e.quotes.map(cardOf).join('') + '</section>'; }).join('') : emptyLine(calc.requestedNone(state, schema.BLOCKS.filter(function (b) { return b.servicing; }).map(function (b) { return b.id; })) ? calc.REQUESTED : 'No servicing quotes this review.')) + removedNotes(SV_IDS.filter(function (x) { return x !== 'svFna'; })) +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="svIncrease" title="Opens the client\'s folder: pick the servicing quote; the page reads it and works out its kind from its lines.">+ Add quote&hellip;</button></div>';
   }
   function newPage() {
     var qs = nbQuotes(), canSf = calc.hasGroupRisk(state) || calc.discretionary(state).length > 0 || calc.retirementFunds(state).length > 0;
     return pnote('New policy quotes this review, in the order Shortfall, Reduced, Comparative (the FNA is under Needs & shortfall).' + (canSf ? '' : ' No shortfall quote: the client has no group benefits or investments.')) +
-      (qs.length ? qs.map(function (x) { return '<div data-sec="' + x.block + '">' + cardOf(x) + '</div>'; }).join('') : emptyLine('No new policy quotes this review.')) + removedNotes(NB_IDS.filter(function (x) { return x !== 'fna'; })) +
+      (qs.length ? qs.map(function (x) { return '<div data-sec="' + x.block + '">' + cardOf(x) + '</div>'; }).join('') : emptyLine(calc.requestedNone(state, NB_IDS.filter(function (x) { return x !== 'fna'; })) ? calc.REQUESTED : 'No new policy quotes this review.')) + removedNotes(NB_IDS.filter(function (x) { return x !== 'fna'; })) +
       '<div class="blockacts">' + NB_IDS.filter(function (id) { return id !== 'shortfallQuote' || canSf; }).map(function (id) { var b = schema.blocksById[id]; return '<button type="button" class="addrow' + (id === 'fna' ? ' big' : '') + '" data-upc="' + id + '" title="Opens the client\'s folder: pick the document and the page reads the whole quote.">+ ' + esc(b.add || 'Add quote') + '&hellip;</button>'; }).join(' ') + '</div>';
   }
 
@@ -1182,7 +1182,7 @@
       if (shown.indexOf(it) < 0) return '';
       return '<tbody data-comp="proprow|' + i + '">' + proposedRow(it, i) + '</tbody>' + (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="7">' + proposedCard(it, i) + '</td></tr></tbody>' : '');
     }).join('');
-    return '<section data-sec="proposed"><h3 class="secth">Proposed investments</h3>' + (shown.length ? '<div class="ovw"><table class="ovt prop"><thead><tr><th>Type</th><th>Provider</th><th>Quote number</th><th>Lump sum</th><th>Monthly</th><th>Net invested</th><th>ACI</th></tr></thead>' + rows + '</table></div>' : emptyLine('No investment quotes this review.') + rows) +
+    return '<section data-sec="proposed"><h3 class="secth">Proposed investments</h3>' + (shown.length ? '<div class="ovw"><table class="ovt prop"><thead><tr><th>Type</th><th>Provider</th><th>Quote number</th><th>Lump sum</th><th>Monthly</th><th>Net invested</th><th>ACI</th></tr></thead>' + rows + '</table></div>' : emptyLine(calc.requestedProposals(state).length ? calc.REQUESTED : 'No investment quotes this review.') + rows) +
       '<div class="blockacts"><button type="button" class="addrow big" data-upc="proposed" title="Opens the client\'s own folder: pick the quote and the page reads it.">+ Add quote&hellip;</button></div></section>';
   }
   function goalsBlock() {
@@ -2031,7 +2031,7 @@
     } else if (block === 'bremail') {
       if (!data) res.msg = name + ': a BrightRock email, recorded, not read (reading needs your Anthropic key).';
       else {
-        var be = D.applyBrEmail(state, data, name, { date: cls.date, quote: o.quote }); be.filled.forEach(function (x) { check.autoMatch(state, x); }); res.filled = be.filled.length;
+        var be = D.applyBrEmail(state, data, name, { date: cls.date, quote: o.quote }); be.filled.forEach(function (x) { check.autoMatch(state, x); }); res.filled = be.filled.length; D.applyBudget(state, data, name, cls.date, 'email');          // Studio 3.10.43 (7)
         res.msg = name + ': ' + (be.filled.length ? 'the death-related income portion was filled into ' + be.filled.map(check.qTitle).join(', ') : 'no death-related income portion was filled in (the quotes have it already, or none is named)') + (be.unmatched.length ? '; the email names ' + be.unmatched.join(', ') + ', which is not a quote that is loaded' : '') + '.'; if (!be.filled.length) res.warn = true;
       }
     } else if (!data) {
@@ -2067,6 +2067,8 @@
       var lt = D.applyLetter(state, data, name); block = 'investments';
       if (lt.none) { res.msg = name + ': a welcome letter, read, but no item could be made from it (no contract number found in it): check it; it is named in Checks.'; res.warn = true; }
       else { res.item = lt.item; res.msg = name + ': a welcome letter: ' + (lt.item.provider || 'the plan') + ' ' + (lt.item.policyNo || '') + ' is ' + (lt.added ? 'added to Investments (not in the Fact Find: added and marked)' : 'filled in under Investments') + '; its value is not on file. Amber until it is checked.'; if (lt.added) res.warn = true; }
+    } else if (data && data.claim === true && !o.target && block === 'policies') {          /* Studio 3.10.43 (5): a claim payment letter read as such is never a current policy */
+      res.msg = name + ': a claim payment, not a policy schedule: not used as a current policy.'; res.warn = false;
     } else {
       var item = o.target || D.matchItem(listOf(block), data, nameOf(block), block);
       if (item && item.ambiguous) { res.msg = name + ': more than one item could be this one (' + item.ambiguous.map(function (x) { return (x.insurer || x.provider || 'item') + (x.policyNo ? ' ' + x.policyNo : '') + (calc.isNum(x.premium) ? ' R' + x.premium : ''); }).join(', ') + '). Use the Upload button on the right item.'; res.warn = true; }
@@ -2313,12 +2315,15 @@
   function intakeEmail(file, o, cls) {
     var key = aiKey(), read = aiOn() && !!key.apiKey, bq = D.brightQuotes(state), isText = /\.(eml|msg|txt|html?)$/i.test(file.name), failure = '';
     var nbs = bq.map(function (q) { return schema.blockOfQuote[q.kind]; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    if (!bq.length) return Promise.resolve({ msg: file.name + ': a BrightRock email, but no BrightRock quote is loaded yet, so it was not read.', warn: !!o.block });
     var textP = isText ? (/\.msg$/i.test(file.name) ? file.arrayBuffer().then(function (b) { return D.msgText(new Uint8Array(b)); }) : file.text().then(D.emailText)) : Promise.resolve(null);
+    var budgetSaid = '';
     return textP.then(function (t) {
+      /* Studio 3.10.43 (7): any e-mail: the client's budget stated in it, read on this computer; the newest dated source wins (said once in the Load notes) */
+      var bv = isText ? D.budgetIn(t) : null; if (calc.isNum(bv) && D.applyBudget(state, { budget: bv }, file.name, D.emailDate(file.name, t) || cls.date, 'email')) budgetSaid = '; the client\u2019s premium budget R' + bv + ' p.m. is taken from it (the newest budget)';
+      if (!bq.length) return { msg: file.name + ': ' + (budgetSaid ? 'an e-mail' + budgetSaid + '.' : 'a BrightRock email, but no BrightRock quote is loaded yet, so it was not read.'), warn: !budgetSaid && !!o.block };
       if (isText && !o.block) {                                                                                // found by the listing: only an e-mail that names the CP number of a quote that is here
         var nums = bq.map(function (q) { return String(q.number || '').replace(/\D/g, ''); }).filter(Boolean);
-        if (!nums.some(function (n) { return new RegExp('(^|\\D)' + n + '(\\D|$)').test(t || ''); })) return { skip: true };
+        if (!nums.some(function (n) { return new RegExp('(^|\\D)' + n + '(\\D|$)').test(t || ''); })) return budgetSaid ? { msg: file.name + ': an e-mail' + budgetSaid + '.' } : { skip: true };
       }
       nbs.forEach(function (nb) { progStart(nb); progStep(nb, 15, 'Reading the BrightRock email…'); });
       var end = function (how, text) { nbs.forEach(function (nb) { progEnd(nb, how, text); }); };
@@ -2333,7 +2338,7 @@
       var call = isText ? D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'bremail', text: t, textLabel: 'THE E-MAIL' })
         : toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'bremail' }); });
       return Promise.resolve(call).then(function (r) { return r.data; }).catch(function (e) { failure = e && e.message ? e.message : 'It could not be read.'; return null; }).then(function (data) {
-        if (data && D.isEmptyRead('bremail', data)) { failure = 'it gives no death-related income portion for a quote.'; data = null; }
+        if (data && D.isEmptyRead('bremail', data)) { D.applyBudget(state, data, file.name, cls.date, 'email'); failure = 'it gives no death-related income portion for a quote' + (budgetSaid ? budgetSaid : '') + '.'; data = null; }
         var r = put(file, 'bremail', cls, data, o);
         if (failure) { r.msg = file.name + ': ' + failure; r.warn = true; }
         end(failure ? 'error' : 'done', failure ? 'Email: ' + failure : (r.filled ? 'Email read: income portion filled' : 'Email read: nothing new'));

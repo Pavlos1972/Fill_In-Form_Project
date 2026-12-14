@@ -219,11 +219,11 @@ test('(6) the Overview, the PDF and the Fact Find write-back all go through the 
 });
 
 test('3.10.31: the page version, the reader, the contract revision kkk and the tags', () => {
-  assert.ok(['3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42'].includes(schema.pageVersion)); assert.ok(['3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42'].includes(docs.READER));
+  assert.ok(['3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43'].includes(schema.pageVersion)); assert.ok(['3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43'].includes(docs.READER));
   assert.strictEqual(docs.READS.groupOwn, '3.10.31'); assert.strictEqual(docs.READS.astuteActive, '3.10.31');
   const s = store.blank(), F = 'Membership certificate.pdf'; s.documents = [{ id: 'd1', file: F, block: 'group', how: 'read', reader: '3.10.30' }];
   assert.strictEqual(docs.staleFiles(s)[F], 'group', 'a group certificate read before is read again ONCE');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision kkk[^\n]*childScale[^\n]*fromAstute/);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'folders-ui'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261213[bcdefghi]|20261214a|20261214b|20261214c|20261214d|20261214e)').test(app('overview.html')), f + ' has the new tag'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders-ui\.js\?v=(?:20261213[bcdefghi]|20261214a|20261214b|20261214c|20261214d|20261214e)/, f));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'folders-ui'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261213[bcdefghi]|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f)').test(app('overview.html')), f + ' has the new tag'));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders-ui\.js\?v=(?:20261213[bcdefghi]|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f)/, f));
 });

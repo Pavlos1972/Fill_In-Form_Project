@@ -79,7 +79,7 @@
     if (id === 'fna') return false;          /* Studio 3.8 (Paul, item 9): every FNA is on Needs & shortfall, never a quote tab */
     if (id === 'shortfallQuote' || id === 'reduced' || id === 'comparative') return calc.quotes(state, id).length > 0;
     if (schema.blocksById[id] && schema.blocksById[id].servicing) return calc.reviewQuotes(state, id).length > 0;
-    if (id === 'proposed') return calc.shownProposed(state).length > 0;
+    if (id === 'proposed') return calc.shownProposed(state).length > 0 || calc.requestedProposals(state).length > 0;          // Studio 3.10.43 (4): the section shows 'Requested, not received yet'
     if (id === 'goals') return calc.active(B.goals && B.goals.items).some(function (g) { return g.requested; });
     return false;
   }
@@ -302,7 +302,8 @@
     if (main('shortfallQuote').length) rv.push(card('shortfallQuote', 'New policy: shortfall quote', 'shortfall', W.shortfall.some, 'newq'));
     if (main('reduced').length) rv.push(card('reduced', 'New policy: reduced quote', 'reduced', W.reduced[decisionState(state, 'reduced')] || W.reduced.some, 'newq'));
     var cqs = main('comparative'); if (cqs.length) rv.push(card('comparative', 'New policy: comparative quote', 'fna', 'A quote from ' + (listOf(unique(cqs.map(function (q) { return calc.tradeName(q.insurer); }))) || 'another insurer') + ' to set beside what you have now.', 'newq'));
-    var np = calc.shownProposed(state).length; if (np) rv.push(card('proposed', 'Investments & goals', 'investments', (np === 1 ? 'One investment quote' : capital(words(np)) + ' investment quotes') + ' this review.', 'invgoals'));
+    var np = calc.shownProposed(state).length; if (np) rv.push(card('proposed', 'Investments & goals', 'investments', (np === 1 ? 'One investment quote' : capital(words(np)) + ' investment quotes') + ' this review.', 'invgoals'))
+    else if (calc.requestedProposals(state).length) rv.push(card('proposed', 'Investments & goals', 'investments', 'Investment quotes requested, not received yet.', 'invgoals'));          /* Studio 3.10.43 (4) */
     var gt = sentenceFor(state, 'goals'), gd = calc.active(state.blocks.goals && state.blocks.goals.items).map(function (g) { return g.date; }).filter(Boolean).sort(function (a, b) { var x = schema.parseDMY(a), y = schema.parseDMY(b); return (y ? y.y * 1e4 + y.m * 100 + y.d : 0) - (x ? x.y * 1e4 + x.m * 100 + x.d : 0); })[0];
     if (gt === W.goals.done || gt === W.goals.asked || /^A goal analysis was done for you in /.test(gt)) rv.push(card('goals', 'Goal analysis', 'goals', gt, 'invgoals', gd ? yearChip(state, gd) : null));          // Studio 3.10 (item 12): the year the report was done
     /* Studio 3.10.21 (item 10): a counter offer waiting for the client gets its own card under This review; it opens the counter offer */
