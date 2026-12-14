@@ -90,6 +90,10 @@
       if (d.fna_req === 'Request a quote') std.push('FNA quote' + (d.fna_type && d.fna_type !== 'N/A' ? ' (' + lower(d.fna_type) + ')' : '') + ins(d.fna_ins));
       if (d.sf_req === 'Request a quote') std.push('shortfall quote' + (d.sf_type && d.sf_type !== 'N/A' ? ' (' + lower(d.sf_type) + ')' : '') + ins(d.sf_ins));
       (L.redq || []).filter(function (r) { return r.req === 'Request a quote'; }).forEach(function (r) { std.push('reduced quote' + (r.amt ? ' ' + pm(r.amt) : '') + ins(r.ins)); });
+      /* 6.7 (F11): a benefit change quote names what to change, never an amount p.m. */
+      var chg = function (rows) { var c = (rows || []).filter(function (r) { return r.ben && r.chg; }).map(function (r) { return lower(r.chg) + ' ' + lower(r.ben) + (r.amt ? ' ' + amt(r.amt) : ''); }); return c.length ? ': ' + c.join('; ') : ''; };
+      if (d.bf_chg_req === 'Request a quote') br.push('benefit change quote' + (d.bf_chg_type && d.bf_chg_type !== 'N/A' ? ' (' + lower(d.bf_chg_type) + ')' : '') + chg(L.bfchg));
+      if (d.chg_req === 'Request a quote') std.push('benefit change quote' + (d.chg_type && d.chg_type !== 'N/A' ? ' (' + lower(d.chg_type) + ')' : '') + ins(d.chg_ins) + chg(L.chgq));
       if (d.pref_spend) out.push('Preferred monthly spend on life cover: ' + amt(d.pref_spend) + ' p.m.');
       if (br.length) out.push('BrightRock Fractured quote asked for: ' + br.join(', '));
       if (std.length) out.push('Standard quote asked for: ' + std.join(', '));

@@ -9,7 +9,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const p = await (await b.newContext({ viewport: { width: 1500, height: 1100 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + dir + '/index.html');
-  const val = id => p.evaluate(id => (document.querySelector('[data-f="' + id + '"]') || {}).value, id);
+  const val = id => p.evaluate(id => /^br_/.test(id) ? (FF.app.state.f[id] || {}).v : (document.querySelector('[data-f="' + id + '"]') || {}).value, id);
+  const setPol = async (id, v) => { await p.evaluate(([id, v]) => { FF.store.setField(FF.app.state, id, v); FF.app.redraw(); }, [id, v]); await p.waitForTimeout(250); };      // 6.7 (F16): the policy block is hidden; its ids are written by the skills and the Studio
   const nav = async s => { await p.click('.nav button[data-sec="' + s + '"]'); await p.waitForTimeout(250); };
   const leave = async id => { await p.click('[data-f="' + id + '"]', { clickCount: 1 }); await p.keyboard.press('Tab'); await p.waitForTimeout(250); };
   const typeIn = async (id, t) => { await p.fill('[data-f="' + id + '"]', t); await p.keyboard.press('Tab'); await p.waitForTimeout(300); };
@@ -23,8 +24,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* a BrightRock policy on the cover page: the block appears */
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'has_risk', 'Yes'); FF.store.addRow(FF.app.state, 'risk', { prov: 'BrightRock', spend: 'R 1 607.60' }); FF.app.redraw(); });
   await nav('calc');
-  ok((await text()).includes('Current BrightRock policy'), 'a BrightRock policy is listed: the policy block shows');
-  await typeIn('br_aci', '3');
+  ok(!(await text()).includes('Current BrightRock policy'), 'a BrightRock policy is listed: the policy block stays hidden (6.7 F16)');
+  await setPol('br_aci', '3');
   ok((await val('br_aci')) === '3%', 'the percentage typed as 3 shows 3% when the box is left');
   ok((await val('lc_f_aciv')) === '3%' && (await val('pd_f_aciv')) === '3%' && (await val('ip_aciv')) === '3%' && (await val('dd_aciv')) === '3%', 'all four ACI values show the policy\'s 3%');
   ok(await p.evaluate(() => ['lc_f_aciv', 'pd_f_aciv', 'ip_aciv', 'dd_aciv'].every(id => FF.app.state.f[id].st === 'preset')), 'they are defaults (preset), not answers');
@@ -37,15 +38,15 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await p.evaluate(() => ['lc_f_aciv', 'pd_f_aciv', 'dd_aciv'].every(id => FF.app.state.f[id].st === 'confirmed')), 'typed stays typed in the others');
   await typeIn('dd_aciv', '5');
   ok((await val('lc_f_aciv')) === '5%' && (await val('pd_f_aciv')) === '5%' && (await val('ip_aciv')) === '5%', 'the next ACI typed, in another box, replaces it everywhere');
-  await typeIn('br_aci', '4.5');
+  await setPol('br_aci', '4.5');
   ok((await val('lc_f_aciv')) === '4.5%' && (await val('ip_aciv')) === '4.5%' && (await val('dd_aciv')) === '4.5%', 'a new policy figure replaces them all, over what was typed');
   ok((await val('lc_ccabi')) === '5%' && (await val('dd_abiv')) === '3%', 'the ABI boxes were not touched');
   await typeIn('lc_ccabi', '7'); ok((await val('lc_ccabi')) === '7%', 'an ABI box takes the % too');
 
   /* Dread */
-  await typeIn('br_dd_cover', '400000'); ok((await val('br_dd_cover')) === 'R 400 000.00' && (await val('dd_cover')) === 'R 500 000.00', 'the policy\'s cover of R 400 000 is less: Dread is R 500 000.00');
-  await typeIn('br_dd_cover', '500000'); ok((await val('dd_cover')) === 'R 500 000.00', 'R 500 000 on the policy: R 500 000.00');
-  await typeIn('br_dd_cover', '750000'); ok((await val('dd_cover')) === 'R 750 000.00', 'more than R 500 000 on the policy: the policy\'s amount');
+  await setPol('br_dd_cover', 'R 400 000.00'); ok((await val('br_dd_cover')) === 'R 400 000.00' && (await val('dd_cover')) === 'R 500 000.00', 'the policy\'s cover of R 400 000 is less: Dread is R 500 000.00');
+  await setPol('br_dd_cover', 'R 500 000.00'); ok((await val('dd_cover')) === 'R 500 000.00', 'R 500 000 on the policy: R 500 000.00');
+  await setPol('br_dd_cover', 'R 750 000.00'); ok((await val('dd_cover')) === 'R 750 000.00', 'more than R 500 000 on the policy: the policy\'s amount');
 
   /* no debts */
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'net', 'R 42 538.00'); FF.app.redraw(); });
@@ -61,7 +62,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   fs.writeFileSync(out + '/r39.pdf', Buffer.from(b64, 'base64'));
   const raw = cp.execFileSync('pdftotext', ['-raw', out + '/r39.pdf', '-']).toString().replace(/\s+/g, ' ');
   ok(/Client has no debts/.test(raw), 'the PDF has the note "Client has no debts"');
-  ok(/Current BrightRock policy/.test(raw) && /Yearly premium increase on the policy/.test(raw) && /4\.5%/.test(raw) && /R 750 000\.00/.test(raw), 'the PDF has the policy block with its figures');
+  ok(!/Current BrightRock policy/.test(raw) && !/Yearly premium increase on the policy/.test(raw) && /4\.5%/.test(raw) && /R 750 000\.00/.test(raw), 'the PDF leaves the policy block out (6.7 F16); its figures show in the boxes below');
 
   /* the policy removed: the block goes and the defaults go back */
   await p.evaluate(() => { FF.store.delRow(FF.app.state, 'risk', 0); FF.app.redraw(); });

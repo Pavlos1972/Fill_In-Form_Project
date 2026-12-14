@@ -89,13 +89,13 @@ test('"to verify" is every amber box on every page: the boxes with a starting va
   set(s, 'ma_broker', 'Other broker', 'verify');                       // Broker on record: a box with a starting value (left out of the "not asked" count)
   set(s, 'n_income', 'Some note', 'verify');                          // an optional notes box
   set(s, 'pr_life', 'Priority: client agrees', 'verify');             // an advisor page (Client priorities)
-  set(s, 'br_aci', '10%', 'verify');                                   // the BrightRock page
+  set(s, 'lc_f_aciv', '10%', 'verify');                                // the BrightRock page (6.7, F16: the policy's own block is no longer shown, so one of its ACI boxes)
   set(s, 'cc_notes', 'Summary', 'verify');                            // Admin
   set(s, 'profile', 'Possible match', 'verify');                      // looked up on the internet: verified by hand
   s.f.gender = { v: '', st: 'verify' };                               // amber with nothing in it
   store.addRow(s, 'risk', { prov: 'BrightRock' }, 'verify');
   const ids = store.pending(s, 'verify').map(x => x.id || x.list + ':' + x.i);
-  assert.deepStrictEqual(ids.slice().sort(), ['br_aci', 'cc_notes', 'ma_broker', 'n_income', 'pr_life', 'risk:0'].sort(), ids.join(','));
+  assert.deepStrictEqual(ids.slice().sort(), ['cc_notes', 'dd_aciv', 'ip_aciv', 'lc_f_aciv', 'ma_broker', 'n_income', 'pd_f_aciv', 'pr_life', 'risk:0'].sort(), ids.join(','));
   const secs = store.pending(s, 'verify').map(x => schema.sections.findIndex(y => y.id === x.sec)); assert.deepStrictEqual(secs, secs.slice().sort((a, b) => a - b), 'in the order of the pages');
   assert.ok(!progress(s).verify || progress(s).verify < ids.length, 'the old per-page count missed most of them');
 });

@@ -123,10 +123,9 @@ test('Dread: the greater of R 500 000.00 and the cover that can be recovered fro
   const t = fresh(); withBR(t); set(t, 'br_dd_cover', 'R 750 000.00'); store.delRow(t, 'risk', 0); assert.strictEqual(v(t, 'dd_cover'), 'R 500 000.00', 'no policy any more');
   const std = fresh(); withBR(std); set(std, 'br_dd_cover', 'R 750 000.00'); assert.strictEqual(v(std, 'dds_cover'), 'R 0.00', 'the standard quote is not changed');
 });
-test('the block for the policy shows only when a BrightRock policy is listed', () => {
+test('the block for the policy is never shown (6.7, F16: Paul 14/12); its two boxes stay in the file', () => {
   const b = schema.fieldsById.br_aci && schema.sections.find(x => x.id === 'calc').blocks.find(x => x.title === 'Current BrightRock policy (from the policy schedule)');
-  assert.ok(b && b.cond && b.cond.rowHas);
-  const s = fresh(); assert.strictEqual(calc.showIf(b.cond, store.ctxFor(s)), false);
-  store.addRow(s, 'risk', { prov: 'Old Mutual' }); assert.strictEqual(calc.showIf(b.cond, store.ctxFor(s)), false);
-  withBR(s, 'BrightRock'); assert.strictEqual(calc.showIf(b.cond, store.ctxFor(s)), true);
+  assert.ok(b && b.cond && b.cond.never && b.hide);
+  const s = fresh(); withBR(s, 'BrightRock'); assert.strictEqual(calc.showIf(b.cond, store.ctxFor(s)), false);
+  assert.ok(schema.fieldsById.br_aci && schema.fieldsById.br_dd_cover, 'the ids are kept');
 });

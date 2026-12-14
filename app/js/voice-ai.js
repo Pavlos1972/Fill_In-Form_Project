@@ -141,6 +141,7 @@
     '',
     'Facts with no box. When the newest line states a fact about the client\'s situation that belongs on the form (an amount, a name, a date, a product, a plan, a reason) but you cannot put it in any box or list column of "fields" and "lists" (there is no such box, or you cannot tell which one),',
     'add it to the reply as {"actions": [...], "unplaced": [{"text": "short point in plain words, the figures as said", "section": "<id of the section it belongs in, if you can tell>"}]} so the adviser can see it. Give one entry per fact.',
+    'An "unplaced" point keeps the meaning exactly, above all a "not", "don\'t", "no" or "only": "don\'t increase the life cover, only the severe illness" is "Client does not want the life cover increased; only the severe illness", never "Increase life cover". When the line "continues" the line before it (the same speaker, cut off mid-sentence), read the two together and write one point.',
     'Never put in "unplaced" small talk, a question, an acknowledgement, a remark about the software, something you already gave as an action, or a value that is already in "filled". Leave "unplaced" out when there is nothing.',
     '',
     'Notes. "let me take some notes", "I\'d like to make a couple of notes about ...", "note that down" start the notes (cmd notes). The notes box takes what you give it in "note" actions, so when the line holds the thing to be noted, ALSO give it:',
@@ -291,6 +292,7 @@
       recent: (ctx.recent || []).map(function (l) { return { who: l.who, text: scrub(l.text) }; }),
       newest: { who: who === 'client' ? 'client' : who === 'auto' ? 'unclear' : 'adviser', text: sh.text }
     };
+    if (ctx.continues) body.newest.continues = scrub(String(ctx.continues).slice(0, 600));       // 6.7 (M6): the newest line goes on from this one (the same speaker, cut off at the clip limit): read them as one sentence
     body.today = todayText();
     var wk = clock(); wk = new Date(wk.getFullYear(), wk.getMonth(), wk.getDate() + 7);
     body.a_week_from_today = DAYS[wk.getDay()] + ' ' + (wk.getDate() < 10 ? '0' : '') + wk.getDate() + '/' + (wk.getMonth() + 1 < 10 ? '0' : '') + (wk.getMonth() + 1) + '/' + wk.getFullYear();
@@ -626,10 +628,24 @@
   }
   /* An amount in a "heard but not placed" note that nobody said: "about even a month" has no figure, so "R 6 000" in its note was made up. Figures under 100 (ages, years, counts) are not checked. -> true when one is not in the talk. */
   var AFR_NUM = /\b(?:duisend|honderd|miljoen|sewe|agt|nege|vyftig|sestig|sewentig|tagtig|negentig|twintig|dertig|veertig|vyf|ses|drie)\b/i;
+  /* 6.7 (F5): the times in a point ("14:00", "14h00", "2 pm", "2:30pm") must be times in the source, compared as hh:mm. */
+  function timesIn(t) {
+    var out = [], re = /\b(\d{1,2})\s?(?::|h)\s?(\d{2})\s?(am|pm|a\.m\.|p\.m\.)?|\b(\d{1,2})\s?(am|pm|a\.m\.|p\.m\.)/gi, m;
+    while ((m = re.exec(String(t || '')))) {
+      var h = +(m[1] || m[4]), mi = m[2] ? +m[2] : 0, ap = String(m[3] || m[5] || '').toLowerCase().replace(/\./g, '');
+      if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+      if (h <= 23 && mi <= 59) out.push(h * 60 + mi);
+    }
+    return out;
+  }
+  function ungroundedTime(itemText, saidText) { var have = timesIn(saidText); return timesIn(itemText).some(function (x) { return have.indexOf(x) < 0; }); }
   function ungroundedAmount(itemText, saidText) {
     if (AFR_NUM.test(String(saidText == null ? '' : saidText))) return false;          // 5.6: amounts said in Afrikaans words cannot be read here, so they are not called made up
     var said = numbersSaid(saidText), found = [], re = /R\s?\d[\d\s,.]*(?:\s?(?:k|m|million))?|\b\d{1,3}(?:[ ,]\d{3})+(?:\.\d+)?\b|\b\d{3,}(?:\.\d+)?(?:\s?(?:k|m|million))?\b/gi, m;
-    while ((m = re.exec(String(itemText == null ? '' : itemText)))) found.push(m[0]);
+    /* 6.7 (F5, a real meeting): a date or a time is never an amount: "Thursday 17/12/2026 at 14:00" dropped the appointment point as "an amount not said" (2026). */
+    var plain = String(itemText == null ? '' : itemText).replace(/\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\b/g, ' ').replace(/\b\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}\b/g, ' ').replace(/\b\d{1,2}\s?(?::|h)\s?\d{2}\b/g, ' ')
+      .replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(?:19|20)\d{2}\b/gi, ' ').replace(/\b(?:in|by|from|since|until|of|year)\s+(?:19|20)\d{2}\b/gi, ' ');
+    while ((m = re.exec(plain))) found.push(m[0]);
     return found.some(function (x) {
       var v = numbersSaid(x.replace(/^R\s?/i, '')); v = v.length ? v[0] : null;
       if (v == null || v < 100) return false;
@@ -837,6 +853,7 @@
         var why = pointSourceWhy(p, facts);
         var drop = function (w) { if (!dropped.some(function (d) { return pointKey(d.text) === k; })) dropped.push({ text: t, why: w }); };       // asked twice (the notes it skipped): a removed point is named once
         if (why) { drop(why); return; }
+        if (ungroundedTime(t, source)) { drop('it holds a time that is not in the form'); return; }       // 6.7 (F5): a time is checked as a time, never as an amount
         if (ungroundedAmount(t, source)) { drop('it holds an amount that is not in the form'); return; }       // 3.7: a point holding an amount (100 or more) that is nowhere in the facts was made up and is dropped
         var g = +(p && p.group); seen[k] = 1; points.push(t); sources.push({ text: t, from: String(p.from).trim(), said: p.said ? String(p.said).trim() : '' }); groups.push(g >= 1 && g <= 10 && Math.floor(g) === g ? g : 0);       // 5.9: the group Claude gave (0: placed by the page from its words)
       });
@@ -868,5 +885,5 @@
   }
   function actionPoints(opts) { return actionPointsFull(opts).then(function (r) { return r.points; }); }
 
-  return { POINTS_SYSTEM: POINTS_SYSTEM, todayText: todayText, setClock: setClock, focusPoints: focusPoints, FOCUS_SYSTEM: FOCUS_SYSTEM, actionPoints: actionPoints, actionPointsFull: actionPointsFull, pointSourceWhy: pointSourceWhy, numbersSaid: numbersSaid, ungroundedAmount: ungroundedAmount, verifySaid: verifySaid, directToSitamah: directToSitamah, ACTIONS_SYSTEM: ACTIONS_SYSTEM, summarise: summarise, SUMMARY_SYSTEM: SUMMARY_SYSTEM, decide: decide, sweep: sweep, sweepRequest: sweepRequest, SWEEP_SYSTEM: SWEEP_SYSTEM, points: points, warm: warm, reconcile: reconcile, setShare: setShare, sharing: sharing, thinkingFor: thinkingFor, prepare: prepare, buildRequest: buildRequest, cachedRequest: cachedRequest, normalize: normalize, extractJson: extractJson, scrub: scrub, shield: shield, SYSTEM: SYSTEM };
+  return { POINTS_SYSTEM: POINTS_SYSTEM, todayText: todayText, setClock: setClock, focusPoints: focusPoints, FOCUS_SYSTEM: FOCUS_SYSTEM, actionPoints: actionPoints, actionPointsFull: actionPointsFull, pointSourceWhy: pointSourceWhy, numbersSaid: numbersSaid, ungroundedAmount: ungroundedAmount, ungroundedTime: ungroundedTime, verifySaid: verifySaid, directToSitamah: directToSitamah, ACTIONS_SYSTEM: ACTIONS_SYSTEM, summarise: summarise, SUMMARY_SYSTEM: SUMMARY_SYSTEM, decide: decide, sweep: sweep, sweepRequest: sweepRequest, SWEEP_SYSTEM: SWEEP_SYSTEM, points: points, warm: warm, reconcile: reconcile, setShare: setShare, sharing: sharing, thinkingFor: thinkingFor, prepare: prepare, buildRequest: buildRequest, cachedRequest: cachedRequest, normalize: normalize, extractJson: extractJson, scrub: scrub, shield: shield, SYSTEM: SYSTEM };
 });

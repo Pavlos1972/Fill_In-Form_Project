@@ -32,7 +32,7 @@
   function rememberHandle(h) { return idb(function (st, done) { var r = h ? st.put(h, 'current') : st.delete('current'); r.onsuccess = function () { done(true); }; r.onerror = function () { done(null); }; }); }
   function recallHandle() { return idb(function (st, done) { var r = st.get('current'); r.onsuccess = function () { done(r.result || null); }; r.onerror = function () { done(null); }; }); }
   function loadDraft() { try { var t = localStorage.getItem(DRAFT_KEY); return t ? store.fromJSON(t) : null; } catch (e) { return null; } }
-  function touch() { dirty = true; onDisk = false; saveDraft(); refreshChrome(); if (cur === 'admin' && typeof paSoon === 'function') paSoon(); if (cur === 'prio' && typeof focusSoon === 'function') focusSoon(); }
+  function touch() { dirty = true; onDisk = false; saveDraft(); refreshChrome(); spouseSoon(); if (cur === 'admin' && typeof paSoon === 'function') paSoon(); if (cur === 'prio' && typeof focusSoon === 'function') focusSoon(); }
   /* A South African ID number holds the date of birth (YYMMDD), and the date of birth always follows it: when the ID number is entered or changed,
      the date goes into the date of birth box, replacing whatever was there (a date entered before the ID, or the date of the previous ID), and a note says so.
      A date typed or said after the ID is left as it is (the Checks panel warns when it does not match). The date takes the status of the ID number:
@@ -277,18 +277,72 @@
     if (!w) download(makePdf().output('blob'), store.pdfFileName(state) + '.pdf');
   }
   /* Opens a saved client. With Chrome's file picker the file is remembered, so Save writes back to it. */
+  /* 6.7 (F13, Paul 14/12): the spouse is also a client: her or his own Fact Find, found in the connected folders, gives the spouse's telephone, occupation and date of marriage (amber, empty boxes only).
+     Looked for once per spouse name, a moment after it is typed or a file is opened; a folder not yet open to this page is never asked for. */
+  var spouseTried = '', spouseTimer = null;
+  function spouseSoon() {
+    var who = store.spouseWho(state), FU = window.FF && FF.foldersUI;
+    if (!who || !FU || !FU.factFindFile) return;
+    var key = (who.fname + '|' + who.sname + '|' + ((state.f.fname && state.f.fname.v) || '')).toLowerCase();
+    if (key === spouseTried || !['sp_tel', 'sp_occ', 'marr_date'].some(function (id) { return state.f[id] && (String(state.f[id].v || '').trim() === '' || state.f[id].st === 'preset'); })) return;
+    clearTimeout(spouseTimer);
+    spouseTimer = setTimeout(function () {
+      spouseTried = key;
+      FU.factFindFile({ sname: who.sname, fname: who.fname }, false).then(function (r) {
+        if (!r || !r.text || store.spouseWho(state) == null) return;
+        var got = store.spouseFill(state, r.text);
+        if (!got.length) return;
+        touch(); redraw();
+        toast('Spouse details filled from ' + who.fname + '\u2019s own Fact Find (' + got.map(function (id) { return schema.fieldsById[id].l; }).join(', ') + '): amber, please check them.', 8000);
+      }, function () { /* no connected folder: nothing to do */ });
+    }, 1500);
+  }
   function openFile(file, handle) {
     var r = new FileReader();
     r.onload = function () {
       try {
         var opened = store.fromJSON(r.result); logBoundary();
+        backupNow('replaced by Open');                                                               // 6.7 (S1): kept before it is replaced
         state = opened; vmFreshForm(); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, '');
-        dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name);
+        dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name); spouseSoon();
       } catch (e) { toast(e.message || 'Could not open that file.'); }
     };
     r.readAsText(file);
   }
+  /* 6.7 (S1-S3, Paul 14/12: a real meeting's Fact Find was never found saved): a form with unsaved changes is never replaced without a question, and what is replaced is kept as a backup (Recover…). */
+  function backupNow(why) { if (!dirty && onDisk) return false; try { return !!(FS && FS.keepBackup(store.toJSON(state), ffWho(), why)); } catch (e) { return false; } }
+  function askUnsaved(what, go) {
+    if (!dirty || onDisk) return go();
+    var d = document.createElement('dialog'), who = store.clientName(state) || 'this client';
+    d.innerHTML = '<h2>Unsaved changes</h2><p class="help">The Fact Find for ' + esc(who) + ' has changes that are not saved. ' + esc(what) + '</p>' +
+      '<div class="dlg-actions"><button class="btn ghost small" id="unsCancel" type="button">Cancel</button><span class="grow"></span><button class="btn ghost small" id="unsGo" type="button">Continue without saving (keep a backup)</button><button class="btn small" id="unsSave" type="button">Save first</button></div>';
+    document.body.appendChild(d);
+    var close = function () { d.close(); d.remove(); };
+    d.querySelector('#unsCancel').addEventListener('click', close);
+    d.querySelector('#unsGo').addEventListener('click', function () { close(); if (backupNow('replaced without saving')) toast('A backup of the unsaved work is kept: Settings, Recover unsaved work\u2026', 7000); go(); });
+    d.querySelector('#unsSave').addEventListener('click', function () { close(); Promise.resolve(saveJson(false)).then(function () { if (!dirty) toast('Saved. Now click Open\u2026 again.', 7000); else toast('Not saved, so nothing else was opened.', 7000); }, function () { toast('Not saved, so nothing else was opened.', 7000); }); });
+    d.showModal(); d.querySelector('#unsSave').focus();
+  }
+  function recoverList() {
+    var list = FS ? FS.backups() : [];
+    if (!list.length) { toast('No replaced unsaved work is kept in this browser.'); return; }
+    var d = document.createElement('dialog');
+    d.innerHTML = '<h2>Recover unsaved work</h2><p class="help">Forms with unsaved changes that were replaced in this browser (newest first). Opening one replaces what is on screen (it is kept here too).</p><ul class="recover">' +
+      list.map(function (b, i) { return '<li><button class="btn ghost small" type="button" data-rec="' + i + '">' + esc([b.who && b.who.fname, b.who && b.who.sname].filter(Boolean).join(' ') || 'New client') + ', ' + esc(new Date(b.at).toLocaleString()) + (b.why ? ' (' + esc(b.why) + ')' : '') + '</button></li>'; }).join('') +
+      '</ul><div class="dlg-actions"><span class="grow"></span><button class="btn small" id="recClose" type="button">Close</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#recClose').addEventListener('click', function () { d.close(); d.remove(); });
+    d.querySelectorAll('[data-rec]').forEach(function (btn) { btn.addEventListener('click', function () {
+      var b = list[+btn.dataset.rec]; d.close(); d.remove();
+      try { backupNow('replaced by a recovered copy'); state = store.fromJSON(b.text); vmFreshForm(); fileHandle = null; fileBase = ''; dirty = true; onDisk = false; cur = 'info'; saveDraft(); redraw(); toast('Recovered the unsaved work: Save it now.', 8000); } catch (e) { toast('Could not recover that copy.'); }
+    }); });
+    d.showModal();
+  }
   function chooseFile() {
+    if (dirty && !onDisk) return askUnsaved('Opening another file replaces them.', chooseFileNow);
+    chooseFileNow();
+  }
+  function chooseFileNow() {
     if (!window.showOpenFilePicker) { $('#fileIn').click(); return; }
     window.showOpenFilePicker({ id: 'fact-find-data', types: [{ description: 'Fact Find', accept: { 'application/json': ['.json'] } }] })
       .then(function (hs) { return hs[0].getFile().then(function (f) { openFile(f, hs[0]); }); })
@@ -518,6 +572,7 @@
     if (b.help) inner += '<p class="help">' + esc(b.help) + '</p>';
     if (b.apptprompt && b.fields) inner += gridHTML(b, c) + apptPromptHTML(); else if (b.protector) inner += protectorHTML(b, c); else if (b.actions) inner += paHTML(b, c); else if (b.focus) inner += focusHTML(b, c); else if (b.endline) inner += endLineHTML(b); else if (b.fields) inner += gridHTML(b, c);
     if (b.list && schema.lists[b.list].fold) inner += foldHTML(b.list);
+    else if (b.list && b.listCond && !calc.showIf(b.listCond, c)) { /* 6.7 (F11): the What to change list shows once its quote is asked for */ }
     else if (b.list) { if (!b.title && !notitle && schema.lists[b.list].title !== sec.title) inner += '<div class="block-title">' + esc(schema.lists[b.list].title) + '</div>'; inner += listHTML(b.list); }
     if (b.note) inner += '<p class="blocknote">' + esc(b.note) + '</p>';
     return h + (ok ? inner : '<div class="off" inert>' + inner + '</div>');
@@ -528,7 +583,7 @@
     var gone = function (x) { return x && x.condMsg && !calc.showIf(x.cond, c) && !calc.showIf('own' in x ? x.own : x.cond, c); };
     var h = '<div class="lanes"><div class="lh br"><b>BrightRock: Fractured</b><span>built on the BrightRock Risk Calculation page</span><button type="button" class="btn ghost" data-sec="calc">Open BrightRock Risk Calculation &rarr;</button></div>' +
       '<div class="lh std"><b>Standard</b><span>every other insurer (BrightRock too, when it is a standard quote)</span></div>';
-    ['fna', 'sf', 'lfl', 'red'].forEach(function (row) {
+    ['fna', 'sf', 'lfl', 'red', 'chg'].forEach(function (row) {
       var a = pick('br', row), b = pick('std', row);
       if (gone(a) && gone(b)) { h += '<div class="lc both"><div class="block-title">' + esc(a.title) + '</div><div class="note">' + esc(a.condMsg) + '</div></div>'; return; }
       h += '<div class="lc br">' + blockHTML(a, sec, c) + '</div><div class="lc std">' + blockHTML(b, sec, c) + '</div>';
@@ -786,6 +841,7 @@
     $('#nav').innerHTML = nav;
   }
   function refreshChrome() {
+    if (!dirty || onDisk) { var ub = document.getElementById('unsavedBar'); if (ub) ub.remove(); }          // 6.7 (S4): saved, so the red bar goes
     if ((state.unplaced || []).length) {                                                            // 3.8: a "heard but not placed" item the form now covers is closed (the five children are on the form now)
       var closedNow = state.unplaced.filter(function (u) { return store.unplacedCovered(state, u); }).map(function (u) { return u.text; });
       if (closedNow.length && store.closeCovered(state, typeof vm === 'object' && vm ? vm.unplacedSeen : null)) { closedNow.forEach(function (t) { if (typeof vmLog === 'function') vmLog('closed, the form holds it now: ' + t.slice(0, 80)); }); if (typeof unplacedRender === 'function') unplacedRender(); }
@@ -1036,6 +1092,7 @@
 
   $('#btnNew').addEventListener('click', newClient);
   $('#btnOpen').addEventListener('click', chooseFile);
+  if ($('#btnRecover')) $('#btnRecover').addEventListener('click', function () { var dlg = $('#settings'); if (dlg && dlg.open) dlg.close(); recoverList(); });          // 6.7 (S4): in Settings, so the top bar stays one row
   $('#fileIn').addEventListener('change', function (e) { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; });
   $('#btnSave').addEventListener('click', function () { saveJson(false); });
   $('#btnSaveAs').addEventListener('click', function () { saveJson(true); });
@@ -2179,6 +2236,11 @@
     return p(Math.floor(q / 60) % 24) + ':' + p(q % 60);
   }
   function meetingText() { var d = util.parseDate(state.f.date && state.f.date.v) || util.parseDate(util.isoToday()); return d ? util.weekdayName(d) + ' ' + util.formatDate(d) : ''; }
+  /* 6.7 (M6): a line cut off at the clip limit is continued by the next line of the same speaker: the two are read together (Claude is told the earlier part). */
+  function vmContinues(entry, recent) {
+    var e = entry || vmCur, p = recent && recent.length ? recent[recent.length - 1] : null;
+    return e && p && p.who === e.who && p.m && p.m.cut && (!e.at || !p.at || e.at - p.at < 8000) ? String(p.text || '') : '';
+  }
   function vmAsk(who, text, note, entry, keep) {
     var t0 = Date.now(), set = FF.lookup.getSettings(), tcr = vm.target ? vmCellRef(vm.target) : null, tid = !vm.noteMode && vm.target && !/^count:/.test(vm.target) && vmField(vm.target) ? (tcr ? tcr.list + '.' + tcr.k : vm.target) : null, fl = vmFilled(), aw = vmAwaiting(), tgt = vm.target;
     var rows = {}, sec = cur; Object.keys(state.l).forEach(function (k) { rows[k] = state.l[k].map(function (r) { return JSON.parse(JSON.stringify(r.d)); }); });    // the rows and the section as they are now, whenever the request is made
@@ -2190,7 +2252,7 @@
       return VAI.decide({
         apiKey: set.apiKey, ask: !set.apiKey && FF.voiceBackend && FF.voiceBackend.available ? FF.voiceBackend.ask : null, model: set.voiceModel, hedgeMs: 3500, idx: vidx, who: who, text: text, fetchImpl: entry || vmCur ? loggedFetch(entry || vmCur) : meteredFetch,
         ctx: { emptied: vmEmptiedList(), meeting: meetingText(), started: meetingStarted(), sectionId: sec, targetId: tid, targetRow: tcr ? tcr.i + 1 : null, targetValue: tv, targetFilled: tfilled, alternatives: entry && entry.m && entry.shown === entry.text ? entry.m.also : null, filled: fl.filled, filledPrivate: fl.filledPrivate, hidden: vmHiddenMap(), awaiting: aw.awaiting, privateHeld: aw.held, note: note, concluded: Object.keys(vm.done),
-          listRows: function (key) { return rows[key] || []; }, recent: recent }
+          listRows: function (key) { return rows[key] || []; }, recent: recent, continues: vmContinues(entry, recent) }
       }).then(function (r) { vmSlotFree(); return r; }, function (e) { vmSlotFree(); throw e; });
     }).then(function (r) { vm.busy--; vmRender(); if (entry) entry.claudeMs = Date.now() - t0; return r; }, function (err) {
       vm.busy--; vmRender();
@@ -2318,14 +2380,36 @@
   /* "Remove debt 2", "delete the car debt": the debt goes completely, the others are renumbered, nothing is asked first; "undo" brings it back. */
   function vmRemoveDebt(text, entry) {
     if (vm.noteMode || vm.wipe || (entry && entry.who === 'client') || !state.l.debts.length) return false;
-    var cur = vm.rowCur.debts == null ? -1 : vm.rowCur.debts, ref = V.removeDebtRef(text, state.l.debts.map(function (r) { return r.d; }), cur);
+    if (!V.removalAllowed(text, cur)) return false;                                               // 6.7 (F1): quote talk, or the Client priorities page, never edits the Debts list
+    var curRow = vm.rowCur.debts == null ? -1 : vm.rowCur.debts, ref = V.removeDebtRef(text, state.l.debts.map(function (r) { return r.d; }), curRow);
     if (!ref) return false;
     var was = vmCur; vmCur = entry || vmCur;
     try {
       if (ref.error) { vmLog('did not remove a debt: ' + ref.error); toast('No debt was removed: ' + ref.error + '.'); return true; }
-      (ref.is || [ref.i]).slice().sort(function (a, b) { return b - a; }).forEach(function (i) { vmRemoveRow('debts', i); });          // the last first, so the numbers of the others do not move
+      vmAskRemove('debts', ref.is || [ref.i]);                                                     // 6.7 (F1): asked first; removed only on a yes
     } finally { vmCur = was; }
     return true;
+  }
+  /* 6.7 (F1, Paul 14/12): a row is taken away only after a yes. The question names the row(s); a yes within 90 seconds removes them (and "undo" still brings them back), a no or anything else keeps them. */
+  function vmAskRemove(list, is) {
+    var rows = state.l[list], names = is.map(function (i) { return list === 'debts' ? vmDebtName(rows[i], i) : (schema.lists[list].cards || 'row') + ' ' + (i + 1); });
+    vm.removeAsk = { list: list, is: is.slice(), names: names, at: Date.now(), keys: is.map(function (i) { return JSON.stringify(rows[i].d); }) };
+    vmLog('asked before removing ' + names.join(' and ') + ': waiting for a yes');
+    toast('Remove ' + names.join(' and ') + '? Say yes to remove, or no to keep.', 9000);
+    return true;
+  }
+  function vmRemoveAnswer(text) {
+    var ask = vm.removeAsk; if (!ask) return false;
+    var ans = V.wipeAnswer(text); vm.removeAsk = null;
+    if (ans === 'yes' && Date.now() - ask.at < 90000) {
+      var rows = state.l[ask.list], ok = ask.is.every(function (i, k) { return rows[i] && JSON.stringify(rows[i].d) === ask.keys[k]; });
+      if (!ok) { vmLog('did not remove: the rows changed since the question'); return true; }
+      ask.is.slice().sort(function (a, b) { return b - a; }).forEach(function (i) { vmRemoveRow(ask.list, i); });          // the last first, so the numbers of the others do not move
+      return true;
+    }
+    if (ans === 'no') { vmLog('kept ' + ask.names.join(' and ') + ' (the answer was no)'); toast('Kept ' + ask.names.join(' and ') + '.'); return true; }
+    vmLog('kept ' + ask.names.join(' and ') + ': no yes was said');
+    return false;
   }
   /* A row taken away completely (3.6): the rows after it are renumbered, "undo" brings it back, and it is remembered as taken away on purpose: the catch-up check may not put what it held back, and the "do not refill" marks
      of the rows after it move up with them. */
@@ -2371,7 +2455,8 @@
         if (vmCur && !SAID_CLEAR.test(vmCur.text)) { vmLog('did not remove a row: the words were not said'); return; }
         var rrn = state.l[a.list].length, rri = a.row === 'last' ? rrn - 1 : a.row - 1;
         if (rri < 0 || rri >= rrn) { vmLog('did not remove a row: there is no ' + (schema.lists[a.list].cards || 'row').toLowerCase() + ' ' + a.row); return; }
-        return void vmRemoveRow(a.list, rri);
+        if (a.list === 'debts' && vmCur && !V.removalAllowed(vmCur.text, cur)) { vmLog('did not remove a debt: the talk was about quotes or the Client priorities page'); return; }       // 6.7 (F1)
+        return void vmAskRemove(a.list, [rri]);
       }
       case 'note':
         if (!vm.noteMode) vmStartNotes({});                                     // a note with no "let me take some notes" before it starts them
@@ -2475,7 +2560,9 @@
     }
     if ((id === 'next_appt' || id === 'next_time') && id !== vm.target) {                                        // a date said about something else ("give me a call again on the 21st") is not the appointment (3.6)
       var talk = vm.recent.slice(-4).map(function (e) { return e.text; }).concat([said]).join(' ');
-      if (!/\b(?:appointment|next meeting|follow[- ]?up|see you (?:again|next)|meet again|next time we|catch up|come back to you|set up (?:our|the) next)\b/i.test(talk)) {
+      var same = String(state.f[id] && state.f[id].v || '').trim() !== '' && String(res.value).replace(/\D/g, '') === String(state.f[id].v).replace(/\D/g, '') && /\d/.test(String(res.value));       // 6.7 (M7): the box already holds it: never "not placed"
+      if (same) { vmLog('left ' + label + ' as it is: it already holds ' + state.f[id].v); return true; }
+      if (!/\b(?:appointment|next meeting|meeting request|meeting invite|new meeting|send (?:you )?(?:a|the) (?:meeting|invite)|follow[- ]?up|see you (?:again|next)|meet again|next time we|catch up|come back to you|set up (?:our|the) next)\b/i.test(talk)) {
         vmLog('did not fill ' + label + ': the talk was not about the next appointment');
         vmUnplace({ text: label + ': ' + vmShown(id, res.value) + ' was said, but not about the next appointment', why: 'the talk was about something else', sec: f && f.sec });
         return true;
@@ -2513,6 +2600,12 @@
   }
   /* One after another, so a note written by Claude lands before the next thing in the line. */
   function vmRun(actions) {
+    if (vmCur && vmCur.text) {                                   // 6.7: the last check with the lines before this one (F2, F3, F4, F9, F10, M9)
+      var gi = vm.recent.indexOf(vmCur), gprev = (gi >= 0 ? vm.recent.slice(Math.max(0, gi - 3), gi) : vm.recent.slice(-4, -1)).filter(function (x) { return !vmCur.at || !x.at || vmCur.at - x.at <= 120000; });
+      var guarded = V.guardLine(actions, { text: vmCur.text, who: vmCur.who, prev: gprev.map(function (x) { return { text: x.text, who: x.who }; }), value: function (id) { return state.f[id] ? state.f[id].v : ''; } });
+      (guarded.dropped || []).forEach(function (d) { vmLog('left out ' + (d.a.field || d.a.section || (d.a.cmd && d.a.cmd.type) || d.a.do) + ': ' + d.why); });
+      actions = guarded;
+    }
     if (vm.run) actions = actions.filter(function (a) { return !(/^(?:fill|confirm|cell)$/.test(a.do) && a.field === vm.run.box); });   // the number being said owns its box until it is complete
     if (vm.erun) actions = actions.filter(function (a) { return !(/^(?:fill|confirm|cell)$/.test(a.do) && a.field === vm.erun.box); });   // and so does an email address
     actions.forEach(function (a, i) {                            // a section that is finished is followed by the next one, unless the same line goes somewhere else itself
@@ -2599,7 +2692,9 @@
     if (!entry || entry.who === 'adviser' || vm.noteMode || vm.wipe) return Promise.resolve();
     var ri = vm.recent.indexOf(entry); if (ri < 1) return Promise.resolve();
     var text = entry.text, words = text.split(/\s+/).filter(Boolean).length, said = text;
-    var prevs = vm.recent.slice(Math.max(0, ri - 3), ri).filter(function (e) { return e.who !== 'client' && entry.at - e.at <= RB_WINDOW && (entry.who !== 'unclear' || e.who === 'adviser' || vmReadBack(e.text) || /\?\s*$/.test(String(e.shown || e.text))); });
+    /* 6.7 (M10, a real meeting): "Yeah, yeah" about the legacy plan also confirmed the will date read out two questions earlier. Only what was read in the line just before is agreed to (the adviser's last line). */
+    var lastOther = entry.who === 'unclear' ? vm.recent[ri - 1] : null; for (var lk = ri - 1; !lastOther && lk >= 0 && lk >= ri - 3; lk--) { if (vm.recent[lk].who !== entry.who) { lastOther = vm.recent[lk]; break; } }          // one microphone: the line just before
+    var prevs = (lastOther ? [lastOther] : []).filter(function (e) { return e.who !== 'client' && entry.at - e.at <= RB_WINDOW && (entry.who !== 'unclear' || e.who === 'adviser' || vmReadBack(e.text) || /\?\s*$/.test(String(e.shown || e.text))); });
     if (!prevs.length) return Promise.resolve();
     var agrees = words <= 8 && V.isConfirm(text, true), ids = [];
     vidx.fields.forEach(function (f) {
@@ -2667,6 +2762,10 @@
     if (!strict && !tail && !(run && tk.length <= 14 && d.length >= 3 && !RUN_UNITS.test(raw))) return null;
     if (!d) return run ? { hold: true, note: 'still holding ' + vmGroup(box, run.d) + ' (' + run.d.length + ' of ' + run.want + ' digits): waiting for the rest' } : null;
     var len = numLen(box), phone = !idLike(box), want = function (x) { return phone && /^27/.test(x) ? 11 : len; };
+    /* 6.7 (F8, a real meeting): "Yeah, 0411" after the number was read back repeats part of it to agree: it never starts the number again. The same digits said again while a number is held are not added twice. */
+    var held = vmValue(box).replace(/\D/g, ''), agrees = /^(?:yes|yeah|yep|yup|ja|correct|right|that s right|thats right|exactly)\b/.test(V.norm(raw));
+    if (!run && held.length >= want(held) && d.length < held.length && held.indexOf(d) >= 0 && (agrees || held.slice(-d.length) === d)) return null;
+    if (run && d.length >= 3 && run.d.slice(-d.length) === d && agrees) return { hold: true, note: 'still holding ' + vmGroup(box, run.d) + ': the digits said again were not added twice' };
     if (!run && (d.length < 2 || !(named || !vm.answered || vmValue(box) === '' || d.charAt(0) === '0'))) return null;
     if (!run && d.length >= want(d)) return null;  // the whole number in one line: read as usual
     var all = (run ? run.d : '') + d;
@@ -2750,10 +2849,13 @@
     var r = vm.erun; vm.erun = null;
     if (!r) return;
     var part = V.spokenEmail(vmEmailText(r.t));
-    if (/^[^@\s]+@[^@\s]+$/.test(part) && vmApply(r.box, { kind: 'fill', value: vmEmailNames(part).value, status: 'verify' })) { vmLog('the email address was not finished: put in the box as heard, check it'); toast('The email address was not finished. Check it, or say it again.'); }
-    else if (part && part.length >= 3 && /[a-z]/i.test(part) && vmApply(r.box, { kind: 'fill', value: part, status: 'verify' })) {          // what was heard, without the part after the @: it is shown, amber, and said
-      vmNote(r.box, 'No @ yet: type the address, or ask the client for the part after the @'); vmLog('the email address was not finished (no @ yet): put in the box as heard'); toast('The email address was not finished: no @ yet. Type it, or ask the client for the part after the @.');
+    /* 6.7 (F7, a real meeting): half an address (no @, or no domain after it) is never written into the box: it is held as heard-but-not-placed, so the box stays empty until the whole address is said or typed. */
+    if (part && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(part)) {
+      if (part.length >= 3 && /[a-z]/i.test(part)) vmUnplace({ text: (r.box === 'wemail' ? 'Work e-mail' : 'Personal e-mail') + ', heard only in part: ' + part, why: 'the e-mail address was not finished (' + (part.indexOf('@') < 0 ? 'no @' : 'no domain') + '): nothing was written; type it, or ask the client again', sec: 'info' });
+      vmLog('the email address was not finished: nothing was written, held as not placed'); toast('The email address was not finished: nothing was written. Type it, or ask the client again.');
+      return;
     }
+    if (/^[^@\s]+@[^@\s]+$/.test(part) && vmApply(r.box, { kind: 'fill', value: vmEmailNames(part).value, status: 'verify' })) { vmLog('the email address was not finished: put in the box as heard, check it'); toast('The email address was not finished. Check it, or say it again.'); }
     else vmLog('the email address was not finished: nothing was filled');
   }
   /* The address in what was said, or '' when it is not yet one. Not V.interpret: for an email box that reads "no" or "not" anywhere in the words as "I have no email address" ("full one, not defenses, at gmail.com" came out as None). */
@@ -2977,12 +3079,17 @@
         return closing.then(function () { return vmProcessAuto(rest, entry); });
       }
     }
+    if (vm.removeAsk && vmRemoveAnswer(text)) return Promise.resolve();   // 6.7 (F1): the yes or no to "Remove debt 2?"
     if (vmRemoveDebt(text, entry)) return Promise.resolve();             // "remove debt 2": done here, never left to Claude
     vmNoMoreDebts(text, entry);                                         // "no more debts": the line is written under the last debt, and the line is read as usual
     if (entry && entry.quick) return vmCheckQuick(text, entry);
     if (vmEditDigits(text)) return Promise.resolve();                    // "add an 8 to the end"
     if (vmClearNamed(text)) return Promise.resolve();                    // "scratch the first name and the surname"
     var pl = vmPlanFor(text, entry);
+    if (!pl.actions.some(function (a) { return a.field && /^pr_/.test(a.field); })) {        // 6.7 (M8): "that's not a priority right now" goes to the area the talk was about
+      var pri = V.priorityFor(text, vm.recent.slice(-5, -1).map(function (e) { return e.text; }), schema);
+      if (pri && state.f[pri.field] && state.f[pri.field].st !== 'confirmed' && state.f[pri.field].v !== pri.value) { pl.actions.push({ do: 'fill', field: pri.field, res: { kind: 'fill', value: pri.value, status: 'heard' }, tentative: false }); }
+    }
     var startsNotes = pl.actions.some(function (a) { return a.do === 'cmd' && a.cmd && a.cmd.type === 'notes'; });   // this computer's guess that the notes begin is not trusted: "in the notes", "scratch all notes" and "deleting so stop notes" all looked like it, and the notes then took the next ten lines
     var words = text.split(/\s+/).length, onlyCommand = pl.actions.length > 0 && pl.actions.every(function (a) { return (a.do === 'cmd' && !(vmAIReady() && /^(?:undo|clear|clearAll)$/.test(a.cmd && a.cmd.type))) || (a.do === 'done' && a.via === 'said'); }) && words <= 10 && !startsNotes;   // an adviser's "that concludes the debts" is plain enough to follow without asking Claude; undo and clear destroy work: with Claude available it decides, from the lines before, whether they were really asked for
     /* A bare "yes" or "correct" may agree to several boxes that were just read back: Claude decides which, from the lines before it. */
@@ -3364,8 +3471,17 @@
     });
     lsn.start();
   }
+  /* 6.7 (S4): listening stopped with changes not saved: a red bar says so until the form is saved. */
+  function unsavedBar() {
+    var old = document.getElementById('unsavedBar'); if (old) old.remove();
+    if (!dirty || onDisk) return;
+    var b = document.createElement('div'); b.id = 'unsavedBar'; b.className = 'syncbar unsaved'; b.setAttribute('role', 'alert');
+    b.innerHTML = '<span><b>Meeting not saved</b> - the changes of this meeting are only in this browser.</span><button type="button" class="btn small" id="unsavedSave">Save now</button>';
+    document.body.appendChild(b);
+    b.querySelector('#unsavedSave').addEventListener('click', function () { Promise.resolve(saveJson(false)).then(function () { if (!dirty) b.remove(); }); });
+  }
   function listenStop() {
-    if (lsn) { var l = lsn; lsn = null; l.stop(); }
+    if (lsn) { var l = lsn; lsn = null; l.stop(); unsavedBar(); }
     lsnState = 'off'; listenRender(); listenShow('', '');
     var lv = $('#lvl'); if (lv) lv.style.width = '0';
     var lc = $('#lvlc'), lw = $('#lvlcWrap'); if (lc) lc.style.width = '0'; if (lw) lw.hidden = true;
@@ -3482,8 +3598,9 @@
     if (!FU || !FU.factFindFile) return fall();
     FU.factFindFile({ sname: who.sname, fname: who.fname }, false).then(function (r) {
       if (!r || !r.text) return fall();
-      try { state = store.fromJSON(r.text); vmFreshForm(); fileHandle = r.handle || null; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; draftHold = false; loadedAt = syncSeen = rec.at; rememberHandle(r.handle || null); saveDraft(); redraw();
-        toast('Opened ' + r.name + ': it was saved by ' + by + ' at ' + at + ', after the unsaved changes this browser kept (those older changes are not used).', 9000); }
+      try { if (FS.keepBackup && stale) FS.keepBackup(store.toJSON(stale), who, 'older unsaved changes; a newer file was opened');          // 6.7 (S2): never dropped silently
+        state = store.fromJSON(r.text); vmFreshForm(); fileHandle = r.handle || null; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; draftHold = false; loadedAt = syncSeen = rec.at; rememberHandle(r.handle || null); saveDraft(); redraw();
+        toast('Opened ' + r.name + ': it was saved by ' + by + ' at ' + at + ', after the unsaved changes this browser kept. Those older changes are kept as a backup: Recover\u2026 brings them back.', 10000); }
       catch (e) { fall(); }
     }, fall);
   }
@@ -3520,6 +3637,7 @@
     viaHandle.catch(function () { return FU && FU.factFindFile ? FU.factFindFile({ sname: who.sname, fname: who.fname }, false) : null; }).then(function (r) {
       if (!r || !r.text) { toast('This client\u2019s Fact Find was saved by ' + by + ' at ' + at + ', but this page could not open it: use Open\u2026', 9000); return; }
       var opened = store.fromJSON(r.text); if (!FS.sameWho(ffWho(opened), who)) return;
+      backupNow('replaced by Reload (saved by ' + by + ')');                                         // 6.7 (S3): the unsaved changes here are kept before the reload
       state = opened; fileHandle = r.handle || fileHandle; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; loadedAt = syncSeen = Math.max(rec.at, loadedAt); rememberHandle(fileHandle); saveDraft(); redraw();
       var sb = document.getElementById('syncBar'); if (sb) sb.remove();
       toast('Updated by ' + by + ': ' + r.name + ' was saved there at ' + at + ' and is shown here.', 8000);

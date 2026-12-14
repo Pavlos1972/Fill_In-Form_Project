@@ -48,6 +48,11 @@
   var BF_FNA_ON = { f: 'bf_fna_req', nin: ['Not required', 'No FNA done'] }, BF_SF_ON = { f: 'bf_sf_req', nin: ['Not required'] };      // the same for the BrightRock Fractured quotes (no insurer: it is always BrightRock)
   var FNA_REQ = ['Request a quote', 'Not required', 'No FNA done'];
   /* What each BrightRock Fractured quote is based on: a note under its block on Client priorities, and the words the action points use when that quote is asked for. */
+  /* 6.7 (F11): the benefit change quote's request is on, and its What to change list's columns (Benefit / need, Change, an optional amount, a note). */
+  var CHG_BR_ON = { f: 'bf_chg_req', eq: 'Request a quote' }, CHG_ON = { f: 'chg_req', eq: 'Request a quote' };
+  var CHG_BEN = ['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector', 'Household protector', 'Child protector', 'Debt line', 'Death-related income', 'Additional expense', 'Other'];
+  var CHG_ACT = ['Add', 'Increase to', 'Increase by', 'Remove', 'Keep as is'];
+  var CHG_COLS = [{ k: 'ben', l: 'Benefit / need', o: CHG_BEN, free: 1 }, { k: 'chg', l: 'Change', vl: 'Action', o: CHG_ACT }, { k: 'amt', money: 1, l: 'Amount (R, optional)', num: 1 }, { k: 'note', l: 'Note', wide: 1 }];
   var BR_BASIS = { fna: 'BR FNA Quote based on Fact Find', sf: 'BR Shortfall Quote based on BR FNA Quote minus Group Risk', red: 'BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)' };
   var NO_GROUP = 'No Group exists for a Shortfall Quote to be compiled. (Group risk through employer, on the Personal & group risk cover page, is No or Not sure.)';
 
@@ -337,6 +342,19 @@
       ] },
       { pri: 'life', lane: 'br', row: 'red', title: 'Reduced quotes', note: BR_BASIS.red, list: 'bfred' },
       { pri: 'life', lane: 'std', row: 'red', title: 'Reduced quotes', list: 'redq' },
+      /* 6.7 (F11, Paul 14/12): a benefit-led quote. The client asks to change named benefits (add one, raise one, keep the rest as they are), not for a monthly amount: so no amount is asked and it is never a
+         reduced quote. Each request has its own What to change list (bfchg / chgq). On a current policy it is a Servicing quote on that policy; otherwise a New Business quote. */
+      { pri: 'life', lane: 'br', row: 'chg', title: 'Benefit change quote', note: 'BR quote that changes named benefits (no monthly amount): list what to change below', layout: 'g12', fields: [
+        { id: 'bf_chg_req', l: 'Benefit change quote', vl: 'BrightRock benefit change quote', t: 'sel', o: REQ, s: 6 },
+        { id: 'bf_chg_type', l: 'Type of quote', vl: 'BrightRock benefit change type of quote', t: 'sel', o: QTYPE, cond: CHG_BR_ON, s: 6 },
+        { id: 'bf_chg_pol', l: 'Policy number', vl: 'BrightRock benefit change policy number', t: 'txt', opt: 1, cond: CHG_BR_ON, s: 12 }
+      ], list: 'bfchg', listCond: CHG_BR_ON },
+      { pri: 'life', lane: 'std', row: 'chg', title: 'Benefit change quote', layout: 'g12', fields: [
+        { id: 'chg_req', l: 'Benefit change quote', vl: 'Standard benefit change quote', t: 'sel', o: REQ, s: 6 },
+        { id: 'chg_type', l: 'Type of quote', vl: 'Standard benefit change type of quote', t: 'sel', o: QTYPE, cond: CHG_ON, s: 6 },
+        { id: 'chg_ins', l: 'Insurer', vl: 'Standard benefit change insurer', t: 'sel', o: INS_STD, opt: 1, cond: CHG_ON, s: 6 },
+        { id: 'chg_pol', l: 'Policy number', vl: 'Standard benefit change policy number', t: 'txt', opt: 1, cond: CHG_ON, s: 6 }
+      ], list: 'chgq', listCond: CHG_ON },
       /* What to ask for in a standard quote (it used to be the second half of the Risk Calculation page): shown as one table, a row for each cover (sqd groups the four blocks). */
       { pri: 'life', sqd: 'lc', sq: { name: 'Life cover', amt: 'lc_sa', term: ['lc_term', 'lc_termv'], aci: ['lc_aci', 'lc_aciv'], abi: 'lc_abiv', cmt: 'lc_cmt' }, title: 'Life cover: standard', fields: [
         { id: 'lc_sa', money: 1, l: 'Sum assured (R)', t: 'txt', opt: 1 },
@@ -411,7 +429,8 @@
       ] },
       HEAD('st'),
       { pri: 'st', title: 'Referral', fields: [
-        { id: 'ref_sti', l: 'Short-term (Cameron)', t: 'sel', o: ['Cameron to contact client', 'Not required'] }
+        { id: 'ref_sti', l: 'Short-term (Cameron)', t: 'sel', o: ['Cameron to contact client', 'Not required', 'Already with Cameron (broker on record)'] }          // 6.7 (F14, Paul 14/12): Cameron already the broker on record: no referral
+
       ] },
       { fields: [N('n_prio')] }
     ] },
@@ -424,7 +443,8 @@
          the Yearly premium increase, which is the ACI of all four benefits; and the cover "That you can recover from" (the Dread-like cover), summed over the needs. Typed here, or written by a skill that reads the schedule.
          Shown only when the existing personal risk policies hold a BrightRock policy. The ACI value of each fractured quote below follows it (store.brFollow); the ABI never does; the Dread cover quoted is the greater of
          R 500 000.00 and this. */
-      { title: 'Current BrightRock policy (from the policy schedule)', layout: 'g12', hide: 1, cond: { rowHas: { list: 'risk', k: 'prov', re: 'bright\\s*rock' } },
+      { title: 'Current BrightRock policy (from the policy schedule)', layout: 'g12', hide: 1, cond: { never: 1 },          // 6.7 (F16, Paul 14/12): no longer shown on the page or the PDF; the two boxes stay in the file (the review skill and the Studio write them) and their figures show in the boxes below (store.brFollow)
+
         help: 'Type these from the client\'s BrightRock policy schedule (BR Cover Summary). The Yearly premium increase is the ACI of every BrightRock Fractured quote below (the ABI is never filled from it). The Dread disease cover quoted is the greater of R 500 000.00 and the cover on the policy \u201cthat you can recover from\u201d (added up over the needs).', fields: [
         { id: 'br_aci', pct: 1, l: 'Yearly premium increase on the policy (the ACI)', t: 'txt', opt: 1, s: 6 },
         { id: 'br_dd_cover', money: 1, l: 'Cover that you can recover from, on the policy (R)', t: 'txt', opt: 1, s: 6 }
@@ -488,7 +508,7 @@
   /* sum.t: totals worked out by the page (never added up by Claude): [label, [[list, column], ...]]. */
   var panels = [
     { id: 'life', n: 1, title: 'Personal Risk Covers', sub: 'Life cover, disability, dread disease, income protection', src: 'Personal risk cover, group risk cover, credit life, total debt and childcare to be covered',
-      sum: { f: ['has_risk', 'joint', 'has_group', 'pref_spend', 'bf_fna_req', 'bf_fna_type', 'bf_sf_req', 'bf_sf_type', 'fna_req', 'fna_type', 'fna_ins', 'sf_req', 'sf_type', 'sf_ins'], l: { risk: 0, grp: 0, debts: ['type', 'prov', 'desc', 'cl'], bfred: 0, redq: 0 },
+      sum: { f: ['has_risk', 'joint', 'has_group', 'pref_spend', 'bf_fna_req', 'bf_fna_type', 'bf_sf_req', 'bf_sf_type', 'fna_req', 'fna_type', 'fna_ins', 'sf_req', 'sf_type', 'sf_ins', 'bf_chg_req', 'bf_chg_type', 'chg_req', 'chg_type', 'chg_ins'], l: { risk: 0, grp: 0, debts: ['type', 'prov', 'desc', 'cl'], bfchg: 0, chgq: 0, bfred: 0, redq: 0 },
         t: [['Total debt to be covered (balances)', [['debts', 'bal']]], ['Total monthly debt repayments', [['debts', 'inst']]], ['Total childcare cost to be covered, per month', [['kids', 'cost']]]] } },
     { id: 'biz', n: 2, title: 'Business Assurance', sub: 'Buy & sell, contingent liability, keyman', src: 'Occupation: the business and its existing business assurance policies', cond: BIZ_AREA, condMsg: 'Business Assurance applies when the client is a business owner, or business assurance is in place or asked for (Occupation page).',
       sum: { f: ['biz_assur', 'biz_struct', 'biz_partners', 'biz_pct', 'biz_loans'], l: { bizpol: 0, shares: ['name', 'pct'] } } },
@@ -567,6 +587,8 @@
     redq: { dense: 1, cards: 'Reduced quote', title: 'Reduced quotes (Standard)', add: 'Add reduced quote', cols: [
       { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'ins', l: 'Insurer', o: INS_STD, free: 1 }, { k: 'size', l: 'Sized at', o: ['A specific spend', 'The client\'s current spend'] }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }
     ], sum: {} },
+    bfchg: { dense: 1, cards: 'Change', title: 'What to change (BrightRock benefit change quote)', add: 'Add a change', cols: CHG_COLS, sum: {} },
+    chgq: { dense: 1, cards: 'Change', title: 'What to change (Standard benefit change quote)', add: 'Add a change', cols: CHG_COLS, sum: {} },
     raq: { dense: 1, cards: 'RA quote', title: 'Retirement annuity quotes', add: 'Add RA quote', cols: [
       { k: 'req', l: 'Request', o: REQ }, { k: 'ins', l: 'Insurer', o: INS_INV, free: 1 },
       { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 }
@@ -592,5 +614,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '6.6', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '6.7', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
 });

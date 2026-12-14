@@ -58,11 +58,13 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
     FF.app.redraw();
   });
   await say("Alright, so debt three, we remove that, and debt four. Okay, perfect. So let's move on to children.", [{ do: 'empty', list: 'debts', row: 3, col: 'inst' }, { do: 'section', section: 'kids' }], 'me');
+  await say('yes', [], 'me');                                                                    // 6.7 (F1): rows are removed only after a yes
   let d = await debts();
   ok(d.length === 2 && d[0].prov === 'Wesbank' && d[1].desc === 'Stock', 'debts three and four are removed, not emptied: ' + JSON.stringify(d.map(x => x.desc)));
   await say('you should get rid of the vehicle finance', [], 'me');
   ok((await debts()).length === 2, 'advice ("you should get rid of...") removes nothing');
   await say('remove debt two', [], 'me');
+  await say('yes', [], 'me');
   d = await debts(); ok(d.length === 1 && d[0].prov === 'Wesbank', 'remove debt two removes it: ' + JSON.stringify(d.map(x => x.desc)));
   ok(await p.evaluate(() => FF.app.voice.removed.length === 3), 'the three removed debts are remembered as taken away on purpose');
 

@@ -99,16 +99,49 @@
      had set goes back to "?" and to R 500 000.00. */
   var BR_ACI = ['lc_f_aciv', 'pd_f_aciv', 'ip_aciv', 'dd_aciv'], BR_DREAD_MIN = 500000;
   function hasBrightRock(state) { return (state.l.risk || []).some(function (r) { return /bright\s*rock/i.test(String(r.d && r.d.prov || '')); }); }
+  /* 6.7 (F14, Paul 14/12): short-term with Cameron already the broker on record: the Short-term (Cameron) choice says so by itself (a default, changed freely), so no referral and no action point is made. */
+  var STI_CAMERON = 'Already with Cameron (broker on record)';
+  /* 6.7 (F13, Paul 14/12): when the spouse is also a client, the spouse's own Fact Find gives the spouse's telephone, occupation and the date of marriage. spouseWho names whose file to look for (the spouse's
+     first name, and the surname said with it or the client's own); spouseFill takes that file's text and fills only EMPTY boxes (or a starting value), amber 'verify', never a box typed, heard or confirmed.
+     The file must be the spouse's: its first name is the spouse's and it is not the client's own file. Returns the ids filled. */
+  function spouseWho(state) {
+    var w = String((state.f.sp_name && state.f.sp_name.v) || '').trim().split(/\s+/).filter(Boolean), own = String((state.f.sname && state.f.sname.v) || '').trim();
+    if (!w.length) return null;
+    return { fname: w[0], sname: w.length > 1 ? w[w.length - 1] : own };
+  }
+  var SPOUSE_FROM = [['sp_tel', ['cell', 'work_cell', 'home']], ['sp_occ', ['occ']], ['marr_date', ['marr_date']]];
+  function spouseFill(state, text) {
+    var who = spouseWho(state), j; if (!who) return [];
+    try { j = typeof text === 'string' ? JSON.parse(text) : text; } catch (e) { return []; }
+    var g = function (id) { var c = j && j.f && j.f[id]; return c && c.v != null ? String(c.v).trim() : ''; }, low = function (x) { return String(x || '').trim().toLowerCase(); };
+    if (!j || j.app !== APP_ID || low(g('fname')) !== low(who.fname)) return [];
+    if (low(g('fname')) === low(state.f.fname && state.f.fname.v) && low(g('sname')) === low(state.f.sname && state.f.sname.v)) return [];          // the client's own file is never the spouse's
+    var out = [];
+    SPOUSE_FROM.forEach(function (m) {
+      var cell = state.f[m[0]]; if (!cell) return;
+      if (String(cell.v || '').trim() !== '' && cell.st !== 'preset') return;
+      var val = m[1].map(g).filter(Boolean)[0]; if (!val) return;
+      if (m[0] === 'marr_date' && !schema.fieldsById.marr_date) return;
+      setField(state, m[0], val, 'verify'); out.push(m[0]);
+    });
+    return out;
+  }
+  function stiFollow(state) {
+    var r = state.f.ref_sti, on = state.f.sti && state.f.sti.v === 'Yes' && state.f.sti_broker && /cameron/i.test(String(state.f.sti_broker.v || ''));
+    if (!r) return;
+    if (on && (String(r.v || '').trim() === '' || (r.st === 'preset' && r.v !== STI_CAMERON))) state.f.ref_sti = { v: STI_CAMERON, st: 'preset' };
+    else if (!on && r.st === 'preset' && r.v === STI_CAMERON) state.f.ref_sti = { v: '', st: 'empty' };
+  }
   function brFollow(state) {
     var on = hasBrightRock(state), box = function (id) { return state.f[id]; }, s = box('br_aci'), from = on && s ? String(s.v || '').trim() : '';
     BR_ACI.forEach(function (id) {
       var t = box(id); if (!t || !s) return;
-      if (from) { if (t.st === 'preset' && t.v !== from) state.f[id] = { v: from, st: 'preset' }; }
+      if (from) { if ((t.st === 'preset' || String(t.v || '').trim() === '') && t.v !== from) state.f[id] = { v: from, st: 'preset' }; }          // 6.7 (F15, Paul 14/12): an EMPTY box takes the policy's ACI too, whatever its status (a box marked empty or not asked stayed empty)
       else if (t.st === 'preset' && t.v !== '') state.f[id] = { v: '', st: 'empty' };
     });
     var d = box('dd_cover'), sc = box('br_dd_cover'); if (!d || !sc) return;
     var pol = on && String(sc.v || '').trim() !== '' && util.isAmount(sc.v) ? util.num(sc.v) : 0, want = util.formatMoney(String(Math.max(BR_DREAD_MIN, pol)));
-    if (d.st === 'preset' && d.v !== want) state.f.dd_cover = { v: want, st: 'preset' };
+    if ((d.st === 'preset' || String(d.v || '').trim() === '') && d.v !== want) state.f.dd_cover = { v: want, st: 'preset' };          // 6.7 (F15): an empty Dread cover box follows the policy too
   }
   /* One ACI for every benefit (4.0): the ACI is the same for all benefits of a BrightRock quote (and of the policy), so a value entered in any ACI value box of the BrightRock Risk Calculation page, typed or said, is put in
      all the others, over what they held. Entered in one of the four quote boxes, the others get the same status (typed stays typed), and the policy's ACI box too while the policy block shows; entered in the policy's box
@@ -141,6 +174,7 @@
     astuteAll(state);
     if (id === 'br_aci' || BR_ACI.indexOf(id) >= 0) aciSync(state, id);
     brFollow(state);
+    stiFollow(state);
     psSaved(state);
     autoprio.apply(state);                                                                                   // the outcomes the facts give (autoprio.js)
   }
@@ -371,6 +405,7 @@
     brokerChoices(s);
     openDefaults(s);
     genderFromId(s);                                                                                 // a valid ID number fills an empty gender (4.2)
+    stiFollow(s);
     brFollow(s);                                                                                     // the BrightRock policy's ACI and Dread (3.9); an ACI value still holding the old "?" default is filled from the policy, or emptied (4.0)
     Object.keys(schema.fieldsById).forEach(function (id) { var d = schema.fieldsById[id]; if (d.pct && s.f[id] && String(s.f[id].v).trim() === '?') s.f[id] = { v: '', st: 'empty' }; });       // then a "?" that was typed: the placeholder is gone (4.0), an older file opens with the box empty
     autoprio.apply(s);                                                                               // an older file with an empty decision gets the outcomes the facts already give
@@ -739,5 +774,5 @@
     return { tot: tot, fill: fill, ver: ver };
   }
 
-  return { legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
+  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
 });

@@ -136,7 +136,7 @@ test('an area\'s summary is written from that area\'s own boxes only', () => {
   assert.ok(!/Customary|500 000|Example|0824541751|h_bp|Thandi/.test(all), 'no income, marital status, health, name or phone in any area');
   assert.deepStrictEqual(Object.keys(S.areaData(s, 'will').fields).sort(), ['will', 'will_broker', 'will_up', 'will_where']);
   assert.deepStrictEqual(Object.keys(S.areaData(s, 'will').lists), []);
-  assert.deepStrictEqual(Object.keys(S.areaData(s, 'life').lists).sort(), ['bfred', 'debts', 'grp', 'redq', 'risk']);
+  assert.deepStrictEqual(Object.keys(S.areaData(s, 'life').lists).sort(), ['bfchg', 'bfred', 'chgq', 'debts', 'grp', 'redq', 'risk']);          // 6.7 (F11): the benefit change quote's What to change lists
   assert.deepStrictEqual(S.areaData(s, 'life').lists.debts, [{ type: 'Home loan', prov: 'Nedbank', cl: 'Yes' }, { type: 'Vehicle finance', prov: 'Wesbank', cl: 'No' }]);   // credit life per debt, not the balance
   assert.deepStrictEqual(Object.keys(S.areaData(s, 'egar').lists.kids[0]).sort(), ['age', 'cost', 'stage']);                  // no child's name
   assert.ok(!/Allan Gray|Old Mutual/.test(flat('inv')) && !/Discovery Invest/.test(flat('ra')));

@@ -77,6 +77,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 
   // remove
   await say('remove debt 2');
+  await say('yes');                                                                              // 6.7 (F1): a row is removed only after a yes
   d = await debts();
   ok(d.length === 3 && d.map(x => x.prov).join('|') === 'Nedbank|FNB|ABSA', 'remove debt 2 takes the debt away entirely and renumbers the rest: ' + JSON.stringify(d));
   ok(await endv() === 'No more debts', 'the line stays under the last debt');
@@ -84,9 +85,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   d = await debts();
   ok(d.length === 4 && d[1].prov === 'Capitec', 'undo brings the removed debt back, in its place: ' + JSON.stringify(d));
   await say('remove the credit card');
+  await say('yes');                                                                              // 6.7 (F1): a row is removed only after a yes
   d = await debts();
   ok(d.length === 3 && !d.some(x => x.type === 'Credit card'), 'remove the credit card (named by what it is): ' + JSON.stringify(d));
   await say('delete the last debt');
+  await say('yes');                                                                              // 6.7 (F1): a row is removed only after a yes
   d = await debts();
   ok(d.length === 2 && await endv() === 'No more debts', 'removing the last debt leaves the line under the one that is now last: ' + JSON.stringify(d));
   await say('remove debt 9');

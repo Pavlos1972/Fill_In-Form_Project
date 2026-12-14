@@ -533,6 +533,8 @@
     shares: ['partner', 'partners', 'shareholder', 'shareholders', 'co owner', 'co owners', 'co director', 'co directors'],
     redq: ['reduced quote', 'reduced quotes', 'standard reduced quote', 'standard reduced quotes'],
     bfred: ['fractured reduced quote', 'fractured reduced quotes', 'brightrock reduced quote', 'brightrock reduced quotes', 'brightrock fractured reduced quote', 'brightrock fractured reduced quotes', 'reduced fractured quote'],
+    bfchg: ['brightrock change', 'brightrock changes', 'brightrock benefit change', 'brightrock benefit changes', 'fractured benefit change', 'fractured benefit changes', 'brightrock benefit change quote'],          // 6.7 (F11): what to change in a benefit change quote
+    chgq: ['standard benefit change', 'standard benefit changes', 'standard change', 'standard changes', 'standard benefit change quote'],
     raq: ['ra quote', 'ra quotes', 'retirement annuity quote', 'retirement annuity quotes'],
     invq: ['investment quote', 'investment quotes']
   };
@@ -573,8 +575,8 @@
         L.cols.forEach(function (c) {
           if (c.calc) return;
           var id = b.list + '.' + c.k;
-          var e = { id: id, list: b.list, k: c.k, label: c.l, lane: b.lane || '', sec: sec.id, blk: bi, blkTitle: b.title || '', cond: b.cond, secCond: sec.cond, t: c.t === 'area' ? 'area' : (c.o ? 'sel' : 'txt'),
-            options: c.o || null, free: !!c.free, money: !!c.money, date: !!c.date, none: false, vid: LIST_VID[id] || null, lt: content(String(c.l).replace(/\([^)]*\)/g, ' ')), lx: bracketWords(c.l), bt: content(L.title), order: fields.length };
+          var e = { id: id, list: b.list, k: c.k, label: c.vl || c.l, lane: b.lane || '', sec: sec.id, blk: bi, blkTitle: b.title || '', cond: b.cond, secCond: sec.cond, t: c.t === 'area' ? 'area' : (c.o ? 'sel' : 'txt'),
+            options: c.o || null, free: !!c.free, money: !!c.money, date: !!c.date, none: false, vid: LIST_VID[id] || null, lt: content(String(c.vl || c.l).replace(/\([^)]*\)/g, ' ')), lx: bracketWords(c.l), bt: content(L.title), order: fields.length };
           fields.push(e); byId[id] = e; lists[b.list].cols.push(id);
         });
       });
@@ -1306,7 +1308,7 @@
   /* What a sentence that introduces a row says about it: "a home loan with ABSA bank" -> type Home loan, provider ABSA; "a daughter called Thandi, born
      22 August 2019" -> name, gender, date of birth. Only what is clear is taken; leftover says how many words were not understood, so Claude can read the rest. */
   var INTERVIEW = { debts: ['type', 'prov', 'desc', 'inst', 'bal'], risk: ['prov', 'spend', 'broker'], grp: ['prov', 'spend', 'broker'], ret_ra: ['prov', 'val', 'contrib'], ret_pp: ['type', 'prov', 'val', 'contrib'], bizpol: ['type', 'prov', 'cover', 'prem'], inv: ['type', 'prov', 'val', 'prem'],
-    kids: ['name', 'sname', 'gender', 'dob', 'cost'], shares: ['name', 'pct'], redq: ['req', 'ins', 'amt'], bfred: ['req', 'amt'], raq: ['req', 'ins', 'monthly', 'lump'], invq: ['purpose', 'product', 'ins', 'monthly', 'lump'] };
+    kids: ['name', 'sname', 'gender', 'dob', 'cost'], shares: ['name', 'pct'], redq: ['req', 'ins', 'amt'], bfred: ['req', 'amt'], bfchg: ['ben', 'chg', 'amt'], chgq: ['ben', 'chg', 'amt'], raq: ['req', 'ins', 'monthly', 'lump'], invq: ['purpose', 'product', 'ins', 'monthly', 'lump'] };
   var ROW_COLS = { debts: ['type', 'prov'], risk: ['prov'], grp: ['prov'], ret_ra: ['prov'], ret_pp: ['type', 'prov'], bizpol: ['type', 'prov'], inv: ['type', 'prov'] };
   var ROW_SYN = {
     'debts.type': { 'Home loan': ['bond', 'mortgage', 'house loan', 'home bond', 'property loan'], 'Vehicle finance': ['car finance', 'vehicle loan', 'car loan', 'car payment', 'vehicle'], 'Credit card': ['card'], 'Revolving credit': ['overdraft', 'revolving'] },
@@ -1760,6 +1762,11 @@
   }
   /* "remove debt 2", "we remove debt three and debt four", "delete the second debt", "take out the car debt", "get rid of this debt": the debt(s) to take away.
      -> null (not such an instruction), { i, is: [all of them] } or { error } (it names no debt that is there). */
+  /* 6.7 (F1): the words of a removal that name WHICH debt, beyond the verb, the kind of debt and small words: "the bond on the beach house" -> beach. */
+  var REMOVE_SMALL = /^(?:the|a|an|this|that|my|his|her|their|our|your|on|for|at|in|of|with|to|from|and|debt|debts|loan|loans|liability|one|it|please|remove|delete|take|out|get|rid|scratch|erase|scrap|drop|we|i|ll|s|lets|let|us|can|you|could|just|also|now|then|so|ok|okay|home|house|bond|bonds|mortgage|mortgages|property|flat|car|vehicle|finance|payment|instalment|credit|card|cards|personal|revolving|overdraft|overdrafts|other|old|current|existing|bank|account)$/;
+  function describing(t) { return String(t || '').split(' ').filter(function (w) { return w && w.length > 2 && !REMOVE_SMALL.test(w) && !/^\d+$/.test(w); }); }
+  /* 6.7 (F1): talk about quotes ("take the bond out of the reduced quote"), or any line on the Client priorities page, never edits the Debts list. */
+  function removalAllowed(text, sec) { return sec !== 'prio' && !/\b(?:quotes?|fna|shortfall|reduced|like for like|benefit change|cover)\b/.test(norm(text)); }
   function removeDebtRef(text, rows, cur) {
     var raw = norm(text), m = REMOVE_OPEN.exec(raw), t, mid = false;
     if (m) t = m[1];
@@ -1779,6 +1786,14 @@
     if (/\b(?:the last|the latest|the final|the previous|the one before) (?:debt|loan|liability|one)\b/.test(t)) return n ? done([/\bprevious|one before\b/.test(t) ? Math.max(cur - 1, 0) : n - 1]) : { error: 'there are no debts' };
     if (kinds.length === 1) {
       hits = []; rows.forEach(function (r, ix) { if (r.type === kinds[0]) hits.push(ix); });
+      /* 6.7 (F1, a real meeting): "remove the bond on the <town> property" took the only Home loan though no row named that place. A word that says WHICH debt (a place, a description) must be in the row's own words. */
+      var own = describing(t);
+      if (own.length) {
+        var all = []; rows.forEach(function (r, ix) { var rt = norm([r.desc, r.notes, r.prov, r.type].join(' ')); if (own.every(function (w) { return new RegExp('\\b' + w + '\\b').test(rt); })) all.push(ix); });
+        hits = hits.filter(function (ix) { return all.indexOf(ix) >= 0; });
+        if (!hits.length) hits = all.filter(function (ix) { return rows[ix].type === kinds[0] || !rows[ix].type || rows[ix].type === 'Other'; });
+        if (!hits.length) return { error: 'no debt on the form says "' + own.join(' ') + '"' };
+      }
       if (!hits.length) {                                                                   // "the car debt" on a debt that was typed as Other: its description says what it is
         var w = kinds[0] === 'Vehicle finance' ? /\b(?:car|vehicle)\b/ : kinds[0] === 'Home loan' ? /\b(?:house|home|flat|bond|mortgage|property)\b/ : new RegExp('\\b' + kinds[0].toLowerCase().split(' ')[0] + '\\b');
         rows.forEach(function (r, ix) { if (w.test(norm([r.desc, r.notes, r.prov].join(' ')))) hits.push(ix); });
@@ -1788,6 +1803,72 @@
     }
     if (n === 1 && /^(?:the |this |that )?(?:debt|loan)$/.test(t)) return done([0]);
     return { error: 'say which debt (for example "remove debt 2")' };
+  }
+  /* 6.7 (the voice log of a real meeting, Paul 14/12): one last check on what a line is about to do, with the lines just before it. ctx: { text, who ('adviser' | 'client' | ''), prev: [{ text, who }] (oldest first),
+     value(id) -> what the box holds now }. Returns the actions to do (a new array; the ones taken out are listed in .dropped with why).
+     F2  a no to "employed by <name>?" corrects the employer: it never makes the client not employed or a business owner.
+     F3  "leave it as before" keeps what the boxes hold: a figure said with it is not written over them.
+     F4  a servicing quote on the current BrightRock policy is the BrightRock lane (benefit change when benefits are named, else the FNA), never the standard FNA asked of BrightRock (standard).
+     F9  a no answer leaves a telephone or e-mail box empty (never "None" from "at all" or "so no home number").
+     F10 / M9  only the adviser moves the screen, and a question never does. */
+  var PHONE_MAIL = ['cell', 'work_cell', 'work', 'home', 'sp_tel', 'pemail', 'wemail'];
+  var LEAVE_AS = /\b(?:leave|keep) (?:it|them|that|those|this|these|everything|all of (?:it|them)|the (?:figures?|numbers?|amounts?|percentages?|split))(?: just)? (?:as|like|the same as) (?:before|it was|they were|it is|they are|last time|previously)\b|\b(?:leave|keep) (?:it|them|that|those|everything) (?:unchanged|the same)\b|\bsame as (?:before|last time)\b/;
+  var EMPLOYED_Q = /\b(?:employed|working|work) (?:by|for|at|with) \S+/;
+  var MOVES = /^(?:goto|nextSection|prevSection)$/;
+  function isQuestionLine(t) { var raw = String(t || '').trim(); return /\?\s*$/.test(raw) && !/^(?:(?:and|so|ok|okay|right|now|alright)[,\s]+)*(?:let'?s|let us|shall we|can we|could we|we'?ll|we will|i'?ll|i will)\b/i.test(raw); }
+  /* M3 (a real meeting): "62 and 5" became 6250. A value whose digits are two figures said apart, run together, and not one figure that was said, is not what was said. */
+  function joinedFigures(value, text) {
+    var v = String(value == null ? '' : value).replace(/\.00$/, '').replace(/[^\d]/g, ''), nums = String(text || '').replace(/(\d)[ ,](?=\d{3}\b)/g, '$1').match(/\d+/g) || [];
+    if (v.length < 3 || nums.indexOf(v) >= 0 || nums.some(function (n) { return n.replace(/^0+/, '') === v.replace(/^0+/, ''); })) return false;
+    for (var i = 0; i + 1 < nums.length; i++) { var j = nums[i] + nums[i + 1]; if (j === v || (j + '0') === v || (j + '00') === v || (j + '000') === v) return true; }
+    return false;
+  }
+  /* 6.7 (M8, a real meeting): "So that's not a priority right now" after the talk about short-term insurance never reached the short-term decision. The area is the one the line names, else the last one named in the lines
+     just before it (newest first). -> { field, value } or null. A question, or a line naming no priority, gives nothing. */
+  var AREA_WORDS = [['st', /\b(?:short[- ]?term|car insurance|household (?:insurance|contents)|home ?owners|cameron|vision insure)\b/], ['med', /\b(?:medical aid|gap cover|hospital plan|valerie)\b/], ['will', /\b(?:will|wills|legacy plan|capital legacy|estate)\b/],
+    ['egar', /\b(?:egar|education|school fees|university)\b/], ['rgar', /\b(?:rgar|retirement goal)\b/], ['ra', /\b(?:retirement annuit(?:y|ies)|an ra|the ra)\b/], ['inv', /\b(?:investments?|tax[- ]free|unit trusts?)\b/],
+    ['biz', /\b(?:business assurance|buy and sell|key ?man|contingent liability)\b/], ['life', /\b(?:life cover|personal risk|risk cover|life insurance|disability|severe illness|income protect\w*)\b/]];
+  function areaOf(t) { var n = norm(t); for (var i = 0; i < AREA_WORDS.length; i++) if (AREA_WORDS[i][1].test(n)) return AREA_WORDS[i][0]; return null; }
+  function priorityFor(text, recent, schemaRef) {
+    var raw = String(text || ''), t = norm(raw); if (isQuestionLine(raw) || !/\bpriorit(?:y|ies)\b/.test(t)) return null;
+    var not = /\b(?:not|isn'?t|no longer|never)\b[^.]{0,20}\bpriorit(?:y|ies)\b|\bnot (?:a|one of the|our|his|her|their) priorit/.test(t), yes = !not && /\b(?:is|it'?s|that'?s|it is|that is|a) (?:a |our |the )?(?:top |high |big )?priority\b/.test(t);
+    if (!not && !yes) return null;
+    var area = areaOf(t); for (var i = (recent || []).length - 1; !area && i >= 0 && i >= recent.length - 4; i--) area = areaOf(recent[i]);
+    if (!area) return null;
+    var S = schemaRef || (typeof window !== 'undefined' && window.FF && window.FF.schema);
+    return { field: 'pr_' + area, value: not ? (S ? S.NOT_PRIORITY : 'Not a priority') : (S ? S.PRIORITY : 'Priority') };
+  }
+  function guardLine(actions, ctx) {
+    ctx = ctx || {}; var out = [], dropped = [], text = String(ctx.text || ''), t = norm(text), prev = ctx.prev || [], val = ctx.value || function () { return ''; };
+    var drop = function (a, why) { dropped.push({ a: a, why: why }); };
+    var lastAdv = prev.slice().reverse().filter(function (p) { return p.who !== 'client'; })[0], saidNo = /^(?:(?:oh|um|uh|well|ja|yes|yeah)[,\s]+)?(?:no|nope|nee|not)\b/.test(t);
+    var employedNo = saidNo && !!lastAdv && EMPLOYED_Q.test(norm(lastAdv.text));
+    var leave = LEAVE_AS.test(t), servBR = /\bservic\w*\b/.test(t) && /\bbright ?rock\b/.test(t) && /\bquote\b/.test(t) && !/\bstandard\b/.test(t);
+    var benefitTalk = /\b(?:increase|add|adding|raise|top up|more|remove|keep (?:the|his|her) )\b/.test(t);
+    var question = isQuestionLine(text), client = ctx.who === 'client';
+    /* M1: a bare yes or no to a question put the negative way ("you're not a business owner?") says nothing sure: nothing is confirmed or set from it. M2: a bare yes to an opening ("let's talk about your income")
+       is not an answer about any box: it confirms nothing. */
+    var bare = t.split(' ').length <= 4 && (isConfirm(text, true) || /^(?:no|nope|nah|nee)\b/.test(t)) && !/\d/.test(t), lastQ = lastAdv ? norm(lastAdv.text) : '';
+    var negQ = bare && !!lastAdv && /\b(?:not|no longer|never)\b|n'?t\b/.test(lastQ);
+    var opener = bare && !!lastAdv && /^(?:(?:and|so|ok|okay|right|now|alright|great)\s+)*(?:let'?s|let us|we'?ll|we will|i'?d like to|i want to|now we|next we|moving on)\b.*\b(?:talk|look|go|move|chat|discuss)\b/.test(lastQ);
+    actions.forEach(function (a) {
+      var id = a.field || '';
+      if (negQ && (a.do === 'confirm' || (a.do === 'fill' && /^(?:yes|no)$/i.test(String(a.value || ''))))) return drop(a, 'a bare yes or no to a question put the negative way is not sure');
+      if (opener && a.do === 'confirm') return drop(a, 'a yes to "let\'s talk about ..." is not an answer about a box');
+      if ((client || question) && (a.do === 'section' || (a.do === 'cmd' && a.cmd && MOVES.test(a.cmd.type)))) return drop(a, client ? 'only the adviser moves the screen' : 'a question does not move the screen');
+      if (a.do === 'fill' && employedNo && ((id === 'employed' && /^no$/i.test(a.value)) || (id === 'bizowner' && /^yes$/i.test(a.value)))) return drop(a, 'a no to "employed by ...?" corrects the employer, not Employed');
+      if (a.do === 'fill' && leave && String(val(id) || '').trim() !== '') return drop(a, 'left as before: the box keeps what it holds');
+      if (a.do === 'fill' && PHONE_MAIL.indexOf(id) >= 0 && /^none$/i.test(String(a.value || '').trim()) && !/\b(?:none|no (?:cell|phone|number|landline|e-?mail)|(?:doesn'?t|does not|don'?t|do not) have|(?:hasn'?t|haven'?t) got)\b/.test(t)) return drop(a, 'no answer: the box stays empty');
+      if ((a.do === 'fill' || a.do === 'cell') && joinedFigures(a.value, text)) return drop(a, 'two figures said apart were joined into one');
+      if (a.do === 'fill' && servBR && /^(?:fna_req|fna_type|fna_ins)$/.test(id)) return drop(a, 'a servicing quote on the BrightRock policy is the BrightRock lane');
+      out.push(a);
+    });
+    if (servBR && dropped.some(function (d) { return /^(?:fna_req|fna_type|fna_ins)$/.test(d.a.field || ''); })) {
+      var chg = benefitTalk;
+      out.push({ do: 'fill', field: chg ? 'bf_chg_req' : 'bf_fna_req', value: 'Request a quote' }, { do: 'fill', field: chg ? 'bf_chg_type' : 'bf_fna_type', value: 'Servicing' });
+    }
+    out.dropped = dropped;
+    return out;
   }
   /* "no more debts", "that's all the debts", "there are no other debts": the debts are complete. */
   var NO_MORE_DEBTS = /\b(?:no|not any|nothing) (?:more|other|further|additional|extra) (?:debts?|loans?|liabilit(?:y|ies))\b|\bthat(?: is| s)? (?:all|it) (?:for |on |with )?(?:the |his |her |your |our |my )?(?:debts?|loans?)\b|\bthat(?: is| s)? all the (?:debts?|loans?)\b|\b(?:does not|doesn t|do not|don t|has no|have no|i have no|he has no|she has no) (?:have )?(?:any )?(?:more|other|further|additional) (?:debts?|loans?)\b|\bno debts? (?:other than|besides|apart from|except) (?:that|these|those|this|the)\b|\bthose are (?:all|the only) (?:the |his |her |my |our )?(?:debts?|loans?)\b/;
@@ -1835,6 +1916,6 @@
   return {
     norm: norm, wordsToNumber: wordsToNumber, spokenDigits: spokenDigits, spokenDate: spokenDate, yearlessDate: yearlessDate, setMeetingSource: setMeetingSource, setTermSource: setTermSource, setLineSource: setLineSource, termFromLine: termFromLine, spokenTime: spokenTime, spokenEmail: spokenEmail, yesNo: yesNo,
     buildIndex: buildIndex, parseCommand: parseCommand, stripFiller: stripFiller, futureTail: futureTail, apptPurpose: apptPurpose, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
-    isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
+    isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, removalAllowed: removalAllowed, guardLine: guardLine, isQuestionLine: isQuestionLine, priorityFor: priorityFor, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
   };
 });

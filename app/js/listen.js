@@ -57,6 +57,7 @@
      nothing, and sound that stopped being delivered (little arrived in a long time), from speech too quiet to be noticed and from a room that grew noisy. end() says the gap that is still open. */
   function segmenter(o) {
     o = o || {};
+    var SOFT = Math.round((o.softMs || 10500) / 30), HARD_ADD = Math.round((o.hardAddMs || 3000) / 30);          // 6.7 (M6): after 10.5 s a short pause (0.12 s) ends the line; with no pause at all, 3 s past the old 14 s cap
     var FR = Math.round(RATE * 0.03), END = Math.round((o.endMs || 600) / 30), MIN = Math.round((o.minMs || 240) / 30), MAX = Math.round((o.maxMs || 14000) / 30), PRE = Math.round((o.preMs || 300) / 30), GAP = Math.round((o.gapMs || 8000) / 30);
     var rest = new Float32Array(0), pre = [], cur = null, quiet = 0, run = 0, spoken = 0, floor = 0.003, last = 0, now = o.now || Date.now, curSince = 0;
     var gapSince = null, idleN = 0, idleMax = 0, calm = 0, curMax = 0, GAPMS = o.gapMs || 8000;
@@ -83,8 +84,10 @@
         if (r > curMax) curMax = r;
         if (speech) spoken++;
         quiet = speech ? 0 : quiet + 1;
-        if (quiet >= END || cur.length >= MAX) {
+        if (quiet >= END || cur.length >= MAX + HARD_ADD || (cur.length >= SOFT && quiet >= 4) || (o.maxMs && cur.length >= MAX)) {
+          var mid = quiet < END;                                                                           // cut before the speaker finished: the next line of the same speaker continues it
           done = line();
+          if (done && mid) done.cut = true;
           if (!done) say('blip', { secs: cur.length * 0.03, spoken: spoken * 0.03, peak: curMax, at: curSince });
           cur = null; quiet = 0; pre = [];
         }
@@ -140,9 +143,19 @@
       return word(m.split(/[\s.,-]+/).map(function (x) { var k = x.toLowerCase(); return LETTER_NAMES[k] || k; }).join(''));
     });
   }
-  /* Whisper writes things like "[BLANK_AUDIO]", "(music)" or "Thank you." when it hears only noise: those are dropped, and so is a line that is only a loop. */
+  /* 6.7 (M5, a real meeting): "Ja, ja, ja, ja. And we had a conversation ..." and "This Friday, this Friday, this Friday." are real lines: a phrase said over and over is kept ONCE, and only what is left is judged. */
+  function collapseRepeats(t) {
+    var s = String(t == null ? '' : t), prev;
+    do { prev = s; s = s.replace(/\b(\w+(?:[\s,'-]+\w+){0,3})(?:[\s,.;!?-]+\1\b){1,}/gi, function (m, p1) { return (m.split(/[\s,.;!?-]+/).length >= 2 * p1.split(/[\s,'-]+/).length) ? p1 : m; }); } while (s !== prev);
+    return s;
+  }
+  /* Whisper writes things like "[BLANK_AUDIO]", "(music)" or "Thank you." when it hears only noise: those are dropped, and so is a line that is only a loop (after its repeats are collapsed, nothing real is left). */
   function cleanTranscript(t) {
     var s = String(t == null ? '' : t).replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪/g, ' ').replace(/\s+/g, ' ').trim();
+    if (isLoop(s)) {
+      var once = collapseRepeats(s).replace(/\s+/g, ' ').trim(), n = (s.match(/[a-z0-9']+/gi) || []).length, m = (once.match(/[a-z0-9']+/gi) || []).length;
+      s = m && n / m >= 5 && m <= 4 ? '' : once;                                                      // the same few words five times or more, and nothing else, is the speech model stuck on noise
+    }
     if (!s || !/[a-z0-9]/i.test(s) || /^(?:you|thank you|thanks|thanks for watching|bye|bye bye)\W*$/i.test(s) || isLoop(s)) return '';
     return joinSpelling(s);
   }
@@ -367,6 +380,13 @@
      and my surname is Snow." after exactly that line). That is not speech and is dropped. It is judged on its shape alone, never on how loud the clip was (real lines, and the client's channel, are that quiet too): the text is
      the line before, word for word, with nothing but label words round it, or it holds the hint's own opening. A line that only repeats the line before is KEPT: a client repeating a value is how a box is confirmed. */
   var ECHO_LABEL = { context: 1, the: 1, line: 1, before: 1, previous: 1, last: 1, names: 1, and: 1, terms: 1, hint: 1, prompt: 1 };
+  /* 6.7 (M4, a real meeting): the speech service sent back the line before, word for word, for a 1.35 s clip of 27 words: a text the same as the last line, or more words than the sound could hold (over 9 a second,
+     8 words or more), is an echo, not speech. */
+  function isRepeatEcho(text, last, secs) {
+    var T = wordsOf(text), L = wordsOf(last);
+    void L;                                                                                          // a line said again on purpose is kept: only the speed tells an echo
+    return T.length >= 8 && secs > 0 && T.length / secs > 9;
+  }
   function isHintEcho(text, last) {
     var T = wordsOf(text), L = wordsOf(last), joined = ' ' + T.join(' ') + ' ', i, j, extra;
     if (joined.indexOf(' names and terms that may be said ') >= 0 || joined.indexOf(' a south african financial adviser and a client are filling in a fact find ') >= 0) return true;
@@ -582,12 +602,21 @@
       form.append('model', o.openaiModel || 'gpt-4o-transcribe'); form.append('response_format', 'json'); form.append('temperature', '0');
       if (hint) form.append('prompt', hint.slice(0, 1200));
       if (h.reading) h.reading(secs);
-      req = f('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + o.openaiKey }, body: form }).then(function (res) {
-        return res.json().catch(function () { return {}; }).then(function (b) {
-          if (res.ok && o.usage) { try { o.usage(secs, o.openaiModel || 'gpt-4o-transcribe'); } catch (e) { /* the meter must never stop a line */ } }      // OpenAI charges for every answered line, whether or not it was kept
-          return res.ok ? { text: String(b.text || '') } : { status: res.status, error: openaiError(res.status, b) };
-        });
-      }, function () { return { error: 'Could not reach OpenAI. Check the internet connection.' }; });
+      var post = function () {
+        return f('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + o.openaiKey }, body: form }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (b) {
+            if (res.ok && o.usage) { try { o.usage(secs, o.openaiModel || 'gpt-4o-transcribe'); } catch (e) { /* the meter must never stop a line */ } }      // OpenAI charges for every answered line, whether or not it was kept
+            return res.ok ? { text: String(b.text || '') } : { status: res.status, error: openaiError(res.status, b) };
+          });
+        }, function () { return { error: 'Could not reach OpenAI. Check the internet connection.' }; });
+      };
+      /* 6.7 (D1, a real meeting): one answer took 12 s and held back the three lines after it (the lines keep their order). A clip with no answer after 5 s is sent once more; the first good answer wins. */
+      req = new Promise(function (ok) {
+        var settled = false, out = 0, again = null;
+        var take = function (r) { out--; if (settled) return; if ((r && !r.error) || out <= 0) { settled = true; clearTimeout(again); again = null; ok(r); } };
+        out++; post().then(take);
+        again = setTimeout(function () { again = null; if (settled) return; diag(h, 'clip sent again', src + ': no answer after ' + tenths((o.resendMs || 5000) / 1000) + ' s; the first answer to come back is used'); out++; post().then(take); }, o.resendMs || 5000);
+      });
       chain = chain.then(function () { return req; }).then(function (r) {
         if (!alive) { diag(h, 'answer after stop', src + ': ' + tenths(secs) + ' s of sound began ' + stamp(began == null ? t0 - secs * 1000 : began) + '; the answer came after listening was stopped and was thrown away', r.text); return; }
         if (r.error) {
@@ -602,6 +631,7 @@
           diag(h, String(r.text || '').trim() ? 'dropped as noise' : 'no text from OpenAI', src + ': ' + tenths(secs) + ' s of sound began ' + stamp(began == null ? t0 - secs * 1000 : began) + ', peak ' + lvl(pk) + ', answered in ' + tenths((now - t0) / 1000) + ' s' + (String(r.text || '').trim() ? '; cleaned away as noise, a loop or a filler word' : '; the service gave back an empty answer'), r.text);
           return;
         }
+        if (isRepeatEcho(text, lastSent, secs)) { if (h.event) h.event('echo of the line before', 'the speech service sent back text the sound could not hold (' + tenths(secs) + ' s): ' + text, false); return; }          // 6.7 (M4)
         if (isHintEcho(text, lastSent)) { if (h.event) h.event('hint echoed back', 'the speech service sent back its own hint, not speech: ' + text, false); return; }          // 5.7
         said = said.filter(function (x) { return now - x.t < 10000; });
         if (who === 'me' && said.some(function (x) { return x.who === 'client' && overlap(text, x.text) >= 0.7; })) {      // the microphone heard the loudspeakers: the client's line is already in
@@ -609,7 +639,7 @@
           return;
         }
         if (who === 'client') said.push({ who: who, text: text, t: now });
-        last = text; h.text(text, { audio: secs, took: (now - t0) / 1000, where: 'OpenAI', peak: pk, who: who });
+        last = text; h.text(text, { audio: secs, took: (now - t0) / 1000, where: 'OpenAI', peak: pk, who: who, cut: !!u.cut });
       });
     }
     /* The first answer of a session used to take about 13 seconds (the service starts cold). A half second of silence is sent as soon as Listen starts, so that the first real line is not the one that waits: its answer is thrown away
@@ -693,5 +723,5 @@
     };
   }
 
-  return { resample: resample, wavBlob: wavBlob, stallWatch: stallWatch, segmenter: segmenter, cleanTranscript: cleanTranscript, isHintEcho: isHintEcho, joinSpelling: joinSpelling, isLoop: isLoop, normalize: normalize, meter: meter, create: create, MODELS: MODELS, DEFAULT_MODEL: DEFAULT_MODEL, RATE: RATE };
+  return { resample: resample, wavBlob: wavBlob, stallWatch: stallWatch, segmenter: segmenter, cleanTranscript: cleanTranscript, isHintEcho: isHintEcho, isRepeatEcho: isRepeatEcho, collapseRepeats: collapseRepeats, joinSpelling: joinSpelling, isLoop: isLoop, normalize: normalize, meter: meter, create: create, MODELS: MODELS, DEFAULT_MODEL: DEFAULT_MODEL, RATE: RATE };
 });

@@ -25,7 +25,7 @@ test('the child cost box is childcare, says so, and the EGAR panel is left exact
 /* ---- #19 ---- */
 test('the referral boxes no longer have the choices that restate a box above them', () => {
   assert.deepStrictEqual(schema.fieldsById.ref_will.o, ['Capital Legacy to contact client', 'Not required']);
-  assert.deepStrictEqual(schema.fieldsById.ref_sti.o, ['Cameron to contact client', 'Not required']);
+  assert.deepStrictEqual(schema.fieldsById.ref_sti.o, ['Cameron to contact client', 'Not required', 'Already with Cameron (broker on record)']);          // 6.7 (F14, Paul 14/12): a third choice when Cameron is already the broker on record
 });
 
 test('an older file that held "Client has own broker" or "Has updated will" keeps the fact in its own box', () => {

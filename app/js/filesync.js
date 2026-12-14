@@ -83,5 +83,19 @@
     b.querySelector('#syncKeep').addEventListener('click', function () { b.remove(); });
     return b;
   }
-  return { bar: bar, record: record, savedAt: savedAt, draftStale: draftStale, decide: decide, listen: listen, sameWho: sameWho, keyOf: keyOf, byText: byText, timeText: timeText, whenText: whenText, wants: wants, barText: barText, TAB: TAB, KEY: KEY, LAST: LAST, CHAN: CHAN };
+  /* Fact Find 6.7 (S2 / S3, a real meeting's Fact Find was never found saved): a form with unsaved changes that is replaced (Open..., a newer file, Reload) is first kept here as a backup copy, per client: the last 3 of each
+     client and 12 in all, newest first, in this browser only. Recover... lists them. backupAdd is the rule, without the storage. */
+  var BACKUPS = 'wr-ff-backups';
+  function backupAdd(list, e, perClient, all) {
+    perClient = perClient || 3; all = all || 12;
+    var key = keyOf('factfind', e.who || {}), out = [e], n = 1;
+    (list || []).forEach(function (x) { if (x.text === e.text) return; if (keyOf('factfind', x.who || {}) === key) { if (n >= perClient) return; n++; } out.push(x); });
+    return out.slice(0, all);
+  }
+  function backups(win) { var st = ls(win); try { return st ? JSON.parse(st.getItem(BACKUPS) || '[]') : []; } catch (e) { return []; } }
+  function keepBackup(text, who, why, win) {
+    var st = ls(win); if (!st || !text) return false;
+    try { st.setItem(BACKUPS, JSON.stringify(backupAdd(backups(win), { who: who || {}, at: Date.now(), why: why || '', text: text }))); return true; } catch (e) { return false; }
+  }
+  return { backupAdd: backupAdd, backups: backups, keepBackup: keepBackup, bar: bar, record: record, savedAt: savedAt, draftStale: draftStale, decide: decide, listen: listen, sameWho: sameWho, keyOf: keyOf, byText: byText, timeText: timeText, whenText: whenText, wants: wants, barText: barText, TAB: TAB, KEY: KEY, LAST: LAST, CHAN: CHAN };
 });

@@ -18,9 +18,9 @@ const shows = (s, b) => calc.showIf(b.cond, store.ctxFor(s));
 
 test('the Life area has the same three quote rows twice: BrightRock Fractured and Standard', () => {
   const lanes = life().filter(b => b.lane);
-  assert.deepStrictEqual(lanes.map(b => b.lane + ':' + b.row), ['br:fna', 'std:fna', 'br:sf', 'std:sf', 'br:lfl', 'std:lfl', 'br:red', 'std:red']);       // 5.9: the like-for-like quote (Paul, option A)             // in row order, so the two kinds sit side by side
+  assert.deepStrictEqual(lanes.map(b => b.lane + ':' + b.row), ['br:fna', 'std:fna', 'br:sf', 'std:sf', 'br:lfl', 'std:lfl', 'br:red', 'std:red', 'br:chg', 'std:chg']);          // 6.7 (F11): the benefit change quote       // 5.9: the like-for-like quote (Paul, option A)             // in row order, so the two kinds sit side by side
   assert.deepStrictEqual(lanes.map(b => (b.fields || []).map(f => f.id).join() || b.list),
-    ['bf_fna_req,bf_fna_type', 'fna_req,fna_type,fna_ins', 'bf_sf_req,bf_sf_type', 'sf_req,sf_type,sf_ins', 'bf_lfl_req,bf_lfl_type', 'lfl_req,lfl_type,lfl_ins', 'bfred', 'redq']);
+    ['bf_fna_req,bf_fna_type', 'fna_req,fna_type,fna_ins', 'bf_sf_req,bf_sf_type', 'sf_req,sf_type,sf_ins', 'bf_lfl_req,bf_lfl_type', 'lfl_req,lfl_type,lfl_ins', 'bfred', 'redq', 'bf_chg_req,bf_chg_type,bf_chg_pol', 'chg_req,chg_type,chg_ins,chg_pol']);
   assert.ok(!schema.fieldsById.bf_fna_ins && !schema.lists.bfred.cols.some(c => c.k === 'ins'));                                                // BrightRock is the only insurer: no insurer box
   assert.deepStrictEqual(schema.lists.bfred.cols.map(c => c.k), ['req', 'type', 'size', 'amt']);
   assert.deepStrictEqual(schema.lists.redq.cols.map(c => c.k), ['req', 'type', 'ins', 'size', 'amt']);

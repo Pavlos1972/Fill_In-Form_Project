@@ -549,3 +549,6 @@ dialog#logDlg { width: min(640px, 94vw); }
 /* Fact Find 6.2.1 / Studio 3.6.1: the bar of a tab whose client was saved in another tab (js/filesync.js) */
 .syncbar { position: fixed; left: 50%; transform: translateX(-50%); top: 8px; z-index: 9000; display: flex; gap: 10px; align-items: center; max-width: min(860px, calc(100vw - 32px)); padding: 10px 14px; background: #fff7e6; border: 1px solid #e6a23c; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.15); font-size: 14px; line-height: 1.35; }
 .syncbar span { flex: 1; }
+.syncbar.unsaved { background: #fdecec; border-color: #c0392b; top: auto; bottom: 14px; }
+.syncbar.unsaved b { color: #a8231a; }
+ul.recover { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
