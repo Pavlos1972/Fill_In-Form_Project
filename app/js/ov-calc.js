@@ -748,8 +748,8 @@
   function lineFigure(l) { var p = function (v) { return isNum(v) && v > 0; }; return !!(l && !l.removed && ((l.life && (p(l.life.lump) || p(l.life.monthly))) || (l.sev && p(l.sev.lump)) || (l.lsd && (p(l.lsd.lump) || p(l.lsd.monthly))) || (l.ip && p(l.ip.monthly)))); }
   function emptyRead(q) {
     if (!q || q.removed || q.counterOf || !(q.src && q.src.file)) return false;          // a quote added by hand (no file) is Paul's: never dropped here
-    if ((isNum(q.premium) && q.premium > 0) || (isNum(q.amount) && q.amount > 0) || (isNum(q.lump) && q.lump > 0)) return false;
-    return !(q.lines || []).some(lineFigure);          // the Fact Find's blank need lines and a date taken from the file name do not make a quote: a read gives a premium or a figure
+    if (String(q.date || '').trim() || (isNum(q.premium) && q.premium > 0) || (isNum(q.amount) && q.amount > 0) || (isNum(q.lump) && q.lump > 0)) return false;          // a quote started from its file name's date waits for its reading
+    return !(q.lines || []).some(lineFigure);          // the Fact Find's blank need lines do not make a quote: a read gives a date, a premium or a figure
   }
   function emptyQuote(q) {
     if (emptyRead(q)) return true;
