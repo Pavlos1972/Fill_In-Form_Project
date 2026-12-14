@@ -648,7 +648,7 @@
     }).join('');
     { var ft = $('#pFFTab'); if (ft) ft.classList.toggle('on', ff.open); }          // Studio 3.9.3: the green Fact Find tab, at the right end of the top bar
     $('#pWho').innerHTML = '<b>' + esc(schema.clientFull(st) || 'New client') + '</b><small>Client Overview \u00b7 Presentation \u00b7 ' + esc(st.header.overviewDate || schema.todayDMY()) + '</small>';
-    syncButtons(); paintHL(); paintPanel(); paintState(); paintFF(); if (OV.view) OV.view.paint(); fit();
+    syncButtons(); paintHL(); paintPanel(); paintState(); paintFF(); qmax = null; if (OV.view) OV.view.paint(); fit();
   }
   /* The key-points column is there on a quote or a policy that has the pills, while the switch is on (the library, or the placeholder cards until it is found). */
   function panelOn() { var c = context(), sl = slide(); return ps.tab !== 'map' && ps.keys && !!(c && c.insurer) && !!(sl && sl.querySelector('.pbtn:not([hidden])')); }
@@ -677,10 +677,41 @@
       });
     });
   }
+  /* Studio 3.10.42 (2, Paul's GO 14/12 16:46): ONE QUOTE SIZE. Every quote slide of one Presentation (the quote itself, the 'The quote' sub-tab, on Needs & shortfall, the quote tabs and Servicing quotes, each tab of a servicing
+     quote) is drawn at ONE scale: the one the TALLEST of them needs. A shorter quote keeps that size and leaves space below; nothing is enlarged. Each quote slide is drawn once, out of sight, at the slide's own width and measured;
+     the page is never changed by it. Worked out again after each render (a quote added, removed or ticked), kept while only the window size changes. */
+  var QUOTE_TABS = ['needs', 'fna', 'svFna', 'shortfallQuote', 'reduced', 'comparative', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'], qmax = null;
+  function isQuoteSlide(sl) { return QUOTE_TABS.indexOf(ps.tab) >= 0 && !!(sl && sl.querySelector('.psubs .psub.on[data-s="quote"]')); }
+  function quoteSlidesMaxH() {
+    var stg = $('#pStage'), st = state(); if (!stg) return 0;
+    var keep = {}, k; for (k in ps) keep[k] = ps[k]; var keepDrawn = drawn, box = document.createElement('div'), max = 0;
+    box.className = 'pslide'; box.setAttribute('aria-hidden', 'true'); box.style.visibility = 'hidden'; box.style.pointerEvents = 'none'; box.style.transform = 'none'; box.setAttribute('data-measure', '1'); stg.appendChild(box);
+    try {
+      QUOTE_TABS.forEach(function (t) {
+        if (!VIEWS[t]) return; ps.tab = t; ps.sub = 'quote'; ps.svm = null; ps.pol = null;
+        var b = tabBlock(); if (!b || (t !== 'needs' && !P.blockOn(st, t))) return;
+        var n = t === 'needs' ? 1 : calc.clientQuotes(st, t).length;
+        for (var i = 0; i < n; i++) {
+          ps.qi = i; ps.svm = null;
+          var roots = t === 'needs' ? [] : calc.clientQuotes(st, t), M = roots[i] ? svMembers(b, roots[i]) : [], ids = M.length >= 2 ? M.map(function (m) { return m.q.id; }) : [null];
+          ids.forEach(function (id) {
+            ps.svm = id; drawn = [];
+            box.innerHTML = '<div class="pin">' + VIEWS[t](b) + commentP(st) + '</div>';
+            if (!box.querySelector('.psubs .psub.on[data-s="quote"]')) return;          // not a quote (an empty tab, the FNA's own Needs & shortfall page)
+            fitAmounts(box); if (box.offsetHeight > max) max = box.offsetHeight;
+          });
+        }
+      });
+    } catch (e) { max = 0; }
+    finally { box.parentNode.removeChild(box); for (k in keep) ps[k] = keep[k]; drawn = keepDrawn; }
+    return max;
+  }
   function fit() {
     var st = $('#pStage'), sl = slide(); if (!st || !sl) return;
     $('#pMain').classList.toggle('haspanel', panelOn());
-    sl.style.transform = 'none'; fitAmounts(sl); var h = sl.offsetHeight, sw = st.clientWidth, sh = st.clientHeight, pad = ps.tab === 'map' ? 0 : 10, sc = Math.min(sw / SLIDE_W, (sh - pad) / h, 1.5);
+    sl.style.transform = 'none'; fitAmounts(sl); var h = sl.offsetHeight;
+    if (isQuoteSlide(sl)) { if (qmax === null) qmax = quoteSlidesMaxH(); if (qmax > h) h = qmax; }          /* Studio 3.10.42 (2): one scale for every quote slide */
+    var sw = st.clientWidth, sh = st.clientHeight, pad = ps.tab === 'map' ? 0 : 10, sc = Math.min(sw / SLIDE_W, (sh - pad) / h, 1.5);
     if (!(sc > 0) || !isFinite(sc)) sc = 1;
     sl.style.transform = 'translate(' + Math.round((sw - SLIDE_W * sc) / 2) + 'px,' + (ps.tab === 'map' ? Math.max(0, Math.round((sh - h * sc) / 2)) : 4) + 'px) scale(' + sc + ')';
   }

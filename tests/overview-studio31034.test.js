@@ -198,6 +198,6 @@ test('(12) in a policy folder\'s Policy Schedules the NEWEST by date wins ("2026
 });
 
 test('3.10.34: the page version, the reader (an Astute product\'s status) and the tags', () => {
-  assert.ok(['3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41'].includes(schema.pageVersion)); assert.ok(['3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41'].includes(docs.READER));
-  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'ov-check', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=(?:20261213[efghi]|20261214a|20261214b|20261214c|20261214d)'), f));
+  assert.ok(['3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42'].includes(schema.pageVersion)); assert.ok(['3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42'].includes(docs.READER));
+  ['ov-schema', 'ov-ui', 'ov-docs', 'ov-store', 'ov-calc', 'ov-check', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp('/' + f + '\\.js\\?v=(?:20261213[efghi]|20261214a|20261214b|20261214c|20261214d|20261214e)'), f));
 });
