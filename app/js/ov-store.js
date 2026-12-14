@@ -1068,8 +1068,14 @@
     /* Studio 3.10.37 (7, the Fix Skills chat: a file saved before 3.10.36 holds a policy made from 'Lib ICB Payments - <no> - dd.mm.yy'): a policy whose only document is a payments list is not a current policy: marked removed (kept in the file), said once */
     calc.active(B.policies && B.policies.items).forEach(function (it) {
       var fb = it.src && String(it.src.file || '').replace(/\.[A-Za-z0-9]{2,5}$/, ''), pay = fb && calc.paymentsList(fb), clm = fb && calc.claimPaper(fb);          /* Studio 3.10.43 (5): a claim payment letter too */
-      if (!it.src || !(pay || clm) || it.ffKey || typed(it, 'policyNo') || typed(it, 'premium')) return;
-      it.removed = true; n++;
+      var cp = !!fb && /(?:claim|disability|icb|income\s+protection)\s+(?:benefit\s+)?pay(?:ment|[\s-]?out)/i.test(String(it.product || ''));          /* Studio 3.10.44 (1): the product says it is a payment ('Income Disability Payment') */
+      if (!it.src || !(pay || clm || cp)) return;
+      /* Studio 3.10.44 (1, the Fix Skills chat's retest of 3.10.43 on a real file): an item saved earlier from such a file stayed when it had taken a Fact Find row (ffKey) or carried a typed figure. It is never a policy: it is
+         removed whatever it holds (kept in the file), and a Fact Find row it had taken is given back as that row's own numberless line */
+      if (it.ffKey) { var fk = it.ffKey, row = ((state.factFind && state.factFind.facts && state.factFind.facts.risk) || []).filter(function (r) { return r && r.ffKey === fk; })[0]; delete it.ffKey;
+        if (row && !B.policies.items.some(function (x) { return x !== it && x.ffKey === fk; })) B.policies.items.push({ id: (function (i0) { return B.policies.items.some(function (x) { return x.id === i0; }) ? i0 + '-row' : i0; })('ff-' + fk.replace(/[^a-z0-9]+/g, '-')), ffKey: fk, wr: isWR(row.broker), insurer: row.prov, product: '', policyNo: '', doc: null, broker: row.broker, premium: row.spend, aci: null, aciText: null, abi: null, ipAge: null,
+          benefits: {}, cession: null, lines: [], cmp: null, st: 'ff', src: ffSrc(state.factFind.file), by: 'page', removed: false }); }
+      it.removed = true; n++; clm = clm || cp;
       if (!fix.some(function (x) { return x.kind === 'payments' && x.id === it.id; })) fix.push({ kind: 'payments', block: 'policies', id: it.id, who: calc.nameNo(it.insurer, it.policyNo) || 'A policy', text: (it.src.file || '') + (clm ? ' is a claim payment, not a policy schedule: not shown as a current policy.' : ' is a list of payments, not a policy schedule: not shown as a current policy.') });
     });
     function say(kind, block, it, who, text) { n++; if (!fix.some(function (x) { return x.text === text && x.id === (it && it.id); })) fix.push({ kind: kind, block: block, id: it && it.id || null, who: who, text: text }); }
@@ -1195,7 +1201,7 @@
   /* A quote that is in a block twice (the same number: a document read twice, a folder listing the same file twice) is kept ONCE: the copy with the change moment pay-out, else with more lines, else the first one.
      The extra copy is dropped from the file; a "replaced by" link to it is pointed at the copy that stays. Returns how many copies were dropped. */
   function dedupeQuotes(state) {
-    oneLegacyItem(state); moveCreditLife(state); onePolicyPerNumber(state); dataGuards(state);          // 3.10.17 (h): also after every Load (a Fact Find row listed under investments); 3.10.31 (items 1-4): figures that cannot be right
+    oneLegacyItem(state); moveCreditLife(state); onePolicyPerNumber(state); dataGuards(state); calc.budgetFromReduced(state);          /* Studio 3.10.44 (2) */          // 3.10.17 (h): also after every Load (a Fact Find row listed under investments); 3.10.31 (items 1-4): figures that cannot be right
     var dropped = dedupeById(state), score = function (q) { return (q.cmp ? 1000 : 0) + calc.activeLines(q).filter(function (l) { return l.st !== 'ff' && l.st !== 'empty'; }).length * 10 + calc.activeLines(q).length + (q.st === 'confirmed' ? 5 : 0) + (q.policyNo ? 3 : 0); };
     /* Studio 3.10.12 (item 2, WR Skills Fixes 2): ONE quote per CP number, always. A servicing quote is one quote whichever servicing kind it was filed under (a re-read can file the same CP under another kind),
        so the servicing kinds are compared together; the new-business kinds likewise. Run on opening a file, after a Load and after a re-read. */
