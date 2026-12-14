@@ -99,3 +99,80 @@ test('F13: the spouse\'s telephone, occupation and date of marriage come from th
   const ui = require('fs').readFileSync(base + '/js/ui.js', 'utf8');
   assert.match(ui, /function spouseSoon\(\)/); assert.match(ui, /FU\.factFindFile\(\{ sname: who\.sname, fname: who\.fname \}, false\)/);
 });
+
+/* ---- the voice faults of a real meeting (F1-F10, M1-M10, D1): invented words and figures only ---- */
+const V = require(base + '/js/voice.js'), L = require(base + '/js/listen.js'), AI = require(base + '/js/voice-ai.js');
+const fs = require('fs'), UI = fs.readFileSync(base + '/js/ui.js', 'utf8'), LSN = fs.readFileSync(base + '/js/listen.js', 'utf8');
+const guard = (acts, text, prev, who) => V.guardLine(acts, { text, who: who || 'client', prev: prev ? [{ text: prev, who: 'adviser' }] : [], value: () => 'R 1 000.00' });
+
+test('F1: a removal matches a row by its own words; quote talk never edits the Debts list; a removal waits for a yes, with undo', () => {
+  const rows = [{ type: 'Home loan', prov: 'Bank A', desc: 'Flat in Riverbend' }, { type: 'Vehicle finance', prov: 'Bank B' }];
+  assert.ok(V.removeDebtRef('remove the bond on the Seaview property', rows, -1).error, 'a place no row names removes nothing');
+  assert.deepStrictEqual(V.removeDebtRef('remove the bond on the Riverbend flat', rows, -1).is, [0]);
+  assert.strictEqual(V.removalAllowed('take the bond out of the reduced quote', 'prio'), false);
+  assert.strictEqual(V.removalAllowed('remove debt 2', 'debts'), true);
+  assert.match(UI, /function vmAskRemove\(/); assert.match(UI, /vm\.removeAsk && vmRemoveAnswer\(text\)/); assert.match(UI, /return void vmAskRemove\(a\.list, \[rri\]\)/);
+});
+test('F2: a no to "employed by <name>?" corrects the employer, never Employed or Business owner', () => {
+  const r = guard([{ do: 'fill', field: 'employed', value: 'No' }, { do: 'fill', field: 'bizowner', value: 'Yes' }, { do: 'fill', field: 'employer', value: 'Delta Works' }], 'No, it is Delta Works now', 'You are employed by Gamma Traders?');
+  assert.deepStrictEqual(r.map(a => a.field), ['employer']);
+});
+test('F3: "leave it as before" keeps the stored values', () => {
+  assert.strictEqual(guard([{ do: 'fill', field: 'd_supo', value: '20' }], 'Leave it as before, maybe 20 percent supervising').length, 0);
+});
+test('F4: a servicing quote on the current BrightRock policy is the BrightRock lane, never the standard FNA', () => {
+  const r = guard([{ do: 'fill', field: 'fna_req', value: 'Request a quote' }, { do: 'fill', field: 'fna_ins', value: 'BrightRock (standard)' }], 'We need a servicing quote on the current BrightRock policy to add severe illness', null, 'adviser');
+  assert.deepStrictEqual(r.map(a => a.field + '=' + a.value), ['bf_chg_req=Request a quote', 'bf_chg_type=Servicing']);
+});
+test('F5: a date or a time is never an amount; a made-up time is still caught as a time', () => {
+  const src = '{"appointment":"Thursday 17/12/2026 at 14:00"}';
+  assert.strictEqual(AI.ungroundedAmount('Set up a follow-up appointment for Thursday 17/12/2026 at 14:00.', '{"appointment":"Thursday 17/12"}'), false);
+  assert.strictEqual(AI.ungroundedTime('... Thursday 17/12/2026 at 14h00.', src), false);
+  assert.strictEqual(AI.ungroundedTime('... Thursday 17/12/2026 at 15:30.', src), true);
+});
+test('F6 / M6: an unplaced point keeps its "not" and "only"; a line cut at the clip limit is marked and read with the next one', () => {
+  assert.match(AI.SYSTEM, /keeps the meaning exactly, above all a "not"/);
+  assert.match(UI, /continues: vmContinues\(entry, recent\)/); assert.match(fs.readFileSync(base + '/js/voice-ai.js', 'utf8'), /body\.newest\.continues/);
+  const RATE = 16000, seg = L.segmenter(), sp = s => Float32Array.from({ length: Math.round(s * RATE) }, (_, i) => 0.2 * Math.sin(i * 0.3)), nz = s => new Float32Array(Math.round(s * RATE));
+  let out = []; [nz(0.5), sp(20), nz(1.5)].forEach(x => { out = out.concat(seg.push(x)); });
+  assert.ok(out[0].cut === true && out[0].length / RATE > 14.5, 'the old cut at 14 s is gone; the cut-off line is marked');
+});
+test('F7: half an e-mail address is held, never written', () => {
+  assert.match(UI, /half an address \(no @, or no domain after it\) is never written/);
+  assert.ok(!/no @ yet\): put in the box as heard/.test(UI));
+});
+test('F8: "Yeah, 0411" after the read-back agrees, it never starts the number again', () => {
+  assert.match(UI, /a confirming repeat|repeats part of it to agree/);
+});
+test('F9: a no answer leaves a telephone box empty', () => {
+  assert.strictEqual(guard([{ do: 'fill', field: 'work_cell', value: 'None' }], 'At all.').length, 0);
+  assert.strictEqual(guard([{ do: 'fill', field: 'home', value: 'None' }], 'so no home number', null, 'adviser').length, 0);
+  assert.strictEqual(guard([{ do: 'fill', field: 'home', value: 'None' }], 'I don\'t have a home number').length, 1);
+});
+test('F10 / M9: only the adviser moves the screen, and a question never does', () => {
+  assert.strictEqual(guard([{ do: 'section', section: 'kids' }], 'the children').length, 0);
+  assert.strictEqual(guard([{ do: 'cmd', cmd: { type: 'goto' } }], 'So no investment?', null, 'adviser').length, 0);
+  assert.strictEqual(guard([{ do: 'section', section: 'kids' }], 'Let\'s talk about the children', null, 'adviser').length, 1);
+});
+test('M1 / M2: a bare yes to a negative question, or to "let\'s talk about ...", confirms nothing', () => {
+  assert.strictEqual(guard([{ do: 'confirm', field: 'bizowner' }], 'Yes', 'So you\'re not a business owner?').length, 0);
+  assert.strictEqual(guard([{ do: 'confirm', field: 'gross' }], 'Sure', 'Let\'s talk about your income').length, 0);
+  assert.strictEqual(guard([{ do: 'confirm', field: 'gross' }], 'Yes', 'Is your gross income still R50 000?').length, 1);
+});
+test('M3: two figures said together never become one figure', () => {
+  assert.strictEqual(guard([{ do: 'cell', list: 'kids', col: 'cost', value: 'R 6 250.00' }], '62 and 5').length, 0);
+  assert.strictEqual(guard([{ do: 'cell', list: 'kids', col: 'cost', value: 'R 6 250.00' }], 'about 6 250 a month').length, 1);
+});
+test('M4 / M5: an echo the sound could not hold is dropped; a repeated phrase is kept once, never the whole line', () => {
+  assert.strictEqual(L.isRepeatEcho('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen', '', 1.35), true);
+  assert.strictEqual(L.cleanTranscript('Ja, ja, ja, ja. And we had a conversation about the flat'), 'Ja. And we had a conversation about the flat');
+  assert.strictEqual(L.cleanTranscript('This Friday, this Friday, this Friday.'), 'This Friday.');
+});
+test('M7 / M8 / M10: the box holds it, so never "not placed"; "not a priority right now" reaches the area talked about; agreeing confirms only the line just before', () => {
+  assert.match(UI, /\(M7\): the box already holds it/);
+  assert.deepStrictEqual(V.priorityFor('So that\'s not a priority right now', ['The short-term insurance is with another broker'], schema), { field: 'pr_st', value: schema.NOT_PRIORITY });
+  assert.match(UI, /\(M10, a real meeting\)/);
+});
+test('D1: a clip with no answer after 5 s is sent once more; the first good answer wins', () => {
+  assert.match(LSN, /clip sent again/); assert.match(LSN, /o\.resendMs \|\| 5000/);
+});

@@ -2820,9 +2820,6 @@
       return;
     }
     if (/^[^@\s]+@[^@\s]+$/.test(part) && vmApply(r.box, { kind: 'fill', value: vmEmailNames(part).value, status: 'verify' })) { vmLog('the email address was not finished: put in the box as heard, check it'); toast('The email address was not finished. Check it, or say it again.'); }
-    else if (part && part.length >= 3 && /[a-z]/i.test(part) && vmApply(r.box, { kind: 'fill', value: part, status: 'verify' })) {          // what was heard, without the part after the @: it is shown, amber, and said
-      vmNote(r.box, 'No @ yet: type the address, or ask the client for the part after the @'); vmLog('the email address was not finished (no @ yet): put in the box as heard'); toast('The email address was not finished: no @ yet. Type it, or ask the client for the part after the @.');
-    }
     else vmLog('the email address was not finished: nothing was filled');
   }
   /* The address in what was said, or '' when it is not yet one. Not V.interpret: for an email box that reads "no" or "not" anywhere in the words as "I have no email address" ("full one, not defenses, at gmail.com" came out as None). */
