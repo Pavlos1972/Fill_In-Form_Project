@@ -10,6 +10,8 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
+## STUDIO 3.10.41 LOADING REASON: BRIEF RECEIVED, EXPLAINED BACK (14 Dec, Paul's GO 15:08 via the Fix Skills chat). Brief in full in CLAUDE.md's queue. Waiting for "build". Plan: terms.reason on policies too (contract revision ooo), Load hunts Counter Offer Letter (all years, newest first) / Comparative Quotes / named e-mails per policy and quote with loadings or exclusions, match by CP, local reader then keyed text reading, amber until ticked, Studio-only 'not found' check, reader 3.10.41.
+
 ## STUDIO 3.10.40 RELEASED (PR 200, `9266cff`, deploy success; installed, fingerprint `c51ebbd98f23f122`, real-client RETEST PASSED) (14 Dec; Presentation only: one tab per servicing quote of a policy). Detail `docs/HISTORY.md` section 0, top row. Checks: unit 2,158/0; browser suite 4,385 checks, 2 scripts failed only on old version pins (fixed, both pass alone); both goldens pass. Merged on Paul's own typed "merge". Retest PASSED; nothing more on this release. STOPPED until the next brief.
 
 ## FACT FIND 6.7 + STUDIO 3.10.39 BUILT, READY FOR RETEST (14 Dec; Paul's GO "yes")
