@@ -124,6 +124,6 @@ test('(6) an amended quote set replacing an earlier set: the earlier quote whose
 });
 
 test('versions: the Studio is 3.10.25', () => {
-  assert.ok(['3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37'].includes(docs.READER), 'the reader stays: no document is read (or paid for) again');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i)'), f));
+  assert.ok(['3.10.25', '3.10.26', '3.10.27', '3.10.28', '3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38'].includes(OV.schema.pageVersion), OV.schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38'].includes(docs.READER), 'the reader stays: no document is read (or paid for) again');
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'folders'].forEach(f => assert.match(app('overview.html'), new RegExp(f + '\\.js\\?v=(?:20261212c|20261212d|20261212e|20261212e|20261212f|20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i|20261214a)'), f));
 });

@@ -528,12 +528,22 @@
       var skept = sold.split('\n').filter(function (l) { return l.trim() && !SP.test(l.trim()); }), sprev = sold.split('\n').filter(function (l) { return SP.test(l.trim()); })[0] || '';
       if (sprev.replace(SP, '') !== sline.replace(SP, '')) { j.f.n_cover = { v: skept.concat([sline]).join('\n'), st: sc.st && sc.st !== 'empty' ? sc.st : 'verify' }; hist('Personal & group risk cover notes', sprev, sline); }
     }
+    /* Studio 3.10.38 (Paul 14/12 08:41, rule 4): a policy the newest Astute shows as NOT LIVE (Lapsed, Cancelled ...) is never a new row (it is removed, so the loop above skips it); a row the Fact Find already has for it is not
+       deleted (nothing is deleted without Paul's word): its notes get ONE line "Not live per Astute dd/mm/yyyy: <status> - remove this row" */
+    (B.policies.items || []).filter(function (it) { return it && it.removed && it.astuteInactive && it.astuteInactive.status && it.ffKey; }).forEach(function (it) {
+      var r = rows.filter(function (x) { return x.key === it.ffKey; })[0]; if (!r) return;
+      var row = rowAt('risk', r.idx); if (!row) return; row.d = row.d || {};
+      var old = str(row.d.notes), line = 'Not live per Astute ' + (it.astuteInactive.date || '') + ': ' + it.astuteInactive.status + ' - remove this row', NL = /^Not live per Astute\b/;
+      if (old.split('\n').some(function (l) { return l.trim() === line; })) return;
+      var prev = old.split('\n').filter(function (l) { return NL.test(l.trim()); })[0] || '', kept = old.split('\n').filter(function (l) { return l.trim() && !NL.test(l.trim()); });
+      row.d.notes = kept.concat([line]).join('\n'); row.st = 'verify'; hist((calc.nameNo(it.insurer, it.policyNo) || 'A policy') + ' notes', prev, line);
+    });
     /* retirement annuities and investments */
     calc.investments(state).forEach(function (it) {
       var ra = calc.isRA(it), list = ra ? 'ret_ra' : 'inv', fcol = ra ? 'contrib' : 'prem', vs = it.valueSource || {}, fromDoc = vs.kind && vs.kind !== 'factfind', proven = fromDoc || !!it.docv;
       if (!proven) return;
       var label = calc.tradeName(it.provider) + ' ' + (ra ? 'RA' : (it.product || 'investment')), src = wbSrc(it, vs.kind && vs.kind !== 'factfind' ? vs : (it.docv || vs)), r = ffRows(j, list).filter(function (x) { return x.key === it.ffKey; })[0], idx;
-      if (r) idx = r.idx; else if (!it.ffKey) { idx = newRow(list, ra ? { prov: calc.tradeName(it.provider) || str(it.provider), status: 'Current', val: '', contrib: '', broker: it.wr ? 'Paul K' : '', notes: '' } : { type: invType(it), prov: calc.tradeName(it.provider) || str(it.provider), val: '', prem: '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, list); }
+      if (r) idx = r.idx; else if (!it.ffKey && !calc.notActive(state, it)) { idx = newRow(list, ra ? { prov: calc.tradeName(it.provider) || str(it.provider), status: 'Current', val: '', contrib: '', broker: it.wr ? 'Paul K' : '', notes: '' } : { type: invType(it), prov: calc.tradeName(it.provider) || str(it.provider), val: '', prem: '', broker: it.wr ? 'Paul K' : '', notes: '' }, label); link(it, list); }
       else return;
       if (fromDoc) { setFig(list, idx, 'val', label, 'Value', it.gross, src, true); setFig(list, idx, fcol, label, ra ? 'Contribution' : 'Premium', it.monthly, src, true); }          /* Studio 3.8.2: the document won by its date (calc.settleSources), so it proves the figure */
       setNote(list, idx, label, [it.policyNo ? 'policy number ' + it.policyNo : '', it.startDate ? 'start ' + it.startDate : '', calc.isNum(it.returnRate) ? 'rate of return ' + calc.fmtPct(it.returnRate) + (it.returnBasis ? ' ' + it.returnBasis : '') : '', '(' + src + ')']);
@@ -552,7 +562,7 @@
       var fund = g.kind !== 'risk', list = fund ? 'ret_pp' : 'grp', label = calc.tradeName(g.provider) || (fund ? 'A fund' : 'Group scheme');
       if (fund ? !g.docv && !(g.valueSource && g.valueSource.kind && g.valueSource.kind !== 'factfind') : !docRead(g)) return;
       var r = ffRows(j, list).filter(function (x) { return x.key === g.ffKey; })[0], idx, vs = g.valueSource || {}, src = 'Statement' + (g.statementDate ? ' ' + g.statementDate : '');
-      if (r) idx = r.idx; else if (!g.ffKey) { idx = newRow(list, fund ? { type: g.kind === 'provident' ? 'Provident fund' : 'Pension fund', prov: calc.tradeName(g.provider) || str(g.provider), val: '', contrib: '', broker: '', notes: '' } : { prov: calc.tradeName(g.provider) || str(g.provider), spend: '', broker: '', notes: '' }, label); link(g, list); }
+      if (r) idx = r.idx; else if (!g.ffKey && !calc.notActive(state, g)) { idx = newRow(list, fund ? { type: g.kind === 'provident' ? 'Provident fund' : 'Pension fund', prov: calc.tradeName(g.provider) || str(g.provider), val: '', contrib: '', broker: '', notes: '' } : { prov: calc.tradeName(g.provider) || str(g.provider), spend: '', broker: '', notes: '' }, label); link(g, list); }
       else return;
       if (fund) { if (vs.kind && vs.kind !== 'factfind') setFig(list, idx, 'val', label, 'Value', g.value, wbSrc(g, vs), true); setNote(list, idx, label, [g.policyNo ? 'member number ' + g.policyNo : '', g.startDate ? 'start ' + g.startDate : '', g.contribWords || '', '(' + src + ')']); }
       else { var a = function (k, w) { return g[k] && realFig(g[k].amount) ? w + ' ' + calc.fmtR(g[k].amount) + (k === 'ip' ? ' p.m.' : '') : ''; }; setNote(list, idx, label, [a('life', 'group life'), a('sev', 'severe illness'), a('lsd', 'lump sum disability'), a('ip', 'income disability'), a('funeral', 'funeral'), '(' + src + ')']); }

@@ -4,6 +4,10 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.38: 14 December 2026 (Paul's word 14/12 08:41: Lapsed / Cancelled Astute policies)
+
+- No Fact Find id, list or sum changed. Contract revision nnn: `astuteInactive` may sit on a policy or group benefit and carries an optional `status` (to be approved by the Fix Skills chat). Reader 3.10.38 (READS.astuteLive: the Astute reading asks for each policy's, benefit's and fund's printed `status`; every Astute report is read again once). The Fact Find write-back adds no row for a not-live item and writes one 'Not live per Astute dd/mm/yyyy: <status> - remove this row' line in an existing row's notes.
+
 ## Client Overview Studio 3.10.37: 13 December 2026 (the Fix Skills chat's retest of 3.10.36 on all real clients)
 
 - No Fact Find id, list or sum changed; no saved-file key added (contract unchanged, revision mmm); reader stays 3.10.36. Reading and display rules only (one review = dates within about four months; the schedule's file name in the number safeguard; an RA-list row stays an RA; an undated classic overview never beats a dated one; FNA income only with an equal lump sum; old saved files cleaned on open). A merged duplicate investment item is marked `removed` (an existing key).

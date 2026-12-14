@@ -200,7 +200,7 @@ test('(4) Save: the Fact Find row follows (its notes carry the corrected number,
 });
 
 test('3.10.30: the page version, the reader, the contract revision jjj and the tags', () => {
-  assert.ok(['3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37'].includes(schema.pageVersion)); assert.ok(['3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37'].includes(docs.READER));
+  assert.ok(['3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38'].includes(schema.pageVersion)); assert.ok(['3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38'].includes(docs.READER));
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision jjj[^\n]*astuteNone/);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=20261213[abcdefghi]').test(app('overview.html')), f + ' has the new tag'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261213[abcdefghi]|20261214a)').test(app('overview.html')), f + ' has the new tag'));
 });
