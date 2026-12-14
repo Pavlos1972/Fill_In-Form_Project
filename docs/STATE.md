@@ -10,7 +10,9 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## STUDIO 3.10.40 BUILT, READY FOR RETEST (14 Dec; Presentation only: one tab per servicing quote of a policy). Detail `docs/HISTORY.md` section 0, top row. Checks: unit 2,158/0; browser suite 4,385 checks, 2 scripts failed only on old version pins (fixed, both pass alone); both goldens pass. Wait for Paul's own typed "merge".
+## STUDIO 3.10.41 LOADING REASON: BUILT, READY FOR RETEST (14 Dec; Paul's GO 15:08, the Fix Skills chat's "build"). Contract revision ooo (optional `terms.reason` on policies and quotes) to be approved; reader 3.10.38; tags `20261214d`. Detail `docs/HISTORY.md` section 0, top row. ADDED (Paul's GO 15:38): earlier-review servicing / new-policy quotes are History whatever their status, only the FNA may be older: BUILT. Next: the Fix Skills chat's retest after Paul's MERGE (its own words), wait for Paul's own typed "merge".
+
+## STUDIO 3.10.40 RELEASED (PR 200, `9266cff`, deploy success; installed, fingerprint `c51ebbd98f23f122`, real-client RETEST PASSED) (14 Dec; Presentation only: one tab per servicing quote of a policy). Detail `docs/HISTORY.md` section 0, top row. Checks: unit 2,158/0; browser suite 4,385 checks, 2 scripts failed only on old version pins (fixed, both pass alone); both goldens pass. Merged on Paul's own typed "merge". Retest PASSED; nothing more on this release. STOPPED until the next brief.
 
 ## FACT FIND 6.7 + STUDIO 3.10.39 BUILT, READY FOR RETEST (14 Dec; Paul's GO "yes")
 

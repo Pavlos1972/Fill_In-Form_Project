@@ -1340,7 +1340,20 @@
       (T.loadings.length ? '<ul class="tlist">' + T.loadings.map(function (l) { return '<li><b>' + esc(l.label) + ':</b> <span class="rednote">' + esc(l.text) + '</span></li>'; }).join('') + '</ul>' : '') +
       (T.exclusions.length ? '<div class="ovw"><table class="ovt texcl"><thead><tr><th>Exclusion</th><th>Type</th><th>Benefits it covers</th><th>What it means</th></tr></thead><tbody>' + T.exclusions.map(function (e) { return '<tr><td class="rednote"><b>' + esc(e.label) + '</b></td><td>' + esc(e.type) + '</td><td>' + esc(e.benefit) + '</td><td>' + esc(e.what) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
       '<p class="foot src">' + esc(calc.termsSource(it)) + '</p>';
-    return '<div class="under terms" data-terms="' + esc(it.id) + '"><h4>Loadings and exclusions ' + seeBtn(k) + '</h4><p class="foot">' + esc(calc.termsPhrase(it.terms)) + '</p>' + (isOpen(k) ? body : '') + '</div>';
+    return '<div class="under terms" data-terms="' + esc(it.id) + '"><h4>Loadings and exclusions ' + seeBtn(k) + '</h4><p class="foot">' + esc(calc.termsPhrase(it.terms)) + '</p>' + reasonLineHTML(it.id, T.reason) + (isOpen(k) ? body : '') + '</div>';
+  }
+  /* Studio 3.10.41 (the Fix Skills chat, Paul's GO 14/12 15:08): the ONE reason for a policy's (or a quote's own) loadings and exclusions, under them: amber with a Reason checked button until Paul ticks it; where it came from in small type.
+     None yet: nothing here (the Checks panel says when the Load found none). */
+  function reasonLineHTML(id, r) {
+    if (!r || !String(r.text || '').trim()) return '';
+    var w = calc.reasonSrcWords(r), ok = calc.reasonFixed(r), dis = state.newer ? ' disabled' : '';
+    return '<p class="uwreason' + (ok ? '' : ' tocheck') + '" data-reason-of="' + esc(id) + '"' + (reasonTitle(r) ? ' title="' + esc(reasonTitle(r)) + '"' : '') + '><b>Reason</b> ' + esc(String(r.text).trim()) + (w ? ' <small class="foot">(' + esc(w) + ')</small>' : '') +
+      (ok ? '' : ' <button type="button" class="x" data-reasonok="' + esc(id) + '"' + dis + '>Reason checked</button>') + '</p>';
+  }
+  /* Reason checked: the reason of a policy (its id) or a quote ('q-' + its id) is ticked by Paul. */
+  function reasonOk(id) {
+    id = String(id || ''); var it = id.indexOf('q-') === 0 ? store.findQuote(state, id.slice(2)) : state.blocks.policies.items.filter(function (x) { return x && x.id === id; })[0];
+    var r = calc.itemReason(it); if (!r || calc.reasonFixed(r)) return false; r.st = 'confirmed'; r.by = 'person'; return true;
   }
   function polIdxById(id) { var L = state.blocks.policies.items; for (var i = 0; i < L.length; i++) if (L[i] && L[i].id === id) return i; return -1; }
   /* Studio 3.10.9 (item 6): Read from the schedule: the terms the schedule's reading found go into the box as printed (with the file and its date); when nothing was read yet, the documents are read again */
@@ -2457,7 +2470,7 @@
         if (count && aiOn() && !aiKey().apiKey) toastLink(count + (count === 1 ? ' document was' : ' documents were') + ' recorded, not read: reading needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000);
         else toast((count ? count + (count === 1 ? ' document' : ' documents') + ' loaded' + (warns ? ', ' + warns + ' to look at' : '') + '.' : same ? 'Nothing new was loaded.' : 'Nothing was loaded.') + (same ? ' ' + same + (same === 1 ? ' was' : ' were') + ' already there (each quote is kept once).' : ''), 7000);
         refreshChrome();                                                                                 // the Checks panel lists what needs a look; there is no pop-up
-        if (o.autoCounter) { var prev = lastLog; return autoCounters().then(function (lg) { if (lg && lg.length) lastLog = (prev || []).concat(lg); }); }          /* Studio 3.10.21 */
+        if (o.autoCounter) { var prev = lastLog; return autoCounters().then(function (lg) { if (lg && lg.length) lastLog = (prev || []).concat(lg); }).then(function () { if (ticketGone(gen)) return; var prev2 = lastLog; return autoReasons().then(function (lg) { if (lg && lg.length) lastLog = (prev2 || []).concat(lg); }); }); }          /* Studio 3.10.21; Studio 3.10.41: then the reasons for the loadings */
       }).then(null, function (e) { if (ticketGone(gen)) return; finish(); toast('Loading stopped: ' + ((e && e.message) || 'an error') + '.', 8000); });
   }
   /* Studio 3.10.5 (Paul 08/12 18:39, item 4): BrightRock's cession confirmation letters, read from their own text on this computer (no key, nothing sent); a letter with no text layer is named and left (its page images need the key). */
@@ -2897,6 +2910,52 @@
       return pl.plans.reduce(function (pr, x) { return pr.then(function () { return openPicked(x.files).then(function (op) { if (!op.files.length) return; return ingestCounter(op.files, x.root, res.files).then(function (lg) { out = out.concat(lg || []); }); }); }); }, Promise.resolve()).then(function () { return out; });
     }).catch(function () { return []; });
   }
+  /* Studio 3.10.41 (the Fix Skills chat, Paul's GO 14/12 15:08; Paul's rule: whenever a policy or quote has a loading or an exclusion, the Studio HUNTS for the reason). After the counter offers, every live policy and quote with a loading or an
+     exclusion (calc.reasonTargets) looks for its reason in the e-mails saved in the policy folders (folders.reasonDocuments: the Counter Offer Letter folder, every year, newest first; the Comparative Quotes folders; any saved e-mail).
+     An e-mail is matched by the CP or policy numbers it names (docs.reasonMatch); it is read first on this computer (BrightRock's own wording, nothing sent), else by the keyed reading of its TEXT (any wording); never made up.
+     The reason goes into the item's terms.reason (amber until Reason checked); the first one found (newest year first) wins in this Load. None found: ONE amber line in the Checks panel (the Studio only). Resolves the messages for the last load's list. */
+  function mailText(file) {
+    var n = String(file && file.name || '');
+    if (/\.msg$/i.test(n)) return file.arrayBuffer().then(function (b) { var m = D.msgText(new Uint8Array(b)); return { t: m, raw: m }; });
+    if (/\.(eml|txt|html?)$/i.test(n)) return file.text().then(function (raw) { return { t: D.emailText(raw), raw: raw }; });
+    if (/\.pdf$/i.test(n) && OV.view && OV.view.pdfText) return Promise.resolve().then(function () { return OV.view.pdfText(file, 6); }).then(function (t) { t = Array.isArray(t) ? t.join('\n') : String(t || ''); return { t: t, raw: t }; }).catch(function () { return { t: '', raw: '' }; });
+    return Promise.resolve({ t: '', raw: '' });
+  }
+  function reasonWho(t) { return t.kind === 'policy' ? calc.nameNo(t.item.insurer, t.item.policyNo) || 'A current policy' : check.qTitle(t.item); }
+  function autoReasons() {
+    var FU = window.FF && FF.foldersUI, F = window.FF && FF.folders; if (!FU || !FU.reasonFiles || state.newer) return Promise.resolve([]);
+    state.guardFix = (Array.isArray(state.guardFix) ? state.guardFix : []).filter(function (x) { return x.kind !== 'noreason'; });
+    var targets = calc.reasonTargets(state); if (!targets.length) return Promise.resolve([]);
+    var policyOf = function (rel) { return F && F.parsePolicyFolder ? F.parsePolicyFolder((rel || [])[0] || '').number : ''; }, key = aiKey(), canAI = aiOn() && !!key.apiKey, found = [], log = [], unread = [];
+    return FU.reasonFiles({ sname: state.header.sname, fname: state.header.fname }, {}).then(function (res) {
+      var files = (res && res.files || []).filter(function (f) { return D.reasonFileWanted(f.name, f.rel); }).sort(function (a, b) { return (b.year || 0) - (a.year || 0); });          // newest year first
+      return files.reduce(function (pr, f) { return pr.then(function () {
+        if (targets.every(function (t) { return found.indexOf(t) >= 0; })) return null;
+        return Promise.resolve().then(function () { return FU.openFile ? FU.openFile(f.handle) : f.handle.getFile(); }).then(mailText).then(function (x) {
+          var local = D.uwReasonLocal(x.t, x.raw), nums = D.reasonMailNumbers(f.name, x.raw || x.t, local);
+          var hits = D.reasonMatch(targets, { name: f.name, rel: f.rel, numbers: nums }, policyOf).filter(function (t) { return found.indexOf(t) < 0; }); if (!hits.length) return null;
+          var text = String(x.t || x.raw || '');
+          var dataP = local ? Promise.resolve(local) : !canAI || text.replace(/\s/g, '').length < 20 ? Promise.resolve(null) : D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'uwemail', text: text.slice(0, 20000), textLabel: 'THE E-MAIL' }).then(function (r) { return r && r.data; }, function () { return null; });
+          return dataP.then(function (data) {
+            if (!data) { if (!local && !canAI) unread.push(f.name); return; }
+            if (D.isEmptyRead('uwemail', data)) return;
+            var any = false;
+            hits.forEach(function (t) { var a = D.applyReason(t.item, data, f.name); if (a === 'none') return; found.push(t); any = true;
+              if (a === 'set') log.push({ msg: f.name + ': the reason for the ' + (t.loadings ? 'loading' : 'exclusion') + ' of ' + reasonWho(t) + ' was read' + (local ? ' on this computer (nothing was sent)' : '') + ': amber until you tick Reason checked.', warn: true }); });
+            if (any) D.logDoc(state, f.name, 'uwemail', 'read');
+          });
+        }).then(null, function () { return null; });
+      }); }, Promise.resolve());
+    }).then(function () {
+      unread.forEach(function (n) { log.push({ msg: n + ': an underwriting e-mail was found, not read: reading it needs your Anthropic key.', warn: true }); });
+      targets.forEach(function (t) {
+        if (found.indexOf(t) >= 0 || calc.itemReason(t.item)) return;
+        var who = reasonWho(t), br = /bright/i.test(String(t.item.insurer || ''));
+        state.guardFix.push({ kind: 'noreason', block: t.kind === 'policy' ? 'policies' : (schema.blockOfQuote[t.item.kind] || 'policies'), id: t.item.id, who: who, text: who + ': Reason for the ' + (t.loadings ? 'loading' : 'exclusion') + ' not found - save the ' + (br ? 'BrightRock' : 'insurer\u2019s') + ' e-mail in the policy\u2019s Counter Offer Letter folder.' });
+      });
+      check.settleAll(state); touch(); redraw(); return log;
+    }).catch(function () { return log; });
+  }
   function addCounter(qpath) {
     if (state.newer) return;
     var root = store.pathGet(state, qpath); if (!root || !calc.canCounter(state, root)) return;
@@ -3058,7 +3117,7 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-openall],[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-openall],[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-reasonok],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
@@ -3073,6 +3132,7 @@
     if (t.hasAttribute('data-addcounter')) { addCounter(t.getAttribute('data-addcounter')); return; }
     if (t.hasAttribute('data-jointself')) { var js = t.getAttribute('data-jointself').split('|'); if (store.setJointSelf(state, js[0], js[1])) { check.settleAll(state); touch(); redraw(); } return; }
     if (t.hasAttribute('data-confirmdecline')) { if (store.confirmDecline(state, t.getAttribute('data-confirmdecline'))) { touch(); redraw(); } return; }
+    if (t.hasAttribute('data-reasonok')) { if (reasonOk(t.getAttribute('data-reasonok'))) { check.settleAll(state); touch(); redraw(); } return; }          /* Studio 3.10.41 */
     if (t.hasAttribute('data-confirmterms')) { if (store.confirmTerms(state, t.getAttribute('data-confirmterms'))) { check.settleAll(state); touch(); redraw(); } return; }
     if (t.hasAttribute('data-addterm')) { var at2 = pathOf(t.getAttribute('data-addterm')); store.addTerm(state, at2[0], at2[1]); touch(); redraw(); return; }
     if (t.hasAttribute('data-delterm')) { var dt = pathOf(t.getAttribute('data-delterm')); store.removeTerm(state, dt[0], dt[1], +dt[2]); touch(); redraw(); return; }

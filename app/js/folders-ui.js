@@ -352,6 +352,18 @@
     for (var c = 0; c < f.clients.length; c++) { var fs = await race(F.counterOfferDocuments(f.clients[c]), T.list); if (fs === SLOW) return { reason: 'slow-list' }; (fs.unreadable || []).forEach(function (x) { unreadable.push(x); }); (fs.olderYears || []).forEach(function (x) { olderYears.push(x); }); fs.forEach(function (x) { x.base = f.clients[c].parts; x.rootKey = f.clients[c].rootKey; }); files = files.concat(fs); }
     return { label: f.clients[0].parts.join(' \\ '), files: files, skipped: f.skipped, broken: f.broken, unreadable: unreadable, olderYears: olderYears };          /* Studio 3.10.21: older year folders, history */
   }
+  /* Studio 3.10.41: the files that may hold the reason for a loading (folders.reasonDocuments), found like counterFiles. Reads only. */
+  async function reasonFiles(info, opts) {
+    var say = (opts && opts.onStage) || function () {}, T = TIMEOUTS, r = await liveRoots(true, say, { early: true, onPerm: opts && opts.onPerm });
+    if (r.reason) return { reason: r.reason, why: r.why };
+    if (F.norm(info.sname) === '') return { reason: 'names' };
+    var f = await findInOpen(r, info, say);
+    if (f.slow) return { reason: 'slow-find' };
+    if (!f.clients.length) return { reason: 'client' };
+    var files = [];
+    for (var c = 0; c < f.clients.length; c++) { var fs = await race(F.reasonDocuments(f.clients[c]), T.list); if (fs === SLOW) return { reason: 'slow-list' }; files = files.concat(fs); }
+    return { files: files };
+  }
   /* The adviser picks the client's OWN folder in the browser's folder window (a click behind it, a button the adviser presses: 0.99 never opens it by itself): choosing it is the permission, so Chrome asks nothing else. For when Chrome will not ask about the connected folders. No starting folder is passed (a stored folder is the thing Chrome may not be answering about): Chrome opens the window where it was last used. Resolves { label, files, picked: true } or { reason: 'cancelled' | 'unsupported' | 'error' | 'slow-list', why }. */
   async function pickClientFolder() {
     if (!F.enabled()) return { reason: 'unsupported' };
@@ -575,5 +587,5 @@
     if (r.kept) return what + ' saved under its old name ' + r.kept + ': the browser could not rename it here.';
     return what + ' saved' + (r.renamed ? ' as ' + r.handle.name : '') + (r.label ? ' in ' + r.label : '') + (r.shortened ? ' (a shorter name: the full name was too long for Windows)' : '') + '.';
   }
-  FF.foldersUI = { oneOverview: oneOverview, pickSave: pickSave, rememberClient: rememberClient, clientStart: clientStart, expectedLabel: expectedLabel, clientPickerId: clientPickerId, ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, prepareRename: prepareRename, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
+  FF.foldersUI = { oneOverview: oneOverview, pickSave: pickSave, rememberClient: rememberClient, clientStart: clientStart, expectedLabel: expectedLabel, clientPickerId: clientPickerId, ownedBy: ownedBy, otherText: otherText, factFindFile: factFindFile, parentDir: parentDir, reviewDir: reviewDir, overviewFile: overviewFile, saveRenamed: saveRenamed, prepareRename: prepareRename, fitOpened: fitOpened, dropOld: dropOld, fitIn: fitIn, renamedText: renamedText, init: init, connect: connect, open: open, clientFiles: clientFiles, counterFiles: counterFiles, reasonFiles: reasonFiles, clientFolder: clientFolder, pickClientFolder: pickClientFolder, clientIndex: clientIndex, forgetIndex: forgetIndex, timeouts: TIMEOUTS, openFile: openFile, rootFile: rootFile, failed: failed, forget: forget, metaHTML: metaHTML, ask: ask, connected: function () { return Object.keys(roots); } };
 })();

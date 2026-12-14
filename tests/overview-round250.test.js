@@ -30,7 +30,7 @@ test('a quote the client did not take up, or the insurer declined, stays on its 
   assert.ok(/data-revive=/.test(app('js/ov-ui.js')) && !/navhist/.test(app('js/ov-ui.js')) && /Not used \(earlier years\)/.test(app('js/ov-ui.js')), 'Studio 3.0 (spec 6): History is listed only in the folded Not used list of the Load window, with Back to this review; no History entry in the menu');
 });
 
-test('a quote from an earlier review is History, never a proposal; one that became a policy is current; one accepted and not in force yet is pending', () => {
+test('a quote from an earlier review is History, never a proposal, whatever its status (Studio 3.10.41); one that became a policy stays in block 1', () => {
   const s = marsh();
   const old = add(s, 'comparative', '120000020', '14/06/2025', { insurer: 'Other Co' });
   const svOld = add(s, 'svincrease', '120000021', '03/03/2025', { status: 'accepted', uw: 'standard', startDate: '01/04/2025' });
@@ -38,11 +38,11 @@ test('a quote from an earlier review is History, never a proposal; one that beca
   const issued = add(s, 'reduced', '120000022', '10/05/2025', { status: 'accepted', uw: 'standard', policyNo: 'P-500', startDate: '01/07/2025' });
   assert.strictEqual(calc.quoteRole(s, old).why, 'From 2025, an earlier review');
   assert.strictEqual(role(s, old), 'history'); assert.strictEqual(role(s, svOld), 'history');
-  assert.strictEqual(role(s, svPend), 'pending', 'accepted, takes effect after the overview date: pending');
-  assert.strictEqual(role(s, issued), 'current', 'it became a policy: current, whatever its year');
+  assert.strictEqual(role(s, svPend), 'history', 'Studio 3.10.41 (Paul 15:38, hard rule): a quote of an earlier review is History whatever its status (it was pending before)');
+  assert.strictEqual(role(s, issued), 'history', 'Studio 3.10.41: it became a policy, so the quote itself is History (it was current before)');
   assert.ok(calc.policies(s).some(e => e.item && e.item.policyNo === 'P-500'), 'and it is still in block 1');
   assert.strictEqual(nums(calc.shownQuotes(s, 'comparative')), '', 'a 2025 comparative quote is not shown');
-  assert.ok(nums(calc.shownQuotes(s, 'svIncrease')).includes('120000002') && !nums(calc.shownQuotes(s, 'svIncrease')).includes('120000021'));
+  assert.ok(!nums(calc.shownQuotes(s, 'svIncrease')).includes('120000002') && !nums(calc.shownQuotes(s, 'svIncrease')).includes('120000021'));
 });
 
 test('a review that started in one year and was written up in the next keeps its quotes of the first year (the November Fact Find, the January overview)', () => {
@@ -98,8 +98,8 @@ test('a group statement from before this review carries a small year chip on the
 });
 
 test('the page is 2.5 (the decimal after 2.4), the layout stays 0.1, no key is added: the role is worked out, the effective date is the start date', () => {
-  assert.ok(/^(2\.[56789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abc]))))').test(html), f));
+  assert.ok(/^(2\.[56789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcd]))))').test(html), f));
   const s = marsh(); add(s, 'reduced', '120000080', '21/11/2026', { status: 'notaccepted' });
   const j = JSON.parse(store.toJSON(s)); assert.ok(!('role' in j.blocks.reduced.quotes[0]), 'the role is not stored');
 });

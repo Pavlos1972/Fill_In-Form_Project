@@ -164,7 +164,8 @@
     tvEl = document.createElement('div'); tvEl.className = 'termsov'; tvEl.setAttribute('role', 'dialog'); tvEl.setAttribute('aria-label', d.title);
     tvEl.innerHTML = '<div class="tvbox"><div class="tvbar"><h2>' + esc(d.title) + '</h2><button type="button" class="pchip" data-tvclose>Close</button></div>' +
       (T.loadings.length ? '<h3>Loadings</h3><ul class="tvld">' + T.loadings.map(function (l) { return '<li><b>' + esc(l.label) + '</b> <span class="rednote">' + esc(l.text) + '</span></li>'; }).join('') + '</ul>' : '') +
-      (T.exclusions.length ? '<h3>Exclusions</h3>' + T.exclusions.map(function (e) { return '<div class="tvex"><p class="tvh"><b class="redno">' + esc(e.label) + '</b> ' + esc([e.type, e.benefit].filter(Boolean).join(' · ')) + '</p><p class="tvw">' + esc(e.what) + '</p></div>'; }).join('') : '') + '</div>';
+      (T.exclusions.length ? '<h3>Exclusions</h3>' + T.exclusions.map(function (e) { return '<div class="tvex"><p class="tvh"><b class="redno">' + esc(e.label) + '</b> ' + esc([e.type, e.benefit].filter(Boolean).join(' · ')) + '</p><p class="tvw">' + esc(e.what) + '</p></div>'; }).join('') : '') +
+      (function () { var rs = calc.reasonShown(T.reason, true); return rs ? '<h3>Reason</h3><p class="uwreason tvreason">' + esc(String(rs.text).trim()) + (rs.src && calc.reasonSrcWords(rs) ? ' <small>(' + esc(calc.reasonSrcWords(rs)) + ')</small>' : '') + '</p>' : ''; })() + '</div>';          /* Studio 3.10.41: the reason for the loadings, once Paul ticked it */
     tvEl.addEventListener('click', function (e) { if (e.target === tvEl || e.target.closest('[data-tvclose]')) closeTerms(); });
     (document.fullscreenElement || document.getElementById('pres') || document.body).appendChild(tvEl);
   }

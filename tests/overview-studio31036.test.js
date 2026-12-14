@@ -60,7 +60,8 @@ test('(a) guards: a proposal of ANOTHER date, or one priced near the FNA (within
 });
 
 test('(b) the Quotes (Accepted) copy with underscores marks THAT proposal Accepted after the kinds are settled; its Pending competitors on the same policy become Not accepted (rule 19)', () => {
-  const s = LV.build(OV, clone(LV.FF)), q = three(s); docs.proposalKinds(s);
+  const s = LV.build(OV, clone(LV.FF)); s.header.reviewYear = 2025;          // Studio 3.10.41 (Paul 15:38): the Review '25 proposals are this review's only in the 2025 review; in a later review they are History
+  const q = three(s); docs.proposalKinds(s);
   docs.signedCopies(s, [{ name: ACC, rel: ACC_REL }]);
   assert.strictEqual(q.c.status, 'accepted'); assert.strictEqual(q.c.statusBy, 'signed'); assert.strictEqual(q.c.kind, 'svreduced');
   assert.strictEqual(q.fna.status, 'notaccepted'); assert.strictEqual(q.b.status, 'notaccepted');
@@ -100,7 +101,7 @@ test('(c) an instalment from a document of its time with NO bank there: the bank
 });
 
 test('3.10.36 everywhere', () => {
-  assert.ok(['3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40'].includes(schema.pageVersion));
+  assert.ok(['3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41'].includes(schema.pageVersion));
   const html = app('overview.html');
-  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=(?:20261213[ghi]|20261214a|20261214b|20261214c)'));
+  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=(?:20261213[ghi]|20261214a|20261214b|20261214c|20261214d)'));
 });
