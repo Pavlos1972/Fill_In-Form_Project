@@ -285,3 +285,4 @@ Keep the rates-of-return work and add: (1) RATES OF RETURN + READING RULE: every
 - F13 (Paul 14/12): spouse who is a client: sp_tel, sp_occ, marr_date pre-filled from the spouse's own Fact Find (folders-ui.factFindFile by name), amber, never over typed. Explained back; WAIT for "build".
 - F14 (Paul 14/12): ref_sti new option 'Already with Cameron (broker on record)'; preset when sti_broker is Cameron; no referral then; list change -> FORM-CHANGES + the Fix Skills chat block. Explained back; WAIT for "build".
 - F15 (Paul 14/12): brFollow fills EMPTY ACI value / dd_cover boxes, not only st 'preset'. F16: the Current BrightRock policy block hidden on page + PDF, ids kept. Explained back; WAIT for "build".
+- Paul's GO ("yes", 14/12) for the whole 6.7 brief: BUILDING Fact Find 6.7 + Studio 3.10.39 (F1-F16, M1-M10, D1, S1-S4).
