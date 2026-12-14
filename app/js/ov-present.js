@@ -9,7 +9,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var KP_KEY = 'wr-keypoints', SLIDE_W = 1240;
   var drawn = [];
-  var ps = { tab: 'map', qi: 0, sub: 'quote', pol: null, pil: null, rows: [], keys: true, exShut: {} };
+  var ps = { tab: 'map', qi: 0, sub: 'quote', pol: null, pil: null, rows: [], keys: true, exShut: {}, svm: null };
   var root = null, open = false, kp = null, kpNote = '', prevOverflow = '', fsOff = 0;
 
   function state() { return OV.app.state; }
@@ -285,7 +285,7 @@
     return tbl([22, 16, 16, 16, 16, 14], th('', '', 'l') + th('Life cover', 'life') + th('Severe illness', 'sev') + th('Lump sum disability', 'lsd') + th('Income protector p.m.', 'ip') + th('Monthly premium'),
       row(esc(calc.compareLabels(state(), q).now), c.view.now) + row(esc(calc.compareLabels(state(), q).quote), c.view.quote) + row('Difference', c.view.diff, true) + (c.after ? row(esc(c.after.label), c.view.after) : '')) + (c.notes && c.notes.length ? '<p class="pnote jnote"><small>What you have now ' + esc(c.notes.join('; ')) + '.</small></p>' : '');
   }
-  function currentQuote(b) { var qs = calc.clientQuotes(state(), b.id); var r = qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; return r ? calc.liveQuote(state(), r) : r; }          /* Studio 3.10.29: the chain's live quote (the sub-tabs) */
+  function currentQuote(b) { var qs = calc.clientQuotes(state(), b.id); var r = qs[Math.min(ps.qi, Math.max(0, qs.length - 1))]; return r ? (svTabBar(b, r, svOpen(b, r)) ? svOpen(b, r) : calc.liveQuote(state(), r)) : r; }          // Studio 3.10.40: the open servicing tab          /* Studio 3.10.29: the chain's live quote (the sub-tabs) */
   /* A servicing quote: the one policy it is about and why (round 2.0); round 2.4: no table of what changes on the policy; the comparison, then "What changed, need by need" (calc.servicingChanges: the same sentences as the screen and the PDF). */
   function svIntro(q) {
     var pol = calc.servicingPolicy(state(), q);
@@ -297,30 +297,58 @@
     var c = calc.servicingChanges(state(), q); if (!c.bright) return '';
     return '<h3 class="psvh">What changes</h3>' + (c.sentences.length ? '<ul class="psvchg">' + c.sentences.map(function (x) { return '<li class="' + x.status + '">' + esc(x.text) + '</li>'; }).join('') + '</ul>' : note('Nothing changed on any need.'));
   }
+  /* Studio 3.10.40 (Paul 14/12 12:38-12:39): on the Servicing quotes screen ONE TAB PER QUOTE of a policy (the signed quote, its counter offer, a reduced counter offer, other servicing quotes on the same policy), in the
+     policy sub-tab style; the live one first open; one quote = no tab row. Each tab is drawn at the normal size: never two full quote tables stacked on one slide. ps.svm: the quote id of the open tab (null = the live one). */
+  function svPolKey(q) { var p = calc.servicingPolicy(state(), q); p = p && (p.item || p); return p ? 'p:' + (p.id || p.policyNo || '') : 'q:' + q.id; }
+  function svMembers(b, root) {
+    if (P.TAB_OF[b.id] !== 'servicing' || !root) return [];
+    var key = svPolKey(root), out = [];
+    svList().forEach(function (x) { if (x.q !== root && svPolKey(x.q) !== key) return; calc.clientChain(state(), x.q).forEach(function (m) { if (!out.some(function (o) { return o.q === m; })) out.push({ b: x.b, i: x.i, q: m, root: x.q }); }); });
+    if (!out.some(function (o) { return o.root === root; })) calc.clientChain(state(), root).forEach(function (m) { out.push({ b: b.id, i: ps.qi, q: m, root: root }); });
+    return out;
+  }
+  function svOpen(b, root) {
+    var M = svMembers(b, root), live = calc.liveQuote(state(), root), hit = ps.svm && M.filter(function (x) { return x.q.id === ps.svm && x.root === root; })[0];
+    return hit ? hit.q : live;
+  }
+  function svTabLabel(m) {
+    var kind = m.reducedFrom ? 'Reduced counter offer' : m.counterOf ? 'Counter offer' : calc.parentOf(state(), m) ? 'Counter offer' : (calc.counterOffers(state(), m).length ? 'Signed quote' : (KIND_TITLE[m.kind] || 'Quote'));
+    return kind + (m.number ? ' ' + m.number : '');
+  }
+  function svTabBar(b, root, open) {
+    var M = svMembers(b, root); if (M.length < 2) return '';
+    return '<div class="polsubs svtabs" data-svtabs="1">' + M.map(function (x) { var on = x.q === open; return '<button type="button" class="psub poltab' + (on ? ' on' : '') + '" data-act="svtab" data-b="' + esc(x.b) + '" data-i="' + x.i + '" data-m="' + esc(x.q.id) + '" data-svtab="' + esc(x.q.id) + '">' + esc(svTabLabel(x.q)) + '</button>'; }).join('') + '</div>';
+  }
+  function svOwnTerms(q) {          /* Studio 3.10.40: the 'Counter offer terms' sub-tab in the signed quote's tab shows that quote's own terms */
+    var h = uwView(q); if (h) return h;
+    var qt = calc.quoteTerms(state(), q); if (qt) return '<div class="uwv"><h4>Terms of this quote</h4>' + termsLeft(qt.item || { id: 'q-' + q.id }, qt) + '</div>';
+    return '<div class="uwv"><h4>Terms of this quote</h4><p class="uwok">Standard rates: no loadings or exclusions on this quote.</p></div>';
+  }
   function quotesView(b, more) {
     var qs = calc.clientQuotes(state(), b.id);          // Studio 3.10.29 (item 1): one page per quote and its chain; 3.10.21's "the replaced quote is never shown to the client" is withdrawn
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
-    var cur = Math.min(ps.qi, qs.length - 1), root = qs[cur], chain = calc.clientChain(state(), root), q = calc.liveQuote(state(), root), hasCmp = !!cmpView(q), sv = calc.isServicing(q), extra = counterView(q) + uwView(q) + (sv ? '' : replView(q)), sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
+    var cur = Math.min(ps.qi, qs.length - 1), root = qs[cur], svT = svTabBar(b, root, svOpen(b, root)), chain = svT ? [svOpen(b, root)] : calc.clientChain(state(), root), q = svT ? chain[0] : calc.liveQuote(state(), root), hasCmp = !!cmpView(q), sv = calc.isServicing(q), svCol = !!(svT && svMembers(b, root).some(function (x) { return x.q.counterOf; })), extra = svT && q.counterOf ? counterView(q) + counterClient(q) + uwView(q) : (counterView(q) + uwView(q) + (sv ? '' : replView(q))) || (svCol ? svOwnTerms(q) : ''), redT = svT ? redView(q) : '', sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || (ps.sub === 'red' && !redT) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
     var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '') + (calc.counterOffers(state(), x).length ? ' + counter offer' : '')) + '</button>'; }).join('') + '</span>' : '';
-    var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf ? 'Counter offer terms' : 'Underwriting and replacements']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
+    var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf || svCol ? 'Counter offer terms' : 'Underwriting and replacements']] : [], redT ? [['red', 'Cover difference']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
     var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '');
     if (sub === 'quote') {          /* Studio 3.10.29 (items 1-3): the SIGNED quote in full first, the COL in full below it with its highlighted premium line, a Reduced COL below that with the cover difference table */
-      out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + (more || '') + '</span>');
+      out += svT + tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + (more || '') + '</span>');
       var age1 = root.disabilityAge || state().header.disabilityAge;
       return out + chain.map(function (m, j) {
-        var mp = idxOf(b.id, 'quotes', m), h = '<div class="pchain" data-chain="' + esc(m.id) + '">' + quoteCard(m, vp(mp) + (m.counterOf && m.offer && m.offer.letter ? vp(mp + '.letter') : '') + apb(mp), j ? '' : chips + svSwitch(b, root), chain.length > 1 && !j ? 'Signed' : '');
+        var mp = idxOf(b.id, 'quotes', m), h = '<div class="pchain" data-chain="' + esc(m.id) + '">' + quoteCard(m, vp(mp) + (m.counterOf && m.offer && m.offer.letter ? vp(mp + '.letter') : '') + apb(mp), j ? '' : chips + svSwitch(b, root), (chain.length > 1 && !j) || (svT && m === root && calc.counterOffers(state(), root).length) ? 'Signed' : '');
         h += (calc.isServicing(m) ? svIntro(m) : '') + linesTable(m, false, m.disabilityAge || age1);
         { var qt1 = calc.quoteTerms(state(), m); if (qt1) h += termsLeft(qt1.item || { id: 'q-' + m.id }, qt1); }
-        if (m.counterOf) h += counterPrem(m) + counterClient(m);
+        if (m.counterOf) h += counterPrem(m) + (svT ? '' : counterClient(m));          // Studio 3.10.40: in a servicing quote's own tab the before / after terms and the exclusion wording are under Counter offer terms
         { var L = calc.colLine(state(), m); if (L) h += '<p class="pcolline" data-colline="' + esc(m.id) + '">' + esc(L.text) + '</p>'; }
-        return h + redView(m) + '</div>';
+        return h + (svT ? '' : redView(m)) + '</div>';          // and the cover difference table under its own sub-tab
       }).join('');
     }
-    out += quoteCard(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath) + (q.counterOf && q.offer && q.offer.letter ? vp(qpath + '.letter') : '')) + apb(qpath), chips + svSwitch(b, root));          // Studio 3.10.21 (item 5): View quote and View letter on a counter offer
+    out += svT + quoteCard(q, (sub === 'cmp' ? vp(qpath && qpath + '.cmp') : vp(qpath) + (q.counterOf && q.offer && q.offer.letter ? vp(qpath + '.letter') : '')) + apb(qpath), chips + svSwitch(b, root));          // Studio 3.10.21 (item 5): View quote and View letter on a counter offer
     out += tools('<span class="psubs">' + subs.map(function (s) { return '<button type="button" class="psub' + (s[0] === sub ? ' on' : '') + '" data-act="sub" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('') + (more || '') + '</span>');
     if (sub === 'cmp') return out + cmpView(q);
     if (sub === 'cmpr') return out + compareView(q) + (sv ? svChanges(q) : '');
     if (sub === 'uw') return out + extra;
+    if (sub === 'red') return out + redT;
     var age0 = q.disabilityAge || state().header.disabilityAge;
     out += (sv ? svIntro(q) : '') + linesTable(q, false, age0);          // spec 8 parts 3 to 5; Studio 3.9.2: the detail line's facts are all in the heading card and the table
     { var qt = calc.quoteTerms(state(), q); if (qt) out += termsLeft(qt.item || { id: 'q-' + q.id }, qt); }
@@ -742,7 +770,7 @@
     if (tab !== 'map' && !P.blockOn(state(), tab)) return;                                         // a page with nothing to show cannot be opened (its tab is greyed)
     if (tab === ps.tab && qi === undefined && pol === undefined) return;
     var same = tab === ps.tab;
-    ps.tab = tab; ps.qi = qi !== undefined ? qi : (same ? ps.qi : 0); ps.pol = pol !== undefined ? pol : (same ? ps.pol : null); ps.sub = 'quote'; ps.pil = null; ps.rows = [];
+    ps.tab = tab; ps.qi = qi !== undefined ? qi : (same ? ps.qi : 0); ps.pol = pol !== undefined ? pol : (same ? ps.pol : null); ps.sub = 'quote'; ps.svm = null; ps.pil = null; ps.rows = [];
     render();
   }
   function setSub(sub) {
@@ -898,7 +926,8 @@
       else if (act === 'blk') go(el.getAttribute('data-b'));
       else if (act === 'svgo') go(el.getAttribute('data-b'), +el.getAttribute('data-i'));          // Studio 3.9.2
       else if (act === 'keys') setKeys(!ps.keys);
-      else if (act === 'q') { ps.qi = +el.getAttribute('data-i'); ps.sub = 'quote'; ps.pil = null; ps.rows = []; render(); }
+      else if (act === 'svtab') { var sb = el.getAttribute('data-b'), si = +el.getAttribute('data-i'), sm = el.getAttribute('data-m'), sk = ps.sub; if (sb !== ps.tab || si !== ps.qi) go(sb, si); ps.svm = sm; ps.sub = sk === 'cmpr' || sk === 'uw' || sk === 'red' ? sk : 'quote'; ps.pil = null; ps.rows = []; if (ps.sub !== 'quote' && !setSub(ps.sub)) ps.sub = 'quote'; render(); }          // Studio 3.10.40: one tab per servicing quote
+      else if (act === 'q') { ps.svm = null; ps.qi = +el.getAttribute('data-i'); ps.sub = 'quote'; ps.pil = null; ps.rows = []; render(); }
       else if (act === 'sub') setSub(el.getAttribute('data-s'));
       else if (act === 'nsub') { ps.sub = el.getAttribute('data-s'); ps.pil = null; ps.rows = []; render(); }
       else if (act === 'tview') { openTerms(el.getAttribute('data-k')); }          // Studio 3.9.1
@@ -957,7 +986,7 @@
     if (!root) { kp = loadKP(); build(); }
     if (open) return;
     open = true; prevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; root.hidden = false;
-    ps = { tab: 'map', qi: 0, sub: 'quote', pil: null, rows: [], pol: null, keys: true, exShut: {} }; ff = { open: false, sec: null, edit: false, edits: {}, orig: {}, msg: '', warn: false };
+    ps = { tab: 'map', qi: 0, sub: 'quote', pil: null, rows: [], pol: null, keys: true, exShut: {}, svm: null }; ff = { open: false, sec: null, edit: false, edits: {}, orig: {}, msg: '', warn: false };
     render(); setTimeout(fit, 30); paintFs();
     if (OV.view && OV.view.warm) OV.view.warm();                                                          // a click opened this: the client's files are listed (no question to Chrome) so a button that cannot open its file is not shown
     if (wantFull === true) enterFs();                                                                   // "Present full screen": this click is what lets the browser do it

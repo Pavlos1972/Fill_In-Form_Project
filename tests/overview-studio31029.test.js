@@ -39,8 +39,8 @@ function setup(withReduced) {
 }
 
 test('the page is 3.10.29 (compared as decimals); the changed scripts and styles carry the new tag; the reader stays 3.10.24', () => {
-  assert.ok(['3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39'].includes(docs.READER), docs.READER);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i|20261214a|20261214b)').test(app('overview.html')), f + ' has the new tag'));
+  assert.ok(['3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40'].includes(docs.READER), docs.READER);
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i|20261214a|20261214b|20261214c)').test(app('overview.html')), f + ' has the new tag'));
   ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=20261212g').test(app('overview.html')), f + '.css has the new tag'));
 });
 
@@ -52,7 +52,7 @@ test('(1) WITHDRAWN rule: the signed quote is shown to the client, first, with t
   assert.deepStrictEqual(calc.clientChain(s, col).map(x => x.number), [LV.CP.shortfall, '130000006'], 'from either end');
   const pdf = app('js/ov-pdf.js'), pres = app('js/ov-present.js');
   assert.ok(/function chainOf\(state, q\) \{ return calc\.clientChain\(state, q\); \}/.test(pdf), 'the PDF prints the whole chain');
-  assert.ok(/chain = calc\.clientChain\(state\(\), root\)/.test(pres) && /chain\.map\(function \(m, j\)/.test(pres), 'the Presentation draws the whole chain on one page');
+  assert.ok(/calc\.clientChain\(state\(\), root\)/.test(pres) && /chain\.map\(function \(m, j\)/.test(pres) && /svTabBar\(b, root, svOpen\(b, root\)\)/.test(pres), 'the Presentation draws the whole chain, one tab per quote on the Servicing quotes screen (3.10.40)');
 });
 
 test('(2) under the COL: the highlighted line against the SIGNED quote: premium before -> after, rand and %, the added loading by pillar', () => {
