@@ -39,10 +39,10 @@ test('a counter offer goes with its quote; the shortfall, the checklist and the 
   assert.strictEqual(calc.shortfall(s).quote, cur, 'the shortfall is worked out from the latest FNA, never from an older one');
 });
 
-test('a servicing FNA: every one of this review is shown (Studio 3.10.45); the other blocks show every quote as before', () => {
+test('a servicing FNA: the latest of EACH policy it is tied to; the other blocks show every quote as before', () => {
   const s = fresh(); s.header.meetingDate = '20/05/2026'; const a1 = fna(s, '100770021', '01/06/2026', 'svfna'), a2 = fna(s, '100770022', '01/09/2026', 'svfna'), b1 = fna(s, '100770023', '01/03/2026', 'svfna');
   a1.onPolicy = { id: 'p1', number: '900100200' }; a2.onPolicy = { id: 'p1', number: '900100200' }; b1.onPolicy = { id: 'p2', number: '900100300' };
-  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.strictEqual(nums(calc.shownQuotes(s, 'svFna')), '100770021,100770022,100770023', 'every servicing FNA of this review\'s year is shown');
+  assert.strictEqual(nums(calc.shownQuotes(s, 'svFna')), '100770022,100770023', 'one for each policy, the newest of each');
   const r1 = fna(s, '100770024', '01/06/2026', 'reduced'), r2 = fna(s, '100770025', '01/09/2026', 'reduced');
   assert.strictEqual(nums(calc.shownQuotes(s, 'reduced')), '100770024,100770025', 'reduced quotes are not an FNA: every one is shown');
   const c1 = fna(s, '100770026', '01/06/2026', 'comparative'), c2 = fna(s, '100770027', '01/09/2026', 'comparative'); c1.insurer = 'Other Co'; c2.insurer = 'Other Co';

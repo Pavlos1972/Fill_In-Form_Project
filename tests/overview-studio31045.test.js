@@ -109,12 +109,12 @@ test('3.10.45 (Paul 15/12): two straight increase quotes on one policy of this r
   const old = store.addQuote(t.s, 'svincrease'); Object.assign(old, { insurer: 'BrightRock', number: '120000779', premium: 1900, date: '15/11/2024', onPolicy: clone(t.a.onPolicy) });
   assert.ok(calc.shownQuotes(t.s, 'svIncrease').indexOf(old) < 0, 'an earlier review\'s quote is History');
 });
-test('3.10.45 (Paul 15/12): on Load every quote of the newest year is ticked, not only the newest date (servicing and new business); a goal report keeps the newest', () => {
+test('3.10.45 (Paul 15/12): on Load every quote of the newest year is ticked, not only the newest date (servicing and new business); an FNA and a goal report keep the newest', () => {
   const folder = 'br personal covers - 700700001';
   const a = { id: 'a', kind: 'svIncrease', sub: folder, y: 2026, fy: 2026, ex: 20261117, no: '130000771' }, b = { id: 'b', kind: 'svIncrease', sub: folder, y: 2026, fy: 2026, ex: 20261118, no: '130000772' };
   assert.strictEqual(folders.ageQuotes([a, b]).size, 0);
   const f1 = { id: 'f1', kind: 'fna', sub: '', y: 0, fy: 0, ex: 20261117, no: '130000773' }, f2 = { id: 'f2', kind: 'fna', sub: '', y: 0, fy: 0, ex: 20261118, no: '130000774' };
-  assert.strictEqual(folders.ageQuotes([f1, f2]).size, 0);
+  assert.ok(folders.ageQuotes([f1, f2]).has('f1'), 'the FNA keeps the newest (Needs & shortfall is worked from one FNA)');
   const o = { id: 'o', kind: 'svIncrease', sub: folder, y: 2025, fy: 2025, ex: 20251118, no: '130000775' };
   assert.ok(folders.ageQuotes([a, b, o]).has('o'), 'an older year is still not ticked');
   const g1 = { id: 'g1', kind: 'goals', sub: 'rgar', y: 0, fy: 0, ex: 20261117, no: '' }, g2 = { id: 'g2', kind: 'goals', sub: 'rgar', y: 0, fy: 0, ex: 20261118, no: '' };

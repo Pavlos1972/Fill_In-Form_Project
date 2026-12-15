@@ -770,16 +770,12 @@
     var all = rawQuotes(state, id), mains = all.filter(function (q) { return !parentOf(state, q) && !historyWhy(state, q); });
     /* Studio 3.10.45 (Paul's rule 15/12 07:22: 'A client can always request more than 1 quote. If the quote is in the folder and it is recent, we include it to present to the client. If we don't want it, we remove it from the
        folder and then we don't want it in the Overview.'): the newest-only rule for quotes of one kind on one policy is GONE, servicing and new business alike (3.10.32's re-issued-set rule too): every quote of THIS review is
-       shown (earlier reviews are History above, historyWhy). Only the FNA keeps its own rule: the FNAs of this review's year are all shown; with none, the client's latest earlier FNA (the newest of each policy) */
-    var keep = mains, fnaK = id === 'fna' || id === 'svFna';
-    if (fnaK && mains.length > 1) {
-      var yr = startYear(state), now = mains.filter(function (q) { var d = schema.parseDMY(q.date); return !q.fromReview && d && d.y === yr; });
-      if (now.length) keep = now;
-      else {
-        var best = {};
-        mains.forEach(function (q) { var sv = id === 'svFna', g = sv ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
-        keep = Object.keys(best).map(function (g) { return best[g]; });
-      }
+       shown (earlier reviews are History above, historyWhy). Only the FNA keeps its rule (the latest, the one Needs & shortfall, the PDF and the Presentation are built on) */
+    var keep = mains;
+    if ((id === 'fna' || id === 'svFna') && mains.length > 1) {          // the FNA only: the latest (of each policy for a servicing FNA), the one the Needs & shortfall page works from
+      var best = {};
+      mains.forEach(function (q) { var sv = id === 'svFna', g = sv ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
+      keep = Object.keys(best).map(function (g) { return best[g]; });
     }
     return all.filter(function (q) { return keep.indexOf(parentOf(state, q) || q) >= 0; });
   }

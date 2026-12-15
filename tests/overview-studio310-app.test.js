@@ -25,8 +25,8 @@ test('ONLY a new quote pending or accepted has an Application: never a servicing
   f.status = 'accepted'; assert.strictEqual(calc.appFor(s, f), 'risk', 'accepted: still (the application is done once accepted)');
   f.status = 'notaccepted'; assert.strictEqual(calc.appFor(s, f), null, 'not accepted: none');
   f.status = 'accepted'; f.uw = 'declinedHealth'; assert.strictEqual(calc.appFor(s, f), null, 'declined by the insurer: none');
-  const two = withFna('pending', '20/11/2026'), old = store.addQuote(two.s, 'fna'); old.insurer = 'BrightRock'; old.number = '130000400'; old.date = '01/10/2025'; old.status = 'pending';
-  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.strictEqual(calc.appFor(two.s, old), null, 'an FNA of an earlier year superseded by this review\'s: none');
+  const two = withFna('pending', '20/11/2026'), old = store.addQuote(two.s, 'fna'); old.insurer = 'BrightRock'; old.number = '130000400'; old.date = '01/10/2026'; old.status = 'pending';
+  assert.strictEqual(calc.appFor(two.s, old), null, 'an older FNA superseded by a newer one: none');
   const it = store.newProposed(); it.type = 'Retirement annuity (RA)'; it.provider = 'Old Mutual'; it.quote = 'Q7788'; it.contribution = 'monthly'; it.monthly = 2500; two.s.blocks.proposed.items.push(it);
   assert.strictEqual(calc.appFor(two.s, it), 'invest', 'a proposed RA: the Investment Application');
 });
