@@ -74,7 +74,7 @@ srv.listen(0, async () => {
   /* Studio 3.10.40 (Paul 14/12 12:38): one Presentation tab per quote of the chain; each tab is read in turn (its quote, the premium line, and the Cover difference sub-tab) */
   const pres = pg => pg.evaluate(async () => { OV.present.open(); OV.present.go('svShortfall'); const w = () => new Promise(z => setTimeout(z, 400)); await w(); const sl = document.querySelector('#pSlide') || document.querySelector('#pres');
     const r = { chain: [], line: '', tab: [], tabs: [...sl.querySelectorAll('[data-svtab]')].map(x => x.textContent.trim()), text: '' };
-    const ids = [...sl.querySelectorAll('[data-svtab]')].map(x => x.getAttribute('data-svtab')).filter(id => /^(Signed|Counter|Reduced counter)/.test(sl.querySelector('[data-svtab="' + id + '"]').textContent.trim()));
+    const ids = [...sl.querySelectorAll('[data-svtab]')].map(x => x.getAttribute('data-svtab')).filter(id => /^(Signed|Counter|Reduced counter|Reduced COL)/.test(sl.querySelector('[data-svtab="' + id + '"]').textContent.trim()));
     for (const id of ids) { sl.querySelector('[data-svtab="' + id + '"]').click(); await w();
       const qb = [...sl.querySelectorAll('.psubs .psub')].filter(x => x.textContent.trim() === 'The quote')[0]; if (qb && !qb.classList.contains('on')) { qb.click(); await w(); }
       [...sl.querySelectorAll('.pchain')].forEach(c => r.chain.push({ id: c.getAttribute('data-chain'), tab: r.chain.length, head: c.innerText.replace(/\s+/g, ' ').slice(0, 260) }));
@@ -89,15 +89,14 @@ srv.listen(0, async () => {
     await pa.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 12.12.26.json'), STATE_A); await pa.waitForTimeout(400); await pa.evaluate(() => OV.app.openAll()); await pa.waitForTimeout(300);
     const SA = await studio(pa);
     ok(SA.cards.length === 2 && /130000001/.test(SA.cards[0].text) && /130000006/.test(SA.cards[1].text) && SA.cards[0].top < SA.cards[1].top, 'A Studio: the signed quote card on top, the COL card below it: ' + SA.cards.map(c => c.text.slice(0, 80)).join(' || '));
-    ok(SA.line && SA.line.text === LINE_TEXT, 'A Studio: the highlighted premium line under the COL: ' + (SA.line && SA.line.text));
-    ok(SA.line && SA.line.top > SA.cards[1].top + SA.cards[1].h - 2 && SA.line.bg === 'rgb(255, 243, 205)', 'A Studio: the line sits directly under the COL card, highlighted: ' + JSON.stringify(SA.line && [SA.line.top, SA.cards[1].top + SA.cards[1].h, SA.line.bg]));
+    ok(!SA.line && /What changed from the signed quote/.test(SA.cards[1].text) && /R5,000\.00 → R5,600\.00/.test(SA.cards[1].text), 'A Studio: no amber Compared with the signed quote line under the COL (3.10.49 item 3); its What changed box carries the premium: ' + (SA.line && SA.line.text));
     const PA = await pdfText(pa);
     const iS = PA.indexOf('Servicing shortfall CP 130000001'), iC = PA.indexOf('130000006', iS), iL = PA.indexOf('Compared with the signed quote CP 130000001: premium R5,000.00 -> R5,600.00, +R600.00, +12.0%');
     ok(iS >= 0 && iC > iS, 'A PDF: the signed quote is printed in full, before the COL');
-    ok(iL > iC && /Added: Income protector: a 12% loading\./.test(PA), 'A PDF: the premium line under the COL');
+    ok(iL < 0 && /Premium: before R\s?5,000\.00 p\.m\./.test(PA), 'A PDF: no amber Compared with the signed quote block (3.10.49 item 3); the counter offer head keeps the premium before / after');
     const RA = await pres(pa);
     ok(RA.chain.length === 2 && RA.chain[0].tab < RA.chain[1].tab && /Signed/i.test(RA.chain[0].head) && /130000001/.test(RA.chain[0].head) && /130000006/.test(RA.chain[1].head), 'A Presentation: the signed quote in full first, the COL in the next tab (3.10.40): ' + JSON.stringify(RA.chain.map(c => c.head.slice(0, 90))));
-    ok(RA.line === LINE_TEXT, 'A Presentation: the premium line: ' + RA.line);
+    ok(!RA.line, 'A Presentation: no amber Compared with the signed quote line (3.10.49 item 3): ' + RA.line);
     ok(RA.tab.length === 0 && SA.tab === null, 'A: no difference table without a Reduced COL');
 
     /* ---------- B: the REAL Load, with a Reduced COL in the Counter Offer Letter folder ---------- */
@@ -128,7 +127,7 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.app.openAll()); await p.waitForTimeout(300);
     const SB = await studio(p);
     ok(SB.cards.length === 3 && /130000001/.test(SB.cards[0].text) && /130000006/.test(SB.cards[1].text) && /130000008/.test(SB.cards[2].text) && SB.cards[0].top < SB.cards[1].top && SB.cards[1].top < SB.cards[2].top, 'B Studio: three full cards, signed, COL, Reduced COL: ' + SB.cards.map(c => c.badge).join(' | '));
-    ok(SB.line && SB.line.top > SB.cards[1].top && SB.line.top < SB.cards[2].top, 'B Studio: the premium line between the COL and the Reduced COL');
+    ok(!SB.line, 'B Studio: no amber Compared with the signed quote line between the COL and the Reduced COL (3.10.49 item 3)');
     ok(SB.tab && SB.tab.top > SB.cards[2].top + SB.cards[2].h - 2, 'B Studio: the cover difference table directly below the Reduced COL card');
     const hh = SB.tab ? SB.tab.rows.filter(r => /^Household needs Life cover/.test(r.t))[0] : null, ip = SB.tab ? SB.tab.rows.filter(r => /^Household needs Income protector/.test(r.t))[0] : null, prem = SB.tab ? SB.tab.rows.filter(r => /^Monthly premium/.test(r.t))[0] : null;
     ok(hh && /R900,000\.00 R900,000\.00 R700,000\.00/.test(hh.t) && hh.less && hh.hi.length === 1 && hh.hi[0] !== 'rgba(0, 0, 0, 0)', 'B Studio: life cover reduced R900,000.00 -> R700,000.00, highlighted: ' + JSON.stringify(hh));

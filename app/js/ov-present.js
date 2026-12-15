@@ -229,7 +229,7 @@
   }
   function quoteCard(q, view, extra, over) {          /* Studio 3.10.29: over = 'Signed' on the signed quote that heads a counter offer chain */
     var s = state(), age0 = q.disabilityAge || s.header.disabilityAge, pol = calc.isServicing(q) ? calc.servicingPolicy(s, q) : null, o = q.onPolicy || {};
-    var kt = q.counterOf ? 'Counter offer' : KIND_TITLE[q.kind] || 'Quote';
+    var kt = q.counterOf ? calc.colLabel(q) : KIND_TITLE[q.kind] || 'Quote';          // Studio 3.10.49 item 2
     var meta = [q.date ? 'Dated ' + q.date : 'Date not on file'];
     if (calc.isServicing(q)) { var no = String((pol && pol.policyNo) || o.number || '').trim(); meta.push(pol || no ? 'changes ' + [calc.tradeName((pol && pol.insurer) || o.insurer || q.insurer), 'policy', no || 'number not on file'].filter(Boolean).join(' ') : 'not tied to a current policy'); }
     if (q.startDate) meta.push('starts ' + q.startDate);          // Studio 3.9.4 (Paul 05/12, item 1b): no disability age on the heading card's dated line (the column headings still say Age 65)
@@ -302,7 +302,11 @@
      policy sub-tab style; the live one first open; one quote = no tab row. Each tab is drawn at the normal size: never two full quote tables stacked on one slide. ps.svm: the quote id of the open tab (null = the live one). */
   function svPolKey(q) { var p = calc.servicingPolicy(state(), q); p = p && (p.item || p); return p ? 'p:' + (p.id || p.policyNo || '') : 'q:' + q.id; }
   function svMembers(b, root) {
-    if (P.TAB_OF[b.id] !== 'servicing' || !root) return [];
+    if (!root) return [];
+    if (P.TAB_OF[b.id] !== 'servicing') {          /* Studio 3.10.49 item 2: a NEW-BUSINESS quote with a counter offer gets the same tabs: 'Signed quote', 'Counter offer (COL)', 'Reduced COL' */
+      if (!calc.counterOffers(state(), root).length) return [];
+      var qi = calc.clientQuotes(state(), b.id).indexOf(root); return calc.clientChain(state(), root).map(function (m) { return { b: b.id, i: qi < 0 ? ps.qi : qi, q: m, root: root }; });
+    }
     var key = svPolKey(root), out = [];
     svList().forEach(function (x) { if (x.q !== root && svPolKey(x.q) !== key) return; calc.clientChain(state(), x.q).forEach(function (m) { if (!out.some(function (o) { return o.q === m; })) out.push({ b: x.b, i: x.i, q: m, root: x.q }); }); });
     if (!out.some(function (o) { return o.root === root; })) calc.clientChain(state(), root).forEach(function (m) { out.push({ b: b.id, i: ps.qi, q: m, root: root }); });
@@ -313,7 +317,7 @@
     return hit ? hit.q : live;
   }
   function svTabLabel(m) {
-    var kind = m.reducedFrom ? 'Reduced counter offer' : m.counterOf ? 'Counter offer' : calc.parentOf(state(), m) ? 'Counter offer' : (calc.counterOffers(state(), m).length ? 'Signed quote' : (KIND_TITLE[m.kind] || 'Quote'));
+    var kind = m.counterOf || calc.parentOf(state(), m) ? calc.colLabel(m) : (calc.counterOffers(state(), m).length ? 'Signed quote' : (KIND_TITLE[m.kind] || 'Quote'));          // Studio 3.10.49 item 2: 'Counter offer (COL)', 'Reduced COL'
     return kind + (m.number ? ' ' + m.number : '');
   }
   function svTabBar(b, root, open) {
@@ -329,7 +333,7 @@
     var qs = calc.clientQuotes(state(), b.id);          // Studio 3.10.29 (item 1): one page per quote and its chain; 3.10.21's "the replaced quote is never shown to the client" is withdrawn
     if (!qs.length) return head(b) + empty(b.id === 'shortfallQuote' && !calc.hasGroupRisk(state()) ? 'The client has no group risk, so no shortfall quote is needed.' : 'Nothing to show here for this client.');
     var cur = Math.min(ps.qi, qs.length - 1), root = qs[cur], svT = svTabBar(b, root, svOpen(b, root)), chain = svT ? [svOpen(b, root)] : calc.clientChain(state(), root), q = svT ? chain[0] : calc.liveQuote(state(), root), hasCmp = !!cmpView(q), sv = calc.isServicing(q), svCol = !!(svT && svMembers(b, root).some(function (x) { return x.q.counterOf; })), extra = svT && q.counterOf ? counterView(q) + counterClient(q) + uwView(q) : (counterView(q) + uwView(q) + (sv ? '' : replView(q))) || (svCol ? svOwnTerms(q) : ''), redT = svT ? redView(q) : '', sub = (ps.sub === 'cmp' && !hasCmp) || (ps.sub === 'uw' && !extra) || (ps.sub === 'red' && !redT) || ps.sub === 'fna' || !ps.sub ? 'quote' : ps.sub;
-    var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? 'Counter offer' : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '') + (calc.counterOffers(state(), x).length ? ' + counter offer' : '')) + '</button>'; }).join('') + '</span>' : '';
+    var chips = qs.length > 1 ? '<span class="sp"></span><span class="pchips">' + qs.map(function (x, i) { return '<button type="button" class="pchip' + (i === cur ? ' on' : '') + '" data-act="q" data-i="' + i + '">' + esc((x.counterOf ? calc.colLabel(x) : (x.insurer || 'Quote')) + (x.number ? ' ' + x.number : '') + (calc.counterOffers(state(), x).length ? ' + counter offer' : '')) + '</button>'; }).join('') + '</span>' : '';
     var subs = [['quote', 'The quote']].concat(hasCmp ? [['cmp', 'Your change moment pay-out']] : [], (q.counterOf && !calc.activeLines(q).length ? [] : [['cmpr', 'Compared with what you have now']]), extra ? [['uw', q.counterOf || svCol ? 'Counter offer terms' : 'Underwriting and replacements']] : [], redT ? [['red', 'Cover difference']] : []);          // the terms and the replacements have a tab of their own: on the quote page they made the page too small to read (round 1.1)
     var qpath = idxOf(b.id, 'quotes', q), out = head(b, sub !== 'cmp' && sub !== 'uw' ? hb(true) : '');
     if (sub === 'quote') {          /* Studio 3.10.29 (items 1-3): the SIGNED quote in full first, the COL in full below it with its highlighted premium line, a Reduced COL below that with the cover difference table */
@@ -340,7 +344,7 @@
         h += (calc.isServicing(m) ? svIntro(m) : '') + linesTable(m, false, m.disabilityAge || age1);
         { var qt1 = calc.quoteTerms(state(), m); if (qt1) h += termsLeft(qt1.item || { id: 'q-' + m.id }, qt1); }
         if (m.counterOf) h += counterPrem(m) + (svT ? '' : counterClient(m));          // Studio 3.10.40: in a servicing quote's own tab the before / after terms and the exclusion wording are under Counter offer terms
-        { var L = calc.colLine(state(), m); if (L) h += '<p class="pcolline" data-colline="' + esc(m.id) + '">' + esc(L.text) + '</p>'; }
+        /* Studio 3.10.49 item 3: no amber 'Compared with the signed quote' line: the premium line above and the Counter offer terms say it once */
         return h + (svT ? '' : redView(m)) + '</div>';          // and the cover difference table under its own sub-tab
       }).join('');
     }

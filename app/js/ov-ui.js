@@ -1146,8 +1146,7 @@
     return '<div class="signedpair" data-signedpair="' + esc(live.id) + '">' + quoteCard(x.q, list.indexOf(x.q), x.block, live, true) + full.map(function (c) { return quoteCard(c, list.indexOf(c), x.block) + chainExtras(c); }).join('') + '</div>' +
       (rest.length ? '<div class="replacedq" data-replacedby="' + esc(live.id) + '">' + rest.map(function (c) { return quoteCard(c, list.indexOf(c), x.block, live); }).join('') + '</div>' : '');
   }
-  function chainExtras(c) { return colLineHTML(c) + reducedTableHTML(c); }
-  function colLineHTML(c) { var L = calc.colLine(state, c); return L ? '<p class="colline" data-colline="' + esc(c.id) + '">' + esc(L.text) + '</p>' : ''; }
+  function chainExtras(c) { return reducedTableHTML(c); }          /* Studio 3.10.49 item 3: the amber 'Compared with the signed quote CP ...' line (3.10.29) said again what the card's What changed box says: dropped (calc.colLine stays for the figures) */
   function reducedTableHTML(r) {
     var T = calc.reducedTable(state, r); if (!T) return '';
     var cell = function (v, m) { return calc.isNum(v) ? '<span class="a">' + esc(calc.fmtR2(v)) + '</span>' + (m ? '<small class="pm">p.m.</small>' : '') : '<span class="na">Not in this quote</span>'; };
@@ -1232,7 +1231,7 @@
       '<b class="repfacts">' + esc(facts) + '</b><span class="statusbadge s-replaced" data-statusfor="' + p + '">' + esc(calc.replacedBadge(repBy)) + '</span>' + stb(p) + vb(p) + '<span class="grow"></span>' + seeBtn(okey) + '</header></article>';
   }
   function coHead(q, p, bid, open, okey, badge) {
-    return '<header><span class="kchip" data-kind="' + esc(q.kind) + '">Counter offer</span><h3 class="cofacts">' + esc([calc.tradeName(q.insurer || (calc.parentOf(state, q) || {}).insurer), coFacts(q)].filter(Boolean).join(' ')) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
+    return '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.colLabel(q)) + '</span><h3 class="cofacts">' + esc([calc.tradeName(q.insurer || (calc.parentOf(state, q) || {}).insurer), calc.colLabel(q), coFacts(q)].filter(Boolean).join(' ')) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
   }
   function coChanged(q) { var w = calc.counterWhatChanged(state, q); return w ? '<div class="cochanged" data-cochanged="' + esc(q.id) + '"><b>What changed from the signed quote</b>' + w.lines.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : ''; }

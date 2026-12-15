@@ -44,10 +44,10 @@ srv.listen(0, async () => {
     const ids = await p.evaluate(() => { const all = OV.calc.rawAll(OV.app.state); return { signed: all.filter(x => x.number && !x.counterOf && x.kind === 'svshortfall')[0].id, col: all.filter(x => x.number === '130000006')[0].id }; });
     await p.evaluate(async () => { OV.present.open(); OV.present.go('svShortfall'); await new Promise(z => setTimeout(z, 600)); });
     let r = await look();
-    ok(r.tabs.length === 4 && /^Signed quote/.test(r.tabs[0].t) && /^Counter offer 130000006/.test(r.tabs[1].t) && /^Servicing reduced quote/.test(r.tabs[2].t) && /^Straight increase quote/.test(r.tabs[3].t) && /\bpsub\b/.test(r.tabs[0].cls) && /\bpoltab\b/.test(r.tabs[0].cls), 'A: one tab per servicing quote of the policy (signed, counter offer, and the two other servicing kinds), in the policy sub-tab style: ' + JSON.stringify(r.tabs.map(x => x.t)));
+    ok(r.tabs.length === 4 && /^Signed quote/.test(r.tabs[0].t) && /^Counter offer \(COL\) 130000006/.test(r.tabs[1].t) && /^Servicing reduced quote/.test(r.tabs[2].t) && /^Straight increase quote/.test(r.tabs[3].t) && /\bpsub\b/.test(r.tabs[0].cls) && /\bpoltab\b/.test(r.tabs[0].cls), 'A: one tab per servicing quote of the policy (signed, counter offer, and the two other servicing kinds), in the policy sub-tab style: ' + JSON.stringify(r.tabs.map(x => x.t)));
     ok(r.tabs[1].on && !r.tabs[0].on, 'A: the live one (the counter offer) is open first');
     ok(r.chains.length === 1 && /130000006/.test(r.chains[0]) && !/130000001/.test(r.chains[0].slice(0, 60)), 'A: only the counter offer on its slide (never two full tables stacked): ' + JSON.stringify(r.chains.map(c => c.slice(0, 80))));
-    ok(r.line && r.prem && !r.counter, 'A COL tab: under its table the premium before / after / difference line (the before / after terms under Counter offer terms, so the slide keeps its size)');
+    ok(!r.line && r.prem && !r.counter, 'A COL tab: under its table the premium before / after / difference line, no amber Compared with the signed quote block (3.10.49 item 3; the before / after terms under Counter offer terms, so the slide keeps its size)');
     ok(/waiting for signature/i.test(r.text) && /31\/12\/2026/.test(r.text) && r.views >= 2, 'A COL tab: badge waiting for signature, expiry, View quote and View letter buttons: ' + r.views);
     ok(r.subs.some(s => s.t === 'Compared with what you have now') && r.subs.some(s => s.t === 'Counter offer terms'), 'A COL tab: both sub-tabs: ' + r.subs.map(s => s.t).join(' | '));
     ok(fits(r), 'A COL tab: the slide fits 1280x720 at the normal scale: ' + r.sc);
@@ -70,7 +70,7 @@ srv.listen(0, async () => {
     /* ---------- B: signed + COL + reduced COL ---------- */
     await load(B.s); await p.evaluate(async () => { OV.present.open(); OV.present.go('svShortfall'); await new Promise(z => setTimeout(z, 600)); });
     r = await look();
-    ok(r.tabs.length === 5 && /^Reduced counter offer 130000008/.test(r.tabs[2].t) && r.tabs[2].on, 'B: a tab each for the signed quote, the COL and the reduced COL (live, open first), and the other two: ' + JSON.stringify(r.tabs.map(x => [x.t, x.on])));
+    ok(r.tabs.length === 5 && /^Reduced COL 130000008/.test(r.tabs[2].t) && r.tabs[2].on, 'B: a tab each for the signed quote, the COL and the reduced COL (live, open first), and the other two: ' + JSON.stringify(r.tabs.map(x => [x.t, x.on])));
     ok(r.chains.length === 1 && !r.red && r.subs.some(s => s.t === 'Cover difference'), 'B reduced tab: its quote alone; the cover difference table under its own sub-tab');
     ok(fits(r), 'B reduced tab: fits at the normal scale: ' + r.sc);
     await clickSub('Cover difference'); r = await look();

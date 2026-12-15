@@ -66,6 +66,6 @@ test('versions: Studio 3.10.49, the layout stays 0.1, no saved key; the changed 
   assert.strictEqual(schema.pageVersion, '3.10.49'); assert.strictEqual(schema.version, '0.1');
   const h = src('overview.html');
   ['js/ov-schema.js', 'css/present.css'].forEach(f => assert.ok(h.indexOf(f + '?v=20261215d') >= 0, f));
-  assert.ok(h.indexOf('js/ov-present.js?v=20261215e') >= 0, 'ov-present.js carries the retest fix\'s tag');
+  assert.ok((h.indexOf('js/ov-present.js?v=20261215e') >= 0 || h.indexOf('js/ov-present.js?v=20261215f') >= 0), 'ov-present.js carries the retest fix\'s tag');
   assert.ok(h.indexOf('<meta name="wr-build" content="6.7.1">') >= 0, 'the Fact Find stays 6.7.1');
 });

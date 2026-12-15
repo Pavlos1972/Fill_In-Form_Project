@@ -106,19 +106,19 @@ test('a hand-edited or older file never breaks the page: a reason that is not an
   const j = JSON.parse(store.toJSON(s)); delete j.blocks.fna.quotes[1].terms.reason; assert.strictEqual(store.fromJSON(JSON.stringify(j)).blocks.fna.quotes[1].terms.reason, undefined, 'a file with no reason has none: the key is optional');
 });
 
-test('the premium (Paul 25 November): the letter’s figure is the counter offer quote’s premium on every difference; the proposal’s own figure is kept in offer.quotePremium whichever document is read first, re-read or opened; a premium the adviser types follows; the warning names both figures', () => {
+test('the premium (Studio 3.10.49 item 1, rule 39; until 3.10.48 the letter’s figure, Paul 25 November): the counter offer quote’s OWN printed figure is its premium on every difference, kept in offer.quotePremium too, whichever document is read first, re-read or opened; a premium the adviser types follows; the warning names both figures', () => {
   const rd = (letterFirst, p) => { const s = fresh(), q = accepted(s, quote(s, '400500600')); let c; const L = () => docs.applyCounterLetter(s, q, mkLetter(), 'letter.pdf').quote, Q = () => quote(s, '400500777', { premium: p }, { counterOf: q.id }); if (letterFirst) { L(); c = Q(); } else { Q(); c = L(); } return { s, q, c }; };
-  [true, false].forEach(first => { const { s, c } = rd(first, 5420.01); assert.deepStrictEqual([c.premium, c.offer.quotePremium, c.offer.revPremium], [5420, 5420.01, 5420], first ? 'letter first' : 'quote first'); assert.ok(/R5,420\.01/.test(calc.premiumWarning(s, c)) && /R5,420\.00/.test(calc.premiumWarning(s, c))); });
-  const big = rd(true, 6100); assert.deepStrictEqual([big.c.premium, big.c.offer.quotePremium], [5420, 6100], 'a large difference too: nothing is lost');
-  // the quote is read again with another figure: the printed figure follows, the letter's stays the premium
-  quote(big.s, '400500777', { premium: 5421 }, { counterOf: big.q.id }); assert.strictEqual(big.s.blocks.fna.quotes.length, 2, 'the same counter offer'); assert.deepStrictEqual([big.c.premium, big.c.offer.quotePremium], [5420, 5421]);
+  [true, false].forEach(first => { const { s, c } = rd(first, 5420.01); assert.deepStrictEqual([c.premium, c.offer.quotePremium, c.offer.revPremium], [5420.01, 5420.01, 5420], first ? 'letter first' : 'quote first'); assert.ok(/R5,420\.01/.test(calc.premiumWarning(s, c)) && /R5,420\.00/.test(calc.premiumWarning(s, c))); });
+  const big = rd(true, 6100); assert.deepStrictEqual([big.c.premium, big.c.offer.quotePremium], [6100, 6100], 'a large difference too: the quote’s figure, nothing is lost');
+  // the quote is read again with another figure: the printed figure follows and is the premium
+  quote(big.s, '400500777', { premium: 5421 }, { counterOf: big.q.id }); assert.strictEqual(big.s.blocks.fna.quotes.length, 2, 'the same counter offer'); assert.deepStrictEqual([big.c.premium, big.c.offer.quotePremium], [5421, 5421]);
   // equal figures: no warning, and a letter read again with another figure moves the premium without mistaking the old letter figure for the proposal's
-  const eq = rd(true, 5420); assert.strictEqual(calc.premiumWarning(eq.s, eq.c), ''); docs.applyCounterLetter(eq.s, eq.q, mkLetter({ revPremium: 5430 }), 'letter.pdf'); assert.strictEqual(eq.c.premium, 5430); assert.strictEqual(eq.c.offer.quotePremium, 5420, 'the proposal still printed 5,420');
+  const eq = rd(true, 5420); assert.strictEqual(calc.premiumWarning(eq.s, eq.c), ''); docs.applyCounterLetter(eq.s, eq.q, mkLetter({ revPremium: 5430 }), 'letter.pdf'); assert.strictEqual(eq.c.premium, 5420, 'the quote’s printed figure stays'); assert.strictEqual(eq.c.offer.quotePremium, 5420, 'the proposal still printed 5,420');
   assert.ok(calc.premiumWarning(eq.s, eq.c).length > 0);
-  // a skill-built file: only premium and revPremium, no quotePremium: opening it records the figure and aligns
+  // a skill-built file: only premium and revPremium, no quotePremium: opening it records the figure, the premium stays
   const s = fresh(), { c } = counter(s); c.premium = 5499.5; delete c.offer.quotePremium; const o = store.fromJSON(store.toJSON(s)); check.settleAll(o); const oc = o.blocks.fna.quotes[1];
   // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
-  assert.deepStrictEqual([oc.premium, oc.offer.quotePremium], [5420, 5499.5]);
+  assert.deepStrictEqual([oc.premium, oc.offer.quotePremium], [5499.5, 5499.5]);
   // typing a premium on the counter offer quote is the adviser's check of the figure: the letter's figure follows, the old one is not put back
   store.setPath(o, qpath(o, oc) + '.premium', '5500', 'money'); check.settleAll(o);
   // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
@@ -140,7 +140,7 @@ test('the summary is drawn from ONE function on the screen, in the PDF and in th
   assert.ok(!/<summary>Correct by hand/.test(ui) && !/data-uwreason=/.test(ui) && /data-uwfile/.test(ui) && /data-uw-read/.test(ui) &&          /* Studio 3.8.1 (Paul's rule of 02/12/2026): no Correct by hand fold */ /Add the underwriter(\\u2019|\u2019)s e-mail/.test(ui)); assert.ok(/id="docMail"/.test(html) && /\.eml/.test(html));
   assert.ok(/data-act="exw"/.test(pres) && /exShut/.test(pres) && /Hide wording/.test(pres) && /Show wording/.test(pres));
   assert.ok(/premiumWarning/.test(ui) && /premiumWarning/.test(app('js/ov-check.js')), 'the card and the check use the one warning');
-  ['ov-store', 'ov-check', 'ov-docs', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[q-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e)[a-z])').test(html), f + ' tag'));
+  ['ov-store', 'ov-check', 'ov-docs', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-schema'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[q-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f)[a-z])').test(html), f + ' tag'));
 });
 
 /* ---- round 1.4 (25 November, Paul's answers to my five questions): an unticked reason is not shown to the client; the reading of a real reply's exact wording happens on this computer ---- */

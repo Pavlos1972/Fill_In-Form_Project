@@ -40,8 +40,8 @@ function setup(withReduced) {
 
 test('the page is 3.10.29 (compared as decimals); the changed scripts and styles carry the new tag; the reader stays 3.10.24', () => {
   assert.ok(['3.10.29', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48', '3.10.49'].includes(schema.pageVersion), schema.pageVersion); assert.ok(['3.10.24', '3.10.30', '3.10.31', '3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48', '3.10.49'].includes(docs.READER), docs.READER);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f|20261214g|20261214h|20261215a|20261215b|20261215c|20261215d|20261215e)').test(app('overview.html')), f + ' has the new tag'));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261212g|20261215d)').test(app('overview.html')), f + '.css has the new tag'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres', 'ov-store'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261212g|20261213a|20261213b|20261213c|20261213d|20261213e|20261213f|20261213g|20261213h|20261213i|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f|20261214g|20261214h|20261215a|20261215b|20261215c|20261215d|20261215e|20261215f)').test(app('overview.html')), f + ' has the new tag'));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261212g|20261215d|20261215f)').test(app('overview.html')), f + '.css has the new tag'));
 });
 
 test('(1) WITHDRAWN rule: the signed quote is shown to the client, first, with the counter offer below it (one chain per quote)', () => {
@@ -62,8 +62,8 @@ test('(2) under the COL: the highlighted line against the SIGNED quote: premium 
   assert.deepStrictEqual([L.before, L.after, L.diff, Math.round(L.pct * 10) / 10], [5000, 5600, 600, 12]);
   assert.strictEqual(calc.colLine(s, root), null, 'never under the signed quote itself');
   const ui = app('js/ov-ui.js');
-  assert.ok(/function colLineHTML\(c\)/.test(ui) && /class="colline"/.test(ui), 'the Studio draws it under the COL card');
-  assert.ok(/class="pcolline"/.test(app('js/ov-present.js')) && /function colLinePdf\(/.test(app('js/ov-pdf.js')), 'the Presentation and the PDF draw it');
+  /* Studio 3.10.49 item 3 (WR Skills Fixes 1, Paul's yes 15/12 16:44): the line said again what the card's What changed box, the premium line and the terms say: it is no longer drawn (calc.colLine keeps the figures) */
+  assert.ok(!/class="colline"/.test(ui) && !/class="pcolline"/.test(app('js/ov-present.js')) && !/function colLinePdf\(/.test(app('js/ov-pdf.js')), 'no longer drawn on the Studio, the Presentation or the PDF (3.10.49 item 3)');
 });
 
 test('(3) the Reduced COL file name is its own role; the Load plan takes it with the letter of its folder; one with no letter beside it is a note, never loaded', () => {

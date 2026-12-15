@@ -19,7 +19,9 @@
   }
   /* Studio 3.0 (spec 8 parts 1 and 2): the kind chip and the heading of every quote, "<Insurer> <kind label> <CP number> · <date> · R<premium> p.m.". */
   var KIND_LABEL = { svfna: 'Servicing FNA', svshortfall: 'Servicing shortfall', svreduced: 'Servicing reduced', svincrease: 'Straight increase', svreduction: 'Straight reduction', svchange: 'Servicing change', fna: 'FNA', shortfall: 'Shortfall', reduced: 'Reduced', comparative: 'Comparative' };
-  function kindLabel(q) { return q && q.counterOf ? 'Counter offer' : (q && KIND_LABEL[q.kind]) || 'Quote'; }
+  function kindLabel(q) { return q && q.counterOf ? colLabel(q) : (q && KIND_LABEL[q.kind]) || 'Quote'; }
+  /* Studio 3.10.49 item 2: a counter offer's chip, heading and tab read 'Counter offer (COL)', a reduced one 'Reduced COL' (Studio, PDF, Presentation; new business and servicing alike) */
+  function colLabel(q) { return q && q.reducedFrom ? 'Reduced COL' : 'Counter offer (COL)'; }
   /* Studio 3.5.5 (Paul, 3 December: "the number and the date on everything"): a quote's number as the insurer calls it (BrightRock's Cover Proposal: "CP 100200300"; another insurer's "Quote 123"), else a plain words gap. */
   function cpRef(q) { var n = String(q && q.number != null ? q.number : '').trim(), br = /bright/i.test((q && q.insurer) || ''); return n ? (br ? 'CP ' : 'Quote ') + n : (br ? 'CP number not on file' : 'quote number not on file'); }
   function dateRef(d, gap) { var x = String(d == null ? '' : d).trim(); return x || gap || 'date not on file'; }
@@ -837,12 +839,12 @@
   }
   /* Whether a quote can have a counter offer added: the client accepted it and underwriting came back with loadings, exclusions or both. */
   function canCounter(state, q) { var u = uwOf(q); return !!q && !q.counterOf && !parentOf(state, q) && accepted(q) && (u === 'loadings' || u === 'exclusions' || u === 'both'); }
-  /* Before, after and the difference of a counter offer's premium: the letter's original and revised premium (the letter is the source), else the premium of the quote before it in the chain and the counter offer's own premium. */
+  /* Before, after and the difference of a counter offer's premium: the quotes' own printed premiums (rule 39), else the letter's, the premium of the quote before it in the chain and the counter offer's own premium. */
   function counterPremium(state, c) {
     var root = parentOf(state, c); if (!root) return null;
     var chain = [root].concat(counterOffers(state, root)), prev = c.reducedFrom ? root : chain[Math.max(0, chain.indexOf(c) - 1)], off = c.offer || {};          /* Studio 3.10.29: a Reduced COL against the SIGNED quote too (rule 39) */
     var feeBasis = isNum(prev.premium) && isNum(off.origPremium) && cents(prev.premium) !== cents(off.origPremium) && cents(exFee(prev)) === cents(off.origPremium);          // the letter prints the signed premium without the policy fee: its own figure keeps before and after on one basis
-    var before = isNum(prev.premium) && !feeBasis ? prev.premium : isNum(off.origPremium) ? off.origPremium : isNum(prev.premium) ? prev.premium : null, after = isNum(off.revPremium) ? off.revPremium : isNum(c.premium) ? c.premium : null;          // Studio 3.10.23 (rule 39, Paul 12/12 10:21): before is the SIGNED quote's premium (the quote before it in the chain), to the cent; the letter's original premium only when the quote has none. After: the letter (round 1.3)
+    var before = isNum(prev.premium) && !feeBasis ? prev.premium : isNum(off.origPremium) ? off.origPremium : isNum(prev.premium) ? prev.premium : null, after = isNum(c.premium) ? c.premium : isNum(off.revPremium) ? off.revPremium : null;          // Studio 3.10.23 (rule 39, Paul 12/12 10:21): before is the SIGNED quote's premium (the quote before it in the chain), to the cent; the letter's original premium only when the quote has none. After: the counter offer quote's own printed premium (3.10.49 item 1), the letter's only when it has none
     var diff = isNum(before) && isNum(after) ? r2(after - before) : null;
     return { before: before, after: after, diff: diff, pct: isNum(diff) && before > 0 ? Math.round(diff / before * 10000) / 100 : null, prev: prev };
   }
@@ -1009,8 +1011,14 @@
     var ra = activeLines(root), rb = activeLines(c), ch = [];
     if (!rb.length) ch.push('the counter offer quote is not loaded yet');
     else {
-      rb.forEach(function (l) { var m = ra.filter(function (x) { return keyOf(x) === keyOf(l); })[0]; if (!m) ch.push(nameOf(l) + ' is new'); else if (JSON.stringify(figs(m)) !== JSON.stringify(figs(l))) ch.push(nameOf(l) + ' changes'); });
-      ra.forEach(function (l) { if (!rb.some(function (x) { return keyOf(x) === keyOf(l); })) ch.push(nameOf(l) + ' falls away'); });
+      /* Studio 3.10.49 item 4: lines are paired one to one; a DEBT line first by bank + cover + instalment + term (a quote may print its debts in another order, or a name with '/' another way round), then any line by its name */
+      var dsig = function (l) { var v = lineVal(l, 'life', 'lump'), m = lineVal(l, 'life', 'monthly'), t = termMonths(l.term); return l.type !== 'debt' ? null : [norm(l.bank || ''), isNum(v) ? cents(v) : '', isNum(m) ? cents(m) : '', t == null ? '' : t].join('|'); };
+      var pair = new Map(), usedA = [];
+      [function (x, l) { var k = dsig(l); return k !== null && dsig(x) === k && (norm(l.bank || '') || isNum(lineVal(l, 'life', 'lump'))); }, function (x, l) { return keyOf(x) === keyOf(l); }].forEach(function (same) {
+        rb.forEach(function (l) { if (pair.has(l)) return; var m = ra.filter(function (x) { return usedA.indexOf(x) < 0 && same(x, l); })[0]; if (m) { pair.set(l, m); usedA.push(m); } });
+      });
+      rb.forEach(function (l) { var m = pair.get(l); if (!m) ch.push(nameOf(l) + ' is new'); else if (JSON.stringify(figs(m)) !== JSON.stringify(figs(l))) ch.push(nameOf(l) + ' changes'); });
+      ra.forEach(function (l) { if (usedA.indexOf(l) < 0) ch.push(nameOf(l) + ' falls away'); });
     }
     var nb = !rb.length || ch.length ? 'Needs and benefits: ' + ch.join('; ') : 'Needs and benefits: the same as the signed quote';
     return { lines: [prem, ex, nb], signed: root };
@@ -1032,10 +1040,9 @@
       return { pillar: pid, label: schema.PILLAR_SHORT[pid], before: w(a), after: w(b), changed: w(a) !== w(b) };
     }).filter(function (r) { return r.changed || r.before !== 'Standard terms'; });
   }
-  /* The letter's premiums are the source (Paul, 25 November: "the revised COL quote should match the letter exactly"). The counter offer quote takes the letter's REVISED premium whatever it printed, so a card never prints two premiums; the
-     figure the revised Cover Proposal itself printed is kept in offer.quotePremium and premiumWarning says so when it differs, even by a cent. The quote BEFORE the counter offer takes the letter's original premium only when it differs by
-     5 cents or less (a larger difference stays and the check counter.premium says so: that quote is another document). Runs when a document is read and when a file opens (settleAll), so a file the skill built, or one saved by 1.2, opens with
-     one figure too. Returns how many premiums it changed. */
+  /* Studio 3.10.49 item 1 (rule 39, Paul 10/12): the QUOTE's own printed 'Total premium (including the policy fee)' is the premium, compared to the cent; the letter never replaces it (until 3.10.48 the letter's revised premium
+     did, Paul 25 November). The figure the revised Cover Proposal printed is kept in offer.quotePremium; premiumWarning names both when the letter differs, even by a cent (Studio only). A file saved before, whose counter offer took the
+     letter's figure, gets its printed figure back. The quote BEFORE the counter offer keeps its own premium too. Runs when a document is read and when a file opens (settleAll). Returns how many premiums it changed. */
   function cents(v) { return Math.round(v * 100); }
   /* Studio 3.10.14 (Paul 10/12 17:12): "In all BrightRock, either policy schedules or quotes, be it FNA quotes, reduced quotes, shortfall quotes, it says total premium (including policy fee). Therefore, the program must not add
      on an additional 20 Rand policy fee, but it must also make sure that it double checks its premium against what it's entering into the overview studio." The premium is the printed "Total premium (including the policy fee)"
@@ -1101,10 +1108,9 @@
       var chain = [root].concat(counterOffers(state, root));
       for (var i = 1; i < chain.length; i++) {
         var c = chain[i], p = chain[i - 1], off = c.offer && typeof c.offer === 'object' ? c.offer : {};
-        if (near(p.premium, off.origPremium)) { p.premium = off.origPremium; delete p.feeIn; n++; }          // Studio 3.10.14: the letter's figure is compared with the premium as printed (a letter that prints it without the policy fee matches exFee: the premium stays)
-        if (isNum(off.revPremium) && isNum(c.premium)) {
+        if (isNum(c.premium)) {
           if (off.quotePremium == null || !isNum(off.quotePremium)) off.quotePremium = c.premium;                      // a file nobody has read the quote into (the skill's, or 1.2's): the quote's premium is what the proposal printed
-          if (cents(c.premium) !== cents(off.revPremium) && cents(exFee(c)) !== cents(off.revPremium)) { c.premium = off.revPremium; delete c.feeIn; delete c.premIncl; delete c.premExcl; n++; }          // Studio 3.10.14: never + the fee
+          else if (isNum(off.revPremium) && cents(c.premium) === cents(off.revPremium) && cents(off.quotePremium) !== cents(off.revPremium)) { c.premium = off.quotePremium; delete c.feeIn; n++; }          // Studio 3.10.49 item 1: a file saved before took the letter's figure; the quote's own printed premium comes back
         }
       }
     });
@@ -1115,7 +1121,7 @@
     var off = q && q.counterOf && q.offer && typeof q.offer === 'object' ? q.offer : null;
     if (!off || !isNum(off.revPremium) || !isNum(off.quotePremium) || cents(off.quotePremium) === cents(off.revPremium)) return '';
     var m2 = function (v) { return 'R' + v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };          // both figures with their cents: they can differ by one
-    return 'The revised Cover Proposal prints ' + m2(off.quotePremium) + ' a month; the counter offer letter says ' + m2(off.revPremium) + '. The letter\u2019s figure is the one used everywhere: check which of the two is right.';
+    return 'The counter offer letter says ' + m2(off.revPremium) + '; the revised quote prints ' + m2(off.quotePremium) + ': query BrightRock.';          // Studio 3.10.49 item 1: the quote's printed figure is the one used
   }
   /* The red references a quote's terms put on the pillar columns: [{ kind, text, pillars }]. A loading or an exclusion belongs to PILLARS (Paul, 25 November: "a loading would apply NOT to individual line items BUT to pillars: life, disability,
      severe and ICB"), so it is shown once per pillar, in the Loadings and exclusions row under the totals, never on a line. A loading is a cell of BrightRock's letter (a need group and a column group) or a benefit a person typed; an exclusion
@@ -3047,7 +3053,7 @@
     String(note == null ? '' : note).split(/;\s*/).forEach(function (x) { var m = /^broker\s.*?(\s*\((?:Fact Find|Summary Notes)[^)]*\).*)?$/i.exec(x.trim()); if (m) { if (m[1]) tag = m[1]; } else out.push(x); });
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
-  return { groupWait: groupWait, employerPaid: employerPaid, clientChain: clientChain, reducedOf: reducedOf, reducedBy: reducedBy, colLine: colLine, reducedTable: reducedTable, replacedBy: replacedBy, liveQuote: liveQuote, clientQuotes: clientQuotes, counterNo: counterNo, counterExpiry: counterExpiry, counterBadge: counterBadge, replacedBadge: replacedBadge, pillarTerms: pillarTerms, counterChanges: counterChanges, counterBanner: counterBanner, counterReplaces: counterReplaces, counterBeforeAfter: counterBeforeAfter, counterSigned: counterSigned, counterWhatChanged: counterWhatChanged, counterExclusions: counterExclusions, dedupeDocs: dedupeDocs, groupSummary: groupSummary, NO_EXPIRY: NO_EXPIRY, COUNTER_REASON: COUNTER_REASON,
+  return { colLabel: colLabel, groupWait: groupWait, employerPaid: employerPaid, clientChain: clientChain, reducedOf: reducedOf, reducedBy: reducedBy, colLine: colLine, reducedTable: reducedTable, replacedBy: replacedBy, liveQuote: liveQuote, clientQuotes: clientQuotes, counterNo: counterNo, counterExpiry: counterExpiry, counterBadge: counterBadge, replacedBadge: replacedBadge, pillarTerms: pillarTerms, counterChanges: counterChanges, counterBanner: counterBanner, counterReplaces: counterReplaces, counterBeforeAfter: counterBeforeAfter, counterSigned: counterSigned, counterWhatChanged: counterWhatChanged, counterExclusions: counterExclusions, dedupeDocs: dedupeDocs, groupSummary: groupSummary, NO_EXPIRY: NO_EXPIRY, COUNTER_REASON: COUNTER_REASON,
     digitsOf: digitsOf, oneEdit: oneEdit, numItems: numItems, numSources: numSources, numDiffs: numDiffs,
     notLive: notLive, paidUp: paidUp, ownNewer: ownNewer,
     astuteNone: astuteNone, notActive: notActive, shownInvestments: shownInvestments, notActiveItems: notActiveItems, provHit: provHit,
