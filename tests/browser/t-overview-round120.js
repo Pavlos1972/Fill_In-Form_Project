@@ -63,6 +63,7 @@ srv.listen(0, async () => {
   const wireOn = pg => pg.evaluate(async () => { const root = await navigator.storage.getDirectory(); window.__rootsById = { 'wr-folder-a': await root.getDirectoryHandle('NB'), 'wr-folder-b': await root.getDirectoryHandle('CF') }; });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }); await ctx.addInitScript(init, { read: READ });
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
+  await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is read on every sub-tab
   const errs = [];
   const rp = await ctx.newPage(); rp.on('dialog', d => d.accept()); await rp.goto(addr + 'short-risk.html'); await rp.waitForTimeout(500);
   await rp.evaluate(async spec => {
@@ -256,7 +257,7 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/r15-other-insurer.png', fullPage: true });
   /* Studio 3.8 (Paul, item 1): the Presentation's counter offer checks moved here from section 6 (the FNA has no quote tab any more) */
   await p.evaluate(() => OV.present.open()); await p.waitForTimeout(400); await p.evaluate(() => OV.present.go('comparative')); await p.waitForTimeout(500);
-  const ochips = await p.evaluate(() => [...document.querySelectorAll('#pres .pchip[data-act=q]')].map(c => c.textContent.trim())); const ohead = await p.evaluate(() => document.querySelector('#pres').innerText); ok(ochips.length === 0 && /LQ-77/.test(ohead) && /LQ-78/.test(ohead) && ohead.indexOf('LQ-77') < ohead.indexOf('LQ-78'), '9. Studio 3.10.29 (item 1, the 3.10.21 rule withdrawn): the Presentation shows the signed quote first and the live counter offer below it, on one page: ' + ochips.join(' | '));
+  const ochips = await p.evaluate(() => [...document.querySelectorAll('#pres .pchip[data-act=q]')].map(c => c.textContent.trim())); const ohead = await p.evaluate(() => window.__allText('#pres'));          // Studio 3.10.49: one page, or in order over its sub-tabs (split, never shrunk) ok(ochips.length === 0 && /LQ-77/.test(ohead) && /LQ-78/.test(ohead) && ohead.indexOf('LQ-77') < ohead.indexOf('LQ-78'), '9. Studio 3.10.29 (item 1, the 3.10.21 rule withdrawn): the Presentation shows the signed quote first and the live counter offer below it, on one page: ' + ochips.join(' | '));
   if (ochips.length === 2) { await p.click('#pres .pchip[data-act=q][data-i="1"]'); await p.waitForTimeout(500); }
   const opq = await p.evaluate(() => { const e = document.querySelector('#pres'); return { subs: [...e.querySelectorAll('.psub')].map(b => b.textContent.trim()), prem: (e.querySelector('.cprem') || { textContent: '' }).textContent, sw: e.scrollWidth, cw: e.clientWidth }; });
   ok(/before R4,?000(?:\.00)? p\.m\..*after R4,?400(?:\.00)?/.test(opq.prem.replace(/\s+/g, ' ')) && opq.subs.indexOf('Counter offer terms') >= 0 && opq.sw <= opq.cw + 1, '9. the Presentation draws the counter offer like any quote, with its premium line and its terms tab: "' + opq.prem + '", tabs ' + opq.subs.join(' | '));

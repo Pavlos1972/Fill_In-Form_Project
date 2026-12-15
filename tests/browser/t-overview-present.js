@@ -16,7 +16,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
 
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctxA = await b.newContext({ viewport: { width: 1600, height: 900 } }); await require('./answer-type.js')(ctxA); const p = await ctxA.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  const ctxA = await b.newContext({ viewport: { width: 1600, height: 900 } }); await require('./answer-type.js')(ctxA); await require('./allpages.js')(ctxA); const p = require('./allpages.js').wrap(await ctxA.newPage()); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll());
   await p.evaluate(t => {
     const A = OV.app, s = A.state; A.fillFactFindText(t, 'ff.json'); s.header.overviewDate = '05/01/2027';
@@ -37,7 +37,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     A.redraw();
   }, JSON.stringify(FFJ));
   const stateBefore = await p.evaluate(() => JSON.stringify(OV.app.state));
-  const view = () => p.evaluate(() => document.querySelector('#pSlide').innerText);
+  const view = () => p.evaluate(() => window.__allText('#pSlide'));
   const money = s => (s.match(/R\d[\d,]*(?:\.\d\d)?/g) || []);
   const tab = () => p.evaluate(() => OV.present.ps.tab);
   const fits = () => p.evaluate(() => { const st = document.querySelector('#pStage'), sl = document.querySelector('#pSlide'), a = st.getBoundingClientRect(), r = sl.getBoundingClientRect(), m = /scale\(([\d.]+)\)/.exec(sl.style.transform);
@@ -82,20 +82,21 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(cardTxt.length === 11 && cardTxt.map(c => c.head).join('|') === 'Your risk policy|Group risk benefits|Investments|Retirement and pension / provident funds|Medical aid, will & short-term|Needs & shortfall|New policy: shortfall quote|New policy: reduced quote|New policy: comparative quote|Investments & goals|Goal analysis',          /* Studio 3.9.2: Medical aid, will & short-term is one card under Where you are now; Needs & shortfall first under This review */ '3.0 / 1. the front page cards, in the menu\'s order: ' + cardTxt.map(c => c.head).join(' | '));
   ok(secs === 'Where you are now:5|This review:6', '3.9.2 / 1. two sections (Also in place moved into Where you are now) with their headings: ' + secs);
   ok(cardTxt.every(c => c.text.length > 10 && !/not discussed/i.test(c.text)), '2.4 / 1. each card has a sentence, and none says "not discussed"');
-  ok(cardTxt.every(c => !/R\s?\d/.test(c.text)) && !/R\s?\d/.test(await p.evaluate(() => document.querySelector('#pSlide').innerText)), '3.0 / j. no figures on the front page');
+  ok(cardTxt.every(c => !/R\s?\d/.test(c.text)) && !/R\s?\d/.test(await p.evaluate(() => window.__allText('#pSlide'))), '3.0 / j. no figures on the front page');
   const byHead = h => cardTxt.filter(c => c.head === h)[0].text, chipOf = h => cardTxt.filter(c => c.head === h)[0].chip;
   ok(/two policies with Other Insurer and Our Insurer/.test(byHead('Your risk policy')) && byHead('Needs & shortfall') === 'Your last needs analysis is from 2026; none was done in 2027.' && chipOf('Needs & shortfall') === '2026' && byHead('New policy: reduced quote') === 'You accepted this more affordable cover. The insurer is now assessing your application.', '3.0 / 1. the cards say what is in the overview, with the year: ' + byHead('Your risk policy') + ' / ' + byHead('Needs & shortfall') + ' [' + chipOf('Needs & shortfall') + ']');
   const tabIds = await p.evaluate(() => [...document.querySelectorAll('#pTabs .ptab')].map(t => t.dataset.tab)), cardTabs = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => c.getAttribute('data-tab')));
   ok(cardTxt.every(c => /bright/.test(c.cls) && c.tag === 'BUTTON') && cardTabs.every(t => t && tabIds.indexOf(t) > 0), '3.0 / 1. every card is a bright button that opens a tab of the row (each area on the front page has its tab; a card with no tab would be a soft grey div): ' + cardTabs.join(','));
   const lift = await p.evaluate(() => { const b = document.querySelector('.pcard.bright'); return { bCursor: getComputedStyle(b).cursor, bBg: getComputedStyle(b).backgroundColor, radius: getComputedStyle(b).borderRadius }; });
   ok(lift.bCursor === 'pointer' && lift.bBg === 'rgb(255, 255, 255)' && lift.radius === '18px', '1. bright cards are white with a pointer, rounded 18px (Studio 3.9.2): ' + JSON.stringify(lift));
+  await p.evaluate(() => window.__showWith('.pcard.bright'));          // Studio 3.10.49: the front page's sub-tab that holds it
   await p.hover('.pcard.bright'); await p.waitForTimeout(350);
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('.pcard.bright')).transform !== 'none'), '1. a bright card lifts on hover');
   const delays = await p.evaluate(() => [...document.querySelectorAll('#pSlide .pcard')].map(c => parseFloat(getComputedStyle(c).animationDelay)));
   ok(delays.every((d, i) => i === 0 || d > delays[i - 1]) && /card-in/.test(await p.evaluate(() => getComputedStyle(document.querySelector('.pcard')).animationName)), '1. the cards fade in one after another: ' + delays.map(d => d.toFixed(2)).join(' '));
   ok(await p.evaluate(() => !document.querySelector('#pres').querySelector('#pBtnVoice, #pVoiceText, #pBtnKp, #pKpIn, #pChoose, input') && !/Voice|Highlight|microphone|Listening/i.test(document.querySelector('#pres').innerText)), '1. no voice button, no listening line, no Key points button, no file chooser, no word Highlight');
   await p.waitForTimeout(1200); await p.screenshot({ path: out + '/present-overview.png' });
-  await p.click('.pcard.bright[data-tab=needs]'); await p.waitForTimeout(80); ok(await tab() === 'needs', '1. a click on a bright card opens its page (Studio 3.0: the last FNA is on Needs & shortfall)');
+  await p.evaluate(() => window.__showWith('.pcard.bright[data-tab=needs]')); await p.click('.pcard.bright[data-tab=needs]'); await p.waitForTimeout(80); ok(await tab() === 'needs', '1. a click on a bright card opens its page (Studio 3.0: the last FNA is on Needs & shortfall)');
   await p.evaluate(() => OV.present.go('map'));
 
   /* ---- 2. the tabs, one page for each ---- */
@@ -161,7 +162,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   ok(/What you have now/.test(cmpr) && /This quote/.test(cmpr) && /Difference/.test(cmpr) && /[+−]R/.test(cmpr), '4. "Compared with what you have now": three rows with + / − differences');
   await p.evaluate(() => OV.present.go('reduced')); await p.waitForTimeout(40);
   ok(await p.evaluate(() => [...document.querySelectorAll('#pSlide .hcard .pchips .pchip')].map(x => x.textContent).join('|')) === 'BrightRock 2|Discovery 77', '4. several reduced quotes: one button for each');
-  let nopay = true; if (await p.$('.psub[data-s=cmp]')) { await p.click('.psub[data-s=cmp]'); await p.waitForTimeout(80); const tx = await p.evaluate(() => document.querySelector('#pSlide').innerText); nopay = /No change moment pay-out guide on file|guide not on file|on file but could not be read/.test(tx) || tx.slice(0, 300); }
+  let nopay = true; if (await p.$('.psub[data-s=cmp]')) { await p.click('.psub[data-s=cmp]'); await p.waitForTimeout(80); const tx = await p.evaluate(() => window.__allText('#pSlide')); nopay = /No change moment pay-out guide on file|guide not on file|on file but could not be read/.test(tx) || tx.slice(0, 300); }
   ok(nopay === true, '4. a quote that has no pay-out: no tab, or (Studio 3.5, a BrightRock quote with a household need) a tab that says the guide is not on file' + (nopay === true ? '' : ': ' + nopay));
   await p.evaluate(() => { const t = document.querySelector('.psub[data-s=quote]'); if (t) t.click(); });
   await p.click('#pSlide .hcard .pchips .pchip[data-i="1"]'); ok(/Discovery/.test(await p.evaluate(() => document.querySelector('.hcard').innerText)) && /R400,000/.test(await view()), '4. the second quote is shown on its button');
@@ -184,7 +185,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('fna'); }); await p.waitForTimeout(40);
   ok((await texts('.pbtn')).join('|') === 'Life cover|Severe illness|Lump sum disability|Income protector|Waiting period|ACI|ABI|Premium', '5. the pills: Life cover, Severe illness, Lump sum disability, Income protector, Waiting period (Studio 3.9.2, the hourglass), ACI, ABI, Premium (Studio 3.3, item 6)');
   ok(await p.evaluate(() => !!document.querySelector('.pswitch') && /Key points: on/.test(document.querySelector('.pswitch').textContent) && document.querySelector('.pswitch').getAttribute('aria-checked') === 'true'), '5. and the Key points: on switch');
-  ok(await p.evaluate(() => !/Highlight/i.test(document.querySelector('#pSlide').innerText + [...document.querySelectorAll('.pbtn')].map(b => b.title).join())), '5. the word Highlight is nowhere');
+  ok(await p.evaluate(() => !/Highlight/i.test(window.__allText('#pSlide') + [...document.querySelectorAll('.pbtn')].map(b => b.title).join())), '5. the word Highlight is nowhere');
   for (const [pid, n] of [['life', 'Life cover'], ['sev', 'Severe illness'], ['lsd', 'Lump sum disability'], ['ip', 'Income protector'], ['wait', 'Waiting period'], ['aci', 'ACI'], ['abi', 'ABI']]) {
     await p.click('.pbtn[data-p=' + pid + ']'); await p.waitForTimeout(380);
     const hl = await p.evaluate(pp => { const sl = document.querySelector('#pSlide'), on = [...new Set([...sl.querySelectorAll('.hl')].map(x => x.getAttribute('data-pil')))].join(), all = [...sl.querySelectorAll('td[data-pil=' + pp + ']')].every(x => x.classList.contains('hl')), th = !!sl.querySelector('th[data-pil=' + pp + '].hl'); const c = sl.querySelector('td[data-pil=' + pp + '].hl'); return { on, all, th, btn: document.querySelector('.pbtn[data-p=' + pp + ']').classList.contains('on'), bg: c && getComputedStyle(c).backgroundColor, side: c && getComputedStyle(c).boxShadow }; }, pid);
@@ -294,8 +295,9 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
 
   /* ---- 8. keys, closing, the red lines of no group benefits, and a tab with nothing to show is greyed ---- */
   await p.evaluate(() => { OV.present.close(); OV.app.state.header.overviewDate = '05/01/2027'; OV.app.redraw(); }); await p.click('#btnPresent'); await p.waitForTimeout(300);          // back to 2027: the FNA is the last FNA again
-  await p.evaluate(() => OV.present.go('map')); await p.keyboard.press('ArrowRight'); ok(await tab() === 'policies', '8. the right arrow goes to the next page');
-  await p.keyboard.press('ArrowLeft'); ok(await tab() === 'map', '8. the left arrow goes back');
+  const arrowTab = async k => { const t0 = await tab(); for (let i = 0; i < 10 && await tab() === t0; i++) await p.keyboard.press(k); };          // Studio 3.10.49: the arrow steps through a split page's own sub-tabs first, then to the next page
+  await p.evaluate(() => OV.present.go('map')); await arrowTab('ArrowRight'); ok(await tab() === 'policies', '8. the right arrow goes to the next page');
+  await arrowTab('ArrowLeft'); ok(await tab() === 'map', '8. the left arrow goes back');
   await p.keyboard.press('Escape'); await p.waitForTimeout(80);
   ok(await p.evaluate(() => !OV.present.isOpen && document.querySelector('#pres').hidden && document.body.style.overflow !== 'hidden'), '8. Esc closes the Presentation and the page scrolls again');
   ok(await p.evaluate(() => document.querySelector('#main') && document.querySelector('#nav') && !document.querySelector('#pres').offsetParent), '8. the overview underneath is as it was');
@@ -311,7 +313,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const on2 = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('#pTabs .ptab')].map(t => t.textContent).join('|'), dis: document.querySelectorAll('#pTabs .ptab:disabled, #pTabs .ptab.off').length, heads: [...document.querySelectorAll('#pTabs .ptgh')].map(e => e.textContent.trim()).filter(Boolean).join('|') }));
   ok(/Needs & shortfall\|New policy quotes$/.test(on2.tabs) && on2.dis === 0 && on2.heads === 'Where you are now|This review', '8. a quote of this review brings back New policies under This review; no tab is ever greyed: ' + JSON.stringify(on2));
   await p.evaluate(() => { OV.present.go('map'); OV.present.go('goals'); }); ok(await tab() === 'map', '8. a page with nothing to show cannot be opened');
-  await p.evaluate(() => { OV.present.go('map'); OV.present.go('needs'); }); await p.keyboard.press('ArrowRight'); ok(await tab() === 'shortfallQuote', '8. next from Needs & shortfall goes to the next tab that holds something (New policies)');
+  await p.evaluate(() => { OV.present.go('map'); OV.present.go('needs'); }); await arrowTab('ArrowRight'); ok(await tab() === 'shortfallQuote', '8. next from Needs & shortfall goes to the next tab that holds something (New policies)');
   const cardsNow = await p.evaluate(() => (OV.present.go('map'), [...document.querySelectorAll('#pSlide .pcard')].map(c => c.querySelector('.cth').textContent + '=' + c.querySelector('.cs').textContent)));
   // Studio 3.8 (Paul, item 2): the card is Group risk benefits
   ok(!cardsNow.some(t => /^Group risk benefits=/.test(t)) && !cardsNow.some(t => /^Investments=/.test(t)) && !cardsNow.some(t => /^Retirement/.test(t)) && !cardsNow.some(t => /No .* recorded|no group benefits|any personal investments/i.test(t)) &&          /* Studio 3.9.2: an empty section has no card (no "No ... recorded") */ !cardsNow.some(t => /^Goal analysis=/.test(t)) && !cardsNow.some(t => /not discussed/i.test(t)), '8. Studio 3.9.2: no group benefits, no personal investments: their cards are left off the front page; a goal analysis nobody asked for is left off (Studio 3.0): ' + cardsNow.join(' | '));
@@ -338,6 +340,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   };
   const ctx = await b.newContext({ viewport: { width: 1600, height: 900 } }); await ctx.addInitScript(init);
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
+  await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs
   const rp = await ctx.newPage(); rp.on('dialog', d => d.accept()); await rp.goto(base + 'short-risk.html'); await rp.waitForTimeout(500);
   const KFILE = JSON.stringify(KP2);
   const writeTree = spec => rp.evaluate(async spec => {

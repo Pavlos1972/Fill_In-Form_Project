@@ -44,6 +44,7 @@ srv.listen(0, async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }); await ctx.addInitScript(init);
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
+  await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs
   const errs = [];
   const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
@@ -217,6 +218,7 @@ srv.listen(0, async () => {
   const fits2 = () => p.evaluate(() => { const st = document.querySelector('#pStage'), sl = document.querySelector('#pSlide'), r = sl.getBoundingClientRect(), s2 = st.getBoundingClientRect(); return r.bottom <= s2.bottom + 2 && r.top >= s2.top - 2 && st.scrollHeight <= st.clientHeight + 2; });
   const lo = await scaleOf(); ok(await p.evaluate(() => document.querySelectorAll('#pSlide .uwex .exw').length === 3) && await fits2(), '4b. three long wordings open: the slide fits (scale ' + lo.toFixed(2) + ') and never scrolls');
   await p.screenshot({ path: out + '/r17-pres-long-open.png' });
+  await p.evaluate(() => window.__showWith('#pSlide .uwex .exh'));          // Studio 3.10.49: the sub-tab that holds the first wording
   await p.click('#pSlide .uwex:nth-of-type(1) .exh'); await p.click('#pSlide .uwex:nth-of-type(1) .exh'); await p.waitForTimeout(200);
   await p.evaluate(() => { [...document.querySelectorAll('#pSlide .uwex .exh')].slice(0, 2).forEach(b => b.click()); }); await p.waitForTimeout(400);
   const lf = await scaleOf(); ok(await p.evaluate(() => document.querySelectorAll('#pSlide .uwex.shut').length === 1 || document.querySelectorAll('#pSlide .uwex.shut').length === 2) && await fits2() && lf >= lo, '4b. wordings folded: the slide fits and the type is at least as large (scale ' + lf.toFixed(2) + ' against ' + lo.toFixed(2) + ' open)');

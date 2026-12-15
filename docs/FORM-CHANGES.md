@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.49: 15 December 2026 (WR Skills Fixes 1, Paul's yes 14:19, his choice B; display only)
+
+- No Fact Find box, id, list or sum changes (the Fact Find stays 6.7.1); no saved-overview key (contract stays qqq), reader 3.10.38. `PAGE_VERSION` 3.10.49; tags `20261215d` on `ov-schema.js`, `ov-present.js`, `present.css`.
+- The Presentation only: every page at the width fit (cap 1.5, never shrunk to fit the height), one size for every page; a page taller than the screen split into sub-tabs of its own (Total covers, In short, Policies 1-3 ...). The Studio screen, the PDF and both goldens unchanged.
+
 ## Fact Find 6.7.1 + Client Overview Studio 3.10.48: 15 December 2026 (Paul's GO 12:23, relayed by the Fix Skills chat)
 
 - Fact Find `version` 6.7.1 (`app/js/schema.js`; build 6.7.1). `br_dd_cover` relabelled **Severe illness on the BrightRock policy (R)** (was *Cover that you can recover from, on the policy (R)*); id kept, still hidden on the page and in the PDF (F16).

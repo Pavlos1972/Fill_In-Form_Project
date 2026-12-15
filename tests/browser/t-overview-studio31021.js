@@ -30,7 +30,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is read on every sub-tab
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   try {
     ok(!!(plan && plan.plans.length === 1 && plan.plans[0].root.number === LV.CP.shortfall && plan.plans[0].quote && plan.plans[0].quote.name === QUOTE_NAME), '1. the 2026 letter and its counter offer quote are tied to the servicing quote CP ' + LV.CP.shortfall + ' on policy ' + LV.POLICY);
@@ -52,9 +52,9 @@ srv.listen(0, async () => {
     ok(C.some(x => x === 'counter.wait|amber|Counter offer waiting for the client\'s signature, expires 31/12/2026.'), '9. the amber "waiting for signature" check');
     ok(C.some(x => /^counter\.vspolicy\|amber\|Counter offer CP 130000006 against the current terms of policy 700700001: Life cover: Exclusion 2 .* is added; Income protector: a 50% loading is added\. Both are shown; check which is right\.$/.test(x)), '4. the amber comparison with the policy\'s current terms');
     /* the Presentation: the front page card, the counter offer view; the original never shown */
-    const P = await p.evaluate(async () => { OV.present.open(); OV.present.go('map'); await new Promise(z => setTimeout(z, 400)); const sl = () => (document.querySelector('#pSlide') || document.querySelector('#pres')); const front = sl().innerText, card = document.querySelector('.pcard.pcounterc');
-      if (card) card.click(); await new Promise(z => setTimeout(z, 400)); const view = sl().innerText, chips = [...sl().querySelectorAll('.pchip')].map(x => x.textContent.trim()), btns = [...sl().querySelectorAll('.dvbtn[data-vw]')].map(x => x.getAttribute('data-vw'));
-      const tabs = [...sl().querySelectorAll('[data-svtab]')].map(x => x.textContent.trim()), ct = [...sl().querySelectorAll('.psubs .psub')].filter(x => x.textContent.trim() === 'Counter offer terms')[0]; if (ct) ct.click(); await new Promise(z => setTimeout(z, 400)); const terms = sl().innerText;          // Studio 3.10.40: one tab per quote; the before / after terms under Counter offer terms
+    const P = await p.evaluate(async () => { OV.present.open(); OV.present.go('map'); await new Promise(z => setTimeout(z, 400)); const sl = () => (document.querySelector('#pSlide') || document.querySelector('#pres')); const front = window.__allText('#pSlide'), card = document.querySelector('.pcard.pcounterc');
+      if (card) card.click(); await new Promise(z => setTimeout(z, 400)); const view = window.__allText('#pSlide'), chips = [...sl().querySelectorAll('.pchip')].map(x => x.textContent.trim()), btns = [...sl().querySelectorAll('.dvbtn[data-vw]')].map(x => x.getAttribute('data-vw'));
+      const tabs = [...sl().querySelectorAll('[data-svtab]')].map(x => x.textContent.trim()), ct = [...sl().querySelectorAll('.psubs .psub')].filter(x => x.textContent.trim() === 'Counter offer terms')[0]; if (ct) ct.click(); await new Promise(z => setTimeout(z, 400)); const terms = window.__allText('#pSlide');          // Studio 3.10.40: one tab per quote; the before / after terms under Counter offer terms
       OV.present.close(); return { front, hasCard: !!card, view, chips, btns, tabs, terms }; });
     ok(P.hasCard && /BrightRock has reviewed your application and offered revised terms\. Here is what changes for you\./.test(P.front), '10. the front page card under This review');
     ok(/This replaces the quote you signed on 20\/11\/2026 because BrightRock’s underwriters revised the terms\./.test(P.terms) && /This offer expires on 31\/12\/2026\./.test(P.terms), '10. the card opens the counter offer: the replaces line and the expiry (3.10.40: under its Counter offer terms)');

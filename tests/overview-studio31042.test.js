@@ -54,7 +54,7 @@ test('3.10.42: the Load skips the check for an inherited reason; the button tick
   const ui = src('js/ov-ui.js'), pr = src('js/ov-present.js'), html = src('overview.html');
   assert.ok(/t\.kind === 'quote' && calc\.inheritedReason\(state, t\.item\)/.test(ui));
   assert.ok(/r\.inherited && r\.policyId \? r\.policyId : id/.test(ui));
-  assert.ok(/function quoteSlidesMaxH\(\)/.test(pr) && /if \(isQuoteSlide\(sl\)\) \{ if \(qmax === null\) qmax = quoteSlidesMaxH\(\)/.test(pr));
-  assert.ok(['3.10.42', '3.10.43', '3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48'].includes(schema.PAGE_VERSION || schema.pageVersion));
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-present'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214e') >= 0 || html.indexOf('js/' + f + '.js?v=20261214f') >= 0 || html.indexOf('js/' + f + '.js?v=20261214g') >= 0 || html.indexOf('js/' + f + '.js?v=20261214h') >= 0 || html.indexOf('js/' + f + '.js?v=20261215a') >= 0 || html.indexOf('js/' + f + '.js?v=20261215b') >= 0 || html.indexOf('js/' + f + '.js?v=20261215c') >= 0, f));
+  assert.ok((/function quoteSlidesMaxH\(\)/.test(pr) && /if \(isQuoteSlide\(sl\)\) \{ if \(qmax === null\) qmax = quoteSlidesMaxH\(\)/.test(pr)) || (/sc = Math\.min\(Math\.min\(sw, mw\) \/ SLIDE_W, 1\.5\)/.test(pr) && /function paginate\(sl, avail\)/.test(pr)), 'one scale for every quote slide (from 3.10.49: one scale for every page of the Presentation, a long page split, never shrunk)');
+  assert.ok(['3.10.42', '3.10.43', '3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48', '3.10.49'].includes(schema.PAGE_VERSION || schema.pageVersion));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-present'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214e') >= 0 || html.indexOf('js/' + f + '.js?v=20261214f') >= 0 || html.indexOf('js/' + f + '.js?v=20261214g') >= 0 || html.indexOf('js/' + f + '.js?v=20261214h') >= 0 || html.indexOf('js/' + f + '.js?v=20261215a') >= 0 || html.indexOf('js/' + f + '.js?v=20261215b') >= 0 || html.indexOf('js/' + f + '.js?v=20261215c') >= 0 || html.indexOf('js/' + f + '.js?v=20261215d') >= 0, f));
 });

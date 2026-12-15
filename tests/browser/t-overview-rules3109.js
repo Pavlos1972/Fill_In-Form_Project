@@ -41,7 +41,7 @@ const seg = (txt, from, to) => { const a = txt.indexOf(from); if (a < 0) return 
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is read on every sub-tab
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
@@ -53,7 +53,7 @@ srv.listen(0, async () => {
       return { cards, page: document.querySelector('#main').innerText, heads, grandX: grand.map(c => Math.round(c.getBoundingClientRect().left)), grand: grand.map(c => c.innerText.trim()), ptX: [...t.querySelectorAll('tr.ptotal')].map(r => [...r.children].map(c => Math.round(c.getBoundingClientRect().left))),
         aci1: [...document.querySelectorAll('#main tbody.plines')][0].querySelectorAll('td.aci1c').length, dread: (([...document.querySelectorAll('#main tbody.plines')][0].querySelector('tr.ln:last-child') || {}).innerText || ''), redref: [...document.querySelectorAll('#main tr.phd .polref')].map(x => x.innerText).join(' ') }; });
     const PDF = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
-    const presTab = async (rx) => p.evaluate(async (r) => { OV.present.open(); OV.present.go('policies'); await new Promise(z => setTimeout(z, 300)); if (r) { const t = [...document.querySelectorAll('#pSlide .polsubs .poltab')].filter(e => new RegExp(r).test(e.textContent))[0]; if (!t) return 'NO TAB ' + r; t.click(); await new Promise(z => setTimeout(z, 300)); } const x = (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText; return x; }, rx);
+    const presTab = async (rx) => p.evaluate(async (r) => { OV.present.open(); OV.present.go('policies'); await new Promise(z => setTimeout(z, 300)); if (r) { const t = [...document.querySelectorAll('#pSlide .polsubs .poltab')].filter(e => new RegExp(r).test(e.textContent))[0]; if (!t) return 'NO TAB ' + r; t.click(); await new Promise(z => setTimeout(z, 300)); } const x = window.__allText('#pSlide'); return x; }, rx);
     const P_ALL = await presTab(null), P_BR = await presTab('700700001'), P_MO = await presTab('555000111'), P_JT = await presTab('912345678'), P_IN = await presTab('700999888');
     const P_TOT = await p.evaluate(() => { const tc = (document.querySelector('#pSlide') || document.querySelector('#pres')); OV.present.go('policies'); return 1; });
     const P_COLS = await p.evaluate(async () => { OV.present.go('policies'); await new Promise(z => setTimeout(z, 300)); const all = [...document.querySelectorAll('#pSlide .polsubs .poltab')].filter(e => e.getAttribute('data-k') === 'all')[0]; if (all) { all.click(); await new Promise(z => setTimeout(z, 300)); } const t = [...document.querySelectorAll('#pSlide table.totcov, #pres table.totcov')][0]; return t ? t.querySelectorAll('colgroup col').length : 0; });
