@@ -470,6 +470,7 @@
       row.d = row.d || {}; var old = str(row.d.notes), line = 'From Overview ' + dm + ': ' + parts.join('; ') + tail + '.';
       var kept = old.split('\n').filter(function (l) { return l.trim() && !/^From Overview \d\d\/\d\d: /.test(l.trim()); }), prev = old.split('\n').filter(function (l) { return /^From Overview \d\d\/\d\d: /.test(l.trim()); })[0] || '';
       if (prev.replace(/^From Overview \d\d\/\d\d: /, '') === line.replace(/^From Overview \d\d\/\d\d: /, '')) return;          // the same note is written only once
+      if (old.indexOf(line.replace(/^From Overview \d\d\/\d\d: /, '')) >= 0) return;          /* Studio 3.10.50 (item 3): the same sentence anywhere in the notes (also after other words on its line) is never appended again */
       row.d.notes = kept.concat([line]).join('\n'); hist(label + ' notes', prev, line);
     }
     function newRow(list, d, label) { j.l[list] = j.l[list] || []; j.l[list].push({ d: d, st: 'verify' }); added++; hist(label + ': new row in ' + list, '', 'added from the Overview'); return j.l[list].length - 1; }
@@ -741,6 +742,7 @@
       var ch = false; fields.forEach(function (f) { if (JSON.stringify(item[f[0]]) !== JSON.stringify(f[1])) { item[f[0]] = f[1]; ch = true; } });
       if (ch) { item.st = 'ff'; item.by = 'page'; item.src = src; rep.updated++; }
     }
+    relinkByNumber(state, facts);          // Studio 3.10.50 (item 1): before a row gets a card, the cards follow the rows' policy numbers
     facts.risk.forEach(function (r) {
       if (calc.isLegacyItem({ insurer: r.prov, product: r.notes })) {          /* Studio 3.10.6 (Paul's screenshots 09/12): a Capital Legacy plan listed as a Fact Find personal risk row is never a risk policy: it is merged into block 11's legacy protection plan (only empty boxes are filled) */
         var lg = calc.active(B.other.items).filter(function (x) { return x.key === 'legacy'; })[0];
@@ -1090,10 +1092,60 @@
     });
     return n;
   }
+  /* Studio 3.10.50 (item 1, WR Skills Fixes 1, Paul's yes 15/12 20:02): a Fact Find personal risk row is tied to its card by its place in the list (ffKey), so a row removed, merged or moved in the Fact Find left cards on the
+     wrong rows (an empty 'policy number not on file' card on a row that is now another policy, taking that row's premium). On every open and every Load, first: a row whose notes name a policy number ('From Overview dd/mm:
+     policy number <no>', or typed) is held by the ONE policy of that number; an empty card on that row is removed (one Checks line); a numbered card on a row that is gone, of another insurer or naming another number lets the
+     row go (it is joined again by number, words or order); a row left with no card gets its card back; one row never has two cards. A row with no number is still matched as before. Returns how many changed. */
+  function relinkByNumber(state, facts) {
+    var B = state && state.blocks, items = B && B.policies && B.policies.items; facts = facts || (state && state.factFind && state.factFind.facts);
+    if (!Array.isArray(items) || !facts || !Array.isArray(facts.risk)) return 0;
+    var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [], n = 0, rows = facts.risk.filter(function (r) { return r && r.ffKey && !calc.isLegacyItem({ insurer: r.prov, product: r.notes }); });
+    var nk = function (v) { return numKey(v).replace(/^0+/, ''); }, rowOf = function (k) { return facts.risk.filter(function (r) { return r && r.ffKey === k; })[0] || null; };
+    var nm = function (v) { return calc.norm(calc.tradeName(v) || v || '').replace(/ /g, ''); }, insDiff = function (x, prov) { return nm(prov).length >= 3 && [x.insurer, x.creditLender].some(function (v) { return nm(v).length >= 3; }) && ![x.insurer, x.creditLender].some(function (v) { return v && calc.provHit(v, prov); }); };
+    var act = function () { return items.filter(function (x) { return x && !x.removed; }); };
+    var empty = function (x) { return !String(x.policyNo || '').trim() && !docRead(x) && !calc.activeLines(x).length && !(Array.isArray(x.figSrc) && x.figSrc.length) && !(x.typed && Object.keys(x.typed).length) && !x.claimRow; };
+    var drop = function (x, r, why) {
+      items.splice(items.indexOf(x), 1); n++;
+      var who = (calc.tradeName(r && r.prov) || (r && r.prov) || calc.tradeName(x.insurer) || 'A') + ' policy (Fact Find row, no number)', text = 'An empty card for a Fact Find row was removed: ' + why + '.';
+      if (!fix.some(function (f) { return f.kind === 'ffrelink' && f.text === text; })) fix.push({ kind: 'ffrelink', block: 'policies', id: x.id, who: who, text: text });
+    };
+    var unlink = function (x) { delete x.ffKey; x.notInFF = true; n++; };
+    /* 1. a row naming a number: the one policy of that number takes it */
+    rows.forEach(function (r) {
+      var no = calc.ffRowNo(r); if (!no) return;
+      var own = act().filter(function (x) { return String(x.policyNo || '').trim() && nk(x.policyNo) === no; }); if (own.length !== 1) return;
+      var it = own[0]; if (insDiff(it, r.prov)) return;
+      act().forEach(function (x) { if (x !== it && x.ffKey === r.ffKey) { if (empty(x)) drop(x, r, 'its row now holds ' + (calc.nameNo(it.insurer, it.policyNo) || 'another policy')); else unlink(x); } });
+      if (it.ffKey !== r.ffKey) { it.ffKey = r.ffKey; delete it.notInFF; n++; }
+    });
+    /* 2. a numbered card whose row is gone, of another insurer, or names another number lets the row go; an empty card on a row that is gone is removed */
+    act().forEach(function (x) {
+      if (!x.ffKey || !/^risk:/.test(x.ffKey)) return;
+      var r = rowOf(x.ffKey), no = r ? calc.ffRowNo(r) : '', mine = String(x.policyNo || '').trim() ? nk(x.policyNo) : '';
+      if (!r) { if (empty(x)) drop(x, null, 'its Fact Find row is no longer there'); else unlink(x); return; }
+      if (mine && ((no && no !== mine) || insDiff(x, r.prov))) unlink(x);
+    });
+    /* 3. one row, one card: the policy with a number or a document stays, an empty card goes */
+    rows.forEach(function (r) {
+      var on = act().filter(function (x) { return x.ffKey === r.ffKey; }); if (on.length < 2) return;
+      var keep = on.filter(function (x) { return !empty(x); }), no = calc.ffRowNo(r);
+      var best = (no && keep.filter(function (x) { return nk(x.policyNo) === no; })[0]) || keep[0] || on[0];
+      on.forEach(function (x) { if (x === best) return; if (empty(x)) drop(x, r, 'its row already holds ' + (calc.nameNo(best.insurer, best.policyNo) || 'a policy')); else unlink(x); });
+    });
+    /* 4. a row left with no card gets its card back (waiting for its schedule) */
+    if (n) rows.forEach(function (r) {
+      if (items.some(function (x) { return x && x.ffKey === r.ffKey; })) return;
+      var id0 = 'ff-' + r.ffKey.replace(/[^a-z0-9]+/g, '-'), id = id0; while (items.some(function (x) { return x && x.id === id; })) id += '-row';
+      items.push({ id: id, ffKey: r.ffKey, wr: isWR(r.broker), insurer: r.prov, product: '', policyNo: '', doc: null, broker: r.broker, premium: r.spend, aci: null, aciText: null, abi: null, ipAge: null,
+        benefits: {}, cession: null, lines: [], cmp: null, st: 'ff', src: ffSrc((state.factFind && state.factFind.file) || ''), by: 'page', removed: false });
+    });
+    return n;
+  }
   function dataGuards(state) {
     var B = state && state.blocks; if (!B) return 0;
     var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [], n = 0, typed = function (o, k) { return !!(o && o.typed && o.typed[k]); };
     n += oneItemPerAccount(state);          // Studio 3.10.37 (6)
+    n += relinkByNumber(state);          // Studio 3.10.50 (item 1): on every open and Load, rows that name a policy number first
     /* Studio 3.10.37 (7, the Fix Skills chat: a file saved before 3.10.36 holds a policy made from 'Lib ICB Payments - <no> - dd.mm.yy'): a policy whose only document is a payments list is not a current policy: marked removed (kept in the file), said once */
     calc.active(B.policies && B.policies.items).forEach(function (it) {
       var fb = it.src && String(it.src.file || '').replace(/\.[A-Za-z0-9]{2,5}$/, ''), pay = fb && calc.paymentsList(fb), clm = fb && calc.claimPaper(fb);          /* Studio 3.10.43 (5): a claim payment letter too */
@@ -1301,7 +1353,7 @@
     return out;
   }
 
-  return { noteClaimFiles: noteClaimFiles, claimRows: claimRows, ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { relinkByNumber: relinkByNumber, noteClaimFiles: noteClaimFiles, claimRows: claimRows, ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, oneItemPerAccount: oneItemPerAccount, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });
