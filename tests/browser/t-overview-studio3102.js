@@ -90,7 +90,7 @@ srv.listen(0, async () => {
       if (i < 2) { const on = () => p.evaluate(() => (document.querySelector('#pSlide .polsubs .poltab.on') || {}).textContent), was = await on(); for (let k = 0; k < 12 && await on() === was; k++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(250); } }          // Studio 3.10.49: the arrow steps through a split page's own sub-tabs first
     }
     ok(/Total/.test(seen[0].txt) && !/Death-related needs/.test(seen[0].txt), 'item 3: All policies is the summary and its Total row');
-    ok(/Death-related needs/.test(seen[1].txt) && !/assumed/.test(seen[1].txt) && /R2,300\.00/.test(seen[1].txt) && !/880011223/.test(seen[1].txt.replace(/Liberty 880011223/, '')), 'item 3: the BrightRock sub-tab shows only that policy with its full table and its premium as saved (3.10.14: never + R20.00)');
+    ok(/Death-related needs/.test(seen[1].txt) && !/assumed/.test(seen[1].txt) && /R2,300\.00/.test(seen[1].txt) && !/880011223/.test(seen[1].txt.replace(/Liberty 880011223/g, '')), 'item 3: the BrightRock sub-tab shows only that policy with its full table and its premium as saved (3.10.14: never + R20.00)');
     ok(/Lifestyle Protector|880011223/.test(seen[2].txt), 'item 3: the Liberty sub-tab');
     ok(!seen[3] || !/Capital Legacy - estate protection/.test(seen[3].txt), 'item 3 (Studio 3.10.5): no Capital Legacy sub-tab');
     for (let k = 0; k < 12 && await p.evaluate(() => document.querySelector('#pTabs .ptab.on').getAttribute('data-tab')) === 'policies'; k++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(250); }          // Studio 3.10.49: past the last policy's own sub-tabs

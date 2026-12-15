@@ -25,7 +25,7 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs of its own
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = [];
   const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
@@ -75,7 +75,7 @@ srv.listen(0, async () => {
   ok(JSON.stringify(ptot) === JSON.stringify(['+6% loading', '+11% loading|Exclusion 4*', '+14% loading|Exclusion 5*', '+9% loading|Exclusion 4*']), '5. the Presentation\u2019s Loadings and exclusions row carries the same, pillar by pillar: ' + JSON.stringify(ptot));
   await p.screenshot({ path: out + '/r16-pillars-pres.png' });
   await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(500);
-  const pu = await p.evaluate(() => document.querySelector('#pres').innerText.replace(/\s+/g, ' '));
+  const pu = await p.evaluate(() => window.__allText('#pres').replace(/\s+/g, ' '));
   ok(/Income protector/.test(pu) && /Lump sum disability/.test(pu) && /Life cover/.test(pu) && /Severe illness/.test(pu) && /Severe illness, income protector/.test(pu) && !/severe illness and income protector/i.test(pu), '5. the Presentation’s terms tab names one pillar for each loading and lists the two pillars of the exclusion');
   await p.screenshot({ path: out + '/r16-pillars-terms.png' }); await p.evaluate(() => OV.present.close());
 

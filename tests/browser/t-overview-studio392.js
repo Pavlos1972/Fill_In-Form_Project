@@ -80,7 +80,7 @@ srv.listen(0, async () => {
     ok(await p.evaluate(() => { const e = document.querySelector('#pSlide small.ipced'); return !!e && /Instalment Protector, (?:to be )?ceded to /.test(e.innerText) && getComputedStyle(e).color === 'rgb(179, 38, 30)'; }), 'the debt\'s income protector cell: "Instalment Protector, ceded to the bank" in red');
     ok(!/if you are retrenched/.test(st), 'the Instalment Protector sentence is not under the table');
     await p.screenshot({ path: out + '/s392-policy.png' });
-    await p.click('#pSlide .pbtn[data-p="ip"]'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const k = document.querySelector('#pres .pswitch:not(.on)'); if (k) k.click(); });          /* Studio 3.10.49: Key points start off (switched on in the top bar) */ await p.click('#pSlide .pbtn[data-p="ip"]'); await p.waitForTimeout(500);
     ok(/if you are retrenched/.test(await txt('#pPanel')), 'the sentence is the first Income protector key point');
     ok(await p.evaluate(() => { const b = document.querySelector('#pSlide .pbtn[data-p="wait"]'); return !!b && !!b.querySelector('svg') && /Waiting period/.test(b.innerText); }), 'a Waiting period chip with the hourglass');
     ok(await p.evaluate(() => { const t = [...document.querySelectorAll('#pSlide th[data-pil="wait"]')]; return t.length > 0 && !!t[0].querySelector('svg'); }), 'the Waiting period heading carries the hourglass and can be clicked');

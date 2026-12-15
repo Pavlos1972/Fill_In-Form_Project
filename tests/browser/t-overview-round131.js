@@ -46,7 +46,7 @@ srv.listen(0, async () => {
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs
   const errs = [];
-  const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
+  const p = require('./allpages.js').wrap(await ctx.newPage()); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-test-key', model: 'claude-test' }));
   const load = (withTerms) => p.evaluate(({ ff, LINE, DEATH, DREAD, LETTER, withTerms }) => {

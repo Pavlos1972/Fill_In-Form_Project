@@ -190,7 +190,7 @@ The spec (`OVERVIEW-STUDIO-SPEC.md`) lives on the Fix Skills chat's branch; the 
 | Every section | This overview | yes | no | no |
 | Every section | Next: | yes | no | no |
 | Every section | Back: | yes | no | no |
-| Every section | Key points: on | no | no | yes |
+| Every section | Key points | no | no | yes |
 | Every section | N/A | yes | yes | yes |
 
 Rules the table does not list but that hold everywhere:

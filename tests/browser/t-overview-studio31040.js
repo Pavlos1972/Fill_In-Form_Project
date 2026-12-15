@@ -25,7 +25,7 @@ const C = base(); Object.keys(C.s.blocks).forEach(k => { const bl = C.s.blocks[k
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs of its own
   const errs = [];
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
@@ -34,7 +34,7 @@ srv.listen(0, async () => {
     const tabs = [...sl.querySelectorAll('[data-svtab]')].map(x => ({ id: x.getAttribute('data-svtab'), t: x.textContent.trim(), on: x.classList.contains('on'), cls: x.className }));
     return { tabs, chains: [...sl.querySelectorAll('.pchain')].map(c => c.innerText.replace(/\s+/g, ' ').slice(0, 200)), subs: [...sl.querySelectorAll('.psubs .psub')].map(x => ({ t: x.textContent.trim(), on: x.classList.contains('on') })),
       line: !!sl.querySelector('.pcolline'), views: sl.querySelectorAll('.pchain .hcard .dvbtn, .hcard .dvbtn').length, prem: !!sl.querySelector('.cprem'), counter: !!sl.querySelector('.pcounter'), excl: !!sl.querySelector('.pcounter'), red: !!sl.querySelector('.predtab'), uw: !!sl.querySelector('.uwv'), cmpr: !!sl.querySelector('table.ptbl') && /Monthly premium/.test(sl.innerText),
-      sc: m ? +m[1] : null, full: st.clientWidth / 1240, text: sl.innerText.replace(/\s+/g, ' ') }; });
+      sc: m ? +m[1] : null, full: st.clientWidth / 1240, text: window.__allText('#pSlide').replace(/\s+/g, ' ') }; });
   const clickTab = async id => { await p.click('#pSlide [data-svtab="' + id + '"]'); await p.waitForTimeout(350); };
   const clickSub = async t => { const h = await p.$$('#pSlide .psubs .psub'); for (const x of h) if ((await x.textContent()).trim() === t) { await x.click(); break; } await p.waitForTimeout(350); };
   const fits = r => r.sc && r.sc >= 0.55;          // the floor of a Presentation sub-tab (3.10.2)
