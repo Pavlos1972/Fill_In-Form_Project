@@ -4,6 +4,12 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Fact Find 6.7.1 + Client Overview Studio 3.10.48: 15 December 2026 (Paul's GO 12:23, relayed by the Fix Skills chat)
+
+- Fact Find `version` 6.7.1 (`app/js/schema.js`; build 6.7.1). `br_dd_cover` relabelled **Severe illness on the BrightRock policy (R)** (was *Cover that you can recover from, on the policy (R)*); id kept, still hidden on the page and in the PDF (F16).
+- Sum: `dd_cover` = max(R 500 000.00, `br_dd_cover`) unchanged; R 0 / R 0.00 in `br_dd_cover` counts as no figure (whatever its status).
+- Studio write-back (`ov-store` `ffWriteBack`): an empty or R 0 `br_dd_cover` takes the own BrightRock policy's severe illness (status verify) and `dd_cover` follows it while preset or empty; a non-zero different figure stays a clash with both values. No saved-overview key (contract stays qqq). Reader stays 3.10.38. Tags `?v=20261215c` (build, schema, store, ov-schema, ov-store).
+
 ## Client Overview Studio 3.10.47: 15 December 2026 (Paul's GO 09:40, relayed by the Fix Skills chat; display only)
 
 - No Fact Find id, list or sum changed. No saved-overview key (contract stays qqq). Reader stays 3.10.38. Tags `?v=20261215b` (ov-schema, ov-docs, ov-ui).

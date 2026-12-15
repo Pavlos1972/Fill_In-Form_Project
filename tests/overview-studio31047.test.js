@@ -30,7 +30,7 @@ test('the Load list: a file with no kind gets a plain label; "undefined" / "null
 });
 
 test('version 3.10.47, tags 20261215b', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.47');
+  assert.ok(['3.10.47', '3.10.48'].includes(schema.pageVersion));
   const h = src('overview.html');
-  ['ov-schema', 'ov-docs', 'ov-ui'].forEach(f => assert.ok(h.indexOf('js/' + f + '.js?v=20261215b') >= 0, f));
+  ['ov-schema', 'ov-docs', 'ov-ui'].forEach(f => assert.ok(h.indexOf('js/' + f + '.js?v=20261215b') >= 0 || h.indexOf('js/' + f + '.js?v=20261215c') >= 0, f));
 });
