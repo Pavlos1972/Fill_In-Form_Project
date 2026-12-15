@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.46: 15 December 2026 (Paul's yes, relayed by the Fix Skills chat)
+
+- No Fact Find id, list or sum changed. No new saved-overview key (contract stays qqq; Checks `guard.notread` is worked out, never saved). Reader stays 3.10.38. Tags `?v=20261215a` (ov-schema, ov-ui).
+- `ov-ui` Load: a file the page stops on is skipped alone (load message + Checks `guard.notread`, its bar ends), every ticked file accounted for at the end; a claim payment file is never re-ticked by the re-read rule; opening an overview drops the previous client's linked Fact Find and links this client's own (`OV.app.linkedFactFind` for the tests).
+
 ## Client Overview Studio 3.10.45: 15 December 2026 (Paul's yes, relayed by the Fix Skills chat)
 
 - No Fact Find id, list or sum changed. Saved overview: contract revision qqq (optional `claimRow` on a removed policy item: the claim payment file's name, '' when the Fact Find row's own words say claim); `header.folderNums` (revision lll) is now kept when a file opens. Reader stays 3.10.38. Tags `?v=20261214h` (ov-schema, ov-calc, ov-store, ov-ui, folders; folders.js also on the Fact Find, Risk Application and Investment Application pages, behaviour there unchanged except that a claim payment or list of payments is never a policy folder's newest schedule).
