@@ -16,7 +16,7 @@
   /* ---------- a blank overview ---------- */
   function blank() {
     var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null,
-      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, astuteNone: null, astuteNums: null, classicNums: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, premiumBudgetSrc: null, previous: null, reviewYear: null },
+      header: { fname: '', sname: '', dob: null, broker: 'Paul Kafentzis', overviewDate: schema.todayDMY(), meetingDate: null, astuteDate: null, astuteNone: null, astuteNums: null, classicNums: null, folderNums: null, netIncome: null, grossIncome: null, disabilityAge: null, sevRequest: null, premiumBudget: null, premiumBudgetSrc: null, previous: null, reviewYear: null },
       factFind: null, documents: [], settings: { standards: clone(schema.STANDARDS), tolerance: 1.00 },
       blocks: { policies: { items: [] }, fna: { quotes: [] }, group: { items: [] }, shortfallQuote: { quotes: [] }, reduced: { quotes: [] }, comparative: { quotes: [] }, investments: { items: [] }, proposed: { items: [] }, goals: { items: [] }, other: { items: [] },
         svFna: { quotes: [] }, svShortfall: { quotes: [] }, svReduced: { quotes: [] }, svIncrease: { quotes: [] }, svReduction: { quotes: [] }, svChange: { quotes: [] } },
@@ -1061,6 +1061,33 @@
     });
     return n;
   }
+  /* Studio 3.10.45 (1, the Fix Skills chat's retest of 3.10.44 on real folders): a Fact Find personal risk row that is a CLAIM PAYMENT (the Fact Find lists e.g. Liberty 'Income Disability Payment' as a policy, no number) is never drawn as a
+     policy 'waiting for schedule'. It is one when its own words (the row's provider and notes, the waiting item's product) say claim, ICB / disability payment or pay-out, or when a claim payment file of the same insurer is known (a
+     policy item removed as a claim payment, or a claim payment file the Load listed) and it is that insurer's only waiting row (else only the rows whose words say so). Only an item no document filled (no number, no lines): it is
+     marked removed (kept in the file) with claimRow = the claim file's name ('' for the row's own words), and ONE Checks line says so, also each time the file opens. Never a row a schedule filled. Returns the rows newly hidden. */
+  var claimSeen = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function noteClaimFiles(state, list) { if (claimSeen && state) claimSeen.set(state, (list || []).filter(function (x) { return x && x.file; })); }
+  function claimRows(state) {
+    var B = state.blocks, fix = state.guardFix, n = 0, rows = (state.factFind && state.factFind.facts && state.factFind.facts.risk) || [];
+    var files = (B.policies.items || []).filter(function (x) { if (!x || !x.removed || !x.src || !x.src.file || !x.insurer || x.claimRow != null) return false; var fb = String(x.src.file).replace(/\.[A-Za-z0-9]{2,5}$/, ''); return calc.claimPaper(fb) || calc.paymentsList(fb) || calc.claimWords(x.product); }).map(function (x) { return { ins: x.insurer, file: String(x.src.file) }; })
+      .concat((claimSeen && claimSeen.get(state)) || []);
+    var waiting = function (x) { return x && !x.removed && x.ffKey && !String(x.policyNo || '').trim() && (x.st === 'ff' || x.st === 'empty' || (x.src && x.src.kind === 'factfind')) && !calc.activeLines(x).length && !(x.typed && Object.keys(x.typed).length); };
+    var rowOf = function (x) { return rows.filter(function (r) { return r && r.ffKey === x.ffKey; })[0] || null; };
+    var cands = (B.policies.items || []).filter(waiting), hide = [];
+    cands.forEach(function (x) { var r = rowOf(x); if (calc.claimWords([r && r.prov, r && r.notes, x.product].filter(Boolean).join(' '))) hide.push({ x: x, file: '' }); });
+    files.forEach(function (f) {
+      var mine = cands.filter(function (x) { var r = rowOf(x); return calc.provHit(x.insurer || (r && r.prov), f.ins) || (r && calc.provHit(r.prov, f.ins)); });
+      if (mine.length === 1 && !hide.some(function (h) { return h.x === mine[0]; })) hide.push({ x: mine[0], file: f.file });
+      else mine.forEach(function (x) { var h = hide.filter(function (y) { return y.x === x; })[0]; if (h && !h.file) h.file = f.file; });
+    });
+    hide.forEach(function (h) { h.x.removed = true; h.x.claimRow = h.file; n++; });
+    (B.policies.items || []).forEach(function (x) {
+      if (!x || !x.removed || x.claimRow == null || !x.ffKey) return;
+      var r = rowOf(x), who = [calc.tradeName(x.insurer || (r && r.prov)) || x.insurer || (r && r.prov) || 'A policy', x.product || (r && r.notes) || ''].filter(Boolean).join(' ');
+      if (!fix.some(function (y) { return y.kind === 'claimrow' && y.id === x.id; })) fix.push({ kind: 'claimrow', block: 'policies', id: x.id, who: who, text: who + ': listed in the Fact Find as a policy; it is a claim payment, not a policy' + (x.claimRow ? ' (' + x.claimRow + ')' : '') + '. Not shown as a current policy.' });
+    });
+    return n;
+  }
   function dataGuards(state) {
     var B = state && state.blocks; if (!B) return 0;
     var fix = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [], n = 0, typed = function (o, k) { return !!(o && o.typed && o.typed[k]); };
@@ -1073,11 +1100,17 @@
       /* Studio 3.10.44 (1, the Fix Skills chat's retest of 3.10.43 on a real file): an item saved earlier from such a file stayed when it had taken a Fact Find row (ffKey) or carried a typed figure. It is never a policy: it is
          removed whatever it holds (kept in the file), and a Fact Find row it had taken is given back as that row's own numberless line */
       if (it.ffKey) { var fk = it.ffKey, row = ((state.factFind && state.factFind.facts && state.factFind.facts.risk) || []).filter(function (r) { return r && r.ffKey === fk; })[0]; delete it.ffKey;
-        if (row && !B.policies.items.some(function (x) { return x !== it && x.ffKey === fk; })) B.policies.items.push({ id: (function (i0) { return B.policies.items.some(function (x) { return x.id === i0; }) ? i0 + '-row' : i0; })('ff-' + fk.replace(/[^a-z0-9]+/g, '-')), ffKey: fk, wr: isWR(row.broker), insurer: row.prov, product: '', policyNo: '', doc: null, broker: row.broker, premium: row.spend, aci: null, aciText: null, abi: null, ipAge: null,
-          benefits: {}, cession: null, lines: [], cmp: null, st: 'ff', src: ffSrc(state.factFind.file), by: 'page', removed: false }); }
+        /* Studio 3.10.45 (1): the Fact Find row the claim payment had taken IS that claim payment (listed in the Fact Find as a policy): it comes back REMOVED (claimRow), never drawn as a policy waiting for its schedule, unless a
+           schedule of the same insurer that the Fact Find did not list is there (the row is then that policy's) */
+        var real = row && calc.active(B.policies.items).filter(function (x) { return x !== it && x.notInFF && !x.ffKey && x.insurer && calc.provHit(x.insurer, row.prov); })[0];
+        if (real) { real.ffKey = fk; delete real.notInFF; }
+        else if (row && !B.policies.items.some(function (x) { return x !== it && x.ffKey === fk; })) B.policies.items.push({ id: (function (i0) { return B.policies.items.some(function (x) { return x.id === i0; }) ? i0 + '-row' : i0; })('ff-' + fk.replace(/[^a-z0-9]+/g, '-')), ffKey: fk, wr: isWR(row.broker), insurer: row.prov, product: '', policyNo: '', doc: null, broker: row.broker, premium: row.spend, aci: null, aciText: null, abi: null, ipAge: null,
+          benefits: {}, cession: null, lines: [], cmp: null, st: 'ff', src: ffSrc(state.factFind.file), by: 'page', removed: true, claimRow: String(it.src.file || '') }); }
       it.removed = true; n++; clm = clm || cp;
       if (!fix.some(function (x) { return x.kind === 'payments' && x.id === it.id; })) fix.push({ kind: 'payments', block: 'policies', id: it.id, who: calc.nameNo(it.insurer, it.policyNo) || 'A policy', text: (it.src.file || '') + (clm ? ' is a claim payment, not a policy schedule: not shown as a current policy.' : ' is a list of payments, not a policy schedule: not shown as a current policy.') });
     });
+    n += claimRows(state);          // Studio 3.10.45 (1)
+    n += calc.fileFolderNo(state).length;          // Studio 3.10.45 (2): also when a saved file opens
     function say(kind, block, it, who, text) { n++; if (!fix.some(function (x) { return x.text === text && x.id === (it && it.id); })) fix.push({ kind: kind, block: block, id: it && it.id || null, who: who, text: text }); }
     function abi(o, it, block, who, quiet) { if (o && typeof o === 'object' && calc.badAbi(o.abi) && !typed(it, 'abi')) { var v = o.abi; o.abi = null; if (!quiet) say('abi', block, it, who, 'ABI ' + v + ' is not a percentage (above ' + calc.ABI_MAX + '): left blank - check the document.'); } }
     calc.active(B.policies && B.policies.items).forEach(function (it) {
@@ -1266,7 +1299,7 @@
     return out;
   }
 
-  return { ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { noteClaimFiles: noteClaimFiles, claimRows: claimRows, ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, oneItemPerAccount: oneItemPerAccount, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

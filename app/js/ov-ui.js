@@ -2104,6 +2104,7 @@
     var cls = D.classify(file.name, dirOf(file, o)), block = o.block || (cls && cls.block === 'group' ? 'group' : file.wrBlock) || (cls && cls.block);
     if (cls && cls.block === 'cmp' && block !== 'cmp' && (D.QUOTE_OF[block] || block === 'policies')) { block = 'cmp'; o = Object.assign({}, o, { block: 'cmp' }); delete o.replaces; }          /* Studio 3.10.12 (item 2, WR Skills Fixes 2: a CMPO file was loaded as a second servicing quote): a change moment pay-out guide is never a quote or a schedule; it goes to the quote (or policy) with the same number */          /* Studio 3.8 (Paul, item 1): a group or fund document is never a personal risk policy, whatever folder it is filed in */          // round 1.5: a file picked from a policy folder is in the block its FOLDER says (investments or policies), whatever its name
     if (block === 'group' && o.block !== 'group' && D.personalOwner(state, {}, file.name)) block = 'policies';          /* Studio 3.10 (Paul, item 1): its name carries a personal policy's number, or names a personal policy's insurer with no scheme word */
+    if (!o.block && payFile(file.name)) return Promise.resolve({ msg: file.name + ': a ' + PAY_LABEL + ': not read.', warn: false });          /* Studio 3.10.45 (1): ticked by hand, it is still never read as a policy, never asked about */
     if (!block) return Promise.resolve({ unknown: true, file: file });
     cls = cls || { number: '', date: '' };
     if (block === 'bremail') return intakeEmail(file, o, cls);
@@ -2519,6 +2520,9 @@
   }
   /* Which files are ticked (round 1.5). A policy folder's NEWEST schedule or statement is ticked (a tie, or a folder whose product the page cannot tell, ticks none and says so); an owner's manual never. Every other document is ticked by what its name says, as before,
      and of several schedules or statements of one policy (the same number in the name, else the same name with its dates taken out) only the newest. Returns { tick: [bool per file], tied: [[files]] }. */
+  /* Studio 3.10.45 (1): a claim payment (ICB / income disability payment, a claim letter) or a list of payments, by its file name */
+  function payFile(name) { var b = String(name == null ? '' : name).replace(/\.[A-Za-z0-9]{2,5}$/, ''); return calc.claimPaper(b) || calc.paymentsList(b); }
+  var PAY_LABEL = 'claim payment, not a policy';
   function tickPlan(res, plan) {
     var F = window.FF && FF.folders, tickFu = newestFollowUp(res.files), tickAs = newestAstute(res.files), groups = res.groups || [];
     var others = res.files.filter(function (f) { return f.group == null; });
@@ -2554,6 +2558,7 @@
       if (blk && calc.needed(state, blk).on === false) notAsked.set(f, blk);
     });
     var tick = res.files.map(function (f) {
+      if (payFile(f.name)) return false;          /* Studio 3.10.45 (1): a claim payment or a list of payments is never ticked (it would ask 'What are these documents?') */
       var gc = D.classify(f.name, (f.rel || []).join(' \\ '));
       if (gc && gc.block === 'group' && !(F && F.isManual && F.isManual(f.name))) return true;          // Studio 3.7 (Paul, 04/12/2026, item 1): EVERY group-related document is read (benefit statements, fund booklets and statements, Group Risk Benefits analyses); the page decides which holds the risk figures
       if (f.group != null) { var g = groups[f.group], pr = plan && plan.live ? plan.live[f.group] : null; return !!(g && g.block && f.role !== 'manual' && g.pick && g.pick.file === f && (g.special === 'legacy' || !(pr && pr.ff === 'none')));          /* Studio 3.10.1: a Capital Legacy folder's newest plan schedule is always read (its card is not part of any total) */ }          // a policy the Fact Find does not list would be read and then refused (this page follows the Fact Find), so it is not ticked: the chip says why
@@ -2617,6 +2622,7 @@
       sched.slice().sort(function (a, b) { return (b.key ? b.key.sort : 0) - (a.key ? a.key.sort : 0) || (b.name < a.name ? -1 : 1); }).forEach(function (f) {
         var tied = g.pick && g.pick.tie && g.pick.tied.indexOf(f) >= 0;
         var why = f === top && row && row.ff === 'none' && g.special !== 'legacy' ? 'not ticked: the Fact Find does not list this policy, so the page would not fill it in' : f === top && !g.block ? 'not ticked: tick it and the page will ask what it is' : '';
+        if (payFile(f.name)) { html += fileRow(f, idx(f), PAY_LABEL + ': not ticked'); return; }          /* Studio 3.10.45 (1) */
         html += fileRow(f, idx(f), f === top ? 'newest' + (label ? ': ' + label : '') + (why ? '; ' + why : '') : tied ? 'as recent as another file here: tick the one you want' : 'older', '', f.from ? 'found in ' + f.from : '');
       });
       if (!sched.length && g.done) manual.forEach(function (f) { html += fileRow(f, idx(f), 'owner’s manual: last resort', 'pkm', 'This is the owner’s manual, not the policy schedule. Load it only if there is nothing else.'); });
@@ -2629,6 +2635,7 @@
     var restNot = [], restAsked = rest;          // Studio 3.7 (item 4): a quote of this review the Fact Find did not ask for is listed with the others, ticked
     var rowOf2 = function (x) {
       var c = D.classify(x.f.name, (x.f.rel || []).join(' \\ '));
+      if (payFile(x.f.name)) { html += fileRow(x.f, x.i, PAY_LABEL + ': not ticked'); return; }          /* Studio 3.10.45 (1) */
       html += fileRow(x.f, x.i, (c ? c.label + (c.bare ? ' (a straight quote: its premium tells increase from reduction when it is read)' : '') : '') + (c && c.viaReview ? '; in a Review or Servicing folder: not ticked, tick it if it is a quote' : '') + (c && c.listOnly ? '; listed only, not read (an investment strategy or portfolio summary is never a quote)' : '') + (!c && D.clPaperwork && D.clPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'Capital Legacy e-mail (paperwork, not read): not ticked' : '') + (!c && D.reviewPaperwork && D.reviewPaperwork(x.f.name, (x.f.rel || []).join(' \\ ')) ? 'paperwork about a change (a letter, a signed or accepted copy, an SROA, a schedule, the owner\u2019s manual): not a quote, not ticked' : '') + (tp.signed && tp.signed.has(x.f) ? (tp.signed.get(x.f) ? '; signed copy: the quote itself is in the list and is the one read, so this is not ticked' : '; signed copy, and the only copy of this quote: read as the quote (the client\u2019s decision is yours to set)') : '') + (tp.older.has(x.f) ? '; ' + tp.older.get(x.f) : '') + (F && F.isManual && F.isManual(x.f.name) ? '; owner’s manual: never ticked' : '') + (tp.notAsked && tp.notAsked.has(x.f) ? '; not asked for in the Fact Find: loaded all the same and marked amber' : ''), '', '', false);
     };
     restAsked.forEach(rowOf2);
@@ -2781,6 +2788,8 @@
         return pickList(res, plan).then(function (picked) { return { picked: picked, plan: plan }; });
       }).then(function (pp) {
         var picked = pp.picked, plan = pp.plan;
+        /* Studio 3.10.45 (1): the claim payment files the folder holds (listed, never ticked) tell which Fact Find row is a claim payment, not a policy (store.claimRows) */
+        store.noteClaimFiles(state, res.files.filter(function (f) { return payFile(f.name); }).map(function (f) { var g = f.group != null ? (res.groups || [])[f.group] : null, gp = g && (g.p || g); return { file: f.name, ins: (gp && (gp.insurerName || gp.insurer)) || (FFs && FFs.insurerOf ? FFs.insurerOf(f.name + ' ' + (f.rel || []).join(' ')) : '') }; }).filter(function (x) { return x.ins; }));
         if (!picked.length) { abandonSearch(); return; }
         openPicked(picked, function (file, f) {                                                  // the file carries where it was found and the block its policy folder says, so two files with one name are never mixed up
             file.wrDir = (f.rel || []).join(' \\ '); if (f.group != null) { file.wrGroup = f.group; var g = (res.groups || [])[f.group]; var gp = g && (g.p || g); if (gp && (gp.linked || gp.notLinked)) file.wrLinked = gp.linked ? 'pk' : 'not';          /* Studio 3.5.3 (item 4): "(Linked to PK)" in the folder's name */ if (g && g.block && f.role !== 'manual') { file.wrBlock = g.block; if (g.special === 'legacy') file.wrTarget = state.blocks.other.items.filter(function (i) { return i.key === 'legacy'; })[0] || null; } }
