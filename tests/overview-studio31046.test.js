@@ -1,0 +1,41 @@
+/* Client Overview Studio 3.10.46 (the Fix Skills chat, Paul's yes, after its real-folder retest of 3.10.45; invented clients only). The behaviour is proved on the real page by tests/browser/t-overview-studio31046.js;
+   these pins keep the three fixes in the code. Each fails on 3.10.45. */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), path = require('path');
+const src = f => fs.readFileSync(path.join(__dirname, '..', 'app', f), 'utf8');
+const schema = require('../app/js/ov-schema.js');
+
+test('(1) a ticked file the page stops on: the Load goes on, the file is named in the load messages and in Checks (guard.notread), its bar ends', () => {
+  const ui = src('js/ov-ui.js');
+  assert.match(ui, /var run; try \{ run = intakeOne\(f, oo\); \} catch \(e\) \{ run = Promise\.reject\(e\); \}/, 'a throw while reading one file is caught for that file');
+  assert.match(ui, /ticked, but it could not be loaded \(' \+ why \+ '\)\. The other documents were loaded\./, 'the load message');
+  assert.match(ui, /kind: 'notread', file: nm/, 'the Checks line');
+  assert.match(ui, /progEnd\(nbx, 'error', 'Could not load: '/, 'the block that was reading it stops reading');
+});
+
+test('(1) at the end of a Load every ticked file is accounted for: one that left no trace is named; a Load that stops names what it did not load', () => {
+  const ui = src('js/ov-ui.js');
+  assert.match(ui, /function sweep\(\)/);
+  assert.match(ui, /no step of the Load read it or said why/);
+  assert.match(ui, /sweep\(\); check\.settleAll\(state\); touch\(\); redraw\(\); finish\(\);/);
+  assert.match(ui, /The files it did not load are named in Checks\./);
+});
+
+test('(2) a claim payment file read by an older Load is never ticked again (every Load re-ticks what was read before)', () => {
+  assert.match(src('js/ov-ui.js'), /if \(rs\[f\.name\] && !\(lc && lc\.listOnly\) && !payFile\(f\.name\)\) tick\[i\] = true;/);
+});
+
+test('(3) opening another client\'s overview drops the linked Fact Find and links this client\'s own; a Load links it when none is', () => {
+  const ui = src('js/ov-ui.js');
+  assert.match(ui, /fileHandle = handle \|\| null; ffHandle = null; ffText = null; delete autoLinked\[clientKey\(\)\];/);
+  assert.match(ui, /if \(!state\.newer\) autoLink\(\);/);
+  assert.match(ui, /if \(!ffHandle\) \{ delete autoLinked\[clientKey\(\)\]; autoLink\(\); \}/);
+  assert.match(ui, /get linkedFactFind\(\) \{ return ffHandle \? ffHandle\.name : ''; \}/);
+});
+
+test('3.10.46: the version and the tags', () => {
+  assert.equal(schema.PAGE_VERSION || schema.pageVersion, '3.10.46');
+  const html = src('overview.html');
+  ['ov-schema', 'ov-ui'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261215a') >= 0, f));
+});
