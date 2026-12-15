@@ -183,7 +183,7 @@ test('highlighting is by clicking: the buttons for Life cover, Severe illness, L
   assert.ok(/closest\('th\[data-pil\]'\)/.test(js), 'a click on a column heading highlights the column too');
   assert.ok(/bt\.hidden = !sl\.querySelector/.test(js), 'a button is shown only where its column is on the page');
   assert.ok(/class="pswitch/.test(js) && /Key points: ' \+ \(ps\.keys \? 'on' : 'off'\)/.test(js) && /role="switch"/.test(js), 'the Key points: on / off switch');
-  assert.ok(/function hb\(keys\)/.test(js) && /hb\(true\)/.test(js) && /hb\(false\)/.test(js), 'the switch is only where key points can show (a quote, a policy\'s lines)');
+  assert.ok((/function hb\(keys\)/.test(js) && /hb\(true\)/.test(js) && /hb\(false\)/.test(js)) || (/function hb\(\) \{ return '<span class="pbtns2">' \+ pillBtns\(\) \+ '<\/span>'; \}/.test(js) && /keySwitch\(\) \+\n\s*'<button type="button" class="ptab fftab"/.test(js)), 'the switch is only where key points can show (a quote, a policy\'s lines); from 3.10.49 (retest fault 1) in the top bar on every page');
 });
 
 const KP = (pts, over) => JSON.stringify(Object.assign({ app: 'wr-keypoints', schema: '0.1', points: pts }, over || {}));

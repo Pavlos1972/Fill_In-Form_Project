@@ -14,11 +14,11 @@ global.FF = { util: require(APP + '/js/util.js') };
 global.window = global.window || {};
 const schema = require(APP + '/js/ov-schema.js');
 
-test('(1) the scale is the width fit (up to the 1.5 cap), never the height fit; with Key points on, every page at the size it has beside the column', () => {
+test('(1) the scale is the width fit (up to the 1.5 cap), never the height fit; space for the Key points column only while it shows', () => {
   const pr = src('js/ov-present.js'), fit = pr.slice(pr.indexOf('  function fit() {'), pr.indexOf('  function setPage('));
   assert.ok(fit.length > 200, 'fit() found');
   assert.match(fit, /sc = Math\.min\(Math\.min\(sw, mw\) \/ SLIDE_W, 1\.5\)/);
-  assert.match(fit, /mw = \$\('#pMain'\)\.clientWidth - \(ps\.keys \? KP_W : 0\)/);
+  assert.match(fit, /mw = \$\('#pMain'\)\.clientWidth - \(\$\('#pMain'\)\.classList\.contains\('haspanel'\) \? KP_W : 0\)/);          // retest fault 1: space only while the column shows
   assert.ok(!/\(sh - pad\) \/ h/.test(fit) && !/qmax/.test(fit), 'no height term, no quote-only scale');
   assert.match(pr, /SLIDE_W = 1240, KP_W = 316/);
   assert.match(src('css/present.css'), /\.pres \.pmain\.haspanel \{ grid-template-columns: minmax\(0, 1fr\) 316px; \}/);
@@ -45,9 +45,27 @@ test('(4) the tables\' own markup is never touched: the other sub-tabs\' parts a
   assert.ok(!/\.style\.display = 'none'/.test(pg) && !/setAttribute\('data-pg(hid|col)'/.test(pg), 'no style or attribute written on a part, a table, a row or a cell');
 });
 
+test('retest fault 1: the Key points switch sits in the top bar on every page and starts OFF; the pills\' heading has no switch of its own', () => {
+  const pr = src('js/ov-present.js');
+  assert.match(pr, /keySwitch\(\) \+\n\s*'<button type="button" class="ptab fftab" id="pFFTab"/);
+  assert.match(pr, /function hb\(\) \{ return '<span class="pbtns2">' \+ pillBtns\(\) \+ '<\/span>'; \}/);
+  assert.match(pr, /var ps = \{ tab: 'map', qi: 0, sub: 'quote', pol: null, pil: null, rows: \[\], keys: false,/);
+  assert.match(pr, /ps = \{ tab: 'map', qi: 0, sub: 'quote', pil: null, rows: \[\], pol: null, keys: false,/);
+  assert.match(pr, /paintSwitch\(\); render\(\); setTimeout\(fit, 30\);/);
+});
+
+test('retest fault 2: on a wide screen the one scale comes down just enough for 3 policy rows on a sub-tab, never below 1.0; a page that fills the width keeps it', () => {
+  const pr = src('js/ov-present.js'), fit = pr.slice(pr.indexOf('  function fit() {'), pr.indexOf('  function setPage('));
+  assert.match(pr, /function polRowsScale\(availPx\)/);
+  assert.match(pr, /var n = Math\.min\(3, RG\.length\)/);
+  assert.match(fit, /if \(polFloor > 0 && sc >= 1\.5 - 1e-9\) sc = Math\.min\(sc, Math\.max\(1, polFloor\)\);/);
+  assert.match(pr, /polFloor = null; if \(OV\.view\) OV\.view\.paint\(\); fit\(\);/);
+});
+
 test('versions: Studio 3.10.49, the layout stays 0.1, no saved key; the changed files carry new tags', () => {
   assert.strictEqual(schema.pageVersion, '3.10.49'); assert.strictEqual(schema.version, '0.1');
   const h = src('overview.html');
-  ['js/ov-present.js', 'js/ov-schema.js', 'css/present.css'].forEach(f => assert.ok(h.indexOf(f + '?v=20261215d') >= 0, f));
+  ['js/ov-schema.js', 'css/present.css'].forEach(f => assert.ok(h.indexOf(f + '?v=20261215d') >= 0, f));
+  assert.ok(h.indexOf('js/ov-present.js?v=20261215e') >= 0, 'ov-present.js carries the retest fix\'s tag');
   assert.ok(h.indexOf('<meta name="wr-build" content="6.7.1">') >= 0, 'the Fact Find stays 6.7.1');
 });

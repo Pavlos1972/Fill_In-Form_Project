@@ -9,7 +9,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var KP_KEY = 'wr-keypoints', SLIDE_W = 1240, KP_W = 316;
   var drawn = [];
-  var ps = { tab: 'map', qi: 0, sub: 'quote', pol: null, pil: null, rows: [], keys: true, exShut: {}, svm: null };
+  var ps = { tab: 'map', qi: 0, sub: 'quote', pol: null, pil: null, rows: [], keys: false, exShut: {}, svm: null };          /* Studio 3.10.49 (retest fault 1): Key points start OFF */
   var root = null, open = false, kp = null, kpNote = '', prevOverflow = '', fsOff = 0;
 
   function state() { return OV.app.state; }
@@ -91,7 +91,7 @@
   function pillBtns() { return BUTTONS.map(function (p) { return '<button type="button" class="pbtn" data-act="pil" data-p="' + p[0] + '">' + ico(p[0]) + '<span>' + p[1] + '</span></button>'; }).join(''); }
   function keySwitch() { return '<button type="button" class="pswitch' + (ps.keys ? ' on' : '') + '" data-act="keys" role="switch" aria-checked="' + ps.keys + '"><span class="sw"></span><span class="st">Key points: ' + (ps.keys ? 'on' : 'off') + '</span></button>'; }
   /* The pills; the Key points switch only where key points can show (a quote, a policy's lines). */
-  function hb(keys) { return '<span class="pbtns2">' + pillBtns() + (keys ? keySwitch() : '') + '</span>'; }
+  function hb() { return '<span class="pbtns2">' + pillBtns() + '</span>'; }          /* Studio 3.10.49 (retest fault 1): the Key points switch sits in the top bar, on every page */
   function tools(left) { return left ? '<div class="ptools">' + left + '</div>' : ''; }
 
   /* ---------- the lines of a quote or a policy ---------- */
@@ -648,7 +648,7 @@
     }).join('');
     { var ft = $('#pFFTab'); if (ft) ft.classList.toggle('on', ff.open); }          // Studio 3.9.3: the green Fact Find tab, at the right end of the top bar
     $('#pWho').innerHTML = '<b>' + esc(schema.clientFull(st) || 'New client') + '</b><small>Client Overview \u00b7 Presentation \u00b7 ' + esc(st.header.overviewDate || schema.todayDMY()) + '</small>';
-    syncButtons(); paintHL(); paintPanel(); paintState(); paintFF(); if (OV.view) OV.view.paint(); fit();
+    syncButtons(); paintHL(); paintPanel(); paintState(); paintFF(); polFloor = null; if (OV.view) OV.view.paint(); fit();
   }
   /* The key-points column is there on a quote or a policy that has the pills, while the switch is on (the library, or the placeholder cards until it is found). */
   function panelOn() { var c = context(), sl = slide(); return ps.tab !== 'map' && ps.keys && !!(c && c.insurer) && !!(sl && sl.querySelector('.pbtn:not([hidden])')); }
@@ -701,6 +701,7 @@
     if (el.matches('.inshortl') || el.querySelector('.inshortl')) return 'In short';
     if (el.matches('.pcmt')) return 'Comments';
     if (el.matches('.legcard')) return 'Capital Legacy';
+    if (el.matches('h3.pst')) return el.textContent.trim();
     if (el.matches('.psec')) { var h3 = el.querySelector('.pst'); return h3 ? h3.textContent.trim() : ''; }
     if (el.matches('.hcard')) { var ht = el.querySelector('.htitle'); return ht ? ht.textContent.trim() : ''; }
     var tb = el.matches('table') ? el : el.querySelector('table');
@@ -740,23 +741,38 @@
       k.rowSpan = p.span; k.setAttribute('data-pgclone', ''); row.insertBefore(k, before || null);
     });
   }
+  /* Studio 3.10.49: the cards of a grid in rows (cards side by side share a row); a row's height runs to the next row's top */
+  function cardRows(el) {
+    var out = [];
+    [].forEach.call(el.children, function (c) {
+      if (!c.getClientRects().length) return;
+      var t = c.offsetTop, r = out.filter(function (x) { return Math.abs(x.top - t) < 2; })[0];
+      if (r) r.rows.push(c); else out.push({ top: t, rows: [c], line: true });
+    });
+    out.sort(function (a, b) { return a.top - b.top; });
+    out.forEach(function (r, i) { r.h = i + 1 < out.length ? out[i + 1].top - r.top : Math.max.apply(null, r.rows.map(function (c) { return c.offsetTop + c.offsetHeight; })) - r.top; });          // layout positions: a card still sliding in (its transform) is never measured where it is drawn
+    return out;
+  }
   function paginate(sl, avail) {
     var pin = sl.querySelector('.pin'); if (!pin) return;
     var kids = [].slice.call(pin.children), hn = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].matches(PG_CONTENT) || kids[i].querySelector('table')) { hn = i; break; }
     if (hn < 0) hn = Math.min(1, kids.length);
+    if (sl.classList.contains('pmap')) hn = 0;          /* the front page: the client's name and the welcome line are its title, on the first sub-tab only (never repeated above every part) */
     var headKids = kids.slice(0, hn), body = kids.slice(hn); if (!body.length) return;
     var bar = document.createElement('div'); bar.className = 'ppages'; bar.setAttribute('data-ppages', '1'); bar.innerHTML = '<button type="button" class="ppg on">Page</button>';
     if (headKids.length) pin.insertBefore(bar, headKids[headKids.length - 1].nextSibling); else pin.insertBefore(bar, pin.firstChild);
-    var slTop = sl.getBoundingClientRect().top, b0 = body[0], headH = b0.getBoundingClientRect().top - (parseFloat(getComputedStyle(b0).marginTop) || 0) - slTop;
-    var room = avail - headH - (parseFloat(getComputedStyle(sl).paddingBottom) || 0) - 6;
+    var top = function (el) { var t = 0; while (el && el !== sl) { t += el.offsetTop; el = el.offsetParent; } return t; };          // layout positions: the page sliding in (its transform) is never measured
+    var b0 = body[0], bz = body.filter(function (el) { return el.getClientRects().length; }).pop() || b0, headH = top(b0) - (parseFloat(getComputedStyle(b0).marginTop) || 0);
+    var endH = Math.max(parseFloat(getComputedStyle(sl).paddingBottom) || 0, sl.offsetHeight - (top(bz) + bz.offsetHeight + (parseFloat(getComputedStyle(bz).marginBottom) || 0)));
+    var room = avail - headH - endH - 6;
     if (room < 120) room = 120;
     /* the parts: a wrapper too tall for one page is opened into its own parts (a servicing quote's chain: its card, its table, its notes) */
     var wraps = [];
     var flat = function (el) {
       if (!el.getClientRects().length) return [];
       var ch = [].slice.call(el.children);
-      if (outerH(el) > room && !el.matches('.ptw, table, .pcmt, .inshortl') && ch.length > 1 && ch.every(function (c) { return getComputedStyle(c).display !== 'inline'; })) { wraps.push(el); return [].concat.apply([], ch.map(flat)); }
+      if (outerH(el) > room && !el.matches('.ptw, table, .pcmt, .inshortl, .pcards') && ch.length > 1 && ch.every(function (c) { return getComputedStyle(c).display !== 'inline'; })) { wraps.push(el); return [].concat.apply([], ch.map(flat)); }
       return [el];
     };
     var pieces = [].concat.apply([], body.map(flat));
@@ -777,7 +793,8 @@
       push();
       if (g.h <= room) { cur.items.push({ g: g }); cur.h = g.h; return; }
       var tw = g.els.filter(function (el) { return el.querySelector('table') || el.matches('table'); }).pop(), tb = tw && (tw.matches('table') ? tw : tw.querySelector('table'));
-      var RG = tb ? rowGroups(tb) : [];
+      if (!tb) { tw = g.els.filter(function (el) { return el.matches('.pcards'); }).pop(); tb = tw; }          /* a grid of cards (the front page) is split by whole rows of cards, like a table */
+      var RG = tb ? (tb.matches('table') ? rowGroups(tb) : cardRows(tb)) : [];
       if (RG.length < 2) { cur.items.push({ g: g }); push(); return; }          // one part taller than the page and no rows to split: on a page of its own
       var ti = g.els.indexOf(tw), sumR = RG.reduce(function (a, r) { return a + r.h; }, 0), over = outerH(tw) - sumR;
       var leadH = g.els.slice(0, ti).reduce(function (a, el) { return a + outerH(el); }, 0), trailH = g.els.slice(ti + 1).reduce(function (a, el) { return a + outerH(el); }, 0);
@@ -796,7 +813,8 @@
       var L = [];
       pg.items.forEach(function (it) {
         var t = it.g.label;
-        if (it.tb && it.rg) { var lines = function (n) { return it.rg.slice(0, n).filter(function (r) { return r.line; }).length; }, a = lines(it.from) + 1, z = Math.max(a, lines(it.to)); t = rowNoun(it.tb) + ' ' + a + (z > a ? '-' + z : ''); if (it.from === 0 && it.to === it.rg.length) t = it.g.label; }          // numbered by the lines themselves (totals and notes are not counted)
+        if (it.tb && it.rg && !it.tb.matches('table')) t = it.g.label;          // a split grid of cards keeps its section's name (a second page gets ' (2)')
+        else if (it.tb && it.rg) { var lines = function (n) { return it.rg.slice(0, n).filter(function (r) { return r.line; }).length; }, a = lines(it.from) + 1, z = Math.max(a, lines(it.to)); t = rowNoun(it.tb) + ' ' + a + (z > a ? '-' + z : ''); if (it.from === 0 && it.to === it.rg.length) t = it.g.label; }          // numbered by the lines themselves (totals and notes are not counted)
         if (t && L.indexOf(t) < 0) L.push(t);
       });
       return L.length ? (L.length > 2 ? L.slice(0, 2).join(' & ') + ' …' : L.join(' & ')) : 'Page ' + (j + 1);
@@ -807,7 +825,7 @@
     on.items.forEach(function (it) {
       var ti = it.tb ? it.g.els.indexOf(it.tw) : -1;
       it.g.els.forEach(function (el, x) { if (!it.tb || x === ti || (x < ti && it.chunk === 0) || (x > ti && it.last)) shown.push(el); });
-      if (it.tb) { it.rg.forEach(function (r, x) { if (x < it.from || x >= it.to) r.rows.forEach(pgHide); }); if (it.from > 0) spanCarry(it.tb, it.rg[it.from].rows[0]); }
+      if (it.tb) { it.rg.forEach(function (r, x) { if (x < it.from || x >= it.to) r.rows.forEach(pgHide); }); if (it.from > 0 && it.tb.matches('table')) spanCarry(it.tb, it.rg[it.from].rows[0]); }
     });
     pieces.forEach(function (el) { if (shown.indexOf(el) < 0) pgHide(el); });
     wraps.slice().reverse().forEach(function (w) { if (![].some.call(w.children, function (c) { return pgHidden.indexOf(c) < 0 && c.getClientRects().length; })) pgHide(w); });
@@ -815,13 +833,45 @@
     bar.innerHTML = names.map(function (nm, j) { return '<button type="button" class="ppg' + (j === ps.pg ? ' on' : '') + '" data-act="ppg" data-pg="' + j + '">' + esc(nm) + '</button>'; }).join('');
     pages = names;
   }
+  /* Studio 3.10.49 (retest fault 2): the largest scale at which a split policy table still shows 3 policy rows (fewer when it has fewer) on a sub-tab, with the heading above it and the sub-tab row.
+     Measured once per screen size on the policy pages (All policies), drawn out of sight at the slide's own size; 0 = no policy table. */
+  var polFloor = null, polFloorKey = '';
+  function polRowsScale(availPx) {
+    var stg = $('#pStage'), st = state(); if (!stg || !(availPx > 0)) return 0;
+    var keep = {}, k; for (k in ps) keep[k] = ps[k]; var keepDrawn = drawn, box = document.createElement('div'), need = 0;
+    box.className = 'pslide'; box.setAttribute('aria-hidden', 'true'); box.style.visibility = 'hidden'; box.style.pointerEvents = 'none'; box.style.transform = 'none'; box.setAttribute('data-measure', '1'); stg.appendChild(box);
+    try {
+      ['policies', 'business'].forEach(function (t) {
+        ps.tab = t; ps.pol = null; ps.sub = 'quote'; ps.svm = null; ps.qi = 0; drawn = [];
+        var b = tabBlock(); if (!b || !P.blockOn(st, t)) return;
+        box.innerHTML = '<div class="pin">' + VIEWS[t](b) + commentP(st) + '</div>'; fitAmounts(box);
+        var tb = box.querySelector('table.pols:not(.totcov)'); if (!tb) return;
+        var pin = box.querySelector('.pin'), kids = [].slice.call(pin.children), tw = kids.filter(function (c) { return c === tb || c.contains(tb); })[0] || tb, hn = -1, i;
+        for (i = 0; i < kids.length; i++) if (kids[i].matches(PG_CONTENT) || kids[i].querySelector('table')) { hn = i; break; }
+        if (hn < 0) hn = Math.min(1, kids.length);
+        var bar = document.createElement('div'); bar.className = 'ppages'; bar.innerHTML = '<button type="button" class="ppg on">Policies 1-3</button>';
+        if (hn > 0) pin.insertBefore(bar, kids[hn - 1].nextSibling); else pin.insertBefore(bar, pin.firstChild);
+        var RG = rowGroups(tb); if (!RG.length) return;
+        var n = Math.min(3, RG.length), win = 0, j, x;
+        for (j = 0; j + n <= RG.length; j++) { var w = 0; for (x = j; x < j + n; x++) w += RG[x].h; if (w > win) win = w; }
+        var sumR = RG.reduce(function (a, r) { return a + r.h; }, 0), over = outerH(tw) - sumR, top = tw.getBoundingClientRect().top - (parseFloat(getComputedStyle(tw).marginTop) || 0) - box.getBoundingClientRect().top, trail = 0, nx = tw.nextElementSibling;
+        while (nx && nx.matches(PG_NOTE) && !nx.matches(PG_CONTENT) && !nx.querySelector('table')) { trail += outerH(nx); nx = nx.nextElementSibling; }
+        var h = top + over + win + trail + (parseFloat(getComputedStyle(box).paddingBottom) || 0) + 8;
+        if (h > need) need = h;
+      });
+    } catch (e) { need = 0; }
+    finally { box.parentNode.removeChild(box); for (k in keep) ps[k] = keep[k]; drawn = keepDrawn; }
+    return need > 0 ? availPx / need : 0;
+  }
   function fit() {
     var st = $('#pStage'), sl = slide(); if (!st || !sl) return;
     $('#pMain').classList.toggle('haspanel', panelOn());
     var key = pgViewKey(); if (key !== pgKey) { pgKey = key; ps.pg = 0; }
     sl.style.transform = 'none'; unpage(sl); fitAmounts(sl);
-    var sw = st.clientWidth, sh = st.clientHeight, pad = ps.tab === 'map' ? 0 : 10, mw = $('#pMain').clientWidth - (ps.keys ? KP_W : 0), sc = Math.min(Math.min(sw, mw) / SLIDE_W, 1.5);          /* one size per Presentation: with Key points on, every page is drawn at the size it has beside the key points column */
+    var sw = st.clientWidth, sh = st.clientHeight, pad = ps.tab === 'map' ? 0 : 10, mw = $('#pMain').clientWidth - ($('#pMain').classList.contains('haspanel') ? KP_W : 0), sc = Math.min(Math.min(sw, mw) / SLIDE_W, 1.5);          /* Studio 3.10.49 (retest fault 1): space for the Key points column only while the column shows */
     if (!(sc > 0) || !isFinite(sc)) sc = 1;
+    var fk = sw + 'x' + sh; if (polFloor === null || polFloorKey !== fk) { polFloorKey = fk; polFloor = polRowsScale(sh - 10); }
+    if (polFloor > 0 && sc >= 1.5 - 1e-9) sc = Math.min(sc, Math.max(1, polFloor));          /* Studio 3.10.49 (retest fault 2): where the page would be drawn at the 1.5 cap (a wide screen), the one scale comes down just enough for 3 policy rows on a sub-tab, never below 1.0; a page that fills the width keeps it */
     if (sl.offsetHeight > (sh - pad) / sc + 0.5) paginate(sl, (sh - pad) / sc);
     var h = sl.offsetHeight;
     sl.style.transform = 'translate(' + Math.round((sw - SLIDE_W * sc) / 2) + 'px,' + (ps.tab === 'map' ? Math.max(0, Math.round((sh - h * sc) / 2)) : 4) + 'px) scale(' + sc + ')';
@@ -879,9 +929,10 @@
     if (k < 1) w.style.zoom = k;
   }
   /* The switch: Key points on / off. Off: the cards slide away, then the column closes and the page grows to fill the screen. */
+  function paintSwitch() { var on = !!ps.keys; [].forEach.call(document.querySelectorAll('#pres .pswitch'), function (b) { b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.querySelector('.st').textContent = 'Key points: ' + (on ? 'on' : 'off'); }); }
   function setKeys(on) {
     on = !!on; if (on === ps.keys) return;
-    ps.keys = on; [].forEach.call(document.querySelectorAll('#pres .pswitch'), function (b) { b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.querySelector('.st').textContent = 'Key points: ' + (on ? 'on' : 'off'); });
+    ps.keys = on; paintSwitch();
     if (on) { paintPanel(); return; }
     [].forEach.call(document.querySelectorAll('#pPanel .kcard'), function (c) { c.classList.remove('in'); c.classList.add('out'); });
     setTimeout(function () { if (!ps.keys) paintPanel(); }, 380);
@@ -1044,6 +1095,7 @@
   function build() {
     root = document.createElement('div'); root.className = 'pres'; root.id = 'pres'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Presentation');
     root.innerHTML = '<div class="pbar"><img class="plogo" src="assets/logo.png" alt="Wealth Revolution"><div class="pwho" id="pWho"></div><span class="sp"></span><span class="pkstate" id="pKpState"></span>' +
+      keySwitch() +
       '<button type="button" class="ptab fftab" id="pFFTab" data-act="ffpanel" title="The client\u2019s Fact Find, inside the Presentation">Fact Find</button>' +
       '<button type="button" class="pb" id="pBtnFull" title="Fill the whole screen with the Presentation: the client sees no Chrome tabs, address bar or bookmarks">Full screen</button>' +
       '<button type="button" class="pb" id="pBtnClose" title="Back to the overview (Esc)">Close &#10005;</button></div><div class="ptabs" id="pTabs"></div>' +
@@ -1132,8 +1184,8 @@
     if (!root) { kp = loadKP(); build(); }
     if (open) return;
     open = true; prevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; root.hidden = false;
-    ps = { tab: 'map', qi: 0, sub: 'quote', pil: null, rows: [], pol: null, keys: true, exShut: {}, svm: null }; ff = { open: false, sec: null, edit: false, edits: {}, orig: {}, msg: '', warn: false };
-    render(); setTimeout(fit, 30); paintFs();
+    ps = { tab: 'map', qi: 0, sub: 'quote', pil: null, rows: [], pol: null, keys: false, exShut: {}, svm: null }; ff = { open: false, sec: null, edit: false, edits: {}, orig: {}, msg: '', warn: false };
+    paintSwitch(); render(); setTimeout(fit, 30); paintFs();
     if (OV.view && OV.view.warm) OV.view.warm();                                                          // a click opened this: the client's files are listed (no question to Chrome) so a button that cannot open its file is not shown
     if (wantFull === true) enterFs();                                                                   // "Present full screen": this click is what lets the browser do it
     refreshKeyPoints(!kp);                                                                          // the click that opened this is what lets the browser ask, and only when nothing is kept yet
