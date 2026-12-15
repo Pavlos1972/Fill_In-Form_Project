@@ -768,16 +768,18 @@
   var ALL_OF_REVIEW = { svReduced: 1, svShortfall: 1, reduced: 1, shortfallQuote: 1 }, SET_PAIR = { svReduced: 'svShortfall', svShortfall: 'svReduced' };
   function shownQuotes(state, id) {
     var all = rawQuotes(state, id), mains = all.filter(function (q) { return !parentOf(state, q) && !historyWhy(state, q); });
-    var newestOnly = id === 'fna' || id === 'svFna' || !!(schema.blocksById[id] && schema.blocksById[id].servicing) && !ALL_OF_REVIEW[id];          /* Studio 3.10.32 (item 17, Paul 13/12 14:48): every reduced or shortfall quote of THIS review is shown, each with its own amount; the newest-only rule never drops one (earlier reviews are History above) */
-    var keep = mains;
-    if (newestOnly && mains.length > 1) {                                                                 // the latest FNA; for a servicing quote, the newest of each kind on each policy (a newer quote of the same kind on the same policy replaces the older one)
-      var best = {};
-      mains.forEach(function (q) { var sv = !!(schema.blocksById[id] && schema.blocksById[id].servicing), g = sv ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
-      keep = Object.keys(best).map(function (g) { return best[g]; });
-    } else if (SET_PAIR[id] && mains.length > 1) {                                                       /* Studio 3.10.32 (item 17 with the quote rules' rule 2): a reduced or shortfall quote is replaced only by a re-issued SET (a newer shortfall AND a newer reduced quote on the same policy, of the same date); a later quote of one kind alone is another option, shown with its own amount */
-      var grp = function (q) { return String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || ''); };
-      var pair = rawQuotes(state, SET_PAIR[id]).filter(function (q) { return !q.removed && !parentOf(state, q) && !historyWhy(state, q); });
-      keep = mains.filter(function (q) { var kq = quoteKey(q); return !kq || !mains.some(function (n) { var kn = quoteKey(n); return n !== q && kn > kq && grp(n) === grp(q) && pair.some(function (c) { return grp(c) === grp(n) && quoteKey(c) === kn; }); }); });
+    /* Studio 3.10.45 (Paul's rule 15/12 07:22: 'A client can always request more than 1 quote. If the quote is in the folder and it is recent, we include it to present to the client. If we don't want it, we remove it from the
+       folder and then we don't want it in the Overview.'): the newest-only rule for quotes of one kind on one policy is GONE, servicing and new business alike (3.10.32's re-issued-set rule too): every quote of THIS review is
+       shown (earlier reviews are History above, historyWhy). Only the FNA keeps its own rule: the FNAs of this review's year are all shown; with none, the client's latest earlier FNA (the newest of each policy) */
+    var keep = mains, fnaK = id === 'fna' || id === 'svFna';
+    if (fnaK && mains.length > 1) {
+      var yr = startYear(state), now = mains.filter(function (q) { var d = schema.parseDMY(q.date); return !q.fromReview && d && d.y === yr; });
+      if (now.length) keep = now;
+      else {
+        var best = {};
+        mains.forEach(function (q) { var sv = id === 'svFna', g = sv ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
+        keep = Object.keys(best).map(function (g) { return best[g]; });
+      }
     }
     return all.filter(function (q) { return keep.indexOf(parentOf(state, q) || q) >= 0; });
   }

@@ -88,7 +88,46 @@ test('3.10.45 (2): guards: a typed number stays; a file name the folder does not
 test('3.10.45: the version and the tags (folders.js on every page that loads it); header.folderNums is kept when a file opens', () => {
   assert.equal(schema.PAGE_VERSION || schema.pageVersion, '3.10.45');
   const html = src('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-ui', 'folders'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214h') >= 0, f));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-ui', 'ov-docs', 'folders'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214h') >= 0, f));
   ['index.html', 'capture-sheet.html', 'short-risk.html'].forEach(p => assert.ok(src(p).indexOf('js/folders.js?v=20261214h') >= 0, p));
   assert.ok('folderNums' in store.blank().header);
+});
+
+/* ---------- ADDED (Paul's rule 15/12 07:22, relayed by the Fix Skills chat): every quote of this review in the folder is shown; one no longer in the folder is removed on Load ---------- */
+function twoOnPolicy(kind, block) {
+  const s = LV.build(OV), pol = s.blocks.policies.items[0];
+  const mk = (no, date, prem, d2) => { const q = store.addQuote(s, kind); Object.assign(q, { insurer: 'BrightRock', number: no, premium: prem, date, onPolicy: { id: pol.id, insurer: 'BrightRock', number: pol.policyNo }, src: { kind: 'quote', file: 'BR Serv Quote - ' + no + ' - ' + d2 + ' - (L Voss).pdf' }, lines: clone(LV.quoteLines()).map(l => store.newLine(l.type, l)) }); return q; };
+  return { s, a: mk('130000771', '17/11/2026', 2000, '17.11.26'), b: mk('130000772', '18/11/2026', 2500, '18.11.26'), block };
+}
+test('3.10.45 (Paul 15/12): two straight increase quotes on one policy of this review (17/11 R2,000.00 and 18/11 R2,500.00) are both shown; also two servicing reduced quotes; an earlier review\'s quote stays out', () => {
+  const t = twoOnPolicy('svincrease', 'svIncrease');
+  const nums = calc.shownQuotes(t.s, 'svIncrease').map(q => q.number);
+  assert.ok(nums.indexOf('130000771') >= 0 && nums.indexOf('130000772') >= 0, nums.join(','));
+  assert.notStrictEqual(calc.quoteRole(t.s, t.a).role, 'history');
+  const r = twoOnPolicy('svreduced', 'svReduced'), rn = calc.shownQuotes(r.s, 'svReduced').map(q => q.number);
+  assert.ok(rn.indexOf('130000771') >= 0 && rn.indexOf('130000772') >= 0);
+  const old = store.addQuote(t.s, 'svincrease'); Object.assign(old, { insurer: 'BrightRock', number: '120000779', premium: 1900, date: '15/11/2024', onPolicy: clone(t.a.onPolicy) });
+  assert.ok(calc.shownQuotes(t.s, 'svIncrease').indexOf(old) < 0, 'an earlier review\'s quote is History');
+});
+test('3.10.45 (Paul 15/12): on Load every quote of the newest year is ticked, not only the newest date (servicing and new business); a goal report keeps the newest', () => {
+  const folder = 'br personal covers - 700700001';
+  const a = { id: 'a', kind: 'svIncrease', sub: folder, y: 2026, fy: 2026, ex: 20261117, no: '130000771' }, b = { id: 'b', kind: 'svIncrease', sub: folder, y: 2026, fy: 2026, ex: 20261118, no: '130000772' };
+  assert.strictEqual(folders.ageQuotes([a, b]).size, 0);
+  const f1 = { id: 'f1', kind: 'fna', sub: '', y: 0, fy: 0, ex: 20261117, no: '130000773' }, f2 = { id: 'f2', kind: 'fna', sub: '', y: 0, fy: 0, ex: 20261118, no: '130000774' };
+  assert.strictEqual(folders.ageQuotes([f1, f2]).size, 0);
+  const o = { id: 'o', kind: 'svIncrease', sub: folder, y: 2025, fy: 2025, ex: 20251118, no: '130000775' };
+  assert.ok(folders.ageQuotes([a, b, o]).has('o'), 'an older year is still not ticked');
+  const g1 = { id: 'g1', kind: 'goals', sub: 'rgar', y: 0, fy: 0, ex: 20261117, no: '' }, g2 = { id: 'g2', kind: 'goals', sub: 'rgar', y: 0, fy: 0, ex: 20261118, no: '' };
+  assert.ok(folders.ageQuotes([g1, g2]).has('g1'), 'a goal report keeps the newest');
+});
+test('3.10.45 (Paul 15/12): a quote saved earlier whose file is no longer in the client\'s folder is removed on Load (kept in the file), with a Checks line; not on a search that did not finish', () => {
+  const t = twoOnPolicy('svincrease', 'svIncrease'), here = { [t.a.src.file]: true };
+  docs.goneQuotes(t.s, here, { full: false });
+  assert.strictEqual(t.b.removed, false, 'a search that did not finish removes nothing');
+  const out = docs.goneQuotes(t.s, here, { full: true });
+  assert.strictEqual(t.b.removed, true, 'the 18/11 quote whose file is gone (no newer quote replaces it)'); assert.strictEqual(t.a.removed, false);
+  assert.ok(t.s.blocks.svIncrease.quotes.indexOf(t.b) >= 0, 'kept in the file');
+  assert.ok(out.some(x => x.msg.indexOf(t.b.src.file) >= 0));
+  assert.ok(check.run(t.s).problems.some(p => p.id === 'guard.gonequote' && p.message.indexOf(t.b.src.file) >= 0), 'the Checks line');
+  assert.ok(/D\.goneQuotes\(state, here, \{ full: /.test(src('js/ov-ui.js')));
 });

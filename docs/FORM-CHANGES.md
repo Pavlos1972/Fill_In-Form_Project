@@ -8,6 +8,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 - No Fact Find id, list or sum changed. Saved overview: contract revision qqq (optional `claimRow` on a removed policy item: the claim payment file's name, '' when the Fact Find row's own words say claim); `header.folderNums` (revision lll) is now kept when a file opens. Reader stays 3.10.38. Tags `?v=20261214h` (ov-schema, ov-calc, ov-store, ov-ui, folders; folders.js also on the Fact Find, Risk Application and Investment Application pages, behaviour there unchanged except that a claim payment or list of payments is never a policy folder's newest schedule).
 - `store.claimRows` / `store.noteClaimFiles` (a Fact Find claim-payment row hidden, Checks `guard.claimrow`); `calc.claimPaper` also knows income disability / income protection payments and ICB; `calc.claimWords`; `calc.fileFolderNo` (file name + policy folder agree: the number corrected, Checks `number.fixed`); `folders.payPaper`, `folders.insurerOf`.
+- Added (Paul's rule 15/12 07:22): `calc.shownQuotes` drops the newest-only and re-issued-set rules (only the FNA keeps its year rule); `folders.ageQuotes` ticks every quote of the newest year (`ALL_DATES` covers every quote kind; goal reports keep the newest); `docs.goneQuotes(state, here, { full })` removes a quote whose file left the folder (Checks `guard.gonequote`, no new key: the existing `goneFile`). Tag `?v=20261214h` also on ov-docs.
 
 ## Client Overview Studio 3.10.44: 14 December 2026 (Paul's yes 14/12, relayed by the Fix Skills chat)
 

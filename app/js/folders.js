@@ -651,7 +651,10 @@
     return '';
   }
   /* Studio 3.10.36 (D10, rule 43 / 54: a client may ask for two reduced amounts): every reduced or shortfall quote of the newest year is ticked, whatever its date in that year (never 'older date'); an older YEAR still is not */
-  var ALL_DATES = { svReduced: 1, svShortfall: 1, reduced: 1, shortfallQuote: 1, svreduced: 1, svshortfall: 1, shortfall: 1 };
+  var ALL_DATES = { svReduced: 1, svShortfall: 1, reduced: 1, shortfallQuote: 1, svreduced: 1, svshortfall: 1, shortfall: 1,
+    /* Studio 3.10.45 (Paul's rule 15/12 07:22: a client can always request more than one quote; every recent quote in the folder is presented): every kind of quote of the newest year is ticked, not only the newest date; only a
+       goal report keeps the newest of its kind (and a guide follows its quote) */
+    fna: 1, svFna: 1, comparative: 1, proposed: 1, svIncrease: 1, svReduction: 1, svChange: 1, svfna: 1, svincrease: 1, svreduction: 1, svchange: 1 };
   function ageQuotes(entries) {
     var older = new Map(), maxY = {}, byFolder = {}, dated = {}, list = entries || [];
     var gk = function (x) { return x.kind + (x.sub ? '|' + x.sub : ''); };                                      // a group: a kind, and for proposals and goal reports the product or kind of report (round 1.8); every other kind is one group

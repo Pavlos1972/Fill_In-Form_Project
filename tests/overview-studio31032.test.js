@@ -234,10 +234,10 @@ test('(17) two reduced quotes of THIS review (two amounts, a day apart) are both
   assert.deepStrictEqual(calc.clientQuotes(s, 'svReduced').map(x => x.number).sort(), [LV.CP.reduced, '130000022']);
   assert.strictEqual(calc.quoteRole(s, r1).role, 'proposal');
 });
-test('guard (17): a re-issued SET (a newer shortfall AND a newer reduced quote of one date) still replaces the earlier set (quote rules, rule 2)', () => {
+test('guard (17), changed by Studio 3.10.45 (Paul 15/12 07:22): a re-issued SET beside the earlier set: both sets show while both are in the folder (the earlier one goes only when its files leave the folder)', () => {
   const s = lena(), r1 = calc.rawAll(s).filter(x => x.number === LV.CP.reduced)[0];
   [['svshortfall', '130000031'], ['svreduced', '130000032']].forEach(x => { const q = store.addQuote(s, x[0]); Object.assign(q, { insurer: 'BrightRock', number: x[1], premium: 2000, date: '28/11/2026', onPolicy: clone(r1.onPolicy), lines: clone(r1.lines) }); });
-  assert.deepStrictEqual(calc.clientQuotes(s, 'svReduced').map(x => x.number), ['130000032']); assert.deepStrictEqual(calc.clientQuotes(s, 'svShortfall').map(x => x.number), ['130000031']);
+  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.ok(calc.clientQuotes(s, 'svReduced').map(x => x.number).indexOf('130000032') >= 0 && calc.clientQuotes(s, 'svReduced').length === 2); assert.ok(calc.clientQuotes(s, 'svShortfall').map(x => x.number).indexOf('130000031') >= 0 && calc.clientQuotes(s, 'svShortfall').length === 2);
 });
 
 /* ---------- (18) the group table's lump sum disability waiting period ---------- */

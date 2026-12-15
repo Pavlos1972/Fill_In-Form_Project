@@ -66,12 +66,12 @@ test('the FNA: the latest of an earlier review is Background while there is none
   assert.strictEqual(role(sv, n26), 'proposal');
 });
 
-test('a newer quote of the same kind on the same policy replaces the older one (every servicing block, not only the FNA)', () => {
+test('Studio 3.10.45: two quotes of the same kind on the same policy of this review are both shown (the newest-only rule is gone)', () => {
   const s = marsh(); s.blocks.policies.items.push(Object.assign(store.newItem ? store.newItem('policy') : {}, { id: 'p1', insurer: 'BrightRock', policyNo: '700000001', lines: [] }));
   const a = add(s, 'svincrease', '120000050', '21/11/2026'), b = add(s, 'svincrease', '120000051', '24/11/2026');
   a.onPolicy = b.onPolicy = { id: 'p1', number: '700000001' };
-  assert.strictEqual(nums(calc.shownQuotes(s, 'svIncrease')), '120000051');
-  assert.strictEqual(calc.quoteRole(s, a).why, 'Replaced by a newer straight increase quote');
+  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.strictEqual(nums(calc.shownQuotes(s, 'svIncrease')), '120000050,120000051');
+  assert.notStrictEqual(calc.quoteRole(s, a).role, 'history');
   const r1 = add(s, 'reduced', '120000052', '21/11/2026'), r2 = add(s, 'reduced', '120000053', '24/11/2026');
   assert.strictEqual(nums(calc.shownQuotes(s, 'reduced')), '120000052,120000053', 'new business reduced quotes at two spends are both shown');
 });

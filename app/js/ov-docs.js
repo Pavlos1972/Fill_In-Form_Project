@@ -2890,14 +2890,24 @@
   }
   /* Studio 3.10.25 (item 6, WR Skills Fixes 1): a quote whose file is no longer in the client's folder and that an amended quote of the same kind on the same policy (same insurer) replaced, the amended one dated later and still on file, never
      shows: it is kept in the file, marked removed (Undo brings it back), and the Load says so once. here: the names of the files found by the Load. */
-  function goneQuotes(state, here) {
-    here = here || {}; var out = [], dk = function (q) { var d = schema.parseDMY(q && q.date); return d ? d.y * 10000 + d.m * 100 + d.d : 0; };
+  function goneQuotes(state, here, opts) {
+    here = here || {}; opts = opts || {}; var out = [], dk = function (q) { var d = schema.parseDMY(q && q.date); return d ? d.y * 10000 + d.m * 100 + d.d : 0; };
     var pol = function (q) { return q && q.onPolicy ? String(q.onPolicy.id || q.onPolicy.number || '') : ''; }, ins = function (q) { return String((q && q.insurer) || '').trim().toLowerCase(); };
     var all = calc.rawAll(state).filter(function (q) { return q && !q.removed && !q.counterOf; });
     all.forEach(function (q) {
       var f = q.src && q.src.file; if (!f || here[f]) return;
       var k = dk(q), nw = all.filter(function (x) { return x !== q && x.kind === q.kind && pol(x) === pol(q) && (!ins(q) || !ins(x) || ins(q) === ins(x)) && x.src && x.src.file && here[x.src.file] && dk(x) > k; })[0];
-      if (!nw) return;
+      /* Studio 3.10.45 (Paul's rule 15/12 07:22: 'If we don't want it, we remove it from the folder and then we don't want it in the Overview'): a quote read before from a file that is no longer in the client's folder is
+         removed on Load (kept in the file), with one Checks line, also with no amended quote to replace it; only on a full folder search (opts.full), never a quote typed by hand, a counter offer or one carried from last review */
+      if (!nw) {
+        if (!opts.full || q.fromReview || (q.src && /^(factfind|oldfig|previous|bremail|email)$/.test(String(q.src.kind || '')))) return;
+        if (q.signedFile && here[q.signedFile]) return;
+        q.removed = true; q.goneFile = true;
+        var who = calc.quoteHeading ? calc.quoteHeading(q, state) : (q.number || f), fx = state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : [];
+        if (!fx.some(function (y) { return y.kind === 'gonequote' && y.id === q.id; })) fx.push({ kind: 'gonequote', block: schema.blockOfQuote[q.kind] || null, id: q.id, who: who, text: f + ': no longer in the client\u2019s folder: the quote is removed from the overview (kept in the file).' });
+        out.push({ msg: f + ': no longer in the client\u2019s folder: the quote is removed from the overview (kept in the file).', warn: true });
+        return;
+      }
       q.removed = true; q.goneFile = true; q.replacedById = nw.id;
       out.push({ msg: f + ': no longer in the client\u2019s folder, and the amended quote ' + nw.src.file + ' replaced it: not shown (kept in the file).', warn: false });
     });

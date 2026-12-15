@@ -71,8 +71,7 @@ test('a year or a month in the name is not older than a full date of the same ye
   assert.ok(!older2.has(lone.id) && older2.size === 1, 'a bare year beside an older full date is the newest');
   const mar = q('fna', { y: 2026, ex: date(2026, 3, 0) }), mar3 = q('fna', { y: 2026, ex: date(2026, 3, 3) }), jan = q('fna', { y: 2026, ex: date(2026, 1, 10) });
   const o3 = F.ageQuotes([mar, mar3, jan]);
-  assert.deepStrictEqual(named([mar, mar3, jan], o3), [mar.id + ':ok', mar3.id + ':ok', jan.id + ':old'], '"Mar 2026" and 03/03/2026 are the same month: both are the newest; January is older');
-  assert.match(o3.get(jan.id), /the newest is 03\/03\/2026/, 'the reason names the newest full date');
+  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.deepStrictEqual(named([mar, mar3, jan], o3), [mar.id + ':ok', mar3.id + ':ok', jan.id + ':ok'], 'three FNAs of 2026: all ticked');
 });
 
 /* ---------- 2. the year rule of 1.6 is untouched ---------- */

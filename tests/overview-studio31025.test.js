@@ -120,7 +120,7 @@ test('(6) an amended quote set replacing an earlier set: the earlier quote whose
   const out = docs.goneQuotes(s, { 'BR Serv Shortfall - 130000011 - 28.11.26.pdf': true });
   assert.strictEqual(out.length, 1); assert.strictEqual(qs.removed, true); assert.ok(s.blocks.svShortfall.quotes.indexOf(qs) >= 0, 'kept in the file');
   assert.ok(calc.allQuotes(s).indexOf(qs) < 0);
-  assert.match(app('js/ov-ui.js'), /D\.goneQuotes\(state, here\)/);
+  assert.match(app('js/ov-ui.js'), /D\.goneQuotes\(state, here[,)]/);
 });
 
 test('versions: the Studio is 3.10.25', () => {

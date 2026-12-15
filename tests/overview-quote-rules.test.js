@@ -35,10 +35,9 @@ test('rule 1: only a 2025 FNA on file shows as the 2025 FNA under Needs (never h
   assert.match(calc.earlierFna(s, 'fna').text, /^No 2026 FNA on file - the latest FNA is from 2025 \(15\/10\/2025\)$/);
 });
 
-test('rule 2: an amended 2026 set replacing an earlier 2026 set: only the newest set shows (with the earlier files still in the folder, and with them gone)', () => {
+test('rule 2 (changed by Studio 3.10.45, Paul 15/12 07:22): an amended 2026 set beside an earlier 2026 set: both show while the earlier files are in the folder; once they are gone only the newest set shows', () => {
   const { s, q } = guard();
-  assert.deepStrictEqual(shown(s, 'svShortfall'), ['130000011']); assert.deepStrictEqual(shown(s, 'svReduced'), ['130000012']);
-  assert.match(calc.quoteRole(s, q.sf26).why, /^Replaced by a newer /);
+  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.ok(shown(s, 'svShortfall').indexOf('130000011') >= 0 && shown(s, 'svShortfall').length === 2); assert.ok(shown(s, 'svReduced').indexOf('130000012') >= 0 && shown(s, 'svReduced').length === 2);
   docs.goneQuotes(s, { 'BR Serv Shortfall - 130000011 - 28.11.26.pdf': true, 'BR Serv Reduced - 130000012 - 28.11.26.pdf': true });
   assert.ok(q.sf26.removed && q.rd26.removed, 'the earlier set whose files are gone is not shown');
   assert.ok(s.blocks.svShortfall.quotes.indexOf(q.sf26) >= 0, 'kept in the file');
