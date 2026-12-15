@@ -106,6 +106,15 @@
     });
     return out.policyNo || calc.isNum(out.premium) ? out : null;
   }
+  /* Studio 3.10.47 (Paul's GO 15/12 09:40): an old overview or old Fact Find in the Load list says what it is (it showed "(undefined)": BLOCK_LABEL has no oldfig). Display only: how it is read is unchanged. */
+  function oldLabel(fileName) {
+    var n = String(fileName || ''), used = ': used only for a figure no newer document prints (the newest one only)';
+    if (/fact ?find/i.test(n)) return 'earlier Fact Find' + used;
+    if (/\.xls$/i.test(n)) return 'classic overview (.xls): cannot be read here, save it as .xlsx or PDF';
+    if (/\.xlsx$/i.test(n)) return 'classic overview' + used;
+    if (/^\s*WR\b/i.test(n)) return 'earlier overview' + used;
+    return 'classic overview (PDF)' + used;
+  }
   function classify(fileName, dirPath) {
     var n = String(fileName == null ? '' : fileName).replace(/\.[A-Za-z0-9]{2,5}$/, ''), low = withoutClient(n.toLowerCase()).replace(/presever/g, 'preserver'), m, date = '', number = '';
     if ((m = /(\d{6,12})/.exec(n))) number = m[1];
@@ -162,7 +171,7 @@
     var sv = welcome ? null : servicingOf(low, dirPath, block, number), bare = false, byPages = false; if (sv) { block = sv.block; bare = !!sv.bare; byPages = !!sv.byPages; viaReview = false; }
     var accDir = reviewSegs(dirPath).some(function (g) { return /^(\d+\.\s*)?quotes?\s*\(\s*accepted\s*\)$|^accepted quotes?$/i.test(g.trim()); });          // Studio 3.10.35: a copy in "Quotes (Accepted)" is the client's signed copy of its quote: it marks that quote accepted (signedCopies), never a second quote
     if (STRATEGY.test(low) && !/(^|[^a-z])(fna|cp[\s_#:-]*\d{6,12})([^a-z]|$)/.test(low)) return { block: 'investments', number: number, date: date, label: 'Investment strategy summary', viaReview: false, bare: false, signed: false, listOnly: true };          /* Studio 3.10.18 (item o): an investment strategy / portfolio summary is listed, never ticked, never a quote card */                 // round 2.0: a quote in a life policy folder is a servicing quote
-    return block ? { block: block, number: number, date: date, label: welcome ? 'Welcome letter' : BLOCK_LABEL[block], viaReview: viaReview, bare: bare, byPages: byPages || undefined, signed: SIGNED_WORD.test(low) || (accDir && !!QUOTE_OF[block]), letter: welcome || undefined } : null;          // viaReview: it is a comparative quote only because it sits in a Review folder (its name says investment or policy): listed as one, NOT ticked (1.6)
+    return block ? { block: block, number: number, date: date, label: welcome ? 'Welcome letter' : block === 'oldfig' ? oldLabel(fileName) : (BLOCK_LABEL[block] || 'document'), viaReview: viaReview, bare: bare, byPages: byPages || undefined, signed: SIGNED_WORD.test(low) || (accDir && !!QUOTE_OF[block]), letter: welcome || undefined } : null;          // viaReview: it is a comparative quote only because it sits in a Review folder (its name says investment or policy): listed as one, NOT ticked (1.6)
   }
   /* The items of an overview (this one, or a saved one read from its .json) the policy folders are compared with: current policies (block 1), current investments (block 6), the provident and pension funds of the group block (kind 'group') and the legacy protection plan of
      block 11 (kind 'legacy', only once the Fact Find says the client has one). A folder's statement goes to the block of the item it is compared with (Paul, 25 November). Returns [{ kind: 'policies' | 'investments' | 'group' | 'legacy', who, product, no, ref }]. */

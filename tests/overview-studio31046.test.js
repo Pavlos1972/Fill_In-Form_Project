@@ -35,7 +35,7 @@ test('(3) opening another client\'s overview drops the linked Fact Find and link
 });
 
 test('3.10.46: the version and the tags', () => {
-  assert.equal(schema.PAGE_VERSION || schema.pageVersion, '3.10.46');
+  assert.ok(['3.10.46', '3.10.47'].includes(schema.PAGE_VERSION || schema.pageVersion));
   const html = src('overview.html');
-  ['ov-schema', 'ov-ui'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261215a') >= 0, f));
+  ['ov-schema', 'ov-ui'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261215a') >= 0 || html.indexOf('js/' + f + '.js?v=20261215b') >= 0, f));
 });

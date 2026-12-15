@@ -26,8 +26,8 @@ test('3.10.40: both sub-tabs in both tabs; the counter offer terms and the cover
 });
 
 test('3.10.40: the version and the tags (the Studio screen and the PDF are unchanged)', () => {
-  assert.match(src('js/ov-schema.js'), /PAGE_VERSION = '3\.10\.4[0123456]'/);
+  assert.match(src('js/ov-schema.js'), /PAGE_VERSION = '3\.10\.4[01234567]'/);
   const h = src('overview.html');
-  assert.match(h, /js\/ov-present\.js\?v=(?:20261214[cdefgh]|20261215a)/);
-  assert.match(h, /js\/ov-schema\.js\?v=(?:20261214[cdefgh]|20261215a)/);
+  assert.match(h, /js\/ov-present\.js\?v=(?:20261214[cdefgh]|20261215a|20261215b)/);
+  assert.match(h, /js\/ov-schema\.js\?v=(?:20261214[cdefgh]|20261215a|20261215b)/);
 });

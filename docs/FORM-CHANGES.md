@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Client Overview Studio 3.10.47: 15 December 2026 (Paul's GO 09:40, relayed by the Fix Skills chat; display only)
+
+- No Fact Find id, list or sum changed. No saved-overview key (contract stays qqq). Reader stays 3.10.38. Tags `?v=20261215b` (ov-schema, ov-docs, ov-ui).
+- `ov-docs` `classify`: an old-figures source (`oldfig`) carries its own label in the Load list (classic overview .xlsx; classic overview .xls, cannot be read here; classic overview PDF; earlier WR overview; earlier Fact Find); it showed "(undefined)". `ov-ui` Load list: a file with no kind is labelled "kind not known from its name", the Studio's own saved overview PDF says so, and no row ever shows "undefined", "null" or "NaN". How a file is read or ticked is unchanged.
+
 ## Client Overview Studio 3.10.46: 15 December 2026 (Paul's yes, relayed by the Fix Skills chat)
 
 - No Fact Find id, list or sum changed. No new saved-overview key (contract stays qqq; Checks `guard.notread` is worked out, never saved). Reader stays 3.10.38. Tags `?v=20261215a` (ov-schema, ov-ui).
