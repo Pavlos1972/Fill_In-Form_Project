@@ -892,7 +892,7 @@
     var out = Object.assign({}, state._extra || {}, state); delete out._extra; delete out.newer; delete out.dups; delete out.flattened; delete out.guardFix;
     var sc = {}; Object.keys(state.sectionComments || {}).forEach(function (k) { var v = state.sectionComments[k]; if (typeof v === 'string' && v.trim()) sc[k] = v; });          /* Studio 3.10.13 (item 4): only the filled comments are saved; none, no key */
     if (Object.keys(sc).length) out.sectionComments = sc; else delete out.sectionComments;
-    return JSON.stringify(out, null, 2);
+    return JSON.stringify(out, function (k, v) { return k === 'ffNotHeld' ? undefined : v; }, 2);          // Studio 3.10.50 (item 6): worked out on every open and Load, never saved (no contract key)
   }
   var KNOWN = { app: 1, schema: 1, created: 1, modified: 1, header: 1, factFind: 1, documents: 1, settings: 1, blocks: 1, computed: 1, history: 1, ffClashes: 1, sectionComments: 1 };          // 3.10.13: sectionComments (contract revision xx)          // 3.6: history and ffClashes (contract revision ee)
   function normLine(l) {

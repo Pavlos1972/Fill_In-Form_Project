@@ -6,7 +6,7 @@ The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schem
 
 ## Client Overview Studio 3.10.50: 15 December 2026 (WR Skills Fixes 1, Paul's yes 20:02; a FREEZE FIX)
 
-- No Fact Find box, id, list or sum changes (the Fact Find stays 6.7.1); no saved-overview key (contract stays qqq), reader 3.10.38. `PAGE_VERSION` 3.10.50; tags `20261215g` on `ov-calc.js`, `ov-store.js`. The Fact Find write-back no longer repeats a 'From Overview' sentence already in a row's notes (no new wording).
+- No Fact Find box, id, list or sum changes (the Fact Find stays 6.7.1); no saved-overview key (contract stays qqq), reader 3.10.38. `PAGE_VERSION` 3.10.50; tags `20261215h` on `ov-calc.js`, `ov-store.js`, `ov-check.js`, `ov-ui.js`. The Studio's investment check line reads 'listed in the Fact Find under risk; it is an investment / retirement product - move it in the Fact Find'; a new Studio-only check `ff.notheld`. The Fact Find write-back no longer repeats a 'From Overview' sentence already in a row's notes (no new wording).
 
 ## Client Overview Studio 3.10.49: 15 December 2026 (WR Skills Fixes 1, Paul's yes 14:19, his choice B; display only)
 

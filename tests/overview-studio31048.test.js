@@ -56,5 +56,5 @@ test('br_dd_cover relabelled (id kept): Severe illness on the BrightRock policy 
   const fs = require('fs'), h = n => fs.readFileSync(path.join(APP, n), 'utf8');
   ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(h(n).indexOf('<meta name="wr-build" content="6.7.1">') >= 0, n); assert.ok(h(n).indexOf('js/build.js?v=20261215c') >= 0, n); });
   ['js/schema.js', 'js/store.js'].forEach(f => assert.ok(h('index.html').indexOf(f + '?v=20261215c') >= 0, f));
-  ['js/ov-store.js', 'js/ov-schema.js', 'js/schema.js'].forEach(f => assert.ok(h('overview.html').indexOf(f + '?v=20261215c') >= 0 || (f === 'js/ov-store.js' && h('overview.html').indexOf(f + '?v=20261215g') >= 0) || (f === 'js/ov-schema.js' && h('overview.html').indexOf(f + '?v=20261215d') >= 0), f));
+  ['js/ov-store.js', 'js/ov-schema.js', 'js/schema.js'].forEach(f => assert.ok(h('overview.html').indexOf(f + '?v=20261215c') >= 0 || (f === 'js/ov-store.js' && /js\/ov-store\.js\?v=20261215[gh]/.test(h('overview.html'))) || (f === 'js/ov-schema.js' && h('overview.html').indexOf(f + '?v=20261215d') >= 0), f));
 });

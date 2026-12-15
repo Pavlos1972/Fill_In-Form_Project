@@ -118,3 +118,70 @@ test('3.10.50 (3): Save never appends a "From Overview" sentence already in the 
   assert.equal(j3.l.risk[0].d.notes.split(body).length - 1, 1, 'still one copy after a third save');
   assert.ok(pol);
 });
+
+/* ---------- items 4-6 (added 15/12, Paul's yes 21:59, his choice A): the meeting's Fact Find, five numberless rows of one insurer with only words, against that insurer's four schedules and another insurer's one ---------- */
+const check = require(path.join(APP, 'js/ov-check.js'));
+const wordsRow = n => ({ d: { prov: INS, spend: '', broker: 'Another broker', notes: n } });
+function meeting() {
+  const ff = clone(LV.FF);
+  ff.l.risk = [BR()].concat(['Income protection / disability cover', 'Business life plan', 'Classic life plan', 'Endowment', 'Retirement optimizer'].map(wordsRow));
+  const s = LV.build(OV, ff), items = s.blocks.policies.items;
+  const sch = (no, product, doc, premium, ins, owner) => ({ id: 'sch-' + no, insurer: ins || INS, product, policyNo: no, doc, premium, owner, benefits: {}, lines: [store.newLine('life', { label: 'Life cover', life: { lump: 1000000 } })],
+    st: 'verify', by: 'page', removed: false, notInFF: true, src: { kind: 'schedule', file: 'NW PS - ' + no + '.pdf' } });
+  items.push(sch('81000003', 'Classic Life Plan', '01/03/2019', 530), sch('81000001', 'Classic Life Plan', '01/03/2012', 510), sch('81000002', 'Classic Life Plan', '01/03/2015', 520),
+    sch('81000004', 'Business Life Plan', '01/03/2016', 900, null, 'Example Trading (Pty) Ltd'), sch('92000001', 'Life Cover', '01/06/2020', 300, 'Southfield Assurance'));
+  check.settleAll(s); store.dedupeQuotes(s);
+  return { s, ff };
+}
+const problems = s => { const r = check.run(s); return [].concat(r.problems || [], r.notes || []); };
+
+test('3.10.50 (4): the "Classic life plan" row is taken by the OLDEST Classic Life Plan schedule, the "Business life plan" row by the business schedule; the other two Classic Life Plans stay "Not in the Fact Find"', () => {
+  const { s } = meeting(), items = s.blocks.policies.items.filter(i => !i.removed), row = w => s.factFind.facts.risk.filter(r => r.notes === w)[0].ffKey;
+  assert.equal(items.filter(i => i.policyNo === '81000001')[0].ffKey, row('Classic life plan'), 'the oldest start date (2012) takes the row');
+  assert.equal(items.filter(i => i.policyNo === '81000004')[0].ffKey, row('Business life plan'));
+  ['81000002', '81000003', '92000001'].forEach(no => assert.ok(items.filter(i => i.policyNo === no)[0].notInFF, no));
+});
+
+test('3.10.50 (4-6): Load + Save: the Fact Find has 8 rows (5 meeting rows kept, 3 new for the schedules no row describes), no meeting row repeated; the Overview shows the 3 personal + the business policy + the other insurer, no empty card', () => {
+  const { s, ff } = meeting();
+  const cards = calc.riskItems(s);
+  assert.deepEqual(cards.filter(i => i.insurer !== 'BrightRock').map(i => i.policyNo).sort(), ['81000001', '81000002', '81000003', '81000004', '92000001']);
+  assert.equal(cards.filter(i => !String(i.policyNo || '').trim()).length, 0, 'no empty "policy number not on file" card');
+  assert.equal(calc.businessPolicies(s).length, 1);
+  const r = store.ffWriteBack(s, JSON.stringify(ff), '15/12/2026'), j = JSON.parse(r.text || JSON.stringify(ff));
+  const rows = j.l.risk.filter(x => x.d.prov !== 'BrightRock');
+  assert.equal(rows.length, 8, JSON.stringify(rows.map(x => x.d.notes)));
+  ['Income protection / disability cover', 'Business life plan', 'Endowment', 'Retirement optimizer'].forEach(w => assert.equal(rows.filter(x => x.d.notes === w).length, 1, w + ' kept as typed'));
+  assert.equal(rows.filter(x => /^Classic life plan/.test(x.d.notes)).length, 1, 'the classic row kept, filled by its schedule');
+  ['81000002', '81000003', '92000001'].forEach(no => assert.equal(rows.filter(x => (x.d.notes || '').indexOf('policy number ' + no) >= 0).length, 1, 'one new row for ' + no));
+  assert.equal(rows.filter(x => (x.d.notes || '').indexOf('policy number 81000001') >= 0).length, 1, '81000001 is written into the classic row, never a new row');
+  const j2 = JSON.parse(store.ffWriteBack(s, JSON.stringify(j), '16/12/2026').text || JSON.stringify(j));
+  assert.equal(j2.l.risk.length, j.l.risk.length, 'a second Save adds no row');
+});
+
+test('3.10.50 (5): rows whose own words say Endowment or Retirement optimizer are never a risk card nor counted: two Studio-only Checks lines; RA, investment, savings plan, unit trust and tax free too', () => {
+  const { s } = meeting();
+  const inv = problems(s).filter(p => p.id === 'risk.invest');
+  assert.equal(inv.length, 2, JSON.stringify(inv.map(p => p.message)));
+  inv.forEach(p => assert.match(p.message, /listed in the Fact Find under risk; it is an investment \/ retirement product - move it in the Fact Find/));
+  assert.ok(inv.some(p => /Endowment/.test(p.message)) && inv.some(p => /Retirement optimizer/.test(p.message)));
+  ['Retirement annuity', 'RA with them', 'Investment plan', 'Savings plan', 'Unit trust', 'Tax free savings'].forEach(w => assert.equal(calc.isInvestItem({ insurer: INS, product: w, lines: [] }, s), true, w));
+  ['Classic life plan', 'Life cover', 'Ramp up'].forEach(w => assert.equal(calc.isInvestItem({ insurer: INS, product: w, lines: [] }, s), false, w));
+});
+
+test('3.10.50 (6): "Income protection / disability cover" with no schedule of that insurer holding it: no card, nothing counted, one amber "mentioned" Checks line; an insurer with no schedule on file keeps its waiting card', () => {
+  const { s } = meeting();
+  const m = problems(s).filter(p => p.id === 'ff.notheld');
+  assert.equal(m.length, 1);
+  assert.equal(m[0].message, 'The client mentioned Income protection / disability cover with Northwind Life; none of the 4 Northwind Life schedules on file holds it.');
+  assert.equal(m[0].severity, 'amber');
+  assert.ok(!JSON.parse(store.toJSON(s)).blocks.policies.items.some(i => 'ffNotHeld' in i), 'worked out, never saved');
+  /* one schedule that holds an income protector: the row joins it, no line */
+  const { s: s2 } = meeting(); const it = s2.blocks.policies.items.filter(i => i.policyNo === '81000003')[0];
+  it.lines.push(store.newLine('ip', { label: 'Income protector', ip: { monthly: 20000 } })); check.settleAll(s2);
+  assert.equal(problems(s2).filter(p => p.id === 'ff.notheld').length, 0);
+  /* an insurer with no schedule on file: the row's waiting card as before */
+  const ff3 = clone(LV.FF); ff3.l.risk = [BR(), wordsRow('Income protection / disability cover')];
+  const s3 = LV.build(OV, ff3); check.settleAll(s3);
+  assert.equal(calc.riskItems(s3).filter(i => i.insurer === INS).length, 1);
+});
