@@ -59,7 +59,7 @@ test('3.10.20 the PDF prints no check text: the five internal checks, and any ot
 
 test('3.10.20 the PDF: no Capital Legacy amber line in the Note column; no "guide not on file"; no endowment note; no balance sentence; the PayBack in plain words', () => {
   const s = allChecks(), t = pdfText(s);
-  ['request it from Capital Legacy', 'No Capital Legacy schedule', 'pay-out guide on file', 'is shown here, never as risk cover', 'does not balance', 'check it was paid'].forEach(w => assert.ok(t.indexOf(w) < 0, 'not printed: ' + w));
+  ['request it from Capital Legacy', 'No Capital Legacy schedule', 'pay-out guide on file', 'is shown here, never as risk cover', 'it is an investment / retirement product', 'does not balance', 'check it was paid'].forEach(w => assert.ok(t.indexOf(w) < 0, 'not printed: ' + w));
   assert.ok(/Next PayBack R2,500\.00 was due 01\/06\/2020/.test(t), 'the PayBack itself is still printed, as a fact');
 });
 

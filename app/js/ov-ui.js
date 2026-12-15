@@ -1047,7 +1047,7 @@
     return '<div class="ovw"><table class="ovt inv"><thead><tr><th>Investment</th><th>Policy number</th><th>Start date</th><th>Value</th><th>Value date and source</th><th>Contribution p.m.</th><th>Rate of return</th></tr></thead>' + rows + '<tbody data-comp="invtot|">' + invTots() + '</tbody>' + dtl + '</table></div>';
   }
   function investmentsBlock() { return pnote('Discretionary investments, each value from its newest statement. Retirement annuities are on Retirement and pension / provident funds.') + invFromRisk() + invTable(); }
-  function invFromRisk() { var l = calc.investFromRisk(state); return l.length ? '<div class="invrisk">' + l.map(function (it) { return '<small class="amberline d" data-invrisk="1">' + esc(calc.investFromRiskText(it)) + '</small>'; }).join('') + '</div>' : ''; }          /* Studio 3.10.10 (row 12) */
+  function invFromRisk() { var l = calc.investFromRisk(state); return l.length ? '<div class="invrisk">' + l.map(function (it) { return '<small class="amberline d" data-invrisk="1">' + esc(calc.investFromRiskText(it, state)) + '</small>'; }).join('') + '</div>' : ''; }          /* Studio 3.10.10 (row 12) */
 
   /* ---------- 7.4 Retirement funds: every RA, pension, provident and preservation fund ---------- */
   function numCell(x) { var ns = calc.numShown(x); return ns.text ? (ns.astute ? '<small class="astno">' + esc(ns.text) + '</small>' : esc(ns.text)) : '<span class="none nof">Not on file</span>'; }          // Studio 3.10.25 (item 1)
