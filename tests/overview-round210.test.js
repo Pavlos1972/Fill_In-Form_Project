@@ -141,10 +141,10 @@ test('the pick list asks signedTwins, groups a quote with no policy folder by it
 });
 
 test('the page is 2.1 (the decimal after 2.0), the layout stays 0.1, no key is added (contract revision p), and the changed scripts carry new tags', () => {
-  assert.ok(/^(2\.[123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44))?)$/.test(schema.pageVersion), 'the page is 2.1 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.0'), 'compared as decimals');
+  assert.ok(/^(2\.[123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45))?)$/.test(schema.pageVersion), 'the page is 2.1 or later (2.3 now)'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('2.0'), 'compared as decimals');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125[bc]|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefg]))))').test(html), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125b|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefg]))))/.test(app(f)), f));
+  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present', 'folders'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261125[bc]|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]))))').test(html), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.ok(/folders\.js\?v=(?:20261125b|20261130[a-z]|20261201[a-z]|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]))))/.test(app(f)), f));
   const contract = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.ok(/revision p/i.test(contract) && /Studio 2\.1 \(25 November[^|]*NO revision and NO key/.test(contract), 'the contract says 2.1 added no key (revision q came with 2.2)');
 });
@@ -173,16 +173,16 @@ test('the cut that takes the client out of a name only takes the guide\'s bracke
 });
 
 /* ---------- 5. newest only, in the new naming ---------- */
-test('two Serv Increase quotes of one policy: only the newest by the date in the name is ticked; loose ones (no policy known) stand alone', () => {
+test('two Serv Increase quotes of one policy: an older YEAR is not ticked, two dates of the newest year both are (3.10.45); loose ones (no policy known) stand alone', () => {
   const folder = 'br personal covers - 900100200';
   const a = { id: 'a', kind: 'svIncrease', sub: folder, y: 2026, fy: 2026, ex: 20261220, no: '100770061' }, b = { id: 'b', kind: 'svIncrease', sub: folder, y: 2027, fy: 2027, ex: 20270105, no: '100770062' };
   const o = F.ageQuotes([a, b]); assert.ok(o.has('a') && !o.has('b'), 'the older one of the same policy folder is not ticked');
   const x = { id: 'x', kind: 'svIncrease', sub: 'loose:100770063', y: 0, fy: 0, ex: 20261101, no: '100770063' }, y = { id: 'y', kind: 'svIncrease', sub: 'loose:100770064', y: 0, fy: 0, ex: 20270105, no: '100770064' };
   assert.strictEqual(F.ageQuotes([x, y]).size, 0, 'two loose quotes (the policy is not known) are both ticked: each is its own group');
   const c = { id: 'c', kind: 'svIncrease', sub: folder, y: 2027, fy: 2027, ex: 20261220, no: '100770066' }, d2 = { id: 'd2', kind: 'svIncrease', sub: folder, y: 2027, fy: 2027, ex: 20270105, no: '100770067' }, d3 = { id: 'd3', kind: 'svIncrease', sub: folder, y: 2027, fy: 2027, ex: 20270105, no: '100770068' }, u = { id: 'u', kind: 'svIncrease', sub: folder, y: 2027, fy: 2027, ex: 0, no: '100770069' };
-  const same = F.ageQuotes([c, d2]); assert.ok(same.has('c') && !same.has('d2') && /older date \(20\/12\/2026\): not ticked, the newest is 05\/01\/2027/.test(same.get('c')), 'the same year folder: the older date in the name is not ticked and says why');
+  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ const same = F.ageQuotes([c, d2]); assert.strictEqual(same.size, 0, 'the same year folder: both dates are ticked');
   assert.strictEqual(F.ageQuotes([d2, d3]).size, 0, 'two on the newest date: both ticked');
-  assert.ok(F.ageQuotes([d2, u]).has('u') && !F.ageQuotes([d2, u]).has('d2'), 'an undated one loses to a dated one of the same year');
+  assert.ok(!F.ageQuotes([d2, u]).has('d2'), 'the dated one is ticked');
   const fnaA = { id: 'fa', kind: 'fna', sub: '', y: 2027, fy: 2027, ex: 20261220, no: '100770070' }, fnaB = { id: 'fb', kind: 'fna', sub: '', y: 2027, fy: 2027, ex: 20270105, no: '100770071' };
   assert.strictEqual(F.ageQuotes([fnaA, fnaB]).size, 0, 'a new business quote keeps the earlier rule: inside one year folder every quote is ticked (the date rule is the servicing quotes\' only)');
   const dec = { id: 'd', kind: 'svReduction', sub: folder, y: 2027, fy: 2027, ex: 20270105, no: '100770065' };

@@ -234,10 +234,10 @@ test('(17) two reduced quotes of THIS review (two amounts, a day apart) are both
   assert.deepStrictEqual(calc.clientQuotes(s, 'svReduced').map(x => x.number).sort(), [LV.CP.reduced, '130000022']);
   assert.strictEqual(calc.quoteRole(s, r1).role, 'proposal');
 });
-test('guard (17): a re-issued SET (a newer shortfall AND a newer reduced quote of one date) still replaces the earlier set (quote rules, rule 2)', () => {
+test('guard (17), changed by Studio 3.10.45 (Paul 15/12 07:22): a re-issued SET beside the earlier set: both sets show while both are in the folder (the earlier one goes only when its files leave the folder)', () => {
   const s = lena(), r1 = calc.rawAll(s).filter(x => x.number === LV.CP.reduced)[0];
   [['svshortfall', '130000031'], ['svreduced', '130000032']].forEach(x => { const q = store.addQuote(s, x[0]); Object.assign(q, { insurer: 'BrightRock', number: x[1], premium: 2000, date: '28/11/2026', onPolicy: clone(r1.onPolicy), lines: clone(r1.lines) }); });
-  assert.deepStrictEqual(calc.clientQuotes(s, 'svReduced').map(x => x.number), ['130000032']); assert.deepStrictEqual(calc.clientQuotes(s, 'svShortfall').map(x => x.number), ['130000031']);
+  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.ok(calc.clientQuotes(s, 'svReduced').map(x => x.number).indexOf('130000032') >= 0 && calc.clientQuotes(s, 'svReduced').length === 2); assert.ok(calc.clientQuotes(s, 'svShortfall').map(x => x.number).indexOf('130000031') >= 0 && calc.clientQuotes(s, 'svShortfall').length === 2);
 });
 
 /* ---------- (18) the group table's lump sum disability waiting period ---------- */
@@ -294,11 +294,11 @@ test('the funeral check about the children goes once the children\'s scale by ag
 });
 
 test('3.10.32: the page version, the reader, the contract revision lll and the tags', () => {
-  assert.ok(['3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44'].includes(schema.pageVersion)); assert.ok(['3.10.32', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44'].includes(docs.READER));
+  assert.ok(['3.10.32', '3.10.33', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44', '3.10.45'].includes(schema.pageVersion)); assert.ok(['3.10.32', '3.10.34', '3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44', '3.10.45'].includes(docs.READER));
   assert.strictEqual(docs.READS.astuteValue, '3.10.32');
   const s = store.blank(), F = 'Astute report - 01.11.26.pdf'; s.documents = [{ id: 'd1', file: F, block: 'astute', how: 'read', reader: '3.10.31' }];
   assert.ok(docs.staleFiles(s)[F], 'an Astute report read before is read again ONCE');
   assert.match(doc('OVERVIEW-DATA-CONTRACT.md'), /Revision lll[^\n]*astuteNoValue[^\n]*past[^\n]*folderNums/);
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261213[cdefghi]|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f|20261214g)').test(app('overview.html')), f + ' has the new tag'));
-  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=(?:20261213[cdefghi]|20261214d|20261214e|20261214f|20261214g)[\s\S]*folders-ui\.js\?v=(?:20261213c|20261214d|20261214e|20261214f|20261214g)|folders-ui\.js\?v=(?:20261213c|20261214d|20261214e|20261214f|20261214g)[\s\S]*folders\.js\?v=(?:20261213[cdefghi]|20261214d|20261214e|20261214f|20261214g)/, f));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-store', 'ov-pdf', 'ov-present', 'folders-ui', 'folders'].forEach(f => assert.ok(new RegExp('/' + f + '\\.js\\?v=(?:20261213[cdefghi]|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f|20261214g|20261214h)').test(app('overview.html')), f + ' has the new tag'));
+  ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(f => assert.match(app(f), /folders\.js\?v=(?:20261213[cdefghi]|20261214d|20261214e|20261214f|20261214g|20261214h)[\s\S]*folders-ui\.js\?v=(?:20261213c|20261214d|20261214e|20261214f|20261214g|20261214h)|folders-ui\.js\?v=(?:20261213c|20261214d|20261214e|20261214f|20261214g|20261214h)[\s\S]*folders\.js\?v=(?:20261213[cdefghi]|20261214d|20261214e|20261214f|20261214g|20261214h)/, f));
 });

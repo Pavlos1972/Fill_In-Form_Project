@@ -23,14 +23,16 @@ function savedWithClaim() {
   return s;
 }
 
-test('3.10.44 (1): a saved overview holding a policy read earlier from a claim payment file (it had taken a Fact Find row) opens without it, with one Checks line; the Fact Find row is back as its own line', () => {
+test('3.10.44 (1): a saved overview holding a policy read earlier from a claim payment file (it had taken a Fact Find row) opens without it, with one Checks line; the Fact Find row is a claim payment too (3.10.45)', () => {
   const s = store.fromJSON(JSON.stringify(savedWithClaim()));
   const gone = s.blocks.policies.items.filter(i => i.src && i.src.file === CLAIM)[0];
   assert.ok(gone && gone.removed === true, 'removed (kept in the file)');
   assert.ok(!calc.active(s.blocks.policies.items).some(i => i.src && i.src.file === CLAIM));
   assert.ok((s.guardFix || []).some(x => x.id === gone.id && /not a policy schedule/.test(x.text)), 'the Checks line');
-  const back = calc.active(s.blocks.policies.items).filter(i => /liberty/i.test(i.insurer));
-  assert.equal(back.length, 1); assert.equal(back[0].st, 'ff'); assert.ok(back[0].ffKey && !back[0].policyNo);
+  /* Studio 3.10.45 (1, the Fix Skills chat's retest of 3.10.44): the Fact Find row the claim payment had taken IS the claim payment: it is never drawn as a policy waiting for its schedule (kept in the file, removed, claimRow) */
+  assert.equal(calc.active(s.blocks.policies.items).filter(i => /liberty/i.test(i.insurer)).length, 0);
+  const back = s.blocks.policies.items.filter(i => /liberty/i.test(i.insurer) && i.ffKey);
+  assert.equal(back.length, 1); assert.equal(back[0].removed, true); assert.equal(back[0].claimRow, CLAIM);
   assert.equal(new Set(s.blocks.policies.items.map(i => i.id)).size, s.blocks.policies.items.length, 'no two items share an id');
 });
 
@@ -83,6 +85,6 @@ test('3.10.44 (3): Loadings and/or exclusions chosen, the box lists loadings rea
 
 test('3.10.44: the version and the tags', () => {
   const html = src('overview.html');
-  assert.equal(schema.PAGE_VERSION || schema.pageVersion, '3.10.44');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214g') >= 0, f));
+  assert.ok(['3.10.44', '3.10.45'].includes(schema.PAGE_VERSION || schema.pageVersion));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214g') >= 0 || html.indexOf('js/' + f + '.js?v=20261214h') >= 0, f));
 });

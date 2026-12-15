@@ -66,12 +66,12 @@ test('the FNA: the latest of an earlier review is Background while there is none
   assert.strictEqual(role(sv, n26), 'proposal');
 });
 
-test('a newer quote of the same kind on the same policy replaces the older one (every servicing block, not only the FNA)', () => {
+test('Studio 3.10.45: two quotes of the same kind on the same policy of this review are both shown (the newest-only rule is gone)', () => {
   const s = marsh(); s.blocks.policies.items.push(Object.assign(store.newItem ? store.newItem('policy') : {}, { id: 'p1', insurer: 'BrightRock', policyNo: '700000001', lines: [] }));
   const a = add(s, 'svincrease', '120000050', '21/11/2026'), b = add(s, 'svincrease', '120000051', '24/11/2026');
   a.onPolicy = b.onPolicy = { id: 'p1', number: '700000001' };
-  assert.strictEqual(nums(calc.shownQuotes(s, 'svIncrease')), '120000051');
-  assert.strictEqual(calc.quoteRole(s, a).why, 'Replaced by a newer straight increase quote');
+  /* Studio 3.10.45 (Paul's rule 15/12 07:22: every recent quote in the folder is presented; the newest-only rule is gone) */ assert.strictEqual(nums(calc.shownQuotes(s, 'svIncrease')), '120000050,120000051');
+  assert.notStrictEqual(calc.quoteRole(s, a).role, 'history');
   const r1 = add(s, 'reduced', '120000052', '21/11/2026'), r2 = add(s, 'reduced', '120000053', '24/11/2026');
   assert.strictEqual(nums(calc.shownQuotes(s, 'reduced')), '120000052,120000053', 'new business reduced quotes at two spends are both shown');
 });
@@ -98,8 +98,8 @@ test('a group statement from before this review carries a small year chip on the
 });
 
 test('the page is 2.5 (the decimal after 2.4), the layout stays 0.1, no key is added: the role is worked out, the effective date is the start date', () => {
-  assert.ok(/^(2\.[56789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
-  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefg]))))').test(html), f));
+  assert.ok(/^(2\.[56789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat('2.5') > parseFloat('2.4'));
+  const html = app('overview.html'); ['ov-schema', 'ov-calc', 'ov-store', 'ov-pres', 'ov-pdf', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(20261201d|20261201e|20261201f|20261201g|20261201i|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]))))').test(html), f));
   const s = marsh(); add(s, 'reduced', '120000080', '21/11/2026', { status: 'notaccepted' });
   const j = JSON.parse(store.toJSON(s)); assert.ok(!('role' in j.blocks.reduced.quotes[0]), 'the role is not stored');
 });

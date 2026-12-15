@@ -597,6 +597,9 @@
     return { exact: d, year: yf, sort: d || yf * 10000 };
   }
   /* Of some files, the NEWEST (by dateKey; a tie on the date goes to the one whose name says summary, schedule or statement; a tie that is still a tie is SAID and nothing is picked: tied lists them). Returns { file, tie, tied }. */
+  /* Studio 3.10.45 (1): a claim payment (an ICB / income disability / income protection payment or pay-out, a claim payment letter) or a list of payments, by its file name; the Studio's ov-calc claimPaper / paymentsList say the same */
+  function payPaper(name) { var x = String(name == null ? '' : name).toLowerCase().replace(/\.[a-z0-9]{2,5}$/, ''); if (/change[ _-]*moment|cmpo/.test(x)) return false; return /(^|[^a-z])(icb[ _-]+)?payments([^a-z]|$)|payment[ _-]+(history|advice|list)|premium[ _-]+history|debit[ _-]+order[ _-]+(advice|history|schedule)/.test(x) || /claim[ _-]*(?:payment|pay[ _-]?out|paid|statement|settlement|letter|advice|approval|confirmation)|icb[ _-]*(?:claim|payment)|disability[ _-]*claim|(?:income[ _-]*)?disability[ _-]*(?:income[ _-]*|benefit[ _-]*)?pay(?:ments?|[ _-]?outs?)(?![a-z])|income[ _-]*protect(?:ion|or)[ _-]*(?:benefit[ _-]*)?pay(?:ments?|[ _-]?outs?)(?![a-z])/.test(x); }
+  function insurerOf(text) { var h = insurerIn(String(text == null ? '' : text), false); return h ? h.c : ''; }
   function newestOf(files) {
     /* Studio 3.10.34 (item 12, the Fix Skills chat 13/12): the NEWEST by date (year folder, then the date in the name) wins among a policy's schedules and statements; a name word (PS, IS, schedule, statement) only breaks a tie on
        the same date. A file in the policy's own Policy Schedules (or Statements) folder is a schedule whatever its name ('2026\OM RA - <n> - 19.11.26' lost to '2024\OM RA PS - <n> - 25.10.24'); a rate of return report never is. */
@@ -605,7 +608,8 @@
     var c = (files || []).filter(function (f) { return f && f.role !== 'manual'; }).map(function (f) { var k = f.key || dateKey(f.name, f.rel), nn = norm(f.name); return { f: f, s: k.sort, w: /summary|schedule|s(a)?tatement/.test(nn) ? 3 : /(^|[^a-z])(ps|is)([^a-z]|$)/.test(nn) ? 2 : 1, ror: ROR.test(nn), strong: SCHEDULE_NAME.test(nn) || (inSched(f) && !ROR.test(nn) && !/letter|notice|change|form|quote|fna/.test(nn)) }; });
     if (c.some(function (x) { return !x.ror && x.strong; })) c = c.filter(function (x) { return !x.ror; });          // a return report only when there is no schedule or statement
     if (c.some(function (x) { return x.strong; })) c = c.filter(function (x) { return x.strong; });
-    c = c.filter(function (x) { return !/change\s*(of\s*)?(form|request|instruction)|amendment\s*form|alteration\s*form/.test(norm(x.f.name)); });          /* Studio 3.10.26 (item 4): a change form is never a schedule */
+    c = c.filter(function (x) { return !/change\s*(of\s*)?(form|request|instruction)|amendment\s*form|alteration\s*form/.test(norm(x.f.name)); });
+    c = c.filter(function (x) { return !payPaper(x.f.name); });          /* Studio 3.10.45 (1): a claim payment or a list of payments is never the policy's newest schedule (it is listed, unticked) */          /* Studio 3.10.26 (item 4): a change form is never a schedule */
     var clw = function (x) { return /welcome/.test(norm(x.f.name)) && /^(cl|capital legacy)\b/.test(norm(String((x.f.rel || [])[0] || '')) + ' ' ) || (/welcome/.test(norm(x.f.name)) && /capital legacy/.test(norm(x.f.name))); };          /* Studio 3.10.26 (item 4): a Capital Legacy Welcome Letter IS the plan schedule */
     if (c.some(clw) && !c.some(function (x) { return x.strong && !clw(x); })) c = c.filter(clw);
     var paper = function (x) { if (clw(x)) return false; var nn = norm(x.f.name); return /letter|notice|welcome/.test(nn) || (/anniversary/.test(nn) && !/schedule|summary|statement/.test(nn)); };          /* Studio 3.10.11 (item 1, Paul 10/12): an anniversary letter or other paperwork is never the newest schedule while a schedule is there */
@@ -647,7 +651,10 @@
     return '';
   }
   /* Studio 3.10.36 (D10, rule 43 / 54: a client may ask for two reduced amounts): every reduced or shortfall quote of the newest year is ticked, whatever its date in that year (never 'older date'); an older YEAR still is not */
-  var ALL_DATES = { svReduced: 1, svShortfall: 1, reduced: 1, shortfallQuote: 1, svreduced: 1, svshortfall: 1, shortfall: 1 };
+  var ALL_DATES = { svReduced: 1, svShortfall: 1, reduced: 1, shortfallQuote: 1, svreduced: 1, svshortfall: 1, shortfall: 1,
+    /* Studio 3.10.45 (Paul's rule 15/12 07:22: a client can always request more than one quote; every recent quote in the folder is presented): every kind of quote of the newest year is ticked, not only the newest date; only an FNA
+       and a goal report keep the newest of their kind (and a guide follows its quote) */
+    comparative: 1, proposed: 1, svIncrease: 1, svReduction: 1, svChange: 1, svincrease: 1, svreduction: 1, svchange: 1 };
   function ageQuotes(entries) {
     var older = new Map(), maxY = {}, byFolder = {}, dated = {}, list = entries || [];
     var gk = function (x) { return x.kind + (x.sub ? '|' + x.sub : ''); };                                      // a group: a kind, and for proposals and goal reports the product or kind of report (round 1.8); every other kind is one group
@@ -999,7 +1006,7 @@
   return { nameClient: nameClient, pathClient: pathClient,
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, shorterNames: shorterNames, fittingName: fittingName, tooLongText: tooLongText,
-    latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
+    latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, payPaper: payPaper, insurerOf: insurerOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
     listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dirOf: dirOf, ensureFactFindYear: ensureFactFindYear, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, reasonDocuments: reasonDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };
