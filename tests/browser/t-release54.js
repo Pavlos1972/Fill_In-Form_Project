@@ -100,7 +100,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     await p.evaluate(i => OV.app.go(i), id); await p.waitForTimeout(50);
     const w = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth, mainOver: (() => { const m = document.querySelector('#main'); return m.scrollWidth > m.clientWidth + 1; })() }));
     ok(w.sw <= w.iw + 1 && !w.mainOver, '4. no sideways scroll bar on ' + id + ' (page ' + w.sw + ' of ' + w.iw + ')');
-    const wraps = await p.evaluate(() => [...document.querySelectorAll('.ovt .a')].filter(e => getComputedStyle(e).whiteSpace !== 'nowrap').length);
+    const wraps = await p.evaluate(() => [...document.querySelectorAll('.ovt .a')].filter(e => (!e.closest('td.need') || e.classList.contains('amt')) && getComputedStyle(e).whiteSpace !== 'nowrap').length);          // Studio 3.10.49 item 5: a need's NAME, description and bank (text in the need cell) wrap inside their cell; every amount stays on one line
     ok(wraps === 0, '4. every amount on ' + id + ' is kept on one line');
   }
   await p.evaluate(() => OV.app.go('fna')); await p.screenshot({ path: out + '/release54-fna.png', fullPage: true });

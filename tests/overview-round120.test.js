@@ -29,10 +29,10 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 const accepted = (s, q, uw) => { store.setStatus(s, qpath(s, q), 'accepted'); store.setUw(s, qpath(s, q), uw || 'both'); return q; };
 
 test('the page is 1.2 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48))?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49))?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.1'), 'compared as decimals');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c)[a-z])').test(app('overview.html')), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c)[a-z])/.test(app(f)), f));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f)[a-z])').test(app('overview.html')), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f)[a-z])/.test(app(f)), f));
 });
 
 test('the BrightRock column groups and need groups are ONE table (Paul\u2019s final word, 24 November: FOUR separate pillars, never a combined label): death = life cover, permanent = lump sum disability, recover from = income protector ONLY, the additional expense row = severe illness', () => {
@@ -100,10 +100,10 @@ test('the red references are derived from the terms and belong to PILLARS (Paul,
   t.pct = 12.5; assert.deepStrictEqual(tot(q, 'lsd'), ['+12.5% loading']);
 });
 
-test('premium before, after and the difference are derived: the LETTER’s original and revised premium (round 1.3: the letter is the source), else the quote before it and the counter offer’s own premium', () => {
+test('premium before, after and the difference are derived: the signed quote’s premium and the counter offer quote’s OWN printed premium (Studio 3.10.49 item 1, rule 39), the letter’s only when a quote has none', () => {
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600')), c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote;
   let p = calc.counterPremium(s, c); assert.deepStrictEqual([p.before, p.after, p.diff, p.pct], [5000, 5420, 420, 8.4], 'only the letter is loaded: its revised premium');
-  c.premium = 5420.01; p = calc.counterPremium(s, c); assert.deepStrictEqual([p.after, p.diff], [5420, 420], 'the counter offer quote prints the loaded premium a cent off the letter: the letter wins');
+  c.premium = 5420.01; p = calc.counterPremium(s, c); assert.deepStrictEqual([p.after, p.diff], [5420.01, 420.01], 'Studio 3.10.49 item 1 (rule 39): the counter offer quote prints the loaded premium a cent off the letter: the QUOTE wins');
   q.premium = null; p = calc.counterPremium(s, c); assert.strictEqual(p.before, 5000, 'no premium on the original quote: the letter’s original premium');
   q.premium = 4999.99; p = calc.counterPremium(s, c); assert.strictEqual(p.before, 4999.99, 'Studio 3.10.23 (rule 39, Paul 12/12 10:21): the premium before is the SIGNED quote\u2019s, to the cent');
   const off0 = c.offer, was = [off0.origPremium, off0.revPremium]; off0.origPremium = null; off0.revPremium = null; p = calc.counterPremium(s, c); assert.deepStrictEqual([p.before, p.after], [4999.99, 5420.01], 'a letter that prints no premium: the quotes fill in'); off0.origPremium = was[0]; off0.revPremium = was[1]; q.premium = 5000;
@@ -172,7 +172,7 @@ test('the counter offer quote is read like any quote into the counter offer with
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600')), c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote;
   const r = docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '400500777', date: '28/11/2026', premium: 5420.01, lines: [LINE, DREAD] }, 'Ruby Cover Proposal 400500777.pdf', { counterOf: q.id });
   assert.strictEqual(r.quote, c, 'into the same counter offer'); assert.strictEqual(calc.counterOffers(s, q).length, 1); assert.strictEqual(s.blocks.fna.quotes.length, 2);
-  assert.strictEqual(c.counterOf, q.id); assert.strictEqual(c.terms.loadings.length, 3, 'the terms read from the letter stay'); assert.strictEqual(c.offer.letter, 'letter.pdf'); assert.strictEqual(c.lines.length, 2); assert.strictEqual(c.premium, 5420, 'a cent off the letter is rounding: the letter’s figure is kept so a card never prints two premiums');
+  assert.strictEqual(c.counterOf, q.id); assert.strictEqual(c.terms.loadings.length, 3, 'the terms read from the letter stay'); assert.strictEqual(c.offer.letter, 'letter.pdf'); assert.strictEqual(c.lines.length, 2); assert.strictEqual(c.premium, 5420.01, 'Studio 3.10.49 item 1 (rule 39): the quote’s own printed premium, a cent off the letter, is kept; premiumWarning names the letter’s');
   // the same number as an ordinary quote: never merged
   const s2 = fresh(), a = quote(s2, 'fna', '555666777'); const r2 = docs.applyQuote(s2, 'fna', { insurer: 'BrightRock', number: '555666777', premium: 1, lines: [LINE] }, 'x.pdf', { counterOf: a.id });
   assert.notStrictEqual(r2.quote, a); assert.strictEqual(r2.quote.counterOf, a.id);

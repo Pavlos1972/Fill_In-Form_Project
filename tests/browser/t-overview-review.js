@@ -11,7 +11,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     bfred: [{ d: { req: 'Request a quote', type: 'Servicing', amt: 'R 1 400.00' } }], raq: [{ d: { req: 'Request a quote', ins: 'Old Mutual', monthly: '5000', lump: '' } }], invq: [] } };
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctxA = await b.newContext({ viewport: { width: 1600, height: 900 } }); await require('./answer-type.js')(ctxA); const p = await ctxA.newPage();          // Studio 3.10: the personal-or-business question answered Personal
+  const ctxA = await b.newContext({ viewport: { width: 1600, height: 900 } }); await require('./answer-type.js')(ctxA); await require('./allpages.js')(ctxA); const p = await ctxA.newPage();          // Studio 3.10: the personal-or-business question answered Personal
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   p.on('dialog', d => d.accept());
   await p.goto('file://' + dir + '/overview.html'); await p.waitForTimeout(400); await p.evaluate(() => OV.app.openAll());          // the page starts folded (See more); this test is about what is inside
@@ -21,7 +21,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     const mine = s.blocks.policies.items.filter(i => i.wr)[0]; mine.insurer = 'BrightRock'; mine.policyNo = 'P-555'; mine.premium = 900; mine.lines.push(OV.store.newLine('household', { life: { lump: 600000, monthly: 4000 } }));
     A.redraw();
   }, JSON.stringify(FFJ));
-  const text = sel => p.evaluate(s => document.querySelector(s).innerText, sel);
+  const text = sel => p.evaluate(s => s === '#pSlide' && window.__allText ? window.__allText(s) : document.querySelector(s).innerText, sel);          // Studio 3.10.49: a Presentation page split into sub-tabs is read on every sub-tab
   const checks = () => p.evaluate(() => document.querySelector('#checks').textContent);                 // the folded list of every individual check is in it too
 
   /* ---- 1. a pay-out typed under a BrightRock quote ---- */

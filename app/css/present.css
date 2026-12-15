@@ -53,9 +53,9 @@
 .pres .badge.notaccepted, .pres .badge.declined, .pres .badge.medical { background: #fce8e5; border-color: #e09a92; color: var(--red); }
 .pres .badge.underwriting { background: var(--wr-soft); border-color: var(--wr); color: var(--wr-deep); }
 .pres .ptools { display: flex; align-items: center; gap: 12px; margin: 0 2px 10px; flex-wrap: wrap; }
-.pres .psub { background: none; color: var(--muted); border: none; border-bottom: 3px solid transparent; padding: 6px 12px; font-size: 15px; font-weight: 600; transition: color .15s, border-color .15s; }
-.pres .psub:hover { color: var(--wr-deep); }
-.pres .psub.on { color: var(--wr-deep); border-bottom-color: var(--or); }
+.pres .psub, .pres .ppg { background: none; color: var(--muted); border: none; border-bottom: 3px solid transparent; padding: 6px 12px; font-size: 15px; font-weight: 600; transition: color .15s, border-color .15s; }
+.pres .psub:hover, .pres .ppg:hover { color: var(--wr-deep); }
+.pres .psub.on, .pres .ppg.on { color: var(--wr-deep); border-bottom-color: var(--or); }
 .pres .phint { color: var(--muted); font-size: 14px; }
 
 /* the pills that highlight a column (a light orange fill with orange side lines) and the Key points on / off switch */
@@ -505,6 +505,9 @@
 /* Studio 3.10.2 (item 3): the policy sub-tabs of Your risk policy and Business cover */
 .pres .polsubs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .pres .polsubs .poltab { font-size: 15px; padding: 7px 14px; }
+/* Studio 3.10.49: a page taller than the screen is split into sub-tabs of its own (never shrunk, never scrolled), in the same style */
+.pres .ppages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.pres .ppages .ppg { font-size: 15px; padding: 7px 14px; }
 .pres .feeln { display: block; font-weight: 400; font-size: 12px; color: #4a5a66; }
 /* Studio 3.10.5 (item 4) */
 .pres small.ipced.ok { color: #2d6a3e; font-weight: 700; display: block; }

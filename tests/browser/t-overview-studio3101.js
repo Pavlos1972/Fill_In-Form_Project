@@ -15,7 +15,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs of its own
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   const main = () => p.evaluate(() => document.querySelector('#main').innerText.replace(/\s+/g, ' '));
   const pdfText = async (name) => { const b64 = await p.evaluate(() => { const d = OV.app.makePdf(); const ab = d.output('arraybuffer'); let s = ''; const u = new Uint8Array(ab); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }); fs.writeFileSync(out + '/' + name, Buffer.from(b64, 'base64')); return cp.execFileSync('pdftotext', ['-layout', out + '/' + name, '-']).toString(); };
@@ -53,7 +53,7 @@ srv.listen(0, async () => {
     /* the Presentation */
     await p.click('#btnPresent'); await p.waitForTimeout(600);
     await p.evaluate(() => OV.present.go('business')); await p.waitForTimeout(400);
-    const pr = await p.evaluate(() => { const t = document.querySelector('#pSlide table.bizpols'); return t ? { rows: t.querySelectorAll('tbody tr[data-act="pol"]').length, txt: t.innerText.replace(/\s+/g, ' '), views: t.querySelectorAll('.dvbtn, .dvp').length, all: document.querySelector('#pSlide').innerText.replace(/\s+/g, ' ') } : null; });
+    const pr = await p.evaluate(() => { const t = document.querySelector('#pSlide table.bizpols'); return t ? { rows: t.querySelectorAll('tbody tr[data-act="pol"]').length, txt: t.innerText.replace(/\s+/g, ' '), views: t.querySelectorAll('.dvbtn, .dvp').length, all: window.__allText('#pSlide').replace(/\s+/g, ' ') } : null; });
     ok(pr && pr.rows === 2 && /Total business cover/.test(pr.all), 'Presentation Business: both policies in the policies table with its own Total row');
     ok(pr && pr.views >= 2, 'Presentation: each business policy has its View button (or Document not linked)');
     ok(/Keyman policy/.test(pr ? pr.txt : '') && /Buy and sell policy/.test(pr ? pr.txt : ''), 'Presentation: the type labels');

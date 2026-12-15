@@ -29,8 +29,8 @@ const mkLetter = o => Object.assign({ originalNumber: '400500600', revisedNumber
 const problems = s => check.run(s, { ran: true, done: { fna: true } }).problems;
 
 test('the page is 1.3 (the layout stays 0.1), the changed scripts carry new tags', () => {
-  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48))?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
-  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-check'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[n-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c)[a-z])').test(app('overview.html')), f));
+  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49))?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
+  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-check'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[n-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f)[a-z])').test(app('overview.html')), f));
 });
 
 test('(e) Paul\u2019s FOUR pillars, ONE table: death = life cover, permanent = lump sum disability, recover from = income protector ONLY, the additional expense row = severe illness whatever column it is printed under; no combined label anywhere', () => {
@@ -69,7 +69,7 @@ test('(e) a file saved by 1.2 (the old labels stored on the rows) opens with the
   assert.strictEqual(calc.termBenefit({ benefit: 'Life cover' }), 'Life cover', 'a typed row'); assert.strictEqual(calc.termBenefit({ applies: [{ need: 'needs', column: 'death' }] }), 'Life cover');
 });
 
-test('(d) the letter is the source of the before and after premium: the counter offer quote takes the letter\u2019s figure in BOTH orders of reading, so one figure is on the card, in the issued policy and in the premium before and after; what the proposal printed is kept and a difference, even a cent, is warned (round 1.3, Paul 25 November)', () => {
+test('(d) Studio 3.10.49 item 1 (rule 39, Paul 10/12): the counter offer QUOTE\u2019s own printed premium is the premium in BOTH orders of reading, one figure on the card, in the issued policy and in the premium before and after; the letter\u2019s figure is named in a warning when it differs, even a cent (until 3.10.48 the letter was the source, round 1.3)', () => {
   const read = (letterFirst, quotePremium) => {
     const s = fresh(), q = accepted(s, quote(s, '400500600')); let c;
     const letter = () => docs.applyCounterLetter(s, q, mkLetter(), 'letter.pdf').quote, cq = () => docs.applyQuote(s, 'fna', { insurer: 'BrightRock', number: '400500777', premium: quotePremium, lines: [LINE, DREAD] }, 'Cover Proposal 400500777.pdf', { counterOf: q.id }).quote;
@@ -78,16 +78,16 @@ test('(d) the letter is the source of the before and after premium: the counter 
   };
   [true, false].forEach(first => {
     const { s, q, c } = read(first, 5420.01), p = calc.counterPremium(s, c);
-    assert.strictEqual(calc.counterOffers(s, q).length, 1, 'one counter offer'); assert.strictEqual(c.premium, 5420, 'the quote’s figure is the letter’s: ' + (first ? 'letter first' : 'quote first'));
-    assert.deepStrictEqual([p.before, p.after, p.diff], [5000, 5420, 420]); assert.strictEqual(p.after, c.premium, 'the same figure');
+    assert.strictEqual(calc.counterOffers(s, q).length, 1, 'one counter offer'); assert.strictEqual(c.premium, 5420.01, 'the quote’s own printed figure: ' + (first ? 'letter first' : 'quote first'));
+    assert.deepStrictEqual([p.before, p.after, p.diff], [5000, 5420.01, 420.01]); assert.strictEqual(p.after, c.premium, 'the same figure');
     assert.strictEqual(c.offer.quotePremium, 5420.01, 'the figure the revised Cover Proposal printed is kept');
     const w1 = problems(s).filter(x => x.id === 'counter.premium'); assert.strictEqual(w1.length, 1, 'a cent is a warning now'); assert.ok(/5[ , ]?420\.01/.test(w1[0].message) && /5[ , ]?420\.00/.test(w1[0].message), 'it names both figures: ' + w1[0].message);
     assert.ok(calc.premiumWarning(s, c).length > 0, 'and so does the card\u2019s own warning');
     store.setPath(s, qpath(s, c) + '.policyNo', '900800700', 'text'); store.setPath(s, qpath(s, c) + '.startDate', '01/12/2026', 'date'); store.setStatus(s, qpath(s, c), 'accepted');
-    const pol = calc.policies(s).filter(x => x.derived)[0]; assert.ok(pol, 'the accepted counter offer is the policy'); assert.strictEqual(pol.item.premium, 5420, 'the issued policy shows the same figure');
+    const pol = calc.policies(s).filter(x => x.derived)[0]; assert.ok(pol, 'the accepted counter offer is the policy'); assert.strictEqual(pol.item.premium, 5420.01, 'the issued policy shows the same figure');
   });
-  // a real difference is never hidden either: the letter's figure is the premium everywhere, the proposal's own is kept and named
-  const { s, c } = read(true, 5500); assert.strictEqual(c.premium, 5420, 'the letter\u2019s figure'); assert.strictEqual(c.offer.quotePremium, 5500); assert.strictEqual(calc.counterPremium(s, c).after, 5420);
+  // a real difference is never hidden either: the quote's own figure is the premium everywhere, the letter's is named
+  const { s, c } = read(true, 5500); assert.strictEqual(c.premium, 5500, 'the quote\u2019s own figure'); assert.strictEqual(c.offer.quotePremium, 5500); assert.strictEqual(calc.counterPremium(s, c).after, 5500);
   const pr = problems(s).filter(x => x.id === 'counter.premium'); assert.strictEqual(pr.length, 1); assert.ok(/R\s?5[ , ]?420/.test(pr[0].message) && /R\s?5[ , ]?500/.test(pr[0].message), pr[0].message);
   // the same figures: no warning
   const same = read(true, 5420); assert.strictEqual(problems(same.s).filter(x => x.id === 'counter.premium').length, 0); assert.strictEqual(calc.premiumWarning(same.s, same.c), '');
@@ -96,14 +96,14 @@ test('(d) the letter is the source of the before and after premium: the counter 
   assert.deepStrictEqual([calc.counterPremium(s2, c2).before, calc.counterPremium(s2, c2).after], [5000, 5300]);
 });
 
-test('(d) a file the skill built or one saved by 1.2 opens with ONE premium too (settleAll): the quote before the letter takes the letter\u2019s figure when a cent apart, the counter offer quote always does and the proposal\u2019s own figure is warned about; a real difference on the BEFORE side is left and said', () => {
+test('(d) a file the skill built or one saved by 1.2 opens (settleAll) with each quote\u2019s OWN printed premium (Studio 3.10.49 item 1, rule 39): a cent off the letter is warned about on the counter offer; a real difference on the BEFORE side is left and said', () => {
   const s = fresh(), q = accepted(s, quote(s, '400500600')), c = docs.applyCounterLetter(s, q, mkLetter(), 'letter.pdf').quote;
   q.premium = 4999.99; c.premium = 5420.01;                                                                  // what a 1.2 file or the skill\u2019s file can hold: each quote\u2019s own figure, a cent off the letter
-  const o = store.fromJSON(store.toJSON(s)); assert.ok(check.settleAll(o) >= 2, 'settleAll puts both right');
+  const o = store.fromJSON(store.toJSON(s)); check.settleAll(o);
   const oq = o.blocks.fna.quotes[0], oc = o.blocks.fna.quotes[1];
   // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
-  assert.deepStrictEqual([oq.premium, oc.premium], [5000, 5420], 'the original\u2019s bar and the counter offer\u2019s bar show the letter\u2019s figures');
-  const p = calc.counterPremium(o, oc); assert.deepStrictEqual([p.before, p.after, p.diff], [5000, 5420, 420]);
+  assert.deepStrictEqual([oq.premium, oc.premium], [4999.99, 5420.01], 'the original\u2019s bar and the counter offer\u2019s bar show their own printed figures');
+  const p = calc.counterPremium(o, oc); assert.deepStrictEqual([p.before, p.after, p.diff], [4999.99, 5420.01, 420.02]);
   const wo = problems(o).filter(x => x.id === 'counter.premium'); assert.strictEqual(wo.length, 1, 'only the revised proposal is warned about (a cent on the before side is rounding)'); assert.ok(/5[ , ]?420\.01/.test(wo[0].message), wo[0].message); assert.strictEqual(oc.offer.quotePremium, 5420.01);
   assert.strictEqual(check.settleAll(o) >= 0 && calc.alignPremiums(o), 0, 'and it is done once'); assert.strictEqual(oc.offer.quotePremium, 5420.01, 'settling again keeps the figure the proposal printed');
   // a real difference on the BEFORE side: left alone, said; Studio 3.10.23 (rule 39): the signed quote\u2019s figure is the one shown as the premium before
@@ -111,11 +111,11 @@ test('(d) a file the skill built or one saved by 1.2 opens with ONE premium too 
   // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
   assert.strictEqual(q2.premium, 5100); assert.strictEqual(calc.counterPremium(s2, c2).before, 5100, 'Studio 3.10.23 (rule 39): the premium before is the signed quote\u2019s');
   const pr = problems(s2).filter(x => x.id === 'counter.premium'); assert.strictEqual(pr.length, 1); assert.ok(/original premium/.test(pr[0].message) && /5[ ,\u00a0]?000/.test(pr[0].message) && /5[ ,\u00a0]?100/.test(pr[0].message), pr[0].message);
-  // the premium before of a SECOND counter offer is the first counter offer\u2019s: aligned the same way
+  // the premium before of a SECOND counter offer is the first counter offer\u2019s own printed premium
   const s3 = fresh(), q3 = accepted(s3, quote(s3, '400500600')), c3 = docs.applyCounterLetter(s3, q3, mkLetter(), 'l1.pdf').quote, d3 = docs.applyCounterLetter(s3, q3, mkLetter({ revisedNumber: '400500888', origPremium: 5420, revPremium: 5600 }), 'l2.pdf').quote;
   c3.premium = 5420.01; d3.premium = 5600.02; check.settleAll(s3);
   // Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here)
-  assert.deepStrictEqual([c3.premium, d3.premium], [5420, 5600]); assert.deepStrictEqual([calc.counterPremium(s3, d3).before, calc.counterPremium(s3, d3).after], [5420, 5600]);
+  assert.deepStrictEqual([c3.premium, d3.premium], [5420.01, 5600.02]); assert.deepStrictEqual([calc.counterPremium(s3, d3).before, calc.counterPremium(s3, d3).after], [5420.01, 5600.02], 'Studio 3.10.49 item 1: each quote\u2019s own printed figure');
 });
 
 test('(c) the letter is the ONLY source of loadings and exclusion numbers: reading the revised proposal, before or after the letter, never adds, changes or removes a term row, whatever the proposal’s own grid says', () => {

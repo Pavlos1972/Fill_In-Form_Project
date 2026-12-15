@@ -204,7 +204,7 @@ test('the description is under the amount on the entry screen, in the PDF and in
 /* ---------- 6. the Presentation tables ---------- */
 test('the Presentation\'s tables: a figure never runs into the next column (it is made smaller until it fits), the money columns of the policies table are wider', () => {
   const pr = app('js/ov-present.js');
-  assert.ok(/function fitAmounts\(sl\)/.test(pr) && /fitAmounts\(sl\); var h = sl\.offsetHeight/.test(pr), 'measured at the slide\'s own size, before it is scaled');
+  assert.ok(/function fitAmounts\(sl\)/.test(pr) && /fitAmounts\(sl\);(?: var h = sl\.offsetHeight|\s*\n\s*var sw = st\.clientWidth)/.test(pr), 'measured at the slide\'s own size, before it is scaled');
   assert.ok(/fs > 10/.test(pr) && /w > room (?:\+ 0\.5|- 1)/.test(pr) && /nextElementSibling\.getBoundingClientRect\(\)\.width/.test(pr), 'down to 10px, never overflowing; "R25,000" and its "p.m." are measured as one line');
   const ui = app('js/ov-ui.js'); assert.ok(/function fitTables\(\)/.test(ui) && /fs > 9/.test(ui) && /fitTables\(\);( paintView\(\);)?\s*\n\s*\}/.test(ui), 'the entry screen has the same rule (down to 9px), after every draw and every redraw of a row');
   assert.ok(/var STD_W = \[15, 11, 12, 11, 12, 10, 9, 6, 5, 9\];/.test(pr) && /POL_W = (?:STD_W|\[13, 11, 10, 9, 10, 10, 11, 7, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 6, 10, 5, 5, 9\]|\[15, 11, 10, 9, 10, 10, 7, 9, 5, 5, 9\]|\[15, 11, 11, 9, 11, 10, 6, 9, 5, 5, 8\]|\[12, 8, 12, 10, 12, 10, 10, 8, 5, 5, 8\]);[\s\S]*tbl\((?:POL_W|PW)/.test(pr), 'the policies table gives its money columns room (Studio 3.4: the ten standard columns, 10 to 11% for each money column, as every lines table)');
@@ -212,7 +212,7 @@ test('the Presentation\'s tables: a figure never runs into the next column (it i
 
 /* ---------- the contract ---------- */
 test('the contract: revision j, the page version 0.92, the layout still 0.1; new: benefits.sev, match "quote", src.kind "followup"', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision j/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });
 

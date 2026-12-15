@@ -40,7 +40,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is read on every sub-tab
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
@@ -68,7 +68,7 @@ srv.listen(0, async () => {
     ok(/Premium: R2,900\.00 \u2192 R3,100\.00/.test(S.text), '(4) the Studio\'s What changed box (Studio 3.10.24 item 4, the banner left the card): Premium: R2,900.00 \u2192 R3,100.00 (the signed premium as before): ' + (S.text.match(/Premium: [^\n]*/) || [''])[0]);
     ok(/Premium: before R ?2,900\.00 p\.m\.\s+\|\s+after R ?3,100\.00 p\.m\./.test(PDF) && !/before R ?2,876\.40/.test(PDF), '(4) the PDF: before R2,900.00, after R3,100.00');
     const PR = await p.evaluate(async () => { OV.present.open(); OV.present.go('map'); await new Promise(z => setTimeout(z, 400)); const sl = () => (document.querySelector('#pSlide') || document.querySelector('#pres')); const card = document.querySelector('.pcard.pcounterc');
-      if (card) card.click(); await new Promise(z => setTimeout(z, 400)); const v = sl().innerText; OV.present.close(); return v; });
+      if (card) card.click(); await new Promise(z => setTimeout(z, 400)); const v = window.__allText('#pSlide'); OV.present.close(); return v; });
     ok(/Premium: before R2,900\.00 p\.m\.\s+\|\s+after R3,100\.00 p\.m\./.test(PR) && !/re-issued|query with/.test(PR), '(4) the Presentation: before R2,900.00, no adviser wording: ' + (PR.match(/Premium: [^\n]*/) || [''])[0]);
     const CK = await p.evaluate(() => OV.app.last.problems.filter(x => /^counter\.(reissue|noload)$/.test(x.id)).map(x => x.id + '|' + x.severity + '|' + x.message));
     ok(CK.length === 1 && CK[0] === 'counter.reissue|amber|BrightRock re-issued the signed quote as CP 130000005 from 01/01/2027 at R2,876.40 (was R2,900.00, signed CP 130000001, start 01/12/2026), difference -R23.60. The counter offer\'s premium before is the signed R2,900.00.', '(4) one amber re-issue check, to the cent; with a loading no premium query: ' + CK.join(' / '));

@@ -2150,7 +2150,7 @@
     t.reason = { text: reason, kind: schema.loadingKindLabel[data.kind] ? data.kind : null, src: src, st: 'verify', by: o.by || 'page' };
     return 'set';
   }
-  /* A counter offer quote that has just been read printed its own premium: it is kept in offer.quotePremium (alignPremiums then makes the letter's figure the one used, and premiumWarning compares the two). */
+  /* A counter offer quote that has just been read printed its own premium: it is kept in offer.quotePremium (the quote's figure is the one used; premiumWarning names the letter's when it differs, Studio 3.10.49 item 1). */
   function notePrinted(c) { if (c && c.counterOf && c.offer && typeof c.offer === 'object' && calc.isNum(c.premium)) c.offer.quotePremium = c.premium; }
   /* What was read has nothing in it (a document that is not the kind said, a scan that could not be read): the caller says so and only records the document. */
   /* Studio 3.5 (Paul 14:47): a figure the schedule or the quote does not print (a debt's monthly instalment, the death-related income portion) is taken, read only, from the client's NEWEST overview and nothing else

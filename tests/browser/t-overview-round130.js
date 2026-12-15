@@ -25,7 +25,7 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs of its own
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = [];
   const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
@@ -75,7 +75,7 @@ srv.listen(0, async () => {
   ok(JSON.stringify(ptot) === JSON.stringify(['+6% loading', '+11% loading|Exclusion 4*', '+14% loading|Exclusion 5*', '+9% loading|Exclusion 4*']), '5. the Presentation\u2019s Loadings and exclusions row carries the same, pillar by pillar: ' + JSON.stringify(ptot));
   await p.screenshot({ path: out + '/r16-pillars-pres.png' });
   await p.click('#pres .psub[data-s=uw]'); await p.waitForTimeout(500);
-  const pu = await p.evaluate(() => document.querySelector('#pres').innerText.replace(/\s+/g, ' '));
+  const pu = await p.evaluate(() => window.__allText('#pres').replace(/\s+/g, ' '));
   ok(/Income protector/.test(pu) && /Lump sum disability/.test(pu) && /Life cover/.test(pu) && /Severe illness/.test(pu) && /Severe illness, income protector/.test(pu) && !/severe illness and income protector/i.test(pu), '5. the Presentation’s terms tab names one pillar for each loading and lists the two pillars of the exclusion');
   await p.screenshot({ path: out + '/r16-pillars-terms.png' }); await p.evaluate(() => OV.present.close());
 
@@ -83,7 +83,7 @@ srv.listen(0, async () => {
   const pdfFile = out + '/r16-pillars.pdf', bytes = await p.evaluate(() => Array.from(new Uint8Array(OV.app.makePdf().output('arraybuffer')))); fs.writeFileSync(pdfFile, Buffer.from(bytes));
   const pages = parseInt(/Pages:\s+(\d+)/.exec(cp.execFileSync('pdfinfo', [pdfFile]).toString())[1], 10), raw = n => cp.execFileSync('pdftotext', ['-f', String(n), '-l', String(n), '-raw', pdfFile, '-']).toString().replace(/\s+/g, ' ');
   let qp = 0; for (let i = 1; i <= pages; i++) { if (!qp && /Counter offer to BrightRock quote CP 400500600/.test(raw(i))) qp = i; }
-  const qt = qp ? raw(qp) : '', after = qt.indexOf('Counter offer'), cq = after >= 0 && qt.indexOf('Counter offer CP 400500777') >= 0 ? qt.slice(qt.indexOf('Counter offer CP 400500777')) : '';          // Studio 3.0: the heading reads "BrightRock Counter offer 400500777 · ..." (spec 8)
+  const qt = qp ? raw(qp) : '', after = qt.indexOf('Counter offer'), cqi = qt.search(/Counter offer (\(COL\) )?CP 400500777/), cq = after >= 0 && cqi >= 0 ? qt.slice(cqi) : '';          // Studio 3.10.49 item 2: the heading reads 'Counter offer (COL)'          // Studio 3.0: the heading reads "BrightRock Counter offer 400500777 · ..." (spec 8)
   ok(qp > 0 && ['+6% loading', '+14% loading', '+9% loading', '+11% loading', 'Exclusion 4*', 'Exclusion 5*'].every(t => cq.indexOf(t) >= 0), '6. the PDF carries every reference of the four pillars (page ' + qp + ')');
   ok(/Loadings and exclusions/.test(cq) && /Life cover \+6% loading/.test(qt) && /Severe illness \+11% loading/.test(qt) && /Lump sum disability \+14% loading/.test(qt) && /Income protector \+9% loading/.test(qt), '6. the PDF’s underwriting summary has a line for each pillar with its loading');
   ok(/4\* Severe illness, income protector No cover for conditions of the lower back/.test(qt) && /5\* Lump sum disability No cover for a hazardous pursuit/.test(qt), '6. and its exclusions: the two pillars of one, the one pillar of the other');

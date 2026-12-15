@@ -42,8 +42,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(400);
   const pr = await p.evaluate(() => {
     const ul = document.querySelector('#pSlide .inshortl'); if (!ul) return null;
-    const tbs = [...document.querySelectorAll('#pSlide table')].filter(t => t.getBoundingClientRect().height > 0), last = tbs[tbs.length - 1].getBoundingClientRect(), r = ul.getBoundingClientRect(), sl = document.querySelector('#pSlide').getBoundingClientRect();
-    return { text: ul.innerText.replace(/\s+/g, ' '), below: r.top >= last.bottom - 1, inSlide: r.left >= sl.left - 1 && r.right <= sl.right + 1, h: r.height };
+    const n = document.querySelectorAll('#pSlide [data-act="ppg"]').length; let k = -1;
+    for (let j = 0; j < n && !ul.getClientRects().length; j++) { document.querySelector('#pSlide [data-act="ppg"][data-pg="' + j + '"]').click(); k = j; }          // Studio 3.10.49: a long page is split into sub-tabs: the one that shows the list
+    const tbs = [...document.querySelectorAll('#pSlide table')], vis = tbs.filter(t => t.getBoundingClientRect().height > 0), r = ul.getBoundingClientRect(), sl = document.querySelector('#pSlide').getBoundingClientRect();
+    const after = tbs.length && tbs.every(t => t.compareDocumentPosition(ul) & Node.DOCUMENT_POSITION_FOLLOWING), lastV = vis.length ? vis[vis.length - 1].getBoundingClientRect() : null;
+    return { text: ul.innerText.replace(/\s+/g, ' '), below: after && (!lastV || r.top >= lastV.bottom - 1), inSlide: r.left >= sl.left - 1 && r.right <= sl.right + 1 && r.bottom <= document.querySelector('#pStage').getBoundingClientRect().bottom + 1, h: r.height, sub: k };
   });
   ok(pr && /Your life cover pays R1 000 000 to your family\. Your premium is R900\.00 p\.m\./.test(pr.text), '(u) Presentation: the approved text of the policy: ' + JSON.stringify(pr));
   ok(pr && pr.below && pr.inSlide && pr.h > 10, '(u) Presentation: it sits under the tables, inside the slide (measured)');

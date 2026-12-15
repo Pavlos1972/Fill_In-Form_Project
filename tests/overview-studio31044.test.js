@@ -85,6 +85,6 @@ test('3.10.44 (3): Loadings and/or exclusions chosen, the box lists loadings rea
 
 test('3.10.44: the version and the tags', () => {
   const html = src('overview.html');
-  assert.ok(['3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48'].includes(schema.PAGE_VERSION || schema.pageVersion));
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214g') >= 0 || html.indexOf('js/' + f + '.js?v=20261214h') >= 0 || html.indexOf('js/' + f + '.js?v=20261215a') >= 0 || html.indexOf('js/' + f + '.js?v=20261215b') >= 0 || html.indexOf('js/' + f + '.js?v=20261215c') >= 0, f));
+  assert.ok(['3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48', '3.10.49'].includes(schema.PAGE_VERSION || schema.pageVersion));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261214g') >= 0 || html.indexOf('js/' + f + '.js?v=20261214h') >= 0 || html.indexOf('js/' + f + '.js?v=20261215a') >= 0 || html.indexOf('js/' + f + '.js?v=20261215b') >= 0 || html.indexOf('js/' + f + '.js?v=20261215c') >= 0 || (html.indexOf('js/' + f + '.js?v=20261215e') >= 0 || html.indexOf('js/' + f + '.js?v=20261215f') >= 0) || html.indexOf('js/' + f + '.js?v=20261215d') >= 0, f));
 });

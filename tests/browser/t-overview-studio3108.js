@@ -32,7 +32,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs of its own
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
@@ -91,7 +91,7 @@ srv.listen(0, async () => {
       const row = hr ? { innerText: hr.innerText + ' ' + (nx ? nx.innerText + ' ' + [...nx.querySelectorAll('input')].map(i => i.value).join(' ') : '') } : null;
       const pdf = OV.app.makePdf().output().replace(/\\([()])/g, '$1');
       const chk = OV.check.run(s, { ran: true }).problems.filter(x => x.id === 'latest.diff').map(x => x.message).join(' ');
-      OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 400)); const pres = (document.querySelector('#pSlide') || document.querySelector('#pres')).innerText; OV.present.close();
+      OV.present.open(); OV.present.go('policies'); await new Promise(r => setTimeout(r, 400)); const pres = window.__allText('#pSlide'); OV.present.close();
       return { row: row ? row.innerText.replace(/\s+/g, ' ') : '', pdf: /Astute 26\/11\/2026/.test(pdf) && /1,050,000\.00/.test(pdf) && /Guaranteed Dependant Protector/.test(pdf), chk, pres: /Astute 26\/11\/2026/.test(pres) && /1,050,000\.00/.test(pres) };
     });
     ok(/1,050,000\.00/.test(L.row) && /Astute 26\/11\/2026/.test(L.row), '(latest) the Studio row shows the November figures and names Astute: ' + L.row.slice(0, 160));

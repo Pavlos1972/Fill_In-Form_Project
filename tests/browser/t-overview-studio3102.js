@@ -26,13 +26,13 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs of its own
   const errs = [], p = await ctx.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('dialog', d => d.accept());
   const main = () => p.evaluate(() => document.querySelector('#main').innerText.replace(/\s+/g, ' '));
   try {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 01.12.26.json'), STATE); await p.waitForTimeout(400);
-    ok(await p.evaluate(() => /^3\.10\.(?:[23456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48)$/.test(OV.schema.pageVersion)), 'page 3.10.2 or 3.10.3');
+    ok(await p.evaluate(() => /^3\.10\.(?:[23456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49)$/.test(OV.schema.pageVersion)), 'page 3.10.2 or 3.10.3');
 
     /* item 1: the page's own PDF reader on a classic overview drawn as rows of cells */
     const r1 = await p.evaluate(async rows => {
@@ -81,19 +81,19 @@ srv.listen(0, async () => {
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(500);
     const subs = await p.evaluate(() => [...document.querySelectorAll('#pSlide .polsubs .poltab')].map(e => e.textContent.trim()));
     ok(subs.length === 3 && subs[0] === 'All policies' && /BrightRock 700700001/.test(subs[1]) && /Liberty 880011223/.test(subs[2]), 'item 3 (Studio 3.10.5: the Capital Legacy plan is on Medical aid, will & short-term, not a sub-tab here): three sub-tabs: ' + subs.join(' | '));
-    const scale = () => p.evaluate(() => ({ k: (m => m ? +m[1] : 1)(/scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform || '')), fits: (e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1)(document.querySelector('#pSlide')), txt: document.querySelector('#pSlide').innerText.replace(/\s+/g, ' ') }));
+    const scale = () => p.evaluate(() => ({ k: (m => m ? +m[1] : 1)(/scale\(([\d.]+)\)/.exec(document.querySelector('#pSlide').style.transform || '')), fits: (e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1)(document.querySelector('#pSlide')), txt: window.__allText('#pSlide').replace(/\s+/g, ' ') }));          // Studio 3.10.49: every sub-tab of a split page
     const seen = [];
     for (let i = 0; i < 3; i++) {
       const sc = await scale(); seen.push(sc);
       ok(sc.k >= 0.55 && sc.fits, 'item 3: sub-tab ' + (i + 1) + ' (' + subs[i] + ') is drawn at ' + sc.k + ' of its design size and fits (the floor is 0.55)');
       await p.screenshot({ path: out + '/s3102-pres-' + (i + 1) + '.png' });
-      if (i < 2) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400); }
+      if (i < 2) { const on = () => p.evaluate(() => (document.querySelector('#pSlide .polsubs .poltab.on') || {}).textContent), was = await on(); for (let k = 0; k < 12 && await on() === was; k++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(250); } }          // Studio 3.10.49: the arrow steps through a split page's own sub-tabs first
     }
     ok(/Total/.test(seen[0].txt) && !/Death-related needs/.test(seen[0].txt), 'item 3: All policies is the summary and its Total row');
-    ok(/Death-related needs/.test(seen[1].txt) && !/assumed/.test(seen[1].txt) && /R2,300\.00/.test(seen[1].txt) && !/880011223/.test(seen[1].txt.replace(/Liberty 880011223/, '')), 'item 3: the BrightRock sub-tab shows only that policy with its full table and its premium as saved (3.10.14: never + R20.00)');
+    ok(/Death-related needs/.test(seen[1].txt) && !/assumed/.test(seen[1].txt) && /R2,300\.00/.test(seen[1].txt) && !/880011223/.test(seen[1].txt.replace(/Liberty 880011223/g, '')), 'item 3: the BrightRock sub-tab shows only that policy with its full table and its premium as saved (3.10.14: never + R20.00)');
     ok(/Lifestyle Protector|880011223/.test(seen[2].txt), 'item 3: the Liberty sub-tab');
     ok(!seen[3] || !/Capital Legacy - estate protection/.test(seen[3].txt), 'item 3 (Studio 3.10.5): no Capital Legacy sub-tab');
-    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
+    for (let k = 0; k < 12 && await p.evaluate(() => document.querySelector('#pTabs .ptab.on').getAttribute('data-tab')) === 'policies'; k++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(250); }          // Studio 3.10.49: past the last policy's own sub-tabs
     ok(await p.evaluate(() => !document.querySelector('#pSlide .polsubs') || !/All policies/.test(document.querySelector('#pSlide').innerText.slice(0, 400))), 'item 3: the arrow key goes on to the next page after the last sub-tab');
     await p.evaluate(() => OV.present.go('policies')); await p.waitForTimeout(300);
     await p.evaluate(() => { const r = document.querySelector('#pSlide table.pols tr[data-act="pol"][data-i="1"]'); r && r.click(); }); await p.waitForTimeout(400);

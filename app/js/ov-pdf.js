@@ -453,12 +453,7 @@
   /* Studio 3.10.29 (Paul's GO 12/12 22:44, item 1): 3.10.21's "only the live counter offer" is WITHDRAWN: the SIGNED quote in full first, the COL in full below it (with its highlighted premium line, item 2), a Reduced COL below
      that with the cover difference table (item 3) */
   function chainOf(state, q) { return calc.clientChain(state, q); }
-  function chainBlock(doc, y, state, x) { y = quoteBlock(doc, y, state, x); y = colLinePdf(doc, y, state, x); return reducedPdf(doc, y, state, x); }
-  function colLinePdf(doc, y, state, c) {
-    var L = calc.colLine(state, c); if (!L) return y;
-    setText(doc, AMBERTXT, 9, true); var lines = doc.splitTextToSize ? doc.splitTextToSize(t(L.text), CW - 6) : [t(L.text)], h = 4.2 * lines.length + 4;
-    doc.setFillColor(255, 243, 205); doc.rect(M, y + 2, CW, h, 'F'); setText(doc, AMBERTXT, 9, true); doc.text(lines, M + 3, y + 6.2); return y + 3 + h;
-  }
+  function chainBlock(doc, y, state, x) { y = quoteBlock(doc, y, state, x); return reducedPdf(doc, y, state, x); }          /* Studio 3.10.49 item 3: the amber 'Compared with the signed quote' block is gone; the counter offer's head prints the premium before / after and the terms per pillar */
   function reducedPdf(doc, y, state, r) {
     var T = calc.reducedTable(state, r); if (!T) return y;
     setText(doc, DEEP, FS.sub, true); doc.text(t('Cover difference: signed quote, counter offer and reduced counter offer'), M, y + 7);

@@ -44,8 +44,9 @@ srv.listen(0, async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 }); await ctx.addInitScript(init);
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
+  await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs
   const errs = [];
-  const p = await ctx.newPage(); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
+  const p = require('./allpages.js').wrap(await ctx.newPage()); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); }); p.on('pageerror', e => { errs.push(String(e)); console.log('PAGEERROR', String(e).slice(0, 400)); }); p.on('dialog', d => d.accept());
   await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-test-key', model: 'claude-test' }));
   const load = (withTerms) => p.evaluate(({ ff, LINE, DEATH, DREAD, LETTER, withTerms }) => {
@@ -81,7 +82,7 @@ srv.listen(0, async () => {
   /* ---- 2. the premium warning ---- */
   const pw = await p.evaluate(sel => ({ warn: (document.querySelector(sel + ' p.premwarn') || { textContent: '' }).textContent, bar: ((document.querySelector(sel + ' p.qdet') || { textContent: '' }).textContent.match(/Monthly premium (R[\d,.]+)/) || []).slice(1) }), CARD);          /* Studio 3.5.3: no box to type a quote's premium; the card's own line */
   ok(/R5,420\.01/.test(pw.warn) && /R5,420\.00/.test(pw.warn) && /letter/.test(pw.warn), '2. a ONE-cent difference gives the amber warning naming both figures: ' + pw.warn);
-  ok(pw.bar.length === 1 && /^R?\s?5[ , ]?420([.,]00)?$/.test(pw.bar[0].trim()), '2. the premium box shows the letter’s figure: ' + JSON.stringify(pw.bar));
+  ok(pw.bar.length === 1 && /^R?\s?5[ ,\u00a0]?420[.,]01$/.test(pw.bar[0].trim()), '2. the premium box shows the quote\u2019s own printed figure (Studio 3.10.49 item 1, rule 39): ' + JSON.stringify(pw.bar));
   const ck = await p.evaluate(() => OV.app.last.problems.filter(x => x.id === 'counter.premium').map(x => x.message)); ok(ck.length === 1 && /5,420\.01/.test(ck[0]), '2. and the Checks say it too');
   await p.locator(CARD).screenshot({ path: out + '/r17-block-noreason.png' });
 
@@ -131,7 +132,7 @@ srv.listen(0, async () => {
   await load(true); await p.waitForTimeout(400);
   await p.evaluate(sel => { const b = document.querySelector(sel + ' [data-see]'); if (b && !document.querySelector(sel + ' .uwdecision')) b.click(); }, CARD); await p.waitForTimeout(300);
   const PB = CARD + ' input[data-p="blocks.reduced.quotes.1.premium"]';
-  ok(await p.evaluate(sel => !!document.querySelector(sel + ' p.premwarn') && /after R5,420(?:\.00)? p\.m\./.test(document.querySelector(sel + ' .premline').textContent), CARD), '2b. before typing: the warning and the line "after R5,420" are there');
+  ok(await p.evaluate(sel => !!document.querySelector(sel + ' p.premwarn') && /after R5,420\.01 p\.m\./.test(document.querySelector(sel + ' .premline').textContent), CARD), '2b. before typing: the warning and the line "after R5,420.01" (the quote\u2019s own figure, 3.10.49 item 1) are there');
   await p.evaluate(() => { OV.store.setPath(OV.app.state, 'blocks.reduced.quotes.1.premium', '5500', 'money'); OV.app.redraw(); }); await p.waitForTimeout(500);          // Studio 3.5.3: no fold to correct a quote by hand (the store's own path, as a corrected reading)
   const pt = await p.evaluate(sel => ({ warn: !!document.querySelector(sel + ' p.premwarn'), line: document.querySelector(sel + ' .premline').textContent, box: (document.querySelector(sel + ' input[data-p="blocks.reduced.quotes.1.premium"]') || { value: '' }).value, q: OV.app.state.blocks.reduced.quotes[1].offer, prem: OV.app.state.blocks.reduced.quotes[1].premium }), CARD);
   ok(!pt.warn && /after R5,500(?:\.00)? p\.m\./.test(pt.line) && pt.q.revPremium === 5500 && pt.q.quotePremium === 5500 && pt.prem === 5500, '2b. a premium typed on the counter offer quote is the adviser\u2019s check of the figure: the warning goes, the line under it and the letter\u2019s stored figure follow at once: ' + JSON.stringify({ warn: pt.warn, line: pt.line.slice(0, 60), rev: pt.q.revPremium }));
@@ -217,6 +218,7 @@ srv.listen(0, async () => {
   const fits2 = () => p.evaluate(() => { const st = document.querySelector('#pStage'), sl = document.querySelector('#pSlide'), r = sl.getBoundingClientRect(), s2 = st.getBoundingClientRect(); return r.bottom <= s2.bottom + 2 && r.top >= s2.top - 2 && st.scrollHeight <= st.clientHeight + 2; });
   const lo = await scaleOf(); ok(await p.evaluate(() => document.querySelectorAll('#pSlide .uwex .exw').length === 3) && await fits2(), '4b. three long wordings open: the slide fits (scale ' + lo.toFixed(2) + ') and never scrolls');
   await p.screenshot({ path: out + '/r17-pres-long-open.png' });
+  await p.evaluate(() => window.__showWith('#pSlide .uwex .exh'));          // Studio 3.10.49: the sub-tab that holds the first wording
   await p.click('#pSlide .uwex:nth-of-type(1) .exh'); await p.click('#pSlide .uwex:nth-of-type(1) .exh'); await p.waitForTimeout(200);
   await p.evaluate(() => { [...document.querySelectorAll('#pSlide .uwex .exh')].slice(0, 2).forEach(b => b.click()); }); await p.waitForTimeout(400);
   const lf = await scaleOf(); ok(await p.evaluate(() => document.querySelectorAll('#pSlide .uwex.shut').length === 1 || document.querySelectorAll('#pSlide .uwex.shut').length === 2) && await fits2() && lf >= lo, '4b. wordings folded: the slide fits and the type is at least as large (scale ' + lf.toFixed(2) + ' against ' + lo.toFixed(2) + ' open)');

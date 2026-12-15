@@ -82,7 +82,7 @@ srv.listen(0, async () => {
     window.FF = FFo;
   };
   const wireOn = pg => pg.evaluate(async () => { const root = await navigator.storage.getDirectory(); window.__rootsById = { 'wr-folder-a': await root.getDirectoryHandle('NB'), 'wr-folder-b': await root.getDirectoryHandle('CF') }; });
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 }); await ctx.addInitScript(init, READS);
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 }); await ctx.addInitScript(init, READS); await require('./allpages.js')(ctx);          // Studio 3.10.49: a long Presentation page is split into sub-tabs
   await require('./answer-type.js')(ctx);          // Studio 3.10: the personal-or-business question answered Personal
   const errs = [];
   const rp = await ctx.newPage(); rp.on('dialog', d => d.accept()); await rp.goto(addr + 'short-risk.html'); await rp.waitForTimeout(500);
@@ -163,9 +163,9 @@ srv.listen(0, async () => {
   await p.click('#btnPresent'); await p.waitForTimeout(400);
   const PT = await p.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), s = OV.app.state; let all = '';
-    for (const id of OV.pres.shownOrder(s)) { OV.present.go(id); await wait(150); all += '\n' + document.querySelector('#pSlide').innerText;
+    for (const id of OV.pres.shownOrder(s)) { OV.present.go(id); await wait(150); all += '\n' + window.__allText('#pSlide') + '\n' + document.querySelector('#pres .pbar').innerText;
       const subs = [...document.querySelectorAll('#pSlide .psub')].map(b => b.getAttribute('data-s'));
-      for (const sb of subs) { const btn = document.querySelector('#pSlide .psub[data-s="' + sb + '"]'); if (btn) { btn.click(); await wait(120); all += '\n' + document.querySelector('#pSlide').innerText; } } }
+      for (const sb of subs) { const btn = document.querySelector('#pSlide .psub[data-s="' + sb + '"]'); if (btn) { btn.click(); await wait(120); all += '\n' + window.__allText('#pSlide') + '\n' + document.querySelector('#pres .pbar').innerText; } } }
     return all;
   });
   STD.forEach(r => ok(want(r.pres, PT.replace(/\s+/g, ' '), r), '10. Presentation ' + r.pres + ': ' + r.item));
