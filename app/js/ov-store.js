@@ -1094,7 +1094,7 @@
   }
   /* Studio 3.10.50 (item 1, WR Skills Fixes 1, Paul's yes 15/12 20:02): a Fact Find personal risk row is tied to its card by its place in the list (ffKey), so a row removed, merged or moved in the Fact Find left cards on the
      wrong rows (an empty 'policy number not on file' card on a row that is now another policy, taking that row's premium). On every open and every Load, first: a row whose notes name a policy number ('From Overview dd/mm:
-     policy number <no>', or typed) is held by the ONE policy of that number; an empty card on that row is removed (one Checks line); a numbered card on a row that is gone, of another insurer or naming another number lets the
+     policy number <no>', or typed) is held by the ONE policy of that number; an empty card on that row is removed (one Checks line); a numbered card on a row that is gone or naming another number lets the
      row go (it is joined again by number, words or order); a row left with no card gets its card back; one row never has two cards. A row with no number is still matched as before. Returns how many changed. */
   function relinkByNumber(state, facts) {
     var B = state && state.blocks, items = B && B.policies && B.policies.items; facts = facts || (state && state.factFind && state.factFind.facts);
@@ -1118,12 +1118,12 @@
       act().forEach(function (x) { if (x !== it && x.ffKey === r.ffKey) { if (empty(x)) drop(x, r, 'its row now holds ' + (calc.nameNo(it.insurer, it.policyNo) || 'another policy')); else unlink(x); } });
       if (it.ffKey !== r.ffKey) { it.ffKey = r.ffKey; delete it.notInFF; n++; }
     });
-    /* 2. a numbered card whose row is gone, of another insurer, or names another number lets the row go; an empty card on a row that is gone is removed */
+    /* 2. a numbered card whose row is gone, or names another number, lets the row go; an empty card on a row that is gone is removed */
     act().forEach(function (x) {
       if (!x.ffKey || !/^risk:/.test(x.ffKey)) return;
       var r = rowOf(x.ffKey), no = r ? calc.ffRowNo(r) : '', mine = String(x.policyNo || '').trim() ? nk(x.policyNo) : '';
       if (!r) { if (empty(x)) drop(x, null, 'its Fact Find row is no longer there'); else unlink(x); return; }
-      if (mine && ((no && no !== mine) || insDiff(x, r.prov))) unlink(x);
+      if (mine && no && no !== mine) unlink(x);          // the key carries the insurer's name, so a moved row never changes the insurer: only another number lets the row go
     });
     /* 3. one row, one card: the policy with a number or a document stays, an empty card goes */
     rows.forEach(function (r) {
