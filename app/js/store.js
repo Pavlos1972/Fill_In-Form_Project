@@ -94,8 +94,8 @@
   }
   /* The client's BrightRock policy in force sets the BrightRock Fractured quote (3.9). A BrightRock policy is a row of the existing personal risk policies whose provider is BrightRock. From the policy (the boxes
      under "Current BrightRock policy" on the BrightRock Risk Calculation page): the ACI value of Life cover, Lump Sum Disability, Income protection and Dread disease is the policy's one figure, its Yearly premium increase
-     (BrightRock is needs-based: the schedule gives one for the whole policy), and the Dread disease cover quoted is the greater of R 500 000.00 and the cover "that you can recover from" on the policy (so R 500 000.00 with
-     no policy, with none on it, or with less). The ABI is never touched. These are defaults (status "preset"): an answer typed or said is never put over; with no BrightRock policy, or nothing on it, a default the policy
+     (BrightRock is needs-based: the schedule gives one for the whole policy), and the Dread disease cover quoted is the greater of R 500 000.00 and the SEVERE ILLNESS cover on the policy (6.7.1: never the "that you can recover from"
+     column, which is the income protector; so R 500 000.00 with no policy, with none or R 0.00 on it, or with less). The ABI is never touched. These are defaults (status "preset"): an answer typed or said is never put over; with no BrightRock policy, or nothing on it, a default the policy
      had set goes back to "?" and to R 500 000.00. */
   var BR_ACI = ['lc_f_aciv', 'pd_f_aciv', 'ip_aciv', 'dd_aciv'], BR_DREAD_MIN = 500000;
   function hasBrightRock(state) { return (state.l.risk || []).some(function (r) { return /bright\s*rock/i.test(String(r.d && r.d.prov || '')); }); }
@@ -139,7 +139,7 @@
       if (from) { if ((t.st === 'preset' || String(t.v || '').trim() === '') && t.v !== from) state.f[id] = { v: from, st: 'preset' }; }          // 6.7 (F15, Paul 14/12): an EMPTY box takes the policy's ACI too, whatever its status (a box marked empty or not asked stayed empty)
       else if (t.st === 'preset' && t.v !== '') state.f[id] = { v: '', st: 'empty' };
     });
-    var d = box('dd_cover'), sc = box('br_dd_cover'); if (!d || !sc) return;
+    var d = box('dd_cover'), sc = box('br_dd_cover'); if (!d || !sc) return;          /* 6.7.1 (Paul 15/12 12:23): br_dd_cover is the policy's SEVERE ILLNESS; R 0 / R 0.00 there counts as empty (no figure), whatever its status: the Dread cover quoted is then R 500 000.00 until the Studio writes the policy's figure */
     var pol = on && String(sc.v || '').trim() !== '' && util.isAmount(sc.v) ? util.num(sc.v) : 0, want = util.formatMoney(String(Math.max(BR_DREAD_MIN, pol)));
     if ((d.st === 'preset' || String(d.v || '').trim() === '') && d.v !== want) state.f.dd_cover = { v: want, st: 'preset' };          // 6.7 (F15): an empty Dread cover box follows the policy too
   }

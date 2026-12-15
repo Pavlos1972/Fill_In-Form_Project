@@ -440,14 +440,14 @@
     { id: 'calc', adv: 1, title: 'BrightRock Risk Calculation', intro: 'How a BrightRock Fractured quote is built. This page is for BrightRock only: standard quotes (every other insurer, and BrightRock standard) are asked for, and described, on Client priorities and quotes needed.', blocks: [
       { strip: 'br' },
       /* The client's BrightRock policy in force (3.9), from the policy schedule in the client's file (BR Cover Summary, "Definition sets and policy structure"): BrightRock is needs-based and gives one figure for the whole policy,
-         the Yearly premium increase, which is the ACI of all four benefits; and the cover "That you can recover from" (the Dread-like cover), summed over the needs. Typed here, or written by a skill that reads the schedule.
+         the Yearly premium increase, which is the ACI of all four benefits; and the policy's SEVERE ILLNESS cover (6.7.1, Paul 15/12: never the Cover Summary's "That you can recover from" column, which is the income protector), summed over the needs; R 0.00 there counts as empty. Typed here, or written by a skill that reads the schedule.
          Shown only when the existing personal risk policies hold a BrightRock policy. The ACI value of each fractured quote below follows it (store.brFollow); the ABI never does; the Dread cover quoted is the greater of
          R 500 000.00 and this. */
       { title: 'Current BrightRock policy (from the policy schedule)', layout: 'g12', hide: 1, cond: { never: 1 },          // 6.7 (F16, Paul 14/12): no longer shown on the page or the PDF; the two boxes stay in the file (the review skill and the Studio write them) and their figures show in the boxes below (store.brFollow)
 
-        help: 'Type these from the client\'s BrightRock policy schedule (BR Cover Summary). The Yearly premium increase is the ACI of every BrightRock Fractured quote below (the ABI is never filled from it). The Dread disease cover quoted is the greater of R 500 000.00 and the cover on the policy \u201cthat you can recover from\u201d (added up over the needs).', fields: [
+        help: 'Type these from the client\'s BrightRock policy schedule (BR Cover Summary). The Yearly premium increase is the ACI of every BrightRock Fractured quote below (the ABI is never filled from it). The Dread disease cover quoted is the greater of R 500 000.00 and the severe illness cover on the policy (added up over the needs; R 0.00 counts as none).', fields: [
         { id: 'br_aci', pct: 1, l: 'Yearly premium increase on the policy (the ACI)', t: 'txt', opt: 1, s: 6 },
-        { id: 'br_dd_cover', money: 1, l: 'Cover that you can recover from, on the policy (R)', t: 'txt', opt: 1, s: 6 }
+        { id: 'br_dd_cover', money: 1, l: 'Severe illness on the BrightRock policy (R)', t: 'txt', opt: 1, s: 6 }
       ] },
       { title: 'Life cover: fractured cover', layout: 'g12', fields: riskCalc('lc').concat([
         { id: 'lc_f_aci', l: 'ACI', t: 'sel', o: ACI, opt: 1, preset: 'Fixed', s: 3 },
@@ -614,5 +614,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '6.7', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '6.7.1', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
 });
