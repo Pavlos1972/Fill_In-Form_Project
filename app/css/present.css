@@ -31,6 +31,8 @@
 .pres .pmain { grid-row: 3; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: hidden; }
 .pres .pmain.haspanel { grid-template-columns: minmax(0, 1fr) 316px; }
 .pres .pstage { position: relative; overflow: hidden; min-width: 0; min-height: 0; background: #fff; }
+.pres .pstage { scrollbar-gutter: stable both-edges; }          /* Studio 3.10.55 (rule 51): the same width on every page, whether or not a quote screen scrolls (one size per Presentation), the slide still centred */
+.pres .pstage.pscroll { overflow-x: hidden; overflow-y: auto; }          /* Studio 3.10.55 (rule 51): a quote taller than the screen scrolls down, never split */
 .pres .pslide { position: absolute; left: 0; top: 0; width: 1240px; transform-origin: 0 0; padding: 0 8px 8px; box-sizing: border-box; }
 .pres .pslide.pmap { padding: 0 8px 14px; }
 @media (prefers-reduced-motion: no-preference) { .pres .pin { animation: pres-in .3s ease-out both; } }

@@ -157,5 +157,5 @@ test('(3a) "Why this quote": a box on every quote card, saved on the quote (`why
   assert.match(app('js/ov-present.js'), /why: calc\.whyText\(q\)/, 'the Presentation');
   assert.strictEqual(o.blocks.svReduced.quotes.filter(q => q.number === CPA)[0].status, 'accepted');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'), /Revision sss[^\n]*`why`/, 'a contract revision names the key');
-  assert.ok(['3.10.53', '3.10.54'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
+  assert.ok(['3.10.53', '3.10.54', '3.10.55'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
 });

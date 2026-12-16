@@ -40,7 +40,7 @@ const walk = async p => p.evaluate(async () => {
       const td = [...sl.querySelectorAll('.ptbl td')].filter(vis)[0];
       const pols = [...sl.querySelectorAll('table.pols:not(.totcov) tbody tr')].filter(r => vis(r) && /BrightRock \d+/.test(r.textContent) && !/Total/.test(r.textContent)).map(r => (/BrightRock (\d+)/.exec(r.textContent) || [])[1]);
       const swb = document.querySelector('#pres .pbar .pswitch[data-act="keys"]');
-      out.push({ t, pg: names[j] || '', n: names.length, sc, sw0: !!(swb && swb.getClientRects().length), swOff: !!(swb && swb.getAttribute('aria-checked') === 'false' && !swb.classList.contains('on')), swN: document.querySelectorAll('#pres .pswitch').length, panel: document.querySelector('#pMain').classList.contains('haspanel'), w: rc.width, sw: sr.width, left: rc.left - sr.left, right: sr.right - rc.right, bottom: Math.round(rc.bottom - sr.bottom), head: h ? parseFloat(getComputedStyle(h).fontSize) * sc : null, td: td ? parseFloat(getComputedStyle(td).fontSize) * sc : null,
+      out.push({ t, pg: names[j] || '', n: names.length, sc, sw0: !!(swb && swb.getClientRects().length), swOff: !!(swb && swb.getAttribute('aria-checked') === 'false' && !swb.classList.contains('on')), swN: document.querySelectorAll('#pres .pswitch').length, panel: document.querySelector('#pMain').classList.contains('haspanel'), w: rc.width, sw: sr.width, cw: st.clientWidth, q: st.classList.contains('pscroll'), left: rc.left - sr.left, right: sr.right - rc.right, bottom: Math.round(rc.bottom - sr.bottom), head: h ? parseFloat(getComputedStyle(h).fontSize) * sc : null, td: td ? parseFloat(getComputedStyle(td).fontSize) * sc : null,
         pols, theads: [...sl.querySelectorAll('table.pols:not(.totcov) thead')].filter(vis).length, totcov: [...sl.querySelectorAll('table.totcov')].filter(vis).length, inshort: [...sl.querySelectorAll('.inshortl')].filter(vis).length,
         hiddenInTable: sl.querySelectorAll('table [data-pghid], table[data-pghid]').length + [...sl.querySelectorAll('.ptbl')].filter(t => /data-pgcol|data-pghid/.test(t.outerHTML)).length });
     }
@@ -73,8 +73,8 @@ srv.listen(0, async () => {
         ok(PS.length >= 1 && PS.length <= 2 && PS.every(r => r.pols.length >= 3), '(7) ' + tag + ': at most 2 policy sub-tabs, at least 3 policy rows each: ' + PS.map(r => r.pg + '=' + r.pols.length).join(' | '));
         ok(R.some(r => r.t === 'policies' && /Total covers/.test(r.pg)), '(7) ' + tag + ': plus Total covers');
       }
-      ok(R.every(r => r.bottom <= 0), '(2) ' + tag + ': nothing is drawn below the screen (no shrinking, no scrolling): ' + R.map(r => r.bottom).join(' '));
-      ok(new Set(R.map(r => r.sc)).size === 1 && R.every(r => r.sc >= (w < 2560 ? Math.min(1.5, 1 / 1240 * R[0].sw) : 1) - 1e-4), '(3) ' + tag + ': one scale on every page, never below the width fit (wide screens: never below 1.0): ' + [...new Set(R.map(r => r.sc))].join(' '));
+      ok(R.every(r => r.bottom <= 0 || r.q), '(2) ' + tag + ': nothing is drawn below the screen (no shrinking, no scrolling; a quote scrolls down, rule 51): ' + R.map(r => r.bottom).join(' '));
+      ok(new Set(R.map(r => r.sc)).size === 1 && R.every(r => r.sc >= (w < 2560 ? Math.min(1.5, 1 / 1240 * R[0].cw) : 1) - 1e-4), '(3) ' + tag + ': one scale on every page, never below the width fit (wide screens: never below 1.0): ' + [...new Set(R.map(r => r.sc))].join(' '));
       const heads = R.filter(r => r.head).map(r => r.head.toFixed(2)), tds = R.filter(r => r.td).map(r => r.td.toFixed(2));
       ok(new Set(heads).size === 1 && new Set(tds).size === 1, '(3) ' + tag + ': the heading and the table text one size on every page: ' + [...new Set(heads)].join(' ') + ' / ' + [...new Set(tds)].join(' '));
       const PP = R.filter(r => r.t === 'policies'), seen = [].concat(...PP.map(r => r.pols));
@@ -104,7 +104,7 @@ srv.listen(0, async () => {
     }
     /* (3)(6) Key points switched on: the pages with no column keep the one size; a page that shows the column is drawn beside it (the only exception); nothing below the screen */
     { const { ctx, p } = await open(1280, 720, true); const R = await walk(p), off = R.filter(r => !r.panel), on = R.filter(r => r.panel);
-      ok(on.length >= 1 && new Set(off.map(r => r.sc)).size === 1 && on.every(r => r.sc < off[0].sc) && R.every(r => r.bottom <= 0), '(3)(6) 1280x720, Key points on: one scale on the pages without the column, smaller beside it, nothing below the screen: ' + [...new Set(off.map(r => r.sc))].join(' ') + ' | ' + [...new Set(on.map(r => r.sc))].join(' ') + ' / ' + R.map(r => r.bottom).join(' '));
+      ok(on.length >= 1 && new Set(off.map(r => r.sc)).size === 1 && on.every(r => r.sc < off[0].sc) && R.every(r => r.bottom <= 0 || r.q), '(3)(6) 1280x720, Key points on: one scale on the pages without the column, smaller beside it, nothing below the screen: ' + [...new Set(off.map(r => r.sc))].join(' ') + ' | ' + [...new Set(on.map(r => r.sc))].join(' ') + ' / ' + R.map(r => r.bottom).join(' '));
       await ctx.close(); }
     ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   } catch (e) { ok(false, 'the run: ' + (e && e.stack || e)); }

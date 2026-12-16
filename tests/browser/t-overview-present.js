@@ -41,7 +41,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
   const money = s => (s.match(/R\d[\d,]*(?:\.\d\d)?/g) || []);
   const tab = () => p.evaluate(() => OV.present.ps.tab);
   const fits = () => p.evaluate(() => { const st = document.querySelector('#pStage'), sl = document.querySelector('#pSlide'), a = st.getBoundingClientRect(), r = sl.getBoundingClientRect(), m = /scale\(([\d.]+)\)/.exec(sl.style.transform);
-    return { sh: st.scrollHeight <= st.clientHeight + 1, sw: st.scrollWidth <= st.clientWidth + 1, inside: r.left >= a.left - 1 && r.right <= a.right + 1 && r.top >= a.top - 1 && r.bottom <= a.bottom + 1, doc: (pr => pr.scrollHeight <= pr.clientHeight + 1 && pr.scrollWidth <= pr.clientWidth + 1)(document.querySelector('#pres')), scale: m ? +m[1] : 0 }; });
+    return { sh: st.scrollHeight <= st.clientHeight + 1, sw: st.scrollWidth <= st.clientWidth + 1, inside: r.left >= a.left - 1 && r.right <= a.right + 1 && r.top >= a.top - 1 && r.bottom <= a.bottom + 1, doc: (pr => pr.scrollHeight <= pr.clientHeight + 1 && pr.scrollWidth <= pr.clientWidth + 1)(document.querySelector('#pres')), scale: m ? +m[1] : 0, pscroll: st.classList.contains('pscroll'), lr: r.left >= a.left - 1 && r.right <= a.right + 1 && r.top >= a.top - 1 }; });
   const IDS = ['policies', 'fna', 'group', 'shortfall', 'shortfallQuote', 'reduced', 'comparative', 'investments', 'proposed', 'goals', 'other'];
 
   /* ---- the key-points library used below (invented; every point carries its source) ---- */
@@ -131,11 +131,11 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
       const nq = ['fna', 'shortfallQuote', 'reduced', 'comparative'].includes(id) ? await p.evaluate(i => OV.calc.quotes(OV.app.state, i).length, id) : 1;
       for (let q = 0; q < Math.max(1, nq); q++) for (const sub of subs) {
         await p.evaluate(a => { OV.present.go(a[0], a[1]); if (a[2]) OV.present.applyMoves([{ sub: a[2] }]); }, [id, q, sub]); await p.waitForTimeout(id === 'map' ? 1100 : 40);          // the Overview's cards fade in one after another
-        const f = await fits(); if (!(f.sh && f.sw && f.inside && f.doc)) { allOk = false; where += ' ' + id + '/' + q + '/' + sub; } if (f.scale < minScale) { minScale = f.scale; worstAt[w] = id + '/' + q + '/' + sub; }
+        const f = await fits(); if (!(f.sw && f.doc && ((f.sh && f.inside) || (f.pscroll && f.lr))))          /* Studio 3.10.55 (rule 51): a quote's screen may scroll down inside the stage (never sideways, never the page behind) */ { allOk = false; where += ' ' + id + '/' + q + '/' + sub; } if (f.scale < minScale) { minScale = f.scale; worstAt[w] = id + '/' + q + '/' + sub; }
       }
     }
     worst[w] = minScale;
-    ok(allOk, '3. at ' + w + 'x' + h + ' every view fits the screen: no scroll bar, nothing outside it, the page behind does not scroll' + (allOk ? '' : ' (not: ' + where + ')') + '; smallest scale ' + minScale.toFixed(2));
+    ok(allOk, '3. at ' + w + 'x' + h + ' every view fits the screen: no scroll bar (a quote scrolls down only, rule 51), nothing outside it sideways, the page behind does not scroll' + (allOk ? '' : ' (not: ' + where + ')') + '; smallest scale ' + minScale.toFixed(2));
   }
   ok(worst[1280] >= 0.55, '3. even at 1280x720 the smallest view is drawn at least 55% of its design size (' + worst[1280].toFixed(3) + ' at ' + worstAt[1280] + ')');
   await p.setViewportSize({ width: 1600, height: 900 }); await p.waitForTimeout(120);

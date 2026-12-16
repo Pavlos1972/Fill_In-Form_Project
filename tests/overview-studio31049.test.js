@@ -26,7 +26,7 @@ test('(1) the scale is the width fit (up to the 1.5 cap), never the height fit; 
 
 test('(2) a page taller than the screen is split into sub-tabs of its own: whole parts, a long table in pages of whole rows, the heading row repeated', () => {
   const pr = src('js/ov-present.js');
-  assert.match(pr, /if \(sl\.offsetHeight > \(sh - pad\) \/ sc \+ 0\.5\) paginate\(sl, \(sh - pad\) \/ sc\);/);
+  assert.match(pr, /if \((?:!oneQ && )?sl\.offsetHeight > \(sh - pad\) \/ sc \+ 0\.5\) paginate\(sl, \(sh - pad\) \/ sc\);/);
   assert.match(pr, /function paginate\(sl, avail\)/);
   assert.match(pr, /function rowGroups\(tb\)/);
   assert.match(pr, /if \(el\.matches\('\.totcov'\) \|\| el\.querySelector\('\.totcov'\)\) return 'Total covers';/);
@@ -63,9 +63,9 @@ test('retest fault 2: on a wide screen the one scale comes down just enough for 
 });
 
 test('versions: Studio 3.10.49, the layout stays 0.1, no saved key; the changed files carry new tags', () => {
-  assert.ok(['3.10.49', '3.10.50', '3.10.51', '3.10.52', '3.10.53', '3.10.54'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1');
+  assert.ok(['3.10.49', '3.10.50', '3.10.51', '3.10.52', '3.10.53', '3.10.54', '3.10.55'].includes(schema.pageVersion), schema.pageVersion); assert.strictEqual(schema.version, '0.1');
   const h = src('overview.html');
-  ['js/ov-schema.js', 'css/present.css'].forEach(f => assert.ok(h.indexOf(f + '?v=20261215d') >= 0 || (h.indexOf(f + '?v=20261216d') >= 0 || h.indexOf(f + '?v=20261216e') >= 0) || (f === 'js/ov-schema.js' && (h.indexOf(f + '?v=20261216b') >= 0 || (h.indexOf(f + '?v=20261216c') >= 0 || (h.indexOf(f + '?v=20261216d') >= 0 || h.indexOf(f + '?v=20261216e') >= 0)))), f));
-  assert.ok((h.indexOf('js/ov-present.js?v=20261215e') >= 0 || h.indexOf('js/ov-present.js?v=20261215f') >= 0 || h.indexOf('js/ov-present.js?v=20261215g') >= 0 || (h.indexOf('js/ov-present.js?v=20261215h') >= 0 || (h.indexOf('js/ov-present.js?v=20261216b') >= 0 || (h.indexOf('js/ov-present.js?v=20261216c') >= 0 || (h.indexOf('js/ov-present.js?v=20261216d') >= 0 || h.indexOf('js/ov-present.js?v=20261216e') >= 0))))), 'ov-present.js carries the retest fix\'s tag');
+  ['js/ov-schema.js', 'css/present.css'].forEach(f => assert.ok(h.indexOf(f + '?v=20261215d') >= 0 || (h.indexOf(f + '?v=20261216d') >= 0 || (h.indexOf(f + '?v=20261216e') >= 0 || h.indexOf(f + '?v=20261216f') >= 0)) || (f === 'js/ov-schema.js' && (h.indexOf(f + '?v=20261216b') >= 0 || (h.indexOf(f + '?v=20261216c') >= 0 || (h.indexOf(f + '?v=20261216d') >= 0 || (h.indexOf(f + '?v=20261216e') >= 0 || h.indexOf(f + '?v=20261216f') >= 0))))), f));
+  assert.ok((h.indexOf('js/ov-present.js?v=20261215e') >= 0 || h.indexOf('js/ov-present.js?v=20261215f') >= 0 || h.indexOf('js/ov-present.js?v=20261215g') >= 0 || (h.indexOf('js/ov-present.js?v=20261215h') >= 0 || (h.indexOf('js/ov-present.js?v=20261216b') >= 0 || (h.indexOf('js/ov-present.js?v=20261216c') >= 0 || (h.indexOf('js/ov-present.js?v=20261216d') >= 0 || (h.indexOf('js/ov-present.js?v=20261216e') >= 0 || h.indexOf('js/ov-present.js?v=20261216f') >= 0)))))), 'ov-present.js carries the retest fix\'s tag');
   assert.ok(/<meta name="wr-build" content="6\.7\.[12]">/.test(h), 'the Fact Find stays 6.7.1 (6.7.2 since 16 Dec)');
 });

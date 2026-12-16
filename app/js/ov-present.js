@@ -799,7 +799,7 @@
       if (g.h <= room) { cur.items.push({ g: g }); cur.h = g.h; return; }
       var tw = g.els.filter(function (el) { return el.querySelector('table') || el.matches('table'); }).pop(), tb = tw && (tw.matches('table') ? tw : tw.querySelector('table'));
       if (!tb) { tw = g.els.filter(function (el) { return el.matches('.pcards'); }).pop(); tb = tw; }          /* a grid of cards (the front page) is split by whole rows of cards, like a table */
-      var RG = tb ? (tb.matches('table') ? rowGroups(tb) : cardRows(tb)) : [];
+      var RG = tb ? (tb.matches('table') ? (tb.matches('table.pols') ? rowGroups(tb) : []) : cardRows(tb)) : [];          /* Studio 3.10.55 (rule 51, Paul 16/12 17:33): ONE table (a policy's or a quote's lines, a group, retirement or investment table) is never split into 'Lines' / 'Rows' sub-tabs: it stays whole on its own sub-tab and the stage scrolls; only the All policies list ('Policies 1-4') and a grid of cards are still split by rows */
       if (RG.length < 2) { cur.items.push({ g: g }); push(); return; }          // one part taller than the page and no rows to split: on a page of its own
       var ti = g.els.indexOf(tw), sumR = RG.reduce(function (a, r) { return a + r.h; }, 0), over = outerH(tw) - sumR;
       var leadH = g.els.slice(0, ti).reduce(function (a, el) { return a + outerH(el); }, 0), trailH = g.els.slice(ti + 1).reduce(function (a, el) { return a + outerH(el); }, 0);
@@ -868,16 +868,25 @@
     finally { box.parentNode.removeChild(box); for (k in keep) ps[k] = keep[k]; drawn = keepDrawn; }
     return need > 0 ? availPx / need : 0;
   }
+  /* Studio 3.10.55 (WR Skills Fixes 1, Paul's word 16/12 17:21, rule 51): ONE QUOTE = ONE SCREEN. 'I can't have one quote going over 2 pages ... when it comes to one quote, it must be on one screen, the entire
+     quote ... And it can scroll down if needed.' On a quote's screen (the FNA on Needs & shortfall, every new-policy and servicing quote tab, its counter offer / COL / Reduced COL tabs and its sub-tabs) the slide is
+     never split (3.10.49's 'split, never scroll' no longer applies there): every line, Total covers, Total income protected and the Monthly premium on one slide at the one width-fit scale, and the stage scrolls
+     vertically when the slide is taller than the screen. Each quote keeps its own tab (never two quotes on one screen). ADDED (Paul 16/12 17:33, 'the entire presentation'): one policy's own tab is one
+     screen too, and on every other page ONE table is never split into 'Lines' sub-tabs (paginate keeps it whole on its own sub-tab, the stage scrolls); the All policies list and the tabs per policy stay as built. */
+  var QUOTE_TABS = { needs: 1, fna: 1, shortfallQuote: 1, reduced: 1, comparative: 1, svFna: 1, svShortfall: 1, svReduced: 1, svIncrease: 1, svReduction: 1, svChange: 1 };
+  function quoteScreen() { return !!QUOTE_TABS[ps.tab] || ((ps.tab === 'policies' || ps.tab === 'business') && typeof ps.pol === 'number'); }          /* Studio 3.10.55 (Paul 16/12 17:33): one policy's own tab (its schedule) is one screen too */
   function fit() {
     var st = $('#pStage'), sl = slide(); if (!st || !sl) return;
     $('#pMain').classList.toggle('haspanel', panelOn());
-    var key = pgViewKey(); if (key !== pgKey) { pgKey = key; ps.pg = 0; }
+    var key = pgViewKey(); if (key !== pgKey) { pgKey = key; ps.pg = 0; st.scrollTop = 0; }
+    var oneQ = quoteScreen(); st.classList.toggle('pscroll', oneQ); if (!oneQ) st.scrollTop = 0;          /* Studio 3.10.55 (rule 51, Paul 16/12 17:21): a quote screen is never split into 'Lines' sub-tabs; the whole quote on one slide, the stage scrolls down */
     sl.style.transform = 'none'; unpage(sl); fitAmounts(sl);
     var sw = st.clientWidth, sh = st.clientHeight, pad = ps.tab === 'map' ? 0 : 10, mw = $('#pMain').clientWidth - ($('#pMain').classList.contains('haspanel') ? KP_W : 0), sc = Math.min(Math.min(sw, mw) / SLIDE_W, 1.5);          /* Studio 3.10.49 (retest fault 1): space for the Key points column only while the column shows */
     if (!(sc > 0) || !isFinite(sc)) sc = 1;
     var fk = sw + 'x' + sh; if (polFloor === null || polFloorKey !== fk) { polFloorKey = fk; polFloor = polRowsScale(sh - 10); }
     if (polFloor > 0 && sc >= 1.5 - 1e-9) sc = Math.min(sc, Math.max(1, polFloor));          /* Studio 3.10.49 (retest fault 2): where the page would be drawn at the 1.5 cap (a wide screen), the one scale comes down just enough for 3 policy rows on a sub-tab, never below 1.0; a page that fills the width keeps it */
-    if (sl.offsetHeight > (sh - pad) / sc + 0.5) paginate(sl, (sh - pad) / sc);
+    if (!oneQ && sl.offsetHeight > (sh - pad) / sc + 0.5) paginate(sl, (sh - pad) / sc);
+    if (!oneQ && sl.offsetHeight > (sh - pad) / sc + 0.5) st.classList.add('pscroll');          /* Studio 3.10.55 (rule 51): a sub-tab still taller than the screen (one whole table) scrolls down, never split into lines */
     var h = sl.offsetHeight;
     sl.style.transform = 'translate(' + Math.round((sw - SLIDE_W * sc) / 2) + 'px,' + (ps.tab === 'map' ? Math.max(0, Math.round((sh - h * sc) / 2)) : 4) + 'px) scale(' + sc + ')';
   }
