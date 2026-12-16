@@ -20,6 +20,13 @@ test('every quote screen is one screen: the FNA on Needs & shortfall and every n
   assert.match(pr, /st\.classList\.toggle\('pscroll', oneQ\)/);
 });
 
+test('ADDED (Paul 16/12 17:33): the whole Presentation: one policy\'s own tab is one screen, and ONE table is never split into line sub-tabs (only the All policies list and a card grid are)', () => {
+  const pr = src('js/ov-present.js');
+  assert.match(pr, /\(\(ps\.tab === 'policies' \|\| ps\.tab === 'business'\) && typeof ps\.pol === 'number'\)/);
+  assert.match(pr, /var RG = tb \? \(tb\.matches\('table'\) \? \(tb\.matches\('table\.pols'\) \? rowGroups\(tb\) : \[\]\) : cardRows\(tb\)\) : \[\];/);
+  assert.match(pr, /if \(!oneQ && sl\.offsetHeight > \(sh - pad\) \/ sc \+ 0\.5\) st\.classList\.add\('pscroll'\);/);
+});
+
 test('the stage scrolls down on a quote screen, and keeps one width on every page', () => {
   const css = src('css/present.css');
   assert.match(css, /\.pres \.pstage\.pscroll \{ overflow-x: hidden; overflow-y: auto; \}/);
