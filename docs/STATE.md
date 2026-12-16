@@ -10,6 +10,8 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
+## STUDIO 3.10.56 QUEUED (16 Dec, WR Skills Fixes 1, Paul 20:43 / 21:03): rule 52, insurer-document terms and reasons confirmed on Load, printed and presented; explained back, waiting for Paul's 'build'. Brief in `docs/HISTORY.md` section 0.
+
 ## STUDIO 3.10.55 RELEASED (PR 217, `7d6e330`, deploy success; INSTALLED 16/12 19:30, fingerprint f13e4b4950fce1e3; nothing to build, FREEZE). Built (16 Dec, Paul's 'build'): ONE QUOTE = ONE SCREEN in the Presentation (rule 51): fit() skips paginate() on QUOTE_TABS, stage .pscroll scrolls; tags 20261216f; ADDED (Paul 17:33): one policy's own tab and any ONE table (paginate splits only table.pols and card grids) never split, scrolls. RETEST PASSED on ef866b1 (WR Skills Fixes 1, 19:15); waiting for Paul's typed 'merge'. Old 3.10.54 app copy: scratchpad old31054/app. Cause: paginate() in ov-present.js splits a table.std into 'Lines' row pages.
 ## STUDIO 3.10.54 RELEASED (PR 216, `d5cdc32`, deploy success; waiting for the install and retest). Built (16 Dec, Paul's "build"): quotes in date order (rule 50) via `calc.byDate` in calc.shownQuotes, shownProposed, ov-ui svPolicies / nbQuotes, ov-pdf nbQuotes / servicing groups, ov-present svMembers; tags 20261216e; no key; READY FOR RETEST, then Paul's typed "merge". Old 3.10.53 app copy: scratchpad old31053/app.
 
