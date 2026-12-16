@@ -541,6 +541,9 @@
 /* Studio 3.10.19 (item u): the approved client text of a cover */
 .pres .inshort { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
 .pres .hcard .inshort { order: 5; }
+/* Studio 3.10.53 (item 3): why this quote, and its start beside the premium */
+.pres .qwhy { flex-basis: 100%; order: 6; margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
+.pres .hprem .qstarts { display: block; font-weight: 600; }
 .pres small.inshort, .pres .inshort.row { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 /* Studio 3.10.21 (item 10): the counter offer for the client (why it replaces the signed quote, before / after per pillar, the exclusions in plain words, the expiry) and its front page card */
 .pcounter { margin: 10px 0 4px; }

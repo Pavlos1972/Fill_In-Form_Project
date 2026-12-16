@@ -112,9 +112,9 @@ test('the Quotes (Accepted) copy (underscores) makes THAT proposal accepted', ()
 
 test('a saved servicing FNA from a Cover Proposal read before 3.10.35 is read again once (READS.proposalKind); 3.10.35 everywhere', () => {
   assert.strictEqual(docs.READS.proposalKind, '3.10.35'); assert.ok(/^3\.10\.3[568]$/.test(docs.READER));
-  assert.ok(['3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48', '3.10.49', '3.10.50', '3.10.51', '3.10.52'].includes(schema.pageVersion));
+  assert.ok(['3.10.35', '3.10.36', '3.10.37', '3.10.38', '3.10.39', '3.10.40', '3.10.41', '3.10.42', '3.10.43', '3.10.44', '3.10.45', '3.10.46', '3.10.47', '3.10.48', '3.10.49', '3.10.50', '3.10.51', '3.10.52', '3.10.53'].includes(schema.pageVersion));
   const html = app('overview.html');
-  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=(?:20261213[fghi]|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f|20261214g|20261214h|20261215a|20261215b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216b|20261216c)'));
+  for (const f of ['ov-schema', 'ov-docs', 'ov-ui']) assert.match(html, new RegExp('js/' + f + '\\.js\\?v=(?:20261213[fghi]|20261214a|20261214b|20261214c|20261214d|20261214e|20261214f|20261214g|20261214h|20261215a|20261215b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216b|20261216c|20261216d)'));
 });
 
 /* ---------- item 6 again (same real client on 3.10.34): a named debt line with no bank and R0, an OLD classic overview's 0 ---------- */

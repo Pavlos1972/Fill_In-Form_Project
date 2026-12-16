@@ -193,6 +193,9 @@
       return true;
     });
   }
+  /* Studio 3.10.53 (item 2, Paul's rule 16/12 15:07): rule 19 declines only quotes dated ON or BEFORE the accepted (signed) quote's date; a quote dated AFTER it (a reduced quote the insurer issued after the client signed)
+     stays Pending: it waits for the client's own signature. Undated quotes are declined as before. */
+  function datedAfter(x, a) { var dx = schema.parseDMY(x && x.date), da = schema.parseDMY(a && a.date); if (!dx || !da) return false; var t = function (v) { return Date.UTC(v.y, v.m - 1, v.d); }; return t(dx) > t(da); }
   function autoDecline(state, q, was) {
     var root = calc.parentOf(state, q) || q, out = { quote: q, flipped: [], second: null };
     if (q.status !== 'accepted' || was === 'accepted' || calc.declined(q)) return out;          // item 4c: a quote the insurer declined is not an acceptance
@@ -200,7 +203,7 @@
     var already = others.filter(function (x) { var lv = calc.effectiveQuote(state, x); return x.status === 'accepted' && !calc.declined(x) && !(lv !== x && calc.dead(lv)); });
     if (already.length) { if (!calc.isServicing(root)) { out.second = { q: root, was: !!root.second }; root.second = true; } return out; }
     others.forEach(function (x) {
-      if (x.statusBy === 'person' || (x.status && x.status !== 'pending')) return;
+      if (x.statusBy === 'person' || (x.status && x.status !== 'pending') || datedAfter(x, q)) return;
       out.flipped.push({ q: x, status: x.status, statusBy: x.statusBy }); x.status = 'notaccepted'; x.statusBy = 'auto';
     });
     return out;
@@ -1386,7 +1389,7 @@
     return out;
   }
 
-  return { relinkByNumber: relinkByNumber, noteClaimFiles: noteClaimFiles, claimRows: claimRows, ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
+  return { relinkByNumber: relinkByNumber, noteClaimFiles: noteClaimFiles, claimRows: claimRows, ownerIsClient: ownerIsClient, datedAfter: datedAfter, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
     setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, decPut: decPut, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, oneItemPerAccount: oneItemPerAccount, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

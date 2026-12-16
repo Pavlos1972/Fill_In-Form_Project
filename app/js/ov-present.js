@@ -224,20 +224,20 @@
   function inShortTail(html, list) { return html + inShortList(list); }
   function hcard(o) {
     return '<div class="hcard" data-uni="head"><div class="hcl">' + (o.back || '') + (o.qid ? stBadge(o.qid, o.cls, o.badge) : '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span>') + '<h3 class="htitle">' + esc(o.title) + '</h3>' +
-      (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.say ? '<p class="inshort" data-uni="say">' + esc(o.say) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
-      '<div class="hr"><b class="hprem">' + (calc.isNum(o.premium) ? esc(calc.fmtPrem(o.premium)) + ' <small>p.m.</small>' : '<span class="none">Premium not on file</span>') + '</b>' + (o.rates || '') + (o.terms || '') + '</div></div>';
+      (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.say ? '<p class="inshort" data-uni="say">' + esc(o.say) + '</p>' : '') + (o.why ? '<p class="qwhy" data-why="1"><b>Why this quote:</b> ' + esc(o.why) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
+      '<div class="hr"><b class="hprem">' + (calc.isNum(o.premium) ? esc(calc.fmtPrem(o.premium)) + ' <small>p.m.</small>' : '<span class="none">Premium not on file</span>') + (o.starts ? ' <small class="qstarts" data-starts="1">' + esc(o.starts) + '</small>' : '') + '</b>' + (o.rates || '') + (o.terms || '') + '</div></div>';
   }
   function quoteCard(q, view, extra, over) {          /* Studio 3.10.29: over = 'Signed' on the signed quote that heads a counter offer chain */
     var s = state(), age0 = q.disabilityAge || s.header.disabilityAge, pol = calc.isServicing(q) ? calc.servicingPolicy(s, q) : null, o = q.onPolicy || {};
     var kt = q.counterOf ? calc.colLabel(q) : KIND_TITLE[q.kind] || 'Quote';          // Studio 3.10.49 item 2
     var meta = [q.date ? 'Dated ' + q.date : 'Date not on file'];
     if (calc.isServicing(q)) { var no = String((pol && pol.policyNo) || o.number || '').trim(); meta.push(pol || no ? 'changes ' + [calc.tradeName((pol && pol.insurer) || o.insurer || q.insurer), 'policy', no || 'number not on file'].filter(Boolean).join(' ') : 'not tied to a current policy'); }
-    if (q.startDate) meta.push('starts ' + q.startDate);          // Studio 3.9.4 (Paul 05/12, item 1b): no disability age on the heading card's dated line (the column headings still say Age 65)
+    /* Studio 3.10.53 (item 3b): the start moves beside the premium ('Starts dd/mm/yyyy'), never twice */          // Studio 3.9.4 (Paul 05/12, item 1b): no disability age on the heading card's dated line (the column headings still say Age 65)
     var qt = calc.quoteTerms(s, q);
     var cbg = q.counterOf ? calc.counterBadge(s, q) : '';
-    if (over) return hcard({ cls: 'accepted', badge: over, title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id, premium: q.premium, rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
+    if (over) return hcard({ cls: 'accepted', badge: over, title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id, premium: q.premium, starts: calc.startsText(q), why: calc.whyText(q), rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
     return hcard({ cls: cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, s), badge: cbg || (calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s)), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id,
-      premium: q.premium, rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
+      premium: q.premium, starts: calc.startsText(q), why: calc.whyText(q), rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
   }
   function policyCard(it, view, back) {
     var s = state(), age0 = it.ipAge || it.disabilityAge || s.header.disabilityAge, bk = calc.brokerOf(it, 'policy');
