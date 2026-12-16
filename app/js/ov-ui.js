@@ -2794,6 +2794,7 @@
       $('#toast').hidden = true; searching();
       if (OV.view && OV.view.seed) OV.view.seed(res.label, res.files);                                    // the View buttons use this list: no second walk of the folder
       var FFs = window.FF && FF.folders;
+      { var so = D.signedOnly ? D.signedOnly(state, res.files, res.accepted || []) : []; so.forEach(function (f) { res.files.push(f); }); }          /* Studio 3.10.52 (fault 4): a signed quote in Quotes (Accepted) with no unsigned copy is listed and read */
       loadPrior(res).then(function (pj) {
         res.priorRead = pj;
         var plan = FFs && FFs.comparePolicies ? FFs.comparePolicies(res.groups || [], res.notLive || [], { read: !!(state.factFind && state.factFind.facts), items: D.comparableItems(state) }, pj ? { items: D.comparableItems(pj) } : null) : null;
@@ -2815,7 +2816,8 @@
           var notes = opened.slice(); folderNotes(res).forEach(function (t) { notes.push({ msg: t, warn: true }); });
           if (plan) {
             plan.ffOnly.forEach(function (it) { notes.push({ msg: 'In the Fact Find, but no policy folder was found: ' + [it.who, it.product].filter(Boolean).join(' ') + '.', warn: true }); });
-            plan.ffNotLive.forEach(function (x) { notes.push({ msg: 'The Fact Find lists ' + [x.item.who, x.item.product].filter(Boolean).join(' ') + ', but its policy folder (' + x.folder.name + ') is not live.', warn: true }); });
+            plan.ffNotLive.forEach(function (x) { notes.push({ msg: 'The Fact Find lists ' + [x.item.who, x.item.product].filter(Boolean).join(' ') + ', but its policy folder (' + x.folder.name + ') is not live' + (x.folder.cancelLetter ? ' (cancellation letter ' + x.folder.cancelLetter + ')' : '') + ': not shown or counted.', warn: true }); });
+            if (D.folderNotLive) D.folderNotLive(state, plan.ffNotLive);          /* Studio 3.10.52 (fault 3): no card, never counted, one Checks line, the row noted on Save */
             (res.groups || []).forEach(function (g, i) { var r = plan.live[i]; if (r && r.ff === 'none') notes.push({ msg: 'In a folder but not in the Fact Find: ' + g.name + '.', warn: true }); });
           }
           (res.groups || []).forEach(function (g) { if (g.foreign && g.foreign.length) notes.push({ msg: g.name + ': left out because the names are another insurer\u2019s, not this policy\u2019s: ' + g.foreign.join('; ') + '.', warn: false }); });

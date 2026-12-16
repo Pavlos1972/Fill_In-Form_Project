@@ -164,7 +164,8 @@
     }
     if (dirPath && !welcome && (!block || REVIEW_KINDS[block]) && inReviewOrServicing(dirPath)) {                                                              // 1.6 and 1.7: a document in a folder named Review or Servicing
       var rsegs = reviewSegs(dirPath);
-      if (PAPERWORK.test(low)) block = null;                                                                  // never a quote: a letter, a signed or accepted copy, an SROA, a schedule, the owner's manual ...
+      var accQ = QUOTEISH.test(low) && rsegs.some(function (g) { return /^(\d+\.\s*)?quotes?\s*\(\s*accepted\s*\)$|^accepted quotes?$/i.test(g.trim()); });          /* Studio 3.10.52 (fault 4): in Quotes (Accepted) (also its '2026 - Servicing' year folder) a signed QUOTE is the client's accepted quote, never paperwork */
+      if (PAPERWORK.test(low) && !accQ) block = null;                                                                  // never a quote: a letter, a signed or accepted copy, an SROA, a schedule, the owner's manual ...
       else if (rsegs.length > 1 && !/^\d+\.\s/.test(rsegs[0].trim()) && QUOTEISH.test(low) && (!block || block === 'investments' || block === 'policies')) block = 'comparative';          // directly inside a policy folder: its name says it is a quote, so it is a quote (of the policy's review)
       else if (block === 'investments' || block === 'policies') { block = 'comparative'; viaReview = true; }          // its name says investment or policy and nothing says quote: listed as a comparative quote by its folder, NOT ticked (an RA Review, a Review Valuation)
     }
@@ -484,7 +485,7 @@
     (state && state.documents || []).forEach(function (d) { if (d && d.how === 'read' && d.file && !out[String(d.file)] && ((d.block === 'group' && !readNow(state, d.file, READS.groupOwn)) || (d.block === 'astute' && !readNow(state, d.file, READS.astuteActive)) || (d.block === 'astute' && !readNow(state, d.file, READS.astuteValue)) || (d.block === 'astute' && !readNow(state, d.file, READS.singlePremium)))) out[String(d.file)] = d.block; });          /* Studio 3.10.31: a group certificate (children scale, waiting periods) or an Astute report (ABI, rule 49) read before 3.10.31 is read again once */
     return out;
   }
-  function qkey(num) { return String(num == null ? '' : num).replace(/\D/g, ''); }
+  function qkey(num) { return calc.baseNo(num).replace(/\D/g, ''); }          /* Studio 3.10.52 (fault 1): '12345678/LSESI1MC/1' = '12345678' */
   /* The quote of this block with this number (the digits are compared), not removed. quoteRead: it holds figures from a document (not only the Fact Find's lines). */
   function quoteIn(state, block, num) {
     var k = qkey(num); if (!k) return null;
@@ -1598,6 +1599,7 @@
   }
   function applyAstutePolicies(state, data, file, date) {
     var res = { filled: [], unmatched: [], skipped: [] }, list = data && Array.isArray(data.policies) ? data.policies : [], items = state.blocks.policies.items;
+    if (calc.onePolicyPerNumber) calc.onePolicyPerNumber(state);          /* Studio 3.10.52 (fault 1): an earlier Load's Astute copy of a policy is merged first, so the number finds ONE card */
     list.forEach(function (r) {
       if (!r || typeof r !== 'object') return;
       var ins = s(r.insurer || r.provider), label = [ins, s(r.policyNo)].filter(Boolean).join(' ') || s(r.product) || 'a policy';
@@ -1864,6 +1866,7 @@
     });
     res.policies = applyAstutePolicies(state, data, file, date); res.group = applyAstuteGroup(state, toGroup.length ? Object.assign({}, data, { group: (Array.isArray(data.group) ? data.group : []).concat(toGroup) }) : data, file, date);
     astuteBrokers(state, data);          /* Studio 3.10.32 (item 19) */
+    if (calc.onePolicyPerNumber) calc.onePolicyPerNumber(state);          /* Studio 3.10.52 (fault 1) */
     return res;
   }
   /* Studio 3.4 (fault 9): a guide whose number is no quote's may be a current policy's own guide (BrightRock prints the policy number, or the CP number the policy was issued from) */
@@ -2963,6 +2966,40 @@
   }
   /* Studio 3.10.26 (item 2, WR Skills Fixes 1, Paul's GO 18:45): the client's SIGNED copy of a quote (a file in "Quotes (Accepted)", or one whose name ends "- signed") is remembered on the quote it belongs to (by its CP number) as
      signedFile, so View quote on the signed quote opens what the client signed. files: [{ name, rel }] from the Load. Returns the quotes given a signed copy. */
+  /* Studio 3.10.52 (fault 4, Paul's yes 16/12 12:17): a SIGNED quote in a policy folder's Quotes (Accepted) folder (any year folder, '2026 - Servicing' too; underscores read as spaces) with NO unsigned copy in the folder and no
+     quote of its number in the overview is still this review's quote: it is listed with the others (and ticked by the same rules), read, and marked accepted by signedCopies (rule 19 declines its Pending competitors).
+     files: the listed files; accepted: the names the walk found in Quotes (Accepted) (with their handles). Returns the entries to add (a copy of each, from: 'accepted'). */
+  var SIGNED_QK = { fna: 1, shortfallQuote: 1, reduced: 1, comparative: 1, proposed: 1, svFna: 1, svShortfall: 1, svReduced: 1, svIncrease: 1, svReduction: 1, svChange: 1 };
+  function signedOnly(state, files, accepted) {
+    var have = {}, names = {}, nums = function (nm) { return (String(nm || '').match(/\d{6,12}/g) || []).map(qkey); };
+    (files || []).forEach(function (f) { if (!f) return; names[String(f.name).toLowerCase()] = 1; nums(f.name).forEach(function (k) { have[k] = 1; }); });
+    calc.rawAll(state).forEach(function (q) { if (q && qkey(q.number)) have[qkey(q.number)] = 1; });
+    var out = [];
+    (accepted || []).forEach(function (f) {
+      if (!f || !f.handle || names[String(f.name).toLowerCase()]) return;
+      var c = classify(String(f.name).replace(/_/g, ' '), (f.rel || []).join(' \\ '));
+      if (!c || !SIGNED_QK[c.block] || !c.signed || !QUOTEISH.test(String(f.name).replace(/_/g, ' ').toLowerCase()) || !qkey(c.number) || have[qkey(c.number)]) return;          // its NAME says quote, FNA, proposal or CP (a signed schedule is not a quote)
+      names[String(f.name).toLowerCase()] = 1; have[qkey(c.number)] = 1;
+      out.push({ name: f.name, rel: f.rel, handle: f.handle, from: 'accepted', signedOnly: true });
+    });
+    return out;
+  }
+  /* Studio 3.10.52 (fault 3, Paul's yes 16/12 12:17; rule S12 for Fact Find rows): a Fact Find policy whose only policy folder is NOT LIVE (Cancelled, Lapsed, NTU, Transferred, Declined or Withdrawn in its name, or the
+     policy's own cancellation letter in it) gets no card and is never counted: it is marked removed with folderNotLive { folder, status, letter } and one Checks line; on Save its Fact Find row gets a note (never deleted).
+     Paul's own typed status keeps it; a document of its own dated after ... is not asked: the folder says it. list: comparePolicies' ffNotLive ([{ item: { ref }, folder: { name, p, cancelLetter } }]). Returns the items marked. */
+  function folderNotLive(state, list) {
+    var out = [];
+    (list || []).forEach(function (x) {
+      var it = x && x.item && x.item.ref, fo = (x && x.folder) || {}; if (!it || it.removed || (it.typed && it.typed.status)) return;
+      if (state.blocks.policies.items.indexOf(it) < 0 && state.blocks.investments.items.indexOf(it) < 0) return;
+      var st = String((fo.p && fo.p.status) || 'not live').replace(/^ntu$/, 'not taken up');
+      it.removed = true; it.folderNotLive = { folder: String(fo.name || ''), status: st }; if (fo.cancelLetter) it.folderNotLive.letter = String(fo.cancelLetter);
+      var who = calc.nameNo(it.insurer || it.provider, it.policyNo) || it.insurer || it.provider || 'A policy', blk = state.blocks.policies.items.indexOf(it) >= 0 ? 'policies' : 'investments';
+      (state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : []).push({ kind: 'notlive', block: blk, id: it.id, who: who, text: who + ': its policy folder \u2018' + (fo.name || '') + '\u2019 is ' + st + (fo.cancelLetter ? ' (cancellation letter ' + fo.cancelLetter + ')' : '') + ' - not a current policy, not shown or counted; the Fact Find row is noted on Save (never deleted).' });
+      out.push(it);
+    });
+    return out;
+  }
   function signedCopies(state, files) {
     var out = [], all = calc.rawAll(state).filter(function (q) { return q && !q.removed && qkey(q.number); });
     (files || []).forEach(function (f) {
@@ -2985,6 +3022,6 @@
     });
     return out;
   }
-  return { budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { signedOnly: signedOnly, folderNotLive: folderNotLive, budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, childNames: childNames, sameVal: sameVal, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

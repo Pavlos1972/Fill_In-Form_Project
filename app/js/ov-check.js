@@ -199,7 +199,9 @@
         if (!it.ffKey) return;
         var r = (facts.risk || []).filter(function (x) { return x.ffKey === it.ffKey; })[0];
         if (!r) { add('ff.missing', 'policies', it.insurer || 'A policy', 'is not in the Fact Find any more.'); return; }
-        if (it.st !== 'ff' && it.st !== 'empty' && differs(it.premium, r.spend) && differs(calc.exFee(it), r.spend)) add('doc.vs.factfind', 'policies', it.insurer, 'the document says ' + fmtR(it.premium) + ' a month; the Fact Find has ' + fmtR(r.spend) + ' (the document wins: correct the Fact Find).');
+        /* Studio 3.10.52 (fault 2, Paul's yes 16/12 12:17): never ask to change a Fact Find figure the NEWEST dated document confirms (an older schedule never beats a newer Astute report) */
+        var npm = calc.newestPremium ? calc.newestPremium(it) : null, newestOk = !!(npm && !differs(npm.v, r.spend));
+        if (!newestOk && it.st !== 'ff' && it.st !== 'empty' && differs(it.premium, r.spend) && differs(calc.exFee(it), r.spend)) add('doc.vs.factfind', 'policies', it.insurer, 'the document says ' + fmtR(it.premium) + ' a month; the Fact Find has ' + fmtR(r.spend) + ' (the document wins: correct the Fact Find).');
       });
       calc.active(B.group.items).forEach(function (it) {
         ROW = it.id;

@@ -121,10 +121,10 @@ test('(16:18) an opened policy\'s detail opens below the Total row (policies, in
 });
 
 test('the page is 3.5.1 or later, the layout stays 0.1, no key is added; the changed files carry new tags', () => {
-  assert.ok(/^3\.(5\.[123456]|6(?:\.[12])?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
+  assert.ok(/^3\.(5\.[123456]|6(?:\.[12])?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52))?)$/.test(OV.schema.pageVersion)); assert.strictEqual(OV.schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[ab])))').test(html), f));
-  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[ab])))').test(html), f + '.css'));
+  ['ov-schema', 'ov-calc', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abc])))').test(html), f));
+  ['overview', 'present'].forEach(f => assert.ok(new RegExp('css/' + f + '\\.css\\?v=(?:20261202[efgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdfghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abc])))').test(html), f + '.css'));
 });
 
 test('(16:23) does it have a change moment pay-out: the document\'s own statement (has / none / not stated) is read and decides the one line; a missing guide never says "does not have"', () => {
@@ -153,7 +153,7 @@ test('(16:32, corrected 16:35) a current BrightRock policy\'s guide is the one o
   assert.strictEqual(docs.issuedFrom({ insurer: 'Liberty', policyNo: '700000001' }, files), null, 'BrightRock only');
   assert.strictEqual(docs.issuedFrom({ insurer: 'BrightRock', policyNo: '700000003', src: { docDate: '01/01/2027' } }, files), null, 'only the folder of THIS policy');
   const fsrc = app('js/folders.js');
-  assert.ok(/g\.accepted\.push\(\{ name: e\[0\], rel: rel \}\)/.test(fsrc) && /accepted: accepted/.test(app('js/folders-ui.js')), 'the folder walk notes the accepted quotes (names only, never listed or read)');
+  assert.ok(/g\.accepted\.push\(\{ name: e\[0\], rel: rel(, handle: e\[1\])? \}\)/.test(fsrc) && /accepted: accepted/.test(app('js/folders-ui.js')), 'the folder walk notes the accepted quotes (Studio 3.10.52 fault 4: with the handle, so a signed quote with no unsigned copy is listed and read)');
   assert.ok(!/is it now on the policy/.test(app('js/ov-ui.js')), 'no question from dates (16:35)');
 });
 
