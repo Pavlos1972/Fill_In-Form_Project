@@ -426,12 +426,29 @@
     while (k > h + 1 && !String(lines[k - 1]).trim()) k--;
     lines.splice(k, 0, line); return lines.join('\n');
   }
+  /* Studio 3.10.51 (freeze fix, Paul's yes 16/12 08:57): a Fact Find box holds only ONE Studio-written 'Client decisions (Overview <date>): ...' line. The date changed on every Save, so the 3.10.50 sentence dedupe saw
+     each Save's line as new and Sitamah got the same point twice. The new line REPLACES any earlier such line in place (whatever its date or wording); a box already holding two or more is cleaned to one; unchanged decisions
+     with only a new date are left as they are (no write). Only lines that start 'Client decisions (Overview' (with or without '- ') are touched, never typed text. Returns { v, old, nw, oldLine } (old null = no change of line). */
+  var DEC_RE = /^\s*(?:-\s*)?Client decisions \(Overview ([^)]*)\):\s*/;
+  function decDay(s) { var m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s || ''); return m ? +m[3] * 10000 + +m[2] * 100 + +m[1] : 0; }
+  function decPut(text, line, pa) {
+    var t = str(text), lines = t ? t.split('\n') : [], at = [], body = line.replace(DEC_RE, '').trim();
+    lines.forEach(function (l, i) { if (DEC_RE.test(l)) at.push(i); });
+    if (!at.length) return { v: pa ? paInsert(t, line) : (t ? t + '\n' : '') + line, old: null, nw: null, oldLine: '' };
+    var nI = at[0]; at.forEach(function (i) { if (decDay(DEC_RE.exec(lines[i])[1]) >= decDay(DEC_RE.exec(lines[nI])[1])) nI = i; });
+    var newest = lines[nI], same = newest.replace(DEC_RE, '').trim() === body;
+    if (at.length === 1 && same) return { v: t, old: null, nw: null, oldLine: '' };
+    var keep = same ? newest : line, out = [];
+    lines.forEach(function (l, i) { if (i === at[0]) out.push(keep); else if (at.indexOf(i) < 0) out.push(l); });
+    return { v: out.join('\n'), old: DEC_RE.exec(newest)[1], nw: DEC_RE.exec(keep)[1], oldLine: newest.trim() };
+  }
   function applyFfUpdates(ffText, updates, ids) {
     var j = JSON.parse(ffText), take = {}; (ids || []).forEach(function (i) { take[i] = 1; }); j.f = j.f || {}; j.l = j.l || {};
     updates.forEach(function (u) {
       if (!take[u.id]) return;
       if (u.kind === 'box') { var row = j.l[u.list] && j.l[u.list][u.idx]; if (!row) return; row.d = row.d || {}; row.d[u.col] = u.value; row.st = 'verify'; }
       else if (u.kind === 'field') j.f[u.field] = { v: u.value, st: 'verify' };
+      else if ((u.kind === 'note' || u.kind === 'pa') && DEC_RE.test(u.line)) { var dc = j.f[u.box] || { v: '', st: 'empty' }, dr = decPut(dc.v, u.line, u.kind === 'pa'); if (dr.v !== str(dc.v)) j.f[u.box] = { v: dr.v, st: dc.st && dc.st !== 'empty' ? dc.st : 'verify' }; }          // Studio 3.10.51: one decisions line per box
       else if (u.kind === 'note') { var c = j.f[u.box] || { v: '', st: 'empty' }, t = str(c.v); if (t.indexOf(u.line) < 0) j.f[u.box] = { v: (t ? t + '\n' : '') + u.line, st: 'verify' }; }
       else if (u.kind === 'pa') { var cp = j.f[u.box] || { v: '', st: 'empty' }; j.f[u.box] = { v: paInsert(cp.v, u.line), st: cp.st && cp.st !== 'empty' ? cp.st : 'verify' }; }          // Studio 3.3 (item 5)
     });
@@ -600,10 +617,15 @@
     /* the decisions (Studio 3.3, kept): beside the quote asked for, and one point for Sitamah under "2. Personal risk" */
     var dec = quoteDecisions(state);
     if (dec.length) {
-      var line = 'Client decisions (Overview ' + day + '): ' + dec.join('; ') + '.', c = j.f.pr_life_cm || { v: '', st: 'empty' }, t0 = str(c.v), body = line.replace(/^Client decisions \(Overview [^)]*\): /, '');
-      if (t0.indexOf(body) < 0) { j.f.pr_life_cm = { v: (t0 ? t0 + '\n' : '') + line, st: c.st && c.st !== 'empty' ? c.st : 'verify' }; hist('Personal risk comments', t0, line); }
-      var cp = j.f.pa_actions || { v: '', st: 'empty' }, nv = paInsert(cp.v, '- ' + line);
-      if (nv !== str(cp.v)) { j.f.pa_actions = { v: nv, st: cp.st && cp.st !== 'empty' ? cp.st : 'verify' }; hist('Action points for Sitamah', '', '- ' + line); }
+      /* Studio 3.10.51: ONE decisions line per box, replaced in place (decPut); unchanged decisions keep their line and date */
+      var line = 'Client decisions (Overview ' + day + '): ' + dec.join('; ') + '.';
+      [['pr_life_cm', 'Personal risk comments', line, false], ['pa_actions', 'Action points for Sitamah', '- ' + line, true]].forEach(function (b) {
+        var c = j.f[b[0]] || { v: '', st: 'empty' }, t0 = str(c.v), r = decPut(t0, b[2], b[3]);
+        if (r.v === t0) return;
+        j.f[b[0]] = { v: r.v, st: c.st && c.st !== 'empty' ? c.st : 'verify' };
+        if (r.old !== null) hist('Client decisions line replaced: ' + r.old + ' -> ' + r.nw + ' (' + b[1] + ')', r.oldLine, r.v.split('\n').filter(function (l) { return DEC_RE.test(l); })[0].trim());
+        else hist(b[1], b[3] ? '' : t0, b[2]);
+      });
     }
     /* Studio 3.10.39 (F12, Paul 14/12): the client's current BrightRock policy's severe illness and its ACI never reached the Fact Find, so the dread disease quote kept the R 500 000.00 default.
        Studio 3.10.48 (Paul's GO 15/12 12:23): br_dd_cover is the policy's SEVERE ILLNESS (not the Cover Summary's 'That you can recover from' column, which is the income protector); R 0 / R 0.00 there counts as EMPTY,
@@ -1354,6 +1376,6 @@
   }
 
   return { relinkByNumber: relinkByNumber, noteClaimFiles: noteClaimFiles, claimRows: claimRows, ownerIsClient: ownerIsClient, takeAuto: takeAuto, undoAuto: undoAuto, autoDecline: autoDecline, setDeclineReason: setDeclineReason, confirmDecline: confirmDecline, setJointSelf: setJointSelf, blank: blank, uid: uid, parseCell: parseCell, setPath: setPath, setStatus: setStatus, setUw: setUw, setStatusChoice: setStatusChoice, setSecond: setSecond, addTerm: addTerm, removeTerm: removeTerm, setUwReason: setUwReason, addCounterOffer: addCounterOffer, confirmTerms: confirmTerms, setRepl: setRepl, toggleReplaced: toggleReplaced, setBrokerRecord: setBrokerRecord, pathGet: pathGet, accept: accept, acceptCheck: acceptCheck, setTermsChoice: setTermsChoice, setTermsText: setTermsText, acceptAll: acceptAll, walkRows: walkRows, newLine: newLine, newQuote: newQuote, addQuote: addQuote, findQuote: findQuote,
-    setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
+    setRemoved: setRemoved, removeSchedule: removeSchedule, restoreSchedule: restoreSchedule, newCmp: newCmp, addCmp: addCmp, removeCmp: removeCmp, startReview: startReview, ffWriteBack: ffWriteBack, setOnPolicy: setOnPolicy, setServicingType: setServicingType, addLine: addLine, addItem: addItem, newProposed: newProposed, factsFrom: factsFrom, ffUpdates: ffUpdates, applyFfUpdates: applyFfUpdates, quoteDecisions: quoteDecisions, paInsert: paInsert, decPut: decPut, diffFacts: diffFacts, syncBlocks: syncBlocks, fillFromFactFind: fillFromFactFind, fileName: fileName,
     clientName: clientName, computed: computed, dedupeQuotes: dedupeQuotes, dropEmptyQuotes: dropEmptyQuotes, madeByHand: madeByHand, dataGuards: dataGuards, oneItemPerAccount: oneItemPerAccount, dedupeById: dedupeById, oneLegacyItem: oneLegacyItem, flattenPolicyLines: flattenPolicyLines, isBright: isBright, toJSON: toJSON, fromJSON: fromJSON, rows: rows, counts: counts, pendingRows: pendingRows, problemRows: problemRows, ffKeyFor: ffKeyFor, APP_ID: APP_ID };
 });

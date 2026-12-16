@@ -35,7 +35,7 @@ test('(3) opening another client\'s overview drops the linked Fact Find and link
 });
 
 test('3.10.46: the version and the tags', () => {
-  assert.ok(['3.10.46', '3.10.47', '3.10.48', '3.10.49', '3.10.50'].includes(schema.PAGE_VERSION || schema.pageVersion));
+  assert.ok(['3.10.46', '3.10.47', '3.10.48', '3.10.49', '3.10.50', '3.10.51'].includes(schema.PAGE_VERSION || schema.pageVersion));
   const html = src('overview.html');
-  ['ov-schema', 'ov-ui'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261215a') >= 0 || html.indexOf('js/' + f + '.js?v=20261215b') >= 0 || html.indexOf('js/' + f + '.js?v=20261215c') >= 0 || html.indexOf('js/' + f + '.js?v=20261215g') >= 0 || html.indexOf('js/' + f + '.js?v=20261215h') >= 0 || (html.indexOf('js/' + f + '.js?v=20261215e') >= 0 || html.indexOf('js/' + f + '.js?v=20261215f') >= 0 || html.indexOf('js/' + f + '.js?v=20261215g') >= 0 || html.indexOf('js/' + f + '.js?v=20261215h') >= 0) || html.indexOf('js/' + f + '.js?v=20261215d') >= 0, f));
+  ['ov-schema', 'ov-ui'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261215a') >= 0 || html.indexOf('js/' + f + '.js?v=20261215b') >= 0 || html.indexOf('js/' + f + '.js?v=20261215c') >= 0 || html.indexOf('js/' + f + '.js?v=20261215g') >= 0 || (html.indexOf('js/' + f + '.js?v=20261215h') >= 0 || html.indexOf('js/' + f + '.js?v=20261216b') >= 0) || (html.indexOf('js/' + f + '.js?v=20261215e') >= 0 || html.indexOf('js/' + f + '.js?v=20261215f') >= 0 || html.indexOf('js/' + f + '.js?v=20261215g') >= 0 || (html.indexOf('js/' + f + '.js?v=20261215h') >= 0 || html.indexOf('js/' + f + '.js?v=20261216b') >= 0)) || html.indexOf('js/' + f + '.js?v=20261215d') >= 0, f));
 });
