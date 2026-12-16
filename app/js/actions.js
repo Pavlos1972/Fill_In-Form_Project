@@ -341,6 +341,7 @@
   function changeText(c) {
     var ben = /^[A-Z][a-z]/.test(c.benefit) && !/^BrightRock/.test(c.benefit) ? c.benefit.charAt(0).toLowerCase() + c.benefit.slice(1) : c.benefit, a = c.amount ? ' ' : '';
     var t = c.change === 'Add' ? 'add ' + ben + (c.amount ? ' of ' + c.amount : '') : c.change === 'Increase to' ? 'increase ' + ben + (c.amount ? ' to ' + c.amount : '') : c.change === 'Increase by' ? 'increase ' + ben + (c.amount ? ' by ' + c.amount : '')
+      : c.change === 'Decrease to' ? 'decrease ' + ben + (c.amount ? ' to ' + c.amount : '') : c.change === 'Decrease by' ? 'decrease ' + ben + (c.amount ? ' by ' + c.amount : '')
       : c.change === 'Remove' ? 'remove ' + ben : c.change === 'Keep as is' ? 'keep ' + ben + ' as is' : lower1(c.change) + ' ' + ben + a + (c.amount || '');
     return t + (c.note ? ' (' + c.note + ')' : '');
   }

@@ -51,10 +51,10 @@ test('the Fact Find opened after that Save: the Dread disease cover quoted is th
 test('br_dd_cover relabelled (id kept): Severe illness on the BrightRock policy (R); versions Fact Find 6.7.1, Studio 3.10.48, tags 20261215c', () => {
   assert.strictEqual(ffSchema.fieldsById.br_dd_cover.l, 'Severe illness on the BrightRock policy (R)');
   assert.ok(ffSchema.fieldsById.br_dd_cover.money);
-  assert.strictEqual(ffSchema.version, '6.7.1'); assert.strictEqual(require(APP + '/js/build.js').BUILD, '6.7.1');
+  assert.ok(['6.7.1', '6.7.2'].includes(ffSchema.version)); assert.strictEqual(require(APP + '/js/build.js').BUILD, ffSchema.version);
   assert.ok(['3.10.48', '3.10.49', '3.10.50'].includes(OV.schema.pageVersion), OV.schema.pageVersion);
   const fs = require('fs'), h = n => fs.readFileSync(path.join(APP, n), 'utf8');
-  ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(h(n).indexOf('<meta name="wr-build" content="6.7.1">') >= 0, n); assert.ok(h(n).indexOf('js/build.js?v=20261215c') >= 0, n); });
-  ['js/schema.js', 'js/store.js'].forEach(f => assert.ok(h('index.html').indexOf(f + '?v=20261215c') >= 0, f));
-  ['js/ov-store.js', 'js/ov-schema.js', 'js/schema.js'].forEach(f => assert.ok(h('overview.html').indexOf(f + '?v=20261215c') >= 0 || (f === 'js/ov-store.js' && /js\/ov-store\.js\?v=20261215[gh]/.test(h('overview.html'))) || (f === 'js/ov-schema.js' && h('overview.html').indexOf(f + '?v=20261215d') >= 0), f));
+  ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(/<meta name="wr-build" content="6\.7\.[12]">/.test(h(n)), n); assert.ok(/js\/build\.js\?v=(?:20261215c|20261216a)/.test(h(n)), n); });
+  ['js/schema.js', 'js/store.js'].forEach(f => assert.ok(h('index.html').indexOf(f + '?v=20261215c') >= 0 || h('index.html').indexOf(f + '?v=20261216a') >= 0, f));
+  ['js/ov-store.js', 'js/ov-schema.js', 'js/schema.js'].forEach(f => assert.ok(h('overview.html').indexOf(f + '?v=20261215c') >= 0 || (f === 'js/schema.js' && h('overview.html').indexOf(f + '?v=20261216a') >= 0) || (f === 'js/ov-store.js' && /js\/ov-store\.js\?v=20261215[gh]/.test(h('overview.html'))) || (f === 'js/ov-schema.js' && h('overview.html').indexOf(f + '?v=20261215d') >= 0), f));
 });

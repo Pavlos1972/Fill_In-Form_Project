@@ -1784,6 +1784,7 @@
     if (e.sweep || e.who === 'sweep' || e.who === 'engine' || e.who === 'client') return false;
     var t = String(e.text || e.shown || ''), ts = V.stripFiller(t), tsOk = ts !== t && !V.futureTail(ts);        // 5.7: "I also want to talk about your investments" is "I want to talk about ..." (the same small words are left out in voice.js); a plan for later ("once we are done I also want to ...") is not an order
     if (MOVE_APPT.test(t)) return true;
+    if (cur !== 'prio' && V.headingSection(t, vidx)) return true;               // 6.7.2 (Paul 16/12): "Occupation, ...", "Debt needs, ...", "And your medical aid?": the page named first, like a heading
     return cur === 'prio' ? (MOVE_PAGE.test(t) || (tsOk && MOVE_PAGE.test(ts))) : (MOVE_SAY.test(t) || (tsOk && MOVE_SAY.test(ts)) || MOVE_PAGE.test(t) || (tsOk && MOVE_PAGE.test(ts)));
   }
   function vmStays(secId) { return secId && secId !== cur && !vmMayMove(); }
@@ -1821,6 +1822,7 @@
     } else vmMarkWait();
   }
   function vmOpenSection(secId) {
+    if (vmCur && vmCur.movedTo === secId && cur === secId) return;              // 6.7.2: this line already moved the screen here as it was heard (vmMoveNow): not again
     if (vmQuiet) { vmLog('did not move to the section: the page is already on a later question'); return; }
     if (vmStays(secId)) { vmLog('stayed on this page: the screen moves only when you say so'); return; }
     vmMoved(); vmDropPointed(null);
@@ -1837,6 +1839,7 @@
     if (n >= 0 && n < list.length) vmShow(list[n].id);
   }
   function vmStepSection(dir) {
+    if (vmCur && vmCur.movedTo && vmCur.movedTo === cur) return;                 // 6.7.2: this line already moved on as it was heard (vmMoveNow): not a second step
     var secs = schema.sections.filter(function (s) { return calc.showIf(s.cond, ctx()); }), i = secs.map(function (s) { return s.id; }).indexOf(cur), n = i + dir;
     if (n >= 0 && n < secs.length) vmOpenSection(secs[n].id);
   }
@@ -2381,7 +2384,7 @@
   function vmRemoveDebt(text, entry) {
     if (vm.noteMode || vm.wipe || (entry && entry.who === 'client') || !state.l.debts.length) return false;
     if (!V.removalAllowed(text, cur)) return false;                                               // 6.7 (F1): quote talk, or the Client priorities page, never edits the Debts list
-    var curRow = vm.rowCur.debts == null ? -1 : vm.rowCur.debts, ref = V.removeDebtRef(text, state.l.debts.map(function (r) { return r.d; }), curRow);
+    var curRow = vm.rowCur.debts == null ? -1 : vm.rowCur.debts, ref = V.removeDebtRef(text, state.l.debts.map(function (r) { return r.d; }), curRow, { onDebts: cur === 'debts' });
     if (!ref) return false;
     var was = vmCur; vmCur = entry || vmCur;
     try {
@@ -2602,7 +2605,7 @@
   function vmRun(actions) {
     if (vmCur && vmCur.text) {                                   // 6.7: the last check with the lines before this one (F2, F3, F4, F9, F10, M9)
       var gi = vm.recent.indexOf(vmCur), gprev = (gi >= 0 ? vm.recent.slice(Math.max(0, gi - 3), gi) : vm.recent.slice(-4, -1)).filter(function (x) { return !vmCur.at || !x.at || vmCur.at - x.at <= 120000; });
-      var guarded = V.guardLine(actions, { text: vmCur.text, who: vmCur.who, prev: gprev.map(function (x) { return { text: x.text, who: x.who }; }), value: function (id) { return state.f[id] ? state.f[id].v : ''; } });
+      var guarded = V.guardLine(actions, { text: vmCur.text, who: vmCur.who, prev: gprev.map(function (x) { return { text: x.text, who: x.who }; }), value: function (id) { return state.f[id] ? state.f[id].v : ''; }, heading: vmCur.movedTo || (cur !== 'prio' ? V.headingSection(vmCur.text, vidx) : null), notPriority: schema.NOT_PRIORITY });
       (guarded.dropped || []).forEach(function (d) { vmLog('left out ' + (d.a.field || d.a.section || (d.a.cmd && d.a.cmd.type) || d.a.do) + ': ' + d.why); });
       actions = guarded;
     }
@@ -3109,7 +3112,7 @@
   var vmRest = false;
   function vmRestOfLine(actions, text, words) {
     var cmdIs = function (a, re) { return a.do === 'cmd' && a.cmd && re.test(a.cmd.type); }, moveRe = /^(goto|nextSection|prevSection)$/;
-    var moved = actions.some(function (a) { return a.do === 'section' || cmdIs(a, moveRe); });
+    var moved = actions.some(function (a) { return (a.do === 'section' && a.section === cur) || (cmdIs(a, /^goto$/) && a.cmd.sec === cur) || cmdIs(a, /^(?:nextSection|prevSection)$/); });   // 6.7.2: only when the screen really is there (a refused move said it had moved)
     var did = actions.some(function (a) { return a.do === 'fill' || a.do === 'row' || a.do === 'cell' || a.do === 'confirm' || a.do === 'note'; });
     var noted = actions.some(function (a) { return cmdIs(a, /^notes$/) && !a.cmd.retro; }) && !actions.some(function (a) { return a.do === 'note'; });   // "note that down" takes the line before, so it is not asked again
     var why = noted && words >= 10 ? 'The page has already switched the notes on for this line. Do not switch them on again: write what was said in the notes with "note" actions, and do anything else the line asks.'
@@ -3315,6 +3318,18 @@
   }
   /* A question the page can place itself ("What is your gross income?") marks its box as it is heard, without waiting for Claude or for the lines before it to be put on the form.
      Claude's answer for the line points at the same box (and corrects it if this computer guessed wrong). */
+  /* 6.7.2 (Paul 16/12, a real meeting: 8 of 10 page changes were clicks): a line that moves to another page ("Okay, now your debts", "And your medical aid?", "let's go to the next section") moves the screen
+     as it is heard, before Claude answers and before the lines still waiting are put on the form (they are filled on their own pages, as always). Only the adviser, only what vmMayMove allows. */
+  function vmMoveNow(entry, pl) {
+    if (!entry || entry.who !== 'adviser' || !pl || vm.wipe || vm.noteMode || vm.paused || vm.run || vm.erun) return;
+    var g = pl.actions.filter(function (a) { return a.do === 'cmd' && a.cmd && /^(?:goto|nextSection|prevSection)$/.test(a.cmd.type); })[0];
+    if (!g) return;
+    var secs = schema.sections.filter(function (x) { return calc.showIf(x.cond, ctx()); }), at = secs.map(function (x) { return x.id; }).indexOf(cur);
+    var to = g.cmd.type === 'goto' ? g.cmd.sec : g.cmd.type === 'nextSection' ? (secs[at + 1] || {}).id : (secs[at - 1] || {}).id;
+    if (!to || to === cur) return;
+    var was = vmCur; vmCur = entry;
+    try { if (!vmMayMove()) return; vmOpenSection(to); if (cur === to) { entry.movedTo = to; vmLog('moved to ' + vmSecTitle(to) + ' as it was said'); } } finally { vmCur = was; }
+  }
   function vmPointNow(entry, pl) {
     if (entry.who === 'client' || !pl.sure || !pl.actions.length || !pl.actions.every(function (a) { return a.do === 'ask'; })) return;
     if (!vmAIReady() || vm.wipe || vm.noteMode || vm.paused || vm.run || vm.erun) return;
@@ -3362,6 +3377,7 @@
     try {
       if (quick ? vmAIReady() : pl0 && vmReadsEarly(text, pl0)) vmStartCall(text, entry);       // Claude starts reading the line now, with the form as it is before this line
       if (pl0 && !quick) vmPointNow(entry, pl0);                                  // and the box a question is about is marked now
+      if (pl0 && !quick) vmMoveNow(entry, pl0);                                   // 6.7.2: and a move to another page is made now
     } catch (e) { entry.call = null; }
     convoSoon();
     /* 5.9: after the line is on the form, a purpose it said belongs to the appointment the line left in the box (a later, different date drops it: store.setField). */
