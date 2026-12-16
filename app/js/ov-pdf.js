@@ -441,6 +441,7 @@
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;
     y = ipNote(doc, y, q);
+    { var wy = calc.whyText(q); if (wy) y = note(doc, y + 1, 'Why this quote: ' + wy, INK); }          /* Studio 3.10.53 (item 3a, Paul 16/12 15:07): Paul's typed reason, printed under the quote */
     { var qt = calc.quoteTerms(state, q); if (qt) y = policyTermsPDF(doc, y + 2, qt.item || {}, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
     if (q.counterOf) y = counterHead(doc, y + 2, state, q);
     y = cmpTable(doc, y + 2, q, state);
