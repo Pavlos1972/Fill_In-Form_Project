@@ -93,7 +93,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok((await debts())[2].prov === 'ABSA', 'a bare name from the adviser does not replace a lender the CLIENT stated: ' + (await debts())[2].prov);
 
   // one line that fills five pages: one note, with a cap, and an Undo button that is showing is not wiped
-  await say('Several things were said at once about the family and the policies.', [
+  await say('Several things were said at once: he has high blood sugar, and about the family and the policies.', [      // 6.7.2: a health Yes from the adviser needs words that the client has it
     { do: 'fill', field: 'h_dia', value: 'Yes' }, { do: 'row', list: 'kids', values: { name: 'Anna' } },
     { do: 'row', list: 'inv', values: { type: 'Tax-Free', prov: 'Discovery Invest' } }, { do: 'row', list: 'ret_ra', values: { prov: 'Sanlam' } },
     { do: 'row', list: 'risk', values: { prov: 'Sanlam', notes: 'Income protection' } }], 'me');

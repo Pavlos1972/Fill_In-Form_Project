@@ -4,6 +4,13 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Fact Find 6.7.2: 16 December 2026 (Paul's "build" in Chat 7, after the audit of a real review meeting's voice log)
+
+- Fact Find `version` 6.7.2 (`app/js/schema.js`; build 6.7.2 on all four pages). Tags `?v=20261216a` on `build.js` (all four pages), `schema.js` (Fact Find and Studio pages), `actions.js`, `voice.js`, `voice-ai.js`, `ui.js`.
+- List choices: `bfchg.chg` and `chgq.chg` (What to change, Action) add **Decrease to** and **Decrease by** (after Increase by). No id added, removed or relabelled; no sum; no saved-file key; the Studio does not read these choices.
+- Action point: a Decrease row reads "decrease <benefit> to / by <amount>" (`actions.js` `changeText`).
+- Voice only (no box): a page named first moves the screen (`voice.headingSection`, `ui.vmMoveNow`); more next / previous section phrases; a cancelled product's decision is Not a priority with the reason in `pr_<area>_cm`; a health condition Yes from the adviser only when said to be had; "this one has to be removed" on the Debts page (still asked first).
+
 ## Client Overview Studio 3.10.50: 15 December 2026 (WR Skills Fixes 1, Paul's yes 20:02; a FREEZE FIX)
 
 - No Fact Find box, id, list or sum changes (the Fact Find stays 6.7.1); no saved-overview key (contract stays qqq), reader 3.10.38. `PAGE_VERSION` 3.10.50; tags `20261215h` on `ov-calc.js`, `ov-store.js`, `ov-check.js`, `ov-ui.js`. The Studio's investment check line reads 'listed in the Fact Find under risk; it is an investment / retirement product - move it in the Fact Find'; a new Studio-only check `ff.notheld`. The Fact Find write-back no longer repeats a 'From Overview' sentence already in a row's notes (no new wording).

@@ -50,7 +50,7 @@ test('F11: a Benefit change quote in both lanes: request, type, policy number (i
   assert.deepStrictEqual(life.map(b => b.fields.map(f => f.id).join() + '|' + b.list), ['bf_chg_req,bf_chg_type,bf_chg_pol|bfchg', 'chg_req,chg_type,chg_ins,chg_pol|chgq']);
   ['bfchg', 'chgq'].forEach(k => {
     assert.deepStrictEqual(schema.lists[k].cols.map(c => c.k), ['ben', 'chg', 'amt', 'note']);
-    assert.deepStrictEqual(schema.lists[k].cols[1].o, ['Add', 'Increase to', 'Increase by', 'Remove', 'Keep as is']);
+    assert.deepStrictEqual(schema.lists[k].cols[1].o.filter(o => !/^Decrease/.test(o)), ['Add', 'Increase to', 'Increase by', 'Remove', 'Keep as is']);      // 6.7.2 added Decrease to / Decrease by (tests/factfind672.test.js)
     assert.ok(schema.lists[k].cols[0].o.includes('Severe illness') && schema.lists[k].cols[0].o.includes('Income protector'));
   });
   assert.ok(!life.some(b => b.fields.some(f => /monthly|amount/i.test(f.l))), 'no monthly amount is asked');

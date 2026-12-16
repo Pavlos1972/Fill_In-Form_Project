@@ -51,7 +51,7 @@
   /* 6.7 (F11): the benefit change quote's request is on, and its What to change list's columns (Benefit / need, Change, an optional amount, a note). */
   var CHG_BR_ON = { f: 'bf_chg_req', eq: 'Request a quote' }, CHG_ON = { f: 'chg_req', eq: 'Request a quote' };
   var CHG_BEN = ['Life cover', 'Severe illness', 'Lump sum disability', 'Income protector', 'Household protector', 'Child protector', 'Debt line', 'Death-related income', 'Additional expense', 'Other'];
-  var CHG_ACT = ['Add', 'Increase to', 'Increase by', 'Remove', 'Keep as is'];
+  var CHG_ACT = ['Add', 'Increase to', 'Increase by', 'Decrease to', 'Decrease by', 'Remove', 'Keep as is'];          // 6.7.2: Decrease to / by (a real meeting wrote two decreases as 'Increase by')
   var CHG_COLS = [{ k: 'ben', l: 'Benefit / need', o: CHG_BEN, free: 1 }, { k: 'chg', l: 'Change', vl: 'Action', o: CHG_ACT }, { k: 'amt', money: 1, l: 'Amount (R, optional)', num: 1 }, { k: 'note', l: 'Note', wide: 1 }];
   var BR_BASIS = { fna: 'BR FNA Quote based on Fact Find', sf: 'BR Shortfall Quote based on BR FNA Quote minus Group Risk', red: 'BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)' };
   var NO_GROUP = 'No Group exists for a Shortfall Quote to be compiled. (Group risk through employer, on the Personal & group risk cover page, is No or Not sure.)';
@@ -614,5 +614,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '6.7.1', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '6.7.2', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
 });

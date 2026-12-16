@@ -586,7 +586,7 @@
   }
 
   /* ---------- what the advisor says: commands ---------- */
-  var NAV_RE = /\b(?:go to|go back to|jump to|move on to|move to|switch to|take me to|show me|lets (?:do|deal with|look at|go to|move to|talk about|discuss|start with|begin with|have a look at|move on to)|let us (?:do|deal with|look at|go to|talk about)|i want to (?:deal with|do|look at|go to|talk about|discuss|move to|move on to)|i would like to (?:deal with|do|look at|go to|talk about|discuss)|i'?d like to (?:deal with|do|look at|go to|talk about|discuss)|we(?:'ll| will| are going to| can| should) (?:deal with|do|look at|go to|talk about|discuss|move to|move on to)|moving on to|move onto|turn to|next up(?: is)?|now for|now the)\b/;
+  var NAV_RE = /\b(?:go to|go back to|jump to|move on to|move to|switch to|take me to|show me|lets (?:do|deal with|look at|go to|move to|talk about|chat about|discuss|start with|begin with|have a look at|move on to)|let us (?:do|deal with|look at|go to|talk about|chat about)|i want to (?:deal with|do|look at|go to|talk about|discuss|move to|move on to)|i would like to (?:deal with|do|look at|go to|talk about|discuss)|i'?d like to (?:deal with|do|look at|go to|talk about|discuss)|we(?:'ll| will| are going to| can| should) (?:deal with|do|look at|go to|talk about|discuss|move to|move on to)|moving on to|move onto|turn to|next up(?: is)?|now for|now the)\b/;
   /* "open", "open up", "on to" and "onto" are navigation only when a section's name follows within two words ("open up the debts", "on to retirement"): "we can open up a tax-free savings account", "she signed onto the medical aid" are not (A15).
      A line with a future or conditional tail ("once the cover is sorted", "when we are done", "if you like") is a plan, not an order. */
   var NAV_SOFT = /\b(?:open up|open|on to|onto)\b/;
@@ -612,6 +612,31 @@
     prio: ['standard quotes', 'standard quote', 'personal risk quotes', 'risk quotes', 'retirement and investment quotes', 'retirement quotes', 'investment quotes', 'referrals', 'business assurance', 'buy and sell', 'buy and sell agreement', 'key man', 'keyman', 'contingent liability']
   };
   function isPartial(hit) { return !!hit && (PARTIAL_WORDS[hit.id] || []).indexOf(hit.word) >= 0; }
+  /* 6.7.2 (Paul 16/12, a real review meeting): the adviser opens a topic by naming it, like a heading: "Occupation, I'm going to leave you down with ...", "Debt needs, now ...", "And your medical aid?",
+     "So right now our priorities, ...", "Okay, now your debts", "Right, debts next". A line whose first words (after small words such as and, so, okay, now, our, your) are a page's name, followed by a comma, a full stop,
+     a question mark, the end, or only words such as next / now / please / section / needs, moves the screen there. A page named later in a sentence, a box ("work cell number?", "your income tax number"),
+     or the client's words never do (ui.js), and on Client priorities only "go to ..." / "next page" leaves (unchanged). -> section id or null. Also used with a short acknowledgement first ("Fantastic. Debts, ..."). */
+  var HEAD_SKIP = { occ: ['work', 'job', 'your work'], cover: ['cover', 'insurance'], other: ['will', 'wills', 'insurance', 'medical'], inv: ['savings'], income: ['household', 'finances'], info: ['the client', 'about you'], prio: ['referrals', 'recommendations'] };
+  var HEAD_LEAD = /^(?:(?:and|so|okay|ok|right|alright|all right|now|then|well|um+|uh+|great|perfect|fine|good|excellent|fantastic|lovely|thanks|thank you|our|your|the|his|her|their|moving on|next|on to|onto|over to)[,.\s]+)+/;
+  var HEAD_TAIL = /^(?:(?:next|now|then|please|section|page|part|questions?|details|info|information|needs|first|quickly)\b[\s,]*)*(?:[,.?!:;\u2013-]|$)/;
+  function headingSection(text, idx) {
+    var raw = String(text == null ? '' : text).toLowerCase().replace(/[\u2018\u2019`]/g, "'").trim();
+    var sents = raw.split(/(?<=[.!?])\s+/);
+    while (sents.length > 1 && isChatter(sents[0])) sents.shift();                 // "Fantastic. Debts, ...": the acknowledgement first
+    var s = sents[0].replace(HEAD_LEAD, '').trim(), toks = s.split(/\s+/), best = null;
+    if (!s || !idx) return null;
+    idx.sections.forEach(function (x) {
+      (SECTION_WORDS[x.id] || []).concat([x.title]).forEach(function (w) {
+        var wn = norm(w), n = wn.split(' ').length;
+        if (!wn || (HEAD_SKIP[x.id] || []).indexOf(wn) >= 0 || toks.length < n) return;
+        var last = toks[n - 1], bare = last.replace(/[,.?!:;\u2013-]+$/, ''), said = toks.slice(0, n - 1).concat([bare]).join(' ');
+        if (norm(said) !== wn) return;
+        var after = (last.slice(bare.length) + ' ' + toks.slice(n).join(' ')).trim();
+        if (HEAD_TAIL.test(after) && (!best || wn.length > best.len)) best = { id: x.id, len: wn.length };
+      });
+    });
+    return best ? best.id : null;
+  }
   function isSectionName(textNorm, idx) {
     return idx.sections.some(function (s) { return (SECTION_WORDS[s.id] || []).concat([s.title]).some(function (w) { return norm(w) === textNorm; }); });
   }
@@ -759,6 +784,9 @@
                   // "once we are done", "when", "if": a plan, not an order
   function stripFiller(text) { return String(text == null ? '' : text).replace(MOVE_FILLER, ' ').replace(MOVE_NOW, '$1').replace(/\s+/g, ' ').trim(); }
   /* -> { type: 'goto', sec } | next | prev | nextSection | prevSection | undo | clear | clearAll | notes | notesOff, or null when it is not a command. */
+  var SEC_LEAD = '^(?:(?:okay|ok|right|so|and|now|then|alright|all right|um+|uh+)\\s+)*(?:(?:lets|let us|we ll|we will|we can|can we|i want to|i d like to|i would like to|shall we)\\s+)?(?:(?:go|move|jump|skip|carry|head|turn|switch)\\s+)?(?:back\\s+)?(?:on\\s+)?(?:to\\s+|onto\\s+)?(?:the\\s+)?';
+  var NEXT_SEC = new RegExp(SEC_LEAD + 'next (?:section|page|screen)(?:\\s+(?:please|now|then))?$');
+  var PREV_SEC = new RegExp(SEC_LEAD + '(?:previous|last) (?:section|page|screen)(?:\\s+(?:please|now|then))?$|^(?:go back a section|go back a page)$');
   function parseCommand(text, idx) {
     var t = norm(text);
     if (!t) return null;
@@ -780,8 +808,8 @@
       });
       return { type: 'notes', retro: NOTES_RETRO.test(t) && /\b(that|this|it)\b/.test(t), box: box };
     }
-    if (/^(next section|go to the next section|move on to the next section|next screen)$/.test(t)) return { type: 'nextSection' };
-    if (/^(previous section|go to the previous section|go back a section|previous screen)$/.test(t)) return { type: 'prevSection' };
+    if (NEXT_SEC.test(t)) return { type: 'nextSection' };                // 6.7.2: "let's go to the next section", "next section please", "on to the next page"
+    if (PREV_SEC.test(t)) return { type: 'prevSection' };
     if (/^(next|next one|next question|skip|skip that|skip this one|skip it|move on|carry on)$/.test(t) || NEXT_ON.test(t)) return { type: 'next' };
     if (/^(previous|previous one|go back|back|previous question)$/.test(t)) return { type: 'prev' };
     var tn = norm(stripFiller(text));                            // 5.7: "I also want to talk about your investments" is the phrase "I want to talk about ..."
@@ -1528,6 +1556,10 @@
       near.boost = namedRows(core); near.curList = cellParts(target) ? cellParts(target).list : null;
       var cmd = parseCommand(core, idx);
       if (cmd && cmd.bare && target && !answered) cmd = null;              // "Medical aid", said while that box waits, is the answer, not a move
+      if (!cmd) {                                                          // 6.7.2: a page named first, like a heading, moves there; the rest of the line is still read here
+        var hd = headingSection(core, idx), onlyName = hd && isSectionName(norm(core.replace(HEAD_LEAD, '')), idx);
+        if (hd && hd !== st.cur && !(onlyName && target && !answered)) { noting = false; actions.push({ do: 'cmd', cmd: { type: 'goto', sec: hd, heading: true } }); near.cur = hd; }
+      }
       if (cmd && cmd.type === 'addrow') {                                  // "add another child", "one more policy"
         var lk = cmd.list || (cellParts(target) && cellParts(target).list) || sectionList(st.cur);
         if (lk && lk !== 'kids' && hypoNow) lk = null;           // "my brother has another loan with Capitec": not a row of this client
@@ -1767,8 +1799,16 @@
   function describing(t) { return String(t || '').split(' ').filter(function (w) { return w && w.length > 2 && !REMOVE_SMALL.test(w) && !/^\d+$/.test(w); }); }
   /* 6.7 (F1): talk about quotes ("take the bond out of the reduced quote"), or any line on the Client priorities page, never edits the Debts list. */
   function removalAllowed(text, sec) { return sec !== 'prio' && !/\b(?:quotes?|fna|shortfall|reduced|like for like|benefit change|cover)\b/.test(norm(text)); }
-  function removeDebtRef(text, rows, cur) {
+  /* 6.7.2 (a real meeting, on the Debts page): "Debt needs, now this one has to be removed, so that goes" removed nothing. On the Debts page "this one has to be removed", "that one goes", "remove this one" name the debt
+     that is open, or the only debt; with several and none open the page asks which. It is still asked first and removed only on a yes (F1). */
+  var REMOVE_THIS = /\b(?:this|that)(?: one| debt| loan)?(?: (?:has to|have to|must|needs to|need to|can|should|is going to|s going to|will))? (?:be removed|be deleted|be taken out|be taken off|come off|go|goes|be gone)\b|^(?:(?:ok|okay|so|and|now|then|right|please|lets|let us|we can|you can|just) )*(?:remove|delete|take out|get rid of|scrap|drop) (?:this|that)(?: one)?(?: please| now| then)?$/;
+  function removeDebtRef(text, rows, cur, opts) {
     var raw = norm(text), m = REMOVE_OPEN.exec(raw), t, mid = false;
+    if (opts && opts.onDebts && REMOVE_THIS.test(raw) && !/\b(?:once|when|if|after|until|unless|later|eventually|next (?:year|month|week))\b/.test(raw) && !/\b(?:debt|number) (?:\d|one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(raw)) {
+      if (cur >= 0 && cur < rows.length) return { i: cur, is: [cur] };
+      if (rows.length === 1) return { i: 0, is: [0] };
+      return { error: rows.length ? 'say which debt (for example "remove debt 2")' : 'there are no debts' };
+    }
     if (m) t = m[1];
     else {
       var mm = REMOVE_MID.exec(raw);
@@ -1838,6 +1878,21 @@
     var S = schemaRef || (typeof window !== 'undefined' && window.FF && window.FF.schema);
     return { field: 'pr_' + area, value: not ? (S ? S.NOT_PRIORITY : 'Not a priority') : (S ? S.PRIORITY : 'Priority') };
   }
+  /* 6.7.2 (a real meeting): "And my blood pressure and cholesterol." (most likely "and no blood pressure ...") set both to Yes. The adviser's words make a condition Yes only when they say the client has it. */
+  var HEALTH_YN = ['h_dia', 'h_chol', 'h_bp', 'h_bmi', 'h_oth'];
+  var HAS_IT = /\b(?:have|has|had|got|having|diagnosed|suffers?|suffering|treated|treatment|medication|tablets|pills|takes?|taking|on (?:meds|medicine)|struggles? with|problems? with|issues? with|high|raised|elevated)\b/;
+  /* "decrease the whole of life cover" became "Increase by": the What to change list now has Decrease to / Decrease by, and a line or note that decreases never gives an increase. */
+  var CHG_LISTS = /^(?:bfchg|chgq)$/, DECREASE = /\b(?:decrease\w*|reduc\w*|lower\w*|cut\w*|less|drop\w*|down)\b/, INCREASE = /\b(?:increase\w*|raise|raising|more|top up|higher|up to)\b/;
+  /* Paul 16/12: medical aid "going to be cancelled", short-term "will be cancelled": Not a priority, with the reason in the comments. */
+  var CANCEL = /\b(?:cancel\w*|terminat\w*|stopp?(?:ing|ed)?|discontinu\w*|closing|close (?:it|them|the))\b/;
+  /* -> the sentence that says the area (med, st, ...) is being cancelled, or null. A sentence naming no area counts only when the line sets one decision alone ("But that's all going to be cancelled now"). */
+  function cancelWhy(text, area, alone) {
+    var hit = null;
+    String(text || '').split(/(?<=[.!?])\s+/).forEach(function (p) { if (hit || !CANCEL.test(norm(p))) return; var ar = areaOf(p); if (ar === area || (!ar && alone)) hit = p; });
+    if (!hit) return null;
+    var w = hit.trim().replace(/^(?:(?:and|but|so|okay|ok|right|now)[,\s]+)+/i, '');
+    w = w.replace(/\bcanceled\b/gi, 'cancelled'); w = w.charAt(0).toUpperCase() + w.slice(1); return /[.!?]$/.test(w) ? w : w + '.';
+  }
   function guardLine(actions, ctx) {
     ctx = ctx || {}; var out = [], dropped = [], text = String(ctx.text || ''), t = norm(text), prev = ctx.prev || [], val = ctx.value || function () { return ''; };
     var drop = function (a, why) { dropped.push({ a: a, why: why }); };
@@ -1846,6 +1901,7 @@
     var leave = LEAVE_AS.test(t), servBR = /\bservic\w*\b/.test(t) && /\bbright ?rock\b/.test(t) && /\bquote\b/.test(t) && !/\bstandard\b/.test(t);
     var benefitTalk = /\b(?:increase|add|adding|raise|top up|more|remove|keep (?:the|his|her) )\b/.test(t);
     var question = isQuestionLine(text), client = ctx.who === 'client';
+    var notPri = ctx.notPriority || 'Not a priority', cancelNotes = [];
     /* M1: a bare yes or no to a question put the negative way ("you're not a business owner?") says nothing sure: nothing is confirmed or set from it. M2: a bare yes to an opening ("let's talk about your income")
        is not an answer about any box: it confirms nothing. */
     var bare = t.split(' ').length <= 4 && (isConfirm(text, true) || /^(?:no|nope|nah|nee)\b/.test(t)) && !/\d/.test(t), lastQ = lastAdv ? norm(lastAdv.text) : '';
@@ -1855,7 +1911,22 @@
       var id = a.field || '';
       if (negQ && (a.do === 'confirm' || (a.do === 'fill' && /^(?:yes|no)$/i.test(String(a.value || ''))))) return drop(a, 'a bare yes or no to a question put the negative way is not sure');
       if (opener && a.do === 'confirm') return drop(a, 'a yes to "let\'s talk about ..." is not an answer about a box');
-      if ((client || question) && (a.do === 'section' || (a.do === 'cmd' && a.cmd && MOVES.test(a.cmd.type)))) return drop(a, client ? 'only the adviser moves the screen' : 'a question does not move the screen');
+      var headMove = !client && ctx.heading && (a.section === ctx.heading || (a.cmd && a.cmd.type === 'goto' && a.cmd.sec === ctx.heading));     // 6.7.2: "And your medical aid?" names the page first: it moves, question or not
+      if ((client || question) && !headMove && (a.do === 'section' || (a.do === 'cmd' && a.cmd && MOVES.test(a.cmd.type)))) return drop(a, client ? 'only the adviser moves the screen' : 'a question does not move the screen');
+      if (a.do === 'fill' && HEALTH_YN.indexOf(id) >= 0 && /^yes$/i.test(String(a.value || '')) && !client && !HAS_IT.test(t)) return drop(a, 'a health condition is Yes only when it is said the client has it');
+      if (CHG_LISTS.test(a.list || '')) {                                                        // 6.7.2: a decrease is never written as an increase
+        var cv = a.do === 'cell' && a.col === 'chg' ? a.value : a.do === 'row' && a.values ? a.values.chg : null, own = norm(a.do === 'row' && a.values ? a.values.note || '' : '');
+        if (/^Increase (?:to|by)$/.test(String(cv || '')) && (DECREASE.test(own) || (DECREASE.test(t) && !INCREASE.test(t)))) {
+          var dv = String(cv).replace('Increase', 'Decrease');
+          if (a.do === 'cell') a = Object.assign({}, a, { value: dv }); else a = Object.assign({}, a, { values: Object.assign({}, a.values, { chg: dv }) });
+        }
+      }
+      var why = a.do === 'fill' && /^pr_[a-z]+$/.test(id) ? cancelWhy(text, id.slice(3), actions.filter(function (b) { return b.do === 'fill' && /^pr_[a-z]+$/.test(b.field || ''); }).length === 1) : null;
+      if (why) {                                                                                 // 6.7.2 (Paul 16/12): a product the client is cancelling is Not a priority, and the comments say why
+        if (String(a.value || '') !== notPri) a = Object.assign({}, a, { value: notPri });
+        var cmA = actions.filter(function (b) { return b.field === id + '_cm'; })[0];
+        if (!cmA && String(val(id + '_cm') || '').trim() === '') cancelNotes.push({ do: 'fill', field: id + '_cm', value: why });
+      }
       if (a.do === 'fill' && employedNo && ((id === 'employed' && /^no$/i.test(a.value)) || (id === 'bizowner' && /^yes$/i.test(a.value)))) return drop(a, 'a no to "employed by ...?" corrects the employer, not Employed');
       if (a.do === 'fill' && leave && String(val(id) || '').trim() !== '') return drop(a, 'left as before: the box keeps what it holds');
       if (a.do === 'fill' && PHONE_MAIL.indexOf(id) >= 0 && /^none$/i.test(String(a.value || '').trim()) && !/\b(?:none|no (?:cell|phone|number|landline|e-?mail)|(?:doesn'?t|does not|don'?t|do not) have|(?:hasn'?t|haven'?t) got)\b/.test(t)) return drop(a, 'no answer: the box stays empty');
@@ -1867,6 +1938,7 @@
       var chg = benefitTalk;
       out.push({ do: 'fill', field: chg ? 'bf_chg_req' : 'bf_fna_req', value: 'Request a quote' }, { do: 'fill', field: chg ? 'bf_chg_type' : 'bf_fna_type', value: 'Servicing' });
     }
+    cancelNotes.forEach(function (c) { out.push(c); });
     out.dropped = dropped;
     return out;
   }
@@ -1916,6 +1988,6 @@
   return {
     norm: norm, wordsToNumber: wordsToNumber, spokenDigits: spokenDigits, spokenDate: spokenDate, yearlessDate: yearlessDate, setMeetingSource: setMeetingSource, setTermSource: setTermSource, setLineSource: setLineSource, termFromLine: termFromLine, spokenTime: spokenTime, spokenEmail: spokenEmail, yesNo: yesNo,
     buildIndex: buildIndex, parseCommand: parseCommand, stripFiller: stripFiller, futureTail: futureTail, apptPurpose: apptPurpose, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
-    isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, removalAllowed: removalAllowed, guardLine: guardLine, isQuestionLine: isQuestionLine, priorityFor: priorityFor, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
+    isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, removalAllowed: removalAllowed, guardLine: guardLine, headingSection: headingSection, isQuestionLine: isQuestionLine, priorityFor: priorityFor, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
   };
 });
