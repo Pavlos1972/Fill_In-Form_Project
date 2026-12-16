@@ -564,15 +564,15 @@ test('a statement about a box elsewhere is not turned into a new debt', () => {
 });
 
 /* ---- ID numbers, passports and whole names said in one breath ---- */
-test('"my name is John Snow and my ID is 7212095268086" fills the names and the ID number, with no help from Claude', () => {
-  const p = planOf('my name is John Snow and my ID is 7212095268086');
-  assert.strictEqual(brief(p), 'fill:fname=John fill:idno=7212095268086');
+test('"my name is John Snow and my ID is 7212095001081" fills the names and the ID number, with no help from Claude', () => {
+  const p = planOf('my name is John Snow and my ID is 7212095001081');
+  assert.strictEqual(brief(p), 'fill:fname=John fill:idno=7212095001081');
   assert.deepStrictEqual(p.actions[0].res.extra.map(x => x.id + '=' + x.value), ['sname=Snow']);
   assert.ok(p.sure);
-  ['my name is John Snow, my ID is 721209 5268 086', 'my name is John Snow my ID is 7212095268086', 'Oh, my ID is 7212095268086', 'ID 7212095268086', '7212095268086', 'it is 7212095268086'].forEach(t => {
-    assert.ok(/fill:idno=7212095268086$/.test(brief(planOf(t))), t + ' -> ' + brief(planOf(t)));
+  ['my name is John Snow, my ID is 721209 5001 081', 'my name is John Snow my ID is 7212095001081', 'Oh, my ID is 7212095001081', 'ID 7212095001081', '7212095001081', 'it is 7212095001081'].forEach(t => {
+    assert.ok(/fill:idno=7212095001081$/.test(brief(planOf(t))), t + ' -> ' + brief(planOf(t)));
   });
-  assert.strictEqual(brief(planOf('ID number seven two one two zero nine five two six eight zero eight six')), 'fill:idno=7212095268086');
+  assert.strictEqual(brief(planOf('ID number seven two one two zero nine five zero zero one zero eight one')), 'fill:idno=7212095001081');
 });
 test('a whole name fills the first name and the surname; "first name" alone stays whole; a surname already there is kept', () => {
   const extras = t => (planOf(t).actions[0].res.extra || []).map(x => x.id + '=' + x.value).join();
@@ -592,7 +592,7 @@ test('a passport number, said as letters and digits, goes in the number box and 
   const r = planOf('my passport number is A 1 2 3 4 5 6 7').actions[0].res;
   assert.strictEqual(r.value, 'A1234567');
   assert.strictEqual(r.extra[0].id + '=' + r.extra[0].value, 'idtype=Passport');
-  assert.strictEqual(brief(planOf('my ID is 7212095268086 and my salary is R45 000')).split(' ')[0], 'fill:idno=7212095268086');
+  assert.strictEqual(brief(planOf('my ID is 7212095001081 and my salary is R45 000')).split(' ')[0], 'fill:idno=7212095001081');
 });
 test('questions about the ID still point at the right box', () => {
   assert.strictEqual(brief(planOf('Do you have an ID or a passport?')), 'ask:idtype');
@@ -607,8 +607,8 @@ test('a cell number or an email said without its label is still read here; a wai
   assert.strictEqual(brief(planOf('you can email me at john at snow dot com')), 'fill:pemail=john@snow.com');
 });
 test('several facts in one breath: name, date of birth and ID number', () => {
-  const p = planOf('my name is John Snow, born 9 December 1972, ID 7212095268086');
-  assert.strictEqual(brief(p), 'fill:fname=John fill:dob=09/12/1972 fill:idno=7212095268086');
+  const p = planOf('my name is John Snow, born 9 December 1972, ID 7212095001081');
+  assert.strictEqual(brief(p), 'fill:fname=John fill:dob=09/12/1972 fill:idno=7212095001081');
   assert.ok(p.sure);
   assert.strictEqual(brief(planOf('my name is John Snow and I was born on 9 December 1972')), 'fill:fname=John fill:dob=09/12/1972');
 });
@@ -622,23 +622,23 @@ test('"I do not have a home number or a work number" ticks both boxes, however i
   assert.strictEqual(brief(planOf('I have no email address')), 'fill:pemail=None');
 });
 test('the whole sentence: no home or work number, and a cell number that was corrected', () => {
-  ['I do not have a home number or a work number and my cell number is 082 454 1750 sorry 083 454 1751',
-    'I have no work number or home number, my cell is 082 454 1750, no sorry it is 083 454 1751',
-    'I do not have a home number or a work number my cell number is 082 454 1750 sorry 083 454 1751'].forEach(t => {
+  ['I do not have a home number or a work number and my cell number is 082 555 0160 sorry 083 555 0161',
+    'I have no work number or home number, my cell is 082 555 0160, no sorry it is 083 555 0161',
+    'I do not have a home number or a work number my cell number is 082 555 0160 sorry 083 555 0161'].forEach(t => {
     const p = planOf(t);
-    assert.deepStrictEqual(p.actions.map(a => a.field + '=' + a.res.value).sort(), ['cell=083 454 1751', 'home=None', 'work=None'], t);
+    assert.deepStrictEqual(p.actions.map(a => a.field + '=' + a.res.value).sort(), ['cell=083 555 0161', 'home=None', 'work=None'], t);
     assert.ok(p.sure, t);
   });
 });
 test('a correction in the same breath keeps only the last value, for numbers, ID numbers and names', () => {
-  assert.strictEqual(brief(planOf('my cell is 082 454 1750 sorry 083 454 1751')), 'fill:cell=083 454 1751');
-  assert.strictEqual(brief(planOf('my cell is 082 454 1750, no wait, it is 083 454 1751')), 'fill:cell=083 454 1751');
-  assert.strictEqual(brief(planOf('my cell is 082 454 1750 083 454 1751')), 'fill:cell=083 454 1751');
-  assert.strictEqual(brief(planOf('my ID is 7212095268086 no sorry 7312095268086')), 'fill:idno=7312095268086');
+  assert.strictEqual(brief(planOf('my cell is 082 555 0160 sorry 083 555 0161')), 'fill:cell=083 555 0161');
+  assert.strictEqual(brief(planOf('my cell is 082 555 0160, no wait, it is 083 555 0161')), 'fill:cell=083 555 0161');
+  assert.strictEqual(brief(planOf('my cell is 082 555 0160 083 555 0161')), 'fill:cell=083 555 0161');
+  assert.strictEqual(brief(planOf('my ID is 7212095001081 no sorry 7312095001081')), 'fill:idno=7312095001081');
   assert.strictEqual(brief(planOf('my email is john at snow dot com sorry jon at snow dot com')), 'fill:pemail=jon@snow.com');
   assert.strictEqual(brief(planOf('my name is John sorry Peter')), 'fill:fname=Peter');
   assert.strictEqual(brief(planOf('my date of birth is 5 March 1980 no sorry 6 March 1980')), 'fill:dob=06/03/1980');
-  assert.strictEqual(brief(planOf('082 454 1750, sorry, 083 454 1751', { target: 'cell', answered: false })), 'fill:cell=083 454 1751');
+  assert.strictEqual(brief(planOf('082 555 0160, sorry, 083 555 0161', { target: 'cell', answered: false })), 'fill:cell=083 555 0161');
   assert.strictEqual(brief(planOf('my cell is 082 555 0148')), 'fill:cell=082 555 0148');                   // no correction: unchanged
 });
 test('a stated number, a correction and a "no ..." in one sentence each keep their own box', () => {
@@ -646,8 +646,8 @@ test('a stated number, a correction and a "no ..." in one sentence each keep the
   assert.strictEqual(brief(planOf('my work number is 011 555 1234 and no home number')), 'fill:work=011 555 1234 fill:home=None');
   assert.strictEqual(brief(planOf('I have a work number 011 555 1234 but no home number')), 'fill:work=011 555 1234 fill:home=None');
   assert.strictEqual(brief(planOf('I do not have a personal email but my work email is john at snow dot com')), 'fill:pemail=None fill:wemail=john@snow.com');
-  assert.strictEqual(brief(planOf('my cell is 082 454 1750 and my email is john at snow dot com and I have no home number')), 'fill:cell=082 454 1750 fill:pemail=john@snow.com fill:home=None');
-  assert.strictEqual(brief(planOf('my work number is 011 555 1234 and my cell is 082 454 1750 no sorry 083 454 1751')), 'fill:work=011 555 1234 fill:cell=083 454 1751');
+  assert.strictEqual(brief(planOf('my cell is 082 555 0160 and my email is john at snow dot com and I have no home number')), 'fill:cell=082 555 0160 fill:pemail=john@snow.com fill:home=None');
+  assert.strictEqual(brief(planOf('my work number is 011 555 1234 and my cell is 082 555 0160 no sorry 083 555 0161')), 'fill:work=011 555 1234 fill:cell=083 555 0161');
 });
 test('a passport number said as letters and spoken digits keeps its letter and sets the type', () => {
   ['A one two three four five six seven', 'A 1 2 3 4 5 6 7', 'A1234567'].forEach(t => {

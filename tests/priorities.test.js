@@ -118,7 +118,7 @@ test('an older file opens: the advisor name is ignored, the old notes boxes beco
 
 function sample() {
   const s = fresh();
-  set(s, 'marital', 'Customary marriage'); set(s, 'gross', 'R 500 000.00'); set(s, 'h_bp', 'Yes'); set(s, 'fname', 'Example'); set(s, 'cell', '0824541751');
+  set(s, 'marital', 'Customary marriage'); set(s, 'gross', 'R 500 000.00'); set(s, 'h_bp', 'Yes'); set(s, 'fname', 'Example'); set(s, 'cell', '0825550161');
   set(s, 'has_risk', 'Yes'); set(s, 'joint', 'No'); store.addRow(s, 'risk', { prov: 'Liberty', spend: 'R 20 000.00', broker: 'Other broker' });
   set(s, 'has_group', 'Yes'); store.addRow(s, 'grp', { prov: 'Discovery', spend: 'R 1 450.00', broker: 'Through company' });
   store.addRow(s, 'debts', { type: 'Home loan', prov: 'Nedbank', cl: 'Yes', bal: 'R 1 200 000.00' }); store.addRow(s, 'debts', { type: 'Vehicle finance', prov: 'Wesbank', cl: 'No' });
@@ -133,7 +133,7 @@ function sample() {
 test('an area\'s summary is written from that area\'s own boxes only', () => {
   const s = sample(), flat = id => JSON.stringify(S.areaData(s, id));
   const all = AREAS.map(id => flat(id)).join(' ');
-  assert.ok(!/Customary|500 000|Example|0824541751|h_bp|Thandi/.test(all), 'no income, marital status, health, name or phone in any area');
+  assert.ok(!/Customary|500 000|Example|0825550161|h_bp|Thandi/.test(all), 'no income, marital status, health, name or phone in any area');
   assert.deepStrictEqual(Object.keys(S.areaData(s, 'will').fields).sort(), ['will', 'will_broker', 'will_up', 'will_where']);
   assert.deepStrictEqual(Object.keys(S.areaData(s, 'will').lists), []);
   assert.deepStrictEqual(Object.keys(S.areaData(s, 'life').lists).sort(), ['bfchg', 'bfred', 'chgq', 'debts', 'grp', 'redq', 'risk']);          // 6.7 (F11): the benefit change quote's What to change lists
@@ -434,8 +434,8 @@ test('the action points follow the schedule choices, the LOA answer, the credit 
   const k1 = A.key(A.facts(pa())); set(s, 'fname', 'Sipho'); assert.notStrictEqual(A.key(A.facts(s)), k1);
 });
 test('the action points request: only the facts go to Claude, with rules for what to write, and the reply is tidied', async () => {
-  const s = pa(); store.setField(s, 'cell', '0824541751'); store.setField(s, 'sname', 'Dlamini');
-  const f = A.facts(s); assert.ok(!/0824541751|Dlamini/.test(JSON.stringify(f)));                                          // no private number, no surname
+  const s = pa(); store.setField(s, 'cell', '0825550161'); store.setField(s, 'sname', 'Dlamini');
+  const f = A.facts(s); assert.ok(!/0825550161|Dlamini/.test(JSON.stringify(f)));                                          // no private number, no surname
   let sent = null;
   const out = await AI.actionPoints({ ask: (system, content) => { sent = { system, content: JSON.parse(content) }; return Promise.resolve('{"points": [{"text": "- Send Thandi the LOA to sign.", "from": "loa"}, {"text": "  Ask Valerie to contact the client Thandi about medical aid.  ", "from": "referrals"}, {"text": "", "from": "loa"}, 5, "No source given", {"text": "Made up", "from": "n_nothing"}]}'); }, model: 'm', facts: f });
   assert.deepStrictEqual(out, ['Send the client Thandi the LOA to sign.', 'Ask Valerie to contact the client Thandi about medical aid.', 'Set up a follow-up appointment with the client Thandi for Thursday 05/11/2026 (time to be agreed).'], 'a point with no source (a plain string, a number, an id that is not in the form) is dropped; 5.6: Claude gave no appointment point, so the form adds its own from what it holds');
@@ -450,9 +450,9 @@ test('the notes boxes go to Claude with the judgement rule: only what Sitamah mu
   store.setField(s, 'n_prio', 'Wants to think about it over the weekend.');
   assert.deepStrictEqual(A.facts(s).notes, [{ id: 'n_income', page: 'Income & household', note: 'She gets a bonus in March.\nPlease ask her for her last three payslips.' }, { id: 'n_prio', page: 'Client priorities and quotes needed', note: 'Wants to think about it over the weekend.' }]);
   assert.notStrictEqual(A.key(A.facts(s)), (() => { const t = pa(); return A.key(A.facts(t)); })(), 'a changed note makes the points out of date, so they are written again');
-  store.setField(s, 'n_income', 'Call 082 454 1751 about the payslips');
+  store.setField(s, 'n_income', 'Call 082 555 0161 about the payslips');
   let sent = null; await AI.actionPoints({ ask: (system, content) => { sent = { system, content: JSON.parse(content) }; return Promise.resolve('{"points": []}'); }, model: 'm', facts: A.facts(s) });
-  assert.ok(sent.content.facts.notes.length === 2 && !/082 454 1751/.test(JSON.stringify(sent.content)), 'a phone number in a note is scrubbed before it is sent');
+  assert.ok(sent.content.facts.notes.length === 2 && !/082 555 0161/.test(JSON.stringify(sent.content)), 'a phone number in a note is scrubbed before it is sent');
   assert.match(sent.system, /judgement call/); assert.match(sent.system, /something Sitamah must DO/); assert.match(sent.system, /Leave out pure information/);
   assert.ok(!A.local(s).some(l => /payslips|bonus|weekend/.test(l)), 'the plain points (no Claude) never guess from a note');
 });

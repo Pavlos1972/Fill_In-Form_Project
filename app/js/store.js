@@ -334,7 +334,7 @@
     else if (state.f[target.id]) state.f[target.id].st = 'confirmed';
   }
 
-  /* An ID or passport number can be on the form once: for the client, or for one partner or shareholder. 721209 5268086 and 7212095268086 are the same number. */
+  /* An ID or passport number can be on the form once: for the client, or for one partner or shareholder. 721209 5001081 and 7212095001081 are the same number. */
   function idKey(v) { return String(v == null ? '' : v).replace(/[^A-Za-z0-9]/g, '').toUpperCase(); }
   /* Who already has this number? where is the box being written: { id: 'idno' } or { list: 'shares', i } (that box is not counted). -> { who: 'the client' } or null. */
   function idClash(state, value, where) {

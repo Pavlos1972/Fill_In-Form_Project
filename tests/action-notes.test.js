@@ -109,8 +109,8 @@ test('Claude is told to read every note, to keep the adviser’s own tasks as so
 });
 
 test('a phone number in a list note is scrubbed before it is sent', async () => {
-  const s = fresh(); store.addRow(s, 'debts', { type: 'Credit card', prov: 'FNB', notes: 'Call 082 454 1751 for the settlement' });
+  const s = fresh(); store.addRow(s, 'debts', { type: 'Credit card', prov: 'FNB', notes: 'Call 082 555 0161 for the settlement' });
   let sent = null;
   await AI.actionPointsFull({ ask: (sys, c) => { sent = c; return Promise.resolve('{"points": []}'); }, model: 'm', facts: A.facts(s) });
-  assert.ok(!/082 454 1751/.test(sent));
+  assert.ok(!/082 555 0161/.test(sent));
 });

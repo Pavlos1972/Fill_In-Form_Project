@@ -20,11 +20,11 @@ test('nothing private is sent: private boxes are named but never their values, a
   assert.strictEqual(req.model, 'claude-sonnet-5-5');
 });
 test('markers: numbers and emails said in any way are swapped, with their general shape; amounts and dates are left alone', () => {
-  const h = AI.shield("My cell number is 0824541751 and by the way, I don't have a telephone at home. Do you have a work number? Yes, I do, it 011 2346789, oh no, I made a mistake it's 0112345500");
+  const h = AI.shield("My cell number is 0825550161 and by the way, I don't have a telephone at home. Do you have a work number? Yes, I do, it 011 5550189, oh no, I made a mistake it's 0115550190");
   assert.strictEqual(h.text, "My cell number is [N1] and by the way, I don't have a telephone at home. Do you have a work number? Yes, I do, it [N2], oh no, I made a mistake it's [N3]");
-  assert.deepStrictEqual(h.vault, { N1: '0824541751', N2: '011 2346789', N3: '0112345500' });
+  assert.deepStrictEqual(h.vault, { N1: '0825550161', N2: '011 5550189', N3: '0115550190' });
   assert.deepStrictEqual(h.list.map(x => x.kind), ['10 digits, starts like a cell number', '10 digits, starts like a landline number', '10 digits, starts like a landline number']);
-  const e = AI.shield('write to john@snow.com or paul at liferisk dot co dot za, ID 7212095268086, tax zero one two three four five six seven eight nine');
+  const e = AI.shield('write to john@snow.com or paul at liferisk dot co dot za, ID 7212095001081, tax zero one two three four five six seven eight nine');
   assert.strictEqual(e.text, 'write to [E1] or [E2], ID [N1], tax [N2]');
   const keep = 'I earn R45 000, owe R1 250 000 and R 1 250 000, born 05 03 1980 and 5 March 1980, a bond of 1 250 000 over 20 years';
   assert.strictEqual(AI.shield(keep).text, keep);
@@ -134,16 +134,16 @@ test('Claude can add rows and fill boxes of rows, and nothing else gets through'
 });
 
 test('Claude points at markers; the real values are put back on this computer, and only a marker (or None) is accepted for a private box', async () => {
-  const text = "My cell number is 0824541751 and by the way, I don't have a telephone at home. Do you have a work number? Yes, I do, it 011 2346789, oh no, I made a mistake it's 0112345500. And also, my name is actually Jonathan";
+  const text = "My cell number is 0825550161 and by the way, I don't have a telephone at home. Do you have a work number? Yes, I do, it 011 5550189, oh no, I made a mistake it's 0115550190. And also, my name is actually Jonathan";
   let sent = '';
   const fetchImpl = (url, o) => { sent = o.body; return reply({ actions: [
     { do: 'fill', field: 'cell', value: '[N1]' }, { do: 'fill', field: 'home', value: 'None' }, { do: 'ask', field: 'work' }, { do: 'fill', field: 'work', value: '[N3]' },
     { do: 'fill', field: 'fname', value: 'Jonathan', correction: true }, { do: 'fill', field: 'pemail', value: '[N9]' }, { do: 'fill', field: 'tax', value: '[N1] or [N2]' }, { do: 'fill', field: 'idno', value: '1234567890123' }] })(); };
   const r = await AI.decide({ apiKey: 'k', model: 'm', idx, who: 'auto', text, ctx: { sectionId: 'info', filled: { fname: 'John' }, filledPrivate: [], recent: [] }, fetchImpl });
-  assert.ok(!/0824541751|2346789|0112345500/.test(sent) && /\[N1\]/.test(sent) && /\[N3\]/.test(sent));        // what left this computer: markers only
+  assert.ok(!/0825550161|5550189|0115550190/.test(sent) && /\[N1\]/.test(sent) && /\[N3\]/.test(sent));        // what left this computer: markers only
   assert.deepStrictEqual(r.actions, [
-    { do: 'fill', field: 'cell', value: '0824541751', explicit: false }, { do: 'fill', field: 'home', value: 'None', explicit: false }, { do: 'ask', field: 'work' },
-    { do: 'fill', field: 'work', value: '0112345500', explicit: false }, { do: 'fill', field: 'fname', value: 'Jonathan', explicit: true }]);   // unknown marker, two markers in one value and written digits are dropped
+    { do: 'fill', field: 'cell', value: '0825550161', explicit: false }, { do: 'fill', field: 'home', value: 'None', explicit: false }, { do: 'ask', field: 'work' },
+    { do: 'fill', field: 'work', value: '0115550190', explicit: false }, { do: 'fill', field: 'fname', value: 'Jonathan', explicit: true }]);   // unknown marker, two markers in one value and written digits are dropped
 });
 test('Claude can ask for the form itself to move: undo, next, notes', async () => {
   const run = body => AI.decide({ apiKey: 'k', model: 'm', idx, who: 'auto', text: 'x', ctx: { sectionId: 'info', recent: [] }, fetchImpl: reply(body) });
@@ -170,7 +170,7 @@ test('a passport number is a private value too, said as letters and digits or as
   assert.strictEqual(AI.shield(same).text, same);                                              // money and plain words are not passports
 });
 test('when dictation leaves the start of an address outside the marker, Claude can name those words, and only words that are really there count', async () => {
-  const text = 'my work email address is Jonathan snow@discovery.co.ZA and my cell is 0834541751';
+  const text = 'my work email address is Jonathan snow@discovery.co.ZA and my cell is 0835550161';
   const run = value => AI.decide({ apiKey: 'k', model: 'm', idx, who: 'auto', text, ctx: { sectionId: 'info', recent: [] }, fetchImpl: reply({ actions: [{ do: 'fill', field: 'wemail', value }] }) });
   assert.deepStrictEqual((await run('Jonathan [E1]')).actions, [{ do: 'fill', field: 'wemail', value: 'Jonathan snow@discovery.co.ZA', explicit: false }]);
   assert.deepStrictEqual((await run('[E1]')).actions, [{ do: 'fill', field: 'wemail', value: 'snow@discovery.co.ZA', explicit: false }]);
@@ -188,7 +188,7 @@ test('Claude can ask for the whole form to be cleared, and is told when that is 
   assert.ok(/clearAll/.test(AI.SYSTEM) && /are you sure/.test(AI.SYSTEM));
 });
 test('a shorter number said as a number (a tax number) is private too, but ordinary amounts and years are not', () => {
-  const line = 'Can you tell me what your ID number is and your tax number? Yeah sure no problem. My ID number is 721209-5268086 and my tax number is 554-7259.';
+  const line = 'Can you tell me what your ID number is and your tax number? Yeah sure no problem. My ID number is 721209-5001081 and my tax number is 555-0172.';
   const sh = AI.shield(line);
   assert.strictEqual(sh.text, 'Can you tell me what your ID number is and your tax number? Yeah sure no problem. My ID number is [N1] and my tax number is [N2].');
   assert.deepStrictEqual(sh.list.map(x => x.kind), ['13 digits, the length of an ID number', '7 digits']);
@@ -197,19 +197,19 @@ test('a shorter number said as a number (a tax number) is private too, but ordin
   assert.strictEqual(AI.shield('my passport is A1234567').text, 'my passport is [N1]');                      // letters then digits stay one private number
 });
 test('both numbers of the sentence reach their boxes, and digits sent unshielded are still recovered', async () => {
-  const line = 'Can you tell me what your ID number is and your tax number? Yeah sure no problem. My ID number is 721209-5268086 and my tax number is 554-7259.';
+  const line = 'Can you tell me what your ID number is and your tax number? Yeah sure no problem. My ID number is 721209-5001081 and my tax number is 555-0172.';
   const run = (value, text) => AI.decide({ apiKey: 'k', model: 'm', idx, who: 'auto', text: text || line, ctx: { sectionId: 'info', recent: [] }, fetchImpl: reply({ actions: [{ do: 'fill', field: 'idno', value: '[N1]' }, { do: 'fill', field: 'tax', value }] }) });
-  assert.deepStrictEqual((await run('[N2]')).actions.map(a => [a.field, a.value]), [['idno', '721209-5268086'], ['tax', '554-7259']]);
+  assert.deepStrictEqual((await run('[N2]')).actions.map(a => [a.field, a.value]), [['idno', '721209-5001081'], ['tax', '555-0172']]);
   assert.deepStrictEqual((await run('1234567')).actions.map(a => a.field), ['idno']);                       // a number the model could not have seen is refused
   // seven digits with no number word before them are not made private, so Claude sees them as plain text; the box still takes them, because they are in the line that was said
-  const r = await AI.decide({ apiKey: 'k', model: 'm', idx, who: 'auto', text: 'okay 5547259 thanks', ctx: { sectionId: 'info', recent: [] }, fetchImpl: reply({ actions: [{ do: 'fill', field: 'tax', value: '5547259' }] }) });
-  assert.deepStrictEqual(r.actions.map(a => [a.field, a.value]), [['tax', '5547259']]);
+  const r = await AI.decide({ apiKey: 'k', model: 'm', idx, who: 'auto', text: 'okay 5550172 thanks', ctx: { sectionId: 'info', recent: [] }, fetchImpl: reply({ actions: [{ do: 'fill', field: 'tax', value: '5550172' }] }) });
+  assert.deepStrictEqual(r.actions.map(a => [a.field, a.value]), [['tax', '5550172']]);
 });
 test('Claude is told which boxes still wait for the client to agree (private ones without their values), and may confirm them one by one or a whole row', async () => {
-  const ctx = { sectionId: 'info', recent: [], awaiting: [{ id: 'fname', label: 'First name', value: 'John' }, { id: 'idno', label: 'ID / passport number', private: true, value: '7212095268086' }, { list: 'kids', row: 1, label: 'Children 1' }], privateHeld: { idno: '7212095268086' } };
+  const ctx = { sectionId: 'info', recent: [], awaiting: [{ id: 'fname', label: 'First name', value: 'John' }, { id: 'idno', label: 'ID / passport number', private: true, value: '7212095001081' }, { list: 'kids', row: 1, label: 'Children 1' }], privateHeld: { idno: '7212095001081' } };
   const req = AI.buildRequest(idx, ctx, 'auto', 'yes', 'm'), body = JSON.parse(req.messages[0].content);
   assert.deepStrictEqual(body.awaiting_confirmation, [{ id: 'fname', label: 'First name', value: 'John' }, { id: 'idno', label: 'ID / passport number', private: true }, { list: 'kids', row: 1, label: 'Children 1' }]);
-  assert.ok(!/7212095268086/.test(JSON.stringify(req)));                                       // the held values stay here
+  assert.ok(!/7212095001081/.test(JSON.stringify(req)));                                       // the held values stay here
   assert.ok(!('awaiting_confirmation' in JSON.parse(AI.buildRequest(idx, { sectionId: 'info', recent: [] }, 'auto', 'yes', 'm').messages[0].content)));
   assert.ok(/Confirming/.test(AI.SYSTEM) && /EVERY listed box/.test(AI.SYSTEM) && /acknowledgement/.test(AI.SYSTEM));
   const run = (actions, text) => AI.decide({ apiKey: 'k', model: 'm', idx, who: 'auto', text: text || 'yes', ctx, fetchImpl: reply({ actions }) });
@@ -217,8 +217,8 @@ test('Claude is told which boxes still wait for the client to agree (private one
     [{ do: 'confirm', field: 'fname' }, { do: 'confirm', field: 'sname' }, { do: 'confirm', list: 'kids', row: 1 }]);
   /* a private box: a "yes" after a read-back is accepted when no number was read back, or the same number; refused when a different number was read back */
   assert.deepStrictEqual((await run([{ do: 'confirm', field: 'idno' }])).actions, [{ do: 'confirm', field: 'idno' }]);
-  assert.deepStrictEqual((await run([{ do: 'confirm', field: 'idno' }], 'so it is 721209 5268086, right?')).actions, [{ do: 'confirm', field: 'idno' }]);
-  assert.strictEqual((await run([{ do: 'confirm', field: 'idno' }], 'so it is 721209 5268087, right?')).kind, 'none');
+  assert.deepStrictEqual((await run([{ do: 'confirm', field: 'idno' }], 'so it is 721209 5001081, right?')).actions, [{ do: 'confirm', field: 'idno' }]);
+  assert.strictEqual((await run([{ do: 'confirm', field: 'idno' }], 'so it is 721209 5001087, right?')).kind, 'none');
 });
 test('a line that moves to another section and carries on is described with that section\'s lists, and Claude is told to do the rest of the line', async () => {
   const line = "I'd like to talk about your investment planning. Do you have any investments in place like a tax free? Yes I do. I have an Old Mutual tax free which I'm contributing R3400 per month towards.";
@@ -341,24 +341,24 @@ test('a clear answer put on the form at once is kept when Claude agrees, and tak
 });
 test('sharing on: private numbers go out as they are and Claude fills them itself (off by default)', () => {
   assert.strictEqual(AI.sharing(), false, 'off by default');
-  const line = 'my cell number is 082 454 1751 and my ID is 7212095268086';
-  const base = { sectionId: 'info', recent: [{ who: 'adviser', text: 'is your cell 082 454 1751?' }], listRows: () => [], filled: { fname: 'Paul' }, awaiting: [] };
+  const line = 'my cell number is 082 555 0161 and my ID is 7212095001081';
+  const base = { sectionId: 'info', recent: [{ who: 'adviser', text: 'is your cell 082 555 0161?' }], listRows: () => [], filled: { fname: 'Paul' }, awaiting: [] };
   const off = AI.prepare(idx, base, 'auto', line, 'claude-haiku-5-5');
-  assert.ok(!/082 454 1751|7212095268086/.test(JSON.stringify(off.req)), 'off: the digits do not go out');
+  assert.ok(!/082 555 0161|7212095001081/.test(JSON.stringify(off.req)), 'off: the digits do not go out');
   assert.ok(/\[N1\]/.test(off.parts[1]) && !/SHARING IS ON/.test(off.req.system));
   AI.setShare(true);
   try {
     assert.strictEqual(AI.sharing(), true);
     const on = AI.prepare(idx, base, 'auto', line, 'claude-haiku-5-5');
-    assert.ok(on.parts[1].indexOf('082 454 1751') > 0 && on.parts[1].indexOf('7212095268086') > 0, 'on: the digits go out in the line');
+    assert.ok(on.parts[1].indexOf('082 555 0161') > 0 && on.parts[1].indexOf('7212095001081') > 0, 'on: the digits go out in the line');
     assert.ok(!/\[N1\]/.test(on.parts[1]) && /SHARING IS ON/.test(on.req.system), 'no markers, and the instructions say so');
     assert.ok(!/"private":true/.test(JSON.stringify(on.req)), 'no box is marked private');
-    assert.ok(on.parts[1].indexOf('is your cell 082 454 1751?') > 0, 'the earlier lines are not scrubbed');
-    const r = AI.normalize({ actions: [{ do: 'fill', field: 'cell', value: '082 454 1751' }, { do: 'fill', field: 'idno', value: '7212095268086', correction: true }, { do: 'fill', field: 'wemail', value: 'paul@example.co.za' }, { do: 'confirm', field: 'tax' }] }, idx, 'auto', on.vault);
-    assert.deepStrictEqual(r.actions.map(a => a.do + ':' + a.field + (a.value ? '=' + a.value : '')), ['fill:cell=082 454 1751', 'fill:idno=7212095268086', 'fill:wemail=paul@example.co.za', 'confirm:tax']);
-    assert.strictEqual(AI.scrub('call 082 454 1751'), 'call 082 454 1751', 'nothing is scrubbed while sharing');
+    assert.ok(on.parts[1].indexOf('is your cell 082 555 0161?') > 0, 'the earlier lines are not scrubbed');
+    const r = AI.normalize({ actions: [{ do: 'fill', field: 'cell', value: '082 555 0161' }, { do: 'fill', field: 'idno', value: '7212095001081', correction: true }, { do: 'fill', field: 'wemail', value: 'paul@example.co.za' }, { do: 'confirm', field: 'tax' }] }, idx, 'auto', on.vault);
+    assert.deepStrictEqual(r.actions.map(a => a.do + ':' + a.field + (a.value ? '=' + a.value : '')), ['fill:cell=082 555 0161', 'fill:idno=7212095001081', 'fill:wemail=paul@example.co.za', 'confirm:tax']);
+    assert.strictEqual(AI.scrub('call 082 555 0161'), 'call 082 555 0161', 'nothing is scrubbed while sharing');
   } finally { AI.setShare(false); }
-  assert.strictEqual(AI.normalize({ actions: [{ do: 'fill', field: 'cell', value: '082 454 1751' }] }, idx, 'auto', { _sent: 'hello', _line: 'hello' }).kind, 'none', 'off again: digits Claude was never shown are refused');
+  assert.strictEqual(AI.normalize({ actions: [{ do: 'fill', field: 'cell', value: '082 555 0161' }] }, idx, 'auto', { _sent: 'hello', _line: 'hello' }).kind, 'none', 'off again: digits Claude was never shown are refused');
 });
 
 test('Claude saying wait takes back what the page put in for a line that was only the start of a thought', () => {
@@ -415,11 +415,11 @@ test('"delete that" and "we need to delete that" are clear requests for the box 
 });
 
 test('what else the speech recogniser thought it heard goes to Claude as text, with numbers and addresses hidden, and the instructions explain it', () => {
-  const ctx = { sectionId: 'info', targetId: 'sname', targetValue: '', recent: [], alternatives: ['my surname is offenses', 'my surname is 082 454 1751 or paul at gmail dot com', 'a third one'] };
+  const ctx = { sectionId: 'info', targetId: 'sname', targetValue: '', recent: [], alternatives: ['my surname is offenses', 'my surname is 082 555 0161 or paul at gmail dot com', 'a third one'] };
   const body = JSON.parse(AI.buildRequest(idx, ctx, 'auto', 'my surname is offensive', 'm').messages[0].content);
   assert.deepStrictEqual(body.heard_alternatives, ['my surname is offenses', 'my surname is [number] or [email]']);          // two at most, nothing private
   assert.strictEqual(body.newest.text, 'my surname is offensive');
-  assert.ok(!JSON.stringify(body).includes('082 454'));
+  assert.ok(!JSON.stringify(body).includes('082 555'));
   const none = JSON.parse(AI.buildRequest(idx, { sectionId: 'info', recent: [] }, 'auto', 'hello', 'm').messages[0].content);
   assert.strictEqual(none.heard_alternatives, undefined);
   assert.match(AI.SYSTEM, /"heard_alternatives"/);

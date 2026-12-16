@@ -117,7 +117,7 @@ test('the home number is checked like the other phone numbers', () => {
 });
 
 test('the gender is compared with the sex in a valid ID number', () => {
-  const s = fresh(); set(s, 'idno', '7212095268086');                                    // 5268: male
+  const s = fresh(); set(s, 'idno', '7212095001081');                                    // 5001: male
   set(s, 'gender', 'Female'); assert.match(at(s, 'gender')[0].msg, /for a male/);
   set(s, 'gender', 'Male'); assert.strictEqual(at(s, 'gender').length, 0);
   set(s, 'gender', 'Female'); set(s, 'idtype', 'Passport'); assert.strictEqual(at(s, 'gender').length, 0);

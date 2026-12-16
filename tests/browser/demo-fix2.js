@@ -35,8 +35,8 @@ const dir = process.argv[3];
     ['change the last digit to 5', 'tax', '1234567898', '1234567895'],
     ['remove the last digit', 'tax', '12345678989', '1234567898'],
     ['delete the last two digits', 'tax', '123456789801', '1234567898'],
-    ['add an 8 to the end', 'cell', '082 454 175', '082 454 1758'],
-    ['add a 6 at the end', 'idno', '721209526808', '7212095268086'],
+    ['add an 8 to the end', 'cell', '082 555 175', '082 555 0168'],
+    ['add a 6 at the end', 'idno', '721209500108', '7212095001081'],
   ];
   for (const [line, id, start, want] of cases) {
     await set(id, start, 'verify'); await target(id, true);
