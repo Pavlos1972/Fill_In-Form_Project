@@ -104,7 +104,7 @@ test('the owner’s ID number is checked like the client’s, and the cell numbe
 
 test('the owner from the Fact Find: the spouse fills by itself (one candidate), business partners are chosen from, the ID is never taken from a spouse', () => {
   const f = ffStore.blank();
-  ffStore.setField(f, 'fname', 'Johan'); ffStore.setField(f, 'sname', 'Kuiper'); ffStore.setField(f, 'sp_name', 'Maria Kuiper'); ffStore.setField(f, 'sp_tel', '082 555 0101');
+  ffStore.setField(f, 'fname', 'Jacob'); ffStore.setField(f, 'sname', 'Kuiper'); ffStore.setField(f, 'sp_name', 'Maria Kuiper'); ffStore.setField(f, 'sp_tel', '082 555 0101');
   ffStore.addRow(f, 'shares'); ffStore.setCell(f, 'shares', 0, 'name', 'Pieter Venter'); ffStore.setCell(f, 'shares', 0, 'id', '7001015800087'); ffStore.setCell(f, 'shares', 0, 'cell', '082 111 2222');
   ffStore.addRow(f, 'shares'); ffStore.setCell(f, 'shares', 1, 'name', 'Sarel Smit'); ffStore.setCell(f, 'shares', 1, 'cell', '083 333 4444');
   const text = ffStore.toJSON(f), s = store.blank();

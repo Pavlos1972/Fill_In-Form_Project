@@ -915,7 +915,7 @@
     }).join(' ');
   }
   var FILLER = /^\s*(?:(?:um+|uh+|er+|erm|ah+|hmm+|well|so|okay|ok|yes|yeah|yep|alright|ja|right)[,.\s]+)+/i;
-  /* A correction in the same breath: "082 454 1750, no sorry, it is 083 454 1751" means the last one. Only clear markers count. */
+  /* A correction in the same breath: "082 555 0160, no sorry, it is 083 555 0161" means the last one. Only clear markers count. */
   var CORRECT = /(?:^|[\s,.;:])(?:no(?:[,.\s]+no)?[,.\s]+(?:sorry|wait|i mean|make that|it(?:'s| is)|that(?:'s| is))|sorry|oops|i mean|make that|correction|my mistake|my bad|scratch that|hang on|let me correct|that(?:'s| is) (?:wrong|not right|incorrect))(?=[\s,.;:]|$)[,.;:\s]*(?:(?:it(?:'s| is| was)?|that(?:'s| is)?|should be|the (?:number|correct (?:one|number)) is)\s+)?/gi;
   function afterCorrection(raw) {
     var s = String(raw), m, last = null;

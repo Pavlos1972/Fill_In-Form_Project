@@ -76,20 +76,20 @@ test('the ID and tax number boxes show a live length indicator, and the checks w
   const L = (id, v, t) => validate.lengthState(id, v, t);
   assert.deepStrictEqual(L('idno', '', 'ID'), { level: 'hint', text: '13 digits' });
   assert.deepStrictEqual(L('idno', '72120', 'ID'), { level: 'short', text: '5 of 13 digits' });
-  assert.strictEqual(L('idno', '7212095268086', 'ID').level, 'ok');
-  assert.strictEqual(L('idno', '721209 5268 086', 'ID').level, 'ok');                           // spaces are ignored
-  assert.deepStrictEqual(L('idno', '7212095268087', 'ID'), { level: 'bad', text: '13 digits, check digit wrong' });
-  assert.deepStrictEqual(L('idno', '72120952680860', 'ID'), { level: 'bad', text: '14 digits, 1 too many' });
+  assert.strictEqual(L('idno', '7212095001081', 'ID').level, 'ok');
+  assert.strictEqual(L('idno', '721209 5001 081', 'ID').level, 'ok');                           // spaces are ignored
+  assert.deepStrictEqual(L('idno', '7212095001087', 'ID'), { level: 'bad', text: '13 digits, check digit wrong' });
+  assert.deepStrictEqual(L('idno', '72120950010810', 'ID'), { level: 'bad', text: '14 digits, 1 too many' });
   assert.strictEqual(L('idno', 'A1234567', 'Passport'), null);                                 // a passport has no fixed length
   assert.deepStrictEqual(L('idno', 'A1234567', 'ID'), { level: 'bad', text: 'digits only' });
-  assert.deepStrictEqual(L('tax', '554-7259'), { level: 'short', text: '7 of 10 digits' });
-  assert.strictEqual(L('tax', '5547259123').level, 'ok');
-  assert.deepStrictEqual(L('tax', '55472591234'), { level: 'bad', text: '11 digits, 1 too many' });
+  assert.deepStrictEqual(L('tax', '555-0172'), { level: 'short', text: '7 of 10 digits' });
+  assert.strictEqual(L('tax', '5550172123').level, 'ok');
+  assert.deepStrictEqual(L('tax', '55501721234'), { level: 'bad', text: '11 digits, 1 too many' });
   assert.strictEqual(L('cell', '0825550148'), null);                                           // no rule for other boxes
   const f = schema.fieldsById; assert.ok(f.idno.len && f.tax.len && !f.cell.len);
-  const s = fresh(); set(s, 'tax', '554-7259');
+  const s = fresh(); set(s, 'tax', '555-0172');
   assert.ok(validate.check(store.ctxFor(s)).some(w => w.id === 'tax' && /10 digits/.test(w.msg)));
-  set(s, 'tax', '5547259123'); assert.ok(!validate.check(store.ctxFor(s)).some(w => w.id === 'tax'));
+  set(s, 'tax', '5550172123'); assert.ok(!validate.check(store.ctxFor(s)).some(w => w.id === 'tax'));
   set(s, 'tax', ''); assert.ok(!validate.check(store.ctxFor(s)).some(w => w.id === 'tax'));
 });
 test('a saved file reopens exactly, and unknown or missing parts are tolerated', () => {
@@ -180,7 +180,7 @@ test('age is worked out on the date of the form, from the date of birth', () => 
   assert.strictEqual(calc.field('age', store.ctxFor(s)), '40 years');                        // a different date of the form, a different age
   set(s, 'dob', '20/10/2025'); assert.strictEqual(calc.field('age', store.ctxFor(s)), '1 year');
   set(s, 'dob', '01/01/2030'); assert.strictEqual(calc.field('age', store.ctxFor(s)), '');   // a date of birth after the form is not an age
-  set(s, 'dob', ''); set(s, 'idno', '7212095268086');
+  set(s, 'dob', ''); set(s, 'idno', '7212095001081');
   assert.strictEqual(calc.field('age', store.ctxFor(s)), '54 years');                        // no date of birth yet: the ID number gives it
 });
 
@@ -255,7 +255,7 @@ test('names are split at the surname, particles stay with it, and a given surnam
   assert.deepStrictEqual(util.splitFullName('Anna'), { first: 'Anna', last: '' });
   assert.deepStrictEqual(util.splitFullName('Anna van der Merwe', 'van der Merwe'), { first: 'Anna', last: 'van der Merwe' });
   assert.deepStrictEqual(util.splitFullName('  Anna   Kuiper '), { first: 'Anna', last: 'Kuiper' });
-  assert.strictEqual(util.sexFromSaId('7212095268086'), 'Male');
+  assert.strictEqual(util.sexFromSaId('7212095001081'), 'Male');
   assert.strictEqual(util.sexFromSaId('7709140090084'), 'Female');
   assert.strictEqual(util.sexFromSaId('772091'), null);
 });
@@ -289,11 +289,11 @@ test('an older file with one "Name & surname" box is opened as name and surname'
 
 test('an ID number can be on the form once: spaces and dashes do not hide a repeat, the box itself is not a repeat', () => {
   const s = fresh();
-  set(s, 'idno', '7212095268086');
+  set(s, 'idno', '7212095001081');
   store.addRow(s, 'shares', { name: 'Thandi Dlamini', id: '8001015009087' }, 'confirmed');
-  assert.deepStrictEqual(store.idClash(s, '721209 5268086', { list: 'shares', i: 0 }), { who: 'the client' });
-  assert.deepStrictEqual(store.idClash(s, '721209-5268086', { list: 'shares', i: 1 }), { who: 'the client' });
-  assert.strictEqual(store.idClash(s, '7212095268086', { id: 'idno' }), null);          // the client's own box
+  assert.deepStrictEqual(store.idClash(s, '721209 5001081', { list: 'shares', i: 0 }), { who: 'the client' });
+  assert.deepStrictEqual(store.idClash(s, '721209-5001081', { list: 'shares', i: 1 }), { who: 'the client' });
+  assert.strictEqual(store.idClash(s, '7212095001081', { id: 'idno' }), null);          // the client's own box
   assert.deepStrictEqual(store.idClash(s, '800101 5009087', { id: 'idno' }), { who: 'partner / shareholder 1 (Thandi Dlamini)' });
   assert.strictEqual(store.idClash(s, '8001015009087', { list: 'shares', i: 0 }), null);
   assert.strictEqual(store.idClash(s, '9001015009084', { list: 'shares', i: 0 }), null);  // a number nobody has
@@ -304,15 +304,15 @@ test('an ID number can be on the form once: spaces and dashes do not hide a repe
 
 test('a file that already repeats an ID number is flagged on both boxes', () => {
   const s = fresh();
-  set(s, 'idno', '7212095268086'); set(s, 'bizowner', 'Yes'); set(s, 'biz_partners', 'Yes');      // the partners list is on show
-  store.addRow(s, 'shares', { name: 'A', id: '7212095268086' }, 'confirmed');
+  set(s, 'idno', '7212095001081'); set(s, 'bizowner', 'Yes'); set(s, 'biz_partners', 'Yes');      // the partners list is on show
+  store.addRow(s, 'shares', { name: 'A', id: '7212095001081' }, 'confirmed');
   store.addRow(s, 'shares', { name: 'B', id: '8001015009087' }, 'confirmed');
   store.addRow(s, 'shares', { name: 'C', id: '8001015009087' }, 'confirmed');
   const msgs = validate.check(store.ctxFor(s)).filter(w => /already used/.test(w.msg));
   assert.strictEqual(msgs.length, 2);
   assert.match(msgs[0].msg, /already used for the client/); assert.strictEqual(msgs[0].list, 'shares'); assert.strictEqual(msgs[0].i, 0);
   assert.match(msgs[1].msg, /already used for partner \/ shareholder 2 \(B\)/); assert.strictEqual(msgs[1].i, 2);
-  const ok = fresh(); set(ok, 'idno', '7212095268086'); store.addRow(ok, 'shares', { id: '8001015009087' }, 'confirmed');
+  const ok = fresh(); set(ok, 'idno', '7212095001081'); store.addRow(ok, 'shares', { id: '8001015009087' }, 'confirmed');
   assert.strictEqual(validate.check(store.ctxFor(ok)).filter(w => /already used/.test(w.msg)).length, 0);
 });
 

@@ -2637,7 +2637,7 @@
     });
   }
   /* ---------- a read-back is a question, not the client's answer ---------- */
-  /* "Your ID number is 7212095268086, is that correct?" and "can you confirm your tax number" ask the client to agree. The number said back by the adviser must not count as the client
+  /* "Your ID number is 7212095001081, is that correct?" and "can you confirm your tax number" ask the client to agree. The number said back by the adviser must not count as the client
      agreeing: a box that already holds the number would turn green at once, before the client has answered. Speech recognition does not always write the question mark, so the words decide. */
   var READBACK_TAG = /\b(?:(?:is|are) (?:that|this|it|those|these) (?:all |still |also )?(?:correct|right|accurate)|(?:am i|have i got (?:it|that|this)|do i have (?:it|that|this)) (?:right|correct)|isn'?t (?:that|it) (?:right|correct|so)|is (?:that|this) your [a-z ]{0,25}|(?:correct|right)\s*\?)\s*[?.!]*\s*$/i;
   var READBACK_ASK = /\b(?:(?:can|could|would|will) you (?:please |just |also )?(?:confirm|verify|check)|(?:please|just to|do you|can i|let me) confirm|to (?:just )?(?:confirm|verify|double.?check)|you (?:said|told me|mentioned|gave me|just said))\b/i;
@@ -2717,7 +2717,7 @@
     pl.actions = vmGuardReadBack(pl.actions, text);
     return pl;
   }
-  /* A number said in pieces ("082 454", then "1751") arrives as separate lines, from a pause or from the speech recogniser. Lines that are only digits, one after another within 12 seconds,
+  /* A number said in pieces ("082 555", then "0161") arrives as separate lines, from a pause or from the speech recogniser. Lines that are only digits, one after another within 12 seconds,
      are joined until there are enough digits for a number (10 for a phone or tax number, 13 for an ID). One that starts while a phone, ID or tax box is waiting, or with a 0, starts the run. */
   var DIGIT_WORD = /^(?:\d+|oh|zero|one|two|three|four|five|six|seven|eight|nine|double|triple)$/, NUMBER_BOXES = ['idno', 'tax', 'cell', 'work_cell', 'work', 'home', 'sp_tel'];
   /* The ID and cell number of a partner or shareholder (a row of the "shares" list) are said in pieces just like the client's own. */

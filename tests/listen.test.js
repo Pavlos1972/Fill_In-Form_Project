@@ -444,7 +444,7 @@ test('Call sound: when sharing is stopped in Chrome the client is no longer hear
 });
 
 test('Call sound: a microphone that hears the loudspeakers does not write the client\'s line a second time', async () => {
-  const r = callRig(['Yes my income tax number is five five four seven', 'Yes, my income tax number is 5547', 'And what do you do for work?']);
+  const r = callRig(['Yes my income tax number is five five five zero', 'Yes, my income tax number is 5550', 'And what do you do for work?']);
   await r.lsn.start();
   r.call([noise(0.5), speech(1.5), noise(1.2)]);
   await wait(40);
@@ -452,7 +452,7 @@ test('Call sound: a microphone that hears the loudspeakers does not write the cl
   await wait(40);
   r.mic([speech(1.5), noise(1.2)]);                                                             // a different line from the adviser is kept
   await wait(40);
-  assert.deepStrictEqual(r.said.map(s => [s[1].who, s[0]]), [['client', 'Yes my income tax number is five five four seven'], ['me', 'And what do you do for work?']]);
+  assert.deepStrictEqual(r.said.map(s => [s[1].who, s[0]]), [['client', 'Yes my income tax number is five five five zero'], ['me', 'And what do you do for work?']]);
   assert.ok(r.events.some(e => e[0] === 'echo dropped'));
   r.lsn.stop();
 });

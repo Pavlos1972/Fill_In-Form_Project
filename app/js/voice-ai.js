@@ -194,7 +194,7 @@
   var SHARE_NOTE = [
     '',
     'SHARING IS ON for this session. ID numbers, phone numbers, tax numbers and email addresses are NOT hidden from you: they appear in the line, in "filled" and in "awaiting_confirmation" exactly as they are, and there are no [N1] or [E1] markers and no "private" boxes.',
-    'Ignore everything above about markers. Give the real value in "value": digits for a number (a cell number written like 082 454 1751, an ID number as 13 plain digits, a tax number as 10 plain digits) and the address for an email. Spoken digits ("zero eight two four five four ...") are written as digits.',
+    'Ignore everything above about markers. Give the real value in "value": digits for a number (a cell number written like 082 555 0161, an ID number as 13 plain digits, a tax number as 10 plain digits) and the address for an email. Spoken digits ("zero eight two five five five ...") are written as digits.',
     'A spoken edit of a number that is already in a box ("add an 8 to the end", "put a zero in front", "the last digit is 8", "it ends in 98", "remove the last digit") is ONE fill with the complete new number and "correction":true.',
     'When the adviser reads a number back and asks the client to confirm it ("is that correct?", "can you confirm your ID number?") that is only an "ask": never confirm it until the client agrees in a later line. A number the client simply states is a fill, never a confirm.'
   ].join('\n');
@@ -228,7 +228,7 @@
       if (/(?:^|[^A-Za-z])[Rr]\s?$/.test(before)) return m;                                      // an amount of money ("R1 250 000")
       if (/^(?:0[1-9]|[12]\d|3[01])[ \t-](?:0[1-9]|1[0-2])[ \t-](?:19|20)\d\d$/.test(m)) return m;     // a date said as "05 03 1980"
       if (d.length >= 9 || (d.length >= 7 && d.charAt(0) === '0')) return hold('N', m, kindOf(d));
-      if (d.length <= 12 && NUMBER_CUE.test(lead) && !/[A-Za-z]-?$/.test(before)) return hold('N', m, kindOf(d));                   // "my tax number is 554-7259": a shorter number, but said as a number
+      if (d.length <= 12 && NUMBER_CUE.test(lead) && !/[A-Za-z]-?$/.test(before)) return hold('N', m, kindOf(d));                   // "my tax number is 555-0172": a shorter number, but said as a number
       return m;
     });
     t = t.replace(/(^|[^A-Za-z0-9])([A-Za-z]{1,2})[ \t-]?(\d(?:[ \t-]?\d){5,})(?!\d)/g, function (m, pre, letters) {         // a passport number: letters then digits

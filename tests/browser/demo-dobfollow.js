@@ -13,23 +13,23 @@ const dir = process.argv[3] || '/home/user/Fill_In-Form_Project/app';
 
   console.log('1 date of birth typed first, then a contrary ID typed');
   let p = await fresh(); await type(p, 'dob', '05/03/1980'); console.log('   dob only :', await st(p));
-  await type(p, 'idno', '7212095268086'); console.log('   then ID  :', await st(p));
+  await type(p, 'idno', '7212095001081'); console.log('   then ID  :', await st(p));
   console.log('2 ID typed, then changed to another ID: the date changes immediately');
   await type(p, 'idno', '8003155800082'); console.log('   new ID   :', await st(p));
   console.log('3 an incomplete ID leaves the date alone');
   await type(p, 'idno', '80031558'); console.log('   short ID :', await st(p));
   console.log('4 a date typed AFTER the ID is left as typed, and the Checks warn');
-  await type(p, 'idno', '7212095268086'); await type(p, 'dob', '01/01/1990'); console.log('   dob after:', await st(p));
+  await type(p, 'idno', '7212095001081'); await type(p, 'dob', '01/01/1990'); console.log('   dob after:', await st(p));
 
   console.log('5 by voice: born 5 March 1980, then the ID, then undo');
   p = await fresh(); let say = await voice(p);
   await say('I was born on 5 March 1980'); console.log('   dob said :', await st(p));
-  await say('my ID is 7212095268086'); console.log('   ID said  :', await st(p));
+  await say('my ID is 7212095001081'); console.log('   ID said  :', await st(p));
   await say('sorry my ID is 8003155800082'); console.log('   ID fixed :', await st(p));
   await say('scratch that'); console.log('   undo     :', await st(p));
 
   console.log('6 Passport and back to ID');
-  p = await fresh(); await type(p, 'idno', '7212095268086'); await p.selectOption('[data-f=idtype]', 'Passport'); await type(p, 'dob', '05/03/1980'); console.log('   passport :', await st(p));
+  p = await fresh(); await type(p, 'idno', '7212095001081'); await p.selectOption('[data-f=idtype]', 'Passport'); await type(p, 'dob', '05/03/1980'); console.log('   passport :', await st(p));
   await p.selectOption('[data-f=idtype]', 'ID'); console.log('   back: ID :', await st(p));
   console.log('errors:', errs.join('|') || 'none');
   await b.close();

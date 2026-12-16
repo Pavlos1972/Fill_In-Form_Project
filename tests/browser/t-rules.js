@@ -26,7 +26,7 @@ srv.listen(0, async () => {
   ok(!/No Group exists/.test(await pdfText(p)), 'and the PDF has none');
   // ---------- 2. gender from the ID, children's surnames
   await nav('Client info');
-  await p.fill('[data-f="idno"]', '7212095268086'); await p.press('[data-f="idno"]', 'Tab'); await p.waitForTimeout(250);
+  await p.fill('[data-f="idno"]', '7212095001081'); await p.press('[data-f="idno"]', 'Tab'); await p.waitForTimeout(250);
   ok(await val('[data-f="gender"]') === 'Male', 'a valid male ID number fills the Gender box: ' + await val('[data-f="gender"]'));
   await p.fill('[data-f="sname"]', 'Kuiper'); await p.press('[data-f="sname"]', 'Tab'); await p.waitForTimeout(250);
   await nav('Children'); await p.click('[data-add="kids"]'); await p.waitForTimeout(250);
@@ -62,7 +62,7 @@ srv.listen(0, async () => {
   await p.selectOption('[data-f="biz_partners"]', 'Yes'); await p.waitForTimeout(250);
   await p.click('[data-add="shares"]'); await p.waitForTimeout(250);
   const sid = '[data-l="shares"][data-i="0"][data-k="id"]';
-  await p.fill(sid, '721209 5268086'); await p.press(sid, 'Tab'); await p.waitForTimeout(300);
+  await p.fill(sid, '721209 5001081'); await p.press(sid, 'Tab'); await p.waitForTimeout(300);
   ok(await val(sid) === '', 'the client\'s ID typed again for a partner is refused (the box goes back): "' + await val(sid) + '"');
   const tt = await p.evaluate(() => document.body.innerText); ok(/already used for the client/.test(tt), 'with a message saying where it is');
   await p.fill(sid, '8001015009087'); await p.press(sid, 'Tab'); await p.waitForTimeout(250);
@@ -72,17 +72,17 @@ srv.listen(0, async () => {
   await p.fill(sid2, '8001015009087'); await p.press(sid2, 'Tab'); await p.waitForTimeout(250);
   ok(await val(sid2) === '' && /already used for partner \/ shareholder 1/.test(await p.evaluate(() => document.body.innerText)), 'a repeat between two partners is refused too');
   await nav('Client info'); await p.fill('[data-f="idno"]', '800101 5009087'); await p.press('[data-f="idno"]', 'Tab'); await p.waitForTimeout(250);
-  ok(await val('[data-f="idno"]') === '7212095268086', 'the client\'s box cannot take a partner\'s number either: ' + await val('[data-f="idno"]'));
+  ok(await val('[data-f="idno"]') === '7212095001081', 'the client\'s box cannot take a partner\'s number either: ' + await val('[data-f="idno"]'));
   // by voice
   await p.click('#btnVoice'); await nav('Client info');
   await p.evaluate(() => FF.app.voiceHear('what is your ID number?')); await p.waitForTimeout(400);
   await p.evaluate(() => FF.app.voiceHear('800101 5009087')); await p.waitForTimeout(900);
-  ok(await val('[data-f="idno"]') === '7212095268086', 'by voice the same refusal: ' + await val('[data-f="idno"]'));
+  ok(await val('[data-f="idno"]') === '7212095001081', 'by voice the same refusal: ' + await val('[data-f="idno"]'));
   const log = await p.evaluate(() => FF.app.voiceLog().lines.map(l => (l.page_did || []).join(';')).join(' | '));
   ok(/did not fill the ID number: That ID number is already used for partner \/ shareholder 1/.test(log), 'and the log says why');
   await p.click('#btnVoice');
   // a file that already repeats a number shows it in Checks
-  await p.evaluate(() => { const s = FF.app.state; s.l.shares[1].d.id = '7212095268086'; FF.app.setState(s); }); await p.waitForTimeout(300);
+  await p.evaluate(() => { const s = FF.app.state; s.l.shares[1].d.id = '7212095001081'; FF.app.setState(s); }); await p.waitForTimeout(300);
   const checks = await p.evaluate(() => document.body.innerText);
   ok(/already used for the client/.test(checks), 'opened data that repeats a number is flagged');
   ok(errs.length === 0, 'no page errors ' + errs.join('|'));

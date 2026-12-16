@@ -37,16 +37,16 @@ const set = (s, id, v) => store.setField(s, id, v);
 /* a client with income, debts (one paid by someone else, one switched off), children, policies: so every worked figure has something to work on */
 function client() {
   const s = store.blank();
-  set(s, 'fname', 'Wilhelm'); set(s, 'sname', 'Bosman'); set(s, 'date', '11/11/2026'); set(s, 'dob', '07/01/1974'); set(s, 'idtype', 'ID'); set(s, 'idno', '7401075075088');
-  set(s, 'gross', 'R 41 667.00'); set(s, 'net', 'R 33 288.00'); set(s, 'rent', 'R 1 000.00'); set(s, 'exp', 'R 80 000.00'); set(s, 'next_appt', '16/11/2026');
-  set(s, 'd_desk', '70'); set(s, 'd_trav', '30'); set(s, 'has_debts', 'Yes'); set(s, 'has_kids', 'Yes'); set(s, 'has_risk', 'Yes');
-  store.addRow(s, 'debts', { type: 'Home loan', prov: 'ABSA', desc: 'House', owner: 'Client', payer: 'Client', term: '144 months', inst: 'R 13 500.00', bal: 'R 1 500 000.00', asset: 'R 2 500 000.00' });
-  store.addRow(s, 'debts', { type: 'Credit card', prov: 'ABSA', owner: 'Client', payer: 'Client', inst: 'R 3 500.00', bal: 'R 80 000.00' });
-  store.addRow(s, 'debts', { type: 'Vehicle finance', prov: 'WesBank', desc: 'Spouse car', owner: 'Spouse', payer: 'Spouse', inst: 'R 4 000.00', bal: 'R 90 000.00' });
+  set(s, 'fname', 'Sam'); set(s, 'sname', 'Example'); set(s, 'date', '12/11/2026'); set(s, 'dob', '15/03/1978'); set(s, 'idtype', 'ID'); set(s, 'idno', '7803155009087');
+  set(s, 'gross', 'R 45 000.00'); set(s, 'net', 'R 35 500.00'); set(s, 'rent', 'R 1 200.00'); set(s, 'exp', 'R 85 000.00'); set(s, 'next_appt', '17/11/2026');
+  set(s, 'd_desk', '60'); set(s, 'd_trav', '40'); set(s, 'has_debts', 'Yes'); set(s, 'has_kids', 'Yes'); set(s, 'has_risk', 'Yes');
+  store.addRow(s, 'debts', { type: 'Home loan', prov: 'Nedbank', desc: 'House', owner: 'Client', payer: 'Client', term: '132 months', inst: 'R 12 000.00', bal: 'R 1 400 000.00', asset: 'R 2 200 000.00' });
+  store.addRow(s, 'debts', { type: 'Credit card', prov: 'Nedbank', owner: 'Client', payer: 'Client', inst: 'R 3 000.00', bal: 'R 60 000.00' });
+  store.addRow(s, 'debts', { type: 'Vehicle finance', prov: 'FNB', desc: 'Spouse car', owner: 'Spouse', payer: 'Spouse', inst: 'R 4 500.00', bal: 'R 95 000.00' });
   store.setProtect(s, 1, false);
-  store.addRow(s, 'kids', { name: 'Keira', sname: 'Bosman', dob: '31/08/2006', cost: 'R 2 500.00' }); store.addRow(s, 'kids', { name: 'Ryan', sname: 'Bosman', dob: '14/10/2009', cost: 'R 10 000.00' });
-  store.addRow(s, 'risk', { prov: 'Old Mutual', spend: 'R 1 336.00' }); store.addRow(s, 'risk', { prov: 'BrightRock', spend: 'R 6 635.20' });
-  store.addRow(s, 'ret_ra', { prov: 'Liberty', status: 'Paid-up', val: 'R 1 029 520.20' });
+  store.addRow(s, 'kids', { name: 'Alex', sname: 'Example', dob: '10/05/2008', cost: 'R 3 000.00' }); store.addRow(s, 'kids', { name: 'Jamie', sname: 'Example', dob: '21/02/2012', cost: 'R 8 000.00' });
+  store.addRow(s, 'risk', { prov: 'Old Mutual', spend: 'R 1 150.00' }); store.addRow(s, 'risk', { prov: 'BrightRock', spend: 'R 5 400.40' });
+  store.addRow(s, 'ret_ra', { prov: 'Liberty', status: 'Paid-up', val: 'R 750 000.00' });
   return s;
 }
 const block = s => JSON.parse(store.toJSON(s)).worked;
@@ -65,36 +65,36 @@ test('the saved file carries the worked block beside the answers; the form’s o
   assert.match(schema.version, /^(?:5\.[56789]|6\.[01234567](?:\.[12])?)$/);
 });
 
-test('the figures are the form’s own: Wilhelm’s case (take-home, expenses, debts, children) gives the figures the screen shows, the disposable income with its minus sign', () => {
+test('the figures are the form’s own: the invented client’s case (take-home, expenses, debts, children) gives the figures the screen shows, the disposable income with its minus sign', () => {
   const w = block(client());
-  assert.strictEqual(w.f.age, '52 years');
+  assert.strictEqual(w.f.age, '48 years');
   assert.strictEqual(w.f.d_tot, '100%');
-  assert.strictEqual(w.f.dnet, 'R 33 288.36');
-  assert.strictEqual(w.f.tinc, 'R 34 288.00');
-  assert.strictEqual(w.f.disp, '-R 45 712.00');
-  assert.strictEqual(w.f.next_day, 'Monday');
-  assert.deepStrictEqual([w.f.lc_hh, w.f.lc_cc, w.f.lc_dr, w.f.lc_need], ['R 33 288.00', 'R 12 500.00', 'R 17 000.00', 'R 3 788.00'], 'only the debts the client pays count');
+  assert.strictEqual(w.f.dnet, 'R 35 547.30');
+  assert.strictEqual(w.f.tinc, 'R 36 700.00');
+  assert.strictEqual(w.f.disp, '-R 48 300.00');
+  assert.strictEqual(w.f.next_day, 'Tuesday');
+  assert.deepStrictEqual([w.f.lc_hh, w.f.lc_cc, w.f.lc_dr, w.f.lc_need], ['R 35 500.00', 'R 11 000.00', 'R 15 000.00', 'R 9 500.00'], 'only the debts the client pays count');
   assert.deepStrictEqual([w.f.pd_hh, w.f.pd_cc, w.f.pd_dr, w.f.pd_need], [w.f.lc_hh, w.f.lc_cc, w.f.lc_dr, w.f.lc_need]);
-  assert.strictEqual(w.f.ip_amt, 'R 33 288.00');
-  assert.strictEqual(w.f.ip_hh, 'R 19 788.00', 'household needs: the insured amount less the instalments protected (the card is switched off)');
-  assert.deepStrictEqual(w.l.kids, [{ age: '20 years' }, { age: '17 years' }]);
+  assert.strictEqual(w.f.ip_amt, 'R 35 500.00');
+  assert.strictEqual(w.f.ip_hh, 'R 23 500.00', 'household needs: the insured amount less the instalments protected (the card is switched off)');
+  assert.deepStrictEqual(w.l.kids, [{ age: '18 years' }, { age: '14 years' }]);
 });
 
 test('the instalment protector: one entry for each debt the client pays (label as printed, provider, instalment, protected), the total, what is switched off, what someone else pays, household needs', () => {
   const p = block(client()).protector;
   assert.deepStrictEqual(p.rows, [
-    { label: 'Bond repayments (ABSA)', provider: 'ABSA', instalment: 'R 13 500.00', protected: true },
-    { label: 'Credit card (ABSA)', provider: 'ABSA', instalment: 'R 3 500.00', protected: false }]);
-  assert.strictEqual(p.insured, 'R 33 288.00'); assert.strictEqual(p.total, 'R 13 500.00'); assert.strictEqual(p.notProtected, 'R 3 500.00');
-  assert.deepStrictEqual(p.elsewhere, { debts: 1, total: 'R 4 000.00' }); assert.strictEqual(p.householdNeeds, 'R 19 788.00');
+    { label: 'Bond repayments (Nedbank)', provider: 'Nedbank', instalment: 'R 12 000.00', protected: true },
+    { label: 'Credit card (Nedbank)', provider: 'Nedbank', instalment: 'R 3 000.00', protected: false }]);
+  assert.strictEqual(p.insured, 'R 35 500.00'); assert.strictEqual(p.total, 'R 12 000.00'); assert.strictEqual(p.notProtected, 'R 3 000.00');
+  assert.deepStrictEqual(p.elsewhere, { debts: 1, total: 'R 4 500.00' }); assert.strictEqual(p.householdNeeds, 'R 23 500.00');
   assert.strictEqual(p.note, 'Instalment protector: 1 of 2 debts protected.');
 });
 
 test('list totals and area totals with the labels the PDF prints', () => {
   const w = block(client());
-  assert.deepStrictEqual(w.totals.lists.risk, [{ col: 'spend', column: 'Spend (R p.m.)', label: 'Total spend', value: 'R 7 971.20' }]);
-  assert.deepStrictEqual(w.totals.lists.debts.map(x => [x.label, x.value]), [['Total monthly', 'R 17 000.00'], ['Total spouse monthly', 'R 4 000.00'], ['Total liabilities', 'R 1 670 000.00'], ['Total assets', 'R 2 500 000.00']]);
-  assert.deepStrictEqual(w.totals.lists.kids, [{ col: 'cost', column: 'Childcare (R p.m.)', label: 'Total childcare', value: 'R 12 500.00' }]);
+  assert.deepStrictEqual(w.totals.lists.risk, [{ col: 'spend', column: 'Spend (R p.m.)', label: 'Total spend', value: 'R 6 550.40' }]);
+  assert.deepStrictEqual(w.totals.lists.debts.map(x => [x.label, x.value]), [['Total monthly', 'R 15 000.00'], ['Total spouse monthly', 'R 4 500.00'], ['Total liabilities', 'R 1 555 000.00'], ['Total assets', 'R 2 200 000.00']]);
+  assert.deepStrictEqual(w.totals.lists.kids, [{ col: 'cost', column: 'Childcare (R p.m.)', label: 'Total childcare', value: 'R 11 000.00' }]);
   assert.ok(w.totals.areas.life.some(x => x.label === 'Total debt to be covered (balances)'));
   assert.ok(!('shares' in w.totals.lists), 'a list with no rows has no total');
 });
@@ -134,7 +134,7 @@ test('a box that is switched off is left out of the block, as it is left out of 
   try {
     f.cond = { f: 'idtype', eq: 'Passport' };
     assert.ok(!('age' in block(s).f), 'switched off: not in the block');
-    assert.ok(!pdfCells(s).includes('52 years'), 'and not in the PDF');
+    assert.ok(!pdfCells(s).includes('48 years'), 'and not in the PDF');
     set(s, 'idtype', 'Passport'); assert.ok('age' in block(s).f, 'switched on again');
   } finally { f.cond = was; }
 });
