@@ -10,6 +10,8 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
+## 3.10.53 INSTALLED (16 Dec 16:05, fingerprint `d0d332140b0e34bd`), keyed RETEST PASSED. Skill v22 reads OV.app.state / OV.calc.quotes / OV.check.run / OV.app.linkedFactFind / OV.app.fileName / OV.app.dirty (rule 49: tell the Fix Skills chat before changing them). Freeze in force; nothing queued.
+
 ## STUDIO 3.10.53 RELEASED (16 Dec): PR 215, `80d9713` (from `3a929ec`), Tests 49813943909, Publish 49814174311 deploy success, ZIP sent. Waiting for the Fix Skills chat's install and keyed retest. Still open for Paul: rewrite git history (old values), his own e-mail addresses in voice tests and README.
 
 ## STUDIO 3.10.53 BUILT (16 Dec; WR Skills Fixes 1, Paul's yes 15:07, a freeze fix): (1) not-live folder rule for every source (`docs.notLiveSources` after the reads; `astuteAdds` never re-adds); (2) rule 19 only on/before the accepted quote's date (`store.datedAfter`; settleAccepted undoes an earlier auto-decline of a later servicing quote); (3) `why` on quotes (contract sss) in Studio box / PDF / Presentation, the printed effective date fills an empty `startDate`, 'Starts dd/mm/yyyy' after the premium. Tags `20261216d`, reader 3.10.38. 3.10.52 INSTALLED `fc1d5377a6f19799`, its retest: faults 1, 2, 4 PASS, 3 failed on the Astute path (= item 1). READY FOR RETEST; no merge before Paul's own typed 'merge'.
