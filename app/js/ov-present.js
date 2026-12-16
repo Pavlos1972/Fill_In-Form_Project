@@ -310,7 +310,8 @@
     var key = svPolKey(root), out = [];
     svList().forEach(function (x) { if (x.q !== root && svPolKey(x.q) !== key) return; calc.clientChain(state(), x.q).forEach(function (m) { if (!out.some(function (o) { return o.q === m; })) out.push({ b: x.b, i: x.i, q: m, root: x.q }); }); });
     if (!out.some(function (o) { return o.root === root; })) calc.clientChain(state(), root).forEach(function (m) { out.push({ b: b.id, i: ps.qi, q: m, root: root }); });
-    return out;
+    var roots = calc.byDate(out.filter(function (o) { return o.q === o.root; }), function (o) { return o.q; });          /* Studio 3.10.54 (rule 50): the tabs in date order, each chain together; the live one still opens first */
+    return roots.reduce(function (a, r) { return a.concat(out.filter(function (o) { return o.root === r.root; })); }, []).concat(out.filter(function (o) { return !roots.some(function (r) { return r.root === o.root; }); }));
   }
   function svOpen(b, root) {
     var M = svMembers(b, root), live = calc.liveQuote(state(), root), hit = ps.svm && M.filter(function (x) { return x.q.id === ps.svm && x.root === root; })[0];
