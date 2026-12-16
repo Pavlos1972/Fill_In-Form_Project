@@ -74,6 +74,8 @@
   function letterOf(sname) { var m = /[a-z]/.exec(norm(sname)); return m ? m[0].toUpperCase() : ''; }
   function letterFolder(sname) { var l = letterOf(sname); return l ? l + RULES.letterSuffix : ''; }
   function isLetterFolder(name) { return /^[a-z] - files$/.test(norm(name)); }
+  /* Studio 3.10.52 (fault 4, Paul's yes 16/12 12:17): a folder whose name STARTS with the year ('2026', '2026 - Servicing', '2026 - Review', '2026 - Inception', any case) is that year's folder, in every kind of sub-folder */
+  function startsYear(name) { return /^(19|20)\d{2}(?!\d)/.test(norm(name)); }
   function isStandard(name) { return RULES.standard.test(String(name)); }
   function nameIs(name, want) { return want instanceof RegExp ? want.test(norm(name)) : norm(name) === norm(want); }
 
@@ -392,27 +394,27 @@
       var k = kids[i], nk = norm(k.name);
       if (/^\d+\.\s*policy schedules/.test(nk)) {                                                    // the loose files and the files of its year folders (Paul keeps them in 2025, 2026, ...)
         await files(k.handle, [k.name]);
-        var pys = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; });
+        var pys = (await listDirs(k.handle)).filter(function (y) { return startsYear(y.name); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; });
         for (var py = 0; py < pys.length; py++) await files(pys[py].handle, [k.name, pys[py].name]);
       }
       else if (/^\d+\.\s*astute/.test(nk)) {
         await files(k.handle, [k.name]);
-        var years = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; });
+        var years = (await listDirs(k.handle)).filter(function (y) { return startsYear(y.name); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; });
         if (years.length) await files(years[0].handle, [k.name, years[0].name]);
       } else if (/^\d+\.\s*fact find/.test(nk)) {                                                      // the Follow-Up Appointment Summary Notes of the later meetings (never the Fact Find itself, nor the transcripts)
         var fu = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0]) && (/follow[ _-]?up|summary[ _-]?notes/i.test(e[0]) || (/\.pdf$/i.test(e[0]) && /fact ?find/i.test(e[0])))) out.push({ name: e[0], rel: rel, handle: e[1] }); }          /* Studio 3.2 (item 2): an old Fact Find PDF too, read only for a missing figure */ catch (er) { skip(rel.join(' \\ '), er); } };
         await fu(k.handle, [k.name]);
-        var fyears = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); });
+        var fyears = (await listDirs(k.handle)).filter(function (y) { return startsYear(y.name); });
         for (var fy = 0; fy < fyears.length; fy++) await fu(fyears[fy].handle, [k.name, fyears[fy].name]);
       } else if (RULES.overview.test(nk)) {                                                          // Studio 3.2 (item 2): the client's OLD overviews (Excel or PDF named Overview), read only for a figure a newer document does not print; never changed
         var ovf = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && !/^WR Overview\s*-\s*\(.*\)\s*-\s*updated\b/i.test(e[0]) && ((/overview/i.test(e[0]) && /\.(xlsx|xls|pdf)$/i.test(e[0])) || (rel.length === 1 && /\.xlsx$/i.test(e[0])))) out.push({ name: e[0], rel: rel, handle: e[1] }); }          /* Studio 3.10.25 (item 4): the classic overview's Excel file at the top of 1. Overview, whatever its name */ catch (er) { skip(rel.join(' \\ '), er); } };
         await ovf(k.handle, [k.name]);
-        var oys = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); });
+        var oys = (await listDirs(k.handle)).filter(function (y) { return startsYear(y.name); });
         for (var oy = 0; oy < oys.length; oy++) await ovf(oys[oy].handle, [k.name, oys[oy].name]);
       } else if (isStandard(k.name) && /quote|goal|rgar|egar|proposal|analysis|e-?mail|correspondence/.test(nk)) {
         await files(k.handle, [k.name]);
         if (/quote/.test(nk)) {                                                                                // a quotes folder may keep one folder for each review year ("2026 - Review"): its files are listed too
-          var qrevs = (await listDirs(k.handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review/.test(norm(y.name)); });
+          var qrevs = (await listDirs(k.handle)).filter(function (y) { return startsYear(y.name) || /review/.test(norm(y.name)); });
           for (var qr = 0; qr < qrevs.length; qr++) await files(qrevs[qr].handle, [k.name, qrevs[qr].name]);
         }
       }          // the quotes (and their change moment pay-out guides), the goal analysis reports and the proposals
@@ -431,13 +433,13 @@
             var rin = await listDirs(rdirs[jr].d.handle);
             for (var jq = 0; jq < rin.length; jq++) if (/comparative quotes/.test(norm(rin[jq].name))) {
               await files(rin[jq].handle, rdirs[jr].rel.concat([rin[jq].name]));
-              var rrevs = (await listDirs(rin[jq].handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review|inception/.test(norm(y.name)); });
+              var rrevs = (await listDirs(rin[jq].handle)).filter(function (y) { return startsYear(y.name) || /review|inception/.test(norm(y.name)); });
               for (var rr = 0; rr < rrevs.length; rr++) await files(rrevs[rr].handle, rdirs[jr].rel.concat([rin[jq].name, rrevs[rr].name]));
             }
           }
           for (var j = 0; j < inner.length; j++) if (/comparative quotes/.test(norm(inner[j].name))) {
             await files(inner[j].handle, [kk.name, inner[j].name]);
-            var revs = (await listDirs(inner[j].handle)).filter(function (y) { return RULES.year.test(norm(y.name).slice(0, 4)) || /review/.test(norm(y.name)); });                 // one folder for each review year ("2026 - Review"): its quotes are listed too
+            var revs = (await listDirs(inner[j].handle)).filter(function (y) { return startsYear(y.name) || /review/.test(norm(y.name)); });                 // one folder for each review year ("2026 - Review"): its quotes are listed too
             /* Studio 3.10.22 (A): BrightRock's e-mails are read from the NEWEST year folder only (an older year's e-mail is about older quotes); its quotes are listed as before */
             var ymax = revs.reduce(function (m, y) { var v = /^((?:19|20)\d\d)/.exec(String(y.name).trim()); return v && +v[1] > m ? +v[1] : m; }, 0);
             for (var rv = 0; rv < revs.length; rv++) { var yv = /^((?:19|20)\d\d)/.exec(String(revs[rv].name).trim()); await files(revs[rv].handle, [kk.name, inner[j].name, revs[rv].name], !!(yv && +yv[1] < ymax)); }
@@ -722,6 +724,22 @@
   function isManual(name) { var n = norm(withoutClient(String(name == null ? '' : name).replace(/\.[A-Za-z0-9]{2,5}$/, '').toLowerCase())); return /manual|owner/.test(n) || (/terms|conditions|policy ?document|policy ?wording|contract|brochure/.test(n) && !/schedule|summary|statement/.test(n)); }
   /* One live policy folder, read for its schedules and statements: loose files whose names say so, `Policy Schedules` and every year folder (also inside it), `Servicing` (only files whose names say schedule, summary or statement), no deeper than three folders down.
      Acceptance Letter, Applications, Cancellations, Claims, Medical Reports, ROA, RAR, Questionnaires, Notes & Emails, Comparative Quotes and Quotes are not entered. st: { stop, cap, seen, partial } is shared by the whole scan. Fills g.files and sets g.done. */
+  /* Studio 3.10.52 (fault 3, Paul's yes 16/12 12:17): a cancellation letter ('Cancellation Letter', 'Cancellation Confirmation', 'Cancelled', 'Request to cancel') in a policy folder; a debit order or stop order cancellation is not the policy's */
+  var CANCEL_NAME = /cancel/;
+  /* The policy folder's own cancellation: a cancellation file whose name holds this folder's number (or no number of 5+ digits at all), not about a debit or stop order, and not older than the newest schedule in the folder
+     (a schedule issued after it shows the policy went on). Returns the file's name, or ''. */
+  function cancelledBy(g) {
+    if (!g || !Array.isArray(g.cancels) || !g.cancels.length) return '';
+    var own = numKey(g.p && g.p.number), newest = 0;
+    (g.files || []).forEach(function (f) { if (f && f.role === 'schedule') { var k = dateKey(f.name, f.rel); newest = Math.max(newest, (k && k.sort) || 0); } });
+    var hit = g.cancels.filter(function (f) {
+      var low = norm(f.name); if (/debit|stop ?order|mandate/.test(low)) return false;
+      var nums = (String(f.name).replace(/\b\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}\b/g, ' ').match(/\d[\d ]{3,}\d/g) || []).map(numKey).filter(function (v) { return v.length >= 5; });
+      if (nums.length && !(own && nums.indexOf(own) >= 0)) return false;
+      var k = dateKey(f.name, f.rel), d = (k && k.sort) || 0; return !d || !newest || d >= newest;
+    })[0];
+    return hit ? hit.name : '';
+  }
   var CESSION_NAME = /cession/i;          // Studio 3.10.5 (item 4): BrightRock's "Cession confirmation letter - <client> - <policy no> - <service request no>.pdf"
   async function walkPolicy(g, st) {
     g.quotes = g.quotes || []; g.unreadable = g.unreadable || [];
@@ -749,16 +767,16 @@
       for await (var e of dir.entries()) {
         if (st.partial) return;
         if (++st.seen > st.cap || Date.now() > st.stop) { st.partial = true; return; }
-        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0]) && CESSION_NAME.test(e[0])) g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); }
+        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0]) && CESSION_NAME.test(e[0])) g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); else if (DOC_FILE.test(e[0]) && CANCEL_NAME.test(norm(e[0]))) g.cancels.push({ name: e[0], rel: rel });          /* Studio 3.10.52 (fault 3) */ }
         else if (e[1].kind === 'directory' && depth < 4 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookC(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
-    g.accepted = g.accepted || [];
+    g.accepted = g.accepted || []; g.cancels = g.cancels || [];
     async function lookA(dir, rel, depth) {          /* the accepted / signed quotes: names only, never listed, ticked or read */
       for await (var e of dir.entries()) {
         if (st.partial) return;
         if (++st.seen > st.cap || Date.now() > st.stop) { st.partial = true; return; }
-        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0])) g.accepted.push({ name: e[0], rel: rel }); }
+        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0])) g.accepted.push({ name: e[0], rel: rel, handle: e[1] }); }          /* Studio 3.10.52 (fault 4): the handle is kept, so a signed quote with no unsigned copy can be read */
         else if (e[1].kind === 'directory' && depth < 4 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookA(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
@@ -770,6 +788,7 @@
         if (e[1].kind === 'file') {
           if (!DOC_FILE.test(e[0])) continue;
           if (CESSION_NAME.test(e[0])) { g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); continue; }          // Studio 3.10.5 (item 4): a cession confirmation letter, read on its own
+          if (CANCEL_NAME.test(low)) g.cancels.push({ name: e[0], rel: rel });          /* Studio 3.10.52 (fault 3): a cancellation letter of this policy */
           /* A Servicing folder (like a Review folder) holds new review quotes AND paperwork about the change (letters, the signed or accepted quote, an SROA, a new schedule, the owner's manual): Paul, 25 November 14:55, "a mix". What is not a schedule candidate is
              listed among the other documents (g.quotes), where it is ticked only when its NAME says it is a quote (docs.classify). */
           var toQ = function () { if (strict && !isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) }); };
@@ -809,12 +828,16 @@
       var ok = await within(walkPolicy(out.groups[i], st), Math.min(lim.perFolder || 5000, st.stop - Date.now()));          // a folder that never answers costs its own slice of the time, not the folders after it
       if (!ok) out.groups[i].done = false;
     }
+    /* Studio 3.10.52 (fault 3): a live-named folder holding the policy's own cancellation letter is NOT LIVE (its files are never listed or ticked) */
+    out.groups = out.groups.filter(function (g) { var cl = cancelledBy(g); if (!cl) return true; out.notLive.push({ name: g.name, p: Object.assign({}, g.p, { status: 'cancelled' }), cancelLetter: cl }); return false; });
     out.unreadable = []; out.groups.forEach(function (g) { (g.unreadable || []).forEach(function (x) { out.unreadable.push(x); }); });
     out.partial = st.partial || out.groups.some(function (g) { return !g.done; }); out.unfinished = out.groups.filter(function (g) { return !g.done; }).map(function (g) { return g.name; });
     return out;
   }
   /* The numbers compared without spaces and leading zeros. */
-  function numKey(s) { return String(s == null ? '' : s).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }
+  /* Studio 3.10.52 (fault 1): a number with a product code after a slash ('12345678/LSESI1MC/1') is the bare number (the code holds a letter; at least five digits before it). */
+  function baseNo(s) { var t = String(s == null ? '' : s), m = t.match(/^\s*([^\/]*\d[^\/]*?)\s*\/\s*([A-Za-z0-9 ]*[A-Za-z][A-Za-z0-9 ]*)(?:\s*\/\s*\d{1,3})?\s*$/); return m && m[1].replace(/\D/g, '').length >= 5 ? m[1].trim() : t; }
+  function numKey(s) { return baseNo(s).replace(/[^0-9a-z]/gi, '').toLowerCase().replace(/^0+/, ''); }
   /* The files of `6. Policy Schedules` (and its year folders) whose name or folder holds a policy's number join that policy's group (the newest of both places is the one); others stay where they are.
      files: the flat list (entries with rel); groups: policyScan's. Marks f.group (index) on every file that joined and pushes it into the group's files with from: 'Policy Schedules'. */
   function joinSchedules(files, groups) {
@@ -906,7 +929,7 @@
     var out = [];
     async function files(dir, rel) { for await (var e of dir.entries()) if (e[1].kind === 'file' && /\.json$/i.test(e[0]) && /^fact find/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); }
     await files(ff.handle, [ff.name]);
-    var years = (await listDirs(ff.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; }).slice(0, 3);
+    var years = (await listDirs(ff.handle)).filter(function (y) { return startsYear(y.name); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; }).slice(0, 3);
     for (var i = 0; i < years.length; i++) await files(years[i].handle, [ff.name, years[i].name]);
     out.sort(function (a, b) { return dateKey(b.name, b.rel).sort - dateKey(a.name, a.rel).sort || (b.name < a.name ? -1 : 1); });
     return out[0] || null;
@@ -917,7 +940,7 @@
     var out = [];
     async function files(dir, rel) { for await (var e of dir.entries()) if (e[1].kind === 'file' && /\.(json|pdf)$/i.test(e[0])) out.push({ name: e[0], rel: rel, handle: e[1] }); }
     await files(ov.handle, [ov.name]);
-    var years = (await listDirs(ov.handle)).filter(function (y) { return RULES.year.test(norm(y.name)); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; }).slice(0, 3);
+    var years = (await listDirs(ov.handle)).filter(function (y) { return startsYear(y.name); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; }).slice(0, 3);
     for (var i = 0; i < years.length; i++) await files(years[i].handle, [ov.name, years[i].name]);
     function best(re) {
       var c = out.filter(function (f) { return re.test(f.name); }).map(function (f) { return { f: f, k: dateKey(f.name, f.rel).sort }; });
@@ -1006,7 +1029,7 @@
   return { nameClient: nameClient, pathClient: pathClient,
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, shorterNames: shorterNames, fittingName: fittingName, tooLongText: tooLongText,
-    latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, payPaper: payPaper, insurerOf: insurerOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
+    latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, startsYear: startsYear, cancelledBy: cancelledBy, baseNo: baseNo, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, payPaper: payPaper, insurerOf: insurerOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
     listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dirOf: dirOf, ensureFactFindYear: ensureFactFindYear, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, reasonDocuments: reasonDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };

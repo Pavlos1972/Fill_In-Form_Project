@@ -556,6 +556,15 @@
       var prev = old.split('\n').filter(function (l) { return NL.test(l.trim()); })[0] || '', kept = old.split('\n').filter(function (l) { return l.trim() && !NL.test(l.trim()); });
       row.d.notes = kept.concat([line]).join('\n'); row.st = 'verify'; hist((calc.nameNo(it.insurer, it.policyNo) || 'A policy') + ' notes', prev, line);
     });
+    /* Studio 3.10.52 (fault 3): a Fact Find policy whose policy folder is NOT LIVE (Cancelled ... in its name, or its cancellation letter): ONE line in its row's notes, never deleted */
+    (B.policies.items || []).filter(function (it) { return it && it.removed && it.folderNotLive && it.ffKey && !(it.astuteInactive && it.astuteInactive.status); }).forEach(function (it) {
+      var r = rows.filter(function (x) { return x.key === it.ffKey; })[0]; if (!r) return;
+      var row = rowAt('risk', r.idx); if (!row) return; row.d = row.d || {};
+      var fn = it.folderNotLive, old = str(row.d.notes), line = 'Not live: policy folder \u2018' + (fn.folder || '') + '\u2019 (' + (fn.status || 'not live') + ')' + (fn.letter ? ', cancellation letter on file' : '') + ' - remove this row', NL = /^Not live: policy folder\b/;
+      if (old.split('\n').some(function (l) { return l.trim() === line; })) return;
+      var prev = old.split('\n').filter(function (l) { return NL.test(l.trim()); })[0] || '', kept = old.split('\n').filter(function (l) { return l.trim() && !NL.test(l.trim()); });
+      row.d.notes = kept.concat([line]).join('\n'); row.st = 'verify'; hist((calc.nameNo(it.insurer, it.policyNo) || 'A policy') + ' notes', prev, line);
+    });
     /* retirement annuities and investments */
     calc.investments(state).forEach(function (it) {
       var ra = calc.isRA(it), list = ra ? 'ret_ra' : 'inv', fcol = ra ? 'contrib' : 'prem', vs = it.valueSource || {}, fromDoc = vs.kind && vs.kind !== 'factfind', proven = fromDoc || !!it.docv;
@@ -958,6 +967,7 @@
     if (parseFloat(j.schema) > parseFloat(schema.version)) s.newer = true;
     if (calc.tieCounters) calc.tieCounters(s);
     if (calc.dedupeDocs) calc.dedupeDocs(s);
+    if (calc.onePolicyPerNumber) calc.onePolicyPerNumber(s);          // Studio 3.10.52 (fault 1): one card per insurer and number (the Astute's number with its product code)
     if (calc.oneInvestPerNumber) calc.oneInvestPerNumber(s);          // Studio 3.10.34 (item 9): one item per provider and number (a number read with its zeros lost)                                                                 // Studio 3.10.24 (item 6): one copy of an investment or a proposal (the newest)                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
     return s;
   }
@@ -965,7 +975,7 @@
   /* ---------- one quote once, and a policy of another insurer as one row (Paul, 23 November) ---------- */
   var NEED_TYPES = { household: 1, child: 1, debt: 1, death: 1, dread: 1 };
   function isBright(name) { return /bright/i.test(String(name == null ? '' : name)); }
-  function numKey(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function numKey(v) { return (calc.baseNo ? calc.baseNo(v) : String(v == null ? '' : v)).replace(/\D/g, ''); }          /* Studio 3.10.52 (fault 1) */
   /* The need-by-need lines (household, child care, debts, death-related needs, additional expense needs) belong only to a BrightRock policy that is in force. A policy of any other insurer is ONE row with its benefits:
      its need lines become ONE line of type "other" (each benefit added up from the lines it was on; the label is the product). Nothing is invented; a policy with no insurer yet is left alone. Returns true when it changed anything. */
   function flattenPolicyLines(item) {
@@ -990,6 +1000,7 @@
      figures stays; the other's Fact Find link is carried over when the one that stays has none; nothing Paul typed is lost (an item he typed in is never dropped). A spouse's own policy keeps its lines the other life's. Returns how many were merged. */
   function onePolicyPerNumber(state) {
     var B = state.blocks && state.blocks.policies; if (!B || !Array.isArray(B.items)) return 0;
+    if (calc.onePolicyPerNumber) calc.onePolicyPerNumber(state);          /* Studio 3.10.52 (fault 1): an Astute copy is MERGED first (its figures one more dated source, the newest wins), never dropped with its figures */
     var at = {}, drop = [], score = function (x) { return calc.activeLines(x).filter(function (l) { return ['life', 'sev', 'lsd', 'ip'].some(function (p) { var c = l[p]; return c && typeof c === 'object' && Object.keys(c).some(function (k) { return calc.isNum(c[k]); }); }); }).length * 10 + calc.activeLines(x).length + (calc.isNum(x.premium) ? 1 : 0); };
     B.items.forEach(function (it) {
       if (!it || it.removed) return; var k = calc.insurerKey(it.insurer) + '|' + numKey(it.policyNo); if (!numKey(it.policyNo) || !calc.insurerKey(it.insurer)) return;
