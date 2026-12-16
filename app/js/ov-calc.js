@@ -686,6 +686,18 @@
      counter offers: by its date; two dated ones on the same date, or any pair where one has no date (nothing can be compared), the one ADDED LAST; for a servicing FNA the newest of EACH policy it is tied to. The older ones stay in the file (nothing is deleted) but are not
      shown, not printed and not counted: this ONE function is what `quotes`, and so the screen, the PDF, the Presentation, the shortfall, the checks, the counts and the checklist, all go through. */
   function quoteKey(q) { var d = schema.parseDMY(q && q.date); return d ? d.y * 10000 + d.m * 100 + d.d : 0; }
+  /* Studio 3.10.54 (rule 50, Paul 16/12 16:38: 'the oldest date first ... the most recent date must be at the bottom so that there's a nice order of progression'): every list of quotes in DATE ORDER, by the quote's own
+     printed date (never the file's date, never the start date); the same date: the lower CP / quote number first; undated last; otherwise as stored. Display order only: nothing in the file changes. get(x) gives the quote of an entry. */
+  function noKey(q) { var n = String((q && (q.number || q.quote)) || '').replace(/\D/g, ''); return n ? +n.slice(-15) : Infinity; }
+  function byDate(list, get) {
+    get = get || function (x) { return x; };
+    return (list || []).map(function (x, i) { return { x: x, i: i, q: get(x) }; }).sort(function (a, b) {
+      var ka = quoteKey(a.q), kb = quoteKey(b.q);
+      if (ka !== kb) return !ka ? 1 : (!kb ? -1 : ka - kb);
+      var na = noKey(a.q), nb = noKey(b.q); if (na !== nb) return na < nb ? -1 : 1;
+      return a.i - b.i;
+    }).map(function (o) { return o.x; });
+  }
   /* ---------- roles (Studio 2.5, the Overview framework rulebook approved by Paul on 1 December, sections 1 to 3) ----------
      Every quote has ONE role: current (it became a policy), pending (accepted, not in force yet), proposal (this review, not decided), background (the latest FNA when there is none this review) or history (superseded, declined, not
      taken up, or from an earlier review). History is never shown, printed, presented or counted: it is listed, folded, under "History (not shown)". The role is worked out, never stored. This is the ONE place: `shownQuotes` keeps the rest. */
@@ -783,7 +795,8 @@
       mains.forEach(function (q) { var sv = id === 'svFna', g = sv ? String((q.onPolicy && (q.onPolicy.id || q.onPolicy.number)) || '') : '', b = best[g], kq = quoteKey(q), kb = b ? quoteKey(b) : 0; if (!b || !kq || !kb || kq >= kb) best[g] = q; });
       keep = Object.keys(best).map(function (g) { return best[g]; });
     }
-    return all.filter(function (q) { return keep.indexOf(parentOf(state, q) || q) >= 0; });
+    var mine = all.filter(function (q) { return keep.indexOf(parentOf(state, q) || q) >= 0; });
+    return byDate(mine.filter(function (q) { return !parentOf(state, q); })).reduce(function (o, r) { return o.concat([r], mine.filter(function (q) { return q !== r && parentOf(state, q) === r; })); }, []);          /* Studio 3.10.54 (rule 50): oldest first, each chain behind its quote in its own order */
   }
   /* The quotes kept in the file but not shown: all of them, and only the main ones. */
   function supersededQuotes(state, id) { var sh = shownQuotes(state, id); return rawQuotes(state, id).filter(function (q) { return sh.indexOf(q) < 0; }); }
@@ -3025,7 +3038,7 @@
   var REQUESTED = 'Requested, not received yet';
   function requestOnly(it) { return !!it && !it.removed && (it.st === 'ff' || it.st === 'empty') && !(it.src && it.src.file && it.src.kind !== 'factfind') && !(it.typed && Object.keys(it.typed).some(function (k) { return it.typed[k]; })); }
   function proposedThisReview(state) { return active(((state && state.blocks) || {}).proposed && state.blocks.proposed.items).filter(function (it) { var d = schema.parseDMY(it.date); return !d || d.y >= startYear(state) || it.status === 'accepted'; }); }          // Studio 3.10.24 (item 6): an earlier review's proposal shows only when accepted
-  function shownProposed(state) { return proposedThisReview(state).filter(function (it) { return !requestOnly(it); }); }
+  function shownProposed(state) { return byDate(proposedThisReview(state).filter(function (it) { return !requestOnly(it); })); }          // Studio 3.10.54 (rule 50): oldest first
   function requestedProposals(state) { return proposedThisReview(state).filter(requestOnly); }
   /* the quote sections: asked for in the Fact Find and nothing of this review shown */
   function requestedNone(state, ids) { var ab = askedBlocks(state); return !!ab && ids.some(function (id) { return ab[id] === true; }) && !ids.some(function (id) { return shownQuotes(state, id).length > 0; }); }
@@ -3140,7 +3153,7 @@
     String(note == null ? '' : note).split(/;\s*/).forEach(function (x) { var m = /^broker\s.*?(\s*\((?:Fact Find|Summary Notes)[^)]*\).*)?$/i.exec(x.trim()); if (m) { if (m[1]) tag = m[1]; } else out.push(x); });
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
-  return { colLabel: colLabel, groupWait: groupWait, employerPaid: employerPaid, clientChain: clientChain, reducedOf: reducedOf, reducedBy: reducedBy, colLine: colLine, reducedTable: reducedTable, replacedBy: replacedBy, liveQuote: liveQuote, clientQuotes: clientQuotes, counterNo: counterNo, counterExpiry: counterExpiry, counterBadge: counterBadge, replacedBadge: replacedBadge, pillarTerms: pillarTerms, counterChanges: counterChanges, counterBanner: counterBanner, counterReplaces: counterReplaces, counterBeforeAfter: counterBeforeAfter, counterSigned: counterSigned, counterWhatChanged: counterWhatChanged, counterExclusions: counterExclusions, dedupeDocs: dedupeDocs, groupSummary: groupSummary, NO_EXPIRY: NO_EXPIRY, COUNTER_REASON: COUNTER_REASON,
+  return { byDate: byDate, colLabel: colLabel, groupWait: groupWait, employerPaid: employerPaid, clientChain: clientChain, reducedOf: reducedOf, reducedBy: reducedBy, colLine: colLine, reducedTable: reducedTable, replacedBy: replacedBy, liveQuote: liveQuote, clientQuotes: clientQuotes, counterNo: counterNo, counterExpiry: counterExpiry, counterBadge: counterBadge, replacedBadge: replacedBadge, pillarTerms: pillarTerms, counterChanges: counterChanges, counterBanner: counterBanner, counterReplaces: counterReplaces, counterBeforeAfter: counterBeforeAfter, counterSigned: counterSigned, counterWhatChanged: counterWhatChanged, counterExclusions: counterExclusions, dedupeDocs: dedupeDocs, groupSummary: groupSummary, NO_EXPIRY: NO_EXPIRY, COUNTER_REASON: COUNTER_REASON,
     digitsOf: digitsOf, baseNo: baseNo, onePolicyPerNumber: onePolicyPerNumber, newestPremium: newestPremium, oneEdit: oneEdit, numItems: numItems, numSources: numSources, numDiffs: numDiffs,
     notLive: notLive, paidUp: paidUp, ownNewer: ownNewer,
     astuteNone: astuteNone, notActive: notActive, shownInvestments: shownInvestments, notActiveItems: notActiveItems, provHit: provHit,

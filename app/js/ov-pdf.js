@@ -78,7 +78,7 @@
   var PDF_PAGE = { 'policies': 'policies', 'group': 'group', 'investments': 'investments', 'now:retire': 'retire', 'other': 'other', 'now:needs': 'needs', 'review:servicing': 'servicing', 'review:new': 'newq', 'review:goals': 'goals', 'biz:main': 'business' };
   var SHORT = { policies: 'Risk policies', group: 'Group', investments: 'Investments', retire: 'Retirement', other: 'Medical aid etc.', needs: 'Needs & shortfall', servicing: 'Servicing', newq: 'New policies', goals: 'Investments & goals', business: 'Business' };
   function svQuotes(state) { var out = []; schema.BLOCKS.forEach(function (b) { if (b.servicing) calc.reviewQuotes(state, b.id).forEach(function (q) { out.push(q); }); }); return out; }
-  function nbQuotes(state) { var out = []; ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { out.push(q); }); }); return out; }
+  function nbQuotes(state) { var out = []; ['fna', 'shortfallQuote', 'reduced', 'comparative'].forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { out.push(q); }); }); return calc.byDate(out); }          // Studio 3.10.54 (rule 50): oldest first across the section
   function goalsHold(state) { return calc.shownProposed(state).length > 0 || calc.requestedProposals(state).length > 0 || calc.active(state.blocks.goals.items).some(function (g) { return g.requested; }); }
   function seqOf(state) {
     return schema.PAGES.filter(function (p) {
@@ -469,7 +469,7 @@
     order.forEach(function (k, gi) {
       var g = by[k]; if (gi) y += 6;
       setText(doc, DEEP, FS.sub + 2, true); doc.text(t(g.pol ? calc.policyRef(g.pol) : 'Not tied to a current policy'), M, y + 6); y += 10;
-      g.qs.forEach(function (q, i) { chainOf(state, q).forEach(function (x, j) { if (i || j) y += 6; y = chainBlock(doc, y, state, x); }); });
+      calc.byDate(g.qs).forEach(function (q, i) {          /* Studio 3.10.54 (rule 50): date order inside each policy group */ chainOf(state, q).forEach(function (x, j) { if (i || j) y += 6; y = chainBlock(doc, y, state, x); }); });
     });
     return y;
   }

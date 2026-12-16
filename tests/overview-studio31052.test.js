@@ -164,5 +164,5 @@ test('(4) once read, the signed-only quote is ACCEPTED (statusBy signed) and its
   docs.signedCopies(s, acc);
   assert.strictEqual(red.status, 'accepted'); assert.strictEqual(red.statusBy, 'signed');
   assert.notStrictEqual(other.status, 'pending', 'its Pending competitor is declined');
-  assert.ok(['3.10.52', '3.10.53'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
+  assert.ok(['3.10.52', '3.10.53', '3.10.54'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
 });

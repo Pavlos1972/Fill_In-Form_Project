@@ -10,7 +10,7 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## NEXT: Studio 3.10.54 QUOTES IN DATE ORDER (rule 50): explained back, WAITING for Paul's "build". Today quote lists come in stored order (calc.mainQuotes / reviewQuotes unsorted); plan: one date-order sort in calc used by Studio, PDF and Presentation (tabs too).
+## STUDIO 3.10.54 BUILT (16 Dec, Paul's "build"): quotes in date order (rule 50) via `calc.byDate` in calc.shownQuotes, shownProposed, ov-ui svPolicies / nbQuotes, ov-pdf nbQuotes / servicing groups, ov-present svMembers; tags 20261216e; no key; READY FOR RETEST, then Paul's typed "merge". Old 3.10.53 app copy: scratchpad old31053/app.
 
 ## 3.10.53 INSTALLED (16 Dec 16:05, fingerprint `d0d332140b0e34bd`), keyed RETEST PASSED. Skill v22 reads OV.app.state / OV.calc.quotes / OV.check.run / OV.app.linkedFactFind / OV.app.fileName / OV.app.dirty (rule 49: tell the Fix Skills chat before changing them). Freeze in force; nothing queued.
 

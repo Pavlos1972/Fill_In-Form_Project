@@ -1176,8 +1176,9 @@
   }
   function proposedBlock() {
     var items = state.blocks.proposed.items, shown = calc.shownProposed(state);
-    var rows = items.map(function (it, i) {
-      var p = 'blocks.proposed.items.' + i;
+    var order = shown.concat(items.filter(function (it) { return shown.indexOf(it) < 0; }));          /* Studio 3.10.54 (rule 50): the shown proposals oldest first */
+    var rows = order.map(function (it) {
+      var i = items.indexOf(it), p = 'blocks.proposed.items.' + i;
       if (it.removed) return fresh(p) ? '<tbody data-notice="' + p + '"><tr class="removed"><td colspan="7"><span class="gone">' + esc(it.type) + ' removed.</span> <button type="button" class="lnk" data-undo="' + p + '">Undo</button></td></tr></tbody>' : '';
       if (shown.indexOf(it) < 0) return '';
       return '<tbody data-comp="proprow|' + i + '">' + proposedRow(it, i) + '</tbody>' + (isOpen(it.id) ? '<tbody class="dtl"><tr><td colspan="7">' + proposedCard(it, i) + '</td></tr></tbody>' : '');
@@ -1484,10 +1485,11 @@
   function svPolicies() {
     var out = [], byKey = {};
     SV_IDS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { var k = polKey(q); if (!byKey[k]) { byKey[k] = { key: k, blocks: [], n: 0, q: q, quotes: [] }; out.push(byKey[k]); } if (byKey[k].blocks.indexOf(id) < 0) byKey[k].blocks.push(id); byKey[k].n++; byKey[k].quotes.push({ q: q, block: id }); }); });
+    out.forEach(function (e) { e.quotes = calc.byDate(e.quotes, function (x) { return x.q; }); });          /* Studio 3.10.54 (rule 50): date order inside each policy group */
     out.forEach(function (e) { var it = calc.servicingPolicy ? calc.servicingPolicy(state, e.q) : null, o = e.q.onPolicy || {}, ins = (it && it.insurer) || o.insurer || '', no = (it && it.policyNo) || o.number || ''; e.label = e.key === 'none' ? 'Servicing quote, no policy chosen' : (calc.nameNo(ins, no) || 'A current policy'); });
     return out;
   }
-  function nbQuotes() { var out = []; NB_IDS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { out.push({ q: q, block: id }); }); }); return out; }
+  function nbQuotes() { var out = []; NB_IDS.forEach(function (id) { calc.reviewQuotes(state, id).forEach(function (q) { out.push({ q: q, block: id }); }); }); return calc.byDate(out, function (x) { return x.q; }); }          // Studio 3.10.54 (rule 50)
   function holdsOther(it) { return ['company', 'product', 'policyNo'].some(function (k) { return String(it[k] == null ? '' : it[k]).trim() !== ''; }) || calc.isNum(it.premium); }
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); };
   /* The one grey line under a menu entry: what is there. */
