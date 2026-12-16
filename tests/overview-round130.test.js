@@ -29,7 +29,7 @@ const mkLetter = o => Object.assign({ originalNumber: '400500600', revisedNumber
 const problems = s => check.run(s, { ran: true, done: { fna: true } }).problems;
 
 test('the page is 1.3 (the layout stays 0.1), the changed scripts carry new tags', () => {
-  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55))?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
+  assert.ok(/^(1\.[3456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56))?)$/.test(schema.pageVersion), 'the page is 1.3 or later'); assert.strictEqual(schema.version, '0.1'); assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.2'), 'compared as decimals');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-check'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[n-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216)[a-z])').test(app('overview.html')), f));
 });
 
@@ -148,7 +148,7 @@ test('(b) the exclusion’s own number is never part of its wording: out when it
   ex.what = 'No cover for 4* conditions of the lower back'; docs.applyCounterLetter(s, q, L, 'letter.pdf'); assert.strictEqual(ex.what, 'No cover for conditions of the lower back', 'cleaned by a second reading');
   store.setPath(s, qpath(s, c) + '.terms.exclusions.0.what', 'Typed 4* wording', 'text'); const o2 = store.fromJSON(store.toJSON(s)); assert.strictEqual(o2.blocks.fna.quotes[1].terms.exclusions[0].what, 'Typed 4* wording', 'what a person typed is theirs');
   docs.applyCounterLetter(s, q, L, 'letter.pdf'); assert.strictEqual(ex.what, 'Typed 4* wording');
-  const s3 = fresh(), q3 = accepted(s3, quote(s3, '400500600')), c3 = docs.applyCounterLetter(s3, q3, L, 'letter.pdf').quote; store.confirmTerms(s3, qpath(s3, c3)); c3.terms.exclusions[0].what = 'Checked 4* wording';
+  const s3 = fresh(), q3 = accepted(s3, quote(s3, '400500600')), c3 = docs.applyCounterLetter(s3, q3, L, 'letter.pdf').quote; c3.terms.exclusions[0].by = 'person'; c3.terms.exclusions[0].what = 'Checked 4* wording';          // Studio 3.10.56: the letter's rows are confirmed by the document; this one the adviser checked
   assert.strictEqual(store.fromJSON(store.toJSON(s3)).blocks.fna.quotes[1].terms.exclusions[0].what, 'Checked 4* wording', 'a checked row is untouched');
 });
 

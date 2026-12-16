@@ -29,7 +29,7 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 const accepted = (s, q, uw) => { store.setStatus(s, qpath(s, q), 'accepted'); store.setUw(s, qpath(s, q), uw || 'both'); return q; };
 
 test('the page is 1.2 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55))?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56))?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.1'), 'compared as decimals');
   ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216)[a-z])').test(app('overview.html')), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216)[a-z])/.test(app(f)), f));
@@ -70,21 +70,21 @@ test('the letter’s terms: a loading belongs to a need group AND a column group
   assert.strictEqual(r.loadings, 3); assert.strictEqual(r.exclusions, 1);
   assert.strictEqual(c.number, '400500777'); assert.strictEqual(c.startDate, null, 'the letter\u2019s date is a proposal: it is kept in offer, not made the policy\u2019s start date'); assert.strictEqual(c.offer.startDate, '01/12/2026'); assert.strictEqual(c.offer.expires, '20/12/2026'); assert.strictEqual(c.offer.revPremium, 5420);
   const ls = c.terms.loadings; assert.deepStrictEqual(ls.map(l => [l.need, l.column, l.pct]), [['needs', 'recover', 10], ['needs', 'permanent', 15], ['dread', 'recover', 10]]);
-  assert.ok(ls.every(l => l.st === 'verify' && l.by === 'page' && l.src.kind === 'counteroffer' && l.src.page === 3 && l.reason === '' && l.kind === null), 'amber, from the letter, no reason invented');
+  assert.ok(ls.every(l => l.st === 'confirmed' && l.by === 'page' && l.match === 'document' && l.src.kind === 'counteroffer' && l.src.page === 3 && l.reason === '' && l.kind === null), 'confirmed by the insurer\u2019s letter (Studio 3.10.56, rule 52), no reason invented');
   assert.strictEqual(ls[0].benefit, 'Income protector'); assert.strictEqual(ls[1].benefit, 'Lump sum disability'); assert.strictEqual(ls[2].benefit, 'Severe illness');
   const ex = c.terms.exclusions[0]; assert.strictEqual(ex.no, '3*'); assert.strictEqual(ex.why, 'Medical'); assert.strictEqual(ex.page, 4); assert.deepStrictEqual(ex.applies, [{ need: 'needs', column: 'recover' }, { need: 'dread', column: 'recover' }]);
-  assert.strictEqual(ex.st, 'verify'); assert.strictEqual(c.offer.notes, 'Cover for additional expense needs is reduced.');
-  assert.strictEqual(calc.termsToCheck(c), 4); assert.strictEqual(calc.parentOf(s, c), q);
+  assert.strictEqual(ex.st, 'confirmed'); assert.strictEqual(c.offer.notes, 'Cover for additional expense needs is reduced.');
+  assert.strictEqual(calc.termsToCheck(c), 0, 'rule 52: nothing to tick'); assert.strictEqual(calc.parentOf(s, c), q);
 });
 
 test('a letter read again changes nothing twice, replaces only amber rows, and never a row the adviser has checked', () => {
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600'));
   const c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote;
-  assert.strictEqual(store.confirmTerms(s, qpath(s, c)), 4); assert.strictEqual(calc.termsToCheck(c), 0);
+  assert.strictEqual(calc.termsToCheck(c), 0); c.terms.loadings.concat(c.terms.exclusions).forEach(r => { r.by = 'person'; delete r.match; });          // Studio 3.10.56: confirmed by the letter; here the adviser has checked them
   const again = docs.applyCounterLetter(s, q, Object.assign({}, LETTER, { cells: LETTER.cells.concat([{ need: 'needs', column: 'death', loading: 20, exclusions: [] }]) }), 'letter.pdf');
   assert.strictEqual(again.quote, c, 'the same counter offer'); assert.strictEqual(calc.counterOffers(s, q).length, 1);
   assert.strictEqual(c.terms.loadings.length, 4, 'the three checked rows stay and only the new 12% is added'); assert.strictEqual(c.terms.exclusions.length, 1);
-  assert.strictEqual(c.terms.loadings.filter(l => l.st === 'verify').length, 1);
+  assert.strictEqual(c.terms.loadings.filter(l => l.st === 'verify').length, 0); assert.strictEqual(c.terms.loadings.filter(l => l.match === 'document').length, 1, 'the new row is confirmed by the letter (rule 52)');
 });
 
 test('the red references are derived from the terms and belong to PILLARS (Paul, 25 November): each pillar\u2019s loading and exclusion once, in the pillar\u2019s column of the totals; nothing on a line', () => {
@@ -204,6 +204,7 @@ test('the letter’s reading: its own specification asks for the grid, the exclu
 
 test('the check: unchecked terms hold the counter offer amber; "Terms checked" confirms them; a counter offer is asked for its pay-out guide like every BrightRock quote', () => {
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600')), c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote;
+  assert.strictEqual(c.st, 'confirmed', 'Studio 3.10.56 (rule 52): known only from the insurer\u2019s letter, checked with its terms'); c.terms.loadings.concat(c.terms.exclusions).forEach(r => { r.st = 'verify'; delete r.match; }); c.st = 'verify';          // amber rows of a file saved before 3.10.56
   let ps = check.run(s, { ran: true, done: { fna: true } }).problems; assert.ok(ps.some(p => p.id === 'counter.terms' && /4 terms/.test(p.message)));
   assert.ok(!ps.some(p => p.id === 'gaps' && /400500777/.test(p.message)), 'a counter offer known only from its letter has no figures yet, so no guide is asked for');
   c.lines = [LINE]; assert.ok(check.run(s, { ran: true, done: { fna: true } }).problems.some(p => p.id === 'gaps' && /400500777/.test(p.message)), 'once it has figures it is asked for its pay-out guide, like every BrightRock quote'); c.lines = [];
@@ -215,7 +216,7 @@ test('the check: unchecked terms hold the counter offer amber; "Terms checked" c
 test('a file written by an older Studio opens (no counterOf, no offer); a saved counter offer round-trips; a counter offer whose quote is gone is an ordinary quote again', () => {
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600')); const c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote;
   const json = JSON.parse(store.toJSON(s)); const o = store.fromJSON(JSON.stringify(json));
-  const oc = o.blocks.fna.quotes[1]; assert.strictEqual(oc.counterOf, o.blocks.fna.quotes[0].id); assert.strictEqual(oc.offer.letter, 'letter.pdf'); assert.strictEqual(oc.terms.loadings.length, 3); assert.strictEqual(calc.termsToCheck(oc), 4);
+  const oc = o.blocks.fna.quotes[1]; assert.strictEqual(oc.counterOf, o.blocks.fna.quotes[0].id); assert.strictEqual(oc.offer.letter, 'letter.pdf'); assert.strictEqual(oc.terms.loadings.length, 3); assert.strictEqual(calc.termsToCheck(oc), 0, 'rule 52');
   delete json.blocks.fna.quotes[0].counterOf; delete json.blocks.fna.quotes[0].offer; const old = store.fromJSON(JSON.stringify(json)); assert.strictEqual(old.blocks.fna.quotes[0].counterOf, null);
   json.blocks.fna.quotes[0].removed = true; const gone = store.fromJSON(JSON.stringify(json));
   assert.deepStrictEqual(calc.mainQuotes(gone, 'fna').map(x => x.number), ['400500777'], 'the quote was removed: the counter offer stands on its own');
@@ -262,7 +263,7 @@ test('a second reading of the letter works in place: an amber row gets the new f
   const again = docs.applyCounterLetter(s, q, Object.assign({}, LETTER, { cells: LETTER.cells.map(x => x.need === 'needs' && x.column === 'recover' ? Object.assign({}, x, { loading: 12 }) : x) }), 'letter.pdf');
   assert.strictEqual(again.quote.terms.loadings.length, 3, 'still three rows'); assert.strictEqual(l0.pct, 12, 'the amber row got the new figure'); assert.strictEqual(l0.reason, 'raised blood pressure'); assert.strictEqual(l0.kind, 'medical');
   assert.strictEqual(again.updated, 1);
-  l0.st = 'confirmed'; l0.pct = 11;                                                                                                       // checked, and corrected by hand to 11%
+  l0.st = 'confirmed'; l0.by = 'person'; delete l0.match; l0.pct = 11;                                                                                                       // checked, and corrected by hand to 11%
   docs.applyCounterLetter(s, q, LETTER, 'letter.pdf'); assert.strictEqual(c.terms.loadings.length, 3, 'no second row for the same cell'); assert.strictEqual(l0.pct, 11, 'a checked row is never changed by a reading');
   const ex = c.terms.exclusions[0]; store.setPath(s, qpath(s, c) + '.terms.exclusions.0.what', 'Corrected wording', 'text'); docs.applyCounterLetter(s, q, LETTER, 'letter.pdf'); assert.strictEqual(c.terms.exclusions.length, 1); assert.strictEqual(ex.what, 'Corrected wording', 'a corrected wording stays');
 });
@@ -303,6 +304,7 @@ test('a quote whose counter offer the client turned down says so: not accepted (
 
 test('Mark everything as checked checks the terms read from a letter too', () => {
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600')), c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote;
+  c.terms.loadings.forEach(r => { r.st = 'verify'; delete r.match; });          // amber rows of a file saved before 3.10.56
   assert.ok(calc.termsToCheck(c) > 0); store.acceptAll(s); assert.strictEqual(calc.termsToCheck(c), 0); assert.strictEqual(c.st, 'confirmed');
 });
 
@@ -329,7 +331,7 @@ test('review findings: a counter offer with the original\u2019s number is never 
 test('review findings: a typed correction in an amber term row is the adviser\u2019s (through setPath) and a second reading never overwrites it', () => {
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600')), c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote, base = qpath(s, c);
   store.setPath(s, base + '.terms.loadings.0.pct', '12', 'pct'); store.setPath(s, base + '.terms.exclusions.0.what', 'Typed wording', 'text');
-  assert.strictEqual(c.terms.loadings[0].st, 'verify', 'still amber: typing a term is a choice, not a check'); assert.strictEqual(c.terms.loadings[0].by, 'person');
+  assert.strictEqual(c.terms.loadings[0].st, 'confirmed', 'Studio 3.10.56: confirmed by the letter; typing never re-statuses it (rule 52 item 3)'); assert.strictEqual(c.terms.loadings[0].by, 'person');
   docs.applyCounterLetter(s, q, LETTER, 'letter.pdf'); assert.strictEqual(c.terms.loadings[0].pct, 12); assert.strictEqual(c.terms.exclusions[0].what, 'Typed wording');
 });
 

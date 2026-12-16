@@ -1249,6 +1249,22 @@
         }
       });
     });
+    /* Studio 3.10.56 (rule 52, Paul 16/12 20:43): a file saved before 3.10.56 holds terms and reasons read from the INSURER'S OWN document (its counter offer letter, a schedule's or quote's terms page, an e-mail from the insurer)
+       still amber: they are confirmed on opening (one Checks note, not counted); what Paul typed or ticked, and a reason from a sender who is not an insurer, are left as they are */
+    { var t52 = function (it, terms, block, who) {
+        if (!terms || typeof terms !== 'object') return 0; var k = 0;
+        ['loadings', 'exclusions'].forEach(function (x) { (Array.isArray(terms[x]) ? terms[x] : []).forEach(function (r) { if (r && r.st === 'verify' && r.by !== 'person' && calc.insurerSrc(r)) { calc.docConfirm(r); k++; } }); });
+        var rs = terms.reason; if (rs && typeof rs === 'object' && rs.st === 'verify' && rs.by !== 'person' && String(rs.text || '').trim() && calc.insurerSrc(rs)) { calc.docConfirm(rs); k++; }
+        return k;
+      };
+      var did52 = function (it, k, block, who) { if (k) say('terms52', block, it, who, k + (k === 1 ? ' term or reason' : ' terms and reasons') + ' read from the insurer\u2019s own document confirmed (rule 52): shown on the PDF and in the Presentation.'); };
+      ['policies', 'business'].forEach(function (bk) { calc.active(B[bk] && B[bk].items).forEach(function (it) { did52(it, t52(it, it.terms), bk, calc.nameNo(it.insurer, it.policyNo) || 'A policy'); }); });
+      schema.QUOTE_KINDS.forEach(function (kd) { var bq = B[schema.blockOfQuote[kd]]; ((bq && bq.quotes) || []).forEach(function (q) {
+        if (!q || q.removed || q.kind !== kd) return; var k = t52(q, q.terms) + t52(q, q.printedTerms);
+        if (k && q.counterOf && !calc.activeLines(q).length && q.st === 'verify' && !calc.termsToCheck(q)) calc.docConfirm(q);
+        did52(q, k, schema.blockOfQuote[kd], calc.tradeName(q.insurer) || 'A quote');
+      }); });
+    }
     /* Studio 3.10.32 (item 15): a preservation fund is a retirement fund of its own kind, never a group pension */
     calc.active(B.group && B.group.items).forEach(function (g) {
       if (g.kind === 'risk' || g.kind === 'preservation' || typed(g, 'kind') || !/preserv/i.test([g.provider, g.product, g.fundName, g.administrator].join(' '))) return;

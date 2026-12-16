@@ -71,7 +71,7 @@ test('the additional expense (dread) line has no life cover cell: N/A when made,
 test('the quote\'s dot and row: the income-against-net-income check, a standard that differs and a premium above budget are notes; with every figure there and a pay-out guide the quote is green', () => {
   const s = withFF({ net: v('R 90 000.00') }), q = readFna(s, FULL); q.cmp = { number: '100000081', rows: [], st: 'verify' };
   check.autoMatch(s, q); const r = check.run(s);
-  assert.ok(r.problems.some(p => p.id === 'fna.income'), 'the income check still says its piece (in the Checks panel)'); assert.ok(Object.keys(check.NOTE_IDS).sort().join() === 'budget,fna.income,src.note,standards');
+  assert.ok(r.problems.some(p => p.id === 'fna.income'), 'the income check still says its piece (in the Checks panel)'); assert.ok(Object.keys(check.NOTE_IDS).sort().join() === 'budget,fna.income,guard.terms52,src.note,standards');          /* Studio 3.10.56: the rule 52 note */
   q.lines.forEach(l => assert.strictEqual(l.st, 'confirmed', l.type)); assert.strictEqual(q.st, 'confirmed', 'the row is accepted'); assert.strictEqual(r.dots.fna, 'green', 'and so is the menu dot');
   assert.strictEqual(check.docLines(s, r.problems).filter(l => l.block === 'fna' && !/pay-out/.test(l.title))[0].state, 'checked', 'the quote\'s own Checks line: checked (the pay-out row has its own line)');
 });
@@ -154,6 +154,6 @@ test('the Presentation\'s current policies table is roomy: its own class, taller
 
 /* ---------- the contract ---------- */
 test('the contract: revision k, the page version 0.92, the layout still 0.1; no key added', () => {
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56))?)$/.test(schema.pageVersion), 'the page version is 1.0 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(/Revision k/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')), 'written in the contract');
 });

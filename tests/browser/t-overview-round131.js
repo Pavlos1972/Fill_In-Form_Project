@@ -92,12 +92,12 @@ srv.listen(0, async () => {
   await p.fill(CARD + ' textarea[data-uw-text]', reply('400500600 400500777', 'raised blood pressure at the medical.'));
   await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(900);
   const r1 = await p.evaluate(sel => ({ line: (document.querySelector(sel + ' .uwreason') || { innerText: '' }).innerText.replace(/\s+/g, ' '), amber: !!document.querySelector(sel + ' .uwreason.tocheck'), noReason: !!document.querySelector(sel + ' .uwnoreason'), mailOpen: document.querySelector(sel + ' details.uwmail').open, msg: document.querySelector(sel + ' [data-uw-msg]').textContent, title: (document.querySelector(sel + ' .uwreason') || { title: '' }).title }), CARD);
-  ok(/Reason raised blood pressure at the medical\./.test(r1.line) && /underwriter.s e-mail, 12\/11\/2026/.test(r1.line) && r1.amber && !r1.noReason, '3. the pasted e-mail fills the ONE reason, amber, with its date: ' + r1.line);
+  ok(/Reason raised blood pressure at the medical\./.test(r1.line) && /underwriter.s e-mail, 12\/11\/2026/.test(r1.line) && !r1.amber && !r1.noReason, '3. the pasted e-mail (an insurer reply in its own wording) fills the ONE reason, confirmed (Studio 3.10.56, rule 52), with its date: ' + r1.line);
   ok(r1.mailOpen && /filled in from the e-mail/.test(r1.msg), '3. the e-mail fold stays open and says what happened: ' + r1.msg);
   ok(/Subject: Underwriting outcome \(Cover Proposal: 400500600 400500777\)/.test(r1.title) && /From: The Underwriting Team/.test(r1.title), '3. the subject and sender are on the reason (hover): ' + r1.title);
   await more();          // Studio 3.10.24 (item 4): the underwriter's e-mail box folds under More on the counter offer card
   await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200); await p.locator(CARD).screenshot({ path: out + '/r17-block-reason.png' }); await p.click(CARD + ' details.uwmail summary'); await p.waitForTimeout(200);
-  const st1 = (await p.evaluate(() => OV.app.state)).blocks.reduced.quotes[1].terms.reason; ok(st1.st === 'verify' && st1.by === 'page' && st1.src.kind === 'uwemail' && st1.src.subject === 'Underwriting outcome (Cover Proposal: 400500600 400500777)' && st1.src.sender === 'The Underwriting Team' && st1.src.date === '12/11/2026' && st1.text === 'raised blood pressure at the medical.', '3. the saved reason: ' + JSON.stringify(st1));
+  const st1 = (await p.evaluate(() => OV.app.state)).blocks.reduced.quotes[1].terms.reason; ok(st1.st === 'confirmed' && st1.match === 'document' && st1.by === 'page' && st1.src.kind === 'uwemail' && st1.src.subject === 'Underwriting outcome (Cover Proposal: 400500600 400500777)' && st1.src.sender === 'The Underwriting Team' && st1.src.date === '12/11/2026' && st1.text === 'raised blood pressure at the medical.', '3. the saved reason: ' + JSON.stringify(st1));
   ok((await p.evaluate(() => window.__mail.length)) === 0, '3. a text e-mail in the real wording is read on this computer: NO call went to the reading, with the key saved');
   // a second e-mail as a FILE: the button opens the file window; it names the quote and replaces an amber reason
   await more();          // Studio 3.10.24 (item 4): the underwriter's e-mail box folds under More on the counter offer card
@@ -111,6 +111,8 @@ srv.listen(0, async () => {
   await p.locator(CARD).screenshot({ path: out + '/r17-block-refused.png' });
 
   /* ---- Terms checked ---- */
+  /* Studio 3.10.56 (rule 52): an insurer's reply is confirmed at once; Terms checked is still there for a reason from a sender who is not an insurer: made so here (the reason and one loading amber, as a file saved before 3.10.56 by a forwarded note) */
+  await p.evaluate(() => { const q = OV.app.state.blocks.reduced.quotes[1], r = q.terms.reason; r.st = 'verify'; delete r.match; r.src.sender = 'Office note'; q.terms.loadings[0].st = 'verify'; delete q.terms.loadings[0].match; OV.app.redraw(); }); await p.waitForTimeout(300); await more();
   await p.click(CARD + ' [data-confirmterms]'); await p.waitForTimeout(400);
   const t1 = await p.evaluate(sel => ({ amber: !!document.querySelector(sel + ' .uwreason.tocheck'), btn: !!document.querySelector(sel + ' [data-confirmterms]'), line: !!document.querySelector(sel + ' p.amberline:not(.premwarn):not(.cmpmiss):not(.cmpunread)') }), CARD);
   ok(!t1.amber && !t1.btn && !t1.line, '3. Terms checked confirms the terms AND the reason: no amber, no button');
@@ -148,7 +150,7 @@ srv.listen(0, async () => {
   const loc = await p.evaluate(sel => ({ line: (document.querySelector(sel + ' .uwreason') || { innerText: '' }).innerText.replace(/\s+/g, ' '), msg: document.querySelector(sel + ' [data-uw-msg]').textContent, mail: window.__mail.length, r: OV.app.state.blocks.reduced.quotes[1].terms.reason }), CARD);
   ok(/Reason raised blood pressure, an elevated cholesterol reading and a lower back condition\./.test(loc.line) && /12\/11\/2026/.test(loc.line), '6. the real wording is read: the reason from the paragraph, wrapped lines joined, the grid left out: ' + loc.line);
   ok(/read on this computer: nothing was sent anywhere/.test(loc.msg) && loc.mail === mail0, '6. no key was needed and NOTHING was sent (no call to the reading): ' + loc.msg);
-  ok(loc.r.st === 'verify' && loc.r.src.subject.indexOf('Cover Proposal: 400500600 400500777') > 0 && loc.r.src.sender === 'The Distribution Specialist' && loc.r.src.date === '12/11/2026', '6. the subject (with both Cover Proposal numbers), sender and date are on the reason');
+  ok(loc.r.st === 'confirmed' && loc.r.match === 'document' && loc.r.src.subject.indexOf('Cover Proposal: 400500600 400500777') > 0 && loc.r.src.sender === 'The Distribution Specialist' && loc.r.src.date === '12/11/2026', '6. the subject (with both Cover Proposal numbers), sender and date are on the reason; read on this computer from an insurer reply\u2019s own wording: confirmed (Studio 3.10.56, rule 52)');
   // an older reply with no such paragraph and no key: said plainly, nothing filled
   await p.evaluate(() => { OV.store.setUwReason(OV.app.state, 'blocks.reduced.quotes.1', ''); OV.app.go('reduced'); }); await p.waitForTimeout(300);
   await p.fill(CARD + ' textarea[data-uw-text]', 'Subject: Re: Counter-offer (Cover Proposal: 400500600 400500777)\n\nUnfortunately the original terms we have offered will stand after the review.'); await p.click(CARD + ' [data-uw-read]'); await p.waitForTimeout(600);
