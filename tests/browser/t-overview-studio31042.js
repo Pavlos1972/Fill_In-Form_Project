@@ -80,8 +80,8 @@ srv.listen(0, async () => {
       ok(Math.abs(a.sc - r2.sc) < 0.001, tag + ': ONE scale for both quote slides (' + a.sc + ' / ' + r2.sc + ')');
       ok(Math.abs(a.rowH - r2.rowH) <= 0.2 && Math.abs(a.font - r2.font) <= 0.05, tag + ': equal row height and table font (' + a.rowH + '/' + r2.rowH + ' px, ' + a.font + '/' + r2.font + ' px)');
       ok(Math.abs(a.headFont - r2.headFont) <= 0.05 && a.headFont > 0, tag + ': equal heading size (' + a.headFont + ' / ' + r2.headFont + ' px)');
-      const st2 = await q2.evaluate(() => { const sl = document.querySelector('#pSlide'), stg = document.querySelector('#pStage'); return { bottom: sl.getBoundingClientRect().bottom, stage: stg.getBoundingClientRect().bottom, measure: !!document.querySelector('[data-measure]') }; });
-      ok(st2.bottom <= st2.stage + 1 && !st2.measure, tag + ': the shorter quote leaves space below, inside the screen; nothing left over from the measuring');
+      const st2 = await q2.evaluate(() => { const sl = document.querySelector('#pSlide'), stg = document.querySelector('#pStage'); return { bottom: sl.getBoundingClientRect().bottom, stage: stg.getBoundingClientRect().bottom, scroll: stg.classList.contains('pscroll'), measure: !!document.querySelector('[data-measure]') }; });
+      ok((st2.bottom <= st2.stage + 1 || st2.scroll) && !st2.measure, tag + ': the shorter quote leaves space below inside the screen, or (Studio 3.10.55, rule 51) scrolls down whole; nothing left over from the measuring');
       await c2.close();
     }
     ok(errs.length === 0, 'no page error: ' + errs.join(' | ').slice(0, 300));
