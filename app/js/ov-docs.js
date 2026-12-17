@@ -1260,7 +1260,7 @@
         if (!line) { res.unmatched.push((num || q.number || 'a quote') + ' (no death-related line)'); return; }
         var cur = line.life && typeof line.life === 'object' ? line.life.monthly : null;
         var via0 = String((line.via && line.via['life.monthly']) || '');
-        if (calc.isNum(cur) && !(line.oldsrc && line.oldsrc['life.monthly']) && !/^from (policy |the BrightRock email|the FNA )/.test(via0)) return;          /* Studio 3.10.36 (D11): the e-mail comes before the FNA of the same review */          // the quote printed it, or a person typed it: kept. Studio 3.10.26 (item 3): the e-mail comes first, before the policy's figure, and a re-read e-mail updates its own
+        if (calc.isNum(cur) && !(line.oldsrc && line.oldsrc['life.monthly']) && !/^from (policy |the BrightRock email|the FNA )/.test(via0) && !calc.DEATH_BORROW.test(via0)) return;          /* Studio 3.10.36 (D11): the e-mail comes before the FNA of the same review */          // the quote printed it, or a person typed it: kept. Studio 3.10.26 (item 3): the e-mail comes first, before the policy's figure, and a re-read e-mail updates its own
         if (line.oldsrc) delete line.oldsrc['life.monthly'];          /* Studio 3.8 (Paul, item 6): the quote's own e-mail comes before an overview or a Fact Find */
         if (!line.life || typeof line.life !== 'object') line.life = { lump: null, monthly: null };
         line.life.monthly = v; line.via = line.via || {}; line.via['life.monthly'] = 'from the BrightRock email' + (date ? ' ' + dm(date) : '');
@@ -2186,7 +2186,7 @@
   function oldMissing(l, key, d, file, quote) {
     var p = key.split('.'), c = l[p[0]], v = c && typeof c === 'object' ? c[p[1]] : null;
     if (v === null || v === undefined || v === '' || v === 'Not found' || v === calc.NO_INFO) return true;
-    if (quote !== false && l.via && typeof l.via[key] === 'string' && /^from (policy |the FNA )/.test(l.via[key])) return true;          /* Studio 3.10.37 (5): the FNA of the same review's figure is a stand-in too: the classic overview's block of the quote's own CP comes first */          /* Studio 3.10.24 (item 3): the policy's death-related income portion is only a stand-in: the quote's own figure from the newest overview comes first */
+    if (quote !== false && l.via && typeof l.via[key] === 'string' && (/^from (policy |the FNA )/.test(l.via[key]) || calc.DEATH_BORROW.test(l.via[key]))) return true;          /* Studio 3.10.37 (5): the FNA of the same review's figure is a stand-in too: the classic overview's block of the quote's own CP comes first */          /* Studio 3.10.24 (item 3): the policy's death-related income portion is only a stand-in: the quote's own figure from the newest overview comes first */
     { var s0 = l.oldsrc && l.oldsrc[key]; if (s0 && s0.file && s0.kind !== 'factfind-json' && !isFF(s0.file) && !isFF(file) && oldDkey(d) <= oldDkey(s0.date)) return false; }          /* Studio 3.10.16 (item 1, rule A9): a figure a NEWER classic overview gave stays, its R0 included: an older overview never fills it */
     if (quote !== false && zeroMissing(l, key)) return true;          /* Studio 3.5.4 (item 4); Studio 3.8.1: a QUOTE's R0 only (a current policy's R0 is N/A: it does not have one) */
     var src = l.oldsrc && l.oldsrc[key]; if (!src) return false;          // printed on the document or typed: never replaced

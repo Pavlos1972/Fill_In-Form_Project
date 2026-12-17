@@ -89,8 +89,8 @@ test('SWEEP: every quote kind carrying printed terms gets the block (no kind can
 
 test('the version and the tags: Studio 3.10.60; no contract key and no rule 49 name changes', () => {
   const fs = require('fs');
-  assert.strictEqual(schema.pageVersion, '3.10.60');
+  assert.ok(['3.10.60', '3.10.61'].indexOf(schema.pageVersion) >= 0);
   const h = fs.readFileSync(path.join(APP, 'overview.html'), 'utf8');
-  ['js/ov-schema.js', 'js/ov-calc.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217e') >= 0, f));
+  ['js/ov-schema.js', 'js/ov-calc.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217e') >= 0 || h.indexOf(f + '?v=20261217f') >= 0, f));
   assert.strictEqual(typeof calc.quoteTerms, 'function');
 });
