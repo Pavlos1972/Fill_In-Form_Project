@@ -783,7 +783,7 @@
       for await (var e of dir.entries()) {
         if (st.partial) return;
         if (++st.seen > st.cap || Date.now() > st.stop) { st.partial = true; return; }
-        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0]) && CESSION_NAME.test(e[0])) g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); else if (DOC_FILE.test(e[0]) && CANCEL_NAME.test(norm(e[0]))) g.cancels.push({ name: e[0], rel: rel });          /* Studio 3.10.52 (fault 3) */ }
+        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0]) && CESSION_NAME.test(e[0])) g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); else if (DOC_FILE.test(e[0]) && CANCEL_NAME.test(norm(e[0]))) g.cancels.push({ name: e[0], rel: rel, handle: e[1] });          /* Studio 3.10.52 (fault 3) */ }
         else if (e[1].kind === 'directory' && depth < 4 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookC(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
@@ -804,7 +804,7 @@
         if (e[1].kind === 'file') {
           if (!DOC_FILE.test(e[0])) continue;
           if (CESSION_NAME.test(e[0])) { g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); continue; }          // Studio 3.10.5 (item 4): a cession confirmation letter, read on its own
-          if (CANCEL_NAME.test(low)) g.cancels.push({ name: e[0], rel: rel });          /* Studio 3.10.52 (fault 3): a cancellation letter of this policy */
+          if (CANCEL_NAME.test(low)) g.cancels.push({ name: e[0], rel: rel, handle: e[1] });          /* Studio 3.10.52 (fault 3): a cancellation letter of this policy */
           /* A Servicing folder (like a Review folder) holds new review quotes AND paperwork about the change (letters, the signed or accepted quote, an SROA, a new schedule, the owner's manual): Paul, 25 November 14:55, "a mix". What is not a schedule candidate is
              listed among the other documents (g.quotes), where it is ticked only when its NAME says it is a quote (docs.classify). */
           var toQ = function () { if (strict && !isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) }); };
@@ -847,7 +847,7 @@
     /* Studio 3.10.52 (fault 3): a live-named folder holding the policy's own cancellation letter is NOT LIVE (its files are never listed or ticked) */
     out.groups = out.groups.filter(function (g) { var cl = cancelledBy(g); if (!cl) return true; out.notLive.push({ name: g.name, p: Object.assign({}, g.p, { status: 'cancelled', cancelling: false }), cancelLetter: cl }); return false; });
     /* Studio 3.10.57: a cancellation requested, not confirmed: the folder stays live and says so (its name, the request and the request's date); its quotes are history (a quote on a policy being cancelled is never this review's) */
-    out.groups.forEach(function (g) { var rq = cancelRequest(g); if (!(g.p && g.p.cancelling) && !rq) return; g.cancelling = { folder: g.name, request: rq ? rq.name : '', since: rq ? rq.date : '' }; g.quotes = []; });
+    out.groups.forEach(function (g) { var rq = cancelRequest(g); if (!(g.p && g.p.cancelling) && !rq) return; g.cancelling = { folder: g.name, request: rq ? rq.name : '', files: ownCancels(g).filter(function (f) { return !cancelConfirms(f.name); }) };          /* Studio 3.10.57 (Paul 17/12 10:15): never the signing date; the files are read on Load for the date the policy is FULLY cancelled */ g.quotes = []; });
     out.unreadable = []; out.groups.forEach(function (g) { (g.unreadable || []).forEach(function (x) { out.unreadable.push(x); }); });
     out.partial = st.partial || out.groups.some(function (g) { return !g.done; }); out.unfinished = out.groups.filter(function (g) { return !g.done; }).map(function (g) { return g.name; });
     return out;

@@ -792,11 +792,31 @@
   /* The red note under a current policy: replaced by a quote, or "will not be replaced" with the question about the broker on record. */
   /* Round 2.7 (rulebook section 7): an accepted change that is not in force yet, in amber under its policy. */
   function pendNote(e) { var pc = calc.pendingChange(state, e.item); return pc ? '<tbody class="rnote pendrow"><tr><td colspan="' + NCOLI(e.item) + '"><span class="badge pend">Pending</span> <span class="pendnote">' + esc(pc.text) + '</span></td></tr></tbody>' : ''; }
-  /* Studio 3.10.57 (Paul 17/12 09:54): a policy whose cancellation is requested, not confirmed by the insurer: shown and counted, with 'Cancellation in progress as of dd/mm/yyyy' and a date box Paul can type (the 'as of' date) */
+  /* Studio 3.10.57 (Paul 17/12 10:15): the date the policy will be FULLY cancelled, read from the text of the folder's cancellation documents (a PDF, an e-mail or a text file) only where it follows words that say when
+     the policy ends (calc.cancelEnd); never the date the request was signed or sent. A document the page cannot read gives no date. */
+  function cancelEnds(groups, log) {
+    var textOf = function (f) {
+      return Promise.resolve(f && f.handle && f.handle.getFile ? f.handle.getFile() : null).then(function (file) {
+        if (!file) return '';
+        if (/\.pdf$/i.test(file.name || f.name)) return OV.view && OV.view.pdfText ? OV.view.pdfText(file, 4) : '';
+        if (/\.(txt|eml)$/i.test(file.name || f.name)) return file.text();
+        return '';
+      }).catch(function () { return ''; });
+    };
+    return (groups || []).reduce(function (pr, g) {
+      var c = g && g.cancelling; if (!c || !Array.isArray(c.files) || !c.files.length) return pr;
+      return pr.then(function () { return Promise.all(c.files.map(textOf)); }).then(function (ts) {
+        var best = '', k = function (d) { return d ? d.slice(6) + d.slice(3, 5) + d.slice(0, 2) : ''; };
+        ts.forEach(function (t) { var d = calc.cancelEnd(t); if (d && k(d) > k(best)) best = d; });
+        c.ends = best; if (best) log.push({ msg: (g.name || 'A policy folder') + ': its cancellation document says the policy is fully cancelled by ' + best + '.' });
+      });
+    }, Promise.resolve());
+  }
+  /* Studio 3.10.57 (Paul 17/12 09:54): a policy whose cancellation is requested, not confirmed by the insurer: shown and counted, with 'Cancellation in progress - fully cancelled by dd/mm/yyyy' and a date box Paul can type (the 'as of' date) */
   function cancelNote(e) {
     var it = e.item, t = calc.cancelText(it), at = state.blocks.policies.items.indexOf(it); if (!t || at < 0) return '';
     var c = it.cancelling || {}, from = c.request ? 'Request: ' + c.request : c.folder ? 'Policy folder: ' + c.folder : '';
-    return '<tbody class="rnote cancelrow"><tr><td colspan="' + NCOLI(it) + '"><span class="badge cancel">Cancelling</span> <span class="cancelnote" data-cancelnote="' + esc(it.id) + '">' + esc(t) + '</span> <label class="cancelasof">As of ' + inp('blocks.policies.items.' + at + '.cancelling.asOf', 'date') + '</label>' + (from ? ' <small class="foot">' + esc(from) + '. Still shown and counted until the insurer confirms the cancellation.</small>' : '') + '</td></tr></tbody>';
+    return '<tbody class="rnote cancelrow"><tr><td colspan="' + NCOLI(it) + '"><span class="badge cancel">Cancelling</span> <span class="cancelnote" data-cancelnote="' + esc(it.id) + '">' + esc(t) + '</span> <label class="cancelasof">Fully cancelled by ' + inp('blocks.policies.items.' + at + '.cancelling.fullBy', 'date') + '</label>' + (from ? ' <small class="foot">' + esc(from) + '. Still shown and counted until the insurer confirms the cancellation.</small>' : '') + '</td></tr></tbody>';
   }
   function polNote(e, ri) {
     var n = calc.policyNote(state, e, ri); if (!n) return '';
@@ -2476,12 +2496,13 @@
       .then(function () { var allF = (o.pool || []).concat(o.accepted || [], files); var redo = D.deathMissing(state).length ? oldReads.slice() : []; redo.forEach(function (x) { var rr = D.applyOldFigures(state, x.data, x.name, x.date); if (rr && rr.filled && rr.filled.length) log.push({ msg: x.name + ': ' + rr.filled.length + (rr.filled.length === 1 ? ' missing figure' : ' missing figures') + ' of a quote read after it filled from its block of the same CP number (named in Checks); amber until you tick it.', warn: true }); }); if (redo.length) check.settleAll(state);          /* Studio 3.10.37 (5): a quote read AFTER the classic overview takes its block's death-related income portion too */ D.proposalKinds(state, allF).forEach(function (x) { log.push({ msg: ((x.quote.src && x.quote.src.file) || x.quote.number) + (x.fna ? ': a Cover Proposal of the same policy priced clearly below the FNA (' + x.fna.number + '): a servicing reduced quote, not a second FNA.' : ': its signed copy\u2019s name says reduced: a servicing reduced quote, not an FNA.'), warn: true }); }); D.signedCopies(state, allF); var ra = D.settleAccepted(state); if (ra) log.push({ msg: ra + (ra === 1 ? ' Pending servicing quote was' : ' Pending servicing quotes were') + ' set to Not accepted: another quote on the same policy is accepted (rule 19).', warn: false }); })          /* Studio 3.10.36 (a, b): the proposals' kinds, then the signed copies AFTER the quotes are read (on a first Load they were not there yet) */          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
       .then(function () { var nd = D.policyDebtsFromFna(state); if (nd) log.push({ msg: nd + (nd === 1 ? ' debt instalment of a current policy was' : ' debt instalments of current policies were') + ' taken from this review\u2019s FNA (the schedule prints only the lump sum).', warn: true }); })
       .then(function () { var nf = D.policyDebtsFromFF(state); if (nf) log.push({ msg: nf + (nf === 1 ? ' debt line of a current policy took its' : ' debt lines of current policies took their') + ' name, bank and instalment from the Fact Find debt with the same balance and term (the schedule prints only the lump sum).', warn: true }); })          /* Studio 3.10.34 (item 6) */
+      .then(function () { return cancelEnds(o.cancelling || [], log); })
       .then(function () {          /* Studio 3.10.57 (Paul 17/12 09:54): a cancellation requested, not confirmed: the policy comes back (hidden by the folder name only) and is marked 'Cancellation in progress' */
         if (!o.cancelling && !o.notLive) return;
         var back = D.cancelBack ? D.cancelBack(state) : []; back.forEach(function (it) { log.push({ msg: (calc.nameNo(it.insurer || it.provider, it.policyNo) || 'A policy') + ': shown again and counted - its cancellation is in progress, not confirmed by the insurer.', warn: true }); });
         var had = []; ['policies'].forEach(function (b) { state.blocks[b].items.forEach(function (it) { if (it && it.cancelling) had.push(it); }); });
         var cs = D.cancellingSources ? D.cancellingSources(state, o.cancelling || []) : [];
-        if (o.cancelFull) had.forEach(function (it) { if (cs.indexOf(it) < 0 && back.indexOf(it) < 0 && !(it.cancelling && it.cancelling.asOf)) delete it.cancelling; });          // no folder says so any more
+        if (o.cancelFull) had.forEach(function (it) { if (cs.indexOf(it) < 0 && back.indexOf(it) < 0 && !(it.cancelling && it.cancelling.fullBy)) delete it.cancelling; });          // no folder says so any more
         cs.forEach(function (it) { log.push({ msg: (calc.nameNo(it.insurer || it.provider, it.policyNo) || 'A policy') + ': ' + calc.cancelText(it) + ' (' + (it.cancelling.request || 'policy folder \u2018' + it.cancelling.folder + '\u2019') + '); still shown and counted until the insurer confirms it.', warn: true }); });
       })
       .then(function () { var nl = o.notLive && D.notLiveSources ? D.notLiveSources(state, o.notLive) : []; nl.forEach(function (it) { log.push({ msg: (calc.nameNo(it.insurer || it.provider, it.policyNo) || 'A policy') + ': its policy folder (' + it.folderNotLive.folder + ') is ' + it.folderNotLive.status + (it.folderNotLive.letter ? ' (cancellation letter ' + it.folderNotLive.letter + ')' : '') + ': not shown, counted or written into the Fact Find.', warn: true }); }); })          /* Studio 3.10.53 (item 1): every source, Astute-added items too */
@@ -3272,7 +3293,7 @@
   try { restoredBase = restored ? (localStorage.getItem(DRAFT_KEY + '-file') || '') : ''; } catch (e) { restoredBase = ''; }
   state = store.blank();
   if (restored) draftHold = true; else rememberHandle(null);
-  window.OV.app = { setQuoteStatus: setQuoteStatus, saveOverviewOnly: saveOverviewOnly, openText: openText, get fileName() { return fileHandle ? fileHandle.name : ""; }, get linkedFactFind() { return ffHandle ? ffHandle.name : ''; }, get dirty() { return dirty; }, linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
+  window.OV.app = { setQuoteStatus: setQuoteStatus, saveOverviewOnly: saveOverviewOnly, openText: openText, get fileName() { return fileHandle ? fileHandle.name : ""; }, get linkedFactFind() { return ffHandle ? ffHandle.name : ''; }, get dirty() { return dirty; }, linkFactFindText: function (t, n) { return fillFactFind(t, n, true); }, get ffText() { return ffText; }, saveFactFindText: saveFactFindText, linkFactFindHandle: function (h) { return h.getFile().then(function (f) { return f.text(); }).then(function (t) { ffHandle = h; fillFactFind(t, h.name, true); return t; }); }, save: function () { return saveJson(false); }, get ffHandle() { return ffHandle; }, get state() { return state; }, makePdf: makePdf, ingest: ingest, cancelEnds: cancelEnds, redraw: redraw, setState: function (s) { closeAll(); state = s; redraw(); }, fillFactFindText: function (t, n) { var rep = store.fillFromFactFind(state, t, n); touch(); redraw(); return rep; }, go: function (b) { cur = b; drawNav(); drawMain(true); refreshChrome(); },
     openApplication: openApplication, closeApplication: closeApplication, setFFText: function (t, name) { ffText = t; if (name && state.factFind) state.factFind.file = name; },
     askPolicyTypes: askPolicyTypes, setPolicyType: setPolicyType, openAll: function (yes) { openDefault = yes !== false; allOpen = yes !== false; keepOpen = {}; openSet = {}; drawMain(); }, isOpen: isOpen, aiOn: aiOn, lastLog: function () { return lastLog.slice(); }, lastScan: function () { return lastScan; }, checkPass: checkPass, get last() { return last; }, uniqueFiles: uniqueFiles };           // every item open (or folded) at once: for the tests of the older layout; the page itself starts folded
   redraw();

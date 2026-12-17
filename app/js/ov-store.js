@@ -568,7 +568,7 @@
       var prev = old.split('\n').filter(function (l) { return NL.test(l.trim()); })[0] || '', kept = old.split('\n').filter(function (l) { return l.trim() && !NL.test(l.trim()); });
       row.d.notes = kept.concat([line]).join('\n'); row.st = 'verify'; hist((calc.nameNo(it.insurer, it.policyNo) || 'A policy') + ' notes', prev, line);
     });
-    /* Studio 3.10.57 (Paul 17/12 09:54): a policy whose cancellation is in progress: ONE line 'Cancellation in progress as of dd/mm/yyyy' in its row's notes (the row is never deleted); the Studio's own earlier
+    /* Studio 3.10.57 (Paul 17/12 09:54): a policy whose cancellation is in progress: ONE line 'Cancellation in progress - fully cancelled by dd/mm/yyyy' in its row's notes (the row is never deleted); the Studio's own earlier
        'Not live: policy folder ... - remove this row' line of the same row goes (it was written by the folder-name rule this replaces); typed words are never touched */
     (B.policies.items || []).filter(function (it) { return it && !it.removed && it.cancelling && it.ffKey; }).forEach(function (it) {
       var r = rows.filter(function (x) { return x.key === it.ffKey; })[0]; if (!r) return;

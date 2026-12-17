@@ -121,7 +121,7 @@ test('(3) the policy\'s own SIGNED cancellation letter (a request, 3.10.57) keep
   const scan = await F.policyScan({ handle: top, parts: ['Example, Pat'] }, { ms: 5000 });
   /* Studio 3.10.57 (Paul 17/12): a SIGNED cancellation letter is the client's REQUEST, not the insurer's confirmation: the policy stays, 'Cancellation in progress' (tests/overview-studio31057.test.js) */
   const lg = scan.groups.filter(g => g.name === 'Lib Life - ' + LIB)[0];
-  assert.ok(lg && lg.cancelling && /Cancellation Letter/.test(lg.cancelling.request || '') && lg.cancelling.since === '05/10/2026', 'the Liberty folder stays a live policy folder, cancellation in progress, with its request');
+  assert.ok(lg && lg.cancelling && /Cancellation Letter/.test(lg.cancelling.request || '') && !lg.cancelling.ends, 'the Liberty folder stays a live policy folder, cancellation in progress, with its request');
   assert.ok(!scan.notLive.some(x => x.name === 'Lib Life - ' + LIB), 'it is not listed as not live');
   assert.ok(scan.groups.some(g => g.name === 'OM Greenlight - ' + OM), 'a letter about ANOTHER policy number does not cancel this one');
   assert.ok(scan.groups.some(g => g.name === 'BR Personal Covers - ' + BR), 'a schedule issued after the letter shows the policy went on');

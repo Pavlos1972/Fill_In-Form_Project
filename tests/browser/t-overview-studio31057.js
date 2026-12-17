@@ -1,6 +1,6 @@
 /* Client Overview Studio 3.10.57 (Paul 17/12 09:54, WR Skills Fixes 1): a policy whose cancellation is REQUESTED, not confirmed, stays: the INVENTED client Lee Sample's four policies (invented numbers and
-   figures), the Liberty one in a '(Cancelled)' folder with no confirmation: its Studio card shows the red Cancelling badge, the note and the typed 'As of' date box; the PDF and the Presentation print
-   'Cancellation in progress as of 31/12/2026'; the policy is counted; the Presentation's tab and page heading read 'Your Risk policies'. A saved file of 3.10.56 that hid it by the folder name gets it back on Load.
+   figures), the Liberty one in a '(Cancelled)' folder with no confirmation: its Studio card shows the red Cancelling badge, the note and the typed 'Fully cancelled by' date box; the PDF and the Presentation print
+   'Cancellation in progress - fully cancelled by 31/12/2026'; the policy is counted; the Presentation's tab and page heading read 'Your Risk policies'. A saved file of 3.10.56 that hid it by the folder name gets it back on Load.
    Fails on 3.10.56 (no note, no box, 'Your risk policy'). */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -29,7 +29,7 @@ const disc = by(/discovery/i); disc.removed = true; disc.folderNotLive = { folde
 const lib = by(/liberty/i), J = x => (j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(x));
 const s1 = store.fromJSON(J(s0));
 const libA = s1.blocks.policies.items.filter(i => /liberty/i.test(i.insurer || ''))[0];
-libA.cancelling = { folder: LIB_DIR, request: '', since: '', asOf: '31/12/2026' };
+libA.cancelling = { folder: LIB_DIR, request: '', ends: '', fullBy: '31/12/2026' };
 const STATE = J(s1);
 /* the same client saved by 3.10.56: the Liberty policy hidden by its folder name alone */
 const s2 = store.fromJSON(J(s0)); const lib2 = s2.blocks.policies.items.filter(i => /liberty/i.test(i.insurer || ''))[0];
@@ -39,7 +39,7 @@ void lib;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); const f = path.join(dir, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
-const NOTE = 'Cancellation in progress as of 31/12/2026';
+const NOTE = 'Cancellation in progress - fully cancelled by 31/12/2026';
 srv.listen(0, async () => {
   const addr = 'http://localhost:' + srv.address().port + '/';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
@@ -50,16 +50,23 @@ srv.listen(0, async () => {
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Sample, Lee) - updated 17.12.26.json'), STATE); await p.waitForTimeout(500);
     await p.evaluate(() => { OV.app.go('policies'); OV.app.openAll && OV.app.openAll(); }); await p.waitForTimeout(500);
     const S = await p.evaluate(() => ({ badge: [...document.querySelectorAll('#main .badge.cancel')].map(x => x.textContent.trim()), note: [...document.querySelectorAll('#main [data-cancelnote]')].map(x => x.textContent.trim()),
-      box: [...document.querySelectorAll('#main input')].filter(x => /cancelling\.asOf$/.test(x.getAttribute('data-p') || x.name || x.id || '')).map(x => x.value),
+      box: [...document.querySelectorAll('#main input')].filter(x => /cancelling\.fullBy$/.test(x.getAttribute('data-p') || x.name || x.id || '')).map(x => x.value),
       n: OV.calc.policies(OV.app.state).length }));
     ok(S.badge.length === 1 && S.badge[0] === 'Cancelling', '1. the Studio: one red Cancelling badge: ' + JSON.stringify(S.badge));
     ok(S.note.length === 1 && S.note[0] === NOTE, '1. the Studio: the note with Paul\u2019s typed date: ' + JSON.stringify(S.note));
-    ok(S.box.length === 1 && S.box[0] === '31/12/2026', '1. the Studio: the As of date box: ' + JSON.stringify(S.box));
-    const typed = await p.evaluate(async () => { const w = ms => new Promise(z => setTimeout(z, ms)); const i = [...document.querySelectorAll('#main input')].filter(x => /cancelling\.asOf$/.test(x.getAttribute('data-p') || ''))[0]; if (!i) return null;
+    ok(S.box.length === 1 && S.box[0] === '31/12/2026', '1. the Studio: the Fully cancelled by date box: ' + JSON.stringify(S.box));
+    const typed = await p.evaluate(async () => { const w = ms => new Promise(z => setTimeout(z, ms)); const i = [...document.querySelectorAll('#main input')].filter(x => /cancelling\.fullBy$/.test(x.getAttribute('data-p') || ''))[0]; if (!i) return null;
       i.focus(); i.value = '15/01/2027'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); i.blur(); await w(400);
-      const lib = OV.app.state.blocks.policies.items.filter(x => /liberty/i.test(x.insurer || ''))[0]; const r = { saved: lib.cancelling.asOf, text: OV.calc.cancelText(lib) };
-      lib.cancelling.asOf = '31/12/2026'; return r; });
-    ok(typed && typed.saved === '15/01/2027' && /as of 15\/01\/2027$/.test(typed.text), '1. typing the As of date changes the note: ' + JSON.stringify(typed));
+      const lib = OV.app.state.blocks.policies.items.filter(x => /liberty/i.test(x.insurer || ''))[0]; const r = { saved: lib.cancelling.fullBy, text: OV.calc.cancelText(lib), label: i.closest('label') ? i.closest('label').textContent.trim() : '' };
+      lib.cancelling.fullBy = '31/12/2026'; return r; });
+    ok(typed && typed.saved === '15/01/2027' && /- fully cancelled by 15\/01\/2027$/.test(typed.text) && /^Fully cancelled by/.test(typed.label), '1. typing the Fully cancelled by date changes the note: ' + JSON.stringify(typed));
+    const ends = await p.evaluate(async () => {          /* the Load reads the folder's cancellation documents: a PDF with an effective date, a request with only a signing date */
+      const J = window.jspdf || {}; const mk = (lines) => { const d = new J.jsPDF(); lines.forEach((l, k) => d.text(l, 10, 20 + 10 * k)); return d.output('blob'); };
+      const h = (name, blob) => ({ name, handle: { getFile: async () => new File([blob], name) } });
+      const g1 = { name: 'Lib Life - 55566677788 - (Cancelled)', cancelling: { files: [h('Lib cancellation letter - 55566677788.pdf', mk(['Policy 55566677788', 'Signed on 12/11/2026', 'The policy will be cancelled with effect from 28 February 2027.']))] } };
+      const g2 = { name: 'OM Greenlight - 23456789 - (Cancelled)', cancelling: { files: [h('OM request to cancel - 23456789.pdf', mk(['I request the cancellation of policy 23456789.', 'Date: 12/11/2026', 'Signature']))] } };
+      const log = []; await OV.app.cancelEnds([g1, g2], log); return { a: g1.cancelling.ends, b: g2.cancelling.ends, log: log.length }; });
+    ok(ends.a === '28/02/2027' && ends.b === '' && ends.log === 1, '1. on Load: the effective date read from the PDF, never a signing date: ' + JSON.stringify(ends));
     ok(S.n === 3, '1. counted: three policies (the confirmed Discovery one not): ' + S.n);
     const PDF = (await p.evaluate(() => OV.app.makePdf().output())).replace(/\\([()])/g, '$1');
     ok(PDF.indexOf(NOTE) >= 0, '1. the PDF prints the note under the policy');

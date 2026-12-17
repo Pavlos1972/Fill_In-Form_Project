@@ -3067,8 +3067,8 @@
     return out;
   }
   /* Studio 3.10.57 (Paul 17/12 09:54, WRONG data: a policy disappeared before it was cancelled): a cancellation REQUESTED but not CONFIRMED by the insurer keeps the policy: card, counted, with the note
-     'Cancellation in progress as of dd/mm/yyyy'. list: the Load's live policy folders that say so ([{ p, cancelling: { folder, request, since } }]); the policy or investment with that folder's number (and insurer) gets
-     it.cancelling = { folder, request, since } (asOf, Paul's typed date, is kept). A policy no folder says so any more loses the note (asOf typed stays only while the note shows). Returns the items marked. */
+     'Cancellation in progress - fully cancelled by dd/mm/yyyy' (Paul 17/12 10:15). list: the Load's live policy folders that say so ([{ p, cancelling: { folder, request, ends } }], ends = the effective / end date a cancellation document prints, never its signing date); the policy or investment with that folder's number (and insurer) gets
+     it.cancelling = { folder, request, ends } (fullBy, Paul's typed 'Fully cancelled by' date, is kept). A policy no folder says so any more loses the note (unless Paul typed the date). Returns the items marked. */
   function cancellingSources(state, list) {
     var out = [];
     (list || []).forEach(function (g) {
@@ -3080,8 +3080,8 @@
         if (!hits.length && ins) { var bare = state.blocks[b].items.filter(function (it) { return it && !it.removed && !String(it.policyNo || '').trim() && sameIns(it) && !calc.isBusiness(state, it); }); if (bare.length === 1) hits = bare; }          // a Fact Find row with no number yet: the ONE numberless policy of that insurer
         hits.forEach(function (it) {
           var was = it.cancelling || {};
-          it.cancelling = { folder: String(c.folder || ''), request: String(c.request || ''), since: String(c.since || '') };
-          if (was.asOf) it.cancelling.asOf = was.asOf;
+          it.cancelling = { folder: String(c.folder || ''), request: String(c.request || ''), ends: String(c.ends || (was.request === String(c.request || '') && was.ends) || '') };
+          if (was.fullBy) it.cancelling.fullBy = was.fullBy;
           out.push(it);
         });
       });
@@ -3099,7 +3099,7 @@
         var fn = it && it.folderNotLive; if (!it || !it.removed || !fn || it.astuteInactive || (it.typed && it.typed.status)) return;
         if (String(fn.status || '') !== 'cancelled' || (fn.letter && confirmsName(fn.letter))) return;
         it.removed = false; delete it.folderNotLive;
-        var was = it.cancelling || {}; it.cancelling = { folder: String(fn.folder || ''), request: fn.letter ? String(fn.letter) : '', since: was.since || '' }; if (was.asOf) it.cancelling.asOf = was.asOf;
+        var was = it.cancelling || {}; it.cancelling = { folder: String(fn.folder || ''), request: fn.letter ? String(fn.letter) : '', ends: was.ends || '' }; if (was.fullBy) it.cancelling.fullBy = was.fullBy;
         var who = calc.nameNo(it.insurer || it.provider, it.policyNo) || it.insurer || it.provider || 'A policy';
         (state.guardFix = Array.isArray(state.guardFix) ? state.guardFix : []).push({ kind: 'cancelback', block: b, id: it.id, who: who, text: who + ': shown again and counted - its folder \u2018' + (fn.folder || '') + '\u2019' + (fn.letter ? ' and ' + fn.letter : '') + ' show a cancellation in progress, not one the insurer has confirmed (Paul 17/12).' });
         out.push(it);

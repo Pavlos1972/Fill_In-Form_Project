@@ -1,8 +1,8 @@
 'use strict';
 /* Client Overview Studio 3.10.57 (WR Skills Fixes 1, Paul's GO 17/12 09:59; the freeze lifted for these two items only):
    (1) CANCELLATION IN PROGRESS (Paul 09:54, WRONG data: a policy disappeared before it was cancelled): a policy whose cancellation is REQUESTED but not CONFIRMED by the insurer stays in Personal risk policies
-       (card, counted in totals and premiums) with 'Cancellation in progress as of dd/mm/yyyy' on the Studio, the PDF and the Presentation. A policy folder whose name only says '(Cancelled)' no longer hides it; only the
-       insurer's own confirmation does (a cancellation confirmation letter in the policy folder; a newer Astute status stays as 3.10.38). The date: Paul's typed 'As of' box, else the date of the request document, else none.
+       (card, counted in totals and premiums) with 'Cancellation in progress - fully cancelled by dd/mm/yyyy' on the Studio, the PDF and the Presentation. A policy folder whose name only says '(Cancelled)' no longer hides it; only the
+       insurer's own confirmation does (a cancellation confirmation letter in the policy folder; a newer Astute status stays as 3.10.38). The date (Paul's correction 17/12 10:15): the date the policy will be FULLY cancelled: Paul's typed 'Fully cancelled by' box, else the effective / end date a cancellation document prints; never the date the request was signed or sent; else none.
        Save writes the same note on the Fact Find row (never deleted). A saved file whose policy was hidden by the folder-name rule gets it back on the next Load with one Checks line.
    (2) HEADING: 'Your Risk policies' (Paul's wording) with more than one policy, 'Your risk policy' with one.
    INVENTED client (Lee Sample) with 4 policies, invented numbers and figures only. Every test fails on the released 3.10.56 (OV_APP=<dir>/app). */
@@ -51,17 +51,23 @@ test('(1) the folder scan: a "(Cancelled)" folder with no confirmation is a LIVE
   const scan = await scanOf();
   const lg = scan.groups.filter(g => g.name === LIB_DIR)[0];
   assert.ok(lg, 'the Liberty folder is read like a live policy folder');
-  assert.ok(lg.cancelling && lg.cancelling.folder === LIB_DIR && lg.cancelling.since === '', 'marked cancelling, no date (no request document)');
+  assert.ok(lg.cancelling && lg.cancelling.folder === LIB_DIR && !lg.cancelling.ends && !lg.cancelling.files.length, 'marked cancelling, no date (no cancellation document)');
   assert.ok(!scan.notLive.some(x => x.name === LIB_DIR), 'never listed as not live');
   assert.ok(scan.notLive.some(x => x.name === DISC_DIR && /Confirmation/.test(x.cancelLetter || '')), 'the Discovery folder with the insurer\'s confirmation is not live, with its letter');
   assert.ok(!scan.groups.some(g => g.name === DISC_DIR), 'and has no group');
   assert.ok(scan.groups.some(g => g.name === 'BR Personal Covers - ' + BR) && scan.groups.some(g => g.name === 'OM Greenlight - ' + OM), 'the two ordinary policies');
 });
 
-test('(1) the date of the request: a request document in the folder gives its date; a signed cancellation letter is a request, a confirmation is not', async () => {
+test('(1) the date is when the policy will be FULLY cancelled: read only after words that say when it ends; a request with only a signing date gives no date; a signed letter is a request', async () => {
   const scan = await scanOf({ ['Lib Cancellation Request - ' + LIB + ' - 12.11.26 - signed.pdf']: 'x' });
   const lg = scan.groups.filter(g => g.name === LIB_DIR)[0];
-  assert.ok(lg && lg.cancelling && lg.cancelling.since === '12/11/2026' && /Cancellation Request/.test(lg.cancelling.request), 'the request and its date');
+  assert.ok(lg && lg.cancelling && /Cancellation Request/.test(lg.cancelling.request) && !lg.cancelling.ends && !('since' in lg.cancelling), 'the request is named; its file-name (signing) date is never the date');
+  assert.ok(lg.cancelling.files.length === 1 && lg.cancelling.files[0].handle, 'its file is kept (with its handle) to be read on Load');
+  assert.strictEqual(calc.cancelEnd('I, the policyholder, request the cancellation of policy ' + LIB + '. Signed at Midrand on 12/11/2026. Date: 12/11/2026'), '', 'a request with only a signing date gives no date');
+  assert.strictEqual(calc.cancelEnd('Request to cancel. Date signed: 12 November 2026'), '', 'nor a "date signed"');
+  assert.strictEqual(calc.cancelEnd('Signed 12/11/2026. The policy will be cancelled with effect from 31 December 2026.'), '31/12/2026', 'an effective date is taken, the signing date is not');
+  assert.strictEqual(calc.cancelEnd('Effective date of cancellation: 2026-12-31'), '31/12/2026');
+  assert.strictEqual(calc.cancelEnd('Cancellation date 31.12.26'), '31/12/2026');
   assert.strictEqual(F.cancelConfirms('Disc Cancellation Confirmation - ' + DISC + ' - 20.11.26.pdf'), true);
   assert.strictEqual(F.cancelConfirms('Lib Cancellation Letter - ' + LIB + ' - 05.10.26 - signed.pdf'), false, 'signed by the client: a request');
   assert.strictEqual(F.cancelConfirms('Request to cancel policy ' + LIB + '.pdf'), false);
@@ -75,13 +81,14 @@ test('(1) on Load the Liberty policy keeps its card, is counted, and says "Cance
   assert.deepStrictEqual(marked, [lib], 'only the Liberty policy is marked');
   assert.ok(live(s).includes(lib) && !lib.removed, 'card shown');
   assert.ok(calc.policies(s).some(e => e.item === lib), 'counted with the policies');
-  assert.strictEqual(calc.cancelText(lib), 'Cancellation in progress as of 12/11/2026', 'the request date');
-  lib.cancelling.asOf = '31/12/2026';
-  assert.strictEqual(calc.cancelText(lib), 'Cancellation in progress as of 31/12/2026', 'the typed date');
+  assert.strictEqual(calc.cancelText(lib), 'Cancellation in progress', 'the request prints only its signing date: no date');
+  const cg = scan.groups.filter(g => g.cancelling)[0]; cg.cancelling.ends = '28/02/2027';          // what the Load reads from a document that prints 'with effect from 28 February 2027'
   docs.cancellingSources(s, scan.groups.filter(g => g.cancelling));
-  assert.strictEqual(lib.cancelling.asOf, '31/12/2026', 'a second Load keeps the typed date');
-  delete lib.cancelling.asOf; lib.cancelling.since = '';
-  assert.strictEqual(calc.cancelText(lib), 'Cancellation in progress', 'no date known: no date');
+  assert.strictEqual(calc.cancelText(lib), 'Cancellation in progress - fully cancelled by 28/02/2027', 'the document\'s effective date');
+  lib.cancelling.fullBy = '31/12/2026';
+  assert.strictEqual(calc.cancelText(lib), 'Cancellation in progress - fully cancelled by 31/12/2026', 'the typed date wins');
+  docs.cancellingSources(s, scan.groups.filter(g => g.cancelling));
+  assert.strictEqual(lib.cancelling.fullBy, '31/12/2026', 'a second Load keeps the typed date');
   assert.strictEqual(calc.cancelText(of(s, /brightrock/i)), '', 'an ordinary policy has no note');
 });
 
@@ -100,11 +107,11 @@ test('(1) a saved file whose policy 3.10.52 / 3.10.53 hid by the folder name alo
 test('(1) Save writes ONE "Cancellation in progress" note on the Fact Find row (never deleted), replacing the old "Not live" line; a second Save adds nothing', () => {
   const s = lee(), lib = of(s, /liberty/i);
   const old = JSON.parse(JSON.stringify(FFJ)); old.l.risk[2].d.notes += '\nNot live: policy folder \u2018' + LIB_DIR + '\u2019 (cancelled) - remove this row when confirmed.';
-  lib.cancelling = { folder: LIB_DIR, request: '', since: '', asOf: '31/12/2026' };
+  lib.cancelling = { folder: LIB_DIR, request: '', ends: '', fullBy: '31/12/2026' };
   const r = store.ffWriteBack(s, JSON.stringify(old), '17/12/2026'), j = JSON.parse(r.text || JSON.stringify(old));
   assert.strictEqual(j.l.risk.length, 4, 'the row is never deleted');
   const n = j.l.risk[2].d.notes;
-  assert.match(n, /Cancellation in progress as of 31\/12\/2026/);
+  assert.match(n, /Cancellation in progress - fully cancelled by 31\/12\/2026/);
   assert.ok(!/^Not live: policy folder/m.test(n), 'the old not-live line is replaced');
   const r2 = store.ffWriteBack(s, r.text, '17/12/2026'), j2 = JSON.parse(r2.text || r.text);
   assert.strictEqual(j2.l.risk[2].d.notes.split('\n').filter(l => /Cancellation in progress/.test(l)).length, 1, 'one note');
@@ -113,7 +120,7 @@ test('(1) Save writes ONE "Cancellation in progress" note on the Fact Find row (
 test('(1) the note on the Studio card (badge, date box), in the PDF and in the Presentation', () => {
   const ui = app('js/ov-ui.js'), pdf = app('js/ov-pdf.js'), pr = app('js/ov-present.js');
   assert.match(ui, /function cancelNote\(e\)/); assert.match(ui, /pendNote\(e\) \+ cancelNote\(e\) \+ polNote\(e, ri\)/);
-  assert.match(ui, /cancelling\.asOf/, 'the typed As of box');
+  assert.match(ui, /Fully cancelled by ' \+ inp\('blocks\.policies\.items\.' \+ at \+ '\.cancelling\.fullBy'/, 'the typed Fully cancelled by box');
   assert.match(pdf, /var ct = calc\.cancelText\(e\.item\); if \(ct\) out\.push\(mk\(ct, true\)\)/, 'the PDF prints it in red under the policy');
   assert.ok((pr.match(/calc\.cancelText\(/g) || []).length >= 3, 'the Presentation: the policy row and the policy\'s own tab');
 });
