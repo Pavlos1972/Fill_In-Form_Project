@@ -4,16 +4,16 @@ const dir = process.argv[3];
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   // [name, box, lines, wanted value]
   const S = [
-    ['Chrome heard heaul1.aafem (the screenshot)', 'pemail', ['what is your personal email address?', 'heaul1.aafem@gmail.com'], 'paul1.kafentzis@gmail.com'],
-    ['said as words, misheard', 'pemail', ['what is your personal email address?', 'heaul one dot aafem at gmail dot com'], 'paul1.kafentzis@gmail.com'],
-    ['work, "with" for "at", "life rest" (the screenshot)', 'wemail', ['my work email address', 'is', 'okay', 'paul k', 'with life rest.co.za'], 'paulk@liferisk.co.za'],
-    ['work, "with" in one line', 'wemail', ['what is your work email address?', 'paul k with liferest dot co dot za'], 'paulk@liferisk.co.za'],
-    ['correct address is left alone', 'pemail', ['what is your personal email address?', 'paulk1.kafentzis@gmail.com'], 'paulk1.kafentzis@gmail.com'],
-    ['initial + surname is left alone', 'pemail', ['what is your personal email address?', 'pkafentzis@gmail.com'], 'pkafentzis@gmail.com'],
+    ['Chrome heard heaul1.aafem (the screenshot)', 'pemail', ['what is your personal email address?', 'heaul1.aafem@example.com'], 'paul1.kafentzis@example.com'],
+    ['said as words, misheard', 'pemail', ['what is your personal email address?', 'heaul one dot aafem at example dot com'], 'paul1.kafentzis@example.com'],
+    ['work, "with" for "at", "web male" (the screenshot\'s shape)', 'wemail', ['my work email address', 'is', 'okay', 'paul k', 'with web male.co.za'], 'paulk@webmail.co.za'],
+    ['work, "with" in one line', 'wemail', ['what is your work email address?', 'paul k with webmale dot co dot za'], 'paulk@webmail.co.za'],
+    ['correct address is left alone', 'pemail', ['what is your personal email address?', 'paulk1.kafentzis@example.com'], 'paulk1.kafentzis@example.com'],
+    ['initial + surname is left alone', 'pemail', ['what is your personal email address?', 'pkafentzis@example.com'], 'pkafentzis@example.com'],
     ['"not" among the pieces does not make it None (the 14:27 log)', 'pemail', ['what is your personal email address?', "it's", 'paul one', 'not defenses', '@gmail.com'], 'paul1notdefenses@gmail.com'],
-    ['"I need to correct that" drops what was held', 'pemail', ['what is your personal email address?', 'paul one', 'I need to correct that', 'paul one dot kafentzis at gmail dot com'], 'paul1.kafentzis@gmail.com'],
+    ['"I need to correct that" drops what was held', 'pemail', ['what is your personal email address?', 'paul one', 'I need to correct that', 'paul one dot kafentzis at example dot com'], 'paul1.kafentzis@example.com'],
     ['another person\'s name is left alone', 'pemail', ['what is your personal email address?', 'john.smith@mail.com'], 'john.smith@mail.com'],
-    ['a typo in gmail', 'pemail', ['what is your personal email address?', 'paul1.kafentzis@gmal.com'], 'paul1.kafentzis@gmail.com'],
+    ['a typo in gmail', 'pemail', ['what is your personal email address?', 'vera.zeller@gmal.com'], 'vera.zeller@gmail.com'],
     ['an unknown company domain is left alone', 'wemail', ['what is your work email address?', 'info@acmetools.co.za'], 'info@acmetools.co.za'],
   ];
   let bad = 0;

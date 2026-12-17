@@ -24,7 +24,7 @@ test('markers: numbers and emails said in any way are swapped, with their genera
   assert.strictEqual(h.text, "My cell number is [N1] and by the way, I don't have a telephone at home. Do you have a work number? Yes, I do, it [N2], oh no, I made a mistake it's [N3]");
   assert.deepStrictEqual(h.vault, { N1: '0825550161', N2: '011 5550189', N3: '0115550190' });
   assert.deepStrictEqual(h.list.map(x => x.kind), ['10 digits, starts like a cell number', '10 digits, starts like a landline number', '10 digits, starts like a landline number']);
-  const e = AI.shield('write to john@snow.com or paul at liferisk dot co dot za, ID 7212095001081, tax zero one two three four five six seven eight nine');
+  const e = AI.shield('write to john@snow.com or paul at example dot co dot za, ID 7212095001081, tax zero one two three four five six seven eight nine');
   assert.strictEqual(e.text, 'write to [E1] or [E2], ID [N1], tax [N2]');
   const keep = 'I earn R45 000, owe R1 250 000 and R 1 250 000, born 05 03 1980 and 5 March 1980, a bond of 1 250 000 over 20 years';
   assert.strictEqual(AI.shield(keep).text, keep);

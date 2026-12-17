@@ -10,7 +10,7 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## NEXT AFTER 3.10.56 (Paul 16/12 21:06): history NOT rewritten; replace Paul's own e-mail addresses in the voice tests and the README with invented ones, a privacy commit with no version change, full suites green, its own pull request, Paul's own typed 'merge'.
+## PRIVACY COMMIT BUILT (17 Dec), its own pull request waits for Paul's typed 'merge'. Was: NEXT AFTER 3.10.56 (Paul 16/12 21:06): history NOT rewritten; replace Paul's own e-mail addresses in the voice tests and the README with invented ones, a privacy commit with no version change, full suites green, its own pull request, Paul's own typed 'merge'.
 
 ## STUDIO 3.10.56 RELEASED (17 Dec, PR 218, `e6ea5a9`, deploy success; Paul's merge before the retest). Was: BUILT, READY FOR RETEST (16 Dec, Paul's 'build'): rule 52, insurer-document terms and reasons confirmed on Load, printed and presented; saved files repaired on open (guard.terms52 note); no key, tags 20261216g. Brief in `docs/HISTORY.md` section 0.
 

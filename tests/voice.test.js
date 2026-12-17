@@ -43,9 +43,9 @@ test('spoken dates', () => {
 });
 
 test('spoken email addresses', () => {
-  assert.strictEqual(V.spokenEmail('paul at liferisk dot co dot za'), 'paul@liferisk.co.za');
+  assert.strictEqual(V.spokenEmail('paul at example dot co dot za'), 'paul@example.co.za');
   assert.strictEqual(V.spokenEmail('paul dot k at gmail dot com'), 'paul.k@gmail.com');
-  assert.strictEqual(V.spokenEmail('paulk@liferisk.co.za'), 'paulk@liferisk.co.za');
+  assert.strictEqual(V.spokenEmail('paulk@example.co.za'), 'paulk@example.co.za');
 });
 
 test('yes, no and not sure are understood in many wordings', () => {
@@ -201,8 +201,8 @@ test('amounts, dates, phone, ID and email are written correctly and flagged to v
   assert.strictEqual(say('cell', 'zero eight two five five five oh one four eight').value, '082 555 0148');
   assert.strictEqual(say('idno', '8 1 0 4 1 2 0 1 9 5 0 8 8').value, '8104120195088');
   assert.match(say('idno', 'eight one zero four one two').note, /6 digits heard/);
-  assert.strictEqual(say('pemail', 'paul at liferisk dot co dot za').value, 'paul@liferisk.co.za');
-  assert.strictEqual(say('pemail', 'paul at liferisk dot co dot za').status, 'verify');
+  assert.strictEqual(say('pemail', 'paul at example dot co dot za').value, 'paul@example.co.za');
+  assert.strictEqual(say('pemail', 'paul at example dot co dot za').status, 'verify');
   assert.strictEqual(say('gross', 'quite a lot').error, 'no-number');
   assert.strictEqual(say('dob', 'a while ago').error, 'no-date');
 });
