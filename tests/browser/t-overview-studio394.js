@@ -68,7 +68,7 @@ srv.listen(0, async () => {
     ok(!!(await p.$(badge)), 'the status badge is a button');
     await p.click(badge); await p.waitForTimeout(200);
     const opts = await p.evaluate(() => [...document.querySelectorAll('#pStMenu:not([hidden]) .stopt')].map(b => b.innerText.trim()));
-    ok(JSON.stringify(opts) === JSON.stringify(['Pending client decision', 'Accepted · Pending underwriting', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)', 'Not accepted']), 'the list is the Studio\'s statuses plus Not accepted: ' + opts.join(' / '));
+    ok(JSON.stringify(opts) === JSON.stringify(['Pending client decision', 'Accepted · Pending underwriting', 'Accepted · Reduction in progress', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)', 'Not accepted']), 'the list is the Studio\'s statuses plus Not accepted: ' + opts.join(' / '));
     await p.screenshot({ path: out + '/s394-menu.png' });
     await p.evaluate(() => [...document.querySelectorAll('#pStMenu .stopt')].filter(b => b.innerText.trim() === 'Accepted at standard rates')[0].click());
     await p.waitForTimeout(900);

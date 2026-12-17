@@ -982,6 +982,7 @@
     if (calc.tieCounters) calc.tieCounters(s);
     if (calc.dedupeDocs) calc.dedupeDocs(s);
     if (calc.onePolicyPerNumber) calc.onePolicyPerNumber(s);          // Studio 3.10.52 (fault 1): one card per insurer and number (the Astute's number with its product code)
+    if (calc.whyBaseAll) calc.whyBaseAll(s);          // Studio 3.10.59 (item 1): a reason saved before 3.10.59 is checked against today's status and numbers
     if (calc.oneInvestPerNumber) calc.oneInvestPerNumber(s);          // Studio 3.10.34 (item 9): one item per provider and number (a number read with its zeros lost)                                                                 // Studio 3.10.24 (item 6): one copy of an investment or a proposal (the newest)                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
     return s;
   }

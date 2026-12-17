@@ -5,7 +5,7 @@
   else { root.OV = root.OV || {}; root.OV.schema = factory(); }
 })(typeof self !== 'undefined' ? self : this, function () {
   /* VERSION is the layout of the saved file (docs/OVERVIEW-DATA-CONTRACT.md): the filling skill stops on one it does not know. PAGE_VERSION is the page's own version, which changes with every stage. */
-  var VERSION = '0.1', PAGE_VERSION = '3.10.58', APP_ID = 'wr-overview';
+  var VERSION = '0.1', PAGE_VERSION = '3.10.59', APP_ID = 'wr-overview';
 
   /* The four pillars, in the order of the columns. life and lsd have a lump sum and a monthly figure; sev only a lump sum; ip only a monthly figure. */
   var PILLARS = [
@@ -99,6 +99,7 @@
   var statusLabel = {}; STATUS.forEach(function (s) { statusLabel[s.id] = s.l; });
   var UW = [
     { id: 'pending', l: 'Pending underwriting' },
+    { id: 'reduction', l: 'Reduction in progress' },          // Studio 3.10.59 (item 2, Paul 17/12 15:06): the client accepted, the insurer is processing the reduction (no underwriting); counts as accepted
     { id: 'standard', l: 'Accepted at standard rates' },
     { id: 'loadings', l: 'Accepted with loadings' },
     { id: 'exclusions', l: 'Accepted with exclusions' },

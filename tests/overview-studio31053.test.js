@@ -152,10 +152,10 @@ test('(3a) "Why this quote": a box on every quote card, saved on the quote (`why
   const c2 = o.blocks.svReduced.quotes.filter(q => q.number === CPC)[0];
   assert.strictEqual(c2.why, C.why, 'saved and opened');
   assert.strictEqual(calc.whyText(c2), C.why);
-  assert.match(app('js/ov-ui.js'), /lab\('Why this quote', '<textarea data-p="' \+ p \+ '\.why"/, 'the Studio box');
+  assert.match(app('js/ov-ui.js'), /lab\('Why this quote', '<textarea (?:data-p="' \+ p \+ '\.why"|data-whyta="' \+ p \+ '")/, 'the Studio box (3.10.59: shown with Edit and Clear, the box opens on Edit)');
   assert.match(app('js/ov-pdf.js'), /'Why this quote: ' \+ wy/, 'the PDF line under the quote');
   assert.match(app('js/ov-present.js'), /why: calc\.whyText\(q\)/, 'the Presentation');
   assert.strictEqual(o.blocks.svReduced.quotes.filter(q => q.number === CPA)[0].status, 'accepted');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'), /Revision sss[^\n]*`why`/, 'a contract revision names the key');
-  assert.ok(['3.10.53', '3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
+  assert.ok(['3.10.53', '3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58', '3.10.59'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
 });

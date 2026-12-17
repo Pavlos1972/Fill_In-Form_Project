@@ -349,6 +349,13 @@ label.chk input { margin-top: 3px; flex: none; }
 .qcard h4 { margin-left: 14px; margin-right: 14px; }
 .qcard .svwhy { margin: 8px 14px 4px; }
 .qcard .svwhy textarea { width: 100%; min-height: 3.2em; font: inherit; }
+/* Studio 3.10.59 (item 1): Why this quote, always visible with Edit and Clear; a reason written before a change gets an amber line */
+.qcard .qwhy { margin: 8px 14px 4px; display: block; }
+.qcard .qwhy textarea { width: 100%; min-height: 3.2em; font: inherit; }
+.qcard .qwhy .whyshow { line-height: 1.4; }
+.qcard .qwhy .whynone { color: #888; }
+.qcard .qwhy .whybtns { margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.qcard .qwhy .whyamber { margin: 4px 0 0; padding: 4px 8px; background: #fff4d6; border-left: 3px solid #e0a100; color: #6b4b00; }
 .ovt.svt { table-layout: fixed; width: 100%; }
 .ovt.svt .c-need { width: 17%; } .ovt.svt .c-chg { width: 24%; }
 .ovt.svt th small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }

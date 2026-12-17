@@ -711,7 +711,7 @@
   function termsBlock(q, p) {
     if (q.counterOf) return counterTermsBlock(q, p);
     if (calc.declined(q)) return declineBlock(q, p);
-    var u = calc.uwOf(q); if (!u || u === 'pending') return '';
+    var u = calc.uwOf(q); if (!u || u === 'pending' || u === 'reduction') return '';
     if (u !== 'standard' && calc.counterOffers(state, q).length && !((q.terms && q.terms.loadings || []).length + (q.terms && q.terms.exclusions || []).length)) return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4><p class="foot">The insurer’s terms are on the counter offer.</p></div>';
     if (u === 'standard') return '<div class="uwblock"><h4>Underwriting outcome</h4><p class="uwline">Accepted at standard rates.</p></div>';
     return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4>' + termTables(q, p, u, false) + '</div>';
@@ -1243,6 +1243,18 @@
   }
 
   /* Studio 3.10.21 (item 7): the badge of a quote card: the quote a live counter offer replaces says so; a counter offer says its own state (waiting for signature, with the expiry) */
+  /* Studio 3.10.59 (item 1, Paul 17/12 15:06): 'Why this quote' is always visible on the card with Edit and Clear; what Paul types or clears is saved exactly. A reason written before a change of status, or before a quote it
+     names was removed or stopped being shown, gets an amber line here and in Checks until Paul edits it, clears it or ticks Still correct. The text is never changed or deleted by itself. */
+  var whyEditing = null;
+  function whyBox(q, p) {
+    var t = calc.whyText(q), ro = !!state.newer, ws = calc.whyStale(state, q);
+    if (whyEditing === q.id && !ro) return '<div class="grid qh qwhy" data-whybox="' + p + '">' + lab('Why this quote', '<textarea data-whyta="' + p + '" rows="3" placeholder="Why this quote (shown to the client)">' + esc(q.why || '') + '</textarea>') +
+      '<div class="whybtns"><button type="button" class="btn small" data-whysave="' + p + '">Save</button> <button type="button" class="btn ghost small" data-whycancel="' + p + '">Cancel</button></div></div>';
+    return '<div class="grid qh qwhy' + (ws ? ' whystale' : '') + '" data-whybox="' + p + '"><div class="whyshow"><b>Why this quote:</b> <span class="whytext">' + (t ? esc(t) : '<i class="whynone">none</i>') + '</span></div>' +
+      (ws ? '<p class="whyamber" data-whystale="' + p + '">Why this quote was written before ' + esc(ws.join(' and ')) + ' - check it still holds.</p>' : '') +
+      (ro ? '' : '<div class="whybtns"><button type="button" class="btn ghost small" data-whyedit="' + p + '">Edit</button>' + (t ? ' <button type="button" class="btn ghost small" data-whyclear="' + p + '">Clear</button>' : '') +
+        (ws ? ' <label class="whyok"><input type="checkbox" data-whyok="' + p + '"> Still correct</label>' : '') + '</div>') + '</div>';
+  }
   function badgeOf(q) {
     var root = calc.parentOf(state, q) || q, live = calc.replacedBy(state, root), repBy = live && live !== q ? live : null, cb = q.counterOf ? calc.counterBadge(state, q) : '';
     if (q.counterOf && calc.reducedBy(state, q)) return { text: cb, cls: 'replaced' };          /* Studio 3.10.29 (item 3): the COL a Reduced COL replaced: one decision, on the Reduced COL */
@@ -1298,7 +1310,7 @@
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
       (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
-    decision += '<div class="grid qh qwhy">' + lab('Why this quote', '<textarea data-p="' + p + '.why" data-k="text" rows="2" placeholder="Why this quote (shown to the client)"' + (state.newer ? ' disabled' : '') + '>' + esc(q.why || '') + '</textarea>') + '</div>';          /* Studio 3.10.53 (item 3a, Paul 16/12 15:07): on every quote card */
+    decision += whyBox(q, p);          /* Studio 3.10.53 (item 3a, Paul 16/12 15:07): on every quote card */
     if (q.counterOf && calc.reducedBy(state, q)) { var rdb = calc.reducedBy(state, q); decision = '<p class="foot onedec" data-onedec="' + esc(q.id) + '">One decision for the whole chain: on the reduced counter offer' + (rdb.number ? ' CP ' + esc(String(rdb.number).trim()) : '') + ' below.</p>'; }          /* Studio 3.10.29 (item 3): one acceptance for the whole chain */
     var payout = calc.cmpApplies(q) || q.cmp || q.cmpFile ? '<div class="under">' + payoutBlock(q, p) + '</div>' : '';          /* Studio 3.5: one pay-out block everywhere */
     if (co) return coCard(q, p, head, onp + '<p class="qdet">' + esc(det.join(' \u00b7 ')) + '</p>', decision, payout, sv);          /* Studio 3.10.24 (item 4): the live counter offer's simple card */
@@ -3185,7 +3197,7 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-openall],[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-reasonok],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-whyedit],[data-whycancel],[data-whysave],[data-whyclear],[data-whyok],[data-openall],[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-reasonok],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
@@ -3196,6 +3208,11 @@
     if (t.hasAttribute('data-tread')) { readTermsFromSchedule(t.getAttribute('data-tread')); return; }
     if (t.hasAttribute('data-gocounter')) { var gc = pathOf(t.getAttribute('data-gocounter')); cur = gc[0]; drawNav(); drawMain(true); refreshChrome(); var gel = document.querySelector('[data-counter="' + gc[1] + '"]'); if (gel && gel.scrollIntoView) gel.scrollIntoView({ block: 'center' }); return; }
     if (state.newer) return;
+    if (t.hasAttribute('data-whyedit')) { var we = store.pathGet(state, t.getAttribute('data-whyedit')); if (we) { whyEditing = we.id; redraw(); var ta = document.querySelector('[data-whyta="' + t.getAttribute('data-whyedit') + '"]'); if (ta) ta.focus(); } return; }          // Studio 3.10.59 (item 1)
+    if (t.hasAttribute('data-whycancel')) { whyEditing = null; redraw(); return; }
+    if (t.hasAttribute('data-whysave')) { var wp = t.getAttribute('data-whysave'), wq = store.pathGet(state, wp), wt = document.querySelector('[data-whyta="' + wp + '"]'); if (wq && wt) { wq.why = /\S/.test(wt.value) ? wt.value : ''; calc.whyMark(state, wq); } whyEditing = null; touch(); redraw(); return; }
+    if (t.hasAttribute('data-whyclear')) { var wc = store.pathGet(state, t.getAttribute('data-whyclear')); if (wc) { wc.why = ''; calc.whyMark(state, wc); } whyEditing = null; touch(); redraw(); return; }
+    if (t.hasAttribute('data-whyok')) { var wk = store.pathGet(state, t.getAttribute('data-whyok')); if (wk) calc.whyMark(state, wk); touch(); redraw(); return; }
     if (t.hasAttribute('data-revive')) { var rq = store.pathGet(state, t.getAttribute('data-revive')); if (rq) { rq.status = 'pending'; rq.uw = null; } touch(); redraw(); return; }          // Studio 2.5: a quote sent to History by mistake comes back as a proposal
     if (t.hasAttribute('data-addcounter')) { addCounter(t.getAttribute('data-addcounter')); return; }
     if (t.hasAttribute('data-jointself')) { var js = t.getAttribute('data-jointself').split('|'); if (store.setJointSelf(state, js[0], js[1])) { check.settleAll(state); touch(); redraw(); } return; }

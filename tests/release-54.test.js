@@ -47,7 +47,7 @@ test('the schema: eleven blocks in the fixed order, four pillars, three decision
   assert.deepStrictEqual(schema.BLOCKS.map(b => b.n + ' ' + b.title), ['1 Personal risk policies', '2 Group risk benefits', '3 Investments', '4 Medical aid, will & short-term', '5 Needs & shortfall', '6 Servicing FNA quote', '7 Servicing shortfall quote', '8 Servicing reduced quote', '9 Straight increase', '10 Straight reduction', '10.5 Servicing change', '11 FNA quote', '12 Shortfall quote', '13 Reduced quotes', '14 Comparative quotes', '15 Proposed investments', '16 Goal analysis reports'], 'Studio 3.0 (spec 2, 9): the page names of the menu, and the Servicing change block');
   assert.deepStrictEqual(schema.PILLARS.map(p => p.id), ['life', 'sev', 'lsd', 'ip']);
   assert.deepStrictEqual(schema.STATUS.map(s => s.l), ['Pending client decision', 'Accepted', 'Not accepted']);
-  assert.deepStrictEqual(schema.UW.map(s => s.l), ['Pending underwriting', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)']);
+  assert.deepStrictEqual(schema.UW.map(s => s.l), ['Pending underwriting', 'Reduction in progress', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)']);
   assert.deepStrictEqual(schema.STANDARDS, { aci: 10, abi: { child: 5, household: 5, debt: 0, death: 3, dread: 3 } });
   assert.deepStrictEqual(schema.BLOCKS.filter(b => b.ff).map(b => b.id), ['policies', 'group', 'investments'], 'Current personal risk policies, Group benefits and Current investments follow the Fact Find');
   assert.strictEqual(schema.version, '0.1');

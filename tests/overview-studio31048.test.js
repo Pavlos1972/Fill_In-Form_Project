@@ -52,9 +52,9 @@ test('br_dd_cover relabelled (id kept): Severe illness on the BrightRock policy 
   assert.strictEqual(ffSchema.fieldsById.br_dd_cover.l, 'Severe illness on the BrightRock policy (R)');
   assert.ok(ffSchema.fieldsById.br_dd_cover.money);
   assert.ok(['6.7.1', '6.7.2'].includes(ffSchema.version)); assert.strictEqual(require(APP + '/js/build.js').BUILD, ffSchema.version);
-  assert.ok(['3.10.48', '3.10.49', '3.10.50', '3.10.51', '3.10.52', '3.10.53', '3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58'].includes(OV.schema.pageVersion), OV.schema.pageVersion);
+  assert.ok(['3.10.48', '3.10.49', '3.10.50', '3.10.51', '3.10.52', '3.10.53', '3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58', '3.10.59'].includes(OV.schema.pageVersion), OV.schema.pageVersion);
   const fs = require('fs'), h = n => fs.readFileSync(path.join(APP, n), 'utf8');
   ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(/<meta name="wr-build" content="6\.7\.[12]">/.test(h(n)), n); assert.ok(/js\/build\.js\?v=(?:20261215c|20261216a)/.test(h(n)), n); });
   ['js/schema.js', 'js/store.js'].forEach(f => assert.ok(h('index.html').indexOf(f + '?v=20261215c') >= 0 || h('index.html').indexOf(f + '?v=20261216a') >= 0, f));
-  ['js/ov-store.js', 'js/ov-schema.js', 'js/schema.js'].forEach(f => assert.ok(h('overview.html').indexOf(f + '?v=20261215c') >= 0 || (f === 'js/schema.js' && h('overview.html').indexOf(f + '?v=20261216a') >= 0) || (f === 'js/ov-store.js' && /js\/ov-store\.js\?v=(?:20261215[gh]|20261216b|20261216c|20261216d|20261216e|20261216f|20261216g|20261217a|20261217b|20261217c)/.test(h('overview.html'))) || (f === 'js/ov-schema.js' && /ov-schema\.js\?v=2026121(?:5d|6b|6c|6d|6e|6f|6g|7[abc])/.test(h('overview.html'))), f));
+  ['js/ov-store.js', 'js/ov-schema.js', 'js/schema.js'].forEach(f => assert.ok(h('overview.html').indexOf(f + '?v=20261215c') >= 0 || (f === 'js/schema.js' && h('overview.html').indexOf(f + '?v=20261216a') >= 0) || (f === 'js/ov-store.js' && /js\/ov-store\.js\?v=(?:20261215[gh]|20261216b|20261216c|20261216d|20261216e|20261216f|20261216g|20261217a|20261217b|20261217c|20261217d)/.test(h('overview.html'))) || (f === 'js/ov-schema.js' && /ov-schema\.js\?v=2026121(?:5d|6b|6c|6d|6e|6f|6g|7[abcd])/.test(h('overview.html'))), f));
 });
