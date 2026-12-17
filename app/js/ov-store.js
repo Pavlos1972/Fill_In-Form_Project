@@ -218,7 +218,7 @@
     LAST_AUTO = autoDecline(state, q, was);
     return q;
   }
-  function setUw(state, path, value) { var q = quoteAt(state, path); if (!q || q.counterOf || (value !== null && !schema.uwLabel[value])) return null; q.uw = value; return q; }
+  function setUw(state, path, value) { var q = quoteAt(state, path); if (!q || q.counterOf || (value !== null && !schema.uwLabel[value])) return null; q.uw = value; if (value !== null) q.statusBy = 'person'; return q; }          // Studio 3.10.59 (item 3): an underwriting step Paul picks by hand is his: a Load never changes it
   /* Studio 3.9.4 (item 1a): one choice of the Presentation's status list (calc.STATUS_CHOICES): the client's decision and, for an accepted quote, the underwriting outcome. Returns the quote. */
   function setStatusChoice(state, path, id) {
     var q = quoteAt(state, path), c = (calc.STATUS_CHOICES || []).filter(function (x) { return x.id === id; })[0]; if (!q || !c) return null;

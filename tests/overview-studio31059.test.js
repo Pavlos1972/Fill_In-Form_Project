@@ -12,7 +12,7 @@ const path = require('path');
 const APP = process.env.OV_APP || path.join(__dirname, '..', 'app');
 global.FF = { util: require(APP + '/js/util.js') };
 const OV = { schema: require(APP + '/js/ov-schema.js'), calc: require(APP + '/js/ov-calc.js'), store: require(APP + '/js/ov-store.js'), docs: require(APP + '/js/ov-docs.js'), check: require(APP + '/js/ov-check.js') };
-const { schema, calc, store, check } = OV;
+const { schema, calc, store, check } = OV; const docs = () => OV.docs;
 const LV = require('./fixtures/lena-voss.js');
 const app = f => fs.readFileSync(path.join(APP, f), 'utf8');
 const SF = '130000001', RD = '130000002', IN = '130000003', POL = '700700001';
@@ -98,4 +98,47 @@ test('(2) no insurer terms block while the reduction is in progress; the version
   assert.match(c, /Revision uuu[^\n]*`reduction`[^\n]*`whyBase`/);
   const h = app('overview.html');
   ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217d') >= 0, f));
+});
+
+/* (3) Paul 17/12 15:13 and 15:16: a SERVICING REDUCTION quote whose SIGNED copy is in Quotes (Accepted) is 'Accepted · Reduction in progress' on Load */
+const ACC = ['BR Personal Covers - ' + POL, 'Quotes (Accepted)', '2026'];
+test('(3) a servicing reduced quote with its SIGNED copy in Quotes (Accepted): Accepted · Reduction in progress on Load; rule 19 declines the earlier competitor', () => {
+  const { s, q } = client();
+  docs().signedCopies(s, [{ name: 'BR_Servicing_Reduced_Quote_-_' + RD + '_-_(L_Voss)_-_signed.pdf', rel: ACC }]);
+  const r = q(RD);
+  assert.deepStrictEqual([r.status, r.uw, r.statusBy], ['accepted', 'reduction', 'signed']);
+  assert.strictEqual(calc.statusText(r, s), 'Accepted · Reduction in progress');
+  assert.strictEqual(q(SF).status, 'notaccepted', 'the competitor dated on the same day is declined');
+});
+test('(3) an UNSIGNED copy in Quotes (Accepted) does not set it; a signed copy outside Quotes (Accepted) keeps Pending underwriting', () => {
+  let { s, q } = client();
+  docs().signedCopies(s, [{ name: 'BR Servicing Reduced Quote - ' + RD + ' - (L Voss).pdf', rel: ACC }]);
+  assert.notStrictEqual(q(RD).uw, 'reduction', 'unsigned: no Reduction in progress');
+  docs().signedCopies(s, [{ name: 'BR Servicing Reduced Quote - ' + RD + ' - (L Voss) - signed.pdf', rel: ACC }]);
+  assert.strictEqual(q(RD).uw, 'reduction', 'then its signed copy there sets it');
+  ({ s, q } = client());
+  docs().signedCopies(s, [{ name: 'BR Servicing Reduced Quote - ' + RD + ' - (L Voss) - signed.pdf', rel: ['BR Personal Covers - ' + POL, 'Review 2026'] }]);
+  assert.deepStrictEqual([q(RD).status, q(RD).uw], ['accepted', 'pending'], 'signed, not in Quotes (Accepted): the existing rule');
+});
+test('(3) a new-business quote and another servicing kind in Quotes (Accepted), signed: Pending underwriting as before; a status Paul picked by hand stays', () => {
+  let { s, q, path0 } = client();
+  const nb = JSON.parse(JSON.stringify(q(RD))); nb.id = 'nb1'; nb.kind = 'reduced'; nb.number = '130000009'; delete nb.onPolicy; nb.servicing = false; s.blocks.reduced.quotes.push(nb);
+  docs().signedCopies(s, [{ name: 'BR Reduced Quote - 130000009 - (L Voss) - signed.pdf', rel: ['Quotes (Accepted)'] }, { name: 'BR Servicing Increase Quote - ' + IN + ' - (L Voss) - signed.pdf', rel: ACC }]);
+  assert.deepStrictEqual([nb.status, nb.uw], ['accepted', 'pending'], 'new business');
+  assert.deepStrictEqual([q(IN).status, q(IN).uw], ['accepted', 'pending'], 'a servicing increase');
+  ({ s, q, path0 } = client());
+  store.setStatusChoice(s, path0(RD), 'uw:standard');
+  docs().signedCopies(s, [{ name: 'BR Servicing Reduced Quote - ' + RD + ' - (L Voss) - signed.pdf', rel: ACC }]);
+  assert.deepStrictEqual([q(RD).status, q(RD).uw], ['accepted', 'standard'], 'Paul\'s choice kept');
+  ({ s, q, path0 } = client());
+  q(RD).status = 'accepted'; q(RD).uw = 'pending'; q(RD).statusBy = 'signed'; store.setUw(s, path0(RD), 'pending');          // accepted by its signed copy, then Paul picks the step himself
+  docs().signedCopies(s, [{ name: 'BR Servicing Reduced Quote - ' + RD + ' - (L Voss) - signed.pdf', rel: ACC }]);
+  assert.strictEqual(q(RD).statusBy, 'person', 'picking the underwriting step marks it as Paul\'s');
+  assert.strictEqual(q(RD).uw, 'pending', 'an underwriting step picked by hand is Paul\'s');
+});
+test('(3) a quote an earlier Load set to Accepted · Pending underwriting by its signed copy moves on to Reduction in progress', () => {
+  const { s, q } = client(), r = q(RD);
+  r.status = 'accepted'; r.uw = 'pending'; r.statusBy = 'signed'; r.signedFile = 'BR Servicing Reduced Quote - ' + RD + ' - (L Voss) - signed.pdf';
+  docs().signedCopies(s, [{ name: r.signedFile, rel: ACC }]);
+  assert.strictEqual(r.uw, 'reduction');
 });
