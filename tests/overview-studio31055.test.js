@@ -34,8 +34,8 @@ test('the stage scrolls down on a quote screen, and keeps one width on every pag
 });
 
 test('version 3.10.55, the layout stays 0.1, no saved key; the changed files carry the new tag 20261216f', () => {
-  assert.ok(['3.10.55', '3.10.56', '3.10.57'].indexOf(schema.pageVersion) >= 0);
+  assert.ok(['3.10.55', '3.10.56', '3.10.57', '3.10.58'].indexOf(schema.pageVersion) >= 0);
   assert.strictEqual(schema.version, '0.1');
   const h = src('overview.html');
-  ['js/ov-schema.js', 'js/ov-present.js', 'css/present.css'].forEach(f => assert.ok((h.indexOf(f + '?v=20261216f') >= 0 || (h.indexOf(f + '?v=20261216g') >= 0 || h.indexOf(f + '?v=20261217a') >= 0)), f));
+  ['js/ov-schema.js', 'js/ov-present.js', 'css/present.css'].forEach(f => assert.ok((h.indexOf(f + '?v=20261216f') >= 0 || (h.indexOf(f + '?v=20261216g') >= 0 || h.indexOf(f + '?v=20261217a') >= 0 || h.indexOf(f + '?v=20261217b') >= 0 || h.indexOf(f + '?v=20261217c') >= 0)), f));
 });

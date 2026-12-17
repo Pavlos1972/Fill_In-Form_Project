@@ -110,6 +110,6 @@ test('(6) guard: a new-business counter offer in \'<deal folder>\\Counter Offer 
 
 test('the changed scripts and the Studio\'s style sheet carry the new tag 20261215f; the page stays 3.10.49, the reader 3.10.38', () => {
   const h = app('overview.html');
-  ['js/ov-calc.js', 'js/ov-docs.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js', 'css/overview.css'].forEach(f => assert.ok(h.indexOf(f + '?v=20261215f') >= 0 || h.indexOf(f + '?v=20261215g') >= 0 || (h.indexOf(f + '?v=20261215h') >= 0 || (h.indexOf(f + '?v=20261216b') >= 0 || (h.indexOf(f + '?v=20261216c') >= 0 || (h.indexOf(f + '?v=20261216d') >= 0 || (h.indexOf(f + '?v=20261216e') >= 0 || (h.indexOf(f + '?v=20261216f') >= 0 || (h.indexOf(f + '?v=20261216g') >= 0 || h.indexOf(f + '?v=20261217a') >= 0))))))), f));
-  assert.ok(['3.10.49', '3.10.50', '3.10.51', '3.10.52', '3.10.53', '3.10.54', '3.10.55', '3.10.56', '3.10.57'].includes(OV.schema.pageVersion), OV.schema.pageVersion);
+  ['js/ov-calc.js', 'js/ov-docs.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js', 'css/overview.css'].forEach(f => assert.ok(h.indexOf(f + '?v=20261215f') >= 0 || h.indexOf(f + '?v=20261215g') >= 0 || (h.indexOf(f + '?v=20261215h') >= 0 || (h.indexOf(f + '?v=20261216b') >= 0 || (h.indexOf(f + '?v=20261216c') >= 0 || (h.indexOf(f + '?v=20261216d') >= 0 || (h.indexOf(f + '?v=20261216e') >= 0 || (h.indexOf(f + '?v=20261216f') >= 0 || (h.indexOf(f + '?v=20261216g') >= 0 || h.indexOf(f + '?v=20261217a') >= 0 || h.indexOf(f + '?v=20261217b') >= 0 || h.indexOf(f + '?v=20261217c') >= 0))))))), f));
+  assert.ok(['3.10.49', '3.10.50', '3.10.51', '3.10.52', '3.10.53', '3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58'].includes(OV.schema.pageVersion), OV.schema.pageVersion);
 });
