@@ -218,7 +218,7 @@
     LAST_AUTO = autoDecline(state, q, was);
     return q;
   }
-  function setUw(state, path, value) { var q = quoteAt(state, path); if (!q || q.counterOf || (value !== null && !schema.uwLabel[value])) return null; q.uw = value; return q; }
+  function setUw(state, path, value) { var q = quoteAt(state, path); if (!q || q.counterOf || (value !== null && !schema.uwLabel[value])) return null; q.uw = value; if (value !== null) q.statusBy = 'person'; return q; }          // Studio 3.10.59 (item 3): an underwriting step Paul picks by hand is his: a Load never changes it
   /* Studio 3.9.4 (item 1a): one choice of the Presentation's status list (calc.STATUS_CHOICES): the client's decision and, for an accepted quote, the underwriting outcome. Returns the quote. */
   function setStatusChoice(state, path, id) {
     var q = quoteAt(state, path), c = (calc.STATUS_CHOICES || []).filter(function (x) { return x.id === id; })[0]; if (!q || !c) return null;
@@ -982,6 +982,7 @@
     if (calc.tieCounters) calc.tieCounters(s);
     if (calc.dedupeDocs) calc.dedupeDocs(s);
     if (calc.onePolicyPerNumber) calc.onePolicyPerNumber(s);          // Studio 3.10.52 (fault 1): one card per insurer and number (the Astute's number with its product code)
+    if (calc.whyBaseAll) calc.whyBaseAll(s);          // Studio 3.10.59 (item 1): a reason saved before 3.10.59 is checked against today's status and numbers
     if (calc.oneInvestPerNumber) calc.oneInvestPerNumber(s);          // Studio 3.10.34 (item 9): one item per provider and number (a number read with its zeros lost)                                                                 // Studio 3.10.24 (item 6): one copy of an investment or a proposal (the newest)                                                              // Studio 3.10.23 (fix 1): a counter offer opens on its countered quote's policy
     return s;
   }

@@ -31,7 +31,8 @@ srv.listen(0, async () => {
     await p.goto(addr + 'overview.html'); await p.waitForTimeout(900); if (await p.$('#restoreDraft')) await p.click('#restoreNew');
     await p.evaluate(t => OV.app.openText(t, 'WR Overview - (Voss, Lena) - updated 16.12.26.json'), json(st)); await p.waitForTimeout(400);
     await p.evaluate(k => { OV.app.go(k); OV.app.openAll && OV.app.openAll(); }, KEY); await p.waitForTimeout(400);
-    const sd = await p.evaluate(() => { const t = document.querySelector('#main textarea[data-p$=".why"]'); return { box: !!t, val: t ? t.value : '', lab: t ? (t.closest('label') || t.parentNode).textContent : '', head: document.querySelector('#main').innerText.replace(/\s+/g, ' ') }; });
+    const sd = await p.evaluate(() => { const t = document.querySelector('#main textarea[data-p$=".why"]'), w = document.querySelector('#main [data-whybox] .whytext');          /* 3.10.59: the reason is shown with Edit and Clear; the box opens on Edit */
+      return { box: !!(t || w), val: t ? t.value : w ? w.textContent : '', lab: t ? (t.closest('label') || t.parentNode).textContent : w ? w.closest('[data-whybox]').textContent : '', head: document.querySelector('#main').innerText.replace(/\s+/g, ' ') }; });
     ok(sd.box && sd.val === WHY && /Why this quote/.test(sd.lab), 'Studio (a): the Why this quote box on the quote card holds the typed note: ' + JSON.stringify([sd.box, sd.val]));
     ok(/Starts 01\/02\/2027/.test(sd.head), 'Studio (b): Starts 01/02/2027 beside the premium on the quote heading');
     const pdf = await p.evaluate(() => OV.app.makePdf().output()).then(x => x.replace(/\\([()])/g, '$1'));

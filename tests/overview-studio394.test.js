@@ -126,7 +126,7 @@ test('(3) Paul\'s own status always wins; a quote of THIS review is never judged
 });
 
 test('(1a) the Presentation\'s status list is the Studio\'s own statuses plus Not accepted; a choice is the adviser\'s and survives Save and Open', () => {
-  assert.deepStrictEqual(calc.STATUS_CHOICES.map(c => c.l), ['Pending client decision', 'Accepted · Pending underwriting', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)', 'Not accepted']);
+  assert.deepStrictEqual(calc.STATUS_CHOICES.map(c => c.l), ['Pending client decision', 'Accepted · Pending underwriting', 'Accepted · Reduction in progress', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)', 'Not accepted']);
   const s = LV.build(OV), q = withOld(s), path0 = 'blocks.svFna.quotes.' + s.blocks.svFna.quotes.indexOf(q);
   store.setStatusChoice(s, path0, 'uw:loadings');
   assert.deepStrictEqual([q.status, q.uw, q.statusBy], ['accepted', 'loadings', 'person']);
@@ -154,6 +154,6 @@ test('(2) Wealth Revolution, Paul or WR in any spelling is "Paul Kafentzis"; ano
 });
 
 test('version 3.9.4, contract revision kk (one optional key, statusBy)', () => {
-  assert.match(OV.schema.pageVersion, /^(3\.9\.4|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58))?)$/);
+  assert.match(OV.schema.pageVersion, /^(3\.9\.4|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59))?)$/);
   assert.ok(/Revision kk/.test(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8')));
 });

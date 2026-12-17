@@ -73,7 +73,7 @@ srv.listen(0, async () => {
   const st0 = await state(); ok(st0.status === 'pending' && st0.uw === null, '1. a new quote starts pending with no underwriting step');
   await p.selectOption(Q('fna', 0, 'status'), 'accepted'); await p.waitForTimeout(250);
   const uwOpts = await p.$$eval(Q('fna', 0, 'uw') + ' option', os => os.map(o => o.textContent.trim()));
-  ok(JSON.stringify(uwOpts) === JSON.stringify(['Pending underwriting', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)']), '1. Accepted opens the underwriting step with its seven choices: ' + uwOpts.join(' | '));
+  ok(JSON.stringify(uwOpts) === JSON.stringify(['Pending underwriting', 'Reduction in progress', 'Accepted at standard rates', 'Accepted with loadings', 'Accepted with exclusions', 'Accepted with loadings and exclusions', 'Declined (health)', 'Declined (other)']), '1. Accepted opens the underwriting step with its choices (3.10.59: Reduction in progress after Pending underwriting): ' + uwOpts.join(' | '));
   ok((await state()).uw === 'pending' && /^Accepted\s·\sPending underwriting$/.test(await badge('fna')), '1. Accepted goes to underwriting by itself and the badge says so: "' + await badge('fna') + '"');
   ok(!(await p.$('#main .uwblock')), '1. pending underwriting shows no terms yet');
   await p.selectOption(Q('fna', 0, 'uw'), 'standard'); await p.waitForTimeout(250);

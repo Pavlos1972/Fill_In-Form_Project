@@ -3044,11 +3044,17 @@
     });
     return out;
   }
+  /* Studio 3.10.59 (item 3): a servicing reduction quote: its kind (servicing reduced / reduction), or its own file name or the signed copy's name says a servicing reduced / reduction quote */
+  function reductionQuote(q, name) {
+    if (q.kind === 'svreduced' || q.kind === 'svreduction') return true;
+    return [name, q.src && q.src.file].some(function (n) { var m = SERV_NAMED.exec(String(n || '').toLowerCase().replace(/_/g, ' ')); return !!(m && /^reduc/.test(m[2])); });
+  }
   function signedCopies(state, files) {
     var out = [], all = calc.rawAll(state).filter(function (q) { return q && !q.removed && qkey(q.number); });
     (files || []).forEach(function (f) {
       var name = String(f && f.name || ''), dir = ((f && f.rel) || []).join(' \\ '), low = name.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, '');
-      if (!(SIGNED_WORD.test(low) || /quotes?\s*\(?\s*accepted\s*\)?/i.test(dir))) return;
+      var accDir = /quotes?\s*\(?\s*accepted\s*\)?/i.test(dir), signedNm = SIGNED_WORD.test(low);          // Studio 3.10.59 (item 3)
+      if (!(signedNm || accDir)) return;
       var nums = (name.match(/\d{6,12}/g) || []).map(qkey);
       /* Studio 3.10.36 (D8, the Fix Skills chat's sweep): a signed servicing quote named by its POLICY number and premium ('Lib_Serv_Quote_-_<policyNo>_-_R<prem>_-_dd.mm.yy_-_(<I S>) - signed'): the servicing quote on that policy whose
          premium is the name's to the cent, or (Liberty) the name's + the R15 admin charge, is the one signed; only when exactly one quote fits */
@@ -3062,6 +3068,9 @@
         if (q.signedFile !== name && (!q.src || q.src.file !== name)) { q.signedFile = name; if (out.indexOf(q) < 0) out.push(q); }
         /* Studio 3.10.32 (item 4): a signed copy (signed in its name, or in Quotes (Accepted)) makes THAT quote accepted (never one Paul decided himself; the Pending competitors are declined by the acceptance rule) */
         if (q.statusBy !== 'person' && q.status !== 'accepted' && (q.signedFile === name || (q.src && q.src.file === name))) { var was = q.status; q.status = 'accepted'; q.statusBy = 'signed'; if (!q.counterOf && !schema.uwLabel[q.uw]) q.uw = 'pending'; if (store.autoDecline) store.autoDecline(state, q, was); if (out.indexOf(q) < 0) out.push(q); }
+        /* Studio 3.10.59 (item 3, Paul 17/12 15:13 and 15:16): a SERVICING REDUCTION quote whose SIGNED copy is in Quotes (Accepted) is 'Accepted \u00b7 Reduction in progress' (uw 'reduction'), not Pending underwriting; an unsigned
+           copy there, a signed copy elsewhere and every other kind keep the rule above; never a status or underwriting step Paul chose by hand */
+        if (accDir && signedNm && !q.counterOf && q.status === 'accepted' && q.statusBy !== 'person' && (!q.uw || q.uw === 'pending') && (q.signedFile === name || (q.src && q.src.file === name)) && reductionQuote(q, name)) { q.uw = 'reduction'; if (out.indexOf(q) < 0) out.push(q); }
       });
     });
     return out;
