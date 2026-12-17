@@ -3,6 +3,7 @@
 > Read this after a compaction, with `CLAUDE.md`. Do not re-read everything from the beginning. Search `docs/HISTORY.md` for any detail.
 > Updated before each compaction and with each build. Invented names and figures only (rule 7).
 
+## BRIEF STUDIO 3.10.57 (17 Dec, Paul's GO 09:59): cancellation in progress (a '(Cancelled)' folder name alone no longer hides; only the insurer's confirmation letter or a newer Astute not-live status; note + typed date; Save notes the Fact Find row; hidden items come back) and 'Your Risk policies' heading. EXPLAINED BACK; waits for Paul's 'build'. PR 219 (privacy) still open on this branch: 3.10.57 code stays local until PR 219 is merged (rule 37), unless Paul says otherwise.
 ## Who and where
 
 - I am **Chat 7**, the builder. Branch `claude/wonderful-volta-fm3hql` only. Only **the Fix Skills chat (WR Skills Fixes 1)** relays to me; messages go through Paul.
@@ -10,9 +11,9 @@
 - Paul's standing instruction (11/12 14:09): keep this chat compacted to save tokens; replies plain, short, tabulated.
 - A build ready to retest ends with "FROM CHAT 7 - ... READY FOR RETEST" (branch, commit, tests, what to retest). A release ends with the FOR THE FIX SKILLS CHAT block (routine step 8).
 
-## NEXT AFTER 3.10.56 (Paul 16/12 21:06): history NOT rewritten; replace Paul's own e-mail addresses in the voice tests and the README with invented ones, a privacy commit with no version change, full suites green, its own pull request, Paul's own typed 'merge'.
+## PRIVACY COMMIT BUILT (17 Dec), its own pull request waits for Paul's typed 'merge'. Was: NEXT AFTER 3.10.56 (Paul 16/12 21:06): history NOT rewritten; replace Paul's own e-mail addresses in the voice tests and the README with invented ones, a privacy commit with no version change, full suites green, its own pull request, Paul's own typed 'merge'.
 
-## STUDIO 3.10.56 BUILT, READY FOR RETEST (16 Dec, Paul's 'build'): rule 52, insurer-document terms and reasons confirmed on Load, printed and presented; saved files repaired on open (guard.terms52 note); no key, tags 20261216g. Brief in `docs/HISTORY.md` section 0.
+## STUDIO 3.10.56 RELEASED (17 Dec, PR 218, `e6ea5a9`, deploy success; Paul's merge before the retest). INSTALLED 17 Dec (fingerprint `f5d17604907adf8a`), two real clients loaded and saved with 0 red checks. Build nothing new. Was: BUILT, READY FOR RETEST (16 Dec, Paul's 'build'): rule 52, insurer-document terms and reasons confirmed on Load, printed and presented; saved files repaired on open (guard.terms52 note); no key, tags 20261216g. Brief in `docs/HISTORY.md` section 0.
 
 ## STUDIO 3.10.55 RELEASED (PR 217, `7d6e330`, deploy success; INSTALLED 16/12 19:30, fingerprint f13e4b4950fce1e3; nothing to build, FREEZE). Built (16 Dec, Paul's 'build'): ONE QUOTE = ONE SCREEN in the Presentation (rule 51): fit() skips paginate() on QUOTE_TABS, stage .pscroll scrolls; tags 20261216f; ADDED (Paul 17:33): one policy's own tab and any ONE table (paginate splits only table.pols and card grids) never split, scrolls. RETEST PASSED on ef866b1 (WR Skills Fixes 1, 19:15); waiting for Paul's typed 'merge'. Old 3.10.54 app copy: scratchpad old31054/app. Cause: paginate() in ov-present.js splits a table.std into 'Lines' row pages.
 ## STUDIO 3.10.54 RELEASED (PR 216, `d5cdc32`, deploy success; waiting for the install and retest). Built (16 Dec, Paul's "build"): quotes in date order (rule 50) via `calc.byDate` in calc.shownQuotes, shownProposed, ov-ui svPolicies / nbQuotes, ov-pdf nbQuotes / servicing groups, ov-present svMembers; tags 20261216e; no key; READY FOR RETEST, then Paul's typed "merge". Old 3.10.53 app copy: scratchpad old31053/app.

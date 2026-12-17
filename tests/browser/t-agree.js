@@ -8,7 +8,7 @@ const dir = process.argv[3];
     ['client: same, Claude says nothing', ['my personal email address is also correct'], 'confirmed', 'none'],
     ['client: same, Claude unreachable', ['my personal email address is also correct'], 'confirmed', 'fail'],
     ['client: "yes my personal email address is correct"', ['yes my personal email address is correct'], 'confirmed', 'ask'],
-    ['adviser read-back with the address is NOT agreement', ['so your personal email address is paul1.kafentzis@gmail.com is that correct'], 'verify', 'confirm'],
+    ['adviser read-back with the address is NOT agreement', ['so your personal email address is paul1.kafentzis@example.com is that correct'], 'verify', 'confirm'],
     ['adviser: "your personal email address is correct?" is a question', ['is your personal email address correct?'], 'verify', 'confirm'],
     ['client: "I confirm my personal email address is correct"', ['I confirm my personal email address is correct'], 'confirmed', 'ask'],
     ['work email statement does not confirm the personal one', ['my work email address is correct'], 'verify', 'none'],
@@ -32,7 +32,7 @@ const dir = process.argv[3];
       };
     }, mode);
     await p.click('#btnVoice'); await p.waitForTimeout(200);
-    await p.evaluate(() => { const s = FF.app.state; s.f.fname.v = 'Paul'; s.f.sname.v = 'Kafentzis'; s.f.pemail.v = 'paul1.kafentzis@gmail.com'; s.f.pemail.st = 'verify'; s.f.wemail.v = 'paulk@liferisk.co.za'; s.f.wemail.st = 'confirmed'; FF.app.redraw(); });
+    await p.evaluate(() => { const s = FF.app.state; s.f.fname.v = 'Paul'; s.f.sname.v = 'Kafentzis'; s.f.pemail.v = 'paul1.kafentzis@example.com'; s.f.pemail.st = 'verify'; s.f.wemail.v = 'paulk@example.co.za'; s.f.wemail.st = 'confirmed'; FF.app.redraw(); });
     for (const l of lines) { await p.evaluate(x => FF.app.voiceHear(x), l); await p.waitForTimeout(250); }
     const st = await p.evaluate(() => FF.app.state.f.pemail.st);
     const ok = st === want; if (!ok) bad++;
