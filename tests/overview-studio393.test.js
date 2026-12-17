@@ -137,7 +137,7 @@ test('(5) the panel has NO voice: no microphone, speech or dictation code; the S
 });
 
 test('version 3.9.3', () => {
-  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57))?$/);
+  assert.match(OV.schema.pageVersion, /^3\.9\.[34]$|^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58))?$/);
 });
 
 /* The Fix Skills chat's pre-test of 3.9.3 (a real scanned Cover Summary): its ONLY smoker text is the life assured's line on page 1, "Name: <name> (male, non-smoker)". */

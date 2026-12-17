@@ -135,9 +135,9 @@ test('(2) the heading: "Your Risk policies" with more than one policy, "Your ris
 });
 
 test('(3) the version and the tags: Studio 3.10.57; contract revision ttt (cancelling); no rule 49 name changes', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.57');
+  assert.ok(['3.10.57', '3.10.58'].includes(schema.pageVersion), schema.pageVersion);
   const html = app('overview.html');
-  ['ov-schema.js', 'ov-calc.js', 'ov-store.js', 'ov-docs.js', 'ov-ui.js', 'ov-pres.js', 'ov-pdf.js', 'ov-present.js', 'folders.js'].forEach(f => assert.ok(html.indexOf('js/' + f + '?v=20261217a') >= 0, f));
+  ['ov-schema.js', 'ov-calc.js', 'ov-store.js', 'ov-docs.js', 'ov-ui.js', 'ov-pres.js', 'ov-pdf.js', 'ov-present.js', 'folders.js'].forEach(f => assert.ok(html.indexOf('js/' + f + '?v=20261217a') >= 0 || html.indexOf('js/' + f + '?v=20261217b') >= 0, f));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(p => assert.ok(app(p).indexOf('js/folders.js?v=20261217a') >= 0, p));
   assert.ok(html.indexOf('css/overview.css?v=20261217a') >= 0);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8'), /revision ttt[\s\S]{0,400}cancelling/i);

@@ -68,6 +68,12 @@
             if (differs(m, c.cost)) { add('quote.children', block, where, nm + ': the quote has ' + fmtR(m) + ' a month; the Fact Find has ' + fmtR(c.cost) + ' (the quote wins: correct the Fact Find).', l.id); bad++; }
             if (!bad) matched[l.id] = 1;
           });
+          /* Studio 3.10.58: a generic debt line ('Bond') whose cover and instalment are TWO OR MORE Fact Find debts' is never guessed: one amber line names them (the line keeps its printed words) */
+          lines.forEach(function (l) {
+            if (l.type !== 'debt' || (l.typed && (l.typed.debt || l.typed.bank)) || (l.via && l.via.debt === 'from the Fact Find') || !calc.debtGeneric(l.docDebt || l.debt)) return;
+            var tw = calc.figureDebts(l, facts.debts || []); if (tw.length < 2) return;
+            add('debt.twin', block, where, (l.debt || 'Debt') + ': ' + tw.length + ' Fact Find debts have this cover (' + fmtR(calc.lineVal(l, 'life', 'lump')) + ') and instalment (' + fmtR(calc.lineVal(l, 'life', 'monthly')) + '): ' + tw.map(function (d) { return (d.desc || d.type || 'a debt') + (d.prov ? ' (' + d.prov + ')' : ''); }).join(', ') + '. Not guessed: type the debt and its bank on the line.', l.id, 'Which Fact Find debt? ' + tw.length + ' have these figures');
+          });
           mk.missing.forEach(function (c) { if (figures || mk.pairs.length || mk.extra.length) add('quote.children', block, where, fullName(c) + ' is in the Fact Find, not in the quote.'); });
           mk.extra.forEach(function (l) { if (l.name || l.sname) add('quote.children', block, where, fullName(l) + ' is in the quote, not in the Fact Find.', l.id); });
           md.pairs.forEach(function (p) {
@@ -538,7 +544,7 @@
     var debts = lines.filter(function (l) { return l.type === 'debt'; }), used = {}, usedD = {}, pairs = [];
     var near = function (a, b) { return isNum(a) && isNum(b) && b > 0 && Math.abs(a - b) < 1; };
     ffDebts.forEach(function (d, i) {
-      var c = debts.filter(function (l) { if (used[l.id] || !near(calc.lineVal(l, 'life', 'lump'), d.bal)) return false; var a = calc.termMonths(l.term), b = calc.termMonths(d.term); return a == null || b == null || a === b; });
+      var c = debts.filter(function (l) { if (used[l.id] || !near(calc.lineVal(l, 'life', 'lump'), d.bal)) return false; var a = calc.termMonths(l.term), b = calc.termMonths(d.term); return a == null || b == null || a === b || calc.debtByFigures(l, d, ffDebts); });          /* Studio 3.10.58: or its cover AND instalment are this one debt's, the quote's words generic */
       if (c.length === 1) { pairs.push({ line: c[0], ff: d, byAmount: true }); used[c[0].id] = 1; usedD[i] = 1; }
     });
     var rest = calc.matchDebts(debts.filter(function (l) { return !used[l.id]; }), ffDebts.filter(function (d, i) { return !usedD[i]; }), { byKind: false }).pairs;
@@ -608,7 +614,7 @@
       var covered = function (x) { var ws = words([x.desc, x.type, x.prov].join(' ')); return words(l.debt).every(function (t) { return ws.some(function (w) { return w === t || (t.length >= 3 && w.indexOf(t) === 0) || (w.length >= 3 && t.indexOf(w) === 0); }); }); };
       return !!mine.length && covered(d) && ffDebts.filter(covered).length === 1;
     };
-    var isDebt = function (l, d) { return named(l, d) || calc.debtIs(l, d, ffDebts); };          /* Studio 3.8 (Paul, item 7): by its name, else its balance and term */
+    var isDebt = function (l, d, o) { return named(l, d) || calc.debtIs(l, d, ffDebts) || (!!(o && o.kind) && calc.debtByFigures(l, d, ffDebts)); };          /* Studio 3.10.58: a QUOTE's generic line with this debt's cover and instalment */          /* Studio 3.8 (Paul, item 7): by its name, else its balance and term */
     owners.forEach(function (o) {
       var lines = calc.activeLines(o), pairs = debtPairs(o, lines, ffDebts), mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
       if (!o.kind) lines.forEach(function (l) {          /* Studio 3.10.24 (item 1): a schedule's own debt name comes back (a file 3.10.22 renamed), and a bank the current Fact Find gave it goes */
@@ -622,20 +628,20 @@
       pairs.forEach(function (p) {
         var l = p.line, d = p.ff, wasBlank = blank(l.debt), kind = !!p.byKind;          /* Studio 3.10.22 (F): matched by kind (the one home loan of each): the Fact Find's name, bank and payer rule; the printed cover stays */
         if (wasBlank && (d.desc || d.type)) { l.debt = d.desc || d.type; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
-        if (blank(l.bank) && d.prov && (wasBlank || kind || isDebt(l, d))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
+        if (blank(l.bank) && d.prov && (wasBlank || kind || isDebt(l, d, o))) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
         else if (kind && d.prov && !blank(l.bank) && norm(l.bank) !== norm(d.prov) && !(l.typed && l.typed.bank) && !(l.via && l.via.bank === 'typed') && !(l.oldsrc && l.oldsrc.bank)) { l.bank = d.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; n++; }
         /* Studio 3.10.16 (item 2, Paul's rule B4): the debt line's NAME is the matched Fact Find debt's (the quote or schedule may print an old town); the match stays as before (its name, else its balance and term) and the bank
            rule B3 is untouched. What the document printed is kept in docDebt (named in Checks only); a name Paul typed is never replaced. */
         var ffn = String(d.desc || d.type || '').trim();
-        if (!wasBlank && ffn && norm(l.debt) !== norm(ffn) && (kind || isDebt(l, d)) && !(l.typed && l.typed.debt)) { if (blank(l.docDebt)) l.docDebt = l.debt; l.debt = ffn; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
+        if (!wasBlank && ffn && norm(l.debt) !== norm(ffn) && (kind || isDebt(l, d, o)) && !(l.typed && l.typed.debt)) { if (blank(l.docDebt)) l.docDebt = l.debt; l.debt = ffn; l.via = l.via || {}; l.via.debt = 'from the Fact Find'; n++; }
       });
       if (o.kind) lines.filter(function (l) { return l.type === 'debt' && !blank(l.bank) && !(l.oldsrc && l.oldsrc.bank); }).forEach(function (l) {          // Studio 3.10.24 (retest fault 1): a schedule's own bank is never taken away for another Fact Find debt's
-        var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (own.byKind || isDebt(l, own.ff) || (l.via && l.via.debt));
+        var own = mine(l), ok = own && norm(own.ff.prov) === norm(l.bank) && (own.byKind || isDebt(l, own.ff, o) || (l.via && l.via.debt));
         if (ok) return;
         var fromPage = l.via && l.via.bank === 'from the Fact Find';
-        var other = pairs.some(function (p) { return p.line !== l && norm(p.ff.prov) === norm(l.bank); }) && !ffDebts.some(function (d) { return norm(d.prov) === norm(l.bank) && isDebt(l, d); });
+        var other = pairs.some(function (p) { return p.line !== l && norm(p.ff.prov) === norm(l.bank); }) && !ffDebts.some(function (d) { return norm(d.prov) === norm(l.bank) && isDebt(l, d, o); });
         if (fromPage || other || calc.foreignBank(state, l)) { delete l.bank; if (l.via) { delete l.via.bank; if (!Object.keys(l.via).length) delete l.via; } n++;
-          var o2 = mine(l); if (o2 && o2.ff.prov && isDebt(l, o2.ff)) { l.bank = o2.ff.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; } }          // Studio 3.5.6: then its own Fact Find debt's bank, if the Fact Find has one
+          var o2 = mine(l); if (o2 && o2.ff.prov && isDebt(l, o2.ff, o)) { l.bank = o2.ff.prov; l.via = l.via || {}; l.via.bank = 'from the Fact Find'; } }          // Studio 3.5.6: then its own Fact Find debt's bank, if the Fact Find has one
       });
     });
     return n;
