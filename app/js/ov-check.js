@@ -54,6 +54,8 @@
         { var ac = calc.acceptanceOf(state, q); if (ac && !ac.verdict) add('accept.unconfirmed', block, where, ac.why, null, 'Acceptance not confirmed'); }          // Studio 3.9.4 (Paul 05/12, item 3): the Studio screen only, never the Presentation
         { var ws = calc.whyStale && calc.whyStale(state, q); if (ws) add('why.stale', block, where, 'Why this quote was written before ' + ws.join(' and ') + ' - check it still holds (Edit, Clear or tick Still correct on the quote).', null, 'Why this quote: check it still holds'); }          // Studio 3.10.59 (item 1, Paul 17/12 15:06): the Studio only; the text is never changed by itself
         if (cf) add('accept.second', block, where, 'Another quote is also accepted (' + cf.others.map(qLabel).join(' and ') + '): only one quote can be accepted, unless this is a deliberate second policy alongside the first (tick that on the quote).');
+        { var dt = calc.deathSrcs(state, q), dl0 = lines.filter(function (l) { return l.type === 'death'; })[0], dm0 = dl0 && calc.lineVal(dl0, 'life', 'monthly');
+          if (dt && dt.twin && !(isNum(dm0) && dm0 > 0)) add('death.twin', block, where, 'Death-related income portion: ' + dt.twin.length + ' sources with the same lump sum (' + fmtR(calc.lineVal(dl0, 'life', 'lump')) + ') give different figures: ' + dt.twin.map(function (s) { return s.from.replace(/^from /, '').replace(/, same lump sum$/, '') + ' gives ' + fmtR(s.v); }).join(', ') + '. Not guessed: type the income portion on the line.', dl0.id, 'Income portion: two sources differ'); }          // Studio 3.10.61
         calc.guideMissing(q).forEach(function (nm) { add('guide.missing', block, where, nm + ' is on the quote but not in the ' + calc.guideLine(q).text.replace(/^Product guide: /, '') + ' product guide.'); });          // Studio 3.10.3 (item 6)
         if (kind === 'fna' && isNum(h.netIncome) && figures) {
           [['life', t.life.monthly, 'Life cover'], ['lsd', t.lsd.monthly, 'Lump sum disability'], ['ip', t.ip.monthly, 'Income protector']].forEach(function (x) {
@@ -761,19 +763,38 @@
       } if (!ql || !(ql.life && typeof ql.life === 'object') || !empty(ql.life.monthly) || (ql.st === 'confirmed' && ql.by === 'person') || (ql.typed && ql.typed['life.monthly']) || (ql.oldsrc && ql.oldsrc['life.monthly'])) return;
       var sv = calc.isServicing(q), pk = function (x) { return x.onPolicy ? String(x.onPolicy.id || x.onPolicy.number || '') : ''; };
       var fnas = calc.allQuotes(state).filter(function (f) { if (f.removed || f.counterOf || f.kind !== (sv ? 'svfna' : 'fna')) return false; if (sv && pk(f) !== pk(q)) return false; var a = yr(f), b = yr(q); if (a && b && a !== b) return false; var fl = deathOf(f), fm = fl && calc.lineVal(fl, 'life', 'monthly'); return isNum(fm) && fm > 0; });
-      if (fnas.length !== 1) return;
+      if (fnas.length !== 1 || deathTwin(state, q)) return;
       var fl = deathOf(fnas[0]), qlump = calc.lineVal(ql, 'life', 'lump'), flump = calc.lineVal(fl, 'life', 'lump');
       if (!isNum(qlump) || !isNum(flump) || Math.round(qlump) !== Math.round(flump)) return;          /* Studio 3.10.37 (8): an income portion belongs to its lump sum: copied only when the death-related lump sums match (R100,000 is not R319,000) */
       ql.life.monthly = calc.lineVal(fl, 'life', 'monthly'); ql.via = ql.via || {}; ql.via['life.monthly'] = 'from the FNA ' + (fnas[0].number || '') + ' of the same review'; n++;
     });
     return n;
   }
+  /* Studio 3.10.61 (Paul 17/12 17:41-17:42): every quote kind (a counter offer and a reduced COL too): a death-related line with a lump sum and no income portion of its own takes it from a matching source (calc.deathSrcs).
+     Only an empty box (blank, R0, Not found) or one this rule filled before; never one Paul typed or confirmed, nor the quote's own figure (e-mail, classic overview of its CP). Two sources with different figures: no guess. */
+  function deathFromQuote(state) {
+    var n = 0;
+    calc.allQuotes(state).forEach(function (q) {
+      if (!q || q.removed) return;
+      var d = calc.activeLines(q).filter(function (l) { return l.type === 'death'; }); if (d.length !== 1) return; var ql = d[0];
+      if (!(ql.life && typeof ql.life === 'object')) return; if (ql.st === 'confirmed' && ql.by === 'person') return; if (ql.typed && ql.typed['life.monthly']) return; if (ql.oldsrc && ql.oldsrc['life.monthly']) return;
+      var cur = ql.life.monthly, via = ql.via && ql.via['life.monthly'], mine = typeof via === 'string' && calc.DEATH_BORROW.test(via);
+      if (!mine && !(cur === null || cur === undefined || cur === '' || cur === 'Not found' || cur === calc.NO_INFO || cur === 0)) return;
+      var r = calc.deathSrcs(state, q), pk = r && r.pick;
+      if (!pk) { if (mine) { ql.life.monthly = null; delete ql.via['life.monthly']; n++; } return; }
+      if (mine && Math.round(cur * 100) === Math.round(pk.v * 100) && via === pk.from) return;
+      ql.life.monthly = pk.v; ql.via = ql.via || {}; ql.via['life.monthly'] = pk.from; n++;
+    });
+    return n;
+  }
+  function deathTwin(state, q) { var r = calc.deathSrcs(state, q); return !!(r && (r.twin || (r.pick && r.pick.parent))); }          // Studio 3.10.61: the older stand-ins never guess between two figures, nor beat the quote it comes from
   function deathFromPolicy(state) {
     var n = 0, pols = calc.active(state.blocks.policies.items).filter(function (p) { return /bright/i.test(String(p.insurer || '')); });
     var deathOf = function (x) { var d = calc.activeLines(x).filter(function (l) { return l.type === 'death'; }); return d.length === 1 ? d[0] : null; };
     calc.allQuotes(state).forEach(function (q) {
       if (q.removed || !/bright/i.test(String(q.insurer || (q.counterOf && (calc.parentOf(state, q) || {}).insurer) || ''))) return;
       var p = (calc.isServicing(q) || q.counterOf) ? calc.servicingPolicy(state, q) : null; if (!p && pols.length === 1) p = pols[0]; if (!p) return;
+      if (deathTwin(state, q)) return;
       var ql = deathOf(q), pl = deathOf(p); if (!ql || !pl) return;
       var qv = calc.lineVal(ql, 'life', 'lump'), pv = calc.lineVal(pl, 'life', 'lump'), pm = calc.lineVal(pl, 'life', 'monthly');
       if (!isNum(qv) || !isNum(pv) || Math.round(qv * 100) !== Math.round(pv * 100) || !isNum(pm) || !(pm > 0)) return;
@@ -808,6 +829,7 @@
     n += calc.settleOther(state);          // Studio 3.10.25 (item 3): an empty second will / legacy item of the same provider merged
     n += deathFromPolicy(state);          // Studio 3.10.24 (item 3): a quote with the policy's death-related lump sum takes the policy's income portion
     n += deathFromFna(state);
+    n += deathFromQuote(state);          // Studio 3.10.61: the quote it comes from, or the same lump sum on another quote of this review or the current policy
     n += debtBankFromFna(state);          // Studio 3.10.36 (D12): a quote's debt with no bank takes the bank of the same debt on the FNA of the same review, else the Fact Find's          // Studio 3.10.36 (D11): a reduced or shortfall quote with no income portion of its own takes the FNA of the same review's
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) { n += calc.settleWol(x); });          // Studio 3.10.7 (Paul 10:25): 99/99/9999 is whole of life (WOL), also in a file saved before
     n += calc.settleFees(state);          // Studio 3.10.2 (item 2): the BrightRock policy fee in every premium, also in a file saved before
