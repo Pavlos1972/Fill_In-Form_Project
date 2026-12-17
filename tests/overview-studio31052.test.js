@@ -112,15 +112,17 @@ test('(3) a Fact Find row whose policy folder is "Lib Life - <no> - (Cancelled)"
 /* a folder as the browser gives it: entries() of [name, handle] */
 function dirH(name, kids) { return { kind: 'directory', name, async *entries() { for (const [n, v] of Object.entries(kids)) yield [n, typeof v === 'string' ? { kind: 'file', name: n } : dirH(n, v)]; } }; }
 
-test('(3) the policy\'s own cancellation letter in a live-named folder is enough: the folder is not live (its files never listed); a letter of another number, or older than a newer schedule, is not', async () => {
+test('(3) the policy\'s own SIGNED cancellation letter (a request, 3.10.57) keeps the policy live, cancelling; a letter of another number, or older than a newer schedule, is nothing', async () => {
   const top = dirH('Example, Pat', {
     ['Lib Life - ' + LIB]: { ['Lib Policy Schedule - ' + LIB + ' - 01.03.24.pdf']: 'x', 'Cancellations': { ['Lib Cancellation Letter - ' + LIB + ' - 05.10.26 - signed.pdf']: 'x' } },
     ['OM Greenlight - ' + OM]: { ['OM Greenlight Policy Schedule - ' + OM + ' - 15.03.24.pdf']: 'x', ['Cancellation of policy 55500011 - 01.02.24.pdf']: 'x' },
     ['BR Personal Covers - ' + BR]: { ['BR Policy Schedule - ' + BR + ' - 01.11.26.pdf']: 'x', ['BR Cancellation Letter - ' + BR + ' - 01.06.25.pdf']: 'x' }
   });
   const scan = await F.policyScan({ handle: top, parts: ['Example, Pat'] }, { ms: 5000 });
-  assert.ok(!scan.groups.some(g => g.name === 'Lib Life - ' + LIB), 'the Liberty folder is not a live policy folder');
-  assert.ok(scan.notLive.some(x => x.name === 'Lib Life - ' + LIB && x.p.status === 'cancelled' && /Cancellation Letter/.test(x.cancelLetter || '')), 'it is listed as not live, with its letter');
+  /* Studio 3.10.57 (Paul 17/12): a SIGNED cancellation letter is the client's REQUEST, not the insurer's confirmation: the policy stays, 'Cancellation in progress' (tests/overview-studio31057.test.js) */
+  const lg = scan.groups.filter(g => g.name === 'Lib Life - ' + LIB)[0];
+  assert.ok(lg && lg.cancelling && /Cancellation Letter/.test(lg.cancelling.request || '') && lg.cancelling.since === '05/10/2026', 'the Liberty folder stays a live policy folder, cancellation in progress, with its request');
+  assert.ok(!scan.notLive.some(x => x.name === 'Lib Life - ' + LIB), 'it is not listed as not live');
   assert.ok(scan.groups.some(g => g.name === 'OM Greenlight - ' + OM), 'a letter about ANOTHER policy number does not cancel this one');
   assert.ok(scan.groups.some(g => g.name === 'BR Personal Covers - ' + BR), 'a schedule issued after the letter shows the policy went on');
 });
@@ -164,5 +166,5 @@ test('(4) once read, the signed-only quote is ACCEPTED (statusBy signed) and its
   docs.signedCopies(s, acc);
   assert.strictEqual(red.status, 'accepted'); assert.strictEqual(red.statusBy, 'signed');
   assert.notStrictEqual(other.status, 'pending', 'its Pending competitor is declined');
-  assert.ok(['3.10.52', '3.10.53', '3.10.54', '3.10.55', '3.10.56'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
+  assert.ok(['3.10.52', '3.10.53', '3.10.54', '3.10.55', '3.10.56', '3.10.57'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
 });

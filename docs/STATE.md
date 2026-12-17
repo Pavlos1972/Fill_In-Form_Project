@@ -3,7 +3,7 @@
 > Read this after a compaction, with `CLAUDE.md`. Do not re-read everything from the beginning. Search `docs/HISTORY.md` for any detail.
 > Updated before each compaction and with each build. Invented names and figures only (rule 7).
 
-## BRIEF STUDIO 3.10.57 (17 Dec, Paul's GO 09:59): cancellation in progress (a '(Cancelled)' folder name alone no longer hides; only the insurer's confirmation letter or a newer Astute not-live status; note + typed date; Save notes the Fact Find row; hidden items come back) and 'Your Risk policies' heading. EXPLAINED BACK; waits for Paul's 'build'. PR 219 MERGED (17 Dec, `13cc66e`); Paul's 'build' given: 3.10.57 being BUILT.
+## BRIEF STUDIO 3.10.57 (17 Dec, Paul's GO 09:59): cancellation in progress (a '(Cancelled)' folder name alone no longer hides; only the insurer's confirmation letter or a newer Astute not-live status; note + typed date; Save notes the Fact Find row; hidden items come back) and 'Your Risk policies' heading. EXPLAINED BACK; waits for Paul's 'build'. PR 219 MERGED (17 Dec, `13cc66e`); Paul's 'build' given: 3.10.57 BUILT (17 Dec; contract revision ttt `cancelling`, reader 3.10.38, tags `20261217a`; details `docs/HISTORY.md` section 0); READY FOR RETEST (npm test 2,293/0; browser suite 4,613 checks, 0 scripts failed; both goldens unchanged); no merge before Paul types 'merge'.
 ## Who and where
 
 - I am **Chat 7**, the builder. Branch `claude/wonderful-volta-fm3hql` only. Only **the Fix Skills chat (WR Skills Fixes 1)** relays to me; messages go through Paul.
