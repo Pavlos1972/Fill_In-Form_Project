@@ -1507,7 +1507,14 @@
   function quoteTerms(state, q) {
     var pt = q && q.printedTerms, std = !!(q && !q.counterOf && pt && (pt.status === 'none' || (pt.status === 'printed' && !termsCount({ loadings: pt.loadings, exclusions: pt.exclusions }))));
     var STD = { has: false, none: 'This quote prints no loadings or exclusions.', standard: true, warn: '', notYet: '', loadings: [], exclusions: [], src: null, item: { id: 'q-' + (q && q.id) } };
-    if (!isServicing(q)) return std ? STD : null;          // a new quote: the green label when its own terms page was read and prints none (a counter offer's terms come from its letter)
+    if (!isServicing(q)) {          /* Studio 3.10.60 (Paul 17/12 16:50): EVERY quote with a loading and/or exclusion gets the block (the red button): a counter offer / reduced COL from its letter, a new quote from its own printed terms, else its typed underwriting outcome */
+      var nq = quoteTermsItem(q);
+      if (!(nq && termsCount(nq.terms)) && q && !q.counterOf && termsCount(q.terms) && /^(loadings|exclusions|both)$/.test(String(q.uw || ''))) nq = { id: 'q-' + q.id, terms: { loadings: q.terms.loadings || [], exclusions: q.terms.exclusions || [], reason: q.terms.reason, src: { kind: 'own', file: (q.src && q.src.file) || '', page: null, number: q.number || '', date: q.date || '' } }, termsCheck: { status: 'printed', file: '', pages: [] } };
+      if (!(nq && termsCount(nq.terms))) return std ? STD : null;          // a new quote with none: the green label when its own terms page was read and prints none
+      var NT = policyTerms(nq); NT.warn = ''; NT.none = ''; NT.standard = false; NT.notYet = ''; NT.item = nq;
+      if (!NT.reason) { var nr = inheritedReason(state, q); if (nr) NT.reason = nr; }
+      return NT;
+    }
     var m = termsMatch(state, q), qi = quoteTermsItem(q), printed = qi && termsCount(qi.terms);
     if (!printed && !m) return std ? STD : null;          // a servicing quote on a policy with no terms
     var T = printed ? policyTerms(qi) : { has: false, loadings: [], exclusions: [], src: null };
