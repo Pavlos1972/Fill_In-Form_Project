@@ -36,7 +36,7 @@
   }
   function run(state, opts) {
     var out = [], tol = (state.settings && state.settings.tolerance) || 1, h = state.header || {}, std = (state.settings && state.settings.standards) || schema.STANDARDS;
-    var facts = state.factFind && state.factFind.facts, B = state.blocks;
+    var facts = state.factFind && state.factFind.facts, B = state.blocks, debtPrior0 = null;
     var matched = {};                                                                                    // the ids of the quote lines that are the same as a row of the Fact Find (child, debt)
     var ROW = null;          // Studio 3.1: the item or quote each check is about (row), so every amber row on the screen matches one line of the Checks panel
     function add(id, block, where, message, line, short, sev) { out.push({ id: id, severity: sev || 'amber', block: block, where: where, message: message, short: short || message, line: line || null, row: ROW }); }          // line: the id of the line the problem is about, so the screen can flag it and say why on the line (short: the words for the line)
@@ -71,8 +71,8 @@
           /* Studio 3.10.58: a generic debt line ('Bond') whose cover and instalment are TWO OR MORE Fact Find debts' is never guessed: one amber line names them (the line keeps its printed words) */
           lines.forEach(function (l) {
             if (l.type !== 'debt' || (l.typed && (l.typed.debt || l.typed.bank)) || (l.via && l.via.debt === 'from the Fact Find') || !calc.debtGeneric(l.docDebt || l.debt)) return;
-            var tw = calc.figureDebts(l, facts.debts || []); if (tw.length < 2) return;
-            add('debt.twin', block, where, (l.debt || 'Debt') + ': ' + tw.length + ' Fact Find debts have this cover (' + fmtR(calc.lineVal(l, 'life', 'lump')) + ') and instalment (' + fmtR(calc.lineVal(l, 'life', 'monthly')) + '): ' + tw.map(function (d) { return (d.desc || d.type || 'a debt') + (d.prov ? ' (' + d.prov + ')' : ''); }).join(', ') + '. Not guessed: type the debt and its bank on the line.', l.id, 'Which Fact Find debt? ' + tw.length + ' have these figures');
+            var tw = calc.quoteDebt(l, facts.debts || [], debtPrior0 || (debtPrior0 = calc.debtPrior(state))).twins; if (tw.length < 2) return;
+            add('debt.twin', block, where, (l.debt || 'Debt') + ': ' + tw.length + ' Fact Find debts fit this line (cover ' + fmtR(calc.lineVal(l, 'life', 'lump')) + ', instalment ' + fmtR(calc.lineVal(l, 'life', 'monthly')) + '): ' + tw.map(function (d) { return (d.desc || d.type || 'a debt') + (d.prov ? ' (' + d.prov + ')' : ''); }).join(', ') + '. Not guessed: type the debt and its bank on the line.', l.id, 'Which Fact Find debt? ' + tw.length + ' fit this line');
           });
           mk.missing.forEach(function (c) { if (figures || mk.pairs.length || mk.extra.length) add('quote.children', block, where, fullName(c) + ' is in the Fact Find, not in the quote.'); });
           mk.extra.forEach(function (l) { if (l.name || l.sname) add('quote.children', block, where, fullName(l) + ' is in the quote, not in the Fact Find.', l.id); });
@@ -539,12 +539,12 @@
      A current POLICY SCHEDULE: none. It shows the debt it prints (name, area, balance, term), which the client is still paying for; its instalment and bank come from the documents of that time (the classic overview, then an
      older Fact Find), never from the current Fact Find (3.10.22's rename by kind is reversed). A QUOTE (servicing, FNA, shortfall, reduced, counter offer, new business): its cover amounts as printed, but its debt is the CURRENT
      Fact Find's debt with the same amount (the debt cover = the balance) and term, never by name (a quote may carry a stale house name); a line no amount and term single out keeps the earlier name match. */
-  function debtPairs(o, lines, ffDebts) {
+  function debtPairs(o, lines, ffDebts, prior) {
     if (!o || !o.kind) return [];
     var debts = lines.filter(function (l) { return l.type === 'debt'; }), used = {}, usedD = {}, pairs = [];
     var near = function (a, b) { return isNum(a) && isNum(b) && b > 0 && Math.abs(a - b) < 1; };
     ffDebts.forEach(function (d, i) {
-      var c = debts.filter(function (l) { if (used[l.id] || !near(calc.lineVal(l, 'life', 'lump'), d.bal)) return false; var a = calc.termMonths(l.term), b = calc.termMonths(d.term); return a == null || b == null || a === b || calc.debtByFigures(l, d, ffDebts); });          /* Studio 3.10.58: or its cover AND instalment are this one debt's, the quote's words generic */
+      var c = debts.filter(function (l) { if (used[l.id]) return false; if (calc.debtByFigures(l, d, ffDebts, prior)) return true; if (!near(calc.lineVal(l, 'life', 'lump'), d.bal)) return false; var a = calc.termMonths(l.term), b = calc.termMonths(d.term); return a == null || b == null || a === b; });          /* Studio 3.10.58: or its cover AND instalment are this one debt's, the quote's words generic */
       if (c.length === 1) { pairs.push({ line: c[0], ff: d, byAmount: true }); used[c[0].id] = 1; usedD[i] = 1; }
     });
     var rest = calc.matchDebts(debts.filter(function (l) { return !used[l.id]; }), ffDebts.filter(function (d, i) { return !usedD[i]; }), { byKind: false }).pairs;
@@ -582,7 +582,7 @@
     calc.active(state.blocks.policies.items).concat(calc.allQuotes(state)).forEach(function (x) {
       if (x === o || x.removed || !/bright/i.test(String(x.insurer || ''))) return;
       var xd = dk(dateOf(x)); if (!xd || (ffd && xd >= ffd)) return;
-      var nowFF = {}; if (x.kind) debtPairs(x, calc.activeLines(x), (state.factFind && state.factFind.facts && state.factFind.facts.debts) || []).forEach(function (p) { nowFF[p.line.id] = 1; });          // a quote line that IS a current Fact Find debt holds the current Fact Find's figures
+      var nowFF = {}; if (x.kind) debtPairs(x, calc.activeLines(x), (state.factFind && state.factFind.facts && state.factFind.facts.debts) || [], calc.debtPrior(state)).forEach(function (p) { nowFF[p.line.id] = 1; });          // a quote line that IS a current Fact Find debt holds the current Fact Find's figures
       calc.activeLines(x).forEach(function (y) {
         if (y.type !== 'debt' || nowFF[y.id]) return;
         var yl = calc.lineVal(y, 'life', 'lump'); if (!isNum(yl) || Math.abs(yl - lump) >= 1) return;
@@ -614,9 +614,10 @@
       var covered = function (x) { var ws = words([x.desc, x.type, x.prov].join(' ')); return words(l.debt).every(function (t) { return ws.some(function (w) { return w === t || (t.length >= 3 && w.indexOf(t) === 0) || (w.length >= 3 && t.indexOf(w) === 0); }); }); };
       return !!mine.length && covered(d) && ffDebts.filter(covered).length === 1;
     };
-    var isDebt = function (l, d, o) { return named(l, d) || calc.debtIs(l, d, ffDebts) || (!!(o && o.kind) && calc.debtByFigures(l, d, ffDebts)); };          /* Studio 3.10.58: a QUOTE's generic line with this debt's cover and instalment */          /* Studio 3.8 (Paul, item 7): by its name, else its balance and term */
+    var prior = calc.debtPrior(state);
+    var isDebt = function (l, d, o) { return named(l, d) || calc.debtIs(l, d, ffDebts) || (!!(o && o.kind) && calc.debtByFigures(l, d, ffDebts, prior)); };          /* Studio 3.10.58: a QUOTE's generic line with this debt's cover and instalment */          /* Studio 3.8 (Paul, item 7): by its name, else its balance and term */
     owners.forEach(function (o) {
-      var lines = calc.activeLines(o), pairs = debtPairs(o, lines, ffDebts), mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
+      var lines = calc.activeLines(o), pairs = debtPairs(o, lines, ffDebts, prior), mine = function (l) { return pairs.filter(function (p) { return p.line === l; })[0]; };
       if (!o.kind) lines.forEach(function (l) {          /* Studio 3.10.24 (item 1): a schedule's own debt name comes back (a file 3.10.22 renamed), and a bank the current Fact Find gave it goes */
         if (l.type !== 'debt' || (l.typed && l.typed.debt)) return;
         if (l.via && l.via.debt === 'from the Fact Find' && !blank(l.docDebt)) { l.debt = l.docDebt; delete l.docDebt; delete l.via.debt; n++; }
@@ -683,7 +684,7 @@
     schema.QUOTE_KINDS.forEach(function (k) { calc.quotes(state, schema.blockOfQuote[k]).forEach(function (q) { if (/bright/i.test(q.insurer || '')) all.push(q); }); });
     (only ? [only] : all).forEach(function (q) {
       var lines = calc.activeLines(q), ffOf = {};
-      (q.kind ? debtPairs(q, lines, ffDebts) : calc.matchDebts(lines, ffDebts, { byKind: false }).pairs.filter(function (p) { return calc.debtIs(p.line, p.ff, ffDebts); })).forEach(function (p) { ffOf[p.line.id] = p.ff; });          // Studio 3.10.24 (retest fault 1): a schedule's payer only from the SAME debt (its name, else its balance and term), never a new debt's          // Studio 3.10.24 (item 1): a policy's pairing serves only the payer rule
+      (q.kind ? debtPairs(q, lines, ffDebts, calc.debtPrior(state)) : calc.matchDebts(lines, ffDebts, { byKind: false }).pairs.filter(function (p) { return calc.debtIs(p.line, p.ff, ffDebts); })).forEach(function (p) { ffOf[p.line.id] = p.ff; });          // Studio 3.10.24 (retest fault 1): a schedule's payer only from the SAME debt (its name, else its balance and term), never a new debt's          // Studio 3.10.24 (item 1): a policy's pairing serves only the payer rule
       lines.forEach(function (l) {
         if (l.type === 'debt') n += payerSettle(l, ffOf[l.id]);          // Studio 3.7 (item 5)
         if (l.type !== 'debt' || !q.kind || !ffOf[l.id] || !calc.isNum(ffOf[l.id].inst) || l.paidBy === 'spouse') return;          // Studio 3.10.24 (item 1): a schedule's instalment comes from the documents of its time, never the current Fact Find

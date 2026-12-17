@@ -136,5 +136,5 @@ test('item 10 and 3.7.1: the PDF and the Presentation show only the Value of you
 
 test('the page is 3.8, the layout stays 0.1; the changed scripts carry new tags', () => {
   assert.ok(/^3\.(8(\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58))?)$/.test(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abcdefg]|7[ab]))').test(app('overview.html')), f));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present', 'ov-pres'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[bcdefghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abcdefg]|7[abc]))').test(app('overview.html')), f));
 });

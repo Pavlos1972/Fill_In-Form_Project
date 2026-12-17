@@ -77,5 +77,5 @@ test('version 3.10.54, the layout stays 0.1, no saved key; the changed scripts c
   assert.ok(['3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
   assert.strictEqual(OV.schema.VERSION || OV.schema.version || '0.1', '0.1');
   const h = app('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(n => assert.ok((h.indexOf('js/' + n + '.js?v=20261216e') >= 0 || (h.indexOf('js/' + n + '.js?v=20261216f') >= 0 || (h.indexOf('js/' + n + '.js?v=20261216g') >= 0 || h.indexOf('js/' + n + '.js?v=20261217a') >= 0 || h.indexOf('js/' + n + '.js?v=20261217b') >= 0))), n));
+  ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(n => assert.ok((h.indexOf('js/' + n + '.js?v=20261216e') >= 0 || (h.indexOf('js/' + n + '.js?v=20261216f') >= 0 || (h.indexOf('js/' + n + '.js?v=20261216g') >= 0 || h.indexOf('js/' + n + '.js?v=20261217a') >= 0 || h.indexOf('js/' + n + '.js?v=20261217b') >= 0 || h.indexOf('js/' + n + '.js?v=20261217c') >= 0))), n));
 });

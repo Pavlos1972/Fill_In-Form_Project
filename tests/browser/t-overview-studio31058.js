@@ -1,6 +1,7 @@
-/* Client Overview Studio 3.10.58 (WR Skills Fixes 1, Paul's GO 17/12 13:53; a freeze fix): the INVENTED client Lena Voss (invented figures). Her Fact Find's home loan is 'Elmwood Home' (Absa, R1,250,000, R12,400 a
-   month, 144 months); the first quote prints it in those words; the two later quotes print 'Bond' over 'Maximum term (to age 70)' with the same cover and instalment, and were saved by 3.10.57 with no bank.
-   Opened on 3.10.58: the Studio's debt boxes, the PDF and every Presentation quote slide show 'Elmwood Home' (Absa) for all three quotes, never 'Bond' and never 'Bank not known'. Fails on 3.10.57. */
+/* Client Overview Studio 3.10.58 (WR Skills Fixes 1, Paul's GO 17/12 13:53; a freeze fix): the INVENTED client Lena Voss (invented figures). Her Fact Find's home loan is 'Elmwood Home' (Absa, R900,000, R12,400 a
+   month, 144 months); the first quote prints it in those words; the two later quotes print 'Bond' over 'Maximum term (to age 70)' at the same instalment, and were saved with no bank; every quote covers R1,500,000, MORE than the Fact Find's balance (the real-file shape of
+   WR Skills Fixes 1's retest of 49edc7f, 17/12 14:23).
+   Opened on 3.10.58: the Studio's debt boxes, the PDF and every Presentation quote slide show 'Elmwood Home' (Absa) for all three quotes, never 'Bond' and never 'Bank not known'. Fails on 3.10.57 and on 49edc7f. */
 const { chromium } = require(process.argv[2] + '/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const dir = process.argv[3];
@@ -9,11 +10,11 @@ const OVn = { schema: require(path.resolve(dir) + '/js/ov-schema.js'), calc: req
 const { calc, store } = OVn;
 const LV = require('../fixtures/lena-voss.js');
 const ff = JSON.parse(JSON.stringify(LV.FF));
-ff.l.debts = [{ d: { type: 'Home loan', prov: 'Absa', desc: 'Elmwood Home', bal: 'R 1 250 000.00', inst: 'R 12 400.00', term: '144 months', payer: 'Client' } }];
+ff.l.debts = [{ d: { type: 'Home loan', prov: 'Absa', desc: 'Elmwood Home', bal: 'R 900 000.00', inst: 'R 12 400.00', term: '144 months', payer: 'Client' } }];
 const s0 = LV.build(OVn, ff);
 const debtOf = q => calc.activeLines(q).filter(l => l.type === 'debt')[0];
 const QS = calc.allQuotes(s0).filter(q => debtOf(q));
-QS.forEach((q, i) => { const l = debtOf(q); delete l.docDebt; delete l.via; delete l.oldsrc; l.bank = ''; l.life.monthly = 12400; l.lsd.monthly = 12400;
+QS.forEach((q, i) => { const l = debtOf(q); delete l.docDebt; delete l.via; delete l.oldsrc; l.bank = ''; l.life.lump = 1500000; l.lsd.lump = 1500000; l.life.monthly = 12400; l.lsd.monthly = 12400;
   if (i === 0) { l.debt = 'Elmwood Home'; l.term = '144 months'; } else { l.debt = 'Bond'; l.term = 'Maximum term (to age 70)'; } });
 const STATE = (j => typeof j === 'string' ? j : JSON.stringify(j))(store.toJSON(s0));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mjs': 'text/javascript' };

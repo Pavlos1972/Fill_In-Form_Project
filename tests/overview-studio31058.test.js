@@ -47,7 +47,7 @@ test('two Fact Find debts with the same cover and instalment: no guess (the line
   const { s, qs } = client('Maximum term (to age 70)', [{ type: 'Home loan', prov: 'Nedbank', desc: 'Ridge Flat', bal: 'R 1 250 000.00', inst: 'R 12 400.00', term: '144 months', payer: 'Client' }]);
   [qs[1], qs[2]].forEach(q => { const l = debtLine(q); assert.strictEqual(l.debt, 'Bond', q.number); assert.ok(!String(l.bank || '').trim(), q.number + ': no bank guessed'); });
   const tw = probs(s).filter(x => x.id === 'debt.twin');
-  assert.strictEqual(tw.length, 2, 'one line for each later quote'); tw.forEach(x => { assert.strictEqual(x.severity, 'amber'); assert.match(x.message, /2 Fact Find debts have this cover \(R1,250,000\.00\) and instalment \(R12,400\.00\): Elmwood Home \(Absa\), Ridge Flat \(Nedbank\)\. Not guessed/); });
+  assert.strictEqual(tw.length, 2, 'one line for each later quote'); tw.forEach(x => { assert.strictEqual(x.severity, 'amber'); assert.match(x.message, /2 Fact Find debts fit this line \(cover R1,250,000\.00, instalment R12,400\.00\): Elmwood Home \(Absa\), Ridge Flat \(Nedbank\)\. Not guessed/); });
 });
 
 test('the cover alone is not enough: a "Bond" line with the same cover but another instalment and term stays as printed', () => {
