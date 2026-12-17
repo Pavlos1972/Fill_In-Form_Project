@@ -389,6 +389,7 @@
     /* the red notes of a policy (replaced by a quote / will not be replaced, then the broker on record) are a table row of their own under it, so the table makes the room and nothing is drawn over the policy's text (round 1.1) */
     var noteRows = function (e) {
       var pn = calc.policyNote(state, e, ri), out = [], mk = function (txt, red) { return [{ content: t(txt), colSpan: 11, styles: { halign: 'left', fontStyle: red ? 'bold' : 'normal', textColor: red ? RED : MUTED, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]; };
+      var ct = calc.cancelText(e.item); if (ct) out.push(mk(ct, true));          /* Studio 3.10.57 (Paul 17/12): a requested, unconfirmed cancellation stays, with its note */
       var rp = calc.ratesOf(state, e.item); if (rp) out.push(mk(rp.label, true));          /* Studio 3.9.1 (Paul 15:16): the rates in red in the policy's cell */
       var pc = calc.pendingChange(state, e.item); if (pc) out.push([{ content: t('Pending: ' + pc.text), colSpan: 11, styles: { halign: 'left', fontStyle: 'bold', textColor: AMBERTXT, fontSize: FS.small + 1, fillColor: [255, 255, 255], cellPadding: { top: 1.2, bottom: 1.6, left: 9, right: 2 } } }]);          // round 2.7: an accepted change not in force yet
       if (!pn) return out;

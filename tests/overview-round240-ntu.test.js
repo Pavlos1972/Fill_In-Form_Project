@@ -64,8 +64,10 @@ test('the status words: (NTU), (Not Taken Up), (Declined) and (Withdrawn) are no
 
 test('policyScan: a policy folder marked NTU, Declined or Withdrawn is named as not live and never looked into; the Servicing sub-folder marked NTU and a review folder marked Withdrawn are ignored with their files; a (Not Declined) folder is live', async () => {
   const c = tree(); calls.write = 0; const scan = await F.policyScan(client(c));
-  assert.deepStrictEqual(scan.notLive.map(x => x.name).sort(), ['BR Personal Covers - 100200308 (Declined)', 'BR Personal Covers - 100200310 (Lapsed)', 'BR Personal Covers - 100200311 (Cancelled)', 'BR Personal Covers - 100200312 (Transfered)', 'BR Personal Covers - R 1875.00 (NTU)'], 'every dead policy folder is still named as a former policy');
-  assert.deepStrictEqual(scan.groups.map(g => g.name).sort(), ['BR Personal Covers - 100200300', 'BR Personal Covers - 100200309 (Not Declined)', 'BR Personal Covers - 100200313 (Not Transferred)']);
+  assert.deepStrictEqual(scan.notLive.map(x => x.name).sort(), ['BR Personal Covers - 100200308 (Declined)', 'BR Personal Covers - 100200310 (Lapsed)', 'BR Personal Covers - 100200312 (Transfered)', 'BR Personal Covers - R 1875.00 (NTU)'], 'every dead policy folder is still named as a former policy');
+  /* Studio 3.10.57 (Paul 17/12): a folder whose name only says (Cancelled) is a cancellation IN PROGRESS: a live group marked cancelling, its quotes history (none read) */
+  assert.deepStrictEqual(scan.groups.map(g => g.name).sort(), ['BR Personal Covers - 100200300', 'BR Personal Covers - 100200309 (Not Declined)', 'BR Personal Covers - 100200311 (Cancelled)', 'BR Personal Covers - 100200313 (Not Transferred)']);
+  const cg = scan.groups.filter(x => x.name === 'BR Personal Covers - 100200311 (Cancelled)')[0]; assert.ok(cg.cancelling, 'marked cancelling'); assert.strictEqual((cg.quotes || []).length, 0, 'its quotes are history');
   const g = scan.groups.filter(x => x.name === 'BR Personal Covers - 100200300')[0], all = g.files.concat(g.quotes || []);
   const names = flat(all).join('|');
   assert.ok(/200300400/.test(names), 'the live Servicing quote is found: ' + names); assert.ok(/200300411/.test(names), 'the live review folder\'s quote is found');

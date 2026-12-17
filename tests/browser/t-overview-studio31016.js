@@ -48,7 +48,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     else ok((h.h === t.l || (t.id === 'business' && h.h.indexOf(t.l + ': ') === 0)) && h.svg, t.l + ': the page is headed with its tab\'s label, with an icon: "' + h.h + '"');
   }
   ok(seen.needs === 'Needs & shortfall', 'the servicing FNA under Needs & shortfall is headed "Needs & shortfall", never "Servicing quotes": "' + seen.needs + '"');
-  ok(seen.policies === 'Your risk policy', 'Your risk policy, never "Personal risk policies": "' + seen.policies + '"');
+  ok(seen.policies === 'Your Risk policies', 'Your Risk policies (3.10.57: more than one policy), never "Personal risk policies": "' + seen.policies + '"');
   /* a servicing quote of its own is still headed "Servicing quotes" (Studio 3.9.2, Paul: never "change") */
   await p.evaluate(() => { const s = OV.app.state; const v = OV.store.addQuote(s, 'svincrease'); v.number = '200000003'; v.premium = 3300; v.date = '02/01/2027'; v.servicing = true; v.onPolicy = { id: s.blocks.policies.items[1].id, insurer: 'Our Insurer', number: '' }; OV.app.redraw(); OV.present.go('svIncrease'); });
   await p.waitForTimeout(200);

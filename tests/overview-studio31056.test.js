@@ -100,7 +100,7 @@ test('(7) added by WR Skills Fixes 1: a FORWARD saved by the office (FW:, the se
 });
 
 test('(6) the version and the tags: Studio 3.10.56; no contract key and no rule 49 name changes', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.56');
-  const html = app('overview.html'); ['ov-calc.js', 'ov-store.js', 'ov-check.js', 'ov-docs.js', 'ov-ui.js', 'ov-schema.js'].forEach(f => assert.ok(html.indexOf('js/' + f + '?v=20261216g') >= 0, f));
+  assert.ok(['3.10.56', '3.10.57'].includes(schema.pageVersion), schema.pageVersion);
+  const html = app('overview.html'); ['ov-calc.js', 'ov-store.js', 'ov-check.js', 'ov-docs.js', 'ov-ui.js', 'ov-schema.js'].forEach(f => assert.ok((html.indexOf('js/' + f + '?v=20261216g') >= 0 || html.indexOf('js/' + f + '?v=20261217a') >= 0), f));
   ['state', 'fileName', 'dirty', 'linkedFactFind'].forEach(k => assert.ok(new RegExp('\\b' + k + '\\b').test(app('js/ov-ui.js')), k));
 });

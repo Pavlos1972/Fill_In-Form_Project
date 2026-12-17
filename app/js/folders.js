@@ -582,6 +582,9 @@
     kids.forEach(function (k) {
       if (isStandard(k.name) || norm(k.name) === own) return;
       var p = parsePolicyFolder(k.name), x = { name: k.name, handle: k.handle, p: p };
+      /* Studio 3.10.57 (Paul 17/12 09:54): a folder whose name only says '(Cancelled)' is a cancellation IN PROGRESS, not a confirmed one: it is read like a live folder (cancelling: true); only the insurer's own
+         confirmation letter in it (cancelledBy), or a newer Astute status, makes it not live. Lapsed, NTU, Declined, Withdrawn and Transferred in the name stay not live (outcomes, not requests); an investment folder keeps the 3.10.52 rule (the brief is the risk policies). */
+      if (p.policy && p.status === 'cancelled' && p.kind !== 'investments') { x.p = Object.assign({}, p, { status: 'live', cancelling: true }); out.live.push(x); return; }
       if (!p.policy) out.other.push(x); else if (p.status !== 'live') out.notLive.push(x); else out.live.push(x);
     });
     return out;
@@ -728,16 +731,29 @@
   var CANCEL_NAME = /cancel/;
   /* The policy folder's own cancellation: a cancellation file whose name holds this folder's number (or no number of 5+ digits at all), not about a debit or stop order, and not older than the newest schedule in the folder
      (a schedule issued after it shows the policy went on). Returns the file's name, or ''. */
-  function cancelledBy(g) {
-    if (!g || !Array.isArray(g.cancels) || !g.cancels.length) return '';
+  /* Studio 3.10.57 (Paul 17/12 09:54): only the INSURER's confirmation hides a policy. A file whose name says the cancellation is confirmed or done ('Cancellation Confirmation', 'Policy Cancelled',
+     'Termination') is a confirmation; a request, instruction, form or a 'Cancellation Letter' the client signed is a REQUEST: the cancellation is in progress. */
+  function cancelConfirms(name) { var low = norm(name); return /confirm|cancel+ed|terminat/.test(low) && !/request|instruct|(^|[^a-z])forms?([^a-z]|$)|application|signed|to cancel/.test(low); }
+  /* The cancellation files of THIS policy (own number or no number of 5+ digits, not a debit or stop order), not older than the newest schedule in the folder (a schedule issued after it shows the policy went on). */
+  function ownCancels(g) {
+    if (!g || !Array.isArray(g.cancels) || !g.cancels.length) return [];
     var own = numKey(g.p && g.p.number), newest = 0;
     (g.files || []).forEach(function (f) { if (f && f.role === 'schedule') { var k = dateKey(f.name, f.rel); newest = Math.max(newest, (k && k.sort) || 0); } });
-    var hit = g.cancels.filter(function (f) {
+    return g.cancels.filter(function (f) {
       var low = norm(f.name); if (/debit|stop ?order|mandate/.test(low)) return false;
       var nums = (String(f.name).replace(/\b\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}\b/g, ' ').match(/\d[\d ]{3,}\d/g) || []).map(numKey).filter(function (v) { return v.length >= 5; });
       if (nums.length && !(own && nums.indexOf(own) >= 0)) return false;
       var k = dateKey(f.name, f.rel), d = (k && k.sort) || 0; return !d || !newest || d >= newest;
-    })[0];
+    });
+  }
+  /* Studio 3.10.57: the request (newest by its date): { name, date: 'dd/mm/yyyy' or '' }, or null */
+  function cancelRequest(g) {
+    var r = ownCancels(g).filter(function (f) { return !cancelConfirms(f.name); }).map(function (f) { var k = dateKey(f.name, f.rel); return { f: f, d: (k && k.exact) || 0 }; }).sort(function (a, b) { return b.d - a.d; })[0];
+    if (!r) return null; var d = r.d ? String(r.d % 100).padStart(2, '0') + '/' + String(Math.floor(r.d / 100) % 100).padStart(2, '0') + '/' + Math.floor(r.d / 10000) : '';
+    return { name: r.f.name, date: d };
+  }
+  function cancelledBy(g) {
+    var hit = ownCancels(g).filter(function (f) { return cancelConfirms(f.name); })[0];          /* Studio 3.10.57: only the insurer's confirmation */
     return hit ? hit.name : '';
   }
   var CESSION_NAME = /cession/i;          // Studio 3.10.5 (item 4): BrightRock's "Cession confirmation letter - <client> - <policy no> - <service request no>.pdf"
@@ -767,7 +783,7 @@
       for await (var e of dir.entries()) {
         if (st.partial) return;
         if (++st.seen > st.cap || Date.now() > st.stop) { st.partial = true; return; }
-        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0]) && CESSION_NAME.test(e[0])) g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); else if (DOC_FILE.test(e[0]) && CANCEL_NAME.test(norm(e[0]))) g.cancels.push({ name: e[0], rel: rel });          /* Studio 3.10.52 (fault 3) */ }
+        if (e[1].kind === 'file') { if (DOC_FILE.test(e[0]) && CESSION_NAME.test(e[0])) g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); else if (DOC_FILE.test(e[0]) && CANCEL_NAME.test(norm(e[0]))) g.cancels.push({ name: e[0], rel: rel, handle: e[1] });          /* Studio 3.10.52 (fault 3) */ }
         else if (e[1].kind === 'directory' && depth < 4 && !deadMarked(e[0])) await safely(rel.concat([e[0]]), function () { return lookC(e[1], rel.concat([e[0]]), depth + 1); });
       }
     }
@@ -788,7 +804,7 @@
         if (e[1].kind === 'file') {
           if (!DOC_FILE.test(e[0])) continue;
           if (CESSION_NAME.test(e[0])) { g.cessions.push({ name: e[0], rel: rel, handle: e[1] }); continue; }          // Studio 3.10.5 (item 4): a cession confirmation letter, read on its own
-          if (CANCEL_NAME.test(low)) g.cancels.push({ name: e[0], rel: rel });          /* Studio 3.10.52 (fault 3): a cancellation letter of this policy */
+          if (CANCEL_NAME.test(low)) g.cancels.push({ name: e[0], rel: rel, handle: e[1] });          /* Studio 3.10.52 (fault 3): a cancellation letter of this policy */
           /* A Servicing folder (like a Review folder) holds new review quotes AND paperwork about the change (letters, the signed or accepted quote, an SROA, a new schedule, the owner's manual): Paul, 25 November 14:55, "a mix". What is not a schedule candidate is
              listed among the other documents (g.quotes), where it is ticked only when its NAME says it is a quote (docs.classify). */
           var toQ = function () { if (strict && !isManual(e[0])) g.quotes.push({ name: e[0], rel: rel, handle: e[1], key: dateKey(e[0], rel) }); };
@@ -829,7 +845,9 @@
       if (!ok) out.groups[i].done = false;
     }
     /* Studio 3.10.52 (fault 3): a live-named folder holding the policy's own cancellation letter is NOT LIVE (its files are never listed or ticked) */
-    out.groups = out.groups.filter(function (g) { var cl = cancelledBy(g); if (!cl) return true; out.notLive.push({ name: g.name, p: Object.assign({}, g.p, { status: 'cancelled' }), cancelLetter: cl }); return false; });
+    out.groups = out.groups.filter(function (g) { var cl = cancelledBy(g); if (!cl) return true; out.notLive.push({ name: g.name, p: Object.assign({}, g.p, { status: 'cancelled', cancelling: false }), cancelLetter: cl }); return false; });
+    /* Studio 3.10.57: a cancellation requested, not confirmed: the folder stays live and says so (its name, the request and the request's date); its quotes are history (a quote on a policy being cancelled is never this review's) */
+    out.groups.forEach(function (g) { var rq = cancelRequest(g); if (!(g.p && g.p.cancelling) && !rq) return; g.cancelling = { folder: g.name, request: rq ? rq.name : '', files: ownCancels(g).filter(function (f) { return !cancelConfirms(f.name); }) };          /* Studio 3.10.57 (Paul 17/12 10:15): never the signing date; the files are read on Load for the date the policy is FULLY cancelled */ g.quotes = []; });
     out.unreadable = []; out.groups.forEach(function (g) { (g.unreadable || []).forEach(function (x) { out.unreadable.push(x); }); });
     out.partial = st.partial || out.groups.some(function (g) { return !g.done; }); out.unfinished = out.groups.filter(function (g) { return !g.done; }).map(function (g) { return g.name; });
     return out;
@@ -1029,7 +1047,7 @@
   return { nameClient: nameClient, pathClient: pathClient,
     MAX_PATH: MAX_PATH, SWAP: SWAP, RULES: RULES, ALIASES: ALIASES, norm: norm, tokens: tokens, clientFolderName: clientFolderName, parseClient: parseClient, clientMatches: clientMatches, letterOf: letterOf, letterFolder: letterFolder,
     isLetterFolder: isLetterFolder, isStandard: isStandard, nameIs: nameIs, insurerWords: insurerWords, productWords: productWords, numbersIn: numbersIn, hasWord: hasWord, scoreDeal: scoreDeal, chooseDeal: chooseDeal, pathCheck: pathCheck, shorterNames: shorterNames, fittingName: fittingName, tooLongText: tooLongText,
-    latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, startsYear: startsYear, cancelledBy: cancelledBy, baseNo: baseNo, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, payPaper: payPaper, insurerOf: insurerOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
+    latestFactFind: latestFactFind, signedTwins: signedTwins, withoutClient: withoutClient, comparePolicies: comparePolicies, startsYear: startsYear, cancelledBy: cancelledBy, cancelRequest: cancelRequest, cancelConfirms: cancelConfirms, baseNo: baseNo, mergeClientLists: mergeClientLists, keyedNewest: keyedNewest, parsePolicyFolder: parsePolicyFolder, policyFolders: policyFolders, policyScan: policyScan, joinSchedules: joinSchedules, latestOverview: latestOverview, dateKey: dateKey, newestOf: newestOf, payPaper: payPaper, insurerOf: insurerOf, ageQuotes: ageQuotes, nameDate: nameDate, quoteSub: quoteSub, wordIn: wordIn, deadMarked: deadMarked, isManual: isManual, isReviewDir: function (n) { return REVIEW_DIR.test(norm(n)); }, canonInsurer: canonInsurer, numKey: numKey, FOLDER_INSURERS: FOLDER_INSURERS,
     listDirs: listDirs, clientSubfolder: clientSubfolder, findFiles: findFiles, viewableFiles: viewableFiles, findClients: findClients, failWhy: failWhy, pathSentence: pathSentence, clientFromFile: clientFromFile, dirOfFile: dirOfFile, dirOf: dirOf, ensureFactFindYear: ensureFactFindYear, dealCandidates: dealCandidates, resolveTarget: resolveTarget, factFindCandidates: factFindCandidates, resolveFactFind: resolveFactFind, overviewCandidate: overviewCandidate, clientDocuments: clientDocuments, counterOfferDocuments: counterOfferDocuments, reasonDocuments: reasonDocuments, resolveOverview: resolveOverview, ensureOverview: ensureOverview, relOf: relOf, labelOf: labelOf, probeFile: probeFile, makeFile: makeFile, discardEmpty: discardEmpty,
     saveHandle: saveHandle, loadHandle: loadHandle, getPaths: getPaths, setPath: setPath, permission: permission, enabled: enabled
   };

@@ -33,7 +33,9 @@
   var ORDER = ['map', 'policies', 'group', 'investments', 'retire', 'other', 'needs'].concat(SV_BLOCKS, ['fna', 'shortfallQuote', 'reduced', 'comparative', 'proposed', 'goals', 'business']);
   var NOW_IDS = { policies: 1, group: 1, investments: 1, retire: 1, needs: 1, other: 1 };
   /* "Servicing change" for one quote, "Servicing changes" for more. */
-  function tabLabel(state, t) { return t.l; }          // Studio 3.9.2: "Servicing quotes", always
+  /* Studio 3.10.57 (Paul 17/12): 'Your Risk policies' (his wording) with more than one personal risk policy shown, 'Your risk policy' with one. */
+  function policiesLabel(state) { var n = 0; try { n = calc.policies(state || {}).length; } catch (e) { n = 0; } return n > 1 ? 'Your Risk policies' : 'Your risk policy'; }
+  function tabLabel(state, t) { return t && t.id === 'policies' ? policiesLabel(state) : t.l; }          // Studio 3.9.2: "Servicing quotes", always
   var TAB_OF = {}; TABS.forEach(function (t) { t.blocks.forEach(function (b) { TAB_OF[b] = t.id; }); });
   var KP_FILE = 'wr-keypoints.json', KP_MAX = 8, KP_LONG = 200, KP_SOURCE_LONG = 120;
 
@@ -281,7 +283,7 @@
     var sections = [], now = [], rv = [];
     /* A. where you are now */
     /* Studio 3.9.2: the Studio's order and names; a card with nothing to say is left off (never "No ... recorded") */
-    var pt = sentenceFor(state, 'policies'); if (hasContent(state, 'policies')) now.push(card('policies', 'Your risk policy', 'policies', pt === W.notDiscussed ? 'No personal risk policies are recorded.' : pt, 'policies'));
+    var pt = sentenceFor(state, 'policies'); if (hasContent(state, 'policies')) now.push(card('policies', policiesLabel(state), 'policies', pt === W.notDiscussed ? 'No personal risk policies are recorded.' : pt, 'policies'));
     var gtx = sentenceFor(state, 'group'), gd = calc.groupItems(state).filter(function (g) { return g.kind === 'risk'; }).map(function (g) { return schema.parseDMY(g.statementDate); }).filter(Boolean).sort(function (a, b) { return b.y - a.y; })[0];
     if (hasContent(state, 'group')) now.push(card('group', 'Group risk benefits', 'group', gtx === W.notDiscussed ? 'No group benefits are recorded.' : gtx, 'group', gd && gd.y < yr ? { text: String(gd.y), kind: 'old' } : null));
     var di = calc.discretionary(state), prov = unique(di.map(function (i) { return i.provider; }));
@@ -459,7 +461,7 @@
     return { sections: sections, total: cards.length };
   }
 
-  return { tabLabel: tabLabel, TAB_GROUPS: TAB_GROUPS, TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
+  return { tabLabel: tabLabel, policiesLabel: policiesLabel, TAB_GROUPS: TAB_GROUPS, TABS: TABS, ORDER: ORDER, TAB_OF: TAB_OF, hasContent: hasContent, blockOn: blockOn, tabOn: tabOn, firstBlock: firstBlock, tabBlocks: tabBlocks, shownOrder: shownOrder, lineKeys: lineKeys,
     WORDING: WORDING, AREAS: AREAS, decisionOf: decisionOf, decisionState: decisionState, sentenceFor: sentenceFor, notHeld: notHeld, notHeldSentence: notHeldSentence, cover: cover, story: story, yearChip: yearChip, instalmentLines: instalmentLines, heading: heading, parseKeyPoints: parseKeyPoints, pointsFor: pointsFor, lineBenefits: lineBenefits, benefitsFor: benefitsFor, aciCard: aciCard, waitCard: waitCard, instalmentCard: instalmentCard, IP_SENTENCE: IP_SENTENCE, placeholdersFor: placeholdersFor, keyCards: keyCards,
     KP_BENEFITS: KP_BENEFITS, PIL_EXTRA: PIL_EXTRA, KP_SECTIONS: KP_SECTIONS, KP_FILE: KP_FILE, KP_MAX: KP_MAX, KP_LONG: KP_LONG, PLACEHOLDERS: PLACEHOLDERS, PLACEHOLDER_SOURCE: PLACEHOLDER_SOURCE };
 });
