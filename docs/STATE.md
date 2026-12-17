@@ -3,6 +3,7 @@
 > Read this after a compaction, with `CLAUDE.md`. Do not re-read everything from the beginning. Search `docs/HISTORY.md` for any detail.
 > Updated before each compaction and with each build. Invented names and figures only (rule 7).
 
+## BRIEF STUDIO 3.10.57 (17 Dec, Paul's GO 09:59): cancellation in progress (a '(Cancelled)' folder name alone no longer hides; only the insurer's confirmation letter or a newer Astute not-live status; note + typed date; Save notes the Fact Find row; hidden items come back) and 'Your Risk policies' heading. EXPLAINED BACK; waits for Paul's 'build'. PR 219 (privacy) still open on this branch: 3.10.57 code stays local until PR 219 is merged (rule 37), unless Paul says otherwise.
 ## Who and where
 
 - I am **Chat 7**, the builder. Branch `claude/wonderful-volta-fm3hql` only. Only **the Fix Skills chat (WR Skills Fixes 1)** relays to me; messages go through Paul.
