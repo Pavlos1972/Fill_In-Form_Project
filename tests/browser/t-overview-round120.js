@@ -125,7 +125,7 @@ srv.listen(0, async () => {
   ok(S.blocks.fna.quotes.length === 2 && cnt && cnt.counterOf === root.id && cnt.number === '400500777' && cnt.kind === 'fna', '3. ONE counter offer, in the same block as the accepted quote, linked to it, with the revised number');
   /* Studio 3.10.14 (Paul 10/12 17:12): the premium as printed or saved, never + the policy fee (3.10.2 added R20.00 here) */
   ok(cnt.lines.length === 5 && cnt.premium === 5420.01 && cnt.offer.startDate === '01/12/2026' && cnt.startDate === null && cnt.uw === null && cnt.status === 'pending', '3. its lines and loaded premium came from the quote, the letter\u2019s start date is only proposed, the client has not decided: ' + cnt.lines.length + ' lines, R' + cnt.premium);
-  ok(cnt.terms.loadings.length === 3 && cnt.terms.exclusions.length === 1 && cnt.terms.loadings.every(l => l.st === 'verify') && cnt.terms.exclusions[0].no === '3*', '3. the terms from the letter are there, all amber, the exclusion with the insurer\u2019s number');
+  ok(cnt.terms.loadings.length === 3 && cnt.terms.exclusions.length === 1 && cnt.terms.loadings.every(l => l.st === 'confirmed' && l.match === 'document') && cnt.terms.exclusions[0].no === '3*', '3. the terms from the letter are there, confirmed by the insurer\u2019s letter (Studio 3.10.56, rule 52), the exclusion with the insurer\u2019s number');
   ok(cnt.offer.signed === S_NAME && cnt.offer.letter === L_NAME && cnt.offer.expires === '20/12/2026', '3. the signed copy is noticed (not read) and the expiry date kept');
   const head = await txt('[data-statusfor="blocks.fna.quotes.0"]'), head2 = await txt('[data-statusfor="blocks.fna.quotes.1"]');
   /* Studio 3.10.21 (item 7, Paul's yes 16:37): the counter offer is the live quote; the original says it is replaced */
@@ -152,7 +152,7 @@ srv.listen(0, async () => {
   ok((await st()).blocks.fna.quotes[1].cmp && (await st()).blocks.fna.quotes[1].cmp.rows.length === 2 && tbl.cnt.cmp === 2, '3. its change moment pay-out was found by the revised proposal\u2019s CP number and is filled in under it (' + tbl.cnt.cmp + ' rows)');
   ok((await st()).blocks.fna.quotes[1].aciText === 'Premiums rise with the age adjuster', '3. the ACI wording came with the counter offer quote');
   ok(await p.evaluate(() => { const c = document.querySelector('[data-counter]'), t = document.querySelector('[data-row="blocks.fna.quotes.1"] table.qlines'); return !!(t.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }), '3. the premium before and after and the terms are UNDER the table');
-  ok(/to check/.test(await txt('.uwdecision p.amberline:not(.uwnoreason)')) && /A signed copy of the letter/.test(await txt('[data-counter]')) && /Cover for additional expense needs is reduced/.test(await txt('[data-counter]')), '3. the terms to check, the signed-copy hint and what the letter says beyond the terms are on the card');
+  ok(!/to check/.test(await txt('.uwdecision p.amberline:not(.uwnoreason)')) && /A signed copy of the letter/.test(await txt('[data-counter]')) && /Cover for additional expense needs is reduced/.test(await txt('[data-counter]')), '3. nothing to check (rule 52: the letter\u2019s terms are confirmed), the signed-copy hint and what the letter says beyond the terms are on the card');
   ok(await p.evaluate(() => !document.querySelector('#nav [data-block="counters"]') && ![...document.querySelectorAll('#nav [data-block]')].some(b => /Counter offers/.test(b.textContent))), '3. Studio 3.0: the menu is the spec\'s (no Counter offers entry); the counter offer is listed under its quote');
   await p.screenshot({ path: out + '/r15-counter.png' });
   /* every View button opens its own file: the counter offer quote and the letter (four files in the folder share the revised number) */
@@ -184,8 +184,9 @@ srv.listen(0, async () => {
   await p.screenshot({ path: out + '/r15-counters.png' });
   ok(await p.evaluate(() => !!document.querySelector('[data-counter]')), '3. the counter offer card is on the Needs & shortfall page (Studio 3.8)');
   /* ---- 4. the terms are checked ---- */
-  await p.click('[data-confirmterms]'); await p.waitForTimeout(400); S = await st();
-  ok(S.blocks.fna.quotes[1].terms.loadings.every(l => l.st === 'confirmed' && l.by === 'person') && S.blocks.fna.quotes[1].terms.exclusions[0].st === 'confirmed', '4. Terms checked confirms every amber row');
+  /* Studio 3.10.56 (rule 52): the letter's terms are confirmed by the document on reading, so there is no Terms checked button to click */
+  ok(!(await p.$('[data-confirmterms]')), '4. no Terms checked button: the letter\u2019s terms are confirmed (rule 52)'); S = await st();
+  ok(S.blocks.fna.quotes[1].terms.loadings.every(l => l.st === 'confirmed' && l.match === 'document') && S.blocks.fna.quotes[1].terms.exclusions[0].st === 'confirmed', '4. every row is confirmed by the insurer\u2019s letter');
   ok(await p.evaluate(() => !document.querySelector('.uwdecision p.amberline:not(.uwnoreason)') && !document.querySelector('.uwblock tr.tocheck')), '4. and the amber note and the amber rows are gone');
 
   /* ---- 5. the client accepts the counter offer: one acceptance, the policy that issues, the replacement note, the Overview card ---- */

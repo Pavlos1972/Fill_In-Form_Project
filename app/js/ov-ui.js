@@ -2395,16 +2395,16 @@
     return textP.then(function (x) {
       if (x) {                                                                                                  // round 1.4 (Paul): an e-mail as text is read from the exact wording of a real BrightRock reply, on this computer: nothing is sent and no key is needed
         var local = D.uwReasonLocal(x.t, x.raw);
-        if (local) return { data: local, local: true };
+        if (local) return { data: local, local: true, text: x.raw || x.t };
         var e1 = new Error('No “Our decision is based on the information we received” paragraph was found in it, so no reason was filled in (an older reply may give none).'); e1.soft = true; throw e1;
       }
       if (!aiOn() || !key.apiKey) { toastLink('Reading a PDF or a picture of the e-mail needs your Anthropic key.', 'Add the key in Settings', openSettings, 20000); var e0 = new Error('Reading a PDF or a picture of the e-mail needs your Anthropic key (More → Settings).'); e0.soft = true; throw e0; }
       return toBase64(file).then(function (b64) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, mediaType: file.type || 'application/pdf', base64: b64, block: 'uwemail' }); }).then(function (r) { return { data: r.data, local: false }; });
     }).then(function (r) {
       if (D.isEmptyRead('uwemail', r.data)) { progEnd(nb, 'done', 'E-mail read: no reason in it'); uwSay(qid, q.counterOf ? 'The e-mail gives no reason for the loadings.' : 'The e-mail gives no reason for the decline.', true); return; }
-      var a = D.applyUwEmail(state, r.data, label, { quote: q }); if (a.set || a.kept) D.logDoc(state, label, 'uwemail', 'read');          // an e-mail that is not about this quote is not recorded against this client
+      var a = D.applyUwEmail(state, r.data, label, { quote: q, local: r.local, text: r.text }); if (a.set || a.kept) D.logDoc(state, label, 'uwemail', 'read');          // an e-mail that is not about this quote is not recorded against this client
       var nums = a.mismatch ? a.mismatch.map(function (x) { return 'CP ' + x; }).join(', ') : '';
-      var msg = a.set ? 'The reason was filled in from the e-mail' + (r.local ? ' (read on this computer: nothing was sent anywhere)' : '') + ': amber until you tick ' + (q.counterOf ? 'Terms checked' : 'Reason checked') + '.' : a.kept ? 'The reason was typed or checked already: kept.' : a.mismatch ? 'The e-mail names ' + nums + ', not this quote (CP ' + (q.number || 'no number yet') + '): nothing was filled in.' : 'Nothing was filled in.';
+      var msg = a.set ? 'The reason was filled in from the e-mail' + (r.local ? ' (read on this computer: nothing was sent anywhere)' : '') + (a.confirmed ? ': the insurer\u2019s own e-mail, so it is confirmed and shown on the PDF and in the Presentation.' : ': amber until you tick ' + (q.counterOf ? 'Terms checked' : 'Reason checked') + ' (the sender is not an insurer).') : a.kept ? 'The reason was typed or checked already: kept.' : a.mismatch ? 'The e-mail names ' + nums + ', not this quote (CP ' + (q.number || 'no number yet') + '): nothing was filled in.' : 'Nothing was filled in.';
       lastLog.push({ msg: label + ': ' + msg, warn: !a.set }); uwSay(qid, msg, !a.set);
       if (a.set) { check.settleAll(state); touch(); }
       redraw(); progEnd(nb, 'done', a.set ? 'E-mail read: reason filled' : 'E-mail read: nothing filled');
@@ -2972,8 +2972,9 @@
             if (!data) { if (!local && !canAI) unread.push(f.name); return; }
             if (D.isEmptyRead('uwemail', data)) return;
             var any = false;
-            hits.forEach(function (t) { var a = D.applyReason(t.item, data, f.name); if (a === 'none') return; found.push(t); any = true;
-              if (a === 'set') log.push({ msg: f.name + ': the reason for the ' + (t.loadings ? 'loading' : 'exclusion') + ' of ' + reasonWho(t) + ' was read' + (local ? ' on this computer (nothing was sent)' : '') + ': amber until you tick Reason checked.', warn: true }); });
+            hits.forEach(function (t) { var a = D.applyReason(t.item, data, f.name, { local: !!local, text: x.raw || x.t, numbered: nums.length > 0 }); if (a === 'none') return; found.push(t); any = true;
+              var ok = calc.reasonFixed(calc.itemReason(t.item));          /* Studio 3.10.56 (rule 52): the insurer's own e-mail is confirmed at once */
+              if (a === 'set') log.push({ msg: f.name + ': the reason for the ' + (t.loadings ? 'loading' : 'exclusion') + ' of ' + reasonWho(t) + ' was read' + (local ? ' on this computer (nothing was sent)' : '') + (ok ? ': the insurer\u2019s own e-mail, so it is confirmed and shown on the PDF and in the Presentation.' : ': amber until you tick Reason checked (the sender is not an insurer).'), warn: !ok }); });
             if (any) D.logDoc(state, f.name, 'uwemail', 'read');
           });
         }).then(null, function () { return null; });

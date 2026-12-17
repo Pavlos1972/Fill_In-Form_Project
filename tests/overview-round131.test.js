@@ -71,7 +71,7 @@ test('applyUwEmail: the reason goes into terms.reason with its source, amber and
   const a = docs.applyUwEmail(s, EMAIL(), 'UW reply.eml', { quote: c }); assert.strictEqual(a.set, true);
   assert.deepStrictEqual([c.terms.reason.text, c.terms.reason.kind, c.terms.reason.st, c.terms.reason.by], ['Raised blood pressure at the medical.', 'medical', 'verify', 'page']);
   assert.deepStrictEqual([c.terms.reason.src.kind, c.terms.reason.src.subject, c.terms.reason.src.sender, c.terms.reason.src.date, c.terms.reason.src.file], ['uwemail', 'Underwriting outcome for the proposal', 'The Underwriting Team', '12/11/2026', 'UW reply.eml']);
-  assert.strictEqual(calc.termsToCheck(c), c.terms.loadings.length + c.terms.exclusions.length + 1, 'the reason is one of the things to check');
+  assert.strictEqual(calc.termsToCheck(c), 1, 'the reason (from a sender who is not an insurer) is the one thing to check; the letter\u2019s terms are confirmed (Studio 3.10.56, rule 52)');
   docs.applyUwEmail(s, EMAIL({ reason: 'Raised blood pressure and a high cholesterol reading.' }), 'UW reply 2.eml', { quote: c }); assert.strictEqual(c.terms.reason.text, 'Raised blood pressure and a high cholesterol reading.', 'a second e-mail works in place on an amber reason');
   // the e-mail must name this quote when it names any
   const m = docs.applyUwEmail(s, EMAIL({ numbers: ['999888777'], reason: 'Another client' }), 'other.eml', { quote: c }); assert.deepStrictEqual([m.set, m.mismatch], [false, ['999888777']]); assert.strictEqual(c.terms.reason.text, 'Raised blood pressure and a high cholesterol reading.');

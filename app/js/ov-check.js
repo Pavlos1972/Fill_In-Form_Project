@@ -16,7 +16,7 @@
   }
   /* Checks that stay in the Checks panel as notes but never hold a block's dot or a quote's row amber (Paul, 23 November: only real line differences, a missing pay-out guide or missing figures do): the quote's income against the client's net income,
      an increase that differs from the standard settings, a premium above the budget. */
-  var NOTE_IDS = { 'fna.income': 1, standards: 1, budget: 1, 'src.note': 1 };          // Studio 3.5: where a figure came from the current Fact Find is said, never counted
+  var NOTE_IDS = { 'fna.income': 1, standards: 1, budget: 1, 'src.note': 1, 'guard.terms52': 1 };          /* Studio 3.10.56 (rule 52): insurer terms confirmed on opening: a note, never counted */          // Studio 3.5: where a figure came from the current Fact Find is said, never counted
   function checkKey(p) { return calc.acceptKey(p.id, p.where || '', p.message); }
   function wordsKey(p) { return [p.id, p.where || '', p.message].join('|'); }          // the Accept button carries the check's words (as before 3.10.15: the locked goldens hold this markup); store.acceptCheck keeps it under the stable key          /* Studio 3.10.15 (item H): a stable key (calc.acceptKey); older keys are read through calc.stableAcceptKey */
   function realOnes(problems) { return (problems || []).filter(function (p) { return !NOTE_IDS[p.id]; }); }
