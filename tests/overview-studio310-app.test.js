@@ -66,5 +66,5 @@ test('the hand-over of a quote: kept for the page that opens (?quote=1), read on
   assert.match(app('js/ov-ui.js'), /data-appq/); assert.match(app('js/ov-present.js'), /data-act="appq"/); assert.ok(!/appFor|appbtn/.test(app('js/ov-pdf.js')), 'no button in the PDF');
   assert.match(app('js/ov-ui.js'), /short-risk\.html' : 'capture-sheet\.html'\) \+ '\?from=factfind&quote=1/, 'the real forms open, filled from the Fact Find and the quote');
   ['js/sr-ui.js', 'js/cs-ui.js'].forEach(f => assert.match(app(f), /loadFromQuote/, f));
-  assert.match(schema.pageVersion, /^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61))?$/);
+  assert.match(schema.pageVersion, /^3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62))?$/);
 });

@@ -98,7 +98,7 @@ test('the quote\'s own figure always wins: a typed figure is never touched', () 
 });
 
 test('version 3.10.61 and tags 20261217f', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.61');
+  assert.ok(['3.10.61', '3.10.62'].includes(schema.pageVersion));
   const html = require('fs').readFileSync(APP + '/overview.html', 'utf8');
-  ['ov-schema.js', 'ov-calc.js', 'ov-check.js', 'ov-docs.js'].forEach(f => assert.ok(html.indexOf(f + '?v=20261217f') >= 0, f));
+  ['ov-schema.js', 'ov-calc.js', 'ov-check.js', 'ov-docs.js'].forEach(f => assert.ok(html.indexOf(f + '?v=20261217f') >= 0 || html.indexOf(f + '?v=20261218a') >= 0, f));
 });

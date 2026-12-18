@@ -45,16 +45,17 @@ srv.listen(0, async () => {
     const R = await p.evaluate(() => {
       const pair = document.querySelector('#main .signedpair'), cards = pair ? [...pair.querySelectorAll(':scope > article')] : [];
       const one = a => { const r = a.getBoundingClientRect(), hd = a.querySelector('header'), cs = getComputedStyle(a); let op = 1; for (let e = a; e; e = e.parentElement) op *= +getComputedStyle(e).opacity;
-        return { top: r.top, bottom: r.bottom, h: r.height, head: hd ? hd.innerText.replace(/\s+/g, ' ') : '', badge: (a.querySelector('.statusbadge') || {}).textContent || '', views: [...hd.querySelectorAll('.dvbtn')].map(b => b.getAttribute('data-view') || b.textContent), folded: a.classList.contains('repline'), op: op, grey: !!a.closest('.replacedq'), filter: cs.filter }; };
+        return { top: r.top, bottom: r.bottom, h: r.height, head: hd ? hd.innerText.replace(/\s+/g, ' ') : '', badge: (a.querySelector('.statusbadge') || {}).textContent || '', mark: (a.querySelector('.signedmark:not([hidden])') || {}).textContent || '', views: [...hd.querySelectorAll('.dvbtn')].map(b => b.getAttribute('data-view') || b.textContent), folded: a.classList.contains('repline'), op: op, grey: !!a.closest('.replacedq'), filter: cs.filter }; };
       return { n: cards.length, cards: cards.map(one), replines: document.querySelectorAll('#main article.repline').length };
     });
     const [A, B] = R.cards;
     ok(R.n === 2, 'two full quote cards in the pair (' + R.n + ')');
     ok(!!A && !!B && A.bottom <= B.top + 1, 'the signed quote on top, the counter offer below it (' + (A && Math.round(A.bottom)) + ' <= ' + (B && Math.round(B.top)) + ')');
-    ok(!!A && /^Signed$/.test(A.badge.trim()) && /CP 130000001|130000001/.test(A.head), 'the top card is the signed quote, status Signed: ' + (A && A.badge));
+    ok(!!A && A.mark === 'Signed' && /^Accepted with loadings and exclusions/.test(A.badge.trim()) &&          /* Studio 3.10.62: 'Signed' + the status chosen by hand */
+       /CP 130000001|130000001/.test(A.head), 'the top card is the signed quote, Signed + its status: ' + (A && A.mark + ' / ' + A.badge));
     ok(!!A && !A.folded && !A.grey && A.op === 1 && A.h > 60, 'the signed quote is a full card, nothing greyed (opacity ' + (A && A.op) + ', ' + (A && Math.round(A.h)) + ' px high)');
     ok(!!A && A.views.length === 1, 'the signed quote: View quote only, no View letter (' + (A && A.views.join(', ')) + ')');
-    ok(!!B && /130000006/.test(B.head) && /waiting for signature/i.test(B.badge) && B.views.length === 2 && !B.grey && B.op === 1, 'the counter offer: its own CP, waiting for the signature, View quote and View letter (' + (B && B.badge) + ' / ' + (B && B.views.length) + ')');
+    ok(!!B && /130000006/.test(B.head) && /Pending client decision/i.test(B.badge) && B.views.length === 2 && !B.grey && B.op === 1, 'the counter offer: its own CP, waiting for the signature, View quote and View letter (' + (B && B.badge) + ' / ' + (B && B.views.length) + ')');
     ok(R.replines === 0, 'no folded grey line for the signed quote');
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
   } catch (e) { ok(false, 'threw ' + e.message); }

@@ -134,7 +134,7 @@ srv.listen(0, async () => {
     ok(ip && /R30,000\.00 ?p\.m\. R30,000\.00 ?p\.m\. R24,000\.00 ?p\.m\./.test(ip.t) && ip.less, 'B Studio: the income protector reduction: ' + JSON.stringify(ip));
     ok(SB.tab && SB.tab.rows.filter(r => r.less).length === 2, 'B Studio: only the reductions are highlighted');
     ok(prem && /R5,000\.00 R5,600\.00 R4,800\.00/.test(prem.t), 'B Studio: the premium row signed vs COL vs Reduced COL: ' + (prem && prem.t));
-    ok(SB.cards[1].one && !SB.cards[1].dec && SB.cards[2].dec && /Replaced by reduced counter offer CP 130000008/.test(SB.cards[1].badge) && /Reduced counter offer, waiting for signature/.test(SB.cards[2].badge), 'B Studio: one decision for the whole chain (on the Reduced COL): ' + SB.cards.map(c => [c.badge, c.dec, c.one].join('/')).join(' | '));
+    ok(SB.cards[1].one && !SB.cards[1].dec && SB.cards[2].dec && /Replaced by reduced counter offer CP 130000008/.test(SB.cards[1].badge) && /Reduced counter offer \u00b7 Pending client decision/.test(SB.cards[2].badge), 'B Studio: one decision for the whole chain (on the Reduced COL): ' + SB.cards.map(c => [c.badge, c.dec, c.one].join('/')).join(' | '));
     const PB = await pdfText(p);
     const j1 = PB.indexOf('Servicing shortfall CP 130000001'), j2 = PB.indexOf('130000006', j1), j3 = PB.indexOf('130000008', j2), jT = PB.indexOf('Cover difference: signed quote, counter offer and reduced counter offer');
     ok(j1 >= 0 && j2 > j1 && j3 > j2 && jT > j3, 'B PDF: signed, COL, Reduced COL, then the difference table: ' + [j1, j2, j3, jT].join(','));

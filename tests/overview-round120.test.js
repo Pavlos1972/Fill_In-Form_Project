@@ -29,10 +29,10 @@ const LETTER = { originalNumber: '400500600', revisedNumber: '400500777', origPr
 const accepted = (s, q, uw) => { store.setStatus(s, qpath(s, q), 'accepted'); store.setUw(s, qpath(s, q), uw || 'both'); return q; };
 
 test('the page is 1.2 (the layout stays 0.1), the changed scripts carry new tags in every page that loads them', () => {
-  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61))?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(/^(1\.[23456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62))?)$/.test(schema.pageVersion), 'the page version is 1.2 to 1.6'); assert.strictEqual(schema.version, '0.1');
   assert.ok(parseFloat(schema.pageVersion) > parseFloat('1.1'), 'compared as decimals');
-  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216|20261217)[a-z])').test(app('overview.html')), f));
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216|20261217)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216|20261217)[a-z])/.test(app(f)), f));
+  ['ov-schema', 'ov-calc', 'ov-store', 'ov-check', 'ov-docs', 'ov-pdf', 'ov-pres', 'ov-ui', 'ov-present'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216|20261217|20261218)[a-z])').test(app('overview.html')), f));
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(/folders-ui\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216|20261217|20261218)[a-z])/.test(app(f)) && /folders\.js\?v=(?:20261124[m-z]|(?:20261125|20261130|20261201|20261202|20261203|20261204|20261205|20261208|20261209|20261210|20261211|20261212|20261213|20261214|20261215|20261214b|20261215c|20261215d|20261215e|20261215f|20261215g|20261215h|20261216|20261217|20261218)[a-z])/.test(app(f)), f));
 });
 
 test('the BrightRock column groups and need groups are ONE table (Paul\u2019s final word, 24 November: FOUR separate pillars, never a combined label): death = life cover, permanent = lump sum disability, recover from = income protector ONLY, the additional expense row = severe illness', () => {
@@ -163,9 +163,9 @@ test('the status text: the quote says a counter offer was received; the counter 
   const s = fresh(), q = accepted(s, quote(s, 'fna', '400500600'));
   assert.strictEqual(calc.statusText(q, s), 'Accepted with loadings and exclusions');
   const c = docs.applyCounterLetter(s, q, LETTER, 'letter.pdf').quote;
-  assert.strictEqual(calc.statusText(q, s), 'Accepted with loadings and exclusions · Counter offer received'); assert.strictEqual(calc.statusText(c, s), 'Counter offer · Pending client decision');
-  store.setStatus(s, qpath(s, c), 'accepted'); assert.strictEqual(calc.statusText(c, s), 'Counter offer · Accepted'); assert.strictEqual(calc.statusClass(c), 'accepted');
-  store.setStatus(s, qpath(s, c), 'notaccepted'); assert.strictEqual(calc.statusText(c, s), 'Counter offer · Not accepted');
+  assert.strictEqual(calc.statusText(q, s), 'Accepted with loadings and exclusions · Counter offer received'); assert.ok(/^Counter offer · Pending client decision \(/.test(calc.statusText(c, s)), 'Studio 3.10.62 (answer A): the counter offer badge with its expiry');
+  store.setStatus(s, qpath(s, c), 'accepted'); assert.strictEqual(calc.statusText(c, s), 'Counter offer accepted'); assert.strictEqual(calc.statusClass(c), 'accepted');
+  store.setStatus(s, qpath(s, c), 'notaccepted'); assert.strictEqual(calc.statusText(c, s), 'Counter offer not accepted');
 });
 
 test('the counter offer quote is read like any quote into the counter offer with the same number (the letter made it); it is never merged into an ordinary quote, and the adviser’s terms and offer are kept', () => {
@@ -246,7 +246,7 @@ test('the screen, the PDF and the Presentation use the one set of functions: ref
   assert.ok(!/refsAt|refsOf/.test(pdf) && /calc\.refsTotal\(c, q\)/.test(pdf) && /function counterHead\(/.test(pdf) && /calc\.counterPremium\(state, q\)/.test(pdf), 'the PDF');
   assert.ok(!/refsAt|cellRefs/.test(pr) && /calc\.refsTotal\(c, pid\)/.test(pr) && /function counterView\(/.test(pr) && /calc\.counterPremium\(state\(\), q\)/.test(pr), 'the Presentation');
   assert.ok(!/ calc\.statusText\(q\)/.test(ui), 'every badge on the screen asks statusText with the state');
-  assert.ok(/'Counter offer received'/.test(pdf), 'the PDF says "Counter offer received" in the line beside the badge');
+  assert.ok(/calc\.signedStage\(state, q\)/.test(pdf) && /calc\.counterBadge\(state, q\)/.test(pdf), 'Studio 3.10.62: the PDF badge is the signed stage or the counter offer badge (the line beside it is gone)');
   assert.ok(/calc\.statusText\(q, state\(\)\)/.test(pr) && /' · Counter offer received'/.test(app('js/ov-calc.js')), 'Studio 3.0: the Presentation\'s badge says the counter offer state through calc.statusText with the state (spec 8 part 9)');
 });
 

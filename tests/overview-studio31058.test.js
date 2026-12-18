@@ -70,5 +70,5 @@ test('guard: a current policy schedule keeps its printed debt ("Bond"), never th
 });
 
 test('the page says 3.10.58', () => {
-  assert.match(require('fs').readFileSync(path.join(APP, 'js/ov-schema.js'), 'utf8'), /PAGE_VERSION = '3\.10\.(?:5[89]|6[01])'/);
+  assert.match(require('fs').readFileSync(path.join(APP, 'js/ov-schema.js'), 'utf8'), /PAGE_VERSION = '3\.10\.(?:5[89]|6[012])'/);
 });

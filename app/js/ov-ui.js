@@ -1258,16 +1258,18 @@
   function badgeOf(q) {
     var root = calc.parentOf(state, q) || q, live = calc.replacedBy(state, root), repBy = live && live !== q ? live : null, cb = q.counterOf ? calc.counterBadge(state, q) : '';
     if (q.counterOf && calc.reducedBy(state, q)) return { text: cb, cls: 'replaced' };          /* Studio 3.10.29 (item 3): the COL a Reduced COL replaced: one decision, on the Reduced COL */
+    if (calc.isSigned(q)) return { text: calc.statusText(q, state), cls: calc.statusClass(q, state) };          // Studio 3.10.62: a signed quote reads its stage (calc.signedStage), or the status Paul chose by hand; 'Replaced' only once the counter offer is accepted
     if (repBy) return { text: calc.replacedBadge(repBy), cls: 'replaced' };
     if (cb && !calc.dead(q)) return { text: cb, cls: q.status === 'accepted' ? 'accepted' : 'counterwait' };
     return { text: cb || calc.statusText(q, state), cls: calc.statusClass(q, state) };
   }
+  function signedMark(q, p) { return '<span class="signedmark" data-signedfor="' + p + '"' + (calc.isSigned(q) ? '' : ' hidden') + '>Signed</span>'; }          // Studio 3.10.62: 'Signed' beside the status on every signed quote
   /* Studio 3.10.24 (item 4, Paul 12/12 14:53): the servicing section simplified, nothing deleted. The signed (replaced) quote: one line; the live counter offer: one card. */
   function coFacts(q) { var n = calc.counterNo(q) || q.number || '', st = String(q.startDate || (q.offer && q.offer.startDate) || '').trim(); return [n ? (/bright/i.test(String(q.insurer || '')) || q.counterOf ? 'CP ' : '') + n : '', q.date || '', st ? 'start ' + st : '', calc.isNum(q.premium) ? calc.fmtPrem(q.premium) + ' p.m.' : ''].filter(Boolean).join(' \u00b7 '); }
   function repLine(q, p, repBy, okey) {
     var st = String(q.startDate || '').trim(), facts = [q.number ? 'CP ' + q.number : '', q.date || '', st ? 'start ' + st : '', calc.isNum(q.premium) ? calc.fmtPrem(q.premium) + ' p.m.' : ''].filter(Boolean).join(' \u00b7 ');
     return '<article class="qcard folded repline" data-row="' + p + '" data-repline="' + esc(q.id) + '"><header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(q.status === 'accepted' ? 'Signed ' + calc.kindLabel(q).toLowerCase() : calc.kindLabel(q)) + '</span>' +
-      '<b class="repfacts">' + esc(facts) + '</b><span class="statusbadge s-replaced" data-statusfor="' + p + '">' + esc(calc.replacedBadge(repBy)) + '</span>' + stb(p) + vb(p) + '<span class="grow"></span>' + seeBtn(okey) + '</header></article>';
+      '<b class="repfacts">' + esc(facts) + '</b>' + signedMark(q, p) + (function () { var bg = badgeOf(q); return '<span class="statusbadge s-' + esc(bg.cls) + '" data-statusfor="' + p + '">' + esc(bg.text) + '</span>'; })() + stb(p) + vb(p) + '<span class="grow"></span>' + seeBtn(okey) + '</header></article>';
   }
   function coHead(q, p, bid, open, okey, badge) {
     return '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.colLabel(q)) + '</span><h3 class="cofacts">' + esc([calc.tradeName(q.insurer || (calc.parentOf(state, q) || {}).insurer), calc.colLabel(q), coFacts(q)].filter(Boolean).join(' ')) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
@@ -1295,7 +1297,7 @@
     if (signedTop) { okey = q.id; open = isOpen(okey); repBy = null; }          /* Studio 3.10.26 (item 2): the signed quote is a full card of its own, never the folded grey line */
     if (repBy && !open) return repLine(q, p, repBy, okey);          // Studio 3.10.24 (item 4): the signed / replaced quote is ONE folded line; See more opens the whole card as before (nothing deleted)
     var co = !!q.counterOf && !repBy && !calc.dead(q);          // Studio 3.10.24 (item 4): the live counter offer is ONE simple card
-    var bg = signedTop ? { text: 'Signed', cls: 'accepted' } : badgeOf(q), badge = '<span class="statusbadge s-' + esc(bg.cls) + '" data-statusfor="' + p + '"' + (signedTop ? ' data-signedtop="1"' : '') + '>' + esc(bg.text) + '</span>';          // Studio 3.10.21 (item 7)
+    var bg = badgeOf(q), badge = signedMark(q, p) + '<span class="statusbadge s-' + esc(bg.cls) + '" data-statusfor="' + p + '">' + esc(bg.text) + '</span>';          /* Studio 3.10.62: 'Signed' + the stage on every signed quote (was 'Signed' alone on the chain's top card) */          // Studio 3.10.21 (item 7)
     var head = '<header><span class="kchip" data-kind="' + esc(q.kind) + '">' + esc(calc.kindLabel(q)) + '</span><h3 data-titlefor="' + p + '">' + esc(calc.quoteHeading(q, state)) + '</h3>' + ratesSpan(q) + badge + stb(p) + vb(p) + (q.counterOf && q.offer && q.offer.letter ? vb(p + '.letter') : '') + ab(p) +
       '<span class="grow"></span>' + (open ? '<button type="button" class="x" data-replace="' + bid + '|' + q.id + '">Replace quote&hellip;</button><button type="button" class="x" data-del="' + p + '">Remove quote</button>' : '') + seeBtn(okey) + '</header>';
     /* Studio 3.10.21 (item 8) drew the long amber banner (calc.counterBanner) here; Studio 3.10.24 (item 4, Paul 12/12 14:53): it leaves the card, its facts are the Checks panel's counter.wait and counter.vspolicy lines and the
@@ -1694,7 +1696,8 @@
       el.classList.remove('s-empty', 's-ff', 's-verify', 's-confirmed'); el.classList.add('s-' + (o.st || 'empty'));
       var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR' || el.classList.contains('cocard') || el.classList.contains('repline'), o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
     });
-    document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { var bg = el.hasAttribute('data-signedtop') ? { text: 'Signed', cls: 'accepted' } : q.kind ? badgeOf(q) : { text: calc.statusText(q, state), cls: calc.statusClass(q, state) }; el.textContent = bg.text; el.className = 'statusbadge s-' + bg.cls; } });
+    document.querySelectorAll('[data-signedfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-signedfor')); el.hidden = !(q && calc.isSigned(q)); });          // Studio 3.10.62
+    document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { var bg = q.kind ? badgeOf(q) : { text: calc.statusText(q, state), cls: calc.statusClass(q, state) }; el.textContent = bg.text; el.className = 'statusbadge s-' + bg.cls; } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q, state); });          // Studio 3.0 (spec 8 part 1)
     document.querySelectorAll('[data-tickfor]').forEach(function (el) { var o = store.pathGet(state, el.getAttribute('data-tickfor')); if (o) el.innerHTML = bkIcon(o, o.key); });
   }

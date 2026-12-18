@@ -48,7 +48,7 @@ srv.listen(0, async () => {
     ok(r.tabs[1].on && !r.tabs[0].on, 'A: the live one (the counter offer) is open first');
     ok(r.chains.length === 1 && /130000006/.test(r.chains[0]) && !/130000001/.test(r.chains[0].slice(0, 60)), 'A: only the counter offer on its slide (never two full tables stacked): ' + JSON.stringify(r.chains.map(c => c.slice(0, 80))));
     ok(!r.line && r.prem && !r.counter, 'A COL tab: under its table the premium before / after / difference line, no amber Compared with the signed quote block (3.10.49 item 3; the before / after terms under Counter offer terms, so the slide keeps its size)');
-    ok(/waiting for signature/i.test(r.text) && /31\/12\/2026/.test(r.text) && r.views >= 2, 'A COL tab: badge waiting for signature, expiry, View quote and View letter buttons: ' + r.views);
+    ok(/Pending client decision/i.test(r.text) && /31\/12\/2026/.test(r.text) && r.views >= 2, 'A COL tab: badge waiting for signature, expiry, View quote and View letter buttons: ' + r.views);
     ok(r.subs.some(s => s.t === 'Compared with what you have now') && r.subs.some(s => s.t === 'Counter offer terms'), 'A COL tab: both sub-tabs: ' + r.subs.map(s => s.t).join(' | '));
     ok(fits(r), 'A COL tab: the slide fits 1280x720 at the normal scale: ' + r.sc);
     await clickSub('Compared with what you have now'); r = await look();

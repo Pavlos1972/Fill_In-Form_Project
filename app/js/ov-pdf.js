@@ -236,17 +236,20 @@
   }
 
   /* ---------- quotes ---------- */
-  var BADGE = { pending: [[253, 239, 207], [143, 82, 0]], accepted: [[223, 240, 227], GREEN], notaccepted: [[251, 227, 224], RED], declined: [[251, 227, 224], RED], medical: [[251, 227, 224], RED], underwriting: [[225, 242, 250], DEEP] };
+  var BADGE = { pending: [[253, 239, 207], [143, 82, 0]], accepted: [[223, 240, 227], GREEN], notaccepted: [[251, 227, 224], RED], declined: [[251, 227, 224], RED], medical: [[251, 227, 224], RED], underwriting: [[225, 242, 250], DEEP], replaced: [[238, 240, 243], [74, 85, 96]] };          // Studio 3.10.62: replaced = grey
   function quoteHeader(doc, y, q, state) {
-    var b = BADGE[calc.statusClass(q, state)] || BADGE.pending, got = state && calc.liveCounter(state, q), refused = !!got && calc.counterDead(state, q), label = refused ? 'Counter offer not accepted' : ((calc.acceptanceOf(state, q) || {}).verdict ? calc.statusText(q, state) : calc.statusText(q)), bw = Math.max(48, label.length * 2.5 + 8);          // Studio 3.9.4 (item 3): an older quote's verdict (Accepted / Not accepted); the badge stays short: a counter offer received is said in the line beside it
-    doc.setFillColor.apply(doc, b[0]); doc.setDrawColor.apply(doc, b[1]); doc.setLineWidth(0.4); doc.roundedRect(M, y, bw, 8, 1.8, 1.8, 'FD');
-    setText(doc, b[1], 9.5, true); doc.text(t(label), M + bw / 2, y + 5.4, { align: 'center' });
-    var n = '', kind = '';
+    /* Studio 3.10.62 (Paul's standing rule 18/12 09:04, answer A 09:07): a signed quote prints 'Signed' and its stage (Accepted \u00b7 Pending underwriting, Underwriting terms issued, Replaced by counter offer CP <n>); a counter offer
+       prints its own badge with the expiry ('Counter offer \u00b7 Pending client decision (expires dd/mm/yyyy)'), the same words as the Studio and the Presentation. A long badge puts the heading on the line below it. */
+    var got = state && calc.liveCounter(state, q), refused = !!got && calc.counterDead(state, q), sg = state && calc.signedStage(state, q), co = !!(q.counterOf && state && calc.parentOf(state, q));
+    var label = refused ? 'Counter offer not accepted' : co ? calc.counterBadge(state, q) : sg ? sg.text : ((calc.acceptanceOf(state, q) || {}).verdict ? calc.statusText(q, state) : calc.statusText(q));          // Studio 3.9.4 (item 3): an older quote's verdict (Accepted / Not accepted)
+    var b = co ? (q.status === 'notaccepted' ? BADGE.notaccepted : q.status === 'accepted' ? BADGE.accepted : BADGE.pending) : BADGE[calc.statusClass(q, state)] || BADGE.pending, x = M;
+    if (calc.isSigned(q)) { doc.setFillColor.apply(doc, BADGE.accepted[0]); doc.setDrawColor.apply(doc, BADGE.accepted[1]); doc.setLineWidth(0.4); doc.roundedRect(x, y, 20, 8, 1.8, 1.8, 'FD'); setText(doc, BADGE.accepted[1], 9.5, true); doc.text(t('Signed'), x + 10, y + 5.4, { align: 'center' }); x += 23; }
+    var bw = Math.max(48, label.length * 2.5 + 8);
+    doc.setFillColor.apply(doc, b[0]); doc.setDrawColor.apply(doc, b[1]); doc.setLineWidth(0.4); doc.roundedRect(x, y, bw, 8, 1.8, 1.8, 'FD');
+    setText(doc, b[1], 9.5, true); doc.text(t(label), x + bw / 2, y + 5.4, { align: 'center' });
     setText(doc, INK, FS.sub, true);
-    var ex = headWithRates(doc, t(calc.quoteHeading(q, state)), calc.ratesOf(state, q), M + bw + 5, y + 5.6);          /* Studio 3.10 (item 9): the heading wraps whole words inside the page; the red rates go beside it or onto the next line, never off the page */          /* Studio 3.9.1 (Paul 15:16): the rates in red beside the number */          // Studio 3.0 (spec 8 parts 1 and 2): "<Insurer> <kind> <number> · <date> · R<premium> p.m."
-    if (q.counterOf && state && calc.parentOf(state, q)) { setText(doc, q.status === 'notaccepted' ? RED : DEEP, FS.sub, true); doc.text(t(calc.counterBadge(state, q)), M + 1, y + 13 + ex); return y + 17 + ex; }          // Studio 3.10.21 (item 7): the counter offer's own badge, on a line of its own
-    if (got && !refused) { setText(doc, DEEP, FS.sub, true); doc.text(t(got.status === 'accepted' ? 'Counter offer accepted' : 'Counter offer received'), M + 1, y + 13 + ex); return y + 17 + ex; }          // said on a line of its own: beside the long badge it ran off the page
-    return y + 12 + ex;
+    var hx = x + bw + 5, below = hx > M + 95, ex = headWithRates(doc, t(calc.quoteHeading(q, state)), calc.ratesOf(state, q), below ? M : hx, below ? y + 15.6 : y + 5.6);          /* Studio 3.10 (item 9): the heading wraps whole words inside the page; the red rates go beside it or onto the next line */          // Studio 3.0 (spec 8 parts 1 and 2)
+    return y + 12 + ex + (below ? 10 : 0);
   }
   /* Studio 3.10 (Paul, item 9): a heading and its red rates label inside the page: the heading wraps by whole words at the right margin; the rates sit beside its last line when they fit, else on a line of
      their own under it. Draws in INK (heading) and RED (rates) at size FS.sub, bold; returns the extra height used (0 when it all fits on one line). */

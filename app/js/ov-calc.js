@@ -1041,10 +1041,21 @@
     if (!c || !c.counterOf) return '';
     if (c.status === 'notaccepted') return 'Counter offer not accepted';
     { var rb = reducedBy(state, c); if (rb) return 'Replaced by reduced counter offer' + (rb.number ? ' CP ' + String(rb.number).trim() : '') + ''; }          /* Studio 3.10.29 (item 3): one acceptance for the whole chain (the Studio's card says the decision is on the Reduced COL) */
-    if (c.reducedFrom && reducedOf(state, c)) { if (c.status === 'accepted') return 'Reduced counter offer accepted'; var rx = counterExpiry(c); return 'Reduced counter offer, waiting for signature (' + (rx ? 'expires ' + rx : NO_EXPIRY) + ')'; }
+    if (c.reducedFrom && reducedOf(state, c)) { if (c.status === 'accepted') return 'Reduced counter offer accepted'; var rx = counterExpiry(c); return 'Reduced counter offer \u00b7 Pending client decision (' + (rx ? 'expires ' + rx : NO_EXPIRY) + ')'; }          /* Studio 3.10.62 (Paul's answer A, 18/12 09:07) */
     if (c.status === 'accepted') return 'Counter offer accepted';
     if (c.signedFile || (c.offer && c.offer.signed)) return 'Counter offer signed';          /* Studio 3.10.26 (item 2): Signed once a signed copy exists */
-    var ex = counterExpiry(c); return 'Counter offer, waiting for signature (' + (ex ? 'expires ' + ex : NO_EXPIRY) + ')';
+    var ex = counterExpiry(c); return 'Counter offer \u00b7 Pending client decision (' + (ex ? 'expires ' + ex : NO_EXPIRY) + ')';          /* Studio 3.10.62 (Paul's answer A, 18/12 09:07): the same words on the Studio, the PDF and the Presentation */
+  }
+  /* Studio 3.10.62 (Paul's standing rule, 18/12 09:04): a SIGNED quote (the client accepted it; servicing or new business; never a counter offer itself) shows two markers, the same on the Studio, the PDF and the Presentation:
+     'Signed' and its stage. Stage 1 no counter offer: 'Accepted \u00b7 Pending underwriting'; stage 2 a counter offer (COL or reduced COL) of it is waiting: 'Underwriting terms issued'; stage 3 the client accepted the counter
+     offer: 'Replaced by counter offer CP <n>' (kept, greyed). Only from the plain acceptance (underwriting pending): an outcome chosen by hand (Standard rates, loadings, declined, Reduction in progress) keeps its own words;
+     a counter offer the client turned down keeps the existing wording. Display only: worked out at every draw, never stored. */
+  function isSigned(q) { return !!q && !q.counterOf && !q.removed && q.status === 'accepted'; }
+  function signedStage(state, q) {
+    if (!isSigned(q) || !state) return null;
+    var u = uwOf(q); if (u && u !== 'pending') return null;
+    var c = liveCounter(state, q); if (!c || dead(c)) return null;
+    return c.status === 'accepted' ? { stage: 3, text: replacedBadge(c), cls: 'replaced' } : { stage: 2, text: 'Underwriting terms issued', cls: 'underwriting' };
   }
   function replacedBadge(c) { var n = counterNo(c); return 'Replaced by counter offer' + (n ? ' CP ' + n : ''); }
   /* the terms of one pillar as plain items: loadings { key, text, pct } and exclusions { key, text, what } */
@@ -1945,8 +1956,10 @@
     var ac = state && acceptanceOf(state, q);
     if (ac && ac.verdict === 'accepted') return 'Accepted' + (ac.policy && ac.policy.policyNo ? ' \u00b7 now policy ' + ac.policy.policyNo : '');
     if (ac && ac.verdict === 'notaccepted') return schema.statusLabel.notaccepted;
+    if (q.counterOf && state && parentOf(state, q)) return counterBadge(state, q);          // Studio 3.10.62: one wording for a counter offer everywhere
     if (q.counterOf) return 'Counter offer · ' + (schema.statusLabel[q.status] || schema.statusLabel.pending);               // a counter offer carries only the client's decision
     var base = q.status === 'notaccepted' ? schema.statusLabel.notaccepted : q.status !== 'accepted' ? schema.statusLabel.pending : (function () { var u = uwOf(q); return !u ? 'Accepted' : u === 'pending' ? 'Accepted · Pending underwriting' : u === 'reduction' ? 'Accepted · Reduction in progress' : declined(q) ? declinedBy(q) : schema.uwLabel[u]; })();
+    { var sg = signedStage(state, q); if (sg) return sg.text; }          // Studio 3.10.62
     var live = state && liveCounter(state, q);
     return live ? base + (live.status === 'accepted' ? ' · Counter offer accepted' : live.status === 'notaccepted' ? ' · Counter offer not accepted' : ' · Counter offer received') : base;
   }
@@ -1954,6 +1967,7 @@
   function statusClass(q, state) {
     var ac = state && acceptanceOf(state, q); if (ac && ac.verdict) return ac.verdict === 'accepted' ? 'accepted' : 'notaccepted';          // Studio 3.9.4 (item 3)
     if (!q || q.status === 'pending' || !schema.statusLabel[q.status]) return 'pending';
+    { var sg = signedStage(state, q); if (sg) return sg.cls; }          // Studio 3.10.62
     if (state && counterDead(state, q)) return 'notaccepted';                                                        // the client turned the counter offer down: nothing comes of the quote
     if (q.status === 'notaccepted') return 'notaccepted';
     var u = uwOf(q); return u === 'pending' || u === 'reduction' ? 'underwriting' : u === 'declinedHealth' ? 'medical' : u === 'declinedOther' ? 'declined' : 'accepted';
@@ -3285,7 +3299,7 @@
     String(note == null ? '' : note).split(/;\s*/).forEach(function (x) { var m = /^broker\s.*?(\s*\((?:Fact Find|Summary Notes)[^)]*\).*)?$/i.exec(x.trim()); if (m) { if (m[1]) tag = m[1]; } else out.push(x); });
     var t = out.join('; '); return tag && t ? t + tag : t;
   }
-  return { byDate: byDate, colLabel: colLabel, groupWait: groupWait, employerPaid: employerPaid, clientChain: clientChain, reducedOf: reducedOf, reducedBy: reducedBy, colLine: colLine, reducedTable: reducedTable, replacedBy: replacedBy, liveQuote: liveQuote, clientQuotes: clientQuotes, counterNo: counterNo, counterExpiry: counterExpiry, counterBadge: counterBadge, replacedBadge: replacedBadge, pillarTerms: pillarTerms, counterChanges: counterChanges, counterBanner: counterBanner, counterReplaces: counterReplaces, counterBeforeAfter: counterBeforeAfter, counterSigned: counterSigned, counterWhatChanged: counterWhatChanged, counterExclusions: counterExclusions, dedupeDocs: dedupeDocs, groupSummary: groupSummary, NO_EXPIRY: NO_EXPIRY, COUNTER_REASON: COUNTER_REASON,
+  return { byDate: byDate, colLabel: colLabel, groupWait: groupWait, employerPaid: employerPaid, clientChain: clientChain, reducedOf: reducedOf, reducedBy: reducedBy, colLine: colLine, reducedTable: reducedTable, replacedBy: replacedBy, liveQuote: liveQuote, clientQuotes: clientQuotes, counterNo: counterNo, counterExpiry: counterExpiry, counterBadge: counterBadge, replacedBadge: replacedBadge, isSigned: isSigned, signedStage: signedStage, pillarTerms: pillarTerms, counterChanges: counterChanges, counterBanner: counterBanner, counterReplaces: counterReplaces, counterBeforeAfter: counterBeforeAfter, counterSigned: counterSigned, counterWhatChanged: counterWhatChanged, counterExclusions: counterExclusions, dedupeDocs: dedupeDocs, groupSummary: groupSummary, NO_EXPIRY: NO_EXPIRY, COUNTER_REASON: COUNTER_REASON,
     digitsOf: digitsOf, baseNo: baseNo, onePolicyPerNumber: onePolicyPerNumber, newestPremium: newestPremium, oneEdit: oneEdit, numItems: numItems, numSources: numSources, numDiffs: numDiffs,
     notLive: notLive, paidUp: paidUp, ownNewer: ownNewer,
     astuteNone: astuteNone, notActive: notActive, shownInvestments: shownInvestments, notActiveItems: notActiveItems, provHit: provHit,
