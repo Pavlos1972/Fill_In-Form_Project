@@ -170,7 +170,8 @@
     if (q.status !== 'accepted') return 'some';
     var u = calc.uwOf(q); if (u === 'declinedHealth' || u === 'declinedOther') return 'declined';
     var c = calc.liveCounter(state, q); if (c) return c.status === 'accepted' ? 'counteraccepted' : c.status === 'notaccepted' ? 'counterrefused' : 'counter';
-    return u === 'standard' ? 'standard' : u === 'loadings' || u === 'exclusions' || u === 'both' ? 'terms' : 'accepted';
+    return u === 'standard' ? (calc.hasTerms && calc.hasTerms(state, q) ? 'terms' : 'standard') :          // Studio 3.10.63: standard only with no terms on file
+       u === 'loadings' || u === 'exclusions' || u === 'both' ? 'terms' : 'accepted';
   }
   function decisionState(state, blockId) {
     var yr = calc.startYear(state), decided = calc.historyList(state).filter(function (x) { var d = schema.parseDMY(x.q.date); return x.block === blockId && /did not take it up|Declined|turned down/.test(x.why) && (!d || d.y >= yr); }).map(function (x) { return x.q; });   // Studio 2.5: a quote of THIS review the client or the insurer turned down is in History, but the card still tells that story
