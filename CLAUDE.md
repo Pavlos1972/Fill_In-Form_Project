@@ -210,7 +210,7 @@
 - The Client decision drop-down set automatically on acceptance: ON HOLD (Paul).
 - Faults A (a bare person's name) and B (near-silent call clips): parked at the bottom, not raised.
 - GitHub Support ticket #5027370 (old pull-request references): waiting for GitHub.
-- The changes page: version 86 (18 Dec, on Paul's word 'Update the changes page' relayed by WR Skills Fixes 1 at 15:36): through PR 227 / Studio 3.10.64, a new section for PR 147 to PR 227; updated again only on Paul's "Update the changes page". Its older sections still name people from earlier meetings (written before rule 7): not changed, Paul to say.
+- The changes page: version 86 (18 Dec, on Paul's word 'Update the changes page' relayed by WR Skills Fixes 1 at 15:36): through PR 227 / Studio 3.10.64, a new section for PR 147 to PR 227; updated again only on Paul's "Update the changes page". Version 87 (18 Dec, Paul's YES relayed by WR Skills Fixes 1 at 15:41): every real person's name in the older sections replaced with invented ones (rule 7; 11 names, 50 occurrences, each consistent across the page; the firm's own staff and partners kept); nothing else changed.
 
 ## Where things live (full map: `docs/HISTORY.md` section 2)
 
