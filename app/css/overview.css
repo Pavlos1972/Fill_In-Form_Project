@@ -64,6 +64,8 @@
 .statusbadge.s-underwriting { background: var(--accent-soft); color: var(--accent); border-color: var(--brand); }
 /* Studio 3.10.21 (items 7, 8): the live counter offer (amber badge, the banner) and the quote it replaces (folded, greyed) */
 .statusbadge.s-counterwait { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.signedmark { font: 700 12px var(--font); letter-spacing: .02em; padding: 5px 11px; border-radius: 6px; white-space: nowrap; background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }          /* Studio 3.10.62: the 'Signed' mark beside a signed quote's stage (its own class: the card's status badge stays the first .statusbadge) */
+.signedmark[hidden] { display: none; }
 .statusbadge.s-replaced { background: var(--adv-soft); color: var(--adv); border-color: var(--adv); }
 .cobanner { margin: 0; padding: 8px 14px; background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--warn); font-weight: 600; font-size: 13px; }
 .replacedq { margin: -4px 0 14px 22px; }
