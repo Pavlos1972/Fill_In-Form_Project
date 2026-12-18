@@ -243,7 +243,7 @@
     var got = state && calc.liveCounter(state, q), refused = !!got && calc.counterDead(state, q), sg = state && calc.signedStage(state, q), co = !!(q.counterOf && state && calc.parentOf(state, q));
     var label = refused ? 'Counter offer not accepted' : co ? calc.counterBadge(state, q) : sg ? sg.text : ((calc.acceptanceOf(state, q) || {}).verdict ? calc.statusText(q, state) : (function (x) { return x === schema.uwLabel.standard && calc.hasTerms(state, q) ? calc.WITH_TERMS : x; })(calc.statusText(q)));          // Studio 3.10.63: the terms on file need the state (the policy, a counter offer)          // Studio 3.9.4 (item 3): an older quote's verdict (Accepted / Not accepted)
     var b = co ? (q.status === 'notaccepted' ? BADGE.notaccepted : q.status === 'accepted' ? BADGE.accepted : BADGE.pending) : BADGE[calc.statusClass(q, state)] || BADGE.pending, x = M;
-    if (calc.isSigned(q)) { doc.setFillColor.apply(doc, BADGE.accepted[0]); doc.setDrawColor.apply(doc, BADGE.accepted[1]); doc.setLineWidth(0.4); doc.roundedRect(x, y, 20, 8, 1.8, 1.8, 'FD'); setText(doc, BADGE.accepted[1], 9.5, true); doc.text(t('Signed'), x + 10, y + 5.4, { align: 'center' }); x += 23; }
+    if (calc.isSigned(q)) { doc.setFillColor.apply(doc, BADGE.accepted[0]); doc.setDrawColor.apply(doc, BADGE.accepted[1]); doc.setLineWidth(0.4); var sgt = calc.signedText(q), sgw = sgt === 'Signed' ? 20 : 40; doc.roundedRect(x, y, sgw, 8, 1.8, 1.8, 'FD'); setText(doc, BADGE.accepted[1], 9.5, true); doc.text(t(sgt), x + sgw / 2, y + 5.4, { align: 'center' }); x += sgw + 3; }          // Studio 3.10.64: 'Signed dd/mm/yyyy'
     var bw = Math.max(48, label.length * 2.5 + 8);
     doc.setFillColor.apply(doc, b[0]); doc.setDrawColor.apply(doc, b[1]); doc.setLineWidth(0.4); doc.roundedRect(x, y, bw, 8, 1.8, 1.8, 'FD');
     setText(doc, b[1], 9.5, true); doc.text(t(label), x + bw / 2, y + 5.4, { align: 'center' });
@@ -440,12 +440,12 @@
     y = quoteHeader(doc, y, q, state);
     var er = calc.earlierOf(state, q); if (er) y = note(doc, y, er.text, AMBERTXT);
     var sv = calc.isServicing(q);
-    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); if (String(q.reason || '').trim()) y = note(doc, y, 'Reason: ' + String(q.reason).trim(), INK); var tn = calc.servicingTermsNote(state, q, { client: true }); if (tn) y = note(doc, y, tn, RED); }          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
+    if (sv) { var pol = calc.servicingPolicy(state, q); y = note(doc, y, pol ? 'On ' + calc.policyRef(pol) : 'Not tied to a current policy', DEEP); if (calc.clientReason(q)) y = note(doc, y, 'Reason: ' + calc.clientReason(q), INK); var tn = calc.servicingTermsNote(state, q, { client: true }); if (tn) y = note(doc, y, tn, RED); }          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
     var age = q.disabilityAge || state.header.disabilityAge, det = [q.rates ? 'Rates: ' + q.rates : '', age ? 'Disability to age ' + age : '', calc.fmtAci(q) ? 'ACI ' + calc.fmtAci(q) : '', calc.isNum(q.premium) ? 'Monthly premium ' + calc.fmtPrem(q.premium) : ''].filter(Boolean);
     if (det.length) y = note(doc, y, det.join('   |   '), INK);
     y = linesTable(doc, y, q, false, age) + 3;
     y = ipNote(doc, y, q);
-    { var wy = calc.whyText(q); if (wy) y = note(doc, y + 1, 'Why this quote: ' + wy, INK); }          /* Studio 3.10.53 (item 3a, Paul 16/12 15:07): Paul's typed reason, printed under the quote */
+    { var wy = calc.clientWhy(q); if (wy) y = note(doc, y + 1, 'Why this quote: ' + wy, INK); }          /* Studio 3.10.53 (item 3a, Paul 16/12 15:07): Paul's typed reason, printed under the quote */
     { var qt = calc.quoteTerms(state, q); if (qt) y = policyTermsPDF(doc, y + 2, qt.item || {}, qt); }          /* Studio 3.9.1: the servicing quote's own Loadings and exclusions, below its premium, above its pay-out */
     if (q.counterOf) y = counterHead(doc, y + 2, state, q);
     y = cmpTable(doc, y + 2, q, state);

@@ -52,7 +52,7 @@ srv.listen(0, async () => {
         signed: [...a.querySelectorAll('.signedmark')].filter(x => !x.hidden).map(x => x.textContent.trim()),
         badges: [...a.querySelectorAll('[data-statusfor], .statusbadge')].filter(x => !x.hidden && !x.classList.contains('signedmark')).map(x => x.textContent.trim()), txt: a.innerText.replace(/\s+/g, ' ') })), [B.num, B.rev]);
       const sq = st.filter(c => c.signed.length)[0];
-      ok(!!sq && sq.signed[0] === 'Signed' && sq.badges.some(t => t === want), tag + 'Studio: the signed quote shows Signed + ' + want + ': ' + JSON.stringify(st.map(c => [c.signed, c.badges])));
+      ok(!!sq && /^Signed( \d\d\/\d\d\/\d{4})?$/.test(sq.signed[0]) && sq.badges.some(t => t === want), tag + 'Studio: the signed quote shows Signed + ' + want + ': ' + JSON.stringify(st.map(c => [c.signed, c.badges])));
       if (n >= 2) ok(st.some(c => c.txt.indexOf(COL[n]) >= 0), tag + 'Studio: the counter offer shows ' + COL[n]);
       const lay = await p.evaluate(num => { const a = [...document.querySelectorAll('#main article.qcard')].filter(x => x.innerText.indexOf(num) >= 0 && x.querySelector('.signedmark:not([hidden])'))[0]; if (!a) return null;
         const m = a.querySelector('.signedmark:not([hidden])').getBoundingClientRect(), g = a.querySelector('[data-statusfor]:not(.signedmark)').getBoundingClientRect(); return { gap: g.left - m.right, dy: Math.abs((g.top + g.bottom) / 2 - (m.top + m.bottom) / 2), w: g.width }; }, B.num);
@@ -60,7 +60,7 @@ srv.listen(0, async () => {
       /* the PDF */
       const pdf = await p.evaluate(() => OV.app.makePdf().output()).then(x => x.replace(/\\([()])/g, '$1'));
       const i0 = pdf.indexOf('CP ' + B.num + ' \u00b7 '), seg = i0 >= 0 ? pdf.slice(Math.max(0, i0 - 2500), i0 + 200) : '';          // the quote's own header: its badges are drawn just before it
-      ok(/\(Signed\) Tj/.test(seg), tag + 'PDF: the Signed badge beside the signed quote');
+      ok(/\(Signed( \d\d\/\d\d\/\d{4})?\) Tj/.test(seg), tag + 'PDF: the Signed badge beside the signed quote');
       ok(seg.indexOf(n === 1 ? 'Pending underwriting' : n === 2 ? 'Underwriting terms issued' : 'Replaced by counter offer CP ' + B.rev) >= 0, tag + 'PDF: ' + want);
       if (n >= 2) ok(pdf.indexOf(n === 2 ? 'Pending client decision (expires 31/12/2026)' : 'Counter offer accepted') >= 0, tag + 'PDF: the counter offer reads ' + COL[n]);
       /* the Presentation: every tab and sub-tab */
@@ -77,7 +77,7 @@ srv.listen(0, async () => {
           if (sb.s) { await p.click('#pSlide .psubs .psub[data-s="' + sb.s + '"]'); await p.waitForTimeout(250); }
           const x = await look(), isCol = tb.t.indexOf(B.rev) >= 0, up = x.txt.toUpperCase();          // the slide's badges are drawn in capitals
           if (isCol) ok(up.indexOf(COL[n].toUpperCase()) >= 0, tag + 'Presentation ' + tb.t + ' / ' + sb.t + ': ' + COL[n]);
-          else ok(x.marks.indexOf('Signed') >= 0 && up.indexOf(want.toUpperCase()) >= 0, tag + 'Presentation ' + tb.t + ' / ' + sb.t + ': Signed + ' + want + ' (' + x.marks.join(',') + ')');
+          else ok(x.marks.some(m => /^Signed\b/.test(m)) && up.indexOf(want.toUpperCase()) >= 0, tag + 'Presentation ' + tb.t + ' / ' + sb.t + ': Signed + ' + want + ' (' + x.marks.join(',') + ')');
           if (!isCol) { const lp = await p.evaluate(() => { const sl = document.querySelector('#pSlide'), m = sl.querySelector('.signedmark'); if (!m) return null; const g = m.nextElementSibling; if (!g) return null; const a = m.getBoundingClientRect(), c = g.getBoundingClientRect(); return { gap: c.left - a.right, dy: Math.abs(c.top - a.top) }; });
             ok(!!lp && lp.gap >= 0 && lp.dy < 4, tag + 'Presentation layout ' + tb.t + ' / ' + sb.t + ': Signed beside the stage badge, not over it: ' + JSON.stringify(lp)); }
         }

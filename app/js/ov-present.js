@@ -223,7 +223,7 @@
   function inShortList(list) { var li = (list || []).filter(function (x) { return x && calc.clientShown(x.item); }).map(function (x) { return '<li><b>' + esc(x.name) + '</b> ' + esc(calc.clientShown(x.item)) + '</li>'; }); return li.length ? '<ul class="inshortl" data-inshort="1">' + li.join('') + '</ul>' : ''; }
   function inShortTail(html, list) { return html + inShortList(list); }
   function hcard(o) {
-    return '<div class="hcard" data-uni="head"><div class="hcl">' + (o.back || '') + (o.signed ? '<span class="badge accepted signedmark" data-signed="1">Signed</span>' : '') + (o.qid ? stBadge(o.qid, o.cls, o.badge) : '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span>') + '<h3 class="htitle">' + esc(o.title) + '</h3>' +
+    return '<div class="hcard" data-uni="head"><div class="hcl">' + (o.back || '') + (o.signed ? '<span class="badge accepted signedmark" data-signed="1">' + esc(o.signed) + '</span>' : '') + (o.qid ? stBadge(o.qid, o.cls, o.badge) : '<span class="badge ' + esc(o.cls) + '">' + esc(o.badge) + '</span>') + '<h3 class="htitle">' + esc(o.title) + '</h3>' +
       (o.meta.length ? '<p class="hmeta" data-uni="meta">' + esc(o.meta.join(' \u00b7 ')) + '</p>' : '') + (o.say ? '<p class="inshort" data-uni="say">' + esc(o.say) + '</p>' : '') + (o.why ? '<p class="qwhy" data-why="1"><b>Why this quote:</b> ' + esc(o.why) + '</p>' : '') + (o.view ? '<span class="hview">' + o.view + '</span>' : '') + (o.extra || '') + '</div>' +
       '<div class="hr"><b class="hprem">' + (calc.isNum(o.premium) ? esc(calc.fmtPrem(o.premium)) + ' <small>p.m.</small>' : '<span class="none">Premium not on file</span>') + (o.starts ? ' <small class="qstarts" data-starts="1">' + esc(o.starts) + '</small>' : '') + '</b>' + (o.rates || '') + (o.terms || '') + '</div></div>';
   }
@@ -236,8 +236,8 @@
     var qt = calc.quoteTerms(s, q);
     var cbg = q.counterOf ? calc.counterBadge(s, q) : '';
     /* Studio 3.10.62: 'over' (Signed on a chain's top card) is now the Signed mark every signed quote carries, beside its stage badge */
-    return hcard({ signed: calc.isSigned(q), cls: cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, s), badge: cbg || (calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s)), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id,
-      premium: q.premium, starts: calc.startsText(q), why: calc.whyText(q), rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
+    return hcard({ signed: calc.isSigned(q) ? calc.signedText(q) : '', cls: cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, s), badge: cbg || (calc.counterDead(s, q) && calc.liveCounter(s, q) ? 'Counter offer not accepted' : calc.statusText(q, s)), title: [calc.tradeName(q.insurer), kt].filter(Boolean).join(' ') + ' \u00b7 ' + calc.cpRef(q), meta: meta, view: view, extra: extra, qid: q.id,
+      premium: q.premium, starts: calc.startsText(q), why: calc.clientWhy(q), rates: ratesTag(q), terms: qt ? termsBtn(qt, (qt.item && qt.item.id) || 'q-' + q.id) : '' });
   }
   function policyCard(it, view, back) {
     var s = state(), age0 = it.ipAge || it.disabilityAge || s.header.disabilityAge, bk = calc.brokerOf(it, 'policy');
@@ -258,7 +258,7 @@
   }
   function quoteHead(q, right) {          // Studio 3.0 (spec 8 parts 1 and 2): the kind chip and "<Insurer> <kind> <number> · <date> · R<premium> p.m."
     var cbg = q.counterOf ? calc.counterBadge(state(), q) : '';
-    return '<div class="qhead" data-uni="head">' + (calc.isSigned(q) ? '<span class="badge accepted signedmark" data-signed="1">Signed</span>' : '') + stBadge(q.id, cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, state()), cbg || (calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q, state()))) + '<span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q, state())) + '</span>' + ratesTag(q) + (right || '') + '</div>';
+    return '<div class="qhead" data-uni="head">' + (calc.isSigned(q) ? '<span class="badge accepted signedmark" data-signed="1">' + esc(calc.signedText(q)) + '</span>' : '') + stBadge(q.id, cbg ? (q.status === 'notaccepted' ? 'notaccepted' : q.status === 'accepted' ? 'accepted' : 'pending') : calc.statusClass(q, state()), cbg || (calc.counterDead(state(), q) && calc.liveCounter(state(), q) ? 'Counter offer not accepted' : calc.statusText(q, state()))) + '<span class="qkind">' + esc(calc.kindLabel(q)) + '</span><span class="qinfo">' + esc(calc.quoteHeading(q, state())) + '</span>' + ratesTag(q) + (right || '') + '</div>';
   }
   function cmpView(q) {          /* Studio 3.5 (Paul 14:47): BrightRock's own summary: heading, the grey band over Today / Projected / Pay-out date, the rows as printed (amounts as printed, a date only where the guide prints one), the guide's own lines */
     var m = q.cmp, H = '<h3 class="plines cmph">' + esc(calc.cmpHeading(state())) + '</h3>';
@@ -292,7 +292,7 @@
     var pol = calc.servicingPolicy(state(), q);
     var tn = calc.servicingTermsNote(state(), q, { client: true });          /* Studio 3.9 (Paul, rule 5; 14:25: every output) */
     if (tn && /included in this quote$/.test(tn)) tn = '';          /* Studio 3.9.2: the red line goes when the quote prints every term (the marks show it); the warning stays when something is missing */
-    return (tn ? '<p class="rednote svterms">' + esc(tn) + '</p>' : '') + (String(q.reason || '').trim() ? '<p class="pnote svreason"><b>Why:</b> ' + esc(String(q.reason).trim()) + '</p>' : '');
+    return (tn ? '<p class="rednote svterms">' + esc(tn) + '</p>' : '') + (calc.clientReason(q) ? '<p class="pnote svreason"><b>Why:</b> ' + esc(calc.clientReason(q)) + '</p>' : '');
   }
   function svChanges(q) {
     var c = calc.servicingChanges(state(), q); if (!c.bright) return '';
