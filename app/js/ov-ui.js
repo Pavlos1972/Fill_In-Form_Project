@@ -713,7 +713,7 @@
     if (calc.declined(q)) return declineBlock(q, p);
     var u = calc.uwOf(q); if (!u || u === 'pending' || u === 'reduction') return '';
     if (u !== 'standard' && calc.counterOffers(state, q).length && !((q.terms && q.terms.loadings || []).length + (q.terms && q.terms.exclusions || []).length)) return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4><p class="foot">The insurer’s terms are on the counter offer.</p></div>';
-    if (u === 'standard') return '<div class="uwblock"><h4>Underwriting outcome</h4><p class="uwline">Accepted at standard rates.</p></div>';
+    if (u === 'standard') return '<div class="uwblock"><h4>Underwriting outcome</h4><p class="uwline">' + esc(calc.uwText(state, q, u)) + '.</p></div>';          // Studio 3.10.63: 'Accepted with terms' when any terms are on file
     return '<div class="uwblock"><h4>Underwriting outcome: ' + esc(schema.uwLabel[u]) + '</h4>' + termTables(q, p, u, false) + '</div>';
   }
   /* Where the one reason for the loadings came from, in a few words. */

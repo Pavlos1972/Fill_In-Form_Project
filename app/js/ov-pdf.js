@@ -241,7 +241,7 @@
     /* Studio 3.10.62 (Paul's standing rule 18/12 09:04, answer A 09:07): a signed quote prints 'Signed' and its stage (Accepted \u00b7 Pending underwriting, Underwriting terms issued, Replaced by counter offer CP <n>); a counter offer
        prints its own badge with the expiry ('Counter offer \u00b7 Pending client decision (expires dd/mm/yyyy)'), the same words as the Studio and the Presentation. A long badge puts the heading on the line below it. */
     var got = state && calc.liveCounter(state, q), refused = !!got && calc.counterDead(state, q), sg = state && calc.signedStage(state, q), co = !!(q.counterOf && state && calc.parentOf(state, q));
-    var label = refused ? 'Counter offer not accepted' : co ? calc.counterBadge(state, q) : sg ? sg.text : ((calc.acceptanceOf(state, q) || {}).verdict ? calc.statusText(q, state) : calc.statusText(q));          // Studio 3.9.4 (item 3): an older quote's verdict (Accepted / Not accepted)
+    var label = refused ? 'Counter offer not accepted' : co ? calc.counterBadge(state, q) : sg ? sg.text : ((calc.acceptanceOf(state, q) || {}).verdict ? calc.statusText(q, state) : (function (x) { return x === schema.uwLabel.standard && calc.hasTerms(state, q) ? calc.WITH_TERMS : x; })(calc.statusText(q)));          // Studio 3.10.63: the terms on file need the state (the policy, a counter offer)          // Studio 3.9.4 (item 3): an older quote's verdict (Accepted / Not accepted)
     var b = co ? (q.status === 'notaccepted' ? BADGE.notaccepted : q.status === 'accepted' ? BADGE.accepted : BADGE.pending) : BADGE[calc.statusClass(q, state)] || BADGE.pending, x = M;
     if (calc.isSigned(q)) { doc.setFillColor.apply(doc, BADGE.accepted[0]); doc.setDrawColor.apply(doc, BADGE.accepted[1]); doc.setLineWidth(0.4); doc.roundedRect(x, y, 20, 8, 1.8, 1.8, 'FD'); setText(doc, BADGE.accepted[1], 9.5, true); doc.text(t('Signed'), x + 10, y + 5.4, { align: 'center' }); x += 23; }
     var bw = Math.max(48, label.length * 2.5 + 8);
@@ -307,7 +307,7 @@
     return y;
   }
   /* The insurer's terms once the client has accepted and the insurer has answered (round 1.1): standard rates say just that; loadings and exclusions are listed with their reasons. Nothing for a quote still pending or declined. */
-  function uwBlock(doc, y, q) {
+  function uwBlock(doc, y, q, state) {
     if (q.counterOf) return uwSummaryPDF(doc, y, q);
     if (calc.declined(q)) {          // Studio 3.10.3 (item 4c): the decline and its reason (printed only once the adviser has checked it)
       setText(doc, DEEP, FS.sub, true); doc.text('Underwriting decision', M, y + 5); y += 8;
@@ -317,7 +317,7 @@
     }
     var counter = !!q.counterOf, tm0 = q.terms || {}, u = counter ? ((tm0.loadings || []).length || (tm0.exclusions || []).length ? 'both' : null) : calc.uwOf(q); if (!u || u === 'pending' || u === 'reduction' || schema.UW_DECLINED.indexOf(u) >= 0) return y;
     setText(doc, DEEP, FS.sub, true); doc.text(counter ? 'Underwriting terms of the counter offer' : 'Underwriting outcome', M, y + 5); y += 8;
-    if (u === 'standard') return note(doc, y, 'Accepted at standard rates.', GREEN);
+    if (u === 'standard') return note(doc, y, calc.uwText(state, q, u) + '.', GREEN);          // Studio 3.10.63
     if (!counter) y = note(doc, y, schema.uwLabel[u] + '.', GREEN);
     var tm = q.terms || {}, ls = Array.isArray(tm.loadings) ? tm.loadings : [], es = Array.isArray(tm.exclusions) ? tm.exclusions : [];
     if ((u === 'loadings' || u === 'both') && ls.length) y = table(doc, y + 1, { head: [['Loading on', 'Percentage added', 'Reason', 'The reason in words']], colw: [60, 36, 36, 141], align: ['left', 'right', 'left', 'left'],
@@ -451,7 +451,7 @@
     y = cmpTable(doc, y + 2, q, state);
     if (!(q.counterOf && !calc.activeLines(q).length)) y = compareTable(doc, y + 3, state, q);
     if (sv) y = changesPart(doc, y + 3, state, q);
-    y = uwBlock(doc, y + 3, q);
+    y = uwBlock(doc, y + 3, q, state);
     if (!sv) y = replLines(doc, y + 2, state, q);
     return y;
   }

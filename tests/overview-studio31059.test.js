@@ -93,11 +93,11 @@ test('(2) Accepted · Reduction in progress: after Pending underwriting in the l
 test('(2) no insurer terms block while the reduction is in progress; the version, the contract revision and the tags', () => {
   assert.match(app('js/ov-pdf.js'), /u === 'reduction'/);
   assert.match(app('js/ov-present.js'), /u === 'reduction'/);
-  assert.ok(['3.10.59', '3.10.60', '3.10.61', '3.10.62'].includes(schema.pageVersion));
+  assert.ok(['3.10.59', '3.10.60', '3.10.61', '3.10.62', '3.10.63'].includes(schema.pageVersion));
   const c = fs.readFileSync(path.join(__dirname, '..', 'docs', 'OVERVIEW-DATA-CONTRACT.md'), 'utf8');
   assert.match(c, /Revision uuu[^\n]*`reduction`[^\n]*`whyBase`/);
   const h = app('overview.html');
-  ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217d') >= 0 || h.indexOf(f + '?v=20261217e') >= 0 || h.indexOf(f + '?v=20261217f') >= 0 || h.indexOf(f + '?v=20261218a') >= 0, f));
+  ['css/overview.css', 'js/ov-schema.js', 'js/ov-calc.js', 'js/ov-store.js', 'js/ov-check.js', 'js/ov-ui.js', 'js/ov-pdf.js', 'js/ov-present.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217d') >= 0 || h.indexOf(f + '?v=20261217e') >= 0 || h.indexOf(f + '?v=20261217f') >= 0 || h.indexOf(f + '?v=20261218a') >= 0 || h.indexOf(f + '?v=20261218b') >= 0, f));
 });
 
 /* (3) Paul 17/12 15:13 and 15:16: a SERVICING REDUCTION quote whose SIGNED copy is in Quotes (Accepted) is 'Accepted · Reduction in progress' on Load */

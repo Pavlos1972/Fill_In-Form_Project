@@ -48,11 +48,13 @@ test('a NEW-BUSINESS counter offer (COL) with 4 loadings / exclusions in its let
   assert.strictEqual(T.item.terms.src.kind, 'counteroffer', 'from the LETTER');
 });
 
-test('the signed quote with no printed terms keeps its own state (no block made up), and with printed none keeps the green Standard rates', () => {
-  const { s, root } = setup();
+test('the signed quote with no printed terms keeps its own state (no block made up); with printed none the green Standard rates only when no counter offer carries terms (3.10.63)', () => {
+  const { s, root, col } = setup();
   assert.strictEqual(calc.quoteTerms(s, root), null);
   root.printedTerms = { status: 'none', loadings: [], exclusions: [] };
-  const T = calc.quoteTerms(s, root); assert.ok(T && T.standard && !T.has, 'green Standard rates');
+  assert.strictEqual(calc.quoteTerms(s, root), null, 'Studio 3.10.63 (Paul 18/12 10:48): its counter offer has 4 terms: never the green label');
+  col.removed = true;
+  const T = calc.quoteTerms(s, root); assert.ok(T && T.standard && !T.has, 'no terms anywhere: green Standard rates');
 });
 
 test('a reduced COL carries the block too', () => {
@@ -89,8 +91,8 @@ test('SWEEP: every quote kind carrying printed terms gets the block (no kind can
 
 test('the version and the tags: Studio 3.10.60; no contract key and no rule 49 name changes', () => {
   const fs = require('fs');
-  assert.ok(['3.10.60', '3.10.61', '3.10.62'].indexOf(schema.pageVersion) >= 0);
+  assert.ok(['3.10.60', '3.10.61', '3.10.62', '3.10.63'].indexOf(schema.pageVersion) >= 0);
   const h = fs.readFileSync(path.join(APP, 'overview.html'), 'utf8');
-  ['js/ov-schema.js', 'js/ov-calc.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217e') >= 0 || h.indexOf(f + '?v=20261217f') >= 0 || h.indexOf(f + '?v=20261218a') >= 0, f));
+  ['js/ov-schema.js', 'js/ov-calc.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217e') >= 0 || h.indexOf(f + '?v=20261217f') >= 0 || h.indexOf(f + '?v=20261218a') >= 0 || h.indexOf(f + '?v=20261218b') >= 0, f));
   assert.strictEqual(typeof calc.quoteTerms, 'function');
 });
