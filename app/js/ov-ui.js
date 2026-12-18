@@ -2316,8 +2316,10 @@
         return { text: got.map(function (g) { return '=== ' + g.name + (g.date ? ' (' + g.date + ')' : '') + ' ===\n' + g.text; }).join('\n\n'), files: got.map(function (g) { return { name: g.name, date: g.date }; }) };
       });
     };
-    var text = function (name) { return open(name).then(function (file) { if (!file || !/\.pdf$/i.test(file.name || name) || !OV.view) return ''; return OV.view.pdfText ? OV.view.pdfText(file, 20) : ''; }).then(function (t) { return Array.isArray(t) ? t.join('\n') : String(t || ''); }); };
-    return D.fillSigned(state, { text: text, keyed: keyed, notes: notes }).then(function (r) {
+    /* every page (the acceptance page of a BrightRock signed copy sits past page 20; WR Skills Fixes 1's retest 18/12 13:15), page by page */
+    var text = function (name) { return open(name).then(function (file) { if (!file || !/\.pdf$/i.test(file.name || name) || !OV.view) return ''; return OV.view.pdfPages ? OV.view.pdfPages(file, 200) : OV.view.pdfText ? OV.view.pdfText(file, 200) : ''; }).then(function (t) { return Array.isArray(t) ? t : String(t || ''); }); };
+    var raw = function (name) { return open(name).then(function (file) { if (!file || typeof file.arrayBuffer !== 'function') return ''; return file.arrayBuffer().then(function (b) { return new TextDecoder('latin1').decode(new Uint8Array(b)); }); }); };          // the digital signature field's signing time (a fallback)
+    return D.fillSigned(state, { text: text, raw: raw, keyed: keyed, notes: notes }).then(function (r) {
       r.dates.forEach(function (q) { log.push({ msg: (q.number ? q.number + ': ' : '') + 'signed on ' + q.signedDate + ' (read from the signed copy ' + q.signedDateSrc.file + ').', warn: false }); });
       r.drafts.forEach(function (q) { var f = D.reasonField(q), sr = q[f + 'Src'] || {}; log.push({ msg: (q.number ? q.number + ': ' : '') + (f === 'reason' ? 'Reason for the change' : 'Why this quote') + ' drafted from ' + (sr.file || 'the client\u2019s notes') + ': amber until you tick it or edit it.', warn: true }); });
       if (r.dates.length || r.drafts.length) check.settleAll(state);

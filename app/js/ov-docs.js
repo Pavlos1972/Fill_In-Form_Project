@@ -3088,22 +3088,49 @@
     var m = /(\d{4})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?!\d)|(?:^|[^\d])(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})/.exec(String(t || ''));
     return !m ? null : m[1] ? dmyOf(m[1], m[2], m[3]) : dmyOf(m[6], m[5], m[4]);
   }
-  function signedDateIn(text) {
-    var t = String(text || '').replace(/\s+/g, ' '), rx = /signature\s+of\s+(?:the\s+)?policy\s*-?\s*owner/ig, m, after = null, before = null, bd = 1e9;
-    var OTHER = /(quote|issue|start|effective|commencement|inception|print(?:ed)?|due|expiry|review|birth)\s*$/i;          // 'Quote date', 'Start date' ...: never the signing date
-    while ((m = rx.exec(t))) {
-      var end = m.index + m[0].length, a = Math.max(0, m.index - 160), w = t.slice(a, end + 200), dw = /(^|[^a-z])date(?![a-z])/ig, d;
-      while ((d = dw.exec(w))) {
-        var at = d.index + d[0].length, rest = w.slice(at, at + 40), pos = a + d.index + d[1].length;
-        if (/^\s*of\b/i.test(rest) || OTHER.test(w.slice(Math.max(0, d.index - 20), d.index + d[1].length))) continue;
-        var hit = firstDate(rest) || firstDate(w.slice(Math.max(0, d.index - 24), d.index + d[1].length));
-        if (!hit) continue;
-        if (pos >= end) { if (!after) after = hit; }                                                        // the first 'Date' after the signature box
-        else if (end - pos < bd) { before = hit; bd = end - pos; }
-      }
-      if (after) break;
+  /* The date beside 'Date' near the signature box, on one page's text (the first after the box, else the nearest before it; 'Date of ...', 'Quote / Start / Effective ... date' never) */
+  function labelDate(t, m) {
+    var OTHER = /(quote|issue|start|effective|commencement|inception|print(?:ed)?|due|expiry|review|birth)\s*$/i, after = null, before = null, bd = 1e9;
+    var end = m.index + m[0].length, a = Math.max(0, m.index - 160), w = t.slice(a, end + 200), dw = /(^|[^a-z])date(?![a-z])/ig, d;
+    while ((d = dw.exec(w))) {
+      var at = d.index + d[0].length, rest = w.slice(at, at + 40), pos = a + d.index + d[1].length;
+      if (/^\s*of\b/i.test(rest) || OTHER.test(w.slice(Math.max(0, d.index - 20), d.index + d[1].length))) continue;
+      var hit = firstDate(rest) || firstDate(w.slice(Math.max(0, d.index - 24), d.index + d[1].length));
+      if (!hit) continue;
+      if (pos >= end) { if (!after) after = hit; } else if (end - pos < bd) { before = hit; bd = end - pos; }
     }
     return after || before;
+  }
+  /* Studio 3.10.64 (WR Skills Fixes 1's retest 18/12 13:15, three real e-signed BrightRock copies): an e-sign service stamps the date at the END of the signed page ('Page 24 of 29' then '2026/11/28' then
+     'Document Id: ...'), never beside the word Date. On the page that holds the signature box: the date after its 'Page n of m' footer, else the date just before 'Document Id', else a date alone on its own line. */
+  function stampDate(page) {
+    var t = String(page || ''), foot = null, rx = /page\s+\d+\s+of\s+\d+/ig, f;
+    while ((f = rx.exec(t))) foot = f;
+    if (foot) { var tail = t.slice(foot.index + foot[0].length), di = tail.search(/document\s*id/i), hit = firstDate(di >= 0 ? tail.slice(0, di) : tail.slice(0, 60)); if (hit) return hit; }
+    var dm = /document\s*id/i.exec(t); if (dm) { var h2 = firstDate(t.slice(Math.max(0, dm.index - 40), dm.index)); if (h2) return h2; }
+    var lone = /(?:^|\n)[ \t]*(\d{4}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{1,2}|\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{4})[ \t]*(?=\n|$)/.exec(t);
+    return lone ? firstDate(lone[1]) : null;
+  }
+  /* text: one string, or an array of page texts, or page texts joined by form feeds ('\f') */
+  function signedDateIn(text) {
+    var pages = Array.isArray(text) ? text.map(String) : String(text || '').split('\f');
+    for (var i = 0; i < pages.length; i++) {
+      var raw = pages[i], flat = raw.replace(/\s+/g, ' '), rx = /signature\s+of\s+(?:the\s+)?policy\s*-?\s*owner/ig, m, hit = null;
+      if (!rx.test(flat)) continue; rx.lastIndex = 0;
+      while (!hit && (m = rx.exec(flat))) hit = labelDate(flat, m);
+      if (!hit && pages.length > 1) hit = stampDate(raw);          // a page of its own: the e-sign stamp on THAT page
+      if (hit) return hit;
+    }
+    return null;
+  }
+  /* Studio 3.10.64 (fallback, WR Skills Fixes 1): the PDF's own digital signature field (/FT /Sig, its signing time /M (D:yyyymmdd...)), read from the file's bytes, when the page prints no date */
+  function sigDateIn(raw) {
+    var t = String(raw || ''), rx = /\/(?:FT|Type)\s*\/Sig\b/g, m;
+    while ((m = rx.exec(t))) {
+      var w = t.slice(Math.max(0, m.index - 3000), m.index + 3000), d = /\/M\s*\(\s*D:(\d{4})(\d{2})(\d{2})/.exec(w);
+      if (d) { var hit = dmyOf(d[1], d[2], d[3]); if (hit) return hit; }
+    }
+    return null;
   }
   function applySignedDate(q, date, file) {
     var d = date && firstDate(date); if (!q || !d) return false;
@@ -3140,8 +3167,11 @@
       var file = signedCopyOf(q); if (!file) return pr;
       return pr.then(function () {
         return safe(function () { return io.text ? io.text(file) : ''; }).then(function (t) {
-          var d = signedDateIn(t); if (d || String(t || '').trim().length > 200 || !io.keyed) return d;          // a text layer that prints no date beside the signature: no date (a keyed reading only for a scan)
-          return safe(function () { return io.keyed({ block: 'signeddate', file: file }); }).then(function (r) { return r && r.data ? firstDate(r.data.date) : null; });
+          var d = signedDateIn(t); if (d) return d;
+          return safe(function () { return io.raw ? io.raw(file) : ''; }).then(function (raw) {
+            var sd = sigDateIn(raw); if (sd || String(Array.isArray(t) ? t.join('\n') : t || '').trim().length > 200 || !io.keyed) return sd;          // a text layer with no date on the signed page and no signature field: no date (a keyed reading only for a scan)
+            return safe(function () { return io.keyed({ block: 'signeddate', file: file }); }).then(function (r) { return r && r.data ? firstDate(r.data.date) : null; });
+          });
         }).then(function (d) { if (d && applySignedDate(q, d, file)) out.dates.push(q); });
       });
     }, Promise.resolve()).then(function () {
@@ -3203,6 +3233,6 @@
     });
     return out;
   }
-  return { signedDateIn: signedDateIn, applySignedDate: applySignedDate, applyReasonDraft: applyReasonDraft, reasonField: reasonField, cleanReason: cleanReason, fillSigned: fillSigned, signedCopyOf: signedCopyOf, insurerMail: insurerMail, docConfirm: docConfirm, docOwned: docOwned, signedOnly: signedOnly, folderNotLive: folderNotLive, notLiveSources: notLiveSources, cancellingSources: cancellingSources, cancelBack: cancelBack, effectiveOf: effectiveOf, budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { signedDateIn: signedDateIn, sigDateIn: sigDateIn, applySignedDate: applySignedDate, applyReasonDraft: applyReasonDraft, reasonField: reasonField, cleanReason: cleanReason, fillSigned: fillSigned, signedCopyOf: signedCopyOf, insurerMail: insurerMail, docConfirm: docConfirm, docOwned: docOwned, signedOnly: signedOnly, folderNotLive: folderNotLive, notLiveSources: notLiveSources, cancellingSources: cancellingSources, cancelBack: cancelBack, effectiveOf: effectiveOf, budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, childNames: childNames, sameVal: sameVal, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

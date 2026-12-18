@@ -114,3 +114,31 @@ test('(6) the Load, the Studio, the PDF and the Presentation use it; the keyed s
   const html = src('overview.html');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261218c') >= 0, f));
 });
+
+/* WR Skills Fixes 1's retest (18/12 13:15) on three real e-signed copies: the acceptance page sits PAST page 20, and the e-sign service stamps the date at the END of that page
+   ('Page 24 of 29' then '2026/11/28' then 'Document Id: ...'), not beside the word Date. Invented pages of that exact shape; the /Sig field's signing time as the fallback. Fails on 946aa10. */
+const ESIGN = (n, stamp) => Array.from({ length: 29 }, (_, i) => i + 1 === n
+  ? 'Acceptance of your cover proposal. Quote date 2026/11/20. Sign this page and email it to the insurer at service@example.co.za.\nSignature of the policy owner  Date  Signature of the policy payer (if different to the policy owner)  Date\nCover Proposal number: 139900099  Page ' + n + ' of 29' + (stamp ? '\n' + stamp + '\n\nDocument Id: 0000-INVENTED-1111' : '\n\nDocument Id: 0000-INVENTED-1111')
+  : 'Invented page ' + (i + 1) + ' of the cover proposal. Quote date 2026/11/20. Cover Proposal number: 139900099  Page ' + (i + 1) + ' of 29');
+const SIGRAW = '%PDF-1.7 ... 12 0 obj << /FT /Sig /T (Signature1) /V 13 0 R >> endobj 13 0 obj << /Type /Sig /Filter /Adobe.PPKLite /Name (InventedSign) /M (D:20261128074044+00\'00\') /Contents <00> >> endobj';
+
+test('(7) an e-signed copy: the date stamped at the end of the signature page past page 20, never the quote date; the /Sig signing time when the page has no stamp', async () => {
+  assert.strictEqual(docs.signedDateIn(ESIGN(24, '2026/11/28')), '28/11/2026', 'page 24 of 29: the stamp after the footer');
+  assert.strictEqual(docs.signedDateIn(ESIGN(24, '2026/11/28').join('\f')), '28/11/2026', 'pages joined by form feeds');
+  assert.strictEqual(docs.signedDateIn(ESIGN(24, null)), null, 'no stamp: no date (never the quote date 2026/11/20)');
+  assert.strictEqual(docs.signedDateIn(ESIGN(24, '2026/11/28').slice(0, 20)), null, 'the first 20 pages alone never hold it');
+  assert.strictEqual(docs.sigDateIn(SIGRAW), '28/11/2026');
+  assert.strictEqual(docs.sigDateIn('%PDF-1.7 no signature field /M (D:20261101000000)'), null);
+  const a = client(), r = await docs.fillSigned(a.s, io({ text: () => ESIGN(24, '2026/11/28'), notes: null }));
+  assert.strictEqual(a.nb.signedDate, '28/11/2026'); assert.strictEqual(r.dates.length, 2);
+  const b = client(), x = io({ text: () => ESIGN(24, null), notes: null });
+  x.raw = () => Promise.resolve(SIGRAW);
+  await docs.fillSigned(b.s, x);
+  assert.strictEqual(b.sv.signedDate, '28/11/2026', 'the /Sig fallback'); assert.ok(x.calls.indexOf('signeddate') < 0, 'a text layer: no keyed reading');
+  const c = client(); await docs.fillSigned(c.s, io({ text: () => ESIGN(24, null), notes: null }));
+  assert.ok(!c.nb.signedDate, 'no stamp and no /Sig: no date');
+  const ui = src('js/ov-ui.js');
+  assert.match(ui, /OV\.view\.pdfPages\(file, 200\)/, 'every page is read, page by page'); assert.match(ui, /raw: raw, keyed: keyed/);
+  assert.match(src('js/ov-view.js'), /pdfPages: pdfPages/);
+  assert.ok(src('overview.html').indexOf('js/ov-view.js?v=20261218c') >= 0);
+});

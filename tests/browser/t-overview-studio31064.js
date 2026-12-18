@@ -79,6 +79,22 @@ srv.listen(0, async () => {
     const q2 = await p.evaluate(sv => { const q = OV.calc.allQuotes(OV.app.state).filter(x => x.number === sv)[0]; return { rs: q.reasonSrc || null, ds: q.signedDateSrc || null, d: q.signedDate }; }, SV);
     ok(!!ta && q2.rs === null, 'typing in Reason for the change makes it Paul\'s (no draft source left)');
     ok(!!sd && q2.ds === null && q2.d === '01/12/2026', 'a typed Signed on is Paul\'s (no read source left): ' + JSON.stringify(q2));
+    /* (5) WR Skills Fixes 1's retest (18/12 13:15): an e-signed copy of 29 pages, the signature box on page 24, the date stamped at the end of that page; read with pdf.js page by page */
+    const es = await p.evaluate(async () => {
+      const doc = new window.jspdf.jsPDF();
+      for (let i = 1; i <= 29; i++) {
+        if (i > 1) doc.addPage();
+        doc.text('Invented cover proposal page ' + i + '. Quote date 2026/11/20.', 15, 20);
+        if (i === 24) { doc.text('Signature of the policy owner', 15, 200); doc.text('Date', 110, 200); doc.text('Signature of the policy payer (if different to the policy owner)', 15, 215); }
+        doc.text('Cover Proposal number: 139900099   Page ' + i + ' of 29', 15, 280);
+        if (i === 24) { doc.text('2026/11/28', 15, 287); doc.text('Document Id: 0000-INVENTED-1111', 60, 293); }
+      }
+      const file = new File([doc.output('arraybuffer')], 'BR Cover Proposal - 139900099 - 20.11.26 - (L Voss) - signed.pdf', { type: 'application/pdf' });
+      const pages = await OV.view.pdfPages(file, 200), first20 = await OV.view.pdfText(file, 20);
+      return { n: pages.length, date: OV.docs.signedDateIn(pages), d20: OV.docs.signedDateIn(first20) };
+    });
+    ok(es.n === 29 && es.date === '28/11/2026', 'an e-signed copy, signature box on page 24 of 29: Signed on 28/11/2026 from the stamp at the page end: ' + JSON.stringify(es));
+    ok(es.d20 === null, 'the first 20 pages alone never give a date (the 946aa10 fault)');
     await p.close(); await ctx.close();
     ok(errs.length === 0, 'no page errors: ' + errs.join(' | '));
   } catch (e) { ok(false, 'threw: ' + (e && e.stack || e)); }
