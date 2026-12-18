@@ -130,7 +130,7 @@ srv.listen(0, async () => {
   const head = await txt('[data-statusfor="blocks.fna.quotes.0"]'), head2 = await txt('[data-statusfor="blocks.fna.quotes.1"]');
   /* Studio 3.10.21 (item 7, Paul's yes 16:37): the counter offer is the live quote; the original says it is replaced */
   /* Studio 3.10.26 (item 2, Paul's GO 12/12 18:45): the original the client signed reads Signed (a full card on top); the counter offer reads Signed once a signed copy of it exists (S_NAME here) */
-  ok(/^Accepted with loadings and exclusions \u00b7 Counter offer received$/.test(head) && await txt('[data-signedfor="blocks.fna.quotes.0"]') === 'Signed' && /^Counter offer signed$/.test(head2),          /* Studio 3.10.62: 'Signed' + the status Paul chose by hand (never re-labelled by the stage) */
+  ok(/^Accepted with loadings and exclusions \u00b7 Counter offer received$/.test(head) && /^Signed( \d\d\/\d\d\/\d{4})?$/.test(await txt('[data-signedfor="blocks.fna.quotes.0"]')) && /^Counter offer signed$/.test(head2),          /* Studio 3.10.62: 'Signed' + the status Paul chose by hand (never re-labelled by the stage) */
      '3. the original says a counter offer was received, the counter offer says it waits for the client: "' + head + '" / "' + head2 + '"');
   await p.evaluate(() => document.querySelector('[data-counter]').scrollIntoView({ block: 'start' })); await p.waitForTimeout(250);
   const refs = await p.evaluate(() => { const rows = [...document.querySelectorAll('[data-row="blocks.fna.quotes.1"] tr.ln')]; return rows.map(r => [...r.querySelectorAll('td.c')].map(td => [...td.querySelectorAll('small.rednote.ref')].map(x => x.textContent).join('+'))); });

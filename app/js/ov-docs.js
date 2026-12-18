@@ -276,9 +276,13 @@
       '"numbers": [ "every CP, cover proposal, quote or policy number the e-mail names, as printed" ], "reason": "the reason for the loading(s) or exclusion(s), in ONE or two short sentences in the e-mail\'s own words (for example: raised blood pressure at the medical)", "kind": "medical" | "occupational" | "other" | null }. ' +
       'A BrightRock reply may state the reason in ONE paragraph that starts "Our decision is based on the information we received -" and ends before "Here\'s a summary of the terms we offered": then return exactly those reasons, without the lead-in. Otherwise give the reason in whatever words the e-mail uses (Studio 3.10.41: any wording); when the e-mail gives no reason at all write null for the reason. ' +
       'Write null for anything the e-mail does not say. Copy the reason as the e-mail states it; never work anything out, never guess, and never copy the client\'s ID number, telephone number or e-mail address.',
+    signeddate: 'Studio 3.10.64: this is the SIGNED copy of an insurance quote. Find the acceptance page where the client signed (for example the box \u2018Signature of the policy owner\u2019) and return { "date": "the date printed or written beside that signature, as dd/mm/yyyy" }. Write null when no date is printed or written there. Never give the quote\'s own date, the file\'s date or any other date of the document; never guess.',
+    reasondraft: 'Studio 3.10.64: below are the adviser\'s own notes of this client\'s review (follow-up summary notes, a Fact Find summary, the Fact Find\'s action points and priorities, or a meeting transcript summary), newest first, each headed by its file name and date. The client SIGNED the quote described after this. ' +
+      'Write WHY the client chose this quote, in ONE or two short plain sentences, facts only, taken from the notes (the newest note wins where they differ). Never invent anything the notes do not say; no figures the notes do not print; never the client\'s ID number, telephone number or e-mail address. ' +
+      'Return { "reason": "the one or two sentences, or null when the notes do not say why", "source": "the file name (as headed below) the reason comes from" }.',
     cmp: 'This is a BrightRock change moment pay-out guide. Read the WHOLE guide, every page, not only the first table. Return { "number": "the CP number", "policyNo": "the policy number when the guide prints one, else null", "activationDate": "dd/mm/yyyy", "activationText": "the date the pay-out will be activated EXACTLY as the guide prints it", "asAt": "the date the guide gives its pay-out values and projections as at, EXACTLY as printed", "growth": "the yearly growth rate EXACTLY as printed, e.g. 5.0%", "growthText": "the growth sentence EXACTLY as printed, e.g. Your current pay-out amount will grow by 5.0% at each policy anniversary", "generated": "the date this document was generated, EXACTLY as printed", "retirementAge": "the Retirement age on page 1, as printed, or null", "monthlyBegin": "the date the regular monthly pay-outs will begin, EXACTLY as printed, or null", "monthlyEnd": "the date the monthly payments will end, EXACTLY as printed, or null", "monthlyIncrease": "the yearly pay-out increase EXACTLY as printed, e.g. 5.0%, or null", "projGrowth": [ { "date": "as printed", "age": "the age next, as printed", "amount": n } ] (the growth projection table before the pay-out date, EVERY row as printed, never a year the guide does not print), "projMonthly": [ { "date", "age", "amount": n } ] (the monthly pay-outs after the pay-out date, every row as printed), "projChild": [ { "title": "the childcare heading as printed", "rows": [ { "date", "age", "amount": n } ] } ] ([] when the guide has none), "reason": "BrightRock\'s reason, only if it gives no pay-out, else null", "rows": [ { "key": "total" | "retirement" | "childcare" | "child", "label": "the row\'s wording EXACTLY as printed, e.g. Total for all your needs, Your retirement needs, or a child\'s row", "name": "child first name, EXACTLY as printed for THIS child (each child has its own name: never repeat one child\'s name on another child\'s line)", "sname": "child surname", "age": n (the child\'s age as printed for THIS child, or null), "today": n, "projected": n, "payoutDate": "the pay-out date of THIS row exactly as printed, or null when this row prints none (never copy another row\'s date)" } ] }. The rows in the guide\'s own order, from its summary block (Total for all your needs first, then each need, with a child row for each child).'
   };
-  var SPEC_OF = { oldfig: 'oldfig', fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'quote', svFna: 'quote', svShortfall: 'quote', svReduced: 'quote', svIncrease: 'quote', svReduction: 'quote', svChange: 'quote', policies: 'policy', group: 'group', investments: 'investment', astute: 'astute', cmp: 'cmp', proposed: 'proposal', goals: 'goal', other: 'legacy', followup: 'followup', ffnotes: 'ffnotes', bremail: 'bremail', counterletter: 'counterletter', uwemail: 'uwemail', payback: 'payback', clienttext: 'clienttext' };
+  var SPEC_OF = { oldfig: 'oldfig', fna: 'quote', shortfallQuote: 'quote', reduced: 'quote', comparative: 'quote', svFna: 'quote', svShortfall: 'quote', svReduced: 'quote', svIncrease: 'quote', svReduction: 'quote', svChange: 'quote', policies: 'policy', group: 'group', investments: 'investment', astute: 'astute', cmp: 'cmp', proposed: 'proposal', goals: 'goal', other: 'legacy', followup: 'followup', ffnotes: 'ffnotes', bremail: 'bremail', counterletter: 'counterletter', uwemail: 'uwemail', payback: 'payback', clienttext: 'clienttext', signeddate: 'signeddate', reasondraft: 'reasondraft' };
   /* What the Fact Find says about the client's debts and children, for the reading of a quote (the quote often prints no bank or the debt's name): Claude is asked to name each debt line from it. '' when there is nothing. */
   function factNote(state) {
     var f = state && state.factFind && state.factFind.facts; if (!f) return '';
@@ -3075,6 +3079,119 @@
     });
     return out;
   }
+  /* ---------- Studio 3.10.64 (Paul's standing rule 18/12 12:03, every signed quote, servicing and new business) ----------
+     (1) the date the client signed, read from the SIGNED copy itself: the date beside 'Signature of the policy owner' on the acceptance page (BrightRock prints e.g. 2026/11/28); no date printed = no date (never the file's date);
+     a date Paul typed (a 'Signed on' with no signedDateSrc) is never replaced. (2) the reason box ('Reason for the change' on a servicing quote, 'Why this quote' on every other) drafted ONLY when empty from the client's own notes
+     of this review (keyed reading), amber on the Studio until Paul ticks or edits it; the PDF and the Presentation show it only then. */
+  function dmyOf(y, mo, d) { y = +y; mo = +mo; d = +d; if (y < 2000 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > 31) return null; return (d < 10 ? '0' : '') + d + '/' + (mo < 10 ? '0' : '') + mo + '/' + y; }
+  function firstDate(t) {
+    var m = /(\d{4})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?!\d)|(?:^|[^\d])(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})/.exec(String(t || ''));
+    return !m ? null : m[1] ? dmyOf(m[1], m[2], m[3]) : dmyOf(m[6], m[5], m[4]);
+  }
+  /* The date beside 'Date' near the signature box, on one page's text (the first after the box, else the nearest before it; 'Date of ...', 'Quote / Start / Effective ... date' never) */
+  function labelDate(t, m) {
+    var OTHER = /(quote|issue|start|effective|commencement|inception|print(?:ed)?|due|expiry|review|birth)\s*$/i, after = null, before = null, bd = 1e9;
+    var end = m.index + m[0].length, a = Math.max(0, m.index - 160), w = t.slice(a, end + 200), dw = /(^|[^a-z])date(?![a-z])/ig, d;
+    while ((d = dw.exec(w))) {
+      var at = d.index + d[0].length, rest = w.slice(at, at + 40), pos = a + d.index + d[1].length;
+      if (/^\s*of\b/i.test(rest) || OTHER.test(w.slice(Math.max(0, d.index - 20), d.index + d[1].length))) continue;
+      var hit = firstDate(rest) || firstDate(w.slice(Math.max(0, d.index - 24), d.index + d[1].length));
+      if (!hit) continue;
+      if (pos >= end) { if (!after) after = hit; } else if (end - pos < bd) { before = hit; bd = end - pos; }
+    }
+    return after || before;
+  }
+  /* Studio 3.10.64 (WR Skills Fixes 1's retest 18/12 13:15, three real e-signed BrightRock copies): an e-sign service stamps the date at the END of the signed page ('Page 24 of 29' then '2026/11/28' then
+     'Document Id: ...'), never beside the word Date. On the page that holds the signature box: the date after its 'Page n of m' footer, else the date just before 'Document Id', else a date alone on its own line. */
+  function stampDate(page) {
+    var t = String(page || ''), foot = null, rx = /page\s+\d+\s+of\s+\d+/ig, f;
+    while ((f = rx.exec(t))) foot = f;
+    if (foot) { var tail = t.slice(foot.index + foot[0].length), di = tail.search(/document\s*id/i), hit = firstDate(di >= 0 ? tail.slice(0, di) : tail.slice(0, 60)); if (hit) return hit; }
+    var dm = /document\s*id/i.exec(t); if (dm) { var h2 = firstDate(t.slice(Math.max(0, dm.index - 40), dm.index)); if (h2) return h2; }
+    var lone = /(?:^|\n)[ \t]*(\d{4}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{1,2}|\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{4})[ \t]*(?=\n|$)/.exec(t);
+    return lone ? firstDate(lone[1]) : null;
+  }
+  /* text: one string, or an array of page texts, or page texts joined by form feeds ('\f') */
+  function signedDateIn(text) {
+    var pages = Array.isArray(text) ? text.map(String) : String(text || '').split('\f');
+    for (var i = 0; i < pages.length; i++) {
+      var raw = pages[i], flat = raw.replace(/\s+/g, ' '), rx = /signature\s+of\s+(?:the\s+)?policy\s*-?\s*owner/ig, m, hit = null;
+      if (!rx.test(flat)) continue; rx.lastIndex = 0;
+      while (!hit && (m = rx.exec(flat))) hit = labelDate(flat, m);
+      if (!hit && pages.length > 1) hit = stampDate(raw);          // a page of its own: the e-sign stamp on THAT page
+      if (hit) return hit;
+    }
+    return null;
+  }
+  /* Studio 3.10.64 (fallback, WR Skills Fixes 1): the PDF's own digital signature field (/FT /Sig, its signing time /M (D:yyyymmdd...)), read from the file's bytes, when the page prints no date */
+  function sigDateIn(raw) {
+    var t = String(raw || ''), rx = /\/(?:FT|Type)\s*\/Sig\b/g, m;
+    while ((m = rx.exec(t))) {
+      var w = t.slice(Math.max(0, m.index - 3000), m.index + 3000), d = /\/M\s*\(\s*D:(\d{4})(\d{2})(\d{2})/.exec(w);
+      if (d) { var hit = dmyOf(d[1], d[2], d[3]); if (hit) return hit; }
+    }
+    return null;
+  }
+  function applySignedDate(q, date, file) {
+    var d = date && firstDate(date); if (!q || !d) return false;
+    var had = String(q.signedDate || '').trim();
+    if (had && !q.signedDateSrc) return false;                                                               // Paul typed it: his date wins
+    if (had === d && q.signedDateSrc && q.signedDateSrc.file === String(file || '')) return false;
+    q.signedDate = d; q.signedDateSrc = { file: String(file || ''), page: 'acceptance' }; return true;
+  }
+  function reasonField(q) { return q && schema.isServicingKind(q.kind) ? 'reason' : 'why'; }
+  function cleanReason(t) {
+    t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); if (!t || /^null$/i.test(t)) return '';
+    var parts = t.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [t]; t = parts.slice(0, 2).join('').trim();
+    if (t.length > 400) t = t.slice(0, 400).replace(/\s+\S*$/, '') + '\u2026';
+    return t;
+  }
+  function applyReasonDraft(state, q, text, src) {
+    var f = reasonField(q), t = cleanReason(text); if (!q || !t || String(q[f] || '').trim()) return false;          // only an EMPTY box; Paul's typed text is never overwritten
+    q[f] = t; q[f + 'Src'] = { file: String((src && src.file) || ''), date: String((src && src.date) || ''), st: 'verify' };
+    if (f === 'why' && calc.whyMark) calc.whyMark(state, q);
+    return true;
+  }
+  function signedCopyOf(q) { var sf = String((q && q.signedFile) || ''); if (sf) return sf; var f = String((q && q.src && q.src.file) || ''); return f && SIGNED_WORD.test(f.toLowerCase().replace(/_/g, ' ')) ? f : ''; }
+  function quoteFacts(state, q) {
+    var pol = schema.isServicingKind(q.kind) && calc.servicingPolicy ? calc.servicingPolicy(state, q) : null;
+    return 'THE SIGNED QUOTE: ' + [calc.kindLabel ? calc.kindLabel(q) : q.kind, q.insurer || '', q.number ? 'number ' + q.number : '', q.date ? 'dated ' + q.date : '', calc.isNum(q.premium) ? 'premium R' + q.premium + ' a month' : '', pol ? 'a change to the current policy ' + [pol.insurer, pol.policyNo].filter(Boolean).join(' ') : ''].filter(Boolean).join(', ') + '.';
+  }
+  /* io: { text(fileName) -> Promise of the signed copy's text read on this computer ('' for a scan); keyed(o) -> Promise of a readWithClaude answer (absent: no key, nothing keyed);
+     notes() -> Promise of { text, files: [{ name, date }] } (the client's notes of this review, newest first) }. Resolves { dates: [quotes], drafts: [quotes] }. */
+  function fillSigned(state, io) {
+    io = io || {}; var out = { dates: [], drafts: [] };
+    var qs = calc.rawAll(state).filter(function (q) { return calc.isSigned(q); });
+    var safe = function (p) { return Promise.resolve().then(p).catch(function () { return null; }); };
+    return qs.reduce(function (pr, q) {
+      var file = signedCopyOf(q); if (!file) return pr;
+      return pr.then(function () {
+        return safe(function () { return io.text ? io.text(file) : ''; }).then(function (t) {
+          var d = signedDateIn(t); if (d) return d;
+          return safe(function () { return io.raw ? io.raw(file) : ''; }).then(function (raw) {
+            var sd = sigDateIn(raw); if (sd || String(Array.isArray(t) ? t.join('\n') : t || '').trim().length > 200 || !io.keyed) return sd;          // a text layer with no date on the signed page and no signature field: no date (a keyed reading only for a scan)
+            return safe(function () { return io.keyed({ block: 'signeddate', file: file }); }).then(function (r) { return r && r.data ? firstDate(r.data.date) : null; });
+          });
+        }).then(function (d) { if (d && applySignedDate(q, d, file)) out.dates.push(q); });
+      });
+    }, Promise.resolve()).then(function () {
+      var need = qs.filter(function (q) { return !String(q[reasonField(q)] || '').trim(); });
+      if (!need.length || !io.keyed || !io.notes) return null;
+      return safe(function () { return io.notes(); }).then(function (nt) {
+        if (!nt || !String(nt.text || '').trim()) return null;
+        var files = nt.files || [];
+        return need.reduce(function (pr, q) {
+          return pr.then(function () {
+            return safe(function () { return io.keyed({ block: 'reasondraft', text: nt.text, textLabel: 'THE NOTES', ctx: { clientNote: quoteFacts(state, q) } }); }).then(function (r) {
+              var d = r && r.data; if (!d) return;
+              var nm = String(d.source || '').trim().toLowerCase(), from = files.filter(function (f) { return nm && String(f.name || '').toLowerCase().indexOf(nm) >= 0 || (nm && nm.indexOf(String(f.name || '').toLowerCase()) >= 0); })[0] || files[0] || {};
+              if (applyReasonDraft(state, q, d.reason, { file: from.name, date: from.date })) out.drafts.push(q);
+            });
+          });
+        }, Promise.resolve());
+      });
+    }).then(function () { return out; });
+  }
   /* Studio 3.10.57 (Paul 17/12 09:54, WRONG data: a policy disappeared before it was cancelled): a cancellation REQUESTED but not CONFIRMED by the insurer keeps the policy: card, counted, with the note
      'Cancellation in progress - fully cancelled by dd/mm/yyyy' (Paul 17/12 10:15). list: the Load's live policy folders that say so ([{ p, cancelling: { folder, request, ends } }], ends = the effective / end date a cancellation document prints, never its signing date); the policy or investment with that folder's number (and insurer) gets
      it.cancelling = { folder, request, ends } (fullBy, Paul's typed 'Fully cancelled by' date, is kept). A policy no folder says so any more loses the note (unless Paul typed the date). Returns the items marked. */
@@ -3116,6 +3233,6 @@
     });
     return out;
   }
-  return { insurerMail: insurerMail, docConfirm: docConfirm, docOwned: docOwned, signedOnly: signedOnly, folderNotLive: folderNotLive, notLiveSources: notLiveSources, cancellingSources: cancellingSources, cancelBack: cancelBack, effectiveOf: effectiveOf, budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { signedDateIn: signedDateIn, sigDateIn: sigDateIn, applySignedDate: applySignedDate, applyReasonDraft: applyReasonDraft, reasonField: reasonField, cleanReason: cleanReason, fillSigned: fillSigned, signedCopyOf: signedCopyOf, insurerMail: insurerMail, docConfirm: docConfirm, docOwned: docOwned, signedOnly: signedOnly, folderNotLive: folderNotLive, notLiveSources: notLiveSources, cancellingSources: cancellingSources, cancelBack: cancelBack, effectiveOf: effectiveOf, budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, childNames: childNames, sameVal: sameVal, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });

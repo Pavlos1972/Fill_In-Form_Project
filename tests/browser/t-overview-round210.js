@@ -65,7 +65,7 @@ srv.listen(0, async () => {
     window.fetch = (url, opt) => {
       if (String(url).indexOf('api.anthropic.com') < 0) return real(url, opt);
       const body = JSON.parse(opt.body), c0 = body.messages[0].content[0]; let txt = '';
-      if (c0.source && c0.source.data) { txt = atob(c0.source.data); window.__api.push(txt); }
+      if (c0.source && c0.source.data) { txt = atob(c0.source.data); if (/this is the SIGNED copy of an insurance quote/.test((body.messages[0].content[1] || {}).text || '')) txt = ''; else window.__api.push(txt); }          // Studio 3.10.64: a signed copy with no text layer is read for its signing date only, never as a quote
       const m = /READ:(\w+)/.exec(txt), reply = m && window.__reads[m[1]] ? window.__reads[m[1]] : {};
       return Promise.resolve({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(reply) }], usage: { input_tokens: 5, output_tokens: 5 } }) });
     };
@@ -148,7 +148,7 @@ srv.listen(0, async () => {
   ok(S.fna.length === 1 && S.fna[0].n === '100000301' && S.fna[0].cmp === 1, '3. one FNA quote, with its pay-out guide read into it (the guide follows the quote number): ' + JSON.stringify(S.fna));
   ok(S.red.length === 1 && S.red[0].n === '100000303' && S.cmp.length === 1 && S.cmp[0].n === '100000302', '3. the signed-only Reduced quote was read, and the BR Quote is the comparative quote: ' + JSON.stringify([S.red, S.cmp]));
   ok(S.inc.length === 1 && S.inc[0].n === '100000304' && S.inc[0].tie === null && S.chg.length === 2 && S.chg.some(x => x.n === '100000307') && S.chg.some(x => x.n === '100000306') && S.chg.every(x => x.tie === '900100200') && S.dec.length === 1 && S.dec[0].n === '100000305' && S.dec[0].tie === '900100200', '3. the loose Serv Increase is in Straight increase tied to no policy yet; both Serv Increase quotes of the policy folder are tied to 900100200 (Studio 3.10.45: both loaded) and, because its lines raise the household AND leave out the policy\'s home loan, it is a Servicing change (Studio 3.0, spec 9: the kind follows the lines); the Serv Decrease is in Straight reduction tied to policy 900100200: ' + JSON.stringify([S.inc, S.dec, S.chg, S.hist]));
-  ok(S.reads.split(',').filter(x => x === 'fna').length === 1, '3. the signed FNA copy was never sent to the reading (one FNA reading in all): ' + S.reads);
+  ok(S.reads.split(',').filter(x => x === 'fna').length === 1, '3. the signed FNA copy was never read as a quote (one FNA reading in all; its signing date is a separate reading): ' + S.reads);
   ok(S.sf.length === 0 && S.svf.length === 0 && S.w === 0, '3. no shortfall or servicing FNA quote; nothing was created, written or removed in any folder (' + S.w + ' writes)');
 
   const CQ = await p.evaluate(() => { OV.app.go('comparative'); OV.app.openAll(); const c = document.querySelector('#main [data-row="blocks.comparative.quotes.0"]');          /* Studio 3.0: the comparative quote is one of the cards on New policy quotes */ return { card: c ? c.innerText.replace(/\s+/g, ' ').slice(0, 220) : '', checks: [...document.querySelectorAll('#checks .chk, #checks li')].map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /comparative|CP 100000302|100000302/i.test(t)).join(' | '), dot: (document.querySelector('[data-dot=comparative]') || {}).className }; });

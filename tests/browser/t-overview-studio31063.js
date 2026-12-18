@@ -50,12 +50,12 @@ srv.listen(0, async () => {
       await p.evaluate(pg => { OV.app.go(pg); OV.app.openAll(true); }, B.page); await p.waitForTimeout(300);
       const st = await p.evaluate(num => { const a = [...document.querySelectorAll('#main article.qcard')].filter(x => x.innerText.indexOf(num) >= 0)[0]; if (!a) return null;
         return { signed: [...a.querySelectorAll('.signedmark')].filter(x => !x.hidden).map(x => x.textContent.trim()), badge: (a.querySelector('[data-statusfor]:not(.signedmark)') || {}).textContent, uw: [...a.querySelectorAll('.uwblock .uwline')].map(x => x.textContent.trim()) }; }, B.num);
-      ok(!!st && st.signed[0] === 'Signed' && String(st.badge).trim() === B.want, tag + 'Studio: Signed + ' + B.want + ': ' + JSON.stringify(st));
+      ok(!!st && /^Signed( \d\d\/\d\d\/\d{4})?$/.test(st.signed[0]) && String(st.badge).trim() === B.want, tag + 'Studio: Signed + ' + B.want + ': ' + JSON.stringify(st));
       ok(!!st && st.uw.indexOf(B.want + '.') >= 0, tag + 'Studio: the Underwriting outcome line reads ' + B.want + '.');
       /* the PDF */
       const pdf = await p.evaluate(() => OV.app.makePdf().output()).then(x => x.replace(/\\([()])/g, '$1'));
       const i0 = pdf.indexOf('CP ' + B.num + ' \u00b7 '), seg = i0 >= 0 ? pdf.slice(Math.max(0, i0 - 2500), i0 + 200) : '';
-      ok(/\(Signed\) Tj/.test(seg) && seg.indexOf('(' + B.want + ') Tj') >= 0 && seg.indexOf('(' + other + ') Tj') < 0, tag + 'PDF: Signed + ' + B.want + ' in the quote header' + (process.env.DBG ? ' ' + JSON.stringify((seg.match(/\(([^()]*)\) Tj/g) || []).slice(-12)) : ''));
+      ok(/\(Signed( \d\d\/\d\d\/\d{4})?\) Tj/.test(seg) && seg.indexOf('(' + B.want + ') Tj') >= 0 && seg.indexOf('(' + other + ') Tj') < 0, tag + 'PDF: Signed + ' + B.want + ' in the quote header' + (process.env.DBG ? ' ' + JSON.stringify((seg.match(/\(([^()]*)\) Tj/g) || []).slice(-12)) : ''));
       ok(pdf.indexOf(B.want + '.') >= 0 && pdf.indexOf(other + '.') < 0, tag + 'PDF: the Underwriting outcome line reads ' + B.want + '.');
       if (B.terms) ok(pdf.slice(i0, i0 + 20000).indexOf('(' + calc.STANDARD + ') Tj') < 0, tag + 'PDF: no green Standard rates on a quote with terms');
       /* the Presentation: every tab and sub-tab of the quote */
@@ -71,7 +71,7 @@ srv.listen(0, async () => {
         for (const sb of subs) {
           if (sb.s) { await p.click('#pSlide .psubs .psub[data-s="' + sb.s + '"]'); await p.waitForTimeout(250); }
           const x = await look(), up = x.txt.toUpperCase();
-          ok(x.marks.indexOf('Signed') >= 0 && up.indexOf(B.want.toUpperCase()) >= 0 && up.indexOf(other.toUpperCase()) < 0, tag + 'Presentation ' + tb.t + ' / ' + sb.t + ': Signed + ' + B.want);
+          ok(x.marks.some(m => /^Signed\b/.test(m)) && up.indexOf(B.want.toUpperCase()) >= 0 && up.indexOf(other.toUpperCase()) < 0, tag + 'Presentation ' + tb.t + ' / ' + sb.t + ': Signed + ' + B.want);
           if (B.terms) ok(x.std === 0, tag + 'Presentation ' + tb.t + ' / ' + sb.t + ': no green Standard rates label');
         }
       }

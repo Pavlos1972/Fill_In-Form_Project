@@ -51,7 +51,7 @@ srv.listen(0, async () => {
     const [A, B] = R.cards;
     ok(R.n === 2, 'two full quote cards in the pair (' + R.n + ')');
     ok(!!A && !!B && A.bottom <= B.top + 1, 'the signed quote on top, the counter offer below it (' + (A && Math.round(A.bottom)) + ' <= ' + (B && Math.round(B.top)) + ')');
-    ok(!!A && A.mark === 'Signed' && /^Accepted with loadings and exclusions/.test(A.badge.trim()) &&          /* Studio 3.10.62: 'Signed' + the status chosen by hand */
+    ok(!!A && /^Signed( \d\d\/\d\d\/\d{4})?$/.test(A.mark) && /^Accepted with loadings and exclusions/.test(A.badge.trim()) &&          /* Studio 3.10.62: 'Signed' + the status chosen by hand */
        /CP 130000001|130000001/.test(A.head), 'the top card is the signed quote, Signed + its status: ' + (A && A.mark + ' / ' + A.badge));
     ok(!!A && !A.folded && !A.grey && A.op === 1 && A.h > 60, 'the signed quote is a full card, nothing greyed (opacity ' + (A && A.op) + ', ' + (A && Math.round(A.h)) + ' px high)');
     ok(!!A && A.views.length === 1, 'the signed quote: View quote only, no View letter (' + (A && A.views.join(', ')) + ')');

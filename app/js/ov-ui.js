@@ -863,7 +863,7 @@
   function svTop(q, p) {
     var d = calc.servicingPolicy(state, q), ref = d ? [d.insurer || 'Policy', d.policyNo].filter(Boolean).join(' ') : '';
     return '<p class="blue svnote">' + esc(schema.SV_MEANING[q.kind] || '') + (d ? ' <b>On ' + esc(ref) + '</b>' + (d.product ? ' (' + esc(d.product) + ')' : '') + '.' : ' <b>Not tied to a policy yet: choose the policy above.</b>') + '</p>' +
-      '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>';
+      '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' + draftLine(q.reasonSrc, 'data-reasondraftok', p, !!state.newer);
   }
   /* ---------- Studio 3.0: ONE page layout for every section (spec section 3): the title (the menu name), one grey line, the summary table with its Total row, See more on each row (the detail block under it), + Add, the empty state. ---------- */
   function pnote(t) { return '<p class="pnote">' + esc(t) + '</p>'; }
@@ -1246,12 +1246,18 @@
   /* Studio 3.10.59 (item 1, Paul 17/12 15:06): 'Why this quote' is always visible on the card with Edit and Clear; what Paul types or clears is saved exactly. A reason written before a change of status, or before a quote it
      names was removed or stopped being shown, gets an amber line here and in Checks until Paul edits it, clears it or ticks Still correct. The text is never changed or deleted by itself. */
   var whyEditing = null;
+  /* Studio 3.10.64 (Paul 18/12 12:03): a reason drafted on Load from the client's notes: amber, its source named, until Paul ticks it or edits it (Studio only while amber) */
+  function draftLine(src, attr, p, ro) {
+    if (!calc.draftOpen(src)) return '';
+    return '<p class="whyamber draftamber" data-draftfor="' + p + '">Drafted from ' + esc(src.file || 'the client\u2019s notes') + (src.date ? ' (' + esc(src.date) + ')' : '') + ': not on the PDF or the Presentation until you tick it or edit it.' +
+      (ro ? '' : ' <label class="whyok"><input type="checkbox" ' + attr + '="' + p + '"> Correct</label>') + '</p>';
+  }
   function whyBox(q, p) {
     var t = calc.whyText(q), ro = !!state.newer, ws = calc.whyStale(state, q);
     if (whyEditing === q.id && !ro) return '<div class="grid qh qwhy" data-whybox="' + p + '">' + lab('Why this quote', '<textarea data-whyta="' + p + '" rows="3" placeholder="Why this quote (shown to the client)">' + esc(q.why || '') + '</textarea>') +
       '<div class="whybtns"><button type="button" class="btn small" data-whysave="' + p + '">Save</button> <button type="button" class="btn ghost small" data-whycancel="' + p + '">Cancel</button></div></div>';
     return '<div class="grid qh qwhy' + (ws ? ' whystale' : '') + '" data-whybox="' + p + '"><div class="whyshow"><b>Why this quote:</b> <span class="whytext">' + (t ? esc(t) : '<i class="whynone">none</i>') + '</span></div>' +
-      (ws ? '<p class="whyamber" data-whystale="' + p + '">Why this quote was written before ' + esc(ws.join(' and ')) + ' - check it still holds.</p>' : '') +
+      draftLine(q.whySrc, 'data-whydraftok', p, ro) + (ws ? '<p class="whyamber" data-whystale="' + p + '">Why this quote was written before ' + esc(ws.join(' and ')) + ' - check it still holds.</p>' : '') +
       (ro ? '' : '<div class="whybtns"><button type="button" class="btn ghost small" data-whyedit="' + p + '">Edit</button>' + (t ? ' <button type="button" class="btn ghost small" data-whyclear="' + p + '">Clear</button>' : '') +
         (ws ? ' <label class="whyok"><input type="checkbox" data-whyok="' + p + '"> Still correct</label>' : '') + '</div>') + '</div>';
   }
@@ -1263,7 +1269,7 @@
     if (cb && !calc.dead(q)) return { text: cb, cls: q.status === 'accepted' ? 'accepted' : 'counterwait' };
     return { text: cb || calc.statusText(q, state), cls: calc.statusClass(q, state) };
   }
-  function signedMark(q, p) { return '<span class="signedmark" data-signedfor="' + p + '"' + (calc.isSigned(q) ? '' : ' hidden') + '>Signed</span>'; }          // Studio 3.10.62: 'Signed' beside the status on every signed quote
+  function signedMark(q, p) { return '<span class="signedmark" data-signedfor="' + p + '"' + (calc.isSigned(q) ? '' : ' hidden') + '>' + esc(calc.signedText(q)) + '</span>'; }          // Studio 3.10.64: 'Signed dd/mm/yyyy' when the date is on file          // Studio 3.10.62: 'Signed' beside the status on every signed quote
   /* Studio 3.10.24 (item 4, Paul 12/12 14:53): the servicing section simplified, nothing deleted. The signed (replaced) quote: one line; the live counter offer: one card. */
   function coFacts(q) { var n = calc.counterNo(q) || q.number || '', st = String(q.startDate || (q.offer && q.offer.startDate) || '').trim(); return [n ? (/bright/i.test(String(q.insurer || '')) || q.counterOf ? 'CP ' : '') + n : '', q.date || '', st ? 'start ' + st : '', calc.isNum(q.premium) ? calc.fmtPrem(q.premium) + ' p.m.' : ''].filter(Boolean).join(' \u00b7 '); }
   function repLine(q, p, repBy, okey) {
@@ -1311,7 +1317,7 @@
     /* Studio 3.5.3 (item 3, Paul): the fold to correct a quote's details by hand is gone: a quote is never corrected by hand; everything comes from the document (Replace quote / Remove quote to change it) */
     var decision = '<div class="grid qh">' + lab('Client decision', sel(p + '.status', schema.STATUS, 'text', false)) + (q.status === 'accepted' && !q.counterOf ? lab('Underwriting', sel(p + '.uw', schema.UW, 'text', false)) : '') + (sv ? lab('On current policy', svPolicySel(q, p)) : '') +
       (calc.accepted(q) ? (sv ? lab('Takes effect', inp(p + '.startDate', 'date')) : lab('Policy number', inp(p + '.policyNo', 'text')) + lab('Start date', inp(p + '.startDate', 'date'))) + lab('Signed on', inp(p + '.signedDate', 'date')) : '') + '</div>' +
-      (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' : issuedNotes(q));
+      (sv ? '<div class="grid qh svwhy">' + lab('Reason for the change', '<textarea data-p="' + p + '.reason" data-k="text" rows="2" placeholder="Why the policy is changing"' + (state.newer ? ' disabled' : '') + '>' + esc(q.reason || '') + '</textarea>') + '</div>' + draftLine(q.reasonSrc, 'data-reasondraftok', p, !!state.newer) : issuedNotes(q));
     decision += whyBox(q, p);          /* Studio 3.10.53 (item 3a, Paul 16/12 15:07): on every quote card */
     if (q.counterOf && calc.reducedBy(state, q)) { var rdb = calc.reducedBy(state, q); decision = '<p class="foot onedec" data-onedec="' + esc(q.id) + '">One decision for the whole chain: on the reduced counter offer' + (rdb.number ? ' CP ' + esc(String(rdb.number).trim()) : '') + ' below.</p>'; }          /* Studio 3.10.29 (item 3): one acceptance for the whole chain */
     var payout = calc.cmpApplies(q) || q.cmp || q.cmpFile ? '<div class="under">' + payoutBlock(q, p) + '</div>' : '';          /* Studio 3.5: one pay-out block everywhere */
@@ -1696,7 +1702,7 @@
       el.classList.remove('s-empty', 's-ff', 's-verify', 's-confirmed'); el.classList.add('s-' + (o.st || 'empty'));
       var b = el.querySelector('[data-stfor="' + el.getAttribute('data-row') + '"]'); if (b) b.innerHTML = el.classList.contains('ln') ? (o.st === 'confirmed' ? badgeCore(el.getAttribute('data-row'), o.st, true, o) : '') : badgeHTML(el.getAttribute('data-row'), o.st, el.tagName === 'TR' || el.classList.contains('cocard') || el.classList.contains('repline'), o);          /* Studio 3.10.12 (item 4): a need line keeps only its green tick; its checks are in the Checks panel */
     });
-    document.querySelectorAll('[data-signedfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-signedfor')); el.hidden = !(q && calc.isSigned(q)); });          // Studio 3.10.62
+    document.querySelectorAll('[data-signedfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-signedfor')); el.hidden = !(q && calc.isSigned(q)); if (q) el.textContent = calc.signedText(q); });          // Studio 3.10.62
     document.querySelectorAll('[data-statusfor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-statusfor')); if (q) { var bg = q.kind ? badgeOf(q) : { text: calc.statusText(q, state), cls: calc.statusClass(q, state) }; el.textContent = bg.text; el.className = 'statusbadge s-' + bg.cls; } });
     document.querySelectorAll('[data-titlefor]').forEach(function (el) { var q = store.pathGet(state, el.getAttribute('data-titlefor')); if (q) el.textContent = calc.quoteHeading(q, state); });          // Studio 3.0 (spec 8 part 1)
     document.querySelectorAll('[data-tickfor]').forEach(function (el) { var o = store.pathGet(state, el.getAttribute('data-tickfor')); if (o) el.innerHTML = bkIcon(o, o.key); });
@@ -2278,6 +2284,47 @@
   /* The company, product and premium that the Fact Find's own notes of the four covers mention are read out of those notes (round 3, 23 November), into the boxes that are still empty. Only the text of the four notes boxes is sent
      (no ID, phone or e-mail). Once for the same notes; only while reading is on and a key is saved. */
   var notesSig = '', notesBusy = false;
+  /* Studio 3.10.64 (Paul's standing rule 18/12 12:03): on Load, every signed quote's signed date from its signed copy, and its EMPTY reason box drafted from the client's notes of this review (keyed reading only; amber until ticked) */
+  function ffNotesText() {
+    var j = null; try { j = ffText ? JSON.parse(ffText) : null; } catch (e) { j = null; } if (!j || !j.f) return '';
+    var v = function (id) { var c = j.f[id]; return c && c.v != null ? String(c.v).trim() : ''; }, rows = [];
+    if (v('pa_actions')) rows.push('Action points:\n' + v('pa_actions'));
+    Object.keys(j.f).filter(function (id) { return /^pr_\w+_cm$/.test(id) && v(id); }).forEach(function (id) { var dec = v(id.replace(/_cm$/, '')); rows.push('Client priorities, ' + id.replace(/^pr_|_cm$/g, '').replace(/_/g, ' ') + (dec ? ' (' + dec + ')' : '') + ': ' + v(id)); });
+    return rows.join('\n');
+  }
+  function fillSignedLoad(pool, log) {
+    var byName = {}; (pool || []).forEach(function (f) { if (f && f.name && !byName[f.name]) byName[f.name] = f; });
+    var open = function (name) { var f = byName[name]; if (!f) return Promise.resolve(null); var FUx = window.FF && FF.foldersUI; return Promise.resolve(f.handle ? (FUx && FUx.openFile ? FUx.openFile(f.handle) : f.handle.getFile()) : (typeof f.arrayBuffer === 'function' ? f : null)); };
+    var key = aiKey(), keyed = aiOn() && key.apiKey ? function (o) {
+      if (o.block === 'signeddate') return open(o.file).then(function (file) { if (!file || !/\.pdf$/i.test(file.name || o.file)) return null; return toBase64(file).then(function (b) { return D.readWithClaude({ apiKey: key.apiKey, model: key.model, block: 'signeddate', mediaType: 'application/pdf', base64: b }); }); });
+      return D.readWithClaude(Object.assign({ apiKey: key.apiKey, model: key.model }, o));
+    } : null;
+    var start = reviewStartKey();
+    var notes = function () {
+      var picks = [], seen = {};
+      (pool || []).forEach(function (f) {
+        var nm = String(f && f.name || ''); if (seen[nm] || !/\.(pdf|txt)$/i.test(nm) || D.studioOwn && D.studioOwn(nm)) return;
+        var kind = /follow[ _-]?up|summary[ _-]?notes/i.test(nm) ? 'followup' : /fact ?find ?summary/i.test(nm) ? 'summary' : /transcript/i.test(nm) && !/fact ?find/i.test(nm) ? 'transcript' : ''; if (!kind) return;
+        var c = D.classify(nm) || {}, k = dkey(c.date); if (k && k < start) return;          // only this review's notes
+        seen[nm] = 1; picks.push({ f: f, name: nm, date: c.date || '', k: k, kind: kind });
+      });
+      var best = {}; picks.forEach(function (x) { if (!best[x.kind] || x.k > best[x.kind].k) best[x.kind] = x; });
+      var use = ['followup', 'summary', 'transcript'].map(function (k) { return best[k]; }).filter(Boolean).sort(function (a, b) { return b.k - a.k; });
+      return use.reduce(function (pr, x) { return pr.then(function (acc) { return open(x.name).then(function (file) { if (!file) return acc; return /\.txt$/i.test(x.name) ? file.text() : OV.view && OV.view.pdfText ? OV.view.pdfText(file, 12) : ''; }).then(function (t) { t = Array.isArray(t) ? t.join('\n') : String(t || ''); if (t.trim()) acc.push({ name: x.name, date: x.date, text: t.slice(0, 30000) }); return acc; }, function () { return acc; }); }); }, Promise.resolve([])).then(function (got) {
+        var ff = ffNotesText(), ffName = (state.factFind && state.factFind.file) || 'the linked Fact Find', ffDate = state.factFind && state.factFind.facts && state.factFind.facts.header && state.factFind.facts.header.date || '';
+        if (ff) got.push({ name: ffName, date: ffDate, text: ff });
+        return { text: got.map(function (g) { return '=== ' + g.name + (g.date ? ' (' + g.date + ')' : '') + ' ===\n' + g.text; }).join('\n\n'), files: got.map(function (g) { return { name: g.name, date: g.date }; }) };
+      });
+    };
+    /* every page (the acceptance page of a BrightRock signed copy sits past page 20; WR Skills Fixes 1's retest 18/12 13:15), page by page */
+    var text = function (name) { return open(name).then(function (file) { if (!file || !/\.pdf$/i.test(file.name || name) || !OV.view) return ''; return OV.view.pdfPages ? OV.view.pdfPages(file, 200) : OV.view.pdfText ? OV.view.pdfText(file, 200) : ''; }).then(function (t) { return Array.isArray(t) ? t : String(t || ''); }); };
+    var raw = function (name) { return open(name).then(function (file) { if (!file || typeof file.arrayBuffer !== 'function') return ''; return file.arrayBuffer().then(function (b) { return new TextDecoder('latin1').decode(new Uint8Array(b)); }); }); };          // the digital signature field's signing time (a fallback)
+    return D.fillSigned(state, { text: text, raw: raw, keyed: keyed, notes: notes }).then(function (r) {
+      r.dates.forEach(function (q) { log.push({ msg: (q.number ? q.number + ': ' : '') + 'signed on ' + q.signedDate + ' (read from the signed copy ' + q.signedDateSrc.file + ').', warn: false }); });
+      r.drafts.forEach(function (q) { var f = D.reasonField(q), sr = q[f + 'Src'] || {}; log.push({ msg: (q.number ? q.number + ': ' : '') + (f === 'reason' ? 'Reason for the change' : 'Why this quote') + ' drafted from ' + (sr.file || 'the client\u2019s notes') + ': amber until you tick it or edit it.', warn: true }); });
+      if (r.dates.length || r.drafts.length) check.settleAll(state);
+    }, function () { /* never stops a Load */ });
+  }
   function readFactNotes() {
     var txt = D.factNotesText(state), key = aiKey();
     if (!txt || !aiOn() || !key.apiKey || notesBusy || txt === notesSig || state.newer) return Promise.resolve();
@@ -2508,7 +2555,8 @@
       .then(function () { return readCessions(o.cessions || [], log); })
       .then(function () { if (o.folders) D.recordFolderNums(state, o.folders); var fx = D.numberFix(state); if (fx.length) log.push({ msg: fx.length + (fx.length === 1 ? ' policy number was' : ' policy numbers were') + ' corrected where two sources agree (named in Checks).', warn: true }); })          /* Studio 3.10.32 (item 3): on EVERY Load, also against the policy folders' names */
       .then(function () { store.dropEmptyQuotes(state); })
-      .then(function () { var allF = (o.pool || []).concat(o.accepted || [], files); var redo = D.deathMissing(state).length ? oldReads.slice() : []; redo.forEach(function (x) { var rr = D.applyOldFigures(state, x.data, x.name, x.date); if (rr && rr.filled && rr.filled.length) log.push({ msg: x.name + ': ' + rr.filled.length + (rr.filled.length === 1 ? ' missing figure' : ' missing figures') + ' of a quote read after it filled from its block of the same CP number (named in Checks); amber until you tick it.', warn: true }); }); if (redo.length) check.settleAll(state);          /* Studio 3.10.37 (5): a quote read AFTER the classic overview takes its block's death-related income portion too */ D.proposalKinds(state, allF).forEach(function (x) { log.push({ msg: ((x.quote.src && x.quote.src.file) || x.quote.number) + (x.fna ? ': a Cover Proposal of the same policy priced clearly below the FNA (' + x.fna.number + '): a servicing reduced quote, not a second FNA.' : ': its signed copy\u2019s name says reduced: a servicing reduced quote, not an FNA.'), warn: true }); }); D.signedCopies(state, allF); var ra = D.settleAccepted(state); if (ra) log.push({ msg: ra + (ra === 1 ? ' Pending servicing quote was' : ' Pending servicing quotes were') + ' set to Not accepted: another quote on the same policy is accepted (rule 19).', warn: false }); })          /* Studio 3.10.36 (a, b): the proposals' kinds, then the signed copies AFTER the quotes are read (on a first Load they were not there yet) */          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
+      .then(function () { var allF = (o.pool || []).concat(o.accepted || [], files); var redo = D.deathMissing(state).length ? oldReads.slice() : []; redo.forEach(function (x) { var rr = D.applyOldFigures(state, x.data, x.name, x.date); if (rr && rr.filled && rr.filled.length) log.push({ msg: x.name + ': ' + rr.filled.length + (rr.filled.length === 1 ? ' missing figure' : ' missing figures') + ' of a quote read after it filled from its block of the same CP number (named in Checks); amber until you tick it.', warn: true }); }); if (redo.length) check.settleAll(state);          /* Studio 3.10.37 (5): a quote read AFTER the classic overview takes its block's death-related income portion too */ D.proposalKinds(state, allF).forEach(function (x) { log.push({ msg: ((x.quote.src && x.quote.src.file) || x.quote.number) + (x.fna ? ': a Cover Proposal of the same policy priced clearly below the FNA (' + x.fna.number + '): a servicing reduced quote, not a second FNA.' : ': its signed copy\u2019s name says reduced: a servicing reduced quote, not an FNA.'), warn: true }); }); D.signedCopies(state, allF); var ra = D.settleAccepted(state); if (ra) log.push({ msg: ra + (ra === 1 ? ' Pending servicing quote was' : ' Pending servicing quotes were') + ' set to Not accepted: another quote on the same policy is accepted (rule 19).', warn: false }); })
+      .then(function () { return fillSignedLoad((o.pool || []).concat(o.accepted || [], files), log); })          /* Studio 3.10.64 (Paul 18/12 12:03): the signed date and a drafted reason for every signed quote */          /* Studio 3.10.36 (a, b): the proposals' kinds, then the signed copies AFTER the quotes are read (on a first Load they were not there yet) */          /* Studio 3.10.32 (item 14): never an empty quote after a Load */
       .then(function () { var nd = D.policyDebtsFromFna(state); if (nd) log.push({ msg: nd + (nd === 1 ? ' debt instalment of a current policy was' : ' debt instalments of current policies were') + ' taken from this review\u2019s FNA (the schedule prints only the lump sum).', warn: true }); })
       .then(function () { var nf = D.policyDebtsFromFF(state); if (nf) log.push({ msg: nf + (nf === 1 ? ' debt line of a current policy took its' : ' debt lines of current policies took their') + ' name, bank and instalment from the Fact Find debt with the same balance and term (the schedule prints only the lump sum).', warn: true }); })          /* Studio 3.10.34 (item 6) */
       .then(function () { return cancelEnds(o.cancelling || [], log); })
@@ -3129,6 +3177,8 @@
     var p = el.getAttribute('data-p'), k = el.getAttribute('data-k');
     if (!p) return false;
     store.setPath(state, p, el.tagName === 'SELECT' && k === 'bool' ? el.value === '1' : el.value, k);
+    var srcM = /^(.*)\.(signedDate|reason)$/.exec(p);          // Studio 3.10.64: what Paul types is his (a typed 'Signed on' is never replaced by a reading; an edited reason is no longer a draft)
+    if (srcM) { var so = store.pathGet(state, srcM[1]); if (so && typeof so === 'object' && !Array.isArray(so) && (so.kind || so.status)) delete so[srcM[2] + 'Src']; }
     dirty = true; onDisk = false; return true;
   }
   /* Studio 3.10.3 (Paul 08/12, item 1c): a death-related line's red "Income portion p.m. needed" goes as soon as its box holds a figure, typed or read (the label is redrawn in place; the box keeps the focus) */
@@ -3200,7 +3250,7 @@
     e.preventDefault(); e.stopPropagation(); if (!vbn.disabled && OV.view) OV.view.open(vbn.getAttribute('data-vw'), vbn, 'studio');
   }, true);
   $('#main').addEventListener('click', function (e) {
-    var t = e.target.closest('[data-whyedit],[data-whycancel],[data-whysave],[data-whyclear],[data-whyok],[data-openall],[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-reasonok],[data-gocounter],[data-revive]'); if (!t) return;
+    var t = e.target.closest('[data-whydraftok],[data-reasondraftok],[data-whyedit],[data-whycancel],[data-whysave],[data-whyclear],[data-whyok],[data-openall],[data-tchoice],[data-texp],[data-tread],[data-jointself],[data-confirmdecline],[data-appq],[data-delpol],[data-delsched],[data-undosched],[data-see],[data-accept],[data-addq],[data-addp],[data-del],[data-undo],[data-block],[data-replace],[data-upi],[data-addguide],[data-delguide],[data-upc],[data-addterm],[data-delterm],[data-addcounter],[data-confirmterms],[data-reasonok],[data-gocounter],[data-revive]'); if (!t) return;
     if (t.hasAttribute('data-block')) { closeAll(); cur = t.getAttribute('data-block'); drawNav(); drawMain(true); refreshChrome(); window.scrollTo({ top: 0 }); return; }
     /* Studio 3.5: the old Use buttons are gone */
     if (t.hasAttribute('data-appq')) { openApplication(t.getAttribute('data-appq')); return; }          // Studio 4.0
@@ -3213,8 +3263,9 @@
     if (state.newer) return;
     if (t.hasAttribute('data-whyedit')) { var we = store.pathGet(state, t.getAttribute('data-whyedit')); if (we) { whyEditing = we.id; redraw(); var ta = document.querySelector('[data-whyta="' + t.getAttribute('data-whyedit') + '"]'); if (ta) ta.focus(); } return; }          // Studio 3.10.59 (item 1)
     if (t.hasAttribute('data-whycancel')) { whyEditing = null; redraw(); return; }
-    if (t.hasAttribute('data-whysave')) { var wp = t.getAttribute('data-whysave'), wq = store.pathGet(state, wp), wt = document.querySelector('[data-whyta="' + wp + '"]'); if (wq && wt) { wq.why = /\S/.test(wt.value) ? wt.value : ''; calc.whyMark(state, wq); } whyEditing = null; touch(); redraw(); return; }
-    if (t.hasAttribute('data-whyclear')) { var wc = store.pathGet(state, t.getAttribute('data-whyclear')); if (wc) { wc.why = ''; calc.whyMark(state, wc); } whyEditing = null; touch(); redraw(); return; }
+    if (t.hasAttribute('data-whysave')) { var wp = t.getAttribute('data-whysave'), wq = store.pathGet(state, wp), wt = document.querySelector('[data-whyta="' + wp + '"]'); if (wq && wt) { if (wt.value !== wq.why) delete wq.whySrc; wq.why = /\S/.test(wt.value) ? wt.value : ''; calc.whyMark(state, wq); } whyEditing = null; touch(); redraw(); return; }
+    if (t.hasAttribute('data-whyclear')) { var wc = store.pathGet(state, t.getAttribute('data-whyclear')); if (wc) { wc.why = ''; delete wc.whySrc; calc.whyMark(state, wc); } whyEditing = null; touch(); redraw(); return; }
+    if (t.hasAttribute('data-whydraftok') || t.hasAttribute('data-reasondraftok')) { var dk = t.hasAttribute('data-whydraftok'), dq = store.pathGet(state, t.getAttribute(dk ? 'data-whydraftok' : 'data-reasondraftok')), ds = dq && dq[dk ? 'whySrc' : 'reasonSrc']; if (ds && typeof ds === 'object') ds.st = 'confirmed'; dirty = true; onDisk = false; touch(); redraw(); return; }          // Studio 3.10.64: Paul's tick
     if (t.hasAttribute('data-whyok')) { var wk = store.pathGet(state, t.getAttribute('data-whyok')); if (wk) calc.whyMark(state, wk); touch(); redraw(); return; }
     if (t.hasAttribute('data-revive')) { var rq = store.pathGet(state, t.getAttribute('data-revive')); if (rq) { rq.status = 'pending'; rq.uw = null; } touch(); redraw(); return; }          // Studio 2.5: a quote sent to History by mistake comes back as a proposal
     if (t.hasAttribute('data-addcounter')) { addCounter(t.getAttribute('data-addcounter')); return; }

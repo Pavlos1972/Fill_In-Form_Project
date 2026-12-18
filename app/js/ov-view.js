@@ -303,13 +303,15 @@
     return loading;
   }
   /* Studio 3.5: the text layer of a PDF, read on this computer (nothing sent), line by line; a scan gives no text */
-  function pdfText(file, maxPages) {
+  /* Studio 3.10.64 (WR Skills Fixes 1's retest, 18/12 13:15): the text of each page, one string per page (the same reading as pdfText), so a rule can look at ONE page (the signed copy's acceptance page sits past page 20) */
+  function pdfPages(file, maxPages) { return pdfText(file, maxPages, true); }
+  function pdfText(file, maxPages, asPages) {
     return loadPdfJs().then(function (lib) { return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: new Uint8Array(buf), standardFontDataUrl: FONTS }).promise; }); }).then(function (pdf) {
       var n = Math.min(pdf.numPages, maxPages || 6), pages = [];
       for (var i = 1; i <= n; i++) pages.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
         var out = '', lastY = null; tc.items.forEach(function (it) { var y = it.transform ? Math.round(it.transform[5]) : null; if (lastY !== null && y !== null && Math.abs(y - lastY) > 2) out += '\n'; else if (out && !/\s$/.test(out)) out += ' '; out += it.str; if (it.hasEOL) out += '\n'; lastY = y; }); return out;
       }));
-      return Promise.all(pages).then(function (ts) { var t = ts.join('\n'); return window.OV && OV.docs && OV.docs.puaDecode ? OV.docs.puaDecode(t) : t; });          /* Studio 3.10.26 (item 4): a private font code is decoded */
+      return Promise.all(pages).then(function (ts) { var dec = function (t) { return window.OV && OV.docs && OV.docs.puaDecode ? OV.docs.puaDecode(t) : t; }; return asPages ? ts.map(dec) : dec(ts.join('\n')); });          /* Studio 3.10.26 (item 4): a private font code is decoded */
     });
   }
   /* Studio 3.10.2 (item 1): the text of a PDF printed from a spreadsheet, row by row: the pieces on one line (the same height) sorted left to right and joined with ' | ', so a reader can tell the cells apart. */
@@ -608,6 +610,6 @@
 
   return {
     PAPER: PAPER, VIEWABLE: VIEWABLE, LABEL: LABEL, TITLE: TITLE, MANUAL: MANUAL, ZOOMS: ZOOMS, REASONS: REASONS, norm: norm, hit: hit, hasNum: hasNum, foreign: foreign, takenBy: takenBy, refFor: refFor, cessionList: cessionList, pick: pick, statusOf: statusOf, button: button, paint: paint, paintNow: paintNow, dedupe: dedupe, docKey: docKey, warm: warm, ensure: warm, seed: seed, invalidate: invalidate, forget: forget,
-    NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, pdfLines: pdfLines, pageImagesUpright: pageImagesUpright, inkTurn: inkTurn, cp500: cp500, isEbcdic: isEbcdic, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
+    NOT_LINKED: NOT_LINKED, open: open, show: show, readFile: readFile, pdfLines: pdfLines, pdfPages: pdfPages, pageImagesUpright: pageImagesUpright, inkTurn: inkTurn, cp500: cp500, isEbcdic: isEbcdic, autoTurn: autoTurn, turnOf: turnOf, pageTurns: function () { return PROT; }, link: link, loadPdfJs: loadPdfJs, pdfText: pdfText, state: vs, current: function () { return cur; }
   };
 });

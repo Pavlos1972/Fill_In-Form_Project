@@ -46,6 +46,6 @@ test('the will or legacy plan number the Overview holds from a document reaches 
 });
 
 test('the page is 3.8.2; the changed scripts carry new tags', () => {
-  assert.ok(/^3\.(8\.2|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63))?)$/.test(schema.pageVersion));
-  ['ov-schema', 'ov-store'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[defghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abcdefg]|7[abcdef]|8[ab]))').test(app('overview.html')), f));
+  assert.ok(/^3\.(8\.2|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64))?)$/.test(schema.pageVersion));
+  ['ov-schema', 'ov-store'].forEach(f => assert.ok(new RegExp(f + '\\.js\\?v=(?:20261204[defghij]|20261205[ab]|20261208[abcdef]|20261209[abcdfghijk]|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abcdefg]|7[abcdef]|8[abc]))').test(app('overview.html')), f));
 });
