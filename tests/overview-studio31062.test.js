@@ -82,7 +82,7 @@ test('the Studio, the PDF and the Presentation all draw the Signed mark and the 
   assert.ok(/calc\.isSigned\(q\)/.test(pr) && /signedmark/.test(pr), 'Presentation');
 });
 test('version 3.10.62 and tags 20261218a', () => {
-  assert.ok(['3.10.62', '3.10.63', '3.10.64', '3.10.65', '3.10.66'].includes(schema.pageVersion));
+  assert.ok(['3.10.62', '3.10.63', '3.10.64', '3.10.65', '3.10.66', '3.10.67'].includes(schema.pageVersion));
   const html = app('overview.html');
   ['ov-schema.js', 'ov-calc.js', 'ov-ui.js', 'ov-present.js', 'ov-pdf.js'].forEach(f => assert.ok((html.indexOf(f + '?v=20261218a') >= 0 || (html.indexOf(f + '?v=20261219a') >= 0 || html.indexOf(f + '?v=20261219b') >= 0)) || (html.indexOf(f + '?v=20261218b') >= 0 || (html.indexOf(f + '?v=20261219a') >= 0 || html.indexOf(f + '?v=20261219b') >= 0)) || (html.indexOf(f + '?v=20261218c') >= 0 || (html.indexOf(f + '?v=20261219a') >= 0 || html.indexOf(f + '?v=20261219b') >= 0)), f));
 });

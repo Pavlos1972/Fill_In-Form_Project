@@ -110,7 +110,7 @@ test('(6) the Load, the Studio, the PDF and the Presentation use it; the keyed s
   assert.match(pdf, /calc\.signedText\(q\)/); assert.match(pdf, /calc\.clientReason\(q\)/); assert.match(pdf, /calc\.clientWhy\(q\)/);
   assert.match(pr, /calc\.signedText\(q\)/); assert.match(pr, /calc\.clientReason\(q\)/); assert.match(pr, /why: calc\.clientWhy\(q\)/);
   assert.match(d, /signeddate: 'signeddate', reasondraft: 'reasondraft'/);
-  assert.ok(['3.10.64', '3.10.65', '3.10.66'].includes(schema.PAGE_VERSION || schema.pageVersion));
+  assert.ok(['3.10.64', '3.10.65', '3.10.66', '3.10.67'].includes(schema.PAGE_VERSION || schema.pageVersion));
   const html = src('overview.html');
   ['ov-schema', 'ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok((html.indexOf('js/' + f + '.js?v=20261218c') >= 0 || (html.indexOf('js/' + f + '.js?v=20261219a') >= 0 || html.indexOf('js/' + f + '.js?v=20261219b') >= 0)), f));
 });

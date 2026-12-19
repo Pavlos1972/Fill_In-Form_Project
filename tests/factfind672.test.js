@@ -107,8 +107,8 @@ test('(D) "this one has to be removed" on the Debts page names the open or the o
 });
 
 test('versions: Fact Find 6.7.2 on all four pages, tags 20261216a', () => {
-  assert.ok(['6.7.2', '6.8'].includes(schema.version)); assert.strictEqual(require(base + '/js/build.js').BUILD, schema.version);          // 6.8 followed
+  assert.ok(['6.7.2', '6.8', '6.8.1'].includes(schema.version)); assert.strictEqual(require(base + '/js/build.js').BUILD, schema.version);          // 6.8 followed
   const h = n => require('fs').readFileSync(base + '/' + n, 'utf8');
-  ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(h(n).includes('<meta name="wr-build" content="' + schema.version + '">'), n); assert.ok(/js\/build\.js\?v=(?:20261216a|20261219b)/.test(h(n)), n); });
-  ['schema', 'actions', 'voice', 'voice-ai', 'ui'].forEach(f => assert.ok(new RegExp('js/' + f + '\\.js\\?v=(?:20261216a|20261219b)').test(h('index.html')), f));
+  ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(h(n).includes('<meta name="wr-build" content="' + schema.version + '">'), n); assert.ok(/js\/build\.js\?v=(?:20261216a|20261219b|20261219c)/.test(h(n)), n); });
+  ['schema', 'actions', 'voice', 'voice-ai', 'ui'].forEach(f => assert.ok(new RegExp('js/' + f + '\\.js\\?v=(?:20261216a|20261219b|20261219c)').test(h('index.html')), f));
 });

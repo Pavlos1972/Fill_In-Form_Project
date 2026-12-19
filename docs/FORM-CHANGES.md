@@ -4,6 +4,11 @@ A dated list of what changed in the form's boxes, newest first. **One line for e
 
 The version is `version` in `app/js/schema.js` (the Fact Find), `app/js/sr-schema.js` (the Short Risk Application) and `app/js/cs-schema.js` (the Investment Capture Sheet); a saved file carries it as `schema`. Earlier changes are in the README and in the git history; this list starts with 3.1.
 
+## Fact Find 6.8.1 + Client Overview Studio 3.10.67: 19 December 2026 (a freeze fix, WR Skills Fixes 1's brief, Paul's 'build')
+
+- Fact Find `version` 6.8.1 (`app/js/schema.js`; build 6.8.1 on all four pages); Studio `PAGE_VERSION` 3.10.67; tags `?v=20261219c` on `review.js`, `store.js`, `ov-store.js`, `schema.js`, `build.js`.
+- No id, list, column, sum or saved-file key added, removed or relabelled (rule 14 kept). Behaviour: an old 'Client decisions (Overview dd/mm/yyyy): ...' line in `pa_actions` / `pr_life_cm` / an `l.mtg` row's `pa` of a file with quote cards (`l.rq`) becomes `status` lines on its cards (by 'studio', the line's date) and is taken out, on the Studio's Save and on the Fact Find's opening (`FF.review.moveOldDecisions`). The `worked` block is unchanged.
+
 ## Fact Find 6.8 + Client Overview Studio 3.10.66: 19 December 2026 (WR Skills Fixes 1's brief, Paul's approval 19/12 16:56-17:04; answers Q1-Q5; the Fact Find life cycle)
 
 - Fact Find `version` 6.8 (`app/js/schema.js`; build 6.8 on all four pages). Studio `PAGE_VERSION` 3.10.66. Tags `?v=20261219b` on every changed file (`css/app.css`, `css/present.css`, `actions.js`, `build.js`, `ov-docs.js`, `ov-present.js`, `ov-schema.js`, `ov-store.js`, `ov-ui.js`, `pdf.js`, `review.js`, `schema.js`, `store.js`, `ui.js`, `validate.js`, `voice.js`, `voice-ai.js`).
