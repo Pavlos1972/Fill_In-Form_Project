@@ -148,7 +148,7 @@ test('the design: white, the Wealth Revolution blue and orange, rounded 16px cor
   assert.ok(/class="plogo" src="assets\/logo\.png"/.test(js) && /\.plogo/.test(css), 'the logo in the top bar');
   assert.ok(/Client Overview \\u00b7 Presentation \\u00b7/.test(js), 'the top bar says "Client Overview · Presentation · date"');
   assert.ok(/\.pbar \{[^}]*border-radius: var\(--r\)[^}]*box-shadow/.test(css) && /\.ptabs \{[^}]*border-radius: var\(--r\)/.test(css) && /\.ptw \{[^}]*border-radius: var\(--r\)/.test(css) && /\.pcard \{[^}]*border-radius: var\(--r\)/.test(css) && /\.ocard \{[^}]*border-radius: var\(--r\)/.test(css), 'rounded top bar, tab bar, cards and tables');
-  assert.ok(/\.ptab \{[^}]*border-radius: 999px/.test(css) && /\.ptab\.on \{[^}]*background: var\(--wr\)[^}]*inset 0 -3px 0 var\(--or\)/.test(css), 'pill tabs, the current one WR blue with an orange underline');
+  assert.ok(/\.ptab \{[^}]*border-radius: 999px/.test(css) && /\.ptab\.on \{[^}]*background: var\(--wr(?:-deep)?\)[^}]*inset 0 -3px 0 var\(--or\)/.test(css), 'pill tabs, the current one WR blue with an orange underline (deep WR blue since Studio 3.10.66, cosmetic 4)');
   assert.ok(/\.ptbl td \{[^}]*border: 1px solid var\(--grid\)/.test(css) && /\.ptbl th \{[^}]*background: var\(--wr-head\)/.test(css), 'a firm grid on every cell and the light blue header');
   assert.ok(/tr\.tot td \{ background: #fdefe0/.test(css) && /tr\.prem td \{ background: var\(--wr-soft\)/.test(css), 'light orange totals, a blue premium bar');
   assert.ok(/\.pcard\.soft/.test(css) && /\.pcard\.bright:hover \{ transform: translateY/.test(css) && !/\.pcard\.soft:hover/.test(css), 'statement cards are soft grey with no hover lift; the others lift');

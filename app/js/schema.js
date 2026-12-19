@@ -62,7 +62,7 @@
     return { pri: id, head: 1, layout: 'g12', fields: [
       { id: 'pr_' + id, l: TITLES[id] + ': client decision', sl: 'Client decision', t: 'sel', o: CAN_THINK[id] ? [PRIORITY, UNSURE, BUDGET, NOT_PRIORITY] : [PRIORITY, NOT_PRIORITY], s: 6 },
       { id: 'pr_' + id + '_cm', l: TITLES[id] + ': comments (the reason, or your instructions)', sl: 'Comments (reason or instructions)', t: 'area', rows: 3, s: 6 },
-      { id: 'pr_' + id + '_why', l: TITLES[id] + ': reason it is not a priority', sl: 'Reason', t: 'sel', o: WHY, opt: 1, cond: { f: 'pr_' + id, eq: NOT_PRIORITY }, s: 6 }          // 6.8 (D3): Not a priority asks the reason
+      { id: 'pr_' + id + '_why', l: TITLES[id] + ': reason it is not a priority', sl: 'Reason', t: 'sel', o: WHY, opt: 1, voice: 1, cond: { f: 'pr_' + id, eq: NOT_PRIORITY }, s: 6 }          // 6.8 (D3): Not a priority asks the reason
     ] };
   }
 
@@ -133,7 +133,7 @@
         { id: 'next_appt', l: 'Follow-up meeting (date)', sl: 'Date', t: 'txt', date: 1, cal: 1, hint: 'e.g. 05/11/2026', s: 3 },
         { id: 'next_day', l: 'Follow-up meeting (day)', sl: 'Day', t: 'txt', calc: 'weekday', s: 3 },
         { id: 'next_time', l: 'Follow-up meeting (time)', sl: 'Time', t: 'txt', time: 1, hint: 'e.g. 14:30', s: 3 },
-        { id: 'fu_meet', l: 'Follow-up meeting (type)', sl: 'Type of meeting', t: 'sel', o: MEETING_TYPES, opt: 1, s: 3 }
+        { id: 'fu_meet', l: 'Follow-up meeting (type)', sl: 'Type of meeting', t: 'sel', o: MEETING_TYPES, opt: 1, voice: 1, s: 3 }
       ] },
       { title: 'Kept from earlier forms', hide: 1, cond: { never: 1 }, fields: [
         { id: 'loa', l: 'Can we send you a LOA to sign?', t: 'sel', o: ['Yes', 'No', 'Not now'] }
@@ -342,36 +342,36 @@
       { pri: 'life', lane: 'br', row: 'fna', title: 'FNA quote', note: BR_BASIS.fna, layout: 'g12', fields: [
         { id: 'bf_fna_req', l: 'FNA quote', vl: 'BrightRock Fractured FNA quote', t: 'sel', o: FNA_REQ, s: 6 },
         { id: 'bf_fna_type', l: 'Type of quote', vl: 'BrightRock Fractured FNA type of quote', t: 'sel', o: QTYPE, cond: BF_FNA_ON, s: 6 },
-        { id: 'bf_fna_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured FNA policy or CP number', t: 'txt', opt: 1, cond: BF_FNA_ON, s: 12 }
+        { id: 'bf_fna_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured FNA policy or CP number', t: 'txt', opt: 1, voice: 1, cond: BF_FNA_ON, s: 12 }
       ] },
       { pri: 'life', lane: 'std', row: 'fna', title: 'FNA quote', layout: 'g12', fields: [
         { id: 'fna_req', l: 'FNA quote', vl: 'Standard FNA quote', t: 'sel', o: FNA_REQ, s: 6 },
         { id: 'fna_type', l: 'Type of quote', vl: 'Standard FNA type of quote', t: 'sel', o: QTYPE, cond: FNA_ON, s: 6 },
         { id: 'fna_ins', l: 'Insurer(s)', vl: 'Standard FNA insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: FNA_ON, s: 12 },
-        { id: 'fna_pol', l: 'Policy or CP number', vl: 'Standard FNA policy or CP number', t: 'txt', opt: 1, cond: FNA_ON, s: 12 }
+        { id: 'fna_pol', l: 'Policy or CP number', vl: 'Standard FNA policy or CP number', t: 'txt', opt: 1, voice: 1, cond: FNA_ON, s: 12 }
       ] },
       { pri: 'life', lane: 'br', row: 'sf', title: 'Shortfall quote', note: BR_BASIS.sf, cond: HAS_GROUP, condMsg: NO_GROUP, pdfMsg: 1, layout: 'g12', fields: [
         { id: 'bf_sf_req', l: 'Shortfall quote', vl: 'BrightRock Fractured shortfall quote', t: 'sel', o: REQ, s: 6 },
         { id: 'bf_sf_type', l: 'Type of quote', vl: 'BrightRock Fractured shortfall type of quote', t: 'sel', o: QTYPE, cond: BF_SF_ON, s: 6 },
-        { id: 'bf_sf_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured shortfall policy or CP number', t: 'txt', opt: 1, cond: BF_SF_ON, s: 12 }
+        { id: 'bf_sf_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured shortfall policy or CP number', t: 'txt', opt: 1, voice: 1, cond: BF_SF_ON, s: 12 }
       ] },
       { pri: 'life', lane: 'std', row: 'sf', title: 'Shortfall quote', cond: HAS_GROUP, condMsg: NO_GROUP, layout: 'g12', fields: [
         { id: 'sf_req', l: 'Shortfall quote', vl: 'Standard shortfall quote', t: 'sel', o: REQ, s: 6 },
         { id: 'sf_type', l: 'Type of quote', vl: 'Standard shortfall type of quote', t: 'sel', o: QTYPE, cond: SF_ON, s: 6 },
         { id: 'sf_ins', l: 'Insurer(s)', vl: 'Standard shortfall insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: SF_ON, s: 12 },
-        { id: 'sf_pol', l: 'Policy or CP number', vl: 'Standard shortfall policy or CP number', t: 'txt', opt: 1, cond: SF_ON, s: 12 }
+        { id: 'sf_pol', l: 'Policy or CP number', vl: 'Standard shortfall policy or CP number', t: 'txt', opt: 1, voice: 1, cond: SF_ON, s: 12 }
       ] },
       /* 5.9 (Paul, 13:22; option A chosen 13:52): a like-for-like quote matches the client's current policy schedule (the cover as it stands now). */
       { pri: 'life', lane: 'br', row: 'lfl', title: 'Like-for-like quote', note: 'BR Like-for-like Quote based on the current policy schedule', layout: 'g12', fields: [
         { id: 'bf_lfl_req', l: 'Like-for-like quote', vl: 'BrightRock Fractured like-for-like quote', t: 'sel', o: REQ, s: 6 },
         { id: 'bf_lfl_type', l: 'Type of quote', vl: 'BrightRock Fractured like-for-like type of quote', t: 'sel', o: QTYPE, cond: { f: 'bf_lfl_req', eq: 'Request a quote' }, s: 6 },
-        { id: 'bf_lfl_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured like-for-like policy or CP number', t: 'txt', opt: 1, cond: { f: 'bf_lfl_req', eq: 'Request a quote' }, s: 12 }
+        { id: 'bf_lfl_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured like-for-like policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'bf_lfl_req', eq: 'Request a quote' }, s: 12 }
       ] },
       { pri: 'life', lane: 'std', row: 'lfl', title: 'Like-for-like quote', layout: 'g12', fields: [
         { id: 'lfl_req', l: 'Like-for-like quote', vl: 'Standard like-for-like quote', t: 'sel', o: REQ, s: 6 },
         { id: 'lfl_type', l: 'Type of quote', vl: 'Standard like-for-like type of quote', t: 'sel', o: QTYPE, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 6 },
         { id: 'lfl_ins', l: 'Insurer(s)', vl: 'Standard like-for-like insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 12 },
-        { id: 'lfl_pol', l: 'Policy or CP number', vl: 'Standard like-for-like policy or CP number', t: 'txt', opt: 1, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 12 }
+        { id: 'lfl_pol', l: 'Policy or CP number', vl: 'Standard like-for-like policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 12 }
       ] },
       { pri: 'life', lane: 'br', row: 'red', title: 'Reduced quotes', note: BR_BASIS.red, list: 'bfred' },
       { pri: 'life', lane: 'std', row: 'red', title: 'Reduced quotes', list: 'redq' },
@@ -380,15 +380,15 @@
       { pri: 'life', lane: 'br', row: 'chg', title: 'Benefit change quote', note: 'BR quote that changes named benefits (no monthly amount): list what to change below', layout: 'g12', fields: [
         { id: 'bf_chg_req', l: 'Benefit change quote', vl: 'BrightRock benefit change quote', t: 'sel', o: REQ, s: 6 },
         { id: 'bf_chg_type', l: 'Type of quote', vl: 'BrightRock benefit change type of quote', t: 'sel', o: QTYPE, cond: CHG_BR_ON, s: 6 },
-        { id: 'bf_chg_pol', l: 'Policy or CP number', vl: 'BrightRock benefit change policy or CP number', t: 'txt', opt: 1, cond: CHG_BR_ON, s: 12 },
-        { id: 'bf_chg_what', l: 'What to change', vl: 'BrightRock benefit change: what to change', t: 'area', nonotes: 1, rows: 4, opt: 1, cond: CHG_BR_ON, s: 12 }
+        { id: 'bf_chg_pol', l: 'Policy or CP number', vl: 'BrightRock benefit change policy or CP number', t: 'txt', opt: 1, voice: 1, cond: CHG_BR_ON, s: 12 },
+        { id: 'bf_chg_what', l: 'What to change', vl: 'BrightRock benefit change: what to change', t: 'area', nonotes: 1, rows: 4, opt: 1, voice: 1, cond: CHG_BR_ON, s: 12 }
       ], list: 'bfchg', listCond: { never: 1 } },          // 6.8 (D5): What to change is four lines of text; the earlier list is kept in the file, off screen (store.js turns its rows into text)
       { pri: 'life', lane: 'std', row: 'chg', title: 'Benefit change quote', layout: 'g12', fields: [
         { id: 'chg_req', l: 'Benefit change quote', vl: 'Standard benefit change quote', t: 'sel', o: REQ, s: 6 },
         { id: 'chg_type', l: 'Type of quote', vl: 'Standard benefit change type of quote', t: 'sel', o: QTYPE, cond: CHG_ON, s: 6 },
         { id: 'chg_ins', l: 'Insurer', vl: 'Standard benefit change insurer', t: 'sel', o: INS_STD, opt: 1, cond: CHG_ON, s: 6 },
-        { id: 'chg_pol', l: 'Policy or CP number', vl: 'Standard benefit change policy or CP number', t: 'txt', opt: 1, cond: CHG_ON, s: 6 },
-        { id: 'chg_what', l: 'What to change', vl: 'Standard benefit change: what to change', t: 'area', nonotes: 1, rows: 4, opt: 1, cond: CHG_ON, s: 12 }
+        { id: 'chg_pol', l: 'Policy or CP number', vl: 'Standard benefit change policy or CP number', t: 'txt', opt: 1, voice: 1, cond: CHG_ON, s: 6 },
+        { id: 'chg_what', l: 'What to change', vl: 'Standard benefit change: what to change', t: 'area', nonotes: 1, rows: 4, opt: 1, voice: 1, cond: CHG_ON, s: 12 }
       ], list: 'chgq', listCond: { never: 1 } },
       /* What to ask for in a standard quote (it used to be the second half of the Risk Calculation page): shown as one table, a row for each cover (sqd groups the four blocks). */
       { pri: 'life', sqd: 'lc', sq: { name: 'Life cover', amt: 'lc_sa', term: ['lc_term', 'lc_termv'], aci: ['lc_aci', 'lc_aciv'], abi: 'lc_abiv', cmt: 'lc_cmt' }, title: 'Life cover: standard', fields: [
@@ -424,27 +424,27 @@
       Object.assign(HEAD('biz'), { cond: BIZ_AREA, grey: 1, nomsg: 1 }),          // review of the finished build: the decision is there only for a business owner, like the area
       { pri: 'biz', cond: HAS_PARTNERS, grey: 1, nomsg: 1, title: 'Buy & Sell', help: 'Partner names, ID numbers, cell numbers and shareholding % come from the Partners and shareholders list on the Occupation page.', fields: [
         { id: 'bs_req', l: 'Buy & Sell quote', t: 'sel', o: REQ },
-        { id: 'bs_qkind', l: 'Buy & Sell: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, cond: { f: 'bs_req', eq: 'Request a quote' } },          // 6.8 (D6)
+        { id: 'bs_qkind', l: 'Buy & Sell: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, voice: 1, cond: { f: 'bs_req', eq: 'Request a quote' } },          // 6.8 (D6)
         { id: 'bs_ins', l: 'Insurer', t: 'sel', free: 1, o: INS },
-        { id: 'bs_pol', l: 'Buy & Sell: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, cond: { f: 'bs_req', eq: 'Request a quote' } },
+        { id: 'bs_pol', l: 'Buy & Sell: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'bs_req', eq: 'Request a quote' } },
         { id: 'bs_value', money: 1, l: 'Agreed cover value (R)', t: 'txt' },
         { id: 'bs_basis', l: 'Basis of value', t: 'sel', o: ['Formal valuation', 'Shareholders agreement', 'Agreed between parties'] },
         { id: 'bs_own', l: 'Partner completes own Fact Find', t: 'sel', o: YN }
       ] },
       { pri: 'biz', cond: BIZ_AREA, grey: 1, nomsg: 1, title: 'Contingent liability', fields: [
         { id: 'cl_req', l: 'Contingent liability quote', t: 'sel', o: REQ },
-        { id: 'cl_qkind', l: 'Contingent liability: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
-        { id: 'cl_ins', l: 'Contingent liability: insurer', sl: 'Insurer', t: 'sel', free: 1, o: INS, opt: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
-        { id: 'cl_pol', l: 'Contingent liability: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
+        { id: 'cl_qkind', l: 'Contingent liability: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, voice: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
+        { id: 'cl_ins', l: 'Contingent liability: insurer', sl: 'Insurer', t: 'sel', free: 1, o: INS, opt: 1, voice: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
+        { id: 'cl_pol', l: 'Contingent liability: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
         { id: 'cl_lender', l: 'Lender / credit provider', t: 'txt' },
         { id: 'cl_bal', money: 1, l: 'Loan account balance (R)', t: 'txt' },
         { id: 'cl_life', l: 'Life to be insured', t: 'txt' }
       ] },
       { pri: 'biz', cond: BIZ_AREA, grey: 1, nomsg: 1, title: 'Keyman', fields: [
         { id: 'km_req', l: 'Keyman quote', t: 'sel', o: REQ },
-        { id: 'km_qkind', l: 'Keyman: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
-        { id: 'km_ins', l: 'Keyman: insurer', sl: 'Insurer', t: 'sel', free: 1, o: INS, opt: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
-        { id: 'km_pol', l: 'Keyman: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
+        { id: 'km_qkind', l: 'Keyman: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, voice: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
+        { id: 'km_ins', l: 'Keyman: insurer', sl: 'Insurer', t: 'sel', free: 1, o: INS, opt: 1, voice: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
+        { id: 'km_pol', l: 'Keyman: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
         { id: 'km_name', l: 'Keyman name', t: 'txt' },
         { id: 'km_role', l: 'Keyman role', t: 'txt' },
         { id: 'km_amt', money: 1, l: 'Cover amount (R)', t: 'txt' },

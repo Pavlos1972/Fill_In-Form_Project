@@ -840,8 +840,8 @@
   }
   /* Studio 3.10.49 (retest fault 2): the largest scale at which a split policy table still shows 3 policy rows (fewer when it has fewer) on a sub-tab, with the heading above it and the sub-tab row.
      Measured once per screen size on the policy pages (All policies), drawn out of sight at the slide's own size; 0 = no policy table. */
-  var polFloor = null, polFloorKey = '';
-  function polRowsScale(availPx) {
+  var polFloor2 = 0, polFloor = null, polFloorKey = '';
+  function polRowsScale(availPx, rows) {
     var stg = $('#pStage'), st = state(); if (!stg || !(availPx > 0)) return 0;
     var keep = {}, k; for (k in ps) keep[k] = ps[k]; var keepDrawn = drawn, box = document.createElement('div'), need = 0;
     box.className = 'pslide'; box.setAttribute('aria-hidden', 'true'); box.style.visibility = 'hidden'; box.style.pointerEvents = 'none'; box.style.transform = 'none'; box.setAttribute('data-measure', '1'); stg.appendChild(box);
@@ -857,7 +857,7 @@
         var bar = document.createElement('div'); bar.className = 'ppages'; bar.innerHTML = '<button type="button" class="ppg on">Policies 1-3</button>';
         if (hn > 0) pin.insertBefore(bar, kids[hn - 1].nextSibling); else pin.insertBefore(bar, pin.firstChild);
         var RG = rowGroups(tb); if (!RG.length) return;
-        var n = Math.min(3, RG.length), win = 0, j, x;
+        var n = Math.min(rows || 3, RG.length), win = 0, j, x;
         for (j = 0; j + n <= RG.length; j++) { var w = 0; for (x = j; x < j + n; x++) w += RG[x].h; if (w > win) win = w; }
         var sumR = RG.reduce(function (a, r) { return a + r.h; }, 0), over = outerH(tw) - sumR, top = tw.getBoundingClientRect().top - (parseFloat(getComputedStyle(tw).marginTop) || 0) - box.getBoundingClientRect().top, trail = 0, nx = tw.nextElementSibling;
         while (nx && nx.matches(PG_NOTE) && !nx.matches(PG_CONTENT) && !nx.querySelector('table')) { trail += outerH(nx); nx = nx.nextElementSibling; }
@@ -883,8 +883,9 @@
     sl.style.transform = 'none'; unpage(sl); fitAmounts(sl);
     var sw = st.clientWidth, sh = st.clientHeight, pad = ps.tab === 'map' ? 0 : 10, mw = $('#pMain').clientWidth - ($('#pMain').classList.contains('haspanel') ? KP_W : 0), sc = Math.min(Math.min(sw, mw) / SLIDE_W, 1.5);          /* Studio 3.10.49 (retest fault 1): space for the Key points column only while the column shows */
     if (!(sc > 0) || !isFinite(sc)) sc = 1;
-    var fk = sw + 'x' + sh; if (polFloor === null || polFloorKey !== fk) { polFloorKey = fk; polFloor = polRowsScale(sh - 10); }
+    var fk = sw + 'x' + sh; if (polFloor === null || polFloorKey !== fk) { polFloorKey = fk; polFloor = polRowsScale(sh - 10); polFloor2 = polRowsScale(sh - 10, 2); }
     if (polFloor > 0 && sc >= 1.5 - 1e-9) sc = Math.min(sc, Math.max(1, polFloor));          /* Studio 3.10.49 (retest fault 2): where the page would be drawn at the 1.5 cap (a wide screen), the one scale comes down just enough for 3 policy rows on a sub-tab, never below 1.0; a page that fills the width keeps it */
+    else if (polFloor2 > 0 && polFloor2 < sc) sc = Math.max(1, polFloor2);          /* Studio 3.10.66 (cosmetic 3, WR Skills Fixes 1 15/12): below the cap (1600x900), a policy table whose rows are tall gets at least 2 policies per sub-tab, the one scale down just enough, never below 1.0 */
     if (!oneQ && sl.offsetHeight > (sh - pad) / sc + 0.5) paginate(sl, (sh - pad) / sc);
     if (!oneQ && sl.offsetHeight > (sh - pad) / sc + 0.5) st.classList.add('pscroll');          /* Studio 3.10.55 (rule 51): a sub-tab still taller than the screen (one whole table) scrolls down, never split into lines */
     var h = sl.offsetHeight;

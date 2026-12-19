@@ -397,7 +397,8 @@
     /* Studio 3.3 (item 5, Paul 02/12/2026): each quote decision goes beside the quote that was asked for, in the Fact Find's Personal Risk Covers comments box (pr_life_cm, an existing box: no Fact Find id is added), and the
        same facts into the action points for Sitamah (pa_actions, as one point under its heading "2. Personal risk", the heading words untouched): this quote accepted, the others not taken up, with the date. */
     var dec = quoteDecisions(state);
-    if (dec.length) {
+    if (dec.length && j.l && Array.isArray(j.l.rq)) out.push({ id: 'status:decisions', kind: 'status', label: 'Quote decisions', what: 'Status lines', src: 'Overview', items: quoteDecisions(state, true), day: when, text: 'Quote decisions as status lines on the quote cards (From the meeting notes): ' + dec.join('; ') });          // Studio 3.10.66 (I1)
+    else if (dec.length) {
       out.push({ id: 'note:decisions', kind: 'note', box: 'pr_life_cm', label: 'Quote decisions', what: 'Client decision', src: 'Overview', line: 'Client decisions (Overview ' + when + '): ' + dec.join('; ') + '.', text: 'Quote decisions: ' + dec.join('; ') + ' (into the Personal Risk Covers comments)' });
       out.push({ id: 'pa:decisions', kind: 'pa', box: 'pa_actions', label: 'Quote decisions for Sitamah', what: 'Action points', src: 'Overview', line: '- Client decisions (Overview ' + when + '): ' + dec.join('; ') + '.', text: 'The same decisions as a point under 2. Personal risk in the action points for Sitamah' });
     }
@@ -410,15 +411,36 @@
   /* Studio 3.3 (item 5): the decisions on this review's risk quotes (FNA, shortfall, reduced, servicing): an accepted quote "accepted", a quote the client turned down "not taken up", and, once one is accepted, every other
      quote still pending "not taken up" too. Counter offers follow their quote. */
   var DEC_BLOCKS = ['fna', 'shortfallQuote', 'reduced', 'svFna', 'svShortfall', 'svReduced', 'svIncrease', 'svReduction', 'svChange'];
-  function quoteDecisions(state) {
-    var qs = []; DEC_BLOCKS.forEach(function (b) { if (state.blocks[b]) calc.quotes(state, b).forEach(function (q) { if (!q.counterOf) qs.push(q); }); });
+  function quoteDecisions(state, asItems) {
+    var qs = [], qb = []; DEC_BLOCKS.forEach(function (b) { if (state.blocks[b]) calc.quotes(state, b).forEach(function (q) { if (!q.counterOf) { qs.push(q); qb.push(b); } }); });
     var acc = qs.filter(function (q) { var e = calc.effectiveQuote ? calc.effectiveQuote(state, q) : q; return calc.accepted(e || q); });
     var name = function (q) { return (calc.tradeName(q.insurer) || 'Quote') + ' ' + (calc.kindLabel ? calc.kindLabel(q) : q.kind) + (q.number ? ' CP ' + q.number : ''); };
-    return qs.map(function (q) {
-      if (acc.indexOf(q) >= 0) return name(q) + ' accepted';
-      if (q.status === 'notaccepted' || acc.length) return name(q) + ' not taken up';
-      return '';
+    var list = qs.map(function (q, qi) {
+      if (acc.indexOf(q) >= 0) return { q: q, block: qb[qi], text: name(q) + ' accepted', step: 'Accepted', what: name(q) };
+      if (q.status === 'notaccepted' || acc.length) return { q: q, block: qb[qi], text: name(q) + ' not taken up', step: 'Not taken', what: name(q) };
+      return null;
     }).filter(Boolean);
+    return asItems ? list : list.map(function (x) { return x.text; });
+  }
+  /* Fact Find 6.8 / Studio 3.10.66 (I1): the decisions go to the Fact Find's status lines (FROM THE MEETING NOTES) of the quote card they belong to, never as 'Client decisions (Overview ...)' lines.
+     The card: the one with the quote's CP / policy number, else the first card of the same kind and lane (BrightRock Fractured for a BrightRock quote), else the Personal risk area ('area.life').
+     A step already the card's latest line (same step, same words) is not written again, whatever its date. Only a 6.8 Fact Find (it has the quote cards, l.rq); an older file keeps the 3.10.51 lines. */
+  var DEC_KIND = { fna: 'fna', svFna: 'fna', shortfallQuote: 'sf', svShortfall: 'sf', reduced: 'red', svReduced: 'red', svIncrease: 'chg', svReduction: 'chg', svChange: 'chg' };
+  function decCardKey(j, q, block) {
+    var cards = ((j.l && j.l.rq) || []).map(function (r) { return (r && r.d) || {}; }), bare = function (x) { return String(x || '').replace(/\D/g, '').replace(/^0+/, ''); };
+    var num = bare(q.number), byNo = num ? cards.filter(function (c) { return bare(c.pol) === num; })[0] : null; if (byNo) return byNo.key;
+    var lane = calc.isBR && calc.isBR(q) ? 'br' : /bright\s*rock/i.test(String(q.insurer || '')) ? 'br' : 'std', kind = DEC_KIND[block] || DEC_KIND[q.kind] || '';
+    var c = cards.filter(function (x) { return x.kind === kind && x.lane === lane; })[0] || cards.filter(function (x) { return x.kind === kind; })[0];
+    return c ? c.key : 'area.life';
+  }
+  function decStatus(j, items, day) {
+    var out = []; j.status = (j.status && typeof j.status === 'object' && !Array.isArray(j.status)) ? j.status : {};
+    items.forEach(function (x) {
+      var key = decCardKey(j, x.q, x.block), a = j.status[key] = j.status[key] || [], last = a[a.length - 1];
+      if (last && last.step === x.step && last.text === x.what) return;
+      a.push({ step: x.step, date: day, text: x.what, by: 'studio' }); j.status[key] = a.slice(-12); out.push({ key: key, step: x.step, text: x.what });
+    });
+    return out;
   }
   function paInsert(text, line) {
     var t = str(text); if (t.indexOf(line.replace(/^- /, '')) >= 0) return t;
@@ -451,6 +473,7 @@
       if (!take[u.id]) return;
       if (u.kind === 'box') { var row = j.l[u.list] && j.l[u.list][u.idx]; if (!row) return; row.d = row.d || {}; row.d[u.col] = u.value; row.st = 'verify'; }
       else if (u.kind === 'field') j.f[u.field] = { v: u.value, st: 'verify' };
+      else if (u.kind === 'status') decStatus(j, u.items || [], u.day || schema.todayDMY());          // Studio 3.10.66 (I1)
       else if ((u.kind === 'note' || u.kind === 'pa') && DEC_RE.test(u.line)) { var dc = j.f[u.box] || { v: '', st: 'empty' }, dr = decPut(dc.v, u.line, u.kind === 'pa'); if (dr.v !== str(dc.v)) j.f[u.box] = { v: dr.v, st: dc.st && dc.st !== 'empty' ? dc.st : 'verify' }; }          // Studio 3.10.51: one decisions line per box
       else if (u.kind === 'note') { var c = j.f[u.box] || { v: '', st: 'empty' }, t = str(c.v); if (t.indexOf(u.line) < 0) j.f[u.box] = { v: (t ? t + '\n' : '') + u.line, st: 'verify' }; }
       else if (u.kind === 'pa') { var cp = j.f[u.box] || { v: '', st: 'empty' }; j.f[u.box] = { v: paInsert(cp.v, u.line), st: cp.st && cp.st !== 'empty' ? cp.st : 'verify' }; }          // Studio 3.3 (item 5)
@@ -638,15 +661,17 @@
       }
     }
     /* the decisions (Studio 3.3, kept): beside the quote asked for, and one point for Sitamah under "2. Personal risk" */
-    var dec = quoteDecisions(state);
-    if (dec.length) {
+    var dec = quoteDecisions(state), decItems = Array.isArray(j.l.rq) ? quoteDecisions(state, true) : null;
+    if (decItems) {          /* Studio 3.10.66 (I1): a 6.8 Fact Find: status lines on the quote cards, no decisions line */
+      decStatus(j, decItems, day).forEach(function (w) { hist('Status line (' + w.key + ')', '', w.step + ' ' + day + ' \u00b7 ' + w.text); });
+    } else if (dec.length) {
       /* Studio 3.10.51: ONE decisions line per box, replaced in place (decPut); unchanged decisions keep their line and date */
       var line = 'Client decisions (Overview ' + day + '): ' + dec.join('; ') + '.';
       [['pr_life_cm', 'Personal risk comments', line, false], ['pa_actions', 'Action points for Sitamah', '- ' + line, true]].forEach(function (b) {
         var c = j.f[b[0]] || { v: '', st: 'empty' }, t0 = str(c.v), r = decPut(t0, b[2], b[3]);
         if (r.v === t0) return;
         j.f[b[0]] = { v: r.v, st: c.st && c.st !== 'empty' ? c.st : 'verify' };
-        if (r.old !== null) hist('Client decisions line replaced: ' + r.old + ' -> ' + r.nw + ' (' + b[1] + ')', r.oldLine, r.v.split('\n').filter(function (l) { return DEC_RE.test(l); })[0].trim());
+        if (r.old !== null) hist(r.old === r.nw ? 'Client decisions lines cleaned to one, the ' + r.nw + ' line kept (' + b[1] + ')' : 'Client decisions line replaced: ' + r.old + ' -> ' + r.nw + ' (' + b[1] + ')',          /* Studio 3.10.66 (cosmetic 6): never the same date twice */ r.oldLine, r.v.split('\n').filter(function (l) { return DEC_RE.test(l); })[0].trim());
         else hist(b[1], b[3] ? '' : t0, b[2]);
       });
     }
@@ -691,7 +716,7 @@
     /* Fact Find 6.7 (F11): a benefit change quote: on a current policy (Servicing) a straight increase, or a change when anything is removed; New Business is an FNA (BrightRock) or a comparative quote (standard). */
     [['bf_chg_req', 'bf_chg_type', 'bfchg', 'fna'], ['chg_req', 'chg_type', 'chgq', 'comparative']].forEach(function (q) {
       if (!req(q[0])) return;
-      if (serv(f(q[1]))) out[rows(q[2]).some(function (d) { return d.chg === 'Remove'; }) ? 'svChange' : 'svIncrease'] = true; else out[q[3]] = true;
+      if (serv(f(q[1]))) out[rows(q[2]).some(function (d) { return d.chg === 'Remove'; }) || /\bremov\w*/i.test(f(q[0] === 'bf_chg_req' ? 'bf_chg_what' : 'chg_what')) ? 'svChange' : 'svIncrease'] = true; else out[q[3]] = true;          // 6.8: What to change is text
     });
     if (req('fna_req') || req('sf_req') || rows('redq').some(function (d) { return d.req === 'Request a quote'; })) out.comparative = true;
     if (rows('raq').some(function (d) { return d.req === 'Request a quote'; }) || rows('invq').some(function (d) { return d.req === 'Request a quote'; })) out.proposed = true;
@@ -724,6 +749,7 @@
       risk: keyed('risk', ['prov', 'spend', 'broker', 'notes']), grp: keyed('grp', ['prov', 'spend', 'broker', 'notes']),
       ret_pp: keyed('ret_pp', ['type', 'prov', 'val', 'contrib', 'broker']), ret_ra: keyed('ret_ra', ['prov', 'status', 'val', 'contrib', 'broker']), inv: keyed('inv', ['type', 'prov', 'val', 'prem', 'broker']),
       raq: asked('raq', ['ins', 'monthly', 'lump']), invq: asked('invq', ['purpose', 'product', 'ins', 'monthly', 'lump']),
+      cards: rows('rq').filter(function (d) { return d.kind; }).map(function (d) { return { key: str(d.key), kind: str(d.kind), lane: str(d.lane), insurer: str(d.ins), policy: str(d.pol), type: str(d.type), amount: money(d.amt), what: str(d.what) }; }),          // Fact Find 6.8 (Studio 3.10.66, I1): the quote cards asked for, with their Policy / CP number and What to change
       rgar: /^request/i.test(f('rgar_req')), egar: /^request/i.test(f('egar_req')),
       asked: quotesAsked(f, rows),
       answers: { hasRisk: f('has_risk'), hasGroup: f('has_group'), hasRa: f('has_ra'), hasPp: f('has_pp'), hasInv: f('has_inv'), raqReqs: rows('raq').map(function (d) { return str(d.req); }).filter(Boolean), refSti: f('ref_sti') },     // what the Fact Find answered, for the Presentation's sentences (never guessed: an empty answer says so)
@@ -736,7 +762,7 @@
         return { owner: f('bizowner'), name: f('biz_name'), structure: f('biz_struct') === 'Other' ? f('biz_struct_other') : f('biz_struct'), does: f('biz_does'), hasPartners: f('biz_partners'), share: f('biz_pct'), loans: f('biz_loans'), assurance: f('biz_assur'),
           partners: rows('shares').filter(function (d) { return str(d.name); }).map(function (d) { return { name: str(d.name), pct: str(d.pct) }; }),
           policies: rows('bizpol').filter(any).map(function (d) { return { type: str(d.type), insurer: str(d.prov), cover: money(d.cover), premium: money(d.prem), paid: str(d.paid), broker: str(d.broker), notes: str(d.notes) }; }),
-          quotes: [q('Buy & sell', 'bs_req', { insurer: f('bs_ins'), amount: money(f('bs_value')), basis: f('bs_basis') }), q('Contingent liability', 'cl_req', { lender: f('cl_lender'), amount: money(f('cl_bal')), life: f('cl_life') }), q('Keyman', 'km_req', { keyman: f('km_name'), role: f('km_role'), amount: money(f('km_amt')), basis: f('km_basis') })].filter(function (x) { return !!x.req; }),
+          quotes: [q('Buy & sell', 'bs_req', { insurer: f('bs_ins'), amount: money(f('bs_value')), basis: f('bs_basis'), kind: f('bs_qkind'), policy: f('bs_pol') }), q('Contingent liability', 'cl_req', { lender: f('cl_lender'), amount: money(f('cl_bal')), life: f('cl_life'), insurer: f('cl_ins'), kind: f('cl_qkind'), policy: f('cl_pol') }), q('Keyman', 'km_req', { keyman: f('km_name'), role: f('km_role'), amount: money(f('km_amt')), basis: f('km_basis'), insurer: f('km_ins'), kind: f('km_qkind'), policy: f('km_pol') })].filter(function (x) { return !!x.req; }),
           priority: f('pr_biz') };
       })(),
       legacy: { value: fb('has_legacy'), provider: fb('leg_prov'),          /* Studio 3.10.32 (item 21): a preset (the starting 'Capital Legacy') is no answer */

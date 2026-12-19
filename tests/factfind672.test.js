@@ -82,7 +82,7 @@ test('(B) Paul 16/12: a product the client is cancelling is Not a priority, with
   assert.strictEqual(r.find(a => a.field === 'pr_med_cm').value, 'Medical aid is going to be cancelled.');
   assert.ok(!r.some(a => a.field === 'pr_egar_cm'), 'the cancelling sentence is the medical aid\'s, not the education one\'s');
   const t = guard([{ do: 'fill', field: 'pr_st', value: 'Not a priority' }], 'And short-term insurance will be canceled.');
-  assert.deepStrictEqual(t.map(a => [a.field, a.value]), [['pr_st', 'Not a priority'], ['pr_st_cm', 'Short-term insurance will be cancelled.']]);
+  assert.deepStrictEqual(t.map(a => [a.field, a.value]), [['pr_st', 'Not a priority'], ['pr_st_cm', 'Short-term insurance will be cancelled.'], ['pr_st_why', 'Cancelling the product']]);          // 6.8 (D3): the Reason too
   const kept = V.guardLine([{ do: 'fill', field: 'pr_st', value: 'Not a priority' }], { text: 'Short-term will be cancelled.', who: 'adviser', prev: [], value: id => (id === 'pr_st_cm' ? 'Moving to a new broker.' : '') });
   assert.ok(!kept.some(a => a.field === 'pr_st_cm'), 'a comment already there is kept');
   assert.match(require('fs').readFileSync(base + '/js/voice-ai.js', 'utf8'), /cancelling or stopping[^']*NOT a priority/);

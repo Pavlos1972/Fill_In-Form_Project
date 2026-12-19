@@ -21,11 +21,11 @@
 .pres .pb { background: #fff; color: var(--wr-deep); border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px; font-size: 14px; font-weight: 600; transition: background .15s, border-color .15s; }
 .pres .pb:hover { background: var(--wr-soft); border-color: var(--wr); }
 
-/* the tabs: a rounded bar of pills; the current one is WR blue with an orange underline; one with nothing to show is greyed */
+/* the tabs: a rounded bar of pills; the current one is deep WR blue with an orange underline (Studio 3.10.66, cosmetic 4: white on the light WR blue read pale); one with nothing to show is greyed */
 .pres .ptabs { grid-row: 2; display: flex; justify-content: center; gap: 8px; margin: 8px 20px 6px; padding: 5px 7px; background: var(--wr-pale); border-radius: var(--r); box-shadow: 0 2px 10px rgba(15, 110, 153, .07); overflow: hidden; }
 .pres .ptab { flex: 0 1 auto; min-width: 0; background: #fff; color: var(--wr-deep); border: 1px solid var(--line); border-radius: 999px; padding: 7px 17px; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, border-color .15s, color .15s; }
 .pres .ptab:hover:not(:disabled) { background: var(--wr-soft); border-color: var(--wr); }
-.pres .ptab.on { background: var(--wr); color: #fff; border-color: var(--wr); box-shadow: inset 0 -3px 0 var(--or); }
+.pres .ptab.on { background: var(--wr-deep); color: #fff; border-color: var(--wr-deep); box-shadow: inset 0 -3px 0 var(--or); }
 .pres .ptab.off, .pres .ptab:disabled { background: #eef1f3; color: #a3adb5; border-color: #e6eaed; cursor: not-allowed; font-weight: 500; text-decoration: none; }
 
 .pres .pmain { grid-row: 3; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: hidden; }
@@ -46,7 +46,7 @@
 .pres .pchips, .pres .psubs, .pres .pbtns2 { display: inline-flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .pres .pchip { background: #fff; color: var(--wr-deep); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; font-size: 14px; font-weight: 600; transition: background .15s, border-color .15s; }
 .pres .pchip:hover { background: var(--wr-soft); border-color: var(--wr); }
-.pres .pchip.on { background: var(--wr); color: #fff; border-color: var(--wr); box-shadow: inset 0 -3px 0 var(--or); }
+.pres .pchip.on { background: var(--wr-deep); color: #fff; border-color: var(--wr-deep); box-shadow: inset 0 -3px 0 var(--or); }
 .pres .qhead { display: flex; align-items: center; gap: 14px; margin: 0 2px 8px; }
 .pres .qinfo { font-size: 15.5px; color: var(--ink); font-weight: 600; }
 .pres .badge { border-radius: 999px; padding: 4px 16px; font-size: 13.5px; font-weight: 700; border: 1px solid; white-space: nowrap; }
