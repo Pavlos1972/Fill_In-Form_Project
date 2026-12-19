@@ -87,7 +87,7 @@ test('item 1: every BrightRock reading is told the grid and that the additional 
     assert.ok(/NO severe illness column/.test(p) && /That's permanent/.test(p) && /ALWAYS SEVERE ILLNESS/.test(p), b + ': the grid is explained');
   });
   assert.ok(/a cell of the "dread" row \(additional expense needs\) is SEVERE ILLNESS/.test(docs.promptFor('counterletter')), 'the counter offer letter too');
-  assert.ok(/3\.5\.6|'3\.6(?:\.[12])?'|'3\.[789](?:\.[1234])?'|'3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66))?'/.test(app('js/ov-schema.js')), 'page 3.5.6');
+  assert.ok(/3\.5\.6|'3\.6(?:\.[12])?'|'3\.[789](?:\.[1234])?'|'3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67))?'/.test(app('js/ov-schema.js')), 'page 3.5.6');
 });
 
 /* item 7 (Paul 12:50): a debt of the servicing change still showed the bank of an OLD debt on a file saved before 3.5.4: the bank had no mark (an older version carried it, or the reading copied it from the Fact Find

@@ -84,7 +84,59 @@
     d.addEventListener('cancel', function (ev) { ev.preventDefault(); end(); }); d.addEventListener('click', function (ev) { if (ev.target.closest('[data-close]')) end(); });
     d.showModal(); return d;
   }
-  var api = { showHistory: showHistory, MEETING_IDS: MEETING_IDS, MEETING_INFO: MEETING_INFO, HISTORY_MAX: HISTORY_MAX, CARRY_NOTE: CARRY_NOTE, historyAdd: historyAdd, nextYear: nextYear, cleanHistory: cleanHistory, firstMeeting: firstMeeting, ffName: ffName, ovName: ovName, nextFactFind: nextFactFind, parse: parse, dots: dots, slash: slash };
+  /* Studio 3.10.67 + Fact Find 6.8.1 (freeze fix, WR Skills Fixes 1's brief, Paul's 'build' 19/12): a 6.8 Fact Find (it has the quote cards, l.rq) can still hold the old Studio line
+     'Client decisions (Overview dd/mm/yyyy): <insurer> <kind> CP <n> accepted; ... not taken up.' in pa_actions (with or without '- ') and pr_life_cm, and in a meeting's action points (l.mtg pa).
+     In 6.8 such a line landed inside a meeting held before the decision. Each decision becomes a status line on its quote card (the card with that CP / policy number, else the first card of the
+     same kind and lane, else the Personal risk area 'area.life'; the line's own date; by 'studio'; a step already the card's latest, same words, not written again), and the line is taken out.
+     A line with a part that does not end 'accepted' or 'not taken up' is left as it is (nothing guessed). Typed text is never touched. Works on the saved file's shape ({ f, l, status }), so the
+     Studio's Save and the Fact Find's opening use the same rules. Returns { moved: [{ box, line }], kept: [{ box, line }] }. */
+  var OLD_DEC = /^\s*(?:-\s*)?Client decisions \(Overview ([^)]*)\):\s*(.*)$/;
+  var DEC_LABELS = [['servicing shortfall', 'sf'], ['servicing reduced', 'red'], ['servicing change', 'chg'], ['straight increase', 'chg'], ['straight reduction', 'chg'], ['servicing fna', 'fna'], ['shortfall', 'sf'], ['reduced', 'red'], ['fna', 'fna']];
+  function decParts(body) {
+    var parts = String(body || '').replace(/\.\s*$/, '').split(/;\s*/).map(function (x) { return x.trim(); }).filter(Boolean), out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var m = /^(.*\S)\s+(accepted|not taken up)$/i.exec(parts[i]); if (!m) return null;
+      var name = m[1], low = name.toLowerCase(), cp = /\bCP\s+([A-Za-z0-9\-\/]+)/i.exec(name), kind = '';
+      for (var k = 0; k < DEC_LABELS.length; k++) if (low.indexOf(DEC_LABELS[k][0]) >= 0) { kind = DEC_LABELS[k][1]; break; }
+      out.push({ what: name, step: /^accepted$/i.test(m[2]) ? 'Accepted' : 'Not taken', cp: cp ? cp[1] : '', kind: kind, lane: /bright\s*rock/i.test(name) ? 'br' : 'std' });
+    }
+    return out;
+  }
+  function decCard(j, p) {
+    var cards = ((j.l && j.l.rq) || []).map(function (r) { return (r && r.d) || {}; }), bare = function (x) { return String(x || '').replace(/\D/g, '').replace(/^0+/, ''); };
+    var num = bare(p.cp), byNo = num ? cards.filter(function (c) { return bare(c.pol) === num; })[0] : null; if (byNo) return byNo.key;
+    var c = p.kind ? (cards.filter(function (x) { return x.kind === p.kind && x.lane === p.lane; })[0] || cards.filter(function (x) { return x.kind === p.kind; })[0]) : null;
+    return c && c.key ? c.key : 'area.life';
+  }
+  function moveOldDecisions(j) {
+    var res = { moved: [], kept: [] }; if (!j || !j.l || !Array.isArray(j.l.rq)) return res;
+    j.status = (j.status && typeof j.status === 'object' && !Array.isArray(j.status)) ? j.status : {};
+    var take = function (text, box) {
+      var lines = String(text == null ? '' : text).split('\n'), keep = [], changed = false;
+      lines.forEach(function (l) {
+        var m = OLD_DEC.exec(l); if (!m) { keep.push(l); return; }
+        var ps = decParts(m[2]); if (!ps || !ps.length) { keep.push(l); res.kept.push({ box: box, line: l.trim() }); return; }
+        var d = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(m[1]), day = d ? ('0' + d[1]).slice(-2) + '/' + ('0' + d[2]).slice(-2) + '/' + d[3] : String(m[1]).trim();
+        ps.forEach(function (p) {
+          var key = decCard(j, p), a = j.status[key] = Array.isArray(j.status[key]) ? j.status[key] : [], last = a[a.length - 1];
+          if ((last && last.step === p.step && last.text === p.what) || a.some(function (e) { return e && e.step === p.step && e.text === p.what && e.date === day; })) return;          // the same decision in two boxes: one line
+          a.push({ step: p.step, date: day, text: p.what, by: 'studio' }); j.status[key] = a.slice(-12);
+        });
+        changed = true; res.moved.push({ box: box, line: l.trim() });
+      });
+      return changed ? keep.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '') : null;
+    };
+    j.f = j.f || {};
+    ['pa_actions', 'pr_life_cm'].forEach(function (id) {
+      var c = j.f[id]; if (!c) return; var v = take(c.v, id); if (v === null) return;
+      j.f[id] = { v: v, st: v === '' ? 'empty' : (c.st || 'confirmed') };
+    });
+    (Array.isArray(j.l.mtg) ? j.l.mtg : []).forEach(function (r, i) {
+      if (!r || !r.d || !r.d.pa) return; var v = take(r.d.pa, 'mtg:' + i + ':pa'); if (v !== null) r.d.pa = v;
+    });
+    return res;
+  }
+  var api = { showHistory: showHistory, moveOldDecisions: moveOldDecisions, MEETING_IDS: MEETING_IDS, MEETING_INFO: MEETING_INFO, HISTORY_MAX: HISTORY_MAX, CARRY_NOTE: CARRY_NOTE, historyAdd: historyAdd, nextYear: nextYear, cleanHistory: cleanHistory, firstMeeting: firstMeeting, ffName: ffName, ovName: ovName, nextFactFind: nextFactFind, parse: parse, dots: dots, slash: slash };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FF = root.FF || {}; root.FF.review = api;
 })(typeof window !== 'undefined' ? window : globalThis);

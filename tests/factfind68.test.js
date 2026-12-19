@@ -44,7 +44,7 @@ test('A: Meeting info first, Client history notes (was Admin, id kept), Meeting 
   assert.strictEqual(ids[ids.length - 1], 'mtgnotes');
   assert.strictEqual(schema.sections.find(x => x.id === 'admin').title, 'Client history notes');
   assert.ok(ids.indexOf('admin') < ids.indexOf('mtgnotes'));
-  assert.strictEqual(schema.version, '6.8');
+  assert.ok(['6.8', '6.8.1'].includes(schema.version));
   assert.strictEqual(schema.fieldsById.date.l, 'First meeting completed');
   const info = schema.sections.find(x => x.id === 'info');
   assert.deepStrictEqual(info.blocks[0].fields.slice(0, 2).map(f => f.id), ['fname', 'sname'], 'C: Client info starts at the client\'s details');

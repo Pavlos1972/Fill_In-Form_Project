@@ -663,6 +663,12 @@
     /* the decisions (Studio 3.3, kept): beside the quote asked for, and one point for Sitamah under "2. Personal risk" */
     var dec = quoteDecisions(state), decItems = Array.isArray(j.l.rq) ? quoteDecisions(state, true) : null;
     if (decItems) {          /* Studio 3.10.66 (I1): a 6.8 Fact Find: status lines on the quote cards, no decisions line */
+      /* Studio 3.10.67 (freeze fix): an old 'Client decisions (Overview ...)' line still in the file is moved to the cards' status lines and taken out (FF.review.moveOldDecisions); one history line per box */
+      if (R && R.moveOldDecisions) {
+        var mv = R.moveOldDecisions(j), BOXN = { pa_actions: 'Action points for Sitamah', pr_life_cm: 'Personal risk comments' }, seen = {};
+        mv.moved.forEach(function (x) { var bx = /^mtg:/.test(x.box) ? 'Meeting notes action points' : (BOXN[x.box] || x.box); if (seen[bx]) return; seen[bx] = 1; hist('Old Client decisions line moved to the quote cards\u2019 status lines (' + bx + ')', x.line, ''); });
+        mv.kept.forEach(function (x) { hist('Old Client decisions line kept: a part could not be read (' + (BOXN[x.box] || x.box) + ')', x.line, x.line); });
+      }
       decStatus(j, decItems, day).forEach(function (w) { hist('Status line (' + w.key + ')', '', w.step + ' ' + day + ' \u00b7 ' + w.text); });
     } else if (dec.length) {
       /* Studio 3.10.51: ONE decisions line per box, replaced in place (decPut); unchanged decisions keep their line and date */

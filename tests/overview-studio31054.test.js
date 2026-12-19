@@ -74,7 +74,7 @@ test('(3) the Studio, the PDF and the Presentation all draw from the one date or
 });
 
 test('version 3.10.54, the layout stays 0.1, no saved key; the changed scripts carry the new tag 20261216e', () => {
-  assert.ok(['3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58', '3.10.59', '3.10.60', '3.10.61', '3.10.62', '3.10.63', '3.10.64', '3.10.65', '3.10.66'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
+  assert.ok(['3.10.54', '3.10.55', '3.10.56', '3.10.57', '3.10.58', '3.10.59', '3.10.60', '3.10.61', '3.10.62', '3.10.63', '3.10.64', '3.10.65', '3.10.66', '3.10.67'].includes(OV.schema.pageVersion || OV.schema.PAGE_VERSION));
   assert.strictEqual(OV.schema.VERSION || OV.schema.version || '0.1', '0.1');
   const h = app('overview.html');
   ['ov-schema', 'ov-calc', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(n => assert.ok((h.indexOf('js/' + n + '.js?v=20261216e') >= 0 || (h.indexOf('js/' + n + '.js?v=20261216f') >= 0 || (h.indexOf('js/' + n + '.js?v=20261216g') >= 0 || h.indexOf('js/' + n + '.js?v=20261217a') >= 0 || h.indexOf('js/' + n + '.js?v=20261217b') >= 0 || h.indexOf('js/' + n + '.js?v=20261217c') >= 0 || h.indexOf('js/' + n + '.js?v=20261217d') >= 0 || h.indexOf('js/' + n + '.js?v=20261217e') >= 0 || h.indexOf('js/' + n + '.js?v=20261217f') >= 0 || (h.indexOf('js/' + n + '.js?v=20261218a') >= 0 || (h.indexOf('js/' + n + '.js?v=20261219a') >= 0 || h.indexOf('js/' + n + '.js?v=20261219b') >= 0)) || (h.indexOf('js/' + n + '.js?v=20261218b') >= 0 || (h.indexOf('js/' + n + '.js?v=20261219a') >= 0 || h.indexOf('js/' + n + '.js?v=20261219b') >= 0)) || (h.indexOf('js/' + n + '.js?v=20261218c') >= 0 || (h.indexOf('js/' + n + '.js?v=20261219a') >= 0 || h.indexOf('js/' + n + '.js?v=20261219b') >= 0))))), n));

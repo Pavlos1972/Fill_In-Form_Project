@@ -443,6 +443,9 @@
     cardsFromBoxes(s, !hadCards);
     cardsMirror(s);
     var dateMoved = mtgFromOld(s, j);
+    /* 6.8.1 (freeze fix): an old Studio 'Client decisions (Overview ...)' line becomes status lines on the quote cards and leaves the boxes and the meeting notes (FF.review.moveOldDecisions; the Studio's Save does the same) */
+    var oldDec = RV && RV.moveOldDecisions && Array.isArray(s.l.rq) ? RV.moveOldDecisions(s) : null;
+    if (oldDec && oldDec.moved.length && RV.historyAdd) { var odSeen = {}, odName = { pa_actions: 'Action points for Sitamah', pr_life_cm: 'Personal risk comments' }; RV.historyAdd(s, oldDec.moved.filter(function (x) { var bx = /^mtg:/.test(x.box) ? 'Meeting notes action points' : (odName[x.box] || x.box); x.bx = bx; if (odSeen[bx]) return false; odSeen[bx] = 1; return true; }).map(function (x) { return { what: 'Old Client decisions line moved to the quote cards\u2019 status lines (' + x.bx + ')', old: x.line, new: '' }; }), 'Fact Find ' + schema.version + ' (opened)'); }
     if (dateMoved && RV && RV.historyAdd) RV.historyAdd(s, [dateMoved], 'Fact Find ' + schema.version + ' (opened)');
     followUpDone(s);
     tidyAmounts(s);

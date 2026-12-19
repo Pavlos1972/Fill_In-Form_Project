@@ -100,7 +100,7 @@ test('no contract key, no uw value and no rule 49 name changes; the status list 
 });
 
 test('version 3.10.63 and tags 20261218b', () => {
-  assert.ok(['3.10.63', '3.10.64', '3.10.65', '3.10.66'].includes(schema.pageVersion));
+  assert.ok(['3.10.63', '3.10.64', '3.10.65', '3.10.66', '3.10.67'].includes(schema.pageVersion));
   const html = src('overview.html');
   ['ov-schema.js', 'ov-calc.js', 'ov-ui.js', 'ov-present.js', 'ov-pdf.js', 'ov-pres.js'].forEach(f => assert.ok((html.indexOf(f + '?v=20261218b') >= 0 || (html.indexOf(f + '?v=20261219a') >= 0 || html.indexOf(f + '?v=20261219b') >= 0)) || (html.indexOf(f + '?v=20261218c') >= 0 || (html.indexOf(f + '?v=20261219a') >= 0 || html.indexOf(f + '?v=20261219b') >= 0)), f));
 });
