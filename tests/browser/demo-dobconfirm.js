@@ -2,7 +2,7 @@ const { chromium } = require((process.argv[2] || require('child_process').execSy
 const dir = process.argv[3] || '/home/user/Fill_In-Form_Project/app';
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
-  const fresh = async () => { const c = await b.newContext({ viewport: { width: 1400, height: 1100 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('file://' + dir + '/index.html'); return p; };
+  const fresh = async () => { const c = await b.newContext({ viewport: { width: 1400, height: 1100 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('file://' + dir + '/index.html'); await p.click('.nav button[data-sec="info"]'); return p; };
   const errs = [];
   const st = p => p.evaluate(() => { const f = FF.app.state.f; return 'idno=' + f.idno.st + ' dob=' + f.dob.v + '[' + f.dob.st + '] counts=' + document.getElementById('sVerify').textContent + ' to verify'; });
   const voice = async p => { await p.evaluate(() => { window.__reqs = []; FF.voiceBackend = { available: true, warm: () => Promise.resolve(), ask: (s, u) => { const body = JSON.parse(u), n = body.newest.text; let acts = [];

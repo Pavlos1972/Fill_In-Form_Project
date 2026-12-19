@@ -10,11 +10,11 @@ srv.listen(0, async () => {
   const val = id => p.evaluate(id => document.querySelector('[data-f="' + id + '"]').value, id);
   const type = async (id, v) => { await p.fill('[data-f="' + id + '"]', v); await p.press('[data-f="' + id + '"]', 'Tab'); await p.waitForTimeout(150); };
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'fname', 'Thandi'); FF.app.redraw(); });
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(300);
+  await p.click('.nav button[data-sec="mtginfo"]'); await p.waitForTimeout(300);
 
   // the date has a row of its own; the day and the time sit side by side below it; all inside the column
-  const geo = await p.evaluate(() => { const r = id => document.querySelector('[data-field="' + id + '"]').getBoundingClientRect(), a = r('next_appt'), d = r('next_day'), t = r('next_time'), blk = document.querySelector('[data-field="next_appt"]').closest('.block, section, .card, div.blk') || document.body; return { sameRow: Math.abs(d.top - t.top) < 3 && a.bottom <= d.top + 1, order: d.left < t.left, widths: [a.width, d.width, t.width].map(Math.round), right: Math.round(t.right), blockRight: Math.round(blk.getBoundingClientRect().right) }; });
-  ok(geo.sameRow && geo.order && geo.right <= geo.blockRight + 1, 'the date is above the day and the time, which sit side by side, inside their block ' + JSON.stringify(geo));
+  const geo = await p.evaluate(() => { const r = id => document.querySelector('[data-field="' + id + '"]').getBoundingClientRect(), a = r('next_appt'), d = r('next_day'), t = r('next_time'), blk = document.querySelector('[data-field="next_appt"]').closest('.block, section, .card, div.blk') || document.body; return { sameRow: Math.abs(d.top - t.top) < 3 && Math.abs(a.top - d.top) < 3, order: a.left < d.left && d.left < t.left, widths: [a.width, d.width, t.width].map(Math.round), right: Math.round(t.right), blockRight: Math.round(blk.getBoundingClientRect().right) }; });
+  ok(geo.sameRow && geo.order && geo.right <= geo.blockRight + 1, '6.8: the date, the day and the time sit side by side on the Follow-up meeting line, inside their block ' + JSON.stringify(geo));
   ok(await p.evaluate(() => document.querySelector('[data-f="next_day"]').readOnly || document.querySelector('[data-f="next_day"]').disabled), 'the day box is calculated: it cannot be typed in');
 
   // the day follows the date
@@ -34,10 +34,10 @@ srv.listen(0, async () => {
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'date', '01/11/2026'); FF.app.redraw(); });
   const checks = () => p.evaluate(() => [...document.querySelectorAll('#checks button')].map(e => e.textContent));
   await type('next_appt', '06/11/2099');                                                       // a date still to come, whatever day this is run (an appointment that has passed is warned about since 4.1)
-  ok(!(await checks()).some(t => /next appointment/i.test(t)), 'a date and a time: nothing to warn about');
+  ok(!(await checks()).some(t => /next appointment|follow-up meeting \((date|time)\): add/i.test(t)), 'a date and a time: nothing to warn about');
   await type('next_appt', '06/11/2026');
   await type('next_time', '');
-  ok((await checks()).some(t => /Next appointment \(time\): Add the time of the follow-up meeting/.test(t)), 'a date with no time is warned about: ' + JSON.stringify(await checks()));
+  ok((await checks()).some(t => /Follow-up meeting \(time\): Add the time of the follow-up meeting/.test(t)), 'a date with no time is warned about: ' + JSON.stringify(await checks()));
   ok(await p.evaluate(() => { const w = document.querySelector('[data-warn="next_time"]'); return !w.hidden && /Add the time/.test(w.textContent); }), 'and the warning shows under the time box');
   await type('next_time', 'after lunch');
   ok((await checks()).some(t => /Time not recognised/.test(t)), 'a time that cannot be read is warned about');
@@ -51,7 +51,7 @@ srv.listen(0, async () => {
 
   // saved and reopened
   const json = await p.evaluate(() => FF.store.toJSON(FF.app.state));
-  await p.evaluate(j => { FF.app.setState(FF.store.fromJSON(j)); }, json); await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(300);
+  await p.evaluate(j => { FF.app.setState(FF.store.fromJSON(j)); }, json); await p.click('.nav button[data-sec="mtginfo"]'); await p.waitForTimeout(300);
   ok((await val('next_appt')) === '06/11/2026' && (await val('next_time')) === '14:30' && (await val('next_day')) === 'Friday', 'saved and reopened: date, day and time are all back');
   if (out) await p.screenshot({ path: out + '/appt.png', clip: { x: 230, y: 230, width: 1000, height: 420 } });
 

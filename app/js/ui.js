@@ -5,7 +5,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var DRAFT_KEY = 'wr-fact-find-draft';
 
-  var state, cur = 'info', fileHandle = null, forceNormal = false, lastFolder = null, fileBase = '', dirty = false, lastSaved = null, toastTimer = null;
+  var state, cur = 'mtginfo', fileHandle = null, forceNormal = false, lastFolder = null, fileBase = '', dirty = false, lastSaved = null, toastTimer = null;
   var ctx = function () { return store.ctxFor(state); };
 
   /* ---------- drafts and saving ---------- */
@@ -129,7 +129,7 @@
     var next = items.filter(function (x) { return x.n > progLast[kind]; })[0] || items[0];
     progLast[kind] = next.n;
     cur = next.sec; redraw();
-    var el = document.querySelector(next.id ? '[data-f="' + next.id + '"]' : next.i < 0 ? '[data-add="' + next.list + '"]' : '[data-l="' + next.list + '"][data-i="' + next.i + '"]');
+    var el = document.querySelector(next.id ? '[data-f="' + next.id + '"], .decbtns[data-field="' + next.id + '"]' : next.i < 0 ? '[data-add="' + next.list + '"]' : '[data-l="' + next.list + '"][data-i="' + next.i + '"]');
     if (el) {
       var w = el.closest('.f, .rowcard, tr, .dempty') || el; w.classList.add('flash'); setTimeout(function () { w.classList.remove('flash'); }, 1600);
       if (el.scrollIntoView) el.scrollIntoView({ block: 'center' }); if (el.focus) el.focus();
@@ -304,7 +304,7 @@
         var opened = store.fromJSON(r.result); logBoundary();
         backupNow('replaced by Open');                                                               // 6.7 (S1): kept before it is replaced
         state = opened; vmFreshForm(); fileHandle = handle || null; lastFolder = null; fileBase = file.name.replace(/\.json$/i, '');
-        dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name); spouseSoon();
+        dirty = false; onDisk = true; cur = 'mtginfo'; loadedAt = Date.now(); rememberHandle(handle || null); saveDraft(); redraw(); toast('Opened ' + file.name); spouseSoon();
       } catch (e) { toast(e.message || 'Could not open that file.'); }
     };
     r.readAsText(file);
@@ -334,7 +334,7 @@
     d.querySelector('#recClose').addEventListener('click', function () { d.close(); d.remove(); });
     d.querySelectorAll('[data-rec]').forEach(function (btn) { btn.addEventListener('click', function () {
       var b = list[+btn.dataset.rec]; d.close(); d.remove();
-      try { backupNow('replaced by a recovered copy'); state = store.fromJSON(b.text); vmFreshForm(); fileHandle = null; fileBase = ''; dirty = true; onDisk = false; cur = 'info'; saveDraft(); redraw(); toast('Recovered the unsaved work: Save it now.', 8000); } catch (e) { toast('Could not recover that copy.'); }
+      try { backupNow('replaced by a recovered copy'); state = store.fromJSON(b.text); vmFreshForm(); fileHandle = null; fileBase = ''; dirty = true; onDisk = false; cur = 'mtginfo'; saveDraft(); redraw(); toast('Recovered the unsaved work: Save it now.', 8000); } catch (e) { toast('Could not recover that copy.'); }
     }); });
     d.showModal();
   }
@@ -352,7 +352,7 @@
     var timed = meeting.ms() >= 60000;                                                              // a meeting that has run for a minute is not thrown away by a stray click
     if ((dirty || timed) && !window.confirm('Start a new Fact Find?' + (dirty ? ' Changes you have not saved will be lost.' : '') + (timed ? ' The meeting timer goes back to zero.' : ''))) return;
     meeting.reset(); meetingRender(); logBoundary(); if (window.FF && FF.handover) FF.handover.clear();
-    state = store.blank(); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = false; onDisk = true; lastSaved = null; cur = 'info'; loadedAt = 0; saveDraft(); redraw();
+    state = store.blank(); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = false; onDisk = true; lastSaved = null; cur = 'mtginfo'; loadedAt = 0; saveDraft(); redraw();
   }
 
   /* ---------- rendering ---------- */
@@ -657,7 +657,7 @@
   /* D2: the decision as buttons (the box behind them is pr_<area>, as before). */
   function decButtonsHTML(P) {
     var v = state.f[P.dec].v, st = state.f[P.dec].st;
-    return '<div class="decbtns" role="group" aria-label="' + esc(P.title + ': client decision') + '">' + DEC_BTNS.filter(function (b) { return schema.CAN_THINK[P.id] || (b[1] !== schema.UNSURE && b[1] !== schema.BUDGET); }).map(function (b) {
+    return '<div class="decbtns" data-field="' + P.dec + '" role="group" aria-label="' + esc(P.title + ': client decision') + '">' + DEC_BTNS.filter(function (b) { return schema.CAN_THINK[P.id] || (b[1] !== schema.UNSURE && b[1] !== schema.BUDGET); }).map(function (b) {
       var on = v === b[1];
       return '<button type="button" class="decbtn ' + b[2] + (on ? ' on' : '') + '" data-dec="' + P.id + '|' + esc(b[1]) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(b[0]) + '</button>';
     }).join('') + (st === 'heard' || st === 'verify' ? badge(st, 'f:' + P.dec) : '') + '</div>';
@@ -671,7 +671,8 @@
   }
   function cardBox(key, k, def, v, label) {
     var attrs = 'data-rqk="' + esc(key) + '" data-rqf="' + k + '" aria-label="' + esc(label) + '"';
-    return '<label class="f" data-cardbox="' + esc(key + ':' + k) + '"><span class="l"><span>' + esc(label) + '</span></span><span class="box">' + control(attrs, def, v, false) + '</span></label>';
+    var mid = store.mirrorId(state, key, k);                                                                    // the first card's box stands for the earlier box: voice points at it and opens its list there
+    return '<label class="f' + (mid && state.f[mid] ? ' s-' + state.f[mid].st : '') + '" data-cardbox="' + esc(key + ':' + k) + '"' + (mid ? ' data-field="' + mid + '"' : store.mirrorCell(state, key, k) ? ' data-cell="' + store.mirrorCell(state, key, k) + '"' : '') + '><span class="l"><span>' + esc(label) + '</span></span><span class="box">' + control(attrs, def, v, false) + '</span></label>';
   }
   /* Q1: the quote details per benefit of one card (every card but BrightRock Fractured): Life cover, Disability, Income protection, Dread disease, a row each. */
   var QD_ROWS = [['lc', 'Life cover', 'lc_sa', ['lc_term', 'lc_termv'], ['lc_aci', 'lc_aciv'], 'lc_abiv', null, 'lc_cmt'], ['pd', 'Disability', 'pd_sa', ['pd_term', 'pd_termv'], ['pd_aci', 'pd_aciv'], 'pd_abiv', null, 'pd_cmt'],
@@ -688,7 +689,7 @@
     }).join('');
     return '<details class="sqd qd" data-qd="' + esc(key) + '"' + (open ? ' open' : '') + '><summary>Quote details per benefit</summary><div class="tablewrap"><table class="sqt"><thead><tr><th>Benefit</th><th>Amount (R)</th><th>Term / age</th><th>ACI</th><th>ABI</th><th>Waiting</th><th>Comments</th></tr></thead><tbody>' + body + '</tbody></table></div></details>';
   }
-  var KIND_NOTE = { fna: schema.brBasis.fna, sf: schema.brBasis.sf, lfl: 'BR Like-for-like Quote based on the current policy schedule', red: schema.brBasis.red };
+  var KIND_NOTE = { fna: schema.brBasis.fna, sf: schema.brBasis.sf, lfl: 'BR Like-for-like Quote based on the current policy schedule', red: schema.brBasis.red, chg: 'BR quote that changes named benefits (no monthly amount): write what to change below' };
   function cardHTML(r, n) {
     var d = r.d, key = d.key, br = d.lane === 'br', title = schema.CARD_KINDS[d.kind] + ' quote' + (n > 1 ? ' ' + n : '');
     var h = '<div class="qcard ' + (br ? 'br' : 'std') + '" data-card="' + esc(key) + '"><div class="qhead"><b>' + esc(title) + '</b><span class="qlane">' + (br ? 'BrightRock Fractured' : d.ins ? esc(d.ins) : 'Standard') + '</span><span class="grow"></span><button type="button" class="x" data-rqdel="' + esc(key) + '" aria-label="Remove ' + esc(title) + '">\u2715</button></div><div class="grid g12 qgrid">';
@@ -697,7 +698,7 @@
     h += cardBox(key, 'type', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'type'; })[0].o }, d.type, 'Type of quote');
     if (d.kind === 'red') { h += cardBox(key, 'size', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'size'; })[0].o }, d.size, 'Sized at') + cardBox(key, 'amt', { t: 'txt', money: 1 }, d.amt, 'Monthly amount (R p.m.)'); }
     h += '</div>';
-    if (d.kind === 'chg') h += '<label class="f wide what" data-cardbox="' + esc(key) + ':what"><span class="l"><span>What to change</span></span><span class="box">' + control('data-rqk="' + esc(key) + '" data-rqf="what" aria-label="What to change"', { t: 'area', rows: 4 }, d.what, false) + '</span></label>';
+    if (d.kind === 'chg') h += '<label class="f wide what" data-cardbox="' + esc(key) + ':what"' + (store.mirrorId(state, key, 'what') ? ' data-field="' + store.mirrorId(state, key, 'what') + '"' : '') + '><span class="l"><span>What to change</span></span><span class="box">' + control('data-rqk="' + esc(key) + '" data-rqf="what" aria-label="What to change"', { t: 'area', rows: 4 }, d.what, false) + '</span></label>';
     if (br) h += '<p class="blocknote">' + (KIND_NOTE[d.kind] ? esc(KIND_NOTE[d.kind]) + '. ' : '') + 'Built from the BrightRock Risk Calculation page. <button type="button" class="link-btn" data-sec="calc">Open it &rarr;</button></p>';
     else h += qdetHTML(key);
     return h + statusHTML(key) + '</div>';
@@ -721,10 +722,12 @@
   function bizCardHTML(r, c) {
     var d = r.d, key = d.key, first = store.cards(state, d.kind, 'biz')[0] === r, title = schema.BIZ_COVERS[d.kind] || 'Business quote';
     var h = '<div class="qcard biz" data-card="' + esc(key) + '"><div class="qhead"><b>' + esc(title) + '</b><span class="qlane">' + esc(d.type || '') + '</span><span class="grow"></span><button type="button" class="x" data-rqdel="' + esc(key) + '" aria-label="Remove ' + esc(title) + ' quote">\u2715</button></div><div class="grid g12 qgrid">';
-    h += cardBox(key, 'kind', { t: 'sel', o: schema.BIZ_ORDER.map(function (k) { return schema.BIZ_COVERS[k]; }) }, schema.BIZ_COVERS[d.kind] || '', 'Cover');
+    var partners = calc.showIf({ all: [{ f: 'bizowner', eq: 'Yes' }, { f: 'biz_partners', eq: 'Yes' }] }, c);          // Buy & Sell needs partners or co-owners (as before 6.8)
+    h += cardBox(key, 'kind', { t: 'sel', o: schema.BIZ_ORDER.filter(function (k) { return k !== 'bs' || partners || d.kind === 'bs'; }).map(function (k) { return schema.BIZ_COVERS[k]; }) }, schema.BIZ_COVERS[d.kind] || '', 'Cover');
     h += cardBox(key, 'type', { t: 'sel', o: schema.BIZ_QKIND }, d.type, 'Quote');
     h += cardBox(key, 'ins', { t: 'sel', o: schema.lists.bizpol.cols[1].o, free: 1 }, d.ins, 'Insurer');
     h += cardBox(key, 'pol', { t: 'txt' }, d.pol, 'Policy or CP number') + '</div>';
+    if (d.kind === 'bs' && !partners) h += '<p class="note warn">Buy &amp; Sell needs partners or co-owners: Has partners or co-owners on the Occupation page is not Yes.</p>';
     if (first) h += '<div class="grid g12 qgrid">' + BIZ_BOX[d.kind].map(function (id) { var f = schema.fieldsById[id]; return fieldHTML(Object.assign({}, f, { s: 3 }), true); }).join('') + '</div>';
     else h += '<p class="blocknote">The cover\u2019s own details are on the first ' + esc(title) + ' card.</p>';
     return h + qdetHTML(key) + statusHTML(key) + '</div>';
@@ -755,10 +758,11 @@
     var blocks = sec.blocks.filter(function (b) { return b.pri === id && !b.head; });
     if (k === 'p0') {
       var sg = FF.autoprio.suggestion(state, id);
-      h += '<div class="note dline">Not discussed yet.' + (sg ? ' <b>Suggestion:</b> ' + esc(sg.text) + ' <button type="button" class="btn small" data-sug="' + id + '">' + esc(sg.label) + '</button>' : '') + '</div>';
+      h += '<div class="note dline"' + (sg ? ' data-sug-line="' + id + '"' : '') + '>Not discussed yet.' + (sg ? ' <b>Suggestion:</b> ' + esc(sg.text) + ' <button type="button" class="btn small" data-sug="' + id + '">' + esc(sg.label) + '</button>' : '') + '</div>';
       return h + '</div></section>';
     }
     var cm = schema.fieldsById[P.cm], why = schema.fieldsById['pr_' + id + '_why'];
+    if (k === 'p2') h += '<div class="note warn">' + (state.f[P.dec].st === 'preset' ? 'Set from the earlier pages. Change the decision if the client wants it.' : 'The client said this is not a priority. Give the reason and a comment.') + '</div>';   // who decided (3.4), kept in 6.8
     if (k === 'p2') h += '<div class="grid g12">' + fieldHTML(Object.assign({}, why, { s: 4 }), true) + fieldHTML(Object.assign({}, cm, { s: 8, sl: 'Comment' }), true) + '</div>';
     else h += '<div class="grid g12">' + fieldHTML(Object.assign({}, cm, { s: 12, sl: 'Comment' }), true) + '</div>';
     if (k !== 'p1') return h + '</div></section>';
@@ -1282,7 +1286,7 @@
     if (!store.clientName(state)) { toast('Open the client’s Fact Find first.', 6000); return; }
     if (!window.confirm('Start the next review from this Fact Find?\n\nThis Fact Find stays as it is. The new one carries the client’s details, children, debts, policies, investments and health (each amber, to confirm); the quote requests, priorities, action points, notes and meetings start empty.')) return;
     var t = util.todayDMY(), old = JSON.parse(store.toJSON(state)), oldH = fileHandle, nj = R.nextFactFind(old, schema, t), yr = nj.review.year;
-    logBoundary(); state = store.fromJSON(JSON.stringify(nj)); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = true; onDisk = false; lastSaved = null; cur = 'info'; saveDraft(); redraw();
+    logBoundary(); state = store.fromJSON(JSON.stringify(nj)); vmFreshForm(); fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = true; onDisk = false; lastSaved = null; cur = 'mtginfo'; saveDraft(); redraw();
     var say = 'The next review is started from ' + (nj.review.from || 'last review') + ': every answer carried from it is amber (carried from last review - confirm).';
     if (!FU || !FU.reviewDir) { toast(say + ' Save it to make its own file.', 10000); return; }
     FU.reviewDir(oldH, folderInfo(), yr).then(function (dir) {
@@ -2124,7 +2128,7 @@
     vm.undo.push({ kind: 'wipe', snap: JSON.parse(JSON.stringify(state)), base: fileBase, handle: fileHandle, dirty: dirty, onDisk: onDisk, sec: cur });
     var cost = state.claude; state = store.blank(); state.claude = cost; vmFreshForm();                                  // what Claude has cost stays, however much of the form is cleared
     fileHandle = null; lastFolder = null; fileBase = ''; rememberHandle(null); dirty = false; onDisk = true; saveDraft();
-    cur = 'info'; vm.target = null; vm.answered = false; vm.noteMode = null; vm.rowCur = {}; vm.recent = []; vm.flashes = {}; vm.secGlow = true; vm.run = null; vm.erun = null; vm.eann = null; vm.pointed = null; vm.digits = null;
+    cur = 'mtginfo'; vm.target = null; vm.answered = false; vm.noteMode = null; vm.rowCur = {}; vm.recent = []; vm.flashes = {}; vm.secGlow = true; vm.run = null; vm.erun = null; vm.eann = null; vm.pointed = null; vm.digits = null;
     redraw(); vmMarkWait(); window.scrollTo(0, 0);
     toast('The whole form is empty. Say "undo" to bring everything back.');
   }
@@ -3560,16 +3564,18 @@
     p = vm.queue.then(function () { return entry; }); p.entry = entry;
     return p;
   }
-  /* A saved Fact Find opened on a later day and voice switched on (4.0): the form asks whether today is another meeting with the client. Yes adds today to the meetings held (the meeting so far becomes meeting 1) and
-     Date completed becomes today; No carries on as the same meeting. Asked once for each client and Date completed in a session, and never for a new form. */
+  /* A saved Fact Find opened on a later day and voice switched on (4.0; 6.8): the form asks whether today is another meeting with the client. Yes adds today to Meeting notes (a meeting of the year, its notes to come);
+     First meeting completed stays the first meeting (6.8, Q4). No carries on as the same meeting. Asked once for each client and latest meeting in a session, and never for a new form. */
   function meetingAsk() {
-    var d = util.parseDate(state.f.date.v), t = util.parseDate(util.isoToday()), askKey = store.clientName(state) + '|' + state.f.date.v;
-    if (!d || !t || vm.meetingAsked === askKey || !(fileBase || store.clientName(state))) return;
-    if (!(d.y < t.y || (d.y === t.y && (d.m < t.m || (d.m === t.m && d.d < t.d))))) return;
+    var dates = [state.f.date.v].concat((state.l.mtg || []).map(function (r) { return r.d.date; })).map(util.parseDate).filter(Boolean);
+    var ymd = function (p) { return p.y * 10000 + p.m * 100 + p.d; }, d = dates.sort(function (x, y) { return ymd(y) - ymd(x); })[0], t = util.parseDate(util.isoToday());
+    if (!d || !t) return;
+    var last = util.formatDate(d), askKey = store.clientName(state) + '|' + last;
+    if (vm.meetingAsked === askKey || !(fileBase || store.clientName(state)) || ymd(d) >= ymd(t)) return;
     vm.meetingAsked = askKey;
-    if (!window.confirm('This Fact Find was last worked on ' + state.f.date.v + '.\n\nIs today (' + util.todayDMY() + ') another meeting with this client?\n\nOK: add today as the next meeting (Date completed becomes today).\nCancel: carry on as the same meeting.')) return;
-    store.addRow(state, 'meetings', {}); touch(); redraw();
-    toast('Meeting ' + state.l.meetings.length + ' added: ' + util.todayDMY() + '. Date completed is now ' + state.f.date.v + '.');
+    if (!window.confirm('This Fact Find was last worked on ' + last + '.\n\nIs today (' + util.todayDMY() + ') another meeting with this client?\n\nOK: add today as a meeting in Meeting notes (First meeting completed stays ' + state.f.date.v + ').\nCancel: carry on as the same meeting.')) return;
+    store.addRow(state, 'mtg', { date: util.todayDMY(), type: String(state.f.fu_meet.v || state.f.meet.v || 'Teams Meeting'), source: 'Fact Find (voice on)' }); touch(); redraw();
+    toast('Meeting of ' + util.todayDMY() + ' added to Meeting notes. Its notes come with the summary.');
   }
   function vmToggle(on) {
     var drained = vm.queue;                                                                                    // lines still being put on the form finish before the final check
@@ -3746,7 +3752,7 @@
     if (FU && FU.factFindFile && FROM.who && FROM.who.sname) {
       FU.factFindFile({ sname: FROM.who.sname, fname: FROM.who.fname }, false).then(function (r) {
         if (!r || !r.text) return openFromStudioText();
-        try { state = store.fromJSON(r.text); vmFreshForm(); logBoundary(); fileHandle = r.handle; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(r.handle); saveDraft(); redraw(); toast('Opened ' + r.name + (r.label ? ' from ' + r.label : '') + '.', 6000); if (HFS) HFS.clearFull(); }
+        try { state = store.fromJSON(r.text); vmFreshForm(); logBoundary(); fileHandle = r.handle; lastFolder = r.label || null; fileBase = r.name.replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'mtginfo'; loadedAt = Date.now(); rememberHandle(r.handle); saveDraft(); redraw(); toast('Opened ' + r.name + (r.label ? ' from ' + r.label : '') + '.', 6000); if (HFS) HFS.clearFull(); }
         catch (e) { openFromStudioText(); }
       }, openFromStudioText);
       return;
@@ -3755,7 +3761,7 @@
   }
   function openFromStudioText() {
     if (!FROM.text) { toast('The Client Overview Studio asked for ' + ([FROM.who.fname, FROM.who.sname].filter(Boolean).join(' ') || 'the client') + '\u2019s Fact Find, but it was not found in the connected folders: use Open\u2026', 9000); return; }          // 6.2.1: only who it was for came through
-    try { state = store.fromJSON(FROM.text); vmFreshForm(); logBoundary(); fileHandle = null; lastFolder = null; fileBase = String(FROM.name || '').replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'info'; loadedAt = Date.now(); rememberHandle(null); saveDraft(); redraw(); toast('Opened ' + (store.clientName(state) || 'the client') + '\u2019s Fact Find from the Client Overview Studio.', 7000); }
+    try { state = store.fromJSON(FROM.text); vmFreshForm(); logBoundary(); fileHandle = null; lastFolder = null; fileBase = String(FROM.name || '').replace(/\.json$/i, ''); dirty = false; onDisk = true; cur = 'mtginfo'; loadedAt = Date.now(); rememberHandle(null); saveDraft(); redraw(); toast('Opened ' + (store.clientName(state) || 'the client') + '\u2019s Fact Find from the Client Overview Studio.', 7000); }
     catch (e) { toast(e.message || 'Could not open the Fact Find the Studio sent.', 7000); }
     if (HFS) HFS.clearFull();
   }

@@ -34,12 +34,12 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const unplaced = () => p.evaluate(() => (FF.app.state.unplaced || []).map(u => u.text + ' / ' + u.why).join(' || '));
 
   // ---- on Client info the talk is about other pages: they are filled there, the screen stays, and the screen says so
-  ok(await page() === 'info', 'the test starts on Client info: ' + await page());
+  ok(await page() === 'mtginfo', 'the test starts on Meeting info (6.8): ' + await page());
   await say('He has a home loan with Capitec, nine thousand rand a month over fifteen years.', [{ do: 'section', section: 'debts' }, { do: 'row', list: 'debts', values: { type: 'Home loan', prov: 'Capitec', inst: '9000', term: '15 years' } }], 'me');
   let d = await debts(), t1 = await toast();
-  ok(await page() === 'info', 'the screen stays on Client info: ' + await page());
+  ok(await page() === 'mtginfo', 'the screen stays on Meeting info: ' + await page());
   ok(d.length === 1 && d[0].prov === 'Capitec' && d[0].term === '180', 'debt 1 is made with its values: ' + JSON.stringify(d));
-  ok(/Filled on another page/.test(t1) && /Debts/.test(t1) && /Capitec/.test(t1) && /stays on Client info/.test(t1), 'a note on the screen says where it went: "' + t1 + '"');
+  ok(/Filled on another page/.test(t1) && /Debts/.test(t1) && /Capitec/.test(t1) && /stays on Meeting info/.test(t1), 'a note on the screen says where it went: "' + t1 + '"');
   ok(/filled debts row 1: Home loan, Capitec, R 9 000.00, 180 months/.test(await did()), 'the conversation log says the row was made: ' + (await did()).slice(0, 200));
   await p.screenshot({ path: shots + '/r57-note.png' });
 
@@ -51,7 +51,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
     { do: 'section', section: 'inv' }, { do: 'fill', field: 'has_inv', value: 'Yes' }, { do: 'row', list: 'inv', values: { type: 'Endowment', prov: 'Discovery Invest' } },
     { do: 'section', section: 'retire' }, { do: 'fill', field: 'has_ra', value: 'Yes' }, { do: 'row', list: 'ret_ra', values: { prov: 'Discovery' } }], 'me');
   const t2 = await toast();
-  ok(await page() === 'info', 'still on Client info after the investment line: ' + await page());
+  ok(await page() === 'mtginfo', 'still on Meeting info after the investment line: ' + await page());
   ok(/Investments \(/.test(t2) && /Retirement funding \(/.test(t2) && (t2.match(/Filled on another page/g) || []).length === 1, 'ONE note for the line names both pages: "' + t2 + '"');
   ok(await p.evaluate(() => FF.app.state.l.inv.length === 1 && FF.app.state.l.ret_ra.length === 1 && FF.app.state.l.risk.length === 0), 'the endowment and the retirement annuity are in their own lists, not in personal risk');
 

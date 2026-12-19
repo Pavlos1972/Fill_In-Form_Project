@@ -11,18 +11,21 @@ srv.listen(0, async () => {
   const NAVMAP = { 'Risk calculation': 'calc', 'Personal risk quotes': 'prio', 'Existing cover': 'cover' }; const nav = t => (NAVMAP[t] ? p.click('.nav button[data-sec="' + NAVMAP[t] + '"]') : p.click('.nav button:has-text("' + t + '")')).then(() => p.waitForTimeout(250));
   const val = s => p.evaluate(s => document.querySelector(s).value, s);
   const toastText = () => p.evaluate(() => (document.querySelector('.toast, #toast') || {}).textContent || '');
-  // ---------- 1. the shortfall quote needs a group
+  // ---------- 1. the shortfall quote needs a group (6.8: a Shortfall card under Quotes to ask for)
+  await p.evaluate(() => { FF.store.setField(FF.app.state, 'pr_life', FF.schema.PRIORITY); FF.app.redraw(); });
   await nav('Personal risk quotes');
-  ok(await p.evaluate(() => !!document.querySelector('[data-f="sf_req"]')), 'no answer yet: the Shortfall quote boxes are there');
+  await p.click('[data-rqadd="sf"]'); await p.waitForTimeout(250);
+  const sfCard = () => p.evaluate(() => [...document.querySelectorAll('.qcards .qcard')].some(e => /Shortfall/.test(e.querySelector('.qhead').textContent)));
+  ok(await sfCard(), 'no answer yet: a Shortfall card can be added');
   await nav('Existing cover'); await p.selectOption('[data-f="has_group"]', 'No'); await nav('Personal risk quotes');
   let note = await p.evaluate(() => [...document.querySelectorAll('.main .note')].map(e => e.textContent).join(' | '));
-  ok(/No Group exists for a Shortfall Quote to be compiled/.test(note) && !(await p.evaluate(() => document.querySelector('[data-f="sf_req"]'))), 'Group risk = No: the block says so and the boxes are gone: ' + note.slice(0, 80));
+  ok(/No Group exists for a Shortfall Quote to be compiled/.test(note) && !(await sfCard()) && await p.evaluate(() => document.querySelector('[data-rqadd="sf"]').disabled), 'Group risk = No: the area says so, the card waits and its button is off: ' + note.slice(0, 80));
   await p.screenshot({ path: shots + '/shortfall-no.png', clip: { x: 240, y: 150, width: 1100, height: 330 } });
   ok(/No Group exists for a Shortfall Quote to be compiled/.test(await pdfText(p)), 'and the PDF says it too');
   await nav('Existing cover'); await p.selectOption('[data-f="has_group"]', 'Not sure'); await nav('Personal risk quotes');
-  ok(!(await p.evaluate(() => document.querySelector('[data-f="sf_req"]'))), 'Not sure: the same');
+  ok(!(await sfCard()), 'Not sure: the same');
   await nav('Existing cover'); await p.selectOption('[data-f="has_group"]', 'Yes'); await nav('Personal risk quotes');
-  ok(await p.evaluate(() => !!document.querySelector('[data-f="sf_req"]') && !/No Group exists/.test(document.querySelector('.prio[data-prio="life"]').innerText)), 'Yes: the boxes are back and there is no message');
+  ok(await sfCard() && !/No Group exists/.test(await p.evaluate(() => document.querySelector('.prio[data-prio="life"]').innerText)), 'Yes: the card is back and there is no message');
   ok(!/No Group exists/.test(await pdfText(p)), 'and the PDF has none');
   // ---------- 2. gender from the ID, children's surnames
   await nav('Client info');

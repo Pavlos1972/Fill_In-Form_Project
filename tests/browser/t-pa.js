@@ -13,7 +13,7 @@ srv.listen(0, async () => {
   const box = () => p.evaluate(() => document.querySelector('[data-f="pa_actions"]').value);
   const status = () => p.evaluate(() => document.getElementById('paStatus').textContent);
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'fname', 'Sitimah'); FF.store.setField(FF.app.state, 'sname', 'Nathoo'); FF.store.setField(FF.app.state, 'loa', 'Yes'); FF.app.redraw(); });
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(1300);
+  await p.click('.nav button[data-sec="mtgnotes"]'); await p.waitForTimeout(1300);
 
   // with no key: the form's own points, opening with the line to Sitamah, the client always "the client Sitimah"
   let t = await box();

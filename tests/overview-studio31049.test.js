@@ -56,8 +56,8 @@ test('retest fault 1: the Key points switch sits in the top bar on every page an
 
 test('retest fault 2: on a wide screen the one scale comes down just enough for 3 policy rows on a sub-tab, never below 1.0; a page that fills the width keeps it', () => {
   const pr = src('js/ov-present.js'), fit = pr.slice(pr.indexOf('  function fit() {'), pr.indexOf('  function setPage('));
-  assert.match(pr, /function polRowsScale\(availPx(?:, rows)?\)/);
-  assert.match(pr, /var n = Math\.min\((?:rows \|\| )?3, RG\.length\)/);          // Studio 3.10.66 (cosmetic 3): 2 rows below the cap
+  assert.match(pr, /function polRowsScale\(availPx\)/);
+  assert.match(pr, /var n = Math\.min\(3, RG\.length\)/);
   assert.match(fit, /if \(polFloor > 0 && sc >= 1\.5 - 1e-9\) sc = Math\.min\(sc, Math\.max\(1, polFloor\)\);/);
   assert.match(pr, /polFloor = null; if \(OV\.view\) OV\.view\.paint\(\); fit\(\);/);
 });

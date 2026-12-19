@@ -26,7 +26,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const say = async (line, actions, who, wait) => { await p.evaluate(([l, a]) => { window.__script[l] = a; }, [line, actions || []]); await p.evaluate(([l, w]) => FF.app.voiceHear(l, w), [line, who || 'me']); await p.waitForTimeout(wait == null ? 900 : wait); };
   const goto = sec => p.click('.nav button[data-sec="' + sec + '"]');
 
-  ok(await page() === 'info', 'starts on Client info');
+  ok(await page() === 'mtginfo', 'starts on Meeting info (6.8: the first page)');
   await say('Occupation, I\'m going to leave you down with the same', [{ do: 'cmd', cmd: 'next' }], 'me', 150);
   ok(await page() === 'occ', 'a page named first moves the screen as it is heard, before Claude answers: ' + await page());
   await p.waitForTimeout(800);
@@ -53,10 +53,10 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await page() === 'prio', 'a priority area named first does not leave Client priorities');
 
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'bf_chg_req', 'Request a quote', 'typed'); FF.store.setField(FF.app.state, 'bf_chg_type', 'Servicing', 'typed'); FF.app.redraw(); });
-  await say('We are going to decrease the whole of life cover.', [{ do: 'row', list: 'bfchg', values: { ben: 'Life cover', chg: 'Increase by', note: 'Decrease the whole of life cover' } }]);
-  const rows = await p.evaluate(() => FF.app.state.l.bfchg.map(r => r.d.chg));
-  ok(rows.includes('Decrease by') && !rows.includes('Increase by'), 'a decrease is written as Decrease by: ' + JSON.stringify(rows));
-  ok(await p.evaluate(() => [...document.querySelectorAll('select')].some(s => [...s.options].some(o => o.value === 'Decrease to'))), 'the What to change list offers Decrease to');
+  // 6.8 (D5): What to change is a text box on the card (bf_chg_what); the old list stays in the file, off screen and off voice
+  await say('We are going to decrease the whole of life cover.', [{ do: 'fill', field: 'bf_chg_what', value: 'Life cover: decrease the whole of life cover' }]);
+  ok(/decrease the whole of life cover/i.test(await f('bf_chg_what')), 'a decrease is written into What to change: ' + await f('bf_chg_what'));
+  ok(await p.evaluate(() => FF.app.state.l.rq.some(r => r.d.kind === 'chg' && /decrease/i.test(r.d.what)) && !document.querySelector('[data-add="bfchg"]')), 'What to change is the text of the Benefit change card, not the old list');
 
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); process.exit(bad ? 1 : 0);

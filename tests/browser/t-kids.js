@@ -43,7 +43,7 @@ srv.listen(0, async () => {
   ok(JSON.stringify(got) === JSON.stringify(want), 'all 13 defaults are on the form: ' + JSON.stringify(got));
   ok(await p.evaluate(() => document.querySelector('[data-field="lc_wol"]').classList.contains('s-preset') && /preset/.test(document.querySelector('[data-field="lc_wol"] .badge').textContent)), 'and are marked "preset"');
   await p.click('.nav button[data-sec="prio"]'); await p.waitForTimeout(300);                       // the standard cover boxes are in the Life area now
-  const none = await p.evaluate(() => ['pd_aci', 'lc_aci', 'lc_abiv'].map(i => document.querySelector('[data-f="' + i + '"]').value));
+  const none = await p.evaluate(() => ['pd_aci', 'lc_aci', 'lc_abiv'].map(i => FF.app.state.f[i].v));   // 6.8: they sit in each card's Quote details; the boxes behind them stay empty
   ok(none.every(x => x === ''), 'the standard cover boxes stay empty: ' + JSON.stringify(none));
   await p.click('.nav button[data-sec="calc"]'); await p.waitForTimeout(300);
   await p.screenshot({ path: shots + '/risk-defaults.png', clip: { x: 0, y: 150, width: 1300, height: 700 } });

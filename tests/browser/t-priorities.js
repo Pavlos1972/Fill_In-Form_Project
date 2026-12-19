@@ -19,41 +19,22 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const heads = await p.evaluate(() => [...document.querySelectorAll('.prio > header h3')].map(e => e.textContent.trim()));
   ok(heads.slice(0, 9).join(' | ') === '1. Personal Risk Covers | 2. Business Assurance | 3. Retirement Planning | 4. RGAR | 5. Investment Planning | 6. EGAR | 7. Medical Aid | 8. Will | 9. Short Term', 'the nine areas are numbered 1 to 9 (5.9: Business Assurance is 2): ' + heads.join(' | '));
   ok(heads.length === 9, 'no area without a number: ' + heads.length);
-  const pos = await p.evaluate(() => { const t = [...document.querySelectorAll('.block-title')].find(e => /Priorities to be Focused on/.test(e.textContent)), a = document.querySelector('.prio'); return t && a ? t.getBoundingClientRect().top < a.getBoundingClientRect().top : null; });
-  ok(pos === true, 'the Priorities to be Focused on box is above the first area');
-  ok((await val(p, 'focus')) === '' && /No priority is green yet/.test(await p.evaluate(() => document.getElementById('focusStatus').textContent)), 'it is empty at first, and says why');
+  // 6.8 (D1): a colour strip replaces the Priorities to be Focused on box (the box is kept in the file, off screen)
+  const pos = await p.evaluate(() => { const t = document.querySelector('.pstrip'), a = document.querySelector('.prio'); return !!t && !!a && t.getBoundingClientRect().bottom <= a.getBoundingClientRect().top + 1; });
+  ok(pos === true, 'the priorities strip is above the first area');
+  ok(await p.evaluate(() => !document.querySelector('[data-f="focus"]')), 'the old Priorities to be Focused on box is off the screen');
+  const chips = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pstrip .pchip')].map(e => [e.dataset.chip, e.className.replace('pchip', '').trim()])));
+  ok(Object.values(await chips()).every(k => k === 'p0' || k === 'na'), 'at first no chip has a colour: ' + JSON.stringify(await chips()));
 
-  // ---- it fills as priorities turn green ----
-  await p.selectOption('[data-f="pr_life"]', 'Priority: client agrees'); await p.waitForTimeout(250);
-  await p.selectOption('[data-f="bf_fna_req"]', 'Request a quote');
-  await p.selectOption('[data-f="pr_med"]', 'Priority: client agrees');
-  await p.selectOption('[data-f="pr_will"]', 'Not a priority');
-  await p.selectOption('[data-f="pr_inv"]', 'Client not sure, needs to think about it');
-  await p.waitForTimeout(2000);
-  let t = await val(p, 'focus');
-  ok(/^1\. Personal Risk Covers\nRecommend: Request a BrightRock Fractured FNA quote/.test(t) && /\n\n7\. Medical Aid\n/.test(t), 'only the green areas are in it, with their numbers: ' + JSON.stringify(t.slice(0, 120)));
-  ok(!/Will|Investment/.test(t), 'the red and the yellow areas are not');
-  ok(/Plain points from the green priorities/.test(await p.evaluate(() => document.getElementById('focusStatus').textContent)), 'with no Anthropic key the plain points stay, and the status says so');
-  await p.screenshot({ path: process.argv[4] + '/priorities-focus.png', clip: { x: 0, y: 100, width: 1500, height: 760 } });
-  await p.selectOption('[data-f="pr_life"]', 'Not a priority'); await p.selectOption('[data-f="pr_med"]', 'Not a priority'); await p.waitForTimeout(2000);
-  ok((await val(p, 'focus')) === '', 'when no priority is green the box is empty again');
-
-  // ---- typed over, then Refresh in one tap, with Claude's points ----
-  p = await fresh(`(s, b) => JSON.stringify({ areas: { 1: { recommend: 'Get the BrightRock FNA for the client Thandi', client: 'Agrees', back: ['Replace the old Liberty cover'] } } })`);
-  await p.evaluate(() => { FF.lookup.saveSettings({ apiKey: '', model: 'claude-sonnet-5-5', voiceModel: 'claude-sonnet-5-5' }); FF.store.setField(FF.app.state, 'fname', 'Thandi'); FF.app.redraw(); });
-  await nav(p, 'prio');
-  await p.selectOption('[data-f="pr_life"]', 'Priority: client agrees'); await p.waitForTimeout(2500);
-  t = await val(p, 'focus');
-  ok(/^1\. Personal Risk Covers\nRecommend: Get the BrightRock FNA for the client Thandi\nClient: Agrees\nCome back with:\n- Replace the old Liberty cover$/.test(t), 'Claude\'s points go under the heading the form puts in: ' + JSON.stringify(t));
-  ok(await p.evaluate(() => window.__asked.length >= 1 && /^(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day \d\d\/\d\d\/\d{4}$/.test(window.__asked[window.__asked.length - 1].today)), 'the request to Claude carries today\'s date: ' + (await p.evaluate(() => (window.__asked[window.__asked.length - 1] || {}).today)));
-  ok(/Written by Claude/.test(await p.evaluate(() => document.getElementById('focusStatus').textContent)), 'the status says Claude wrote them');
-  await p.evaluate(() => { const ta = document.querySelector('[data-f="focus"]'); ta.value = 'My own words'; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.dispatchEvent(new Event('change', { bubbles: true })); });
-  ok(/Edited by you/.test(await p.evaluate(() => document.getElementById('focusStatus').textContent)) && /replaces what I typed/.test(await p.evaluate(() => document.getElementById('focusRefresh').textContent)), 'typing in it makes the points yours, and Refresh says it replaces them');
-  await p.selectOption('[data-f="pr_med"]', 'Priority: client agrees'); await p.waitForTimeout(2000);
-  ok((await val(p, 'focus')) === 'My own words', 'what you typed is left alone when the form changes');
-  await p.click('#focusRefresh'); await p.waitForTimeout(2500);
-  t = await val(p, 'focus');
-  ok(/^1\. Personal Risk Covers\n/.test(t) && /\n\n7\. Medical Aid\n/.test(t) && !/My own words/.test(t), 'one tap on Refresh writes it again over what was typed: ' + JSON.stringify(t.slice(0, 80)));
+  // ---- the chips follow the decisions ----
+  await p.click('[data-dec="life|Priority: client agrees"]'); await p.waitForTimeout(250);
+  await p.click('[data-dec="med|Priority: client agrees"]'); await p.waitForTimeout(250);
+  await p.click('[data-dec="will|Not a priority"]'); await p.waitForTimeout(250);
+  await p.click('[data-dec="inv|Client not sure, needs to think about it"]'); await p.waitForTimeout(250);
+  const c = await chips();
+  ok(c.life === 'p1' && c.med === 'p1' && c.will === 'p2' && c.inv === 'p3', 'green for a priority, red for not a priority, yellow for not sure: ' + JSON.stringify(c));
+  await p.click('.pstrip .pchip[data-chip="will"]'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => { const a = document.querySelector('[data-prio="will"]').getBoundingClientRect(); return a.top < innerHeight && a.bottom > 0; }), 'a chip takes the page to its area');
 
   // ---- Broker on record ----
   p = await fresh();
@@ -83,9 +64,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.evaluate(j => { FF.app.setState(FF.store.fromJSON(j)); }, json);
   await nav(p, 'occ');
   ok((await Promise.all(['d_desk', 'd_supo', 'd_trav', 'd_sups', 'd_light', 'd_mod', 'd_heavy'].map(id => val(p, id)))).join(',') === '90,0,10,0,0,0,0', 'an older file opens with 0 in the empty duties when the others add up to 100%');
-  await nav(p, 'prio'); await p.waitForTimeout(2200);
-  t = await val(p, 'focus');
-  ok(/^1\. Personal Risk Covers\n/.test(t) && /\n\n7\. Medical Aid\n/.test(t), 'on arriving at the priorities page the box writes itself for the green areas, with no Refresh and no change: ' + JSON.stringify(t.slice(0, 60)));
+  await nav(p, 'prio'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => ['life', 'med'].every(k => document.querySelector('.pstrip .pchip[data-chip="' + k + '"]').classList.contains('p1'))), 'an older file opens with its green areas green on the strip');
   ok(await p.evaluate(() => FF.app.state.l.risk[0].d.broker === 'Other broker' && FF.app.state.l.inv[0].d.broker === 'Other broker' && FF.app.state.f.ma_broker.v === 'Other broker'), 'and the empty Broker on record in its policy rows, and in the Medical aid box, are Other broker');
 
   // ---- Lump Sum Disability on the BrightRock Risk Calculation page ----

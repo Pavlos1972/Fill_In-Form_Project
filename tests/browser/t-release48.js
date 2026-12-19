@@ -30,29 +30,9 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   }, id);
 
   await go('prio');
-  let f = await look('focus');
-  ok(f.on && f.rvShown && !f.taShown, 'the Priorities box shows as a read view');
-  ok(JSON.stringify(f.heads) === JSON.stringify(['1. Personal Risk Covers', '4. RGAR', '9. Short Term']), 'its headings are the three green areas: ' + f.heads.join(' | '));
-  ok(f.big.every(Boolean), 'each heading has the larger style');
-  ok(f.hSize > f.pSize * 1.1, 'a heading is larger than the points (' + f.hSize + ' px against ' + f.pSize + ' px)');
-  ok(f.hWeight >= 700 && f.pWeight < 600, 'a heading is bold and a point is not (' + f.hWeight + ' / ' + f.pWeight + ')');
-  ok(f.hMarginBottom >= 4 && f.hMarginTop >= 8, 'there is room under a heading (' + f.hMarginBottom + ' px) and above the next one (' + f.hMarginTop + ' px)');
-  ok(f.edit, 'the box has the Edit link');
-  ok(!/<|\*\*/.test(f.text), 'the text in the box is plain');
-  await p.screenshot({ path: out + '/release48-priorities.png' });
+  ok(await p.evaluate(() => !document.querySelector('[data-field="focus"]')), '6.8 (D1): the Priorities to be Focused on box is off the screen (the strip shows the areas); the Action Points keep the read view');
 
-  /* a click opens the plain text; typing a new area and leaving shows it as a heading */
-  await p.click('[data-field="focus"] .rv'); await p.waitForTimeout(200);
-  f = await look('focus');
-  ok(!f.rvShown && f.taShown, 'a click opens the plain text for typing');
-  await p.focus('[data-f="focus"]'); await p.keyboard.press('Control+End');
-  await p.keyboard.type('\n\n4. Investment Planning\nRecommend: Request an Allan Gray quote.');
-  await p.click('h2'); await p.waitForTimeout(250);
-  f = await look('focus');
-  ok(f.on && f.heads.includes('4. Investment Planning') && f.big.every(Boolean), 'what was typed is a heading when the box is left: ' + f.heads.join(' | '));
-  ok(await p.evaluate(() => FF.app.state.focus.edited === true), 'and the box counts as typed over, as before');
-
-  await go('admin');
+  await go('mtgnotes');
   let a = await look('pa_actions');
   ok(a.on && a.rvShown && !a.taShown, 'the Action Points show as a read view');
   ok(a.heads[0] === 'Sitamah, please action these for the client Elmer Jonker:' && a.heads.length > 1 && a.heads.slice(1).every(h => /^(?:[1-9]|10)\. /.test(h)), 'its headings are the opening line and (5.9) the groups that have points: ' + a.heads.join(' | '));
@@ -73,12 +53,11 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const b64 = await p.evaluate(() => FF.pdf.build(FF.app.state).output('datauristring').split(',')[1]);
   fs.writeFileSync(out + '/release48.pdf', Buffer.from(b64, 'base64'));
   const raw = cp.execFileSync('pdftotext', ['-raw', out + '/release48.pdf', '-']).toString();
-  ok(/1\. Personal Risk Covers/.test(raw) && /Sitamah, please action these for the client Elmer Jonker:/.test(raw), 'the PDF has both kinds of heading');
-  ok(/4\. Investment Planning/.test(raw), 'and the area that was typed in');
+  ok(/Sitamah, please action these for the client Elmer Jonker:/.test(raw), 'the PDF has the headings');
 
   /* the file keeps plain text */
   const saved = await p.evaluate(() => JSON.parse(FF.store.toJSON(FF.app.state)));
-  ok(/^1\. Personal Risk Covers\n/.test(saved.f.focus.v) && !/<|\*\*/.test(saved.f.focus.v + saved.f.pa_actions.v), 'the saved file holds plain text in both boxes');
+  ok(/^Sitamah, please action these/.test(saved.f.pa_actions.v) && !/<|\*\*/.test(saved.f.pa_actions.v), 'the saved file holds plain text');
 
   for (const w of [1280, 800]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(200); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'at ' + w + ' wide the page does not scroll sideways'); }
   ok(errs.length === 0, 'no page errors ' + errs.join('|'));

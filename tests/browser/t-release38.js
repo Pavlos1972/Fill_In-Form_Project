@@ -37,7 +37,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await p.evaluate(() => FF.app.state.unplaced.length === 1 && !/five children/.test(FF.app.state.unplaced[0].text)), 'five children on the form: the note is closed by itself');
 
   /* 2. the Admin page: notes read, the sources, what was removed */
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(900);
+  await p.click('.nav button[data-sec="mtgnotes"]'); await p.waitForTimeout(900);
   ok(await p.evaluate(() => /^Notes read for these points \(\d+\)/.test(document.querySelector('#paRead summary').textContent)), 'the Admin page lists the notes read: ' + await p.evaluate(() => document.querySelector('#paRead summary').textContent));
   await p.click('#paRefresh'); await p.waitForTimeout(1500);
   const t = await p.evaluate(() => document.querySelector('[data-f="pa_actions"]').value);

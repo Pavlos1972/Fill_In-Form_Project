@@ -3,7 +3,7 @@ const dir = process.argv[3] || '/home/user/Fill_In-Form_Project/app';
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const errs = [];
-  const fresh = async () => { const c = await b.newContext({ viewport: { width: 1400, height: 1100 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('file://' + dir + '/index.html'); return p; };
+  const fresh = async () => { const c = await b.newContext({ viewport: { width: 1400, height: 1100 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto('file://' + dir + '/index.html'); await p.click('.nav button[data-sec="info"]'); return p; };
   const st = p => p.evaluate(() => { const f = FF.app.state.f; return 'id=' + f.idno.v + '[' + f.idno.st + '] dob=' + f.dob.v + '[' + f.dob.st + '] | box shows ' + document.querySelector('[data-f=dob]').value + ' | toast: ' + (document.getElementById('toast').hidden ? '-' : document.getElementById('toast').textContent) + ' | checks: ' + document.getElementById('checks').innerText.replace(/\n/g, ' ').slice(0, 90); });
   const type = async (p, id, v) => { await p.fill('[data-f=' + id + ']', v); await p.dispatchEvent('[data-f=' + id + ']', 'change'); };
   const voice = async p => { await p.evaluate(() => { FF.voiceBackend = { available: true, warm: () => Promise.resolve(), ask: (s, u) => { const n = JSON.parse(u).newest.text; let acts = [];

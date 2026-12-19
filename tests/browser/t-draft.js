@@ -7,7 +7,7 @@ srv.listen(0, async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const p = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   const url = 'http://localhost:' + srv.address().port + '/';
-  await p.goto(url);
+  await p.goto(url); await p.click('.nav button[data-sec="info"]');   // 6.8: the form opens on Meeting info
   ok(await p.evaluate(() => !document.getElementById('restoreDraft')), 'a first visit has no question');
   await p.fill('[data-f="fname"]', 'Thandi'); await p.press('[data-f="fname"]', 'Tab'); await p.waitForTimeout(300);
 

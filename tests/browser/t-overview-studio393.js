@@ -92,6 +92,7 @@ srv.listen(0, async () => {
     await p.click('#pFFTab'); await p.waitForTimeout(400);
     ok(await p.evaluate(() => !document.querySelector('#pFF').hidden && document.querySelector('#pMain').hidden), 'the panel opens INSIDE the Presentation (the slide is hidden behind it)');
     ok(await p.evaluate(() => document.querySelectorAll('#pFF .ffnav .ffsec').length >= 8 && /Client info/.test(document.querySelector('#pFF .ffnav').innerText)), 'the sections down the left, as in the Fact Find');
+    await p.evaluate(() => { const x = [...document.querySelectorAll('#pFF .ffnav .ffsec')].find(e => /Client info/.test(e.innerText)); if (x) x.click(); }); await p.waitForTimeout(250);   // 6.8: the panel opens on Meeting info, the first page
     ok(await p.evaluate(() => document.querySelectorAll('#pFF .ffin').length === 0 && /Brennan Mills|Lena/.test(document.querySelector('#pFF .ffpage').innerText)), 'read-only until Edit (no box to type in), the file\'s values shown');
     ok(await p.evaluate(() => !document.querySelector('#pFF [id*="oice"], #pFF .vm-dot, #pFF [data-act*="mic"]')), 'no microphone or voice control in the panel');
     await p.screenshot({ path: out + '/s393-ff-read.png' });

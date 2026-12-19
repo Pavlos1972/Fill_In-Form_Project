@@ -740,6 +740,24 @@
   function setQdet(state, key, k, v, st) { var r = qdetRow(state, key, true); r.d[k] = v == null ? '' : String(v); r.st = st || 'confirmed'; cardsMirror(state); return r; }
   /* The first standard card in the order of the page (FNA, Shortfall, Like-for-like, Reduced, Benefit change): its details are the earlier lc_* / pd_* / ips_* / dds_* boxes. */
   function firstStd(state) { for (var i = 0; i < schema.CARD_ORDER.length; i++) { var c = cards(state, schema.CARD_ORDER[i], 'std')[0]; if (c) return c; } return null; }
+  /* The box of the earlier form that a card's box stands for (only the first card of its kind and lane has one): voice asks and fills by these ids, so the card's box carries the id on the screen. */
+  function mirrorId(state, key, k) {
+    var r = cardByKey(state, key); if (!r) return null;
+    var d = r.d, lane = d.lane;
+    if (lane === 'biz') { var b = BIZ_IDS[d.kind], first = cards(state, d.kind, 'biz')[0] === r; return b && first ? ({ ins: b.ins, type: b.kind, pol: b.pol })[k] || null : null; }
+    if (d.kind === 'red' || cards(state, d.kind, lane)[0] !== r) return null;
+    var pre = CARD_PRE[lane];
+    if (k === 'type' || k === 'pol') return pre + d.kind + '_' + k;
+    if (k === 'what' && d.kind === 'chg') return pre + 'chg_what';
+    if (k === 'ins' && lane === 'std') return d.kind === 'chg' ? 'chg_ins' : MULTI_INS[d.kind] || null;
+    return null;
+  }
+  /* A reduced quote card is a row of Reduced quotes (redq / bfred) in the earlier form: voice asks by that row's cells. */
+  function mirrorCell(state, key, k) {
+    var r = cardByKey(state, key); if (!r || r.d.kind !== 'red' || ['type', 'size', 'amt', 'pol', 'ins'].indexOf(k) < 0) return null;
+    var list = r.d.lane === 'br' ? 'bfred' : 'redq', i = (state.l[list] || []).map(function (x) { return x.d.rid; }).indexOf(r.d.rid);
+    return i >= 0 && schema.lists[list].cols.some(function (c) { return c.k === k; }) ? list + ':' + i + ':' + k : null;
+  }
   function cardsMirror(state) {
     if (!state.l.rq) return;
     ['br', 'std'].forEach(function (lane) {
@@ -1014,5 +1032,5 @@
     return { tot: tot, fill: fill, ver: ver };
   }
 
-  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, addCard: addCard, delCard: delCard, setCard: setCard, cards: cards, cardByKey: cardByKey, qdetRow: qdetRow, setQdet: setQdet, firstStd: firstStd, cardsMirror: cardsMirror, cardsFromBoxes: cardsFromBoxes, chgText: chgText, stamps: stamps, mtgHeld: mtgHeld, followUpDone: followUpDone, followUpLate: followUpLate, mtgFromOld: mtgFromOld, statusLines: statusLines, nowInPlace: nowInPlace, addStatus: addStatus, cleanStatus: cleanStatus, STEPS: STEPS, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
+  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, addCard: addCard, delCard: delCard, setCard: setCard, mirrorId: mirrorId, mirrorCell: mirrorCell, cards: cards, cardByKey: cardByKey, qdetRow: qdetRow, setQdet: setQdet, firstStd: firstStd, cardsMirror: cardsMirror, cardsFromBoxes: cardsFromBoxes, chgText: chgText, stamps: stamps, mtgHeld: mtgHeld, followUpDone: followUpDone, followUpLate: followUpLate, mtgFromOld: mtgFromOld, statusLines: statusLines, nowInPlace: nowInPlace, addStatus: addStatus, cleanStatus: cleanStatus, STEPS: STEPS, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
 });

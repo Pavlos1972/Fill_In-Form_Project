@@ -33,7 +33,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   /* 2. not asked */
   await p.click('#sEmptyBox'); await p.waitForTimeout(300);
   const first = await focused(), s1 = await sec();
-  ok(s1 === 'info' && !!first, 'not asked: the first empty box on the first page: ' + first);
+  ok(s1 === 'mtginfo' && !!first, 'not asked: the first empty box on the first page (6.8: Meeting info): ' + first);
   await p.click('#sEmptyBox'); await p.waitForTimeout(300);
   ok((await focused()) !== first, 'and the next one on the next click: ' + await focused());
 
@@ -55,24 +55,14 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.click('#sVerifyBox'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => /Nothing is waiting to be verified/.test(document.getElementById('toast').textContent)), 'with nothing to verify, the card says so');
 
-  /* 4. an appointment that has come and gone */
+  /* 4. an appointment that has come and gone (6.8, B3: one amber line until that meeting's notes arrive; the old four answers and Previous appointments are kept in the file, off screen) */
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'next_appt', '13/11/2026'); FF.store.setField(FF.app.state, 'next_time', '14:30'); FF.app.redraw(); });
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(400);
-  ok(await p.evaluate(() => /has passed\. What happened\?/.test((document.querySelector('.apptdone') || {}).textContent || '')), 'Admin: under the date, a line asks what happened to the appointment of Friday 13/11/2026 at 14:30');
-  ok(await p.evaluate(() => [...document.querySelectorAll('.apptbtn')].map(x => x.textContent).join('|') === 'Completed|Did not meet with the client|Cancelled by the client|Rescheduled'), 'with four answers to choose from');
-  await p.click('.apptbtn[data-appt="Did not meet with the client"]'); await p.waitForTimeout(400);
-  ok(await p.evaluate(() => !document.querySelector('.apptdone') && FF.app.state.f.next_appt.v === '' && FF.app.state.f.next_time.v === ''), 'the date and time are open again, and the question is gone');
-  ok(await p.evaluate(() => FF.app.state.l.appts.length === 1 && FF.app.state.l.appts[0].d.outcome === 'Did not meet with the client' && FF.app.state.l.appts[0].d.date === '13/11/2026'), 'the appointment is kept under Previous appointments');
-  ok(await p.evaluate(() => /Previous appointments/.test(document.getElementById('main').textContent) && document.querySelector('[data-l="appts"][data-i="0"][data-k="outcome"]').value === 'Did not meet with the client'), 'and shown on Admin');
+  await p.click('.nav button[data-sec="mtginfo"]'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => /No notes yet for the 13\/11 meeting/.test((document.querySelector('.fulate') || {}).textContent || '')), 'Meeting info: under the follow-up line, one amber line: no notes yet for the 13/11 meeting');
+  ok(await p.evaluate(() => !document.querySelector('.apptbtn') && !document.querySelector('[data-l="appts"]')), 'the old four answers and Previous appointments are off the screen');
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'next_appt', '12/12/2099'); FF.app.redraw(); });
-  await p.click('.nav button[data-sec="income"]'); await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => !document.querySelector('.apptdone')), 'a date still to come asks nothing');
-
-  /* the calendar on the Date of a previous appointment */
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => !!document.querySelector('[data-cal="appts:0:date"]') && !!document.querySelector('[data-calpick="appts:0:date"]')), 'Previous appointments: the Date has a Calendar button');
-  await p.evaluate(() => { const pk = document.querySelector('[data-calpick="appts:0:date"]'); pk.value = '2026-11-12'; pk.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => FF.app.state.l.appts[0].d.date === '12/11/2026' && document.querySelector('[data-l="appts"][data-i="0"][data-k="date"]').value === '12/11/2026'), 'a date picked from the calendar is written as day/month/year and saved: ' + await p.evaluate(() => FF.app.state.l.appts[0].d.date));
+  await p.click('.nav button[data-sec="income"]'); await p.click('.nav button[data-sec="mtginfo"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !document.querySelector('.fulate')), 'a date still to come asks nothing');
 
   /* 5. phone numbers */
   await p.click('.nav button[data-sec="info"]'); await p.waitForTimeout(300);
@@ -87,7 +77,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   fs.writeFileSync(out + '/r41.pdf', Buffer.from(b64, 'base64'));
   const raw = cp.execFileSync('pdftotext', ['-raw', out + '/r41.pdf', '-']).toString().replace(/\s+/g, ' ');
   ok(/Work cell number/.test(raw) && /Personal cell number/.test(raw) && /083 555 0000/.test(raw), 'the PDF has both cell numbers');
-  ok(/Previous appointments/.test(raw) && /Did not meet with the client/.test(raw), 'the PDF lists the previous appointment and what happened');
+  ok(!/Previous appointments/.test(raw), 'the PDF leaves out the old Previous appointments list (6.8: off screen, kept in the file)');
   /* the gender follows the ID number: typed, and in a file that is opened */
   await p.fill('[data-f="idno"]', '8907045123088'); await p.keyboard.press('Tab'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => FF.app.state.f.gender.v === 'Male' && document.querySelector('[data-f="gender"]').value === 'Male'), 'a typed ID number (digits 5123) gives Male: ' + await p.evaluate(() => FF.app.state.f.gender.v));

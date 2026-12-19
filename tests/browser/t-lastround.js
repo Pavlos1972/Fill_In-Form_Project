@@ -62,14 +62,15 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await p.evaluate(() => document.body.innerText.includes('No policy schedules to request')), 'investments too');
   await nav(p, 'cover'); await p.selectOption('[data-f="has_risk"]', 'No');
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'fname', 'Thandi'); FF.store.setField(FF.app.state, 'ps_risk', FF.schema.psClient.risk); FF.app.redraw(); });       // a choice left behind in a switched-off box
-  await nav(p, 'admin'); await p.waitForTimeout(900);
+  await nav(p, 'mtgnotes'); await p.waitForTimeout(900);
   ok(!/policy schedules/.test(await p.evaluate(() => document.querySelector('[data-f="pa_actions"]').value)), 'the action points leave out a schedule whose Yes/No is No');
 
   // ---- admin: Day box and Refresh in one tap ----
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'next_appt', '18/06/2025'); FF.store.setField(FF.app.state, 'next_time', '08:30'); FF.app.redraw(); });
-  await nav(p, 'admin');
+  await nav(p, 'mtginfo');
   ok(await p.evaluate(() => { const e = document.querySelector('[data-f="next_day"]'); return e.value === 'Wednesday' && e.scrollWidth <= e.clientWidth; }), 'the Day box shows Wednesday in full');
   await p.screenshot({ path: process.argv[4] + '/lastround-admin.png' });
+  await nav(p, 'mtgnotes');
   await p.evaluate(() => { const t = document.querySelector('[data-f="pa_actions"]'); t.value = 'Thursday 19/06/2025 at 08:30'; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); });
   ok(/Edited by you/.test(await p.evaluate(() => document.getElementById('paStatus').textContent)), 'typing in the points makes them the adviser\'s own');
   ok(/replaces what I typed/.test(await p.evaluate(() => document.getElementById('paRefresh').textContent)), 'and the Refresh button says it replaces what was typed');

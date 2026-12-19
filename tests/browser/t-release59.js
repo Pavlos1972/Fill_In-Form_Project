@@ -47,7 +47,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(!(await p.evaluate(() => Object.keys(FF.schema.fieldsById))).some(id => /purpose/i.test(id)), 'no new box for it');
 
   // ---- the Admin page: the plain points first, in their groups
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(1300);
+  await p.click('.nav button[data-sec="mtgnotes"]'); await p.waitForTimeout(1300);
   let box = (await S()).f.pa_actions.v;
   ok(/^Sitamah, please action these for the client Jacob Pretorius:\n1\. Paperwork\n/.test(box), 'the box opens with the line to Sitamah and the first group: ' + box.split('\n').slice(0, 2).join(' | '));
   ok(/\n10\. Next meeting\n- Set up a follow-up appointment with the client Jacob for Wednesday 08\/12\/2027 at 10:00 to go through the quotes\.$/.test(box) || /to go through the quotes\./.test(box), 'the follow-up point says why: ' + box.split('\n').slice(-1)[0]);
@@ -77,9 +77,9 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(biz.na && biz.chip === 'Not applicable' && !biz.dec, 'not a business owner: one grey line, Not applicable');
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'bizowner', 'Yes', 'confirmed'); FF.app.redraw(); });
   await p.waitForTimeout(300);
-  biz = await p.evaluate(() => { const x = document.querySelector('section.prio[data-prio="biz"]'); return { chip: x.querySelector('.chip').textContent, na: x.classList.contains('na'), dec: !!x.querySelector('[data-f="pr_biz"]'), cm: !!x.querySelector('[data-f="pr_biz_cm"]'), opts: [...x.querySelectorAll('[data-f="pr_biz"] option')].map(o => o.value).filter(Boolean) }; });
-  ok(!biz.na && biz.chip === 'Not yet discussed' && biz.dec && biz.cm, 'a business owner: the client decision and the comments box: ' + JSON.stringify(biz));
-  ok(biz.opts.length === 4 && biz.opts.includes('Client needs to check their budget'), 'with the four answers: ' + biz.opts.join(' | '));
+  biz = await p.evaluate(() => { const x = document.querySelector('section.prio[data-prio="biz"]'); return { chip: x.querySelector('.chip').textContent, na: x.classList.contains('na'), opts: [...x.querySelectorAll('.decbtn')].map(o => o.textContent) }; });   // 6.8 (D2): the decision as buttons
+  ok(!biz.na && biz.chip === 'Not discussed', 'a business owner: the client decision (6.8: buttons, Not discussed at first): ' + JSON.stringify(biz));
+  ok(biz.opts.join('|') === 'Priority|Not sure|Check budget|Not a priority|Not discussed', 'with the four answers and Not discussed: ' + biz.opts.join(' | '));
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'pr_biz', FF.schema.PRIORITY, 'confirmed'); FF.app.redraw(); });
   await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.querySelector('section.prio[data-prio="biz"]').classList.contains('p1')), 'a priority turns it green');

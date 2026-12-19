@@ -14,7 +14,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   const setF = (p, o) => p.evaluate(o => { Object.keys(o).forEach(k => FF.store.setField(FF.app.state, k, o[k])); FF.app.redraw(); }, o);
   const go = (p, sec) => p.click('.nav button[data-sec="' + sec + '"]').then(() => p.waitForTimeout(300));
   const st = (p, id) => p.evaluate(id => FF.app.state.f[id], id);
-  const val = (p, id) => p.evaluate(id => (document.querySelector('[data-f="' + id + '"]') || {}).value, id);
+  const val = (p, id) => p.evaluate(id => { const e = document.querySelector('[data-f="' + id + '"]'); if (e) return e.value; if (/^pr_[a-z]+$/.test(id)) { const b = document.querySelector('.decbtn.on[data-dec^="' + id.slice(3) + '|"]'); return b ? b.dataset.dec.split('|')[1] : ''; } return FF.app.state.f[id] ? FF.app.state.f[id].v : undefined; }, id);   // 6.8: the decision is a row of buttons
   const area = (p, id, q) => p.evaluate(([id, q]) => { const a = document.querySelector('[data-prio="' + id + '"]'); return a ? (q === 'class' ? a.className : q === 'chip' ? a.querySelector('.chip').textContent : q === 'warn' ? ((a.querySelector('.note.warn') || {}).textContent || '') : q === 'sug' ? ((a.querySelector('[data-sug-line]') || {}).innerText || '').replace(/\s+/g, ' ') : '') : null; }, [id, q]);
 
   // 1. medical aid through the company is decided by the form
@@ -25,25 +25,25 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await val(p, 'pr_med') === 'Not a priority', 'the decision box reads just "Not a priority": ' + await val(p, 'pr_med'));
   ok(/Medical aid is paid through the client's company/.test(await val(p, 'pr_med_cm')), 'the comment is written: ' + (await val(p, 'pr_med_cm')).slice(0, 70));
   ok(await val(p, 'ref_med') === 'Not required', 'the referral to Valerie is Not required');
-  ok((await p.evaluate(() => ['pr_med', 'pr_med_cm', 'ref_med'].every(id => document.querySelector('[data-field="' + id + '"], [data-f="' + id + '"]').closest('.f').className.indexOf('s-preset') >= 0))), 'all three carry the grey preset tag');
+  ok((await p.evaluate(() => ['pr_med', 'pr_med_cm', 'ref_med'].every(id => FF.app.state.f[id].st === 'preset') && document.querySelector('[data-field="pr_med_cm"]').className.indexOf('s-preset') >= 0)), 'all three are preset (6.8: the comment shows the grey tag; the referral is hidden behind Not a priority)');
   ok(/^Set from the earlier pages\. Change the decision if the client wants it\./.test(await area(p, 'med', 'warn')), 'the red line says the form set it, not the client: ' + await area(p, 'med', 'warn'));
   ok(await area(p, 'med', 'sug') === '', 'no suggestion line when the form has decided');
   ok(await p.evaluate(() => document.querySelector('[data-f="pr_med_cm"]').rows >= 3), 'the comment box has room for a written reason');
-  const opts = await p.evaluate(() => [...document.querySelector('[data-f="pr_med"]').options].map(o => o.textContent.trim()).filter(Boolean).join(' | '));
-  ok(opts === 'Priority: client agrees | Not a priority', 'the decision has two choices, no new ones: ' + opts);
+  const opts = await p.evaluate(() => [...document.querySelectorAll('[data-prio="med"] .decbtn')].map(o => o.textContent.trim()).join(' | '));
+  ok(opts === 'Priority | Not a priority | Not discussed', 'the decision has two choices and Not discussed (6.8 buttons), no new ones: ' + opts);
 
   // 2. the fact changes: it goes; the adviser takes over: it stays
   await go(p, 'other'); await p.selectOption('[data-f="ma_broker"]', 'Paul K'); await p.waitForTimeout(200); await go(p, 'prio');
   ok(await val(p, 'pr_med') === '' && await val(p, 'pr_med_cm') === '' && await val(p, 'ref_med') === '', 'with the broker changed to Paul K the decision, the comment and the referral all go');
   await go(p, 'other'); await p.selectOption('[data-f="ma_broker"]', 'Through company'); await p.waitForTimeout(200); await go(p, 'prio');
   ok(await val(p, 'pr_med') === 'Not a priority', 'and come back when the fact does');
-  await p.selectOption('[data-f="pr_med"]', 'Priority: client agrees'); await p.waitForTimeout(250);
+  await p.click('[data-dec="med|Priority: client agrees"]'); await p.waitForTimeout(250);
   ok(await area(p, 'med', 'chip') === 'Priority' && (await st(p, 'pr_med')).st === 'confirmed', 'the adviser chose Priority: it is green and his');
   await go(p, 'other'); await p.selectOption('[data-f="ma_broker"]', 'Other broker'); await p.selectOption('[data-f="ma_broker"]', 'Through company'); await p.waitForTimeout(200); await go(p, 'prio');
   ok(await val(p, 'pr_med') === 'Priority: client agrees', 'the form never sets that area again');
 
   // 3. a typed "not a priority" says the old thing; Life is never decided by the form
-  await p.selectOption('[data-f="pr_will"]', 'Not a priority'); await p.waitForTimeout(250);
+  await p.click('[data-dec="will|Not a priority"]'); await p.waitForTimeout(250);
   ok(/The client said this is not a priority/.test(await area(p, 'will', 'warn')), 'a "no" chosen by the adviser keeps the old red line');
   ok((await val(p, 'pr_life')) === '', 'Life is not decided by the form');
 

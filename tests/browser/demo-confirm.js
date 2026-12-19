@@ -4,7 +4,7 @@ const dir = process.argv[3] || '/home/user/Fill_In-Form_Project/app';
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   let p = await b.newPage({ viewport: { width: 1400, height: 1100 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('file://' + dir + '/index.html');
+  await p.goto('file://' + dir + '/index.html'); await p.click('.nav button[data-sec="info"]');
   const chip = id => p.evaluate(id => { const e = document.querySelector('[data-len="' + id + '"]'); return e.hidden ? '(hidden)' : e.textContent + ' [' + e.className.replace('len', '').trim() + ']'; }, id);
   console.log('--- 1 length indicator');
   console.log('empty        :', await chip('idno'), '|', await chip('tax'));
@@ -24,7 +24,7 @@ const dir = process.argv[3] || '/home/user/Fill_In-Form_Project/app';
 
   console.log('--- 2 click verify to confirm');
   await p.close(); const ctx2 = await b.newContext({ viewport: { width: 1400, height: 1100 } }); const p2 = await ctx2.newPage(); p2.on('pageerror', e => errs.push(e.message));
-  await p2.goto('file://' + dir + '/index.html'); const pp = p; p = p2;
+  await p2.goto('file://' + dir + '/index.html'); await p2.click('.nav button[data-sec="info"]'); const pp = p; p = p2;
   await p.evaluate(() => { window.__reqs = []; FF.voiceBackend = { available: true, warm: () => Promise.resolve(), ask: (s, u) => {
     const body = JSON.parse(u); window.__reqs.push(body); const n = body.newest.text; let acts = [];
     if (/My name is John Snow and my ID is \[N1\]/.test(n)) acts = [{ do: 'fill', field: 'fname', value: 'John' }, { do: 'fill', field: 'sname', value: 'Snow' }, { do: 'fill', field: 'idno', value: '[N1]' }];
