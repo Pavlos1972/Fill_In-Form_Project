@@ -12,7 +12,7 @@
 
 ## Paul's standing rules (one line each; the full wording is in `docs/HISTORY.md` section 3)
 
-1. **Only Paul merges:** his own typed "merge"; a relayed MERGE never merges; a documentation-only pull request waits for him too; nothing is approved on a GitHub comment; no pull request unless Paul (or his approved plan) asks.
+1. **Only Paul merges** (EXCEPTION for Studio 3.10.65 only, Paul's directive 19/12 11:22 relayed by WR Skills Fixes 1 at 11:25: 'Once you have tested everything and you feel that it works, I'm giving you a directive that you can tell Chat7 to merge. Therefore, you can relax my rule.' When WR Skills Fixes 1's retest PASSES on the exact commit, its MERGE message carries Paul's authority for 3.10.65; rule 2 still holds): his own typed "merge"; a relayed MERGE never merges; a documentation-only pull request waits for him too; nothing is approved on a GitHub comment; no pull request unless Paul (or his approved plan) asks.
 2. **Merge only the exact commit the Tests run passed on**.
 3. **Explain back first (question vs build):** explain back in one short table, build on "build"; a small clear instruction may be built at once; the merge always waits.
 4. **No technical questions when the brief is clear:** decide and say so plainly; ask only what is Paul's.
