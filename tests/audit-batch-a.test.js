@@ -34,7 +34,7 @@ test('a blank form has nothing to warn about', () => {
 
 /* ---- 1. quotes: what a requested quote needs ---- */
 test('a requested quote is checked for what it needs, and each warning points at the missing box', () => {
-  const blank = fresh();
+  const blank = fresh(); set(blank, 'has_group', 'Yes');          // Paul 19/12 20:07: a shortfall quote is asked for only with group risk Yes
   ['bf_fna_req', 'fna_req', 'bf_sf_req', 'sf_req'].forEach(id => set(blank, id, REQ));
   set(blank, 'rgar_req', 'Request an RGAR'); set(blank, 'egar_req', 'Request an EGAR');
   schema.panels.forEach(P => P.dec && set(blank, P.dec, schema.PRIORITY));

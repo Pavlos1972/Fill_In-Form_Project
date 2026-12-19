@@ -18,7 +18,7 @@ srv.listen(0, async () => {
   // 2-4. the notes under the BrightRock quotes
   // 6.8 (D4/D5): each BrightRock Fractured card carries its basis note, under its boxes; a standard card has none
   await set('pr_life', 'Priority: client agrees'); await set('has_group', 'Yes');
-  await p.evaluate(() => { ['fna', 'sf', 'lfl', 'red', 'chg'].forEach(k => FF.store.addCard(FF.app.state, k, { ins: 'BrightRock Fractured' })); FF.store.addCard(FF.app.state, 'fna', { ins: 'Sanlam' }); FF.app.redraw(); }); await nav('prio'); await p.waitForTimeout(200);
+  await p.evaluate(() => { FF.store.setField(FF.app.state, 'has_group', 'Yes'); ['fna', 'sf', 'lfl', 'red', 'chg'].forEach(k => FF.store.addCard(FF.app.state, k, { ins: 'BrightRock Fractured' })); FF.store.addCard(FF.app.state, 'fna', { ins: 'Sanlam' }); FF.app.redraw(); }); await nav('prio'); await p.waitForTimeout(200);
   const notes = await p.evaluate(() => [...document.querySelectorAll('.qcard.br .blocknote')].map(e => e.textContent.replace(/\. Built from the BrightRock Risk Calculation page\..*$/, '')));
   ok(notes.join('|') === 'BR FNA Quote based on Fact Find|BR Shortfall Quote based on BR FNA Quote minus Group Risk|BR Like-for-like Quote based on the current policy schedule|BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)|BR quote that changes named benefits (no monthly amount): write what to change below', 'the five BrightRock notes (6.8: one per card, in the card order): ' + JSON.stringify(notes));
   ok(await p.evaluate(() => document.querySelectorAll('.qcard.std .blocknote').length === 0), 'the standard card has no note');

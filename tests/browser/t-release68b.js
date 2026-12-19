@@ -33,6 +33,16 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
       ok(mi.hint === 'e.g. spouse', '11e: Others on the call: e.g. spouse: ' + mi.hint);
     }
 
+    await set('has_group', '');
+    await goto('prio');
+    /* 5 (Paul 19/12 20:07): group risk not asked yet = no + Shortfall; voice / a skill cannot add one either; a card already in a file stays with its x */
+    await p.click('.decbtn[data-dec^="life|"]:nth-child(1)'); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => !document.querySelector('[data-prio="life"] [data-rqadd="sf"]')), W + ' 5: group risk empty: no + Shortfall');
+    ok(await p.evaluate(() => { const s = FF.app.state; FF.store.setField(s, 'sf_req', 'Request a quote'); FF.store.setField(s, 'bf_sf_req', 'Request a quote'); const n = FF.store.cards(s, 'sf').length; const box = s.f.sf_req.v; return n === 0 && box === '' && FF.store.addCard(s, 'sf', {}) === null; }), W + ' 5: group risk empty: voice or a skill asking for a shortfall adds no card');
+    ok(await p.evaluate(() => { const j = JSON.parse(FF.store.toJSON(FF.app.state)); j.f.sf_req = { v: 'Request a quote', st: 'confirmed' }; j.f.sf_ins = { v: 'Discovery', st: 'confirmed' }; j.l.rq = [{ d: { key: 'life.sf', rid: 'x1', kind: 'sf', lane: 'std', ins: 'Discovery', pol: '', type: '', size: '', amt: '', what: '' }, st: 'confirmed' }]; const s2 = FF.store.fromJSON(JSON.stringify(j)); FF.app.state.l.rq = s2.l.rq; FF.app.state.f.sf_req = s2.f.sf_req; FF.app.redraw(); return FF.store.cards(s2, 'sf').length === 1; }), W + ' 5: a Shortfall card already in a file is kept (group risk empty)');
+    await goto('prio');
+    ok(await p.evaluate(() => !!document.querySelector('[data-card="life.sf"] [data-rqdel="life.sf"]')), W + ' 5: and it shows with its x');
+    await p.evaluate(() => { FF.store.delCard(FF.app.state, 'life.sf'); FF.app.redraw(); });
     await set('has_group', 'No');
     await goto('prio');
     /* 5: empty list, buttons under it, no Shortfall without group risk */

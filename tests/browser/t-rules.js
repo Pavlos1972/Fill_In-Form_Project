@@ -14,9 +14,11 @@ srv.listen(0, async () => {
   // ---------- 1. the shortfall quote needs a group (6.8: a Shortfall card under Quotes to ask for)
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'pr_life', FF.schema.PRIORITY); FF.app.redraw(); });
   await nav('Personal risk quotes');
-  await p.click('[data-rqadd="sf"]'); await p.waitForTimeout(250);
   const sfCard = () => p.evaluate(() => [...document.querySelectorAll('.qcards .qcard')].some(e => /Shortfall/.test(e.querySelector('.qhead').textContent)));
-  ok(await sfCard(), 'no answer yet: a Shortfall card can be added');
+  ok(await p.evaluate(() => !document.querySelector('[data-rqadd="sf"]')), 'no answer yet: no + Shortfall (Paul 19/12 20:07: only with group risk Yes)');
+  await nav('Existing cover'); await p.selectOption('[data-f="has_group"]', 'Yes'); await nav('Personal risk quotes');
+  await p.click('[data-rqadd="sf"]'); await p.waitForTimeout(250);
+  ok(await sfCard(), 'group risk Yes: a Shortfall card can be added');
   await nav('Existing cover'); await p.selectOption('[data-f="has_group"]', 'No'); await nav('Personal risk quotes');
   let note = await p.evaluate(() => [...document.querySelectorAll('.main .note')].map(e => e.textContent).join(' | '));
   ok(/No Group exists for a Shortfall Quote to be compiled/.test(note) && !(await sfCard()) && await p.evaluate(() => !document.querySelector('[data-rqadd="sf"]')), 'Group risk = No: the area says so, the card waits and its button is not shown: ' + note.slice(0, 80));

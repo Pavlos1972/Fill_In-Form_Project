@@ -62,7 +62,7 @@ test('the standard quote details moved to the Life area; the BrightRock Risk Cal
 });
 
 test('files saved before the two kinds: what was asked of BrightRock moves to BrightRock Fractured, the rest stays Standard', () => {
-  const s = fresh();
+  const s = fresh(); set(s, 'has_group', 'Yes');          // a shortfall quote only with group risk Yes (Paul 19/12 20:07)
   set(s, 'fna_req', 'Request a quote'); set(s, 'fna_type', 'New Business'); set(s, 'fna_ins', 'BrightRock');
   set(s, 'sf_req', 'Request a quote'); set(s, 'sf_type', 'Servicing'); set(s, 'sf_ins', 'Old Mutual');
   store.addRow(s, 'redq', { req: 'Request a quote', type: 'New Business', ins: 'BrightRock', amt: '2500' }); store.addRow(s, 'redq', { req: 'Request a quote', ins: 'Discovery', amt: '1800' });

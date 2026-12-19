@@ -714,7 +714,7 @@
   function lifeQuotesHTML(P, c) {
     var hasGroup = calc.showIf({ f: 'has_group', nin: ['No', 'Not sure'] }, c), rq = state.l.rq, h = '<div class="nowline"><b>Now in place</b>' + nowInPlace().map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>';
     h += '<div class="qtitle"><b>Quotes to ask for</b></div>';
-    var adds = '<div class="qaddline"><span class="lead">Add a quote:</span>' + schema.CARD_ORDER.filter(function (k) { return k !== 'sf' || hasGroup; }).map(function (k) {          // retest 5: under the cards; Shortfall only with group risk in place
+    var adds = '<div class="qaddline"><span class="lead">Add a quote:</span>' + schema.CARD_ORDER.filter(function (k) { return k !== 'sf' || store.groupInPlace(state); }).map(function (k) {          // retest 5: under the cards; + Shortfall only when group risk is Yes (Paul 19/12 20:07)
       return '<button type="button" class="btn small" data-rqadd="' + k + '">+ ' + esc(schema.CARD_KINDS[k]) + '</button>';
     }).join(' \u00b7 ') + '</div>';
     var list = [];

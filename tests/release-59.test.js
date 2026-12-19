@@ -114,7 +114,7 @@ test('education quotes: one per child, named when there is one quote for each ch
 });
 
 test('a BrightRock reduced quote is not "based on the shortfall quote if applicable" when no shortfall quote is asked for', () => {
-  const s = fresh(); set(s, 'bf_fna_req', 'Request a quote'); store.addRow(s, 'bfred', { req: 'Request a quote', amt: 'R 1 500.00' });
+  const s = fresh(); set(s, 'has_group', 'Yes'); set(s, 'bf_fna_req', 'Request a quote'); store.addRow(s, 'bfred', { req: 'Request a quote', amt: 'R 1 500.00' });          // group risk Yes: a shortfall quote can be asked for (Paul 19/12 20:07)
   assert.ok(A.local(s).some(l => /reduced quote at R 1 500 p\.m\.: BR Reduced Quote based on BR FNA Quote\.$/.test(l)), A.local(s).join(' | '));
   set(s, 'bf_sf_req', 'Request a quote');
   assert.ok(A.local(s).some(l => l.endsWith(schema.brBasis.red + '.')), 'with a shortfall quote the basis is as before');

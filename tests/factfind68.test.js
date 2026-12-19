@@ -87,7 +87,7 @@ test('Q1-Q3: quote cards in l.rq; the first per kind and lane mirrored to the ea
 });
 
 test('Q1: the first standard card\'s details per benefit are the earlier lc_* boxes; BrightRock Fractured cards have none', () => {
-  const s = client(); store.setField(s, 'pr_life', schema.PRIORITY);
+  const s = client(); store.setField(s, 'pr_life', schema.PRIORITY); store.setField(s, 'has_group', 'Yes');          // + Shortfall only with group risk Yes (Paul 19/12 20:07)
   const c = store.addCard(s, 'sf', { ins: 'Discovery' });
   store.setQdet(s, c.d.key, 'lc_term', schema.fieldsById.lc_term.o[0]);
   assert.strictEqual(fv(s, 'lc_term'), schema.fieldsById.lc_term.o[0]);
