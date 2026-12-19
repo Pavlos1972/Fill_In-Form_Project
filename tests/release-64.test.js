@@ -27,7 +27,7 @@ function ffClient(withPlan) {
 }
 
 test('6.4: the Estate protection (Capital Legacy) block is its own block after the personal risk list, with new ids only; details only when Yes', () => {
-  assert.match(schema.version, /^6\.([4567]|7\.[12])$/); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);          // 6.4, or 6.5 which followed it
+  assert.match(schema.version, /^6\.([45678]|7\.[12])$/); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);          // 6.4, or 6.5 which followed it
   ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.ok(app(f).includes('<meta name="wr-build" content="' + schema.version + '">'), f));
   /* 6.6 (Paul 09/12 12:38): the block moved, with the same ids, to Medical, will & short-term, after the Will and before Short-term insurance */
   const blocks = schema.sections.find(x => x.id === 'other').blocks, i = blocks.findIndex(b => b.title === 'Estate protection (Capital Legacy)');

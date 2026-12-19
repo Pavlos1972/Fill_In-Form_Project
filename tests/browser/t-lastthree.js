@@ -11,17 +11,15 @@ srv.listen(0, async () => {
   const has = sel => p.evaluate(s => !!document.querySelector(s), sel);
 
   const order = await p.evaluate(() => [...document.querySelectorAll('.nav button[data-sec]')].map(x => x.dataset.sec).join(' '));
-  ok(order === 'info occ income debts kids cover retire inv other health prio calc admin', 'the pages are in the new order: ' + order);
+  ok(order === 'mtginfo info occ income debts kids cover retire inv other health prio calc admin mtgnotes', 'the pages are in the 6.8 order (Meeting info first, Meeting notes last): ' + order);
 
   await nav('health'); ok(!(await has('[data-f="smoker"]')), 'Smoker is not on Health');
   await nav('info'); ok(await has('[data-f="smoker"]'), 'Smoker is on Client info');
   await p.selectOption('[data-f="smoker"]', 'Smoker'); ok(await p.evaluate(() => FF.app.state.f.smoker.v === 'Smoker'), 'and can be answered there');
 
   await nav('cover'); ok(!(await has('[data-f="loa"]')), 'the LOA is not on the cover page');
-  await nav('admin');
-  const pos = await p.evaluate(() => { const r = id => { const e = document.querySelector('[data-f="' + id + '"]'); return e ? e.getBoundingClientRect() : null; }; const a = r('loa'), n = r('next_appt'), t = document.querySelector('[data-f="pa_actions"]'); const c = t && t.getBoundingClientRect(); return a && n && c ? { loaX: Math.round(a.left), apptX: Math.round(n.left), actX: Math.round(c.left), loaY: Math.round(a.top), apptY: Math.round(n.top) } : null; });
-  ok(pos && pos.loaX === pos.apptX && pos.loaY < pos.apptY && pos.actX > pos.loaX + 200, 'the LOA is stacked above the next appointment in the narrow column, the action points are beside them: ' + JSON.stringify(pos));
-  await p.selectOption('[data-f="loa"]', 'Yes'); ok(await p.evaluate(() => FF.app.state.f.loa.v === 'Yes'), 'the LOA can be answered on Admin');
+  for (const sec of ['mtginfo', 'admin', 'mtgnotes']) { await nav(sec); ok(!(await has('[data-f="loa"]')), '6.8: the LOA is kept in the file but on no page (' + sec + ')'); }
+  await nav('mtgnotes'); ok(await has('.mtgpa'), 'the action points are on Meeting notes (6.8 retest: the chosen meeting\u2019s, read only)');
 
   await nav('retire');
   const heads = await p.evaluate(() => [...document.querySelectorAll('.block-title')].filter(e => /Request Current Policy Schedule/.test(e.textContent)).length);

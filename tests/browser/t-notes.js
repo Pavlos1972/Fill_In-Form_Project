@@ -16,17 +16,20 @@ srv.listen(0, async () => {
   ok(order.join('|') === 'Retirement annuities|Request Current Policy Schedule(s)|Pension and provident funds|Request Current Policy Schedule(s)', 'a schedule request sits under each retirement list: ' + order.join(' | '));
 
   // 2-4. the notes under the BrightRock quotes
-  await set('pr_life', 'Priority: client agrees'); await set('has_group', 'Yes'); await p.evaluate(() => FF.app.redraw()); await nav('prio'); await p.waitForTimeout(200);
-  const notes = await p.evaluate(() => [...document.querySelectorAll('.lc.br .blocknote')].map(e => e.textContent));
-  ok(notes.join('|') === 'BR FNA Quote based on Fact Find|BR Shortfall Quote based on BR FNA Quote minus Group Risk|BR Like-for-like Quote based on the current policy schedule|BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)|BR quote that changes named benefits (no monthly amount): list what to change below', 'the five BrightRock notes (6.7: benefit change) are under their blocks (5.9: like-for-like): ' + JSON.stringify(notes));
-  ok(await p.evaluate(() => document.querySelectorAll('.lc.std .blocknote').length === 0), 'the standard side has no note');
-  ok(await p.evaluate(() => { const n = document.querySelector('.lc.br .blocknote'), f = document.querySelector('.lc.br [data-f="bf_fna_req"]'); return n && f && n.getBoundingClientRect().top > f.getBoundingClientRect().bottom - 2; }), 'the FNA note is below the boxes');
+  // 6.8 (D4/D5): each BrightRock Fractured card carries its basis note, under its boxes; a standard card has none
+  await set('pr_life', 'Priority: client agrees'); await set('has_group', 'Yes');
+  await p.evaluate(() => { FF.store.setField(FF.app.state, 'has_group', 'Yes'); ['fna', 'sf', 'lfl', 'red', 'chg'].forEach(k => FF.store.addCard(FF.app.state, k, { ins: 'BrightRock Fractured' })); FF.store.addCard(FF.app.state, 'fna', { ins: 'Sanlam' }); FF.app.redraw(); }); await nav('prio'); await p.waitForTimeout(200);
+  const notes = await p.evaluate(() => [...document.querySelectorAll('.qcard.br .blocknote')].map(e => e.textContent.replace(/\. Built from the BrightRock Risk Calculation page\..*$/, '')));
+  ok(notes.join('|') === 'BR FNA Quote based on Fact Find|BR Shortfall Quote based on BR FNA Quote minus Group Risk|BR Like-for-like Quote based on the current policy schedule|BR Reduced Quote based on BR Shortfall Quote (if BR Shortfall Quote is applicable)|BR quote that changes named benefits (no monthly amount): write what to change below', 'the five BrightRock notes (6.8: one per card, in the card order): ' + JSON.stringify(notes));
+  ok(await p.evaluate(() => document.querySelectorAll('.qcard.std .blocknote').length === 0), 'the standard card has no note');
+  ok(await p.evaluate(() => { const c = document.querySelector('.qcard.br'), n = c.querySelector('.blocknote'), f = c.querySelector('[data-cardbox$=":pol"]'); return n && f && n.getBoundingClientRect().top > f.getBoundingClientRect().bottom - 2; }), 'the FNA note is below the boxes');
   await set('has_group', 'No'); await p.evaluate(() => FF.app.redraw()); await nav('prio');
   ok(await p.evaluate(() => ![...document.querySelectorAll('.blocknote')].some(e => /BR Shortfall Quote based on BR FNA/.test(e.textContent))), 'with no group risk the shortfall block, and its note, go');
 
   // 5. the action points
-  await set('has_group', 'Yes'); await set('fname', 'Thandi'); await set('bf_fna_req', 'Request a quote'); await p.evaluate(() => FF.app.redraw()); await nav('admin'); await p.waitForTimeout(900);
-  const pa = await p.evaluate(() => document.querySelector('[data-f="pa_actions"]').value);
+  await p.evaluate(() => { FF.app.state.l.rq.slice().forEach(r => FF.store.delCard(FF.app.state, r.d.key)); });
+  await set('has_group', 'Yes'); await set('fname', 'Thandi'); await set('bf_fna_req', 'Request a quote'); await p.evaluate(() => FF.app.redraw()); await nav('mtgnotes'); await p.waitForTimeout(900);
+  const pa = await p.evaluate(() => (FF.app.paDraft(false), FF.app.state.f.pa_actions.v));
   ok(/BrightRock Fractured FNA quote.*BR FNA Quote based on Fact Find/.test(pa) && !/Shortfall Quote based|Reduced Quote based/.test(pa), 'the action points state the FNA basis and only that one: ' + pa.replace(/\n/g, ' | ').slice(0, 160));
 
   // 6. waiting period

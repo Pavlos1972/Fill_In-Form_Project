@@ -35,7 +35,7 @@
   /* The Priorities to be Focused on box (top of Client priorities and quotes needed) is kept the same way as the action points: what it was written from, when, by what, and whether the adviser has typed in it since. */
   function setFocus(state, key, by) { state.focus = { key: String(key || ''), at: new Date().toISOString(), by: by === 'claude' ? 'claude' : 'form', edited: false }; }
   function blank() {
-    var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null, f: {}, l: {}, history: [], covered: {}, sum: {}, auto: blankAuto(), pa: blankPa(), focus: blankPa(), unplaced: [], claude: blankTally(), openai: blankSpeech() };
+    var s = { app: APP_ID, schema: schema.version, created: new Date().toISOString(), modified: null, f: {}, l: {}, history: [], covered: {}, sum: {}, auto: blankAuto(), pa: blankPa(), focus: blankPa(), unplaced: [], status: {}, claude: blankTally(), openai: blankSpeech() };
     Object.keys(schema.fieldsById).forEach(function (id) {
       var d = schema.fieldsById[id], p = d.preset === '@today' ? util.todayDMY() : d.preset;
       s.f[id] = p ? { v: p, st: 'preset' } : { v: '', st: 'empty' };
@@ -152,6 +152,11 @@
     if (id === 'br_aci') { BR_ACI.forEach(function (t) { if (state.f[t]) state.f[t] = { v: val, st: 'preset' }; }); return; }
     BR_ACI.concat(hasBrightRock(state) ? ['br_aci'] : []).forEach(function (t) { if (t !== id && state.f[t]) state.f[t] = { v: val, st: src.st }; });
   }
+  var MIRROR_IDS = {};
+  ['bf_', ''].forEach(function (p) { ['fna', 'sf', 'lfl', 'chg'].forEach(function (k) { ['_req', '_type', '_pol'].forEach(function (x) { MIRROR_IDS[p + k + x] = 1; }); }); MIRROR_IDS[p + 'chg_what'] = 1; });
+  ['fna_ins', 'sf_ins', 'lfl_ins', 'chg_ins'].forEach(function (id) { MIRROR_IDS[id] = 1; });
+  ['bs', 'cl', 'km'].forEach(function (k) { ['_req', '_ins', '_qkind', '_pol'].forEach(function (x) { MIRROR_IDS[k + x] = 1; }); });
+  schema.QDET_COLS.forEach(function (c) { MIRROR_IDS[c.k] = 1; });
   function setField(state, id, v, st) {
     var def = schema.fieldsById[id];
     if (id === 'next_appt' && state.apptPurpose && state.apptPurpose.date != null && String(v == null ? '' : v).trim() !== state.apptPurpose.date) delete state.apptPurpose;       // 5.9: the purpose was the old appointment's
@@ -176,6 +181,8 @@
     brFollow(state);
     stiFollow(state);
     psSaved(state);
+    if (MIRROR_IDS[id]) { cardsFromBoxes(state, false); cardsMirror(state); }                                // 6.8: a box a card mirrors (voice, a skill) changes the card
+    if (id === 'next_appt') followUpDone(state);
     autoprio.apply(state);                                                                                   // the outcomes the facts give (autoprio.js)
   }
   /* Defaults that follow another answer, shown as defaults (status "preset") and never put over an answer that was typed or said: Qualification details starts as N/A when the highest education is Matric,
@@ -303,6 +310,9 @@
     astuteAll(state);
     brFollow(state);
     if (key === 'meetings') { if (data && data.covered) r.hand = true; meetingsFollow(state); }
+    if ((key === 'bfred' || key === 'redq') && r.d.req === RQ) { cardsFromBoxes(state, false); cardsMirror(state); }        // 6.8: a reduced quote row said or added is a card
+    if (key === 'raq' || key === 'invq') rowRids(state);
+    if (key === 'mtg') followUpDone(state);
     psSaved(state);
     autoprio.apply(state);
     return r;
@@ -311,6 +321,7 @@
     state.l[key].splice(i, 1);
     if (key === 'risk') brFollow(state);
     if (key === 'meetings') meetingsFollow(state);
+    if (key === 'bfred' || key === 'redq') { var kept = state.l[key].map(function (r) { return r.d.rid; }), lane = key === 'bfred' ? 'br' : 'std'; cards(state, 'red', lane).forEach(function (c) { if (kept.indexOf(c.d.rid) < 0) delCardRaw(state, c.d.key); }); cardsMirror(state); }
     if (key === 'debts' && !state.l.debts.length && state.f.debts_end && state.f.debts_end.v) state.f.debts_end = { v: '', st: 'empty' };      // no debt left: nothing for the line to be under
     psSaved(state);
     autoprio.apply(state);
@@ -324,6 +335,9 @@
     if (key === 'debts' && (k === 'type' || k === 'desc' || k === 'notes')) debtDefaults(r);
     if ((key === 'redq' || key === 'bfred') && k === 'req' && v === 'Not required') { r.d.type = ''; r.d.amt = ''; if ('ins' in r.d) r.d.ins = ''; }        // a reduced quote that is not required keeps nothing
     if (key === 'risk') brFollow(state);
+    if ((key === 'bfred' || key === 'redq') && r.d.rid) { if (k === 'req' && v !== RQ) { var lane2 = key === 'bfred' ? 'br' : 'std', gone = r.d.rid; r.d.rid = '';          /* the row stays, Not required, no longer a card */ cards(state, 'red', lane2).forEach(function (c) { if (c.d.rid === gone) delCardRaw(state, c.d.key); }); cardsMirror(state); } else { cardsFromBoxes(state, false); cardsMirror(state); } }
+    else if ((key === 'bfred' || key === 'redq') && k === 'req' && v === RQ) { cardsFromBoxes(state, false); cardsMirror(state); }
+    if (key === 'mtg' && k === 'date') followUpDone(state);
     if (key === 'meetings') { if (k === 'covered') { r.hand = String(v).trim() !== ''; if (!r.hand && i === state.l.meetings.length - 1) r.d.covered = coverText(state); } meetingsFollow(state); }
     else if (SEC_OF_LIST[key] && String(v).trim() !== '') coverNote(state, SEC_OF_LIST[key]);                  // an answer typed or said in a list covers its page (4.0)
     psSaved(state);
@@ -421,6 +435,16 @@
     if (j.review && typeof j.review === 'object' && j.review.year) s.review = { year: +j.review.year || null, from: String(j.review.from || ''), started: String(j.review.started || ''), note: String(j.review.note || '') };
     s.claude = tallyFrom(j.claude);
     s.openai = speechFrom(j.openai);
+    /* 6.8: the status lines, the row numbers, the What to change text, the quote cards from the earlier boxes, the meeting notes of an older file, the follow-up line */
+    s.status = cleanStatus(j.status);
+    rowRids(s);
+    var hadCards = !!(j.l && Array.isArray(j.l.rq));
+    if (!hadCards) [['bf_chg_what', 'bfchg'], ['chg_what', 'chgq']].forEach(function (m) { if (s.f[m[0]] && !s.f[m[0]].v && (s.l[m[1]] || []).length) { var t = chgText(s.l[m[1]]); if (t) s.f[m[0]] = { v: t, st: 'confirmed' }; } });
+    cardsFromBoxes(s, !hadCards);
+    cardsMirror(s);
+    var dateMoved = mtgFromOld(s, j);
+    if (dateMoved && RV && RV.historyAdd) RV.historyAdd(s, [dateMoved], 'Fact Find ' + schema.version + ' (opened)');
+    followUpDone(s);
     tidyAmounts(s);
     tidyDates(s);
     return s;
@@ -663,6 +687,254 @@
   /* The worked-out figures (worked.js) are written beside the answers in the saved file, under "worked", on a copy of the state: the form's own state never holds them, and opening a file never reads them back. */
   var workedBuilder = null;
   function useWorked(fn) { workedBuilder = fn; }
+
+  /* ---------- 6.8: the quote cards, their details, the meeting notes and the status lines (the Fact Find life cycle, Paul 19/12) ----------
+     The cards (l.rq) are what Client priorities shows; the earlier boxes stay as their mirror (Q3): the first card of each kind and lane writes bf_fna_req / fna_req / fna_ins ..., every Reduced card a
+     bfred / redq row, the first card of each business cover bs_ / cl_ / km_; the first standard card's details (l.qdet) write lc_* / pd_* / ips_* / dds_* (Q1). A file a skill changed through those boxes
+     is brought back into the cards when it is opened (the boxes win for the first card). */
+  var RQ = 'Request a quote', CARD_PRE = { br: 'bf_', std: '' };
+  var BIZ_IDS = { bs: { req: 'bs_req', ins: 'bs_ins', kind: 'bs_qkind', pol: 'bs_pol' }, cl: { req: 'cl_req', ins: 'cl_ins', kind: 'cl_qkind', pol: 'cl_pol' }, km: { req: 'km_req', ins: 'km_ins', kind: 'km_qkind', pol: 'km_pol' } };
+  var MULTI_INS = { fna: 'fna_ins', sf: 'sf_ins', lfl: 'lfl_ins' };
+  function newRid() { return 'r' + Math.random().toString(36).slice(2, 8); }
+  function fv(state, id) { var c = state.f[id]; return c ? String(c.v == null ? '' : c.v).trim() : ''; }
+  function fput(state, id, v) { var c = state.f[id]; if (!c) return; v = v == null ? '' : String(v); if (c.v === v) return; state.f[id] = { v: v, st: v === '' ? 'empty' : 'confirmed' }; }
+  function laneOfIns(ins) { return ins === schema.BR_FRACT ? 'br' : 'std'; }
+  function cards(state, kind, lane) { return (state.l.rq || []).filter(function (r) { return (!kind || r.d.kind === kind) && (!lane || r.d.lane === lane); }); }
+  function cardByKey(state, key) { return (state.l.rq || []).filter(function (r) { return r.d.key === key; })[0] || null; }
+  /* The card's key: its area, then the box family it mirrors (bf_fna, fna, bfred, redq, bs ...); a second card of the same family, and every Reduced card, adds its own number. Set once, never changed. */
+  function cardBase(kind, lane) { if (lane === 'biz') return 'biz.' + kind; if (kind === 'red') return 'life.' + (lane === 'br' ? 'bfred' : 'redq'); return 'life.' + CARD_PRE[lane] + kind; }
+  function makeKey(state, kind, lane, rid) { var base = cardBase(kind, lane); return kind === 'red' || cardByKey(state, base) ? base + '.' + rid : base; }
+  /* A new card: kind (fna / sf / lfl / red / chg, or bs / cl / km for Business), the insurer (its lane follows: BrightRock Fractured or standard), data for its other boxes. */
+  /* Paul 19/12 20:07: a shortfall quote is asked for only when group risk is in place (has_group = Yes); a card already in a file is never taken away. */
+  function groupInPlace(state) { return fv(state, 'has_group') === 'Yes'; }
+  function addCard(state, kind, data, st) {
+    if (kind === 'sf' && !groupInPlace(state)) return null;
+    data = data || {}; var biz = !!BIZ_IDS[kind], lane = biz ? 'biz' : laneOfIns(data.ins || ''), rid = data.rid || newRid();
+    var d = { key: data.key || makeKey(state, kind, lane, rid), rid: rid, kind: kind, lane: lane, ins: data.ins || '', pol: data.pol || '', type: data.type || (biz ? '' : autoprio.typeStartValue(state)), size: data.size || '', amt: data.amt || '', what: data.what || '' };
+    var r = { d: d, st: st || 'confirmed' }; state.l.rq.push(r);
+    cardsMirror(state); autoprio.apply(state);
+    return r;
+  }
+  function delCard(state, key) {
+    var i = (state.l.rq || []).findIndex(function (r) { return r.d.key === key; }); if (i < 0) return false;
+    state.l.rq.splice(i, 1);
+    state.l.qdet = (state.l.qdet || []).filter(function (r) { return r.d.key !== key; });
+    cardsMirror(state); autoprio.apply(state);
+    return true;
+  }
+  /* A card's box changed: the insurer moves it between the BrightRock Fractured and the standard lane (its key stays). */
+  function setCard(state, key, k, v, st) {
+    var r = cardByKey(state, key); if (!r) return false;
+    r.d[k] = v == null ? '' : String(v); r.st = st || 'confirmed';
+    var was = { lane: r.d.lane, kind: r.d.kind };
+    if (k === 'ins' && r.d.lane !== 'biz') r.d.lane = laneOfIns(r.d.ins);
+    if ((r.d.lane !== was.lane || k === 'kind') && !(state.status && state.status[key] && state.status[key].length)) {          // a card with no status lines yet takes the key of its new lane or cover
+      var nk = makeKey(state, r.d.kind, r.d.lane, r.d.rid);
+      if (nk !== key) { (state.l.qdet || []).forEach(function (q) { if (q.d.key === key) q.d.key = nk; }); r.d.key = nk; }
+    }
+    cardsMirror(state);
+    return true;
+  }
+  function qdetRow(state, key, make) {
+    var r = (state.l.qdet || []).filter(function (x) { return x.d.key === key; })[0];
+    if (!r && make) { var d = { key: key }; schema.QDET_COLS.forEach(function (c) { d[c.k] = ''; }); r = { d: d, st: 'confirmed' }; state.l.qdet.push(r); }          // retest 3: a new card's details start empty
+    return r || null;
+  }
+  function setQdet(state, key, k, v, st) { var r = qdetRow(state, key, true); r.d[k] = v == null ? '' : String(v); r.st = st || 'confirmed'; cardsMirror(state); return r; }
+  /* The first standard card in the order of the page (FNA, Shortfall, Like-for-like, Reduced, Benefit change): its details are the earlier lc_* / pd_* / ips_* / dds_* boxes. */
+  function firstStd(state) { for (var i = 0; i < schema.CARD_ORDER.length; i++) { var c = cards(state, schema.CARD_ORDER[i], 'std')[0]; if (c) return c; } return null; }
+  /* The box of the earlier form that a card's box stands for (only the first card of its kind and lane has one): voice asks and fills by these ids, so the card's box carries the id on the screen. */
+  function mirrorId(state, key, k) {
+    var r = cardByKey(state, key); if (!r) return null;
+    var d = r.d, lane = d.lane;
+    if (lane === 'biz') { var b = BIZ_IDS[d.kind], first = cards(state, d.kind, 'biz')[0] === r; return b && first ? ({ ins: b.ins, type: b.kind, pol: b.pol })[k] || null : null; }
+    if (d.kind === 'red' || cards(state, d.kind, lane)[0] !== r) return null;
+    var pre = CARD_PRE[lane];
+    if (k === 'type' || k === 'pol') return pre + d.kind + '_' + k;
+    if (k === 'what' && d.kind === 'chg') return pre + 'chg_what';
+    if (k === 'ins' && lane === 'std') return d.kind === 'chg' ? 'chg_ins' : MULTI_INS[d.kind] || null;
+    return null;
+  }
+  /* A reduced quote card is a row of Reduced quotes (redq / bfred) in the earlier form: voice asks by that row's cells. */
+  function mirrorCell(state, key, k) {
+    var r = cardByKey(state, key); if (!r || r.d.kind !== 'red' || ['type', 'size', 'amt', 'pol', 'ins'].indexOf(k) < 0) return null;
+    var list = r.d.lane === 'br' ? 'bfred' : 'redq', i = (state.l[list] || []).map(function (x) { return x.d.rid; }).indexOf(r.d.rid);
+    return i >= 0 && schema.lists[list].cols.some(function (c) { return c.k === k; }) ? list + ':' + i + ':' + k : null;
+  }
+  function cardsMirror(state) {
+    if (!state.l.rq) return;
+    ['br', 'std'].forEach(function (lane) {
+      var pre = CARD_PRE[lane];
+      ['fna', 'sf', 'lfl', 'chg'].forEach(function (kind) {
+        var all = cards(state, kind, lane), c = all[0], req = pre + kind + '_req';
+        if (!state.f[req]) return;
+        if (c) {
+          fput(state, req, RQ); fput(state, pre + kind + '_type', c.d.type); fput(state, pre + kind + '_pol', c.d.pol);
+          if (lane === 'std' && MULTI_INS[kind]) fput(state, MULTI_INS[kind], all.map(function (x) { return x.d.ins; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join('; '));
+          if (lane === 'std' && kind === 'chg') fput(state, 'chg_ins', c.d.ins);
+          if (kind === 'chg') fput(state, pre + 'chg_what', c.d.what);
+        } else if (fv(state, req) === RQ) {
+          fput(state, req, ''); [pre + kind + '_type', pre + kind + '_pol'].concat(lane === 'std' && MULTI_INS[kind] ? [MULTI_INS[kind]] : []).concat(kind === 'chg' ? [pre + 'chg_what'].concat(lane === 'std' ? ['chg_ins'] : []) : []).forEach(function (id) { fput(state, id, ''); });
+        }
+      });
+      var key = lane === 'br' ? 'bfred' : 'redq', reds = cards(state, 'red', lane), rows = state.l[key] || [], keep = [];
+      rows.forEach(function (r) { if (r.d.rid ? reds.some(function (c) { return c.d.rid === r.d.rid; }) : r.d.req !== RQ) keep.push(r); });
+      state.l[key] = reds.map(function (c) {
+        var old = keep.filter(function (r) { return r.d.rid === c.d.rid; })[0], d = old ? old.d : {};
+        schema.lists[key].cols.forEach(function (col) { if (!(col.k in d)) d[col.k] = ''; });
+        d.req = RQ; d.type = c.d.type; d.size = c.d.size; d.amt = c.d.amt; d.pol = c.d.pol; d.rid = c.d.rid; if ('ins' in d) d.ins = c.d.ins;
+        return { d: d, st: old ? old.st : c.st };
+      }).concat(keep.filter(function (r) { return !r.d.rid; }));
+    });
+    schema.BIZ_ORDER.forEach(function (kind) {
+      var ids = BIZ_IDS[kind], c = cards(state, kind, 'biz')[0];
+      if (c) { fput(state, ids.req, RQ); fput(state, ids.ins, c.d.ins); fput(state, ids.kind, c.d.type); fput(state, ids.pol, c.d.pol); }
+      else if (fv(state, ids.req) === RQ) { fput(state, ids.req, ''); [ids.ins, ids.kind, ids.pol].forEach(function (id) { fput(state, id, ''); }); }
+    });
+    var s1 = firstStd(state), q = s1 && qdetRow(state, s1.d.key);
+    if (q) schema.QDET_COLS.forEach(function (col) { var c = state.f[col.k]; if (c && c.v !== q.d[col.k]) state.f[col.k] = { v: q.d[col.k] || '', st: q.d[col.k] ? 'confirmed' : 'empty' }; });
+  }
+  /* Bring the earlier boxes into the cards: every card of an older file (made from its boxes and rows), and, in a file that already has cards, what a skill wrote into the boxes since (the boxes win
+     for the first card; 'Not required' takes that kind's cards away). */
+  function splitIns(v) { return String(v || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function cardsFromBoxes(state, fresh) {
+    if (!state.l.rq) state.l.rq = [];
+    if (!state.l.qdet) state.l.qdet = [];
+    ['br', 'std'].forEach(function (lane) {
+      var pre = CARD_PRE[lane];
+      ['fna', 'sf', 'lfl', 'chg'].forEach(function (kind) {
+        var req = fv(state, pre + kind + '_req'), have = cards(state, kind, lane);
+        if (req === 'Not required' || req === 'No FNA done' || (!fresh && !req)) { have.forEach(function (c) { delCardRaw(state, c.d.key); }); return; }          // a box cleared (a skill, an older page) takes the cards away too
+        if (req !== RQ) return;
+        var base = { type: fv(state, pre + kind + '_type'), pol: fv(state, pre + kind + '_pol'), what: kind === 'chg' ? fv(state, pre + 'chg_what') : '' };
+        var ins = lane === 'br' ? [schema.BR_FRACT] : MULTI_INS[kind] ? splitIns(fv(state, MULTI_INS[kind])) : [fv(state, 'chg_ins')].filter(Boolean);
+        if (lane === 'std' && !ins.length) ins = [''];
+        if (!have.length && kind === 'sf' && !fresh && !groupInPlace(state)) { fput(state, pre + kind + '_req', ''); return; }          // Paul 19/12 20:07: no new shortfall card (voice, a skill) unless group risk is Yes; the request box is cleared
+        if (!have.length) { ins.forEach(function (x, i) { pushCard(state, kind, lane, Object.assign({}, i ? { type: base.type } : base, { ins: x })); }); return; }
+        var c = have[0];
+        ['type', 'pol', 'what'].forEach(function (k) { if (base[k] && base[k] !== c.d[k]) c.d[k] = base[k]; });
+        if (lane === 'std' && kind === 'chg' && ins[0] && ins[0] !== c.d.ins) c.d.ins = ins[0];
+        if (lane === 'std' && MULTI_INS[kind]) ins.forEach(function (x) {
+          if (!x || have.some(function (h) { return h.d.ins === x; })) return;
+          var blank = have.filter(function (h) { return !h.d.ins; })[0];                       // a card made before its insurer was said takes the first insurer named
+          if (blank) blank.d.ins = x; else have.push(pushCard(state, kind, lane, { ins: x, type: base.type }));
+        });
+      });
+      var key = lane === 'br' ? 'bfred' : 'redq';
+      (state.l[key] || []).forEach(function (r) {
+        if (r.d.req !== RQ) return;
+        var c = r.d.rid && cards(state, 'red', lane).filter(function (x) { return x.d.rid === r.d.rid; })[0];
+        if (!c) { c = pushCard(state, 'red', lane, { ins: lane === 'br' ? schema.BR_FRACT : (r.d.ins || ''), type: r.d.type, size: r.d.size, amt: r.d.amt, pol: r.d.pol, rid: r.d.rid || newRid() }); r.d.rid = c.d.rid; return; }
+        ['type', 'size', 'amt', 'pol'].concat(lane === 'std' ? ['ins'] : []).forEach(function (k) { if (r.d[k] && r.d[k] !== c.d[k]) c.d[k] = r.d[k]; });
+      });
+    });
+    schema.BIZ_ORDER.forEach(function (kind) {
+      var ids = BIZ_IDS[kind], req = fv(state, ids.req), have = cards(state, kind, 'biz');
+      if (req === 'Not required' || (!fresh && !req)) { have.forEach(function (c) { delCardRaw(state, c.d.key); }); return; }
+      if (req !== RQ) return;
+      var base = { ins: fv(state, ids.ins), type: fv(state, ids.kind), pol: fv(state, ids.pol) };
+      if (!have.length) { pushCard(state, kind, 'biz', base); return; }
+      ['ins', 'type', 'pol'].forEach(function (k) { if (base[k] && base[k] !== have[0].d[k]) have[0].d[k] = base[k]; });
+    });
+    var s1 = firstStd(state);
+    if (s1) {
+      var q = qdetRow(state, s1.d.key, false), boxes = schema.QDET_COLS.some(function (col) { var c = state.f[col.k]; return c && c.st !== 'preset' && c.st !== 'empty'; });
+      if (!q && (fresh || boxes)) q = qdetRow(state, s1.d.key, true);
+      if (q) schema.QDET_COLS.forEach(function (col) { var c = state.f[col.k]; if (c && c.st !== 'preset' && c.v !== '' && !(col.money && !util.num(c.v)) && c.v !== q.d[col.k]) q.d[col.k] = c.v; });          // a default (preset) or R0 is never carried into a card
+    }
+  }
+  function pushCard(state, kind, lane, data) {
+    var rid = data.rid || newRid();
+    var d = { key: makeKey(state, kind, lane, rid), rid: rid, kind: kind, lane: lane, ins: data.ins || '', pol: data.pol || '', type: data.type || '', size: data.size || '', amt: data.amt || '', what: data.what || '' };
+    var r = { d: d, st: 'confirmed' }; state.l.rq.push(r); return r;
+  }
+  function delCardRaw(state, key) { state.l.rq = state.l.rq.filter(function (r) { return r.d.key !== key; }); state.l.qdet = state.l.qdet.filter(function (r) { return r.d.key !== key; }); }
+  /* The earlier What to change list (6.7) as four lines of text, once (6.8 D5). */
+  function chgText(rows) {
+    return (rows || []).map(function (r) { var d = r.d || {}; return [d.ben, d.chg, d.amt ? util.formatMoney(d.amt) : ''].filter(Boolean).join(' ') + (d.note ? ' (' + d.note + ')' : ''); }).filter(function (x) { return x.trim(); }).join('\n');
+  }
+  /* A row of the RA and investment quote lists has its own number (its status lines are keyed by it). */
+  function rowRids(state) { ['raq', 'invq'].forEach(function (k) { (state.l[k] || []).forEach(function (r) { if (!r.d.rid) r.d.rid = newRid(); }); }); }
+
+  /* ---------- the meeting notes (l.mtg) and Meeting info ---------- */
+  var NOT_HELD = /^(did not meet|cancelled|rescheduled)/i;
+  function mtgHeld(r) { return !!(r && r.d && util.parseDate(r.d.date) && !NOT_HELD.test(String(r.d.gist || '').trim())); }
+  function ymdOf(s) { var p = util.parseDate(s); return p ? p.y * 10000 + p.m * 100 + p.d : 0; }
+  /* The meetings held, newest first: the stamps of Meeting info. */
+  /* D4 (6.8): the short line of what is in place now for Personal risk (about six items), on the screen and in the PDF. */
+  function nowInPlace(state) {
+    var out = [], risk = state.l.risk.filter(function (r) { return rowFilled('risk', r); }), spend = risk.reduce(function (a, r) { return a + util.num(r.d.spend); }, 0);
+    out.push(state.f.has_risk.v === 'No' ? 'No personal risk cover' : risk.length ? risk.length + ' personal risk ' + (risk.length === 1 ? 'policy' : 'policies') + (spend ? ' (' + util.money(spend) + ' p.m.)' : '') : 'Personal risk cover: not recorded');
+    out.push('Group risk: ' + (state.f.has_group.v || 'not asked'));
+    var bal = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.bal); }, 0); if (bal) out.push('Debts ' + util.money(bal));
+    var inst = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.inst); }, 0); if (inst) out.push('Repayments ' + util.money(inst) + ' p.m.');
+    var cc = state.l.kids.reduce(function (a, r) { return a + util.num(r.d.cost); }, 0); if (cc) out.push('Childcare ' + util.money(cc) + ' p.m.');
+    if (hasBrightRock(state)) out.push('BrightRock policy in force');
+    return out.slice(0, 6);
+  }
+  /* The meetings of the year, newest first (the order of Meeting notes); mtgPa: a meeting's action points (the latest meeting's fall back on pa_actions, the box a skill or an older file wrote). */
+  function mtgOrder(state) { var rows = state.l.mtg || []; return rows.map(function (r, i) { return i; }).sort(function (a, b) { return ymdOf(rows[b].d.date) - ymdOf(rows[a].d.date) || b - a; }); }
+  function mtgPa(state, i) {
+    var order = mtgOrder(state), rows = state.l.mtg || [];
+    if (i == null || !rows[i]) i = order.length ? order[0] : null;
+    if (i == null) return fv(state, 'pa_actions') ? { i: null, date: '', text: fv(state, 'pa_actions'), state: '', latest: true } : null;
+    var d = rows[i].d, latest = i === order[0], text = String(d.pa || '').trim();
+    if (!text && latest) text = fv(state, 'pa_actions');
+    return { i: i, date: d.date || '', text: text, state: String(d.pa_state || '').trim(), latest: latest };
+  }
+  function stamps(state) { return (state.l.mtg || []).filter(mtgHeld).slice().sort(function (a, b) { return ymdOf(b.d.date) - ymdOf(a.d.date); }); }
+  /* The follow-up meeting is over once its notes are in: a meeting entry on the follow-up date clears the line. */
+  function followUpDone(state) {
+    var fu = ymdOf(fv(state, 'next_appt')); if (!fu) return false;
+    if (!(state.l.mtg || []).some(function (r) { return ymdOf(r.d.date) === fu; })) return false;
+    ['next_appt', 'next_time', 'fu_meet'].forEach(function (id) { fput(state, id, ''); });
+    return true;
+  }
+  /* The follow-up date has passed and no notes are in yet: 'No notes yet for the dd/mm meeting'. */
+  function followUpLate(state, now) {
+    var p = util.parseDate(fv(state, 'next_appt')); if (!p) return '';
+    var t = now || (function () { var d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }; })();
+    if (p.y * 10000 + p.m * 100 + p.d >= t.y * 10000 + t.m * 100 + t.d) return '';
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 'No notes yet for the ' + two(p.d) + '/' + two(p.m) + ' meeting';
+  }
+  /* An older file (before 6.8): its Meetings held and Previous appointments become meeting entries; a file with neither, the meeting on its Date completed. The latest entry holds the action points.
+     Date then means the FIRST meeting (Q4): the earliest entry's date, with one history note when it moves. Nothing is deleted (the earlier lists stay in the file). */
+  function mtgFromOld(state, j) {
+    if (j && j.l && Array.isArray(j.l.mtg)) return null;
+    var out = [], src = 'Fact Find (earlier form)';
+    (state.l.meetings || []).forEach(function (r) { var d = r.d || {}; if (!d.date) return; out.push({ date: d.date, time: '', type: d.type || '', length: '', kind: '', source: src, gist: d.covered || '', notes: d.who ? 'Others on the call: ' + d.who : '', pa: '', pa_state: '' }); });
+    if (!out.length && fv(state, 'date') && state.f.date.st !== 'preset') out.push({ date: fv(state, 'date'), time: '', type: fv(state, 'meet'), length: '', kind: '', source: src, gist: '', notes: fv(state, 'on_call') ? 'Others on the call: ' + fv(state, 'on_call') : '', pa: '', pa_state: '' });
+    (state.l.appts || []).forEach(function (r) { var d = r.d || {}; if (!d.date) return; out.push({ date: d.date, time: d.time || '', type: '', length: '', kind: 'Follow-up meeting', source: src, gist: d.outcome && d.outcome !== 'Completed' ? d.outcome : '', notes: '', pa: '', pa_state: '' }); });
+    out.sort(function (a, b) { return ymdOf(a.date) - ymdOf(b.date); });
+    var held = out.filter(function (e) { return !NOT_HELD.test(e.gist); });
+    if (held.length && fv(state, 'pa_actions')) held[held.length - 1].pa = fv(state, 'pa_actions');
+    state.l.mtg = out.map(function (d) { return { d: d, st: 'confirmed' }; });
+    var first = held[0], was = fv(state, 'date');
+    if (first && ymdOf(first.date) && ymdOf(first.date) !== ymdOf(was)) { state.f.date = { v: util.formatDate(util.parseDate(first.date)), st: 'confirmed' }; return { what: 'First meeting completed set to the earliest meeting', old: was, new: state.f.date.v }; }
+    return null;
+  }
+  /* ---------- the status lines (D10): what came of each quote and area, written by the summary skills and the Studio's Save, never typed ---------- */
+  var STEPS = ['Requested', 'Received', 'Agreed', 'Agreed to revise', 'Not taken', 'Not needed', 'Signed', 'Referred', 'In progress', 'Accepted', 'Presented', 'Cancelling', 'Issued'];
+  function cleanStatus(x) {
+    var o = {}; if (!x || typeof x !== 'object' || Array.isArray(x)) return o;
+    Object.keys(x).forEach(function (k) {
+      if (!/^[a-z]+\.[A-Za-z0-9_.]+$/.test(k) || !Array.isArray(x[k])) return;
+      var a = x[k].filter(function (e) { return e && typeof e === 'object' && String(e.step || e.text || '').trim(); }).map(function (e) { return { step: String(e.step || '').trim(), date: String(e.date || '').trim(), text: String(e.text || '').trim(), by: String(e.by || '').trim() }; });
+      if (a.length) o[k] = a.slice(-12);
+    });
+    return o;
+  }
+  /* The lines shown for a card or an area: the latest four, oldest first. */
+  function statusLines(state, key) { var a = (state.status && state.status[key]) || []; return a.slice(-4); }
+  /* One step written (a skill through the file; the Studio's Save): the same step on the same date is not written twice. */
+  function addStatus(state, key, step, date, text, by) {
+    state.status = state.status || {}; var a = state.status[key] = state.status[key] || [];
+    var e = { step: String(step || '').trim(), date: String(date || '').trim(), text: String(text || '').trim(), by: String(by || '').trim() };
+    var last = a[a.length - 1]; if (last && last.step === e.step && last.date === e.date && last.text === e.text) return false;
+    a.push(e); state.status[key] = a.slice(-12); return true;
+  }
+
   function toJSON(state) {
     state.modified = new Date().toISOString();
     var out = state, w = null;
@@ -774,5 +1046,5 @@
     return { tot: tot, fill: fill, ver: ver };
   }
 
-  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
+  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, addCard: addCard, groupInPlace: groupInPlace, delCard: delCard, setCard: setCard, mirrorId: mirrorId, mirrorCell: mirrorCell, cards: cards, cardByKey: cardByKey, qdetRow: qdetRow, setQdet: setQdet, firstStd: firstStd, cardsMirror: cardsMirror, cardsFromBoxes: cardsFromBoxes, chgText: chgText, stamps: stamps, mtgOrder: mtgOrder, mtgPa: mtgPa, mtgHeld: mtgHeld, followUpDone: followUpDone, followUpLate: followUpLate, mtgFromOld: mtgFromOld, statusLines: statusLines, nowInPlace: nowInPlace, addStatus: addStatus, cleanStatus: cleanStatus, STEPS: STEPS, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
 });

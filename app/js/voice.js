@@ -273,7 +273,9 @@
     health: ['health', 'health questions', 'medical history'],
     debts: ['debts', 'debt', 'loans', 'liabilities'],
     kids: ['children', 'kids', 'dependants', 'dependents'],
-    admin: ['admin', 'administration', 'action points', 'action points for personal assistant', 'personal assistant', 'actions for sitamah'],
+    mtginfo: ['meeting info', 'meeting information', 'meeting details', 'the meeting', 'follow up meeting', 'follow-up meeting'],          // 6.8: the first page
+    admin: ['client history notes', 'client history', 'history notes', 'admin', 'administration'],          // 6.8: Admin is Client history notes
+    mtgnotes: ['meeting notes', 'notes of the meeting', 'action points', 'action points for personal assistant', 'personal assistant', 'actions for sitamah'],          // 6.8: the last page, with the action points
     calc: ['brightrock risk calculation', 'brightrock calculation', 'risk calculation and quotes', 'risk calculation', 'calculation', 'needs calculation', 'fractured covers', 'fractured cover', 'brightrock fractured covers'],
     prio: ['client priorities and quotes needed', 'quotes needed', 'standard quotes', 'standard quote', 'client priorities identified', 'client priorities', 'priorities', 'what we recommend', 'recommendations', 'personal risk quotes', 'risk quotes', 'retirement and investment quotes', 'retirement quotes', 'investment quotes', 'referrals', 'business assurance', 'buy and sell', 'buy and sell agreement', 'key man', 'keyman', 'contingent liability']
   };
@@ -440,6 +442,9 @@
     pr_st_cm: ['short term comments', 'reason for short term', 'short term instructions'],
     pref_spend: ['preferred monthly spend', 'preferred spend', 'monthly spend', 'premium spend', 'what are you comfortable spending', 'comfortable spending', 'how much would you like to spend', 'how much do you want to spend', 'what would you like to spend', 'budget for life cover', 'spend on a life policy', 'spend on life cover', 'spend we should work on'],
     next_time: ['time of the next appointment', 'next appointment time', 'time of our next meeting', 'time of the follow up meeting', 'what time shall we meet', 'what time can you make it', 'at what time', 'appointment time'],
+    km_qkind: ['keyman kind of quote', 'kind of keyman quote', 'keyman quote kind', 'keyman type of quote', 'type of keyman quote'], bs_qkind: ['buy and sell kind of quote', 'kind of buy and sell quote', 'buy and sell type of quote', 'type of buy and sell quote'],
+    cl_qkind: ['contingent liability kind of quote', 'kind of contingent liability quote', 'contingent liability type of quote', 'type of contingent liability quote'],          // 6.8 (D6): the kind of a business quote
+    fu_meet: ['follow up meeting type', 'type of follow up meeting', 'follow up meeting will be', 'follow up meeting is a', 'follow up will be a', 'next meeting will be a', 'next meeting type', 'meet on teams next', 'follow up on teams', 'follow up by phone', 'follow up telephonically'],          // 6.8 (B3): the kind of the follow-up meeting
     next_appt: ['next appointment', 'next meeting', 'follow up meeting', 'follow up appointment', 'next appointment date', 'when can we meet again', 'when shall we meet again', 'see you again on', 'come back to you on', 'come back to you with my recommendations', 'date of our next meeting'],
     marr_date: ['date of marriage', 'marriage date', 'wedding date', 'date of your wedding', 'wedding day', 'when did you get married', 'when were you married', 'when did you marry', 'married on', 'got married on', 'were married on', 'married since', 'wedding anniversary'],
     will_date: ['last updated', 'when last', 'when was it updated', 'last update'],
@@ -569,11 +574,11 @@
     var lists = {};
     schema.sections.forEach(function (sec) {
       sec.blocks.forEach(function (b, bi) {
-        if (!b.list || schema.lists[b.list].novoice) return;                                            // the meetings held are added by the adviser's button or by the question on opening a file, never from what is said
+        if (!b.list || schema.lists[b.list].novoice || (b.listCond && b.listCond.never)) return;          // 6.8: a list kept in the file but off screen (What to change is now text) is not filled by voice                                            // the meetings held are added by the adviser's button or by the question on opening a file, never from what is said
         var L = schema.lists[b.list];
         lists[b.list] = { key: b.list, title: L.title, add: L.add, cards: !!L.cards, sec: sec.id, blk: bi, cond: b.cond, secCond: sec.cond, first: L.cols[0].k, cols: [] };
         L.cols.forEach(function (c) {
-          if (c.calc) return;
+          if (c.calc || c.hide) return;                                                                  // 6.8: a hidden column (a row's own number) is never filled by voice
           var id = b.list + '.' + c.k;
           var e = { id: id, list: b.list, k: c.k, label: c.vl || c.l, lane: b.lane || '', sec: sec.id, blk: bi, blkTitle: b.title || '', cond: b.cond, secCond: sec.cond, t: c.t === 'area' ? 'area' : (c.o ? 'sel' : 'txt'),
             options: c.o || null, free: !!c.free, money: !!c.money, date: !!c.date, none: false, vid: LIST_VID[id] || null, lt: content(String(c.vl || c.l).replace(/\([^)]*\)/g, ' ')), lx: bracketWords(c.l), bt: content(L.title), order: fields.length };
@@ -800,6 +805,8 @@
       if (qk) return { type: 'addrow', list: qk };
       if ((!lk && /^(?:(?:and|okay|ok|now|please)\s+)*(?:add\s+)?(?:another(?:\s+one)?|one more|a new one|add one|add another(?:\s+one)?|add a row|next one please)$/.test(t))) return { type: 'addrow', list: lk };
     }
+    var tn0 = norm(stripFiller(text)), m0 = NAV_RE.exec(tn0);          // 6.8: "go to meeting notes", "go to client history notes" name a page, not a notes box
+    if (m0 && !NAV_FUTURE.test(tn0)) { var s0 = sectionIn(tn0.slice(m0.index + m0[0].length), idx); if (s0 === 'mtgnotes' || s0 === 'admin') return { type: 'goto', sec: s0 }; }
     if (NOTES_ON.test(t) || NOTES_RETRO.test(t)) {
       var box = null;
       (idx && idx.notes || []).forEach(function (n) {           // "notes on the will", "medical aid notes"
@@ -940,8 +947,9 @@
     var toks = String(s).trim().split(/\s+/), i = 0, hasMark = false;
     while (i < toks.length) {
       var w = toks[i].toLowerCase().replace(/[.,;:!?]+$/, '');
-      if (voc.indexOf(w) < 0) break;
-      if (mark.indexOf(w) >= 0) hasMark = true;
+      var parts = w === '&' ? ['and'] : norm(w).split(' ').filter(Boolean);                       // 6.8: "like-for-like" and "buy & sell" in a label are words of the label too
+      if (voc.indexOf(w) < 0 && !(parts.length && parts.every(function (x) { return voc.indexOf(x) >= 0; }))) break;
+      if (mark.indexOf(w) >= 0 || parts.some(function (x) { return mark.indexOf(x) >= 0; })) hasMark = true;
       i++;
     }
     return hasMark ? toks.slice(i).join(' ') : toks.join(' ');
@@ -1893,6 +1901,15 @@
     var w = hit.trim().replace(/^(?:(?:and|but|so|okay|ok|right|now)[,\s]+)+/i, '');
     w = w.replace(/\bcanceled\b/gi, 'cancelled'); w = w.charAt(0).toUpperCase() + w.slice(1); return /[.!?]$/.test(w) ? w : w + '.';
   }
+  /* 6.8 (D3): Not a priority asks the reason. The words of the line give it ("can't afford", "not interested", "already has", "cancelling"); none, nothing is guessed. */
+  function whyOf(text) {
+    var t = norm(text);
+    if (CANCEL.test(t)) return 'Cancelling the product';
+    if (/\b(?:can ?t|cannot|can not|could not|couldn ?t|unable to|not able to) afford\b|\b(?:afford\w*|budget|too expensive|money is tight|no money|tight)\b/.test(t)) return 'Can\u2019t afford';
+    if (/\bnot interested\b|\b(?:doesn ?t|does not|don ?t|do not) (?:want|need)\b|\bno interest\b/.test(t)) return 'Not interested';
+    if (/\balready (?:has|have|got|in place|covered|sorted|done)\b|\b(?:has|have) (?:one|it|that) already\b/.test(t)) return 'Already in place';
+    return null;
+  }
   function guardLine(actions, ctx) {
     ctx = ctx || {}; var out = [], dropped = [], text = String(ctx.text || ''), t = norm(text), prev = ctx.prev || [], val = ctx.value || function () { return ''; };
     var drop = function (a, why) { dropped.push({ a: a, why: why }); };
@@ -1926,6 +1943,10 @@
         if (String(a.value || '') !== notPri) a = Object.assign({}, a, { value: notPri });
         var cmA = actions.filter(function (b) { return b.field === id + '_cm'; })[0];
         if (!cmA && String(val(id + '_cm') || '').trim() === '') cancelNotes.push({ do: 'fill', field: id + '_cm', value: why });
+      }
+      if (a.do === 'fill' && /^pr_[a-z]+$/.test(id) && String(a.value || '') === notPri) {        // 6.8 (D3): the reason beside Not a priority
+        var wy = whyOf(text);
+        if (wy && !actions.some(function (b) { return b.field === id + '_why'; }) && String(val(id + '_why') || '').trim() === '') cancelNotes.push({ do: 'fill', field: id + '_why', value: wy });
       }
       if (a.do === 'fill' && employedNo && ((id === 'employed' && /^no$/i.test(a.value)) || (id === 'bizowner' && /^yes$/i.test(a.value)))) return drop(a, 'a no to "employed by ...?" corrects the employer, not Employed');
       if (a.do === 'fill' && leave && String(val(id) || '').trim() !== '') return drop(a, 'left as before: the box keeps what it holds');
@@ -1988,6 +2009,6 @@
   return {
     norm: norm, wordsToNumber: wordsToNumber, spokenDigits: spokenDigits, spokenDate: spokenDate, yearlessDate: yearlessDate, setMeetingSource: setMeetingSource, setTermSource: setTermSource, setLineSource: setLineSource, termFromLine: termFromLine, spokenTime: spokenTime, spokenEmail: spokenEmail, yesNo: yesNo,
     buildIndex: buildIndex, parseCommand: parseCommand, stripFiller: stripFiller, futureTail: futureTail, apptPurpose: apptPurpose, wrapUp: wrapUp, mergeMulti: mergeMulti, endsNotes: endsNotes, splitNotesEnd: splitNotesEnd, mentionsNotes: mentionsNotes, mayEndNotes: mayEndNotes, wipeAnswer: wipeAnswer, looksLikeQuestion: looksLikeQuestion, isChatter: isChatter, isNoteJunk: isNoteJunk, looksAfrikaans: looksAfrikaans, noteBoxFor: noteBoxFor, plan: plan, pointForm: pointForm, LIST_NOUNS: LIST_NOUNS, matchQuestion: matchQuestion, interpret: interpret, titleCase: titleCase,
-    isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, removalAllowed: removalAllowed, guardLine: guardLine, headingSection: headingSection, isQuestionLine: isQuestionLine, priorityFor: priorityFor, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
+    isConfirm: isConfirm, answerFor: answerFor, clauses: clauses, PRIVATE_IDS: PRIVATE_IDS, yearsValue: yearsValue, debtRef: debtRef, removeDebtRef: removeDebtRef, removalAllowed: removalAllowed, guardLine: guardLine, headingSection: headingSection, isQuestionLine: isQuestionLine, priorityFor: priorityFor, whyOf: whyOf, noMoreDebts: noMoreDebts, keepExact: keepExact, namesProvider: namesProvider
   };
 });

@@ -10,10 +10,10 @@ srv.listen(0, async () => {
   let asked = 0;
   await ctx.route('https://api.anthropic.com/**', route => { asked++; route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'x', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: '{"points": [{"text": "Sitamah, please follow up with Sitimah for the current policy schedules, await client response.", "from": "loa"}, {"text": "Ask Valerie to contact Sitimah about medical aid.", "from": "appointment"}]}' }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } }) }); });
   await p.goto('http://localhost:' + srv.address().port + '/');
-  const box = () => p.evaluate(() => document.querySelector('[data-f="pa_actions"]').value);
-  const status = () => p.evaluate(() => document.getElementById('paStatus').textContent);
+  const box = () => p.evaluate(() => (FF.app.paDraft(false), FF.app.state.f.pa_actions.v));
+  const status = () => p.evaluate(() => FF.app.paStatus());
   await p.evaluate(() => { FF.store.setField(FF.app.state, 'fname', 'Sitimah'); FF.store.setField(FF.app.state, 'sname', 'Nathoo'); FF.store.setField(FF.app.state, 'loa', 'Yes'); FF.app.redraw(); });
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(1300);
+  await p.click('.nav button[data-sec="mtgnotes"]'); await p.waitForTimeout(1300);
 
   // with no key: the form's own points, opening with the line to Sitamah, the client always "the client Sitimah"
   let t = await box();
@@ -23,7 +23,7 @@ srv.listen(0, async () => {
 
   // with a key: Claude writes the points, the form straightens them and keeps the line to Sitamah
   await p.evaluate(() => FF.lookup.saveSettings({ apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', voiceModel: 'claude-sonnet-5-5' }));
-  await p.click('#paRefresh'); await p.waitForTimeout(1500);
+  await p.evaluate(() => FF.app.paDraft(true)); await p.waitForTimeout(1500);
   t = await box();
   ok(asked >= 1, 'Claude was asked to write the points');
   ok(/Written by Claude/.test(await status()), 'the status says Claude wrote them: ' + (await status()));

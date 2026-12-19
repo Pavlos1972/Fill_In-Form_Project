@@ -38,10 +38,10 @@ function jacob() {
 }
 
 test('the version is 5.9 and the changed scripts have a new tag', () => {
-  assert.match(schema.version, /^(?:5\.9|6\.[01234567](?:\.[12])?)$/);
-  assert.match(app('js/build.js'), /var BUILD = '(?:5\.9|6\.[01234567](?:\.[12])?)'/);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.9|6\.[01234567](?:\.[12])?)"/, f));
-  ['schema.js', 'store.js', 'actions.js', 'voice.js', 'voice-ai.js', 'ui.js', 'util.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201c|20261201h|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdefghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abcdefg]|7[abcdef]|8[abc]))))'), f));
+  assert.match(schema.version, /^(?:5\.9|6\.[012345678](?:\.[12])?)$/);
+  assert.match(app('js/build.js'), /var BUILD = '(?:5\.9|6\.[012345678](?:\.[12])?)'/);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /name="wr-build" content="(?:5\.9|6\.[012345678](?:\.[12])?)"/, f));
+  ['schema.js', 'store.js', 'actions.js', 'voice.js', 'voice-ai.js', 'ui.js', 'util.js', 'build.js'].forEach(f => assert.match(app('index.html'), new RegExp('js/' + f.replace('.', '\\.') + '\\?v=(?:20261201c|20261201h|20261201j|20261201k|20261202a|20261202b|20261202c|(?:20261202[defgh]|(?:2026120(?:3[abcde]|4[abcdefghij]|5[ab]|8[abcdef]|9[abcdefghijk])|2026121(?:0[abcde]|1[abcdefg]|2[abcdefg]|3[abcdefghi]|4[abcdefgh]|5[abcdefgh]|6[abcdefg]|7[abcdef]|8[abc]|9b))))'), f));
 });
 
 test('Business Assurance is priority 2, with a client decision and a comments box; the others are one number on', () => {
@@ -114,7 +114,7 @@ test('education quotes: one per child, named when there is one quote for each ch
 });
 
 test('a BrightRock reduced quote is not "based on the shortfall quote if applicable" when no shortfall quote is asked for', () => {
-  const s = fresh(); set(s, 'bf_fna_req', 'Request a quote'); store.addRow(s, 'bfred', { req: 'Request a quote', amt: 'R 1 500.00' });
+  const s = fresh(); set(s, 'has_group', 'Yes'); set(s, 'bf_fna_req', 'Request a quote'); store.addRow(s, 'bfred', { req: 'Request a quote', amt: 'R 1 500.00' });          // group risk Yes: a shortfall quote can be asked for (Paul 19/12 20:07)
   assert.ok(A.local(s).some(l => /reduced quote at R 1 500 p\.m\.: BR Reduced Quote based on BR FNA Quote\.$/.test(l)), A.local(s).join(' | '));
   set(s, 'bf_sf_req', 'Request a quote');
   assert.ok(A.local(s).some(l => l.endsWith(schema.brBasis.red + '.')), 'with a shortfall quote the basis is as before');

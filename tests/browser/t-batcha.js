@@ -29,10 +29,12 @@ srv.listen(0, async () => {
   const joint = () => p.evaluate(() => { const e = document.querySelector('[data-f="joint"]'); return e ? { dis: e.disabled, grey: !!e.closest('.f.off, .f.grey, .off, [data-grey]') } : null; });
   let j = await joint(); ok(j && (j.dis || j.grey), 'Joint life with spouse is greyed for a single client: ' + JSON.stringify(j));
   await set('marital', 'Married in community of property'); await p.evaluate(() => FF.app.redraw()); await nav('cover'); j = await joint(); ok(j && !j.dis && !j.grey, 'and open for a married client: ' + JSON.stringify(j));
-  await set('bizowner', 'Yes'); await set('biz_partners', 'No'); await p.evaluate(() => FF.app.redraw()); await nav('prio');
-  const bs = () => p.evaluate(() => { const e = document.querySelector('[data-f="bs_req"]'); return e ? { dis: e.disabled, grey: !!e.closest('.off, .grey, [data-grey]') } : 'absent'; });
-  let x = await bs(); ok(x === 'absent' || x.dis || x.grey, 'Buy & Sell is greyed or away without partners: ' + JSON.stringify(x));
-  await set('biz_partners', 'Yes'); await p.evaluate(() => FF.app.redraw()); await nav('prio'); x = await bs(); ok(x !== 'absent' && !x.dis && !x.grey, 'and open with partners: ' + JSON.stringify(x));
+  // 6.8 (D6): Buy & Sell is a business card; without partners it is not offered as a Cover and a new card starts as Keyman
+  await set('bizowner', 'Yes'); await set('biz_partners', 'No'); await set('pr_biz', 'Priority: client agrees'); await p.evaluate(() => FF.app.redraw()); await nav('prio');
+  await p.click('[data-rqadd="biz"]'); await p.waitForTimeout(250);
+  const bs = () => p.evaluate(() => { const e = document.querySelector('.qcard.biz [data-rqf="kind"]'); return e ? [...e.options].map(o => o.value).filter(Boolean).join('|') + ' =' + e.value : 'absent'; });
+  let x = await bs(); ok(!/Buy & Sell/.test(x) && /=Keyman/.test(x), 'Buy & Sell is not offered without partners; the card starts as Keyman: ' + x);
+  await set('biz_partners', 'Yes'); await p.evaluate(() => FF.app.redraw()); await nav('prio'); x = await bs(); ok(/Buy & Sell/.test(x), 'and is offered with partners: ' + x);
 
   // 4. the protector instalment boxes are named
   await set('net', 'R 40 000.00');

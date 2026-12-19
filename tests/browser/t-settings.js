@@ -6,7 +6,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 srv.listen(0, async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
   const p = await (await b.newContext({ viewport: { width: 1500, height: 1000 }, acceptDownloads: true })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://localhost:' + srv.address().port + '/');
+  await p.goto('http://localhost:' + srv.address().port + '/'); await p.click('.nav button[data-sec="info"]');   // 6.8: the form opens on Meeting info
   const draft = () => p.evaluate(() => ({ json: localStorage.getItem('wr-fact-find-draft'), dirty: localStorage.getItem('wr-fact-find-draft-dirty') }));
   const typeName = async n => { await p.fill('[data-f="fname"]', n); await p.press('[data-f="fname"]', 'Tab'); await p.waitForTimeout(200); };
   // a fake place to save to: a file handle that keeps what is written in memory

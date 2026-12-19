@@ -11,9 +11,9 @@ const fresh = () => { const s = store.blank(); store.setField(s, 'date', '12/11/
 const rows = s => s.l.meetings.map(r => [r.d.date, r.d.type, r.d.covered]);
 const set = (s, id, v, st) => store.setField(s, id, v, st);
 
-test('the meetings list is on Client info under the Meeting box, with date, type, who was on the call and what was covered', () => {
-  const info = schema.sections.find(x => x.id === 'info'), i = info.blocks.findIndex(b => b.list === 'meetings');
-  assert.ok(i === 1 && info.blocks[0].title === 'Meeting', 'right under the Meeting box');
+test('the meetings list is kept in the file (6.8: off screen on Meeting info; its rows become meeting entries), with date, type, who was on the call and what was covered', () => {
+  const mi = schema.sections.find(x => x.id === 'mtginfo'), b = mi.blocks.find(x => x.list === 'meetings');
+  assert.ok(b && b.hide && b.cond.never && mi.blocks[0].title === 'Meeting', 'kept, off screen');
   assert.deepStrictEqual(schema.lists.meetings.cols.map(c => c.k), ['date', 'day', 'type', 'who', 'covered']);
   assert.strictEqual(schema.lists.meetings.add, 'Add another meeting'); assert.strictEqual(schema.lists.meetings.cards, 'Meeting');
   assert.deepStrictEqual(schema.lists.meetings.cols[2].o, schema.fieldsById.meet.o, 'the same choices as Type of meeting');
@@ -91,7 +91,7 @@ test('what the form fills itself is not an answer: the dates, the action points,
   const s = fresh(); store.addRow(s, 'meetings');
   set(s, 'date', '20/11/2026'); set(s, 'pa_actions', '- Send the LOA'); set(s, 'focus', '1. Personal Risk Covers'); set(s, 'ip_age', '65', 'preset'); set(s, 'lc_hh', 'R 1.00');
   assert.strictEqual(coveredOf(s, 1), '', 'nothing typed or said on any page');
-  set(s, 'loa', 'Yes'); assert.strictEqual(coveredOf(s, 1), 'Admin');
+  set(s, 'loa', 'Yes'); assert.strictEqual(coveredOf(s, 1), 'Meeting info');          // 6.8: the LOA is on Meeting info, off screen
 });
 test('a file opened does not count as covered; an older file\'s first meeting is taken from the pages with answers', () => {
   const s = fresh(); set(s, 'fname', 'Sam'); set(s, 'gross', 'R 50 000.00');

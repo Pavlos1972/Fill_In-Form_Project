@@ -119,7 +119,7 @@ const FFJ = { app: 'wr-fact-find', schema: '5.4', f: { fname: { v: 'Test' }, sna
     await p.click('#pSlide .pchips.blk .pchip:not(.on)'); const other = await tab(); ok(TABOF[other] === tb && other !== tb, '2. the other button opens the other page of the tab (' + other + ')');
   }
   const underline = await p.evaluate(() => getComputedStyle(document.querySelector('#pTabs .ptab.on')).boxShadow + '|' + getComputedStyle(document.querySelector('#pTabs .ptab.on')).backgroundColor);
-  ok(/rgb\(242, 140, 40\)/.test(underline) && /rgb\(39, 168, 224\)$/.test(underline), '2. the current tab is WR blue with an orange #F28C28 underline: ' + underline);
+  ok(/rgb\(242, 140, 40\)/.test(underline) && /rgb\(15, 110, 153\)$/.test(underline), '2. the current tab is deep WR blue (3.10.66, cosmetic 4; was WR blue) with an orange #F28C28 underline: ' + underline);
 
   /* ---- 3. every view fits the screen with no scroll bar at three sizes ---- */
   const sizes = [[1280, 720], [1600, 900], [1920, 1080]], worst = {}, worstAt = {};

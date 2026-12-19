@@ -65,8 +65,8 @@
       y += 5;
     }
     /* A box of notes whose headings are bold (Current Client File Summary Notes): the label, then one line per row, a heading line (all capitals, see util.isHeadingLine) in bold, inside one frame. */
-    function headsBox(f) {
-      var lines = String(fieldValue(f, state, ctx) || '').split(/\r?\n/);
+    function headsBox(f, text) {
+      var lines = String((text != null ? text : fieldValue(f, state, ctx)) || '').split(/\r?\n/);
       ensure(Math.min(lines.length * 5 + 12, 60));
       var body = lines.map(function (ln, i) {
         var h = util.headingKind(f.heads, ln), big = h && util.headingBig(f.heads), st = { fontStyle: h ? 'bold' : 'normal', lineWidth: { top: 0, bottom: i === lines.length - 1 ? 0.2 : 0, left: 0.2, right: 0.2 } };
@@ -79,7 +79,7 @@
       var heads = fields.filter(function (f) { return f.heads && !f.nopdf && calc.showIf(f.cond, ctx); });
       if (heads.length) { fields = fields.filter(function (f) { return !f.heads; }); }
       if (fields.length) fieldsTableOf(fields, head, sideBySide);
-      heads.forEach(headsBox);
+      heads.forEach(function (f) { headsBox(f); });
     }
     function fieldsTableOf(fields, head, sideBySide) {
       var items = fields.filter(function (f) { return !f.nopdf && calc.showIf(f.cond, ctx); }).map(function (f) { return { label: t(f.sl || f.l), value: t(fieldValue(f, state, ctx)), wide: (f.t === 'area' || f.wide) && !(sideBySide && f.t === 'area') }; });
@@ -95,7 +95,7 @@
       }
       if (L.cards) {
         rows.forEach(function (r, i) {
-          var items = L.cols.filter(function (c) { return calc.colShown(c, r); }).map(function (c) { return { label: t(c.l.replace(/ \(from date of birth\)/, '')), value: cellText(c, r), wide: !!c.wide }; });
+          var items = L.cols.filter(function (c) { return !c.hide && calc.colShown(c, r); }).map(function (c) { return { label: t(c.l.replace(/ \(from date of birth\)/, '')), value: cellText(c, r), wide: !!c.wide }; });
           ensure(40);
           table({ head: [[{ content: L.cards + ' ' + (i + 1), colSpan: 4 }]], body: fieldRows(items), columnStyles: PAIR_COLS });
           y -= 2;
@@ -106,10 +106,10 @@
           table({ body: fieldRows(items2).map(function (row) { return row.map(function (c, ix) { return ix % 2 === 1 && c !== '' ? { content: c.content || c, styles: { fontStyle: 'bold' } } : c; }); }), columnStyles: PAIR_COLS });
         }
       } else {
-        var body = rows.map(function (r) { return L.cols.map(function (c) { return { content: cellText(c, r), styles: c.num ? { halign: 'right' } : {} }; }); });
+        var body = rows.map(function (r) { return L.cols.filter(function (c) { return !c.hide; }).map(function (c) { return { content: cellText(c, r), styles: c.num ? { halign: 'right' } : {} }; }); });
         var foot = null;
         if (Object.keys(L.sum).length) foot = [L.cols.map(function (c, ix) { return { content: L.sum[c.k] ? util.money(rows.reduce(function (a, r) { return a + util.num(r.d[c.k]); }, 0)) : (ix === 0 ? 'Total' : ''), styles: { halign: c.num ? 'right' : 'left' } }; })];
-        table({ head: [L.cols.map(function (c) { return { content: t(c.l), styles: c.num ? { halign: 'right' } : {} }; })], body: body, foot: foot || undefined, footStyles: { fillColor: PALE, textColor: INK, fontStyle: 'bold' } });
+        table({ head: [L.cols.filter(function (c) { return !c.hide; }).map(function (c) { return { content: t(c.l), styles: c.num ? { halign: 'right' } : {} }; })], body: body, foot: foot || undefined, footStyles: { fillColor: PALE, textColor: INK, fontStyle: 'bold' } });
       }
     }
 
@@ -136,8 +136,94 @@
       var lines = doc.splitTextToSize(t(text), CW); ensure(lines.length * 3.5 + 6);
       doc.text(lines, M, y + 3); y += lines.length * 3.5 + 3;
     }
+    function paTitle() { var m = store.mtgPa(state); return 'Action points for Sitamah' + (m && m.date ? ' \u00b7 meeting held on ' + m.date : ''); }
     function lanePrefix(b) { return b.lane ? (b.lane === 'br' ? 'BrightRock Fractured: ' : 'Standard: ') : ''; }
+    /* ----- 6.8 (Fact Find Life Cycle): what the new screens show, as they show it ----- */
+    function decWord(v) { return v === schema.PRIORITY ? 'Priority' : v === schema.NOT_PRIORITY ? 'Not a priority' : v === schema.UNSURE ? 'Not sure' : v === schema.BUDGET ? 'Check budget' : 'Not discussed'; }
+    function statusPdf(key) {          /* D10: the status lines of a card, a row or an area (FROM THE MEETING NOTES) */
+      var a = store.statusLines(state, key); if (!a.length) return;
+      table({ head: [[{ content: 'From the meeting notes', styles: { fillColor: PALE, textColor: MUTED, fontSize: 7.5 } }]], body: a.map(function (e) { return [t(e.step + (e.date ? ' ' + e.date : '') + (e.text ? ' \u00b7 ' + e.text : ''))]; }), columnStyles: { 0: { cellWidth: CW } } });
+    }
+    function prioStripPdf() {          /* D1: one strip, an area each, with what the client decided */
+      var cells = schema.panels.map(function (P) { var on = calc.showIf(P.cond, ctx), v = P.dec ? state.f[P.dec].v : ''; return t(P.title + ': ' + (on ? decWord(v) : 'N/A')); });
+      var rows = []; for (var i = 0; i < cells.length; i += 3) rows.push([cells[i] || '', cells[i + 1] || '', cells[i + 2] || '']);
+      table({ body: rows, columnStyles: { 0: { cellWidth: CW / 3 }, 1: { cellWidth: CW / 3 }, 2: { cellWidth: CW / 3 } } });
+    }
+    function stampsPdf(b) {          /* B2: the meetings held, newest on top */
+      blockTitle(b.title);
+      var a = store.stamps(state);
+      table({ body: a.length ? a.map(function (r) { var d = r.d, p = util.parseDate(d.date); return [t((p ? util.weekdayName(p) + ' ' + util.formatDate(p) : d.date) + ([d.time, d.type, d.kind].filter(Boolean).length ? ' \u00b7 ' + [d.time, d.type, d.kind].filter(Boolean).join(' \u00b7 ') : ''))]; }) : [[{ content: 'No meeting held yet. A stamp is added for each meeting whose notes are in Meeting notes.', styles: { textColor: MUTED, fontStyle: 'italic' } }]], columnStyles: { 0: { cellWidth: CW } } });
+    }
+    function mtgPdf(b) {          /* F3: every meeting of the year, newest on top, its notes in full */
+      blockTitle(b.title);
+      var L = schema.lists.mtg, rows = (state.l.mtg || []).map(function (r, i) { return { r: r, i: i }; }).sort(function (a, c) { var x = util.parseDate(a.r.d.date), z = util.parseDate(c.r.d.date); return (z ? z.y * 10000 + z.m * 100 + z.d : 0) - (x ? x.y * 10000 + x.m * 100 + x.d : 0) || c.i - a.i; });
+      if (!rows.length) { table({ body: [[{ content: t(L.empty), styles: { textColor: MUTED, fontStyle: 'italic' } }]], columnStyles: { 0: { cellWidth: CW } } }); return; }
+      rows.forEach(function (o) {
+        var r = o.r, items = L.cols.map(function (c) { return { label: t(c.l), value: t(r.d[c.k]), wide: !!c.wide }; });
+        ensure(40);
+        table({ head: [[{ content: t('Meeting of ' + (r.d.date || '(no date)')), colSpan: 4 }]], body: fieldRows(items), columnStyles: PAIR_COLS, rowPageBreak: 'auto' });
+        y -= 2;
+      });
+      y += 2;
+    }
+    var QD = [['Life cover', 'lc_sa', ['lc_term', 'lc_termv'], ['lc_aci', 'lc_aciv'], 'lc_abiv', null, 'lc_cmt'], ['Disability', 'pd_sa', ['pd_term', 'pd_termv'], ['pd_aci', 'pd_aciv'], 'pd_abiv', null, 'pd_cmt'],
+      ['Income protection', 'ips_amt', ['ips_age'], ['ips_aci', 'ips_aciv'], 'ips_abiv', 'ips_wait', 'ips_cmt'], ['Dread disease', 'dds_cover', ['dds_term', 'dds_termv'], ['dds_aci', 'dds_aciv'], 'dds_abiv', null, 'dds_cmt']];
+    function qdetPdf(key) {          /* Q1: the quote details per benefit of one card */
+      var row = store.qdetRow(state, key, false), d = row ? row.d : {}, val = function (k) { var c = schema.QDET_COLS.filter(function (x) { return x.k === k; })[0]; var v = k in d ? d[k] : ''; return c && c.money ? (util.num(v) ? util.formatMoney(v) : '') : v; };          // retest 3: empty, R0 = empty
+      var body = [];          /* retest 2: Amount | Term | ACI | ACI value | ABI | Waiting period, a benefit's comment on the line under it, as on the screen */
+      QD.forEach(function (m) { body.push([{ content: m[0], styles: { fontStyle: 'bold' } }, t(val(m[1])), t(m[2].map(val).filter(Boolean).join(' / ')), t(val(m[3][0])), t(val(m[3][1])), t(val(m[4])), t(m[5] ? val(m[5]) : '-')]); if (val(m[6])) body.push(['', { content: t('Comment: ' + val(m[6])), colSpan: 6 }]); });
+      table({ head: [['Quote details per benefit', 'Amount (R)', 'Term', 'ACI', 'ACI value', 'ABI', 'Waiting period']], body: body, columnStyles: { 0: { cellWidth: 34, textColor: MUTED, fillColor: PALE, fontSize: 8 } } });
+    }
+    var KIND_NOTE = { fna: schema.brBasis.fna, sf: schema.brBasis.sf, lfl: 'BR Like-for-like Quote based on the current policy schedule', red: schema.brBasis.red };
+    function cardPdf(r, n) {          /* D5: one quote card */
+      var d = r.d, br = d.lane === 'br', title = schema.CARD_KINDS[d.kind] + ' quote' + (n > 1 ? ' ' + n : '');
+      var items = [{ label: 'Insurer', value: t(d.ins) }, { label: 'Policy / CP number', value: t(d.pol) }, { label: 'Quote', value: t(schema.CARD_KINDS[d.kind] || '') }, { label: 'Type', value: t(d.type) }];          // retest 4: the card's first line
+      if (d.kind === 'red') items.push({ label: 'Sized at', value: t(d.size) }, { label: 'Amount (R p.m.)', value: t(util.formatMoney(d.amt)) });
+      if (d.kind === 'chg') items.push({ label: 'What to change', value: t(d.what), wide: true });
+      ensure(40);
+      table({ head: [[{ content: t(title), colSpan: 4 }]], body: fieldRows(items), columnStyles: PAIR_COLS });
+      if (br) noteText((KIND_NOTE[d.kind] ? KIND_NOTE[d.kind] + '. ' : '') + 'Built from the BrightRock Risk Calculation page.');
+      else qdetPdf(d.key);
+      statusPdf(d.key);
+    }
+    function lifeQuotesPdf() {
+      fieldsTableOf([schema.fieldsById.pref_spend]);
+      table({ body: [[{ content: 'Now in place', styles: { fontStyle: 'bold', textColor: DEEP, fillColor: ACCENT_SOFT } }, t(store.nowInPlace(state).join(' \u00b7 '))]], columnStyles: { 0: { cellWidth: 30 } } });
+      blockTitle('Quotes to ask for');
+      var any = false;
+      var hasGroup = calc.showIf({ f: 'has_group', nin: ['No', 'Not sure'] }, ctx), sfOff = false;
+      schema.CARD_ORDER.forEach(function (k) { var n = 0; state.l.rq.forEach(function (r) { if (r.d.kind !== k) return; if (k === 'sf' && !hasGroup) { sfOff = true; return; } any = true; cardPdf(r, ++n); }); });
+      if (sfOff) noteText(schema.NO_GROUP_MSG);          /* a shortfall card waits while there is no group, as on the screen */
+      if (!any && !sfOff) noteText('No quotes asked for yet.');
+    }
+    var BIZ_BOX = { bs: ['bs_value', 'bs_basis', 'bs_own'], cl: ['cl_lender', 'cl_bal', 'cl_life'], km: ['km_name', 'km_role', 'km_amt', 'km_basis'] };
+    function bizQuotesPdf() {          /* D6: the business cards */
+      blockTitle('Quotes to ask for');
+      var any = false;
+      schema.BIZ_ORDER.forEach(function (k) {
+        state.l.rq.forEach(function (r) {
+          if (r.d.kind !== k) return; any = true;
+          var d = r.d, first = store.cards(state, k, 'biz')[0] === r, title = schema.BIZ_COVERS[k] + (d.type ? ' \u00b7 ' + d.type : '');
+          ensure(40);
+          table({ head: [[{ content: t(title), colSpan: 4 }]], body: fieldRows([{ label: 'Cover', value: t(schema.BIZ_COVERS[k]) }, { label: 'Quote', value: t(d.type) }, { label: 'Insurer', value: t(d.ins) }, { label: 'Policy or CP number', value: t(d.pol) }]), columnStyles: PAIR_COLS });
+          if (first) fieldsTableOf(BIZ_BOX[k].map(function (id) { return schema.fieldsById[id]; })); else noteText('The cover\u2019s own details are on the first ' + schema.BIZ_COVERS[k] + ' card.');
+          qdetPdf(d.key); statusPdf(d.key);
+        });
+      });
+      if (!any) noteText('No business quote asked for yet.');
+    }
+    var QROW_COLS = ['purpose', 'product', 'ins', 'monthly', 'aci', 'aciv', 'lump'];
+    function quoteRowsPdf(key, area) {          /* D7: RA and investment quote rows */
+      var L = schema.lists[key], rows = state.l[key] || [], cols = QROW_COLS.map(function (k) { return L.cols.filter(function (c) { return c.k === k; })[0]; });
+      blockTitle(key === 'raq' ? 'Retirement annuity quotes' : 'Investment quotes');
+      if (!rows.length) { noteText('None asked for yet.'); return; }
+      table({ head: [cols.map(function (c) { return { content: t(c.l), styles: c.num ? { halign: 'right' } : {} }; })], body: rows.map(function (r) { return cols.map(function (c) { return { content: t(c.money ? util.formatMoney(r.d[c.k]) : r.d[c.k]), styles: c.num ? { halign: 'right' } : {} }; }); }) });
+      rows.forEach(function (r) { if (r.d.rid) statusPdf(area + '.' + key + '.' + r.d.rid); });
+    }
     function blockPdf(b, sec, notitle) {
+      if (b.prioStrip) { prioStripPdf(); return; }
+      if (b.stamps) { stampsPdf(b); return; }
+      if (b.mtg) { if (calc.showIf(b.cond, ctx)) mtgPdf(b); return; }
       if (b.strip) {                                                                 // the top of the BrightRock Risk Calculation page: what was asked for
         var asked = FF.actions.brightRockAsked(state);
         table({ body: [[{ content: 'Asked for on Client priorities and quotes needed', styles: { textColor: DEEP, fontStyle: 'bold', fillColor: ACCENT_SOFT } }, { content: t(asked.length ? 'BrightRock Fractured: ' + asked.join(', ') : 'No BrightRock Fractured quote asked for yet.'), styles: { fillColor: ACCENT_SOFT } }]], columnStyles: { 0: { cellWidth: 62 }, 1: { cellWidth: CW - 62 } } });
@@ -150,9 +236,15 @@
         return;
       }
       if (b.fields && b.fields.length && b.fields.every(function (f) { return f.nopdf; })) return;     // a block of boxes that are left off the PDF has no heading either
-      if (b.title && !notitle) blockTitle(lanePrefix(b) + b.title);                                // a life quote says which kind it is
+      if (b.title && !notitle) blockTitle(sec.id === 'mtgnotes' && b.fields && b.fields[0] && b.fields[0].id === 'pa_actions' ? paTitle() : lanePrefix(b) + b.title);                                // a life quote says which kind it is
+      if (sec.id === 'mtgnotes' && b.actions) {          /* retest 10: the latest meeting's points from Meeting notes, as on the screen; never a draft from the form */
+        var mp = store.mtgPa(state);
+        headsBox(b.fields[0], mp && mp.text ? mp.text : mp ? 'No action points for this meeting yet. They come with its summary.' : 'No action points yet. They come with the meeting\u2019s summary.');
+        return;
+      }
       if (b.help) noteText(b.help);
       if (b.protector) protectorPdf(b); else if (b.fields) fieldsTable(b.fields);
+      if (b.followup) { var late = store.followUpLate(state); if (late) noteText(late); }
       if (b.list) { if (!b.title && !notitle && schema.lists[b.list].title !== sec.title) blockTitle(schema.lists[b.list].title); listBlock(b.list); }
     }
     /* Two blocks side by side (Medical aid and Gap cover): each a column of label and value. */
@@ -170,45 +262,6 @@
       });
       y = Math.max.apply(null, tops) + 4;
     }
-    /* The Life area's two kinds of quote, side by side, the same three rows (FNA, Shortfall, Reduced) in each, as on the screen. */
-    function lanesPdf(blocks) {
-      var pick = function (lane, row) { return blocks.filter(function (b) { return b.lane === lane && b.row === row; })[0]; };
-      var gone = function (x) { return x && x.condMsg && !calc.showIf(x.cond, ctx) && !calc.showIf('own' in x ? x.own : x.cond, ctx); };
-      function cell(b) { return cellBody(b) + (b.note ? '\n' + b.note : ''); }                       // a note under the block's boxes is printed under them
-      function cellBody(b) {
-        if (b.list && b.fields) {                                                                   // 6.7 (F11): the benefit change quote: its boxes, then What to change once it is asked for
-          var top = cellBody({ fields: b.fields });
-          if (b.listCond && !calc.showIf(b.listCond, ctx)) return top;
-          var CL = schema.lists[b.list], cr = state.l[b.list] || [];
-          return top + '\nWhat to change:' + (cr.length ? '' : ' none listed yet.') + cr.map(function (r, i) { return '\n' + CL.cards + ' ' + (i + 1) + ': ' + [r.d.ben, r.d.chg, r.d.amt ? util.formatMoney(r.d.amt) : '', r.d.note].filter(function (x) { return x && String(x).trim(); }).join(', '); }).join('');
-        }
-        if (b.list) {
-          var L = schema.lists[b.list], rows = state.l[b.list];
-          if (!rows.length) return 'None recorded.';
-          return rows.map(function (r, i) { return L.cards + ' ' + (i + 1) + ': ' + L.cols.map(function (c) { var v = c.money ? util.formatMoney(r.d[c.k]) : r.d[c.k]; return v ? (c.k === 'ins' ? 'Insurer ' : '') + v + (c.k === 'amt' ? ' p.m.' : '') : ''; }).filter(Boolean).join(', '); }).join('\n');
-        }
-        return b.fields.filter(function (f) { return calc.showIf(f.cond, ctx); }).map(function (f, i) { var v = fieldValue(f, state, ctx); return i === 0 ? v : (v || '') && (f.sl || f.l) + ': ' + v; }).filter(function (x) { return x !== '' && x != null; }).join('\n');
-      }
-      var body = ['fna', 'sf', 'lfl', 'red', 'chg'].map(function (row) {
-        var a = pick('br', row), b = pick('std', row), name = { fna: 'FNA quote', sf: 'Shortfall quote', lfl: 'Like-for-like quote', red: 'Reduced quotes', chg: 'Benefit change quote' }[row];
-        if (gone(a) && gone(b)) return [{ content: name, styles: { fontStyle: 'bold' } }, { content: t(a.condMsg), colSpan: 2, styles: { fontStyle: 'italic', textColor: MUTED } }];
-        return [{ content: name, styles: { fontStyle: 'bold' } }, t(cell(a)), t(cell(b))];
-      });
-      var head = [[{ content: '', styles: { fillColor: PALE } }, { content: 'BrightRock: Fractured\nbuilt on the BrightRock Risk Calculation page', styles: { fillColor: ACCENT_SOFT, textColor: DEEP } }, { content: 'Standard\nevery other insurer (BrightRock too, when it is a standard quote)', styles: { fillColor: PALE, textColor: INK } }]];
-      var colW = (CW - 28) / 2;
-      ensure(50);
-      table({ head: head, body: body, headStyles: { fontStyle: 'bold', fontSize: 8.5, lineColor: LINE, valign: 'top' }, columnStyles: { 0: { cellWidth: 28, textColor: MUTED, fillColor: PALE, fontSize: 8 }, 1: { cellWidth: colW }, 2: { cellWidth: colW } } });
-    }
-    /* What to ask for in a standard quote: one table, a row for each cover, as on the screen. */
-    function sqdPdf(blocks) {
-      var join = function (ids) { return ids.map(function (id) { return fieldValue(schema.fieldsById[id], state, ctx); }).filter(Boolean).join(' / '); };
-      var body = blocks.map(function (b) {
-        var m = b.sq;
-        return [{ content: t(m.name), styles: { fontStyle: 'bold' } }, t(fieldValue(schema.fieldsById[m.amt], state, ctx)), t(join(m.term)), t(join(m.aci)), t(fieldValue(schema.fieldsById[m.abi], state, ctx)), t(m.wait ? fieldValue(schema.fieldsById[m.wait], state, ctx) : '-'), t(fieldValue(schema.fieldsById[m.cmt], state, ctx))];
-      });
-      blockTitle('Standard quote details: what to quote');
-      table({ head: [['Cover', 'Amount (R)', 'Term / age', 'ACI', 'ABI', 'Waiting', 'Comments']], body: body, columnStyles: { 0: { cellWidth: 38, textColor: MUTED, fillColor: PALE, fontSize: 8 } } });
-    }
     /* One area of the Client priorities and quotes needed page, as on the screen: its name and what the client decided, the decision and comments boxes (with a short area's referral or request in the same row),
        what the client has (the summary), then its quotes and referrals. Business Assurance (number 2 since 5.9, with a decision) is one line, Not applicable, until the client is a business owner. */
     function panelPdf(sec, id) {
@@ -220,28 +273,20 @@
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor.apply(doc, INK); doc.text(t(schema.areaTitle(P)), M + 2.5, y + 4.9);
       var tw = doc.getTextWidth(t(schema.areaTitle(P)));
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, MUTED); doc.text(t(P.sub), M + 2.5 + tw + 3, y + 4.9);
-      if (P.dec && applies) { doc.setFontSize(8.5); doc.setTextColor.apply(doc, on ? GO : off ? STOP : maybe ? MAYBE : MUTED); doc.text(t(v || 'Not yet discussed'), M + CW - 2.5, y + 4.9, { align: 'right' }); }
+      if (P.dec && applies) { doc.setFontSize(8.5); doc.setTextColor.apply(doc, on ? GO : off ? STOP : maybe ? MAYBE : MUTED); doc.text(t(decWord(v)), M + CW - 2.5, y + 4.9, { align: 'right' }); }
       else { doc.setFontSize(8.5); doc.setTextColor.apply(doc, MUTED); doc.text(applies ? 'Business owner' : 'Not applicable', M + CW - 2.5, y + 4.9, { align: 'right' }); }      // business assurance: no decision box, so what the client is
       y += 10;
       if (!applies) { noteText(P.condMsg); return; }
-      var blocks = sec.blocks.filter(function (b) { return b.pri === id; }), head = blocks.filter(function (b) { return b.head; })[0], rest = blocks.filter(function (b) { return !b.head; });
-      if (head) {
-        var fields = head.fields.slice();
-        if (P.inline) { var inl = []; rest.forEach(function (b) { if (calc.showIf(b.cond, ctx)) inl = inl.concat(b.fields || []); }); fields = [head.fields[0]].concat(inl, [head.fields[1]]); }      // decision, referral or request, comments
-        fieldsTable(fields, null, !P.inline);                                                      // the decision and the comments side by side, as on the screen
-      }
-      if (off) noteText('The client said this is not a priority. The quote boxes are switched off.');
-      if (P.sum) {
-        var lines = FF.summary.linesFor(state, id).lines;
-        if (lines.length) table({ head: [[{ content: 'Summary' }]], body: lines.map(function (l) { return ['- ' + t(l)]; }), columnStyles: { 0: { cellWidth: CW } } });
-      }
-      if (P.inline) return;
-      var doneL = false, doneS = false;
-      rest.forEach(function (b) {
-        if (b.lane) { if (!doneL) { doneL = true; if (!off) lanesPdf(rest.filter(function (x) { return x.lane; })); } return; }
-        if (b.sqd) { if (!doneS) { doneS = true; if (!off) sqdPdf(rest.filter(function (x) { return x.sqd; })); } return; }
-        blockPdf(b, sec, rest.length === 1);
-      });
+      /* 6.8 (D2-D10): as on the screen: Not discussed one line; Not a priority the reason and a comment; Not sure / Check budget a comment; Priority the comment, the boxes and the status lines. */
+      if (!v) { y += 2; return; }          // retest 8: Not discussed is one line, nothing to fill
+      var cm = schema.fieldsById[P.cm], why = schema.fieldsById['pr_' + id + '_why'];
+      fieldsTableOf(off ? [Object.assign({}, why, { cond: null }), Object.assign({}, cm, { sl: 'Comment' })] : [Object.assign({}, cm, { sl: 'Comment' })], null, true);
+      if (!on) { y += 2; return; }
+      if (id === 'life') lifeQuotesPdf();
+      else if (id === 'biz') bizQuotesPdf();
+      else if (id === 'ra' || id === 'inv') quoteRowsPdf(id === 'ra' ? 'raq' : 'invq', id);
+      else sec.blocks.filter(function (b) { return b.pri === id && !b.head && b.fields; }).forEach(function (b) { if (calc.showIf(b.cond, ctx)) fieldsTable(b.fields); });
+      statusPdf('area.' + id);
       y += 2;
     }
     schema.sections.forEach(function (sec) {

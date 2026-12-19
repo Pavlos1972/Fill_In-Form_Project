@@ -83,7 +83,7 @@ srv.listen(0, async () => {
   ok((await qv()).val === 'R 45 000.00', '1. the Fact Find tab shows R45,000 with no manual step: ' + JSON.stringify(await qv()));
 
   /* 2. the Fact Find tab has unsaved changes: a bar, nothing changed until Reload */
-  await q.fill('[data-f="n_info"]', 'A NOTE TYPED IN THE FACT FIND TAB'); await q.click('h2'); await q.waitForTimeout(300);
+  await q.click('.nav button[data-sec="info"]'); await q.fill('[data-f="n_info"]', 'A NOTE TYPED IN THE FACT FIND TAB'); await q.click('h2'); await q.waitForTimeout(300);
   await satrix(46000); await p.evaluate(() => OV.app.save()); await p.waitForTimeout(900); await q.waitForTimeout(1500);
   const b2 = await qv(), barText = await q.evaluate(() => { const b = document.querySelector('#syncBar'); return b ? b.textContent : ''; });
   ok(b2.bar && /Updated by the Overview - reload/.test(barText) && b2.val === 'R 45 000.00' && b2.info === 'A NOTE TYPED IN THE FACT FIND TAB', '2. with unsaved changes the tab shows the bar and keeps its own: ' + JSON.stringify(b2) + ' ' + barText.slice(0, 90));
@@ -93,7 +93,7 @@ srv.listen(0, async () => {
   ok(r2.val === 'R 46 000.00' && !r2.bar, '2. Reload shows the saved file (R46,000): ' + JSON.stringify(r2));
 
   /* 3. Refresh with a dirty draft older than the file */
-  await q.fill('[data-f="n_info"]', 'AN OLDER UNSAVED NOTE'); await q.click('h2'); await q.waitForTimeout(400);
+  await q.click('.nav button[data-sec="info"]'); await q.fill('[data-f="n_info"]', 'AN OLDER UNSAVED NOTE'); await q.click('h2'); await q.waitForTimeout(400);
   await satrix(47000); await p.evaluate(() => OV.app.save()); await p.waitForTimeout(900);
   await q.reload(); await q.waitForTimeout(3000);
   const r3 = await qv();

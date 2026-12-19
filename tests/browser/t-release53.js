@@ -89,7 +89,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
     const { ctx, p } = await fresh();
     await p.goto('file://' + dir + '/index.html');
     await set(p, 'exp', 'R 38 000.00', 'verify'); await set(p, 'sp_name', 'Marius Zeller', 'verify'); await set(p, 'marital', 'Married out of community (with accrual)');
-    await p.click('.nav button[data-sec="admin"]'); await p.click('#btnVoice'); await p.waitForTimeout(250);
+    await p.click('.nav button[data-sec="mtgnotes"]'); await p.click('#btnVoice'); await p.waitForTimeout(250);
     for (const [txt, w] of [['so your monthly expenses are 38 000 rand, correct?', 'me'], ['yes', 'client'], ['and your husband is Marius Zeller, is that right?', 'me'], ['yes that is right', 'client']]) { await p.evaluate(([t, w]) => FF.app.voiceHear(t, w), [txt, w]); await p.waitForTimeout(200); }
     ok(await p.evaluate(() => [FF.app.state.f.exp.st, FF.app.state.f.sp_name.st].join()) === 'confirmed,confirmed', '4. an amount and a name read back and agreed turn green: ' + await p.evaluate(() => [FF.app.state.f.exp.st, FF.app.state.f.sp_name.st].join()));
     await ctx.close();

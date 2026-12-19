@@ -98,7 +98,7 @@ srv.listen(0, async () => {
 
   /* 3a. a stale Fact Find draft of the same client in this browser, then Studio > Other forms > Fact Find */
   const f0 = await ctx.newPage(); f0.on('dialog', d => d.accept());
-  await f0.goto(base + 'index.html'); await f0.waitForTimeout(700); if (await f0.$('#restoreNew')) await f0.click('#restoreNew');
+  await f0.goto(base + 'index.html'); await f0.waitForTimeout(700); if (await f0.$('#restoreNew')) await f0.click('#restoreNew'); await f0.click('.nav button[data-sec="info"]');
   await f0.fill('[data-f="fname"]', 'Daniel'); await f0.fill('[data-f="sname"]', 'Marsh'); await f0.fill('[data-f="n_info"]', 'AN OLD DRAFT'); await f0.click('h2'); await f0.waitForTimeout(400); await f0.close();
   await p.click('#otherForms summary');
   const [fp] = await Promise.all([ctx.waitForEvent('page'), p.click('#linkFF')]);

@@ -23,8 +23,9 @@ test('the nine priority areas are numbered 1 to 9 in the order they appear; Busi
   assert.deepStrictEqual(order, dec.map(p => p.id), 'the areas are on the page in the order of their numbers');
 });
 
-test('the Priorities to be Focused on box is the first thing on the Client priorities page, and is not a voice box', () => {
-  const b = prio.blocks[0];
+test('the Priorities to be Focused on box is kept in the file, off screen (6.8: the colour strip is first), and is not a voice box', () => {
+  assert.ok(prio.blocks[0].prioStrip, 'the strip of chips is the first thing on the page (6.8, D1)');
+  const b = prio.blocks[1]; assert.ok(b.hide && b.cond && b.cond.never, 'off screen, kept in the file');
   assert.strictEqual(b.title, 'Priorities to be Focused on'); assert.ok(b.focus && b.fields.length === 1 && b.fields[0].id === 'focus' && b.fields[0].t === 'area' && b.fields[0].opt);
   const idx = V.buildIndex(schema); assert.ok(!idx.byId.focus && !idx.notes.some(n => n.id === 'focus'), 'voice never writes in it');
   assert.strictEqual(fresh().f.focus.v, '', 'empty at first');

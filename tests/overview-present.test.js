@@ -148,7 +148,7 @@ test('the design: white, the Wealth Revolution blue and orange, rounded 16px cor
   assert.ok(/class="plogo" src="assets\/logo\.png"/.test(js) && /\.plogo/.test(css), 'the logo in the top bar');
   assert.ok(/Client Overview \\u00b7 Presentation \\u00b7/.test(js), 'the top bar says "Client Overview · Presentation · date"');
   assert.ok(/\.pbar \{[^}]*border-radius: var\(--r\)[^}]*box-shadow/.test(css) && /\.ptabs \{[^}]*border-radius: var\(--r\)/.test(css) && /\.ptw \{[^}]*border-radius: var\(--r\)/.test(css) && /\.pcard \{[^}]*border-radius: var\(--r\)/.test(css) && /\.ocard \{[^}]*border-radius: var\(--r\)/.test(css), 'rounded top bar, tab bar, cards and tables');
-  assert.ok(/\.ptab \{[^}]*border-radius: 999px/.test(css) && /\.ptab\.on \{[^}]*background: var\(--wr\)[^}]*inset 0 -3px 0 var\(--or\)/.test(css), 'pill tabs, the current one WR blue with an orange underline');
+  assert.ok(/\.ptab \{[^}]*border-radius: 999px/.test(css) && /\.ptab\.on \{[^}]*background: var\(--wr(?:-deep)?\)[^}]*inset 0 -3px 0 var\(--or\)/.test(css), 'pill tabs, the current one WR blue with an orange underline (deep WR blue since Studio 3.10.66, cosmetic 4)');
   assert.ok(/\.ptbl td \{[^}]*border: 1px solid var\(--grid\)/.test(css) && /\.ptbl th \{[^}]*background: var\(--wr-head\)/.test(css), 'a firm grid on every cell and the light blue header');
   assert.ok(/tr\.tot td \{ background: #fdefe0/.test(css) && /tr\.prem td \{ background: var\(--wr-soft\)/.test(css), 'light orange totals, a blue premium bar');
   assert.ok(/\.pcard\.soft/.test(css) && /\.pcard\.bright:hover \{ transform: translateY/.test(css) && !/\.pcard\.soft:hover/.test(css), 'statement cards are soft grey with no hover lift; the others lift');
@@ -285,7 +285,7 @@ test('there is no voice in the Presentation: no microphone, no listener, no spok
   assert.ok(at('ov-calc.js') < at('ov-pres.js') && at('ov-pres.js') < at('ov-ui.js') && at('ov-ui.js') < at('ov-present.js') && at('folders-ui.js') < at('ov-present.js'), 'scripts in the right order');
   const ui = app('js/ov-present.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/anthropic|voiceBackend|voice-ai|messages\.create|api\.openai|fetch\(/i.test(ui), 'the Presentation never calls Claude or any service');
-  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65))?)$/.test(require('../app/js/ov-schema.js').pageVersion));
+  assert.ok(/^(1\.[0123456789]|2\.[0123456789]|3\.[0123456789](?:\.[123456])?|3\.10(?:\.(?:[123456789]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66))?)$/.test(require('../app/js/ov-schema.js').pageVersion));
 });
 
 test('the Presentation reads the overview and never writes to it', () => {

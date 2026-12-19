@@ -61,7 +61,8 @@
   function HEAD(id) {
     return { pri: id, head: 1, layout: 'g12', fields: [
       { id: 'pr_' + id, l: TITLES[id] + ': client decision', sl: 'Client decision', t: 'sel', o: CAN_THINK[id] ? [PRIORITY, UNSURE, BUDGET, NOT_PRIORITY] : [PRIORITY, NOT_PRIORITY], s: 6 },
-      { id: 'pr_' + id + '_cm', l: TITLES[id] + ': comments (the reason, or your instructions)', sl: 'Comments (reason or instructions)', t: 'area', rows: 3, s: 6 }
+      { id: 'pr_' + id + '_cm', l: TITLES[id] + ': comments (the reason, or your instructions)', sl: 'Comments (reason or instructions)', t: 'area', rows: 3, s: 6 },
+      { id: 'pr_' + id + '_why', l: TITLES[id] + ': reason it is not a priority', sl: 'Reason', t: 'sel', o: WHY, opt: 1, voice: 1, cond: { f: 'pr_' + id, eq: NOT_PRIORITY }, s: 6 }          // 6.8 (D3): Not a priority asks the reason
     ] };
   }
 
@@ -105,18 +106,43 @@
   var WAIT = ['7 days', '14 days', '1 month', '3 months', 'Other'];
   var MEETING_TYPES = ['Teams Meeting', 'Telephonic Meeting', 'Physical Meeting', 'Other'];
   var APPT_OUTCOMES = ['Completed', 'Did not meet with the client', 'Cancelled by the client', 'Rescheduled'];
+  /* 6.8 (the Fact Find life cycle, Paul 19/12): the reason a client says no (Not a priority), the quote kinds of a business card, the insurer of a quote card (BrightRock Fractured is the
+     lane of the BrightRock Risk Calculation page; every other choice a standard quote), the purpose and product of an RA quote row, and the kinds of a meeting entry. */
+  var WHY = ['Can\u2019t afford', 'Not interested', 'Already in place', 'Cancelling the product', 'Other'];
+  var BIZ_QKIND = ['New business', 'Servicing', 'Like-for-like'];
+  var BR_FRACT = 'BrightRock Fractured', CARD_INS = [BR_FRACT].concat(INS_STD);
+  var RA_PURPOSE = ['Retirement', 'Tax saving', 'Transfer / preservation', 'Other'], RA_PRODUCT = ['Retirement annuity', 'Preservation fund', 'Other'];
+  var MTG_KIND = ['Fact Find meeting', 'Follow-up meeting', 'Review meeting', 'Telephone call', 'E-mail', 'Other'];
+  var CARD_KINDS = { fna: 'FNA', sf: 'Shortfall', lfl: 'Like-for-like', red: 'Reduced', chg: 'Benefit change' }, CARD_ORDER = ['fna', 'sf', 'lfl', 'red', 'chg'];
+  var BIZ_COVERS = { bs: 'Buy & Sell', cl: 'Contingent liability', km: 'Keyman' }, BIZ_ORDER = ['bs', 'cl', 'km'];
 
   var sections = [
-    { id: 'info', title: 'Client info', roomy: 1, fit: 1, blocks: [
+    /* 6.8 (B, Paul 19/12): Meeting info, the first page. One Meeting line (Date = the FIRST meeting of the year: before it, the booked first appointment), the stamps of the meetings held (newest on top,
+       worked out from Meeting notes, never typed) and the Follow-up meeting line (the next meeting booked: cleared when its notes arrive). Off screen, kept in the file: the earlier Meetings held and
+       Previous appointments lists (they became Meeting notes entries) and the LOA question (now a 1. Paperwork action point). */
+    { id: 'mtginfo', title: 'Meeting info', roomy: 1, fit: 1, blocks: [
       { title: 'Meeting', layout: 'g12', fields: [
-        { id: 'consent', l: 'Consent to record and transcribe', t: 'sel', o: YN, s: 3 },
-        { id: 'date', l: 'Date completed', t: 'txt', date: 1, cal: 1, preset: '@today', s: 3 },
+        { id: 'consent', l: 'Consent to record', vl: 'Consent to record and transcribe', t: 'sel', o: YN, s: 2 },
+        { id: 'date', l: 'First meeting completed', t: 'txt', date: 1, cal: 1, opt: 1, s: 3 }          /* retest 11a: empty on a new file (the first appointment booked, or the first meeting, fills it) */,
         { id: 'meet', l: 'Type of meeting', t: 'sel', o: MEETING_TYPES, preset: 'Teams Meeting', s: 3 },
-        { id: 'ref', l: 'Referral from', t: 'sel', o: ['D&R Marketing', 'Current client', 'Referral prospect', 'Spouse', 'Other'], s: 3 },
-        { id: 'on_call', l: 'Others on the call', t: 'txt', opt: 1, voice: 1, hint: 'e.g. Mariette (the client\u2019s spouse)', s: 12 }
+        { id: 'ref', l: 'Referral from', t: 'sel', o: ['D&R Marketing', 'Current client', 'Referral prospect', 'Spouse', 'Other'], s: 2 },
+        { id: 'on_call', l: 'Others on the call', t: 'txt', opt: 1, voice: 1, hint: 'e.g. spouse', s: 2 }
       ] },
-      /* Meetings held (4.0): a Fact Find done over two or three meetings. Empty while there has been one meeting (Date completed and Type of meeting say it); "Add another meeting" makes the meeting so far meeting 1 and adds today as the next. Date completed is always the date of the last meeting. */
-      { list: 'meetings' },
+      { title: 'Meetings held', stamps: 1, notitle: 1 },
+      { title: 'Follow-up meeting', layout: 'g12', followup: 1, fields: [
+        { id: 'next_appt', l: 'Follow-up meeting (date)', sl: 'Date', t: 'txt', date: 1, cal: 1, hint: 'e.g. 05/11/2026', s: 3 },
+        { id: 'next_day', l: 'Follow-up meeting (day)', sl: 'Day', t: 'txt', calc: 'weekday', s: 3 },
+        { id: 'next_time', l: 'Follow-up meeting (time)', sl: 'Time', t: 'txt', time: 1, hint: 'e.g. 14:30', s: 3 },
+        { id: 'fu_meet', l: 'Follow-up meeting (type)', sl: 'Type', t: 'sel', o: MEETING_TYPES, opt: 1, voice: 1, s: 3 }
+      ] },
+      { title: 'Kept from earlier forms', hide: 1, cond: { never: 1 }, fields: [
+        { id: 'loa', l: 'Can we send you a LOA to sign?', t: 'sel', o: ['Yes', 'No', 'Not now'] }
+      ] },
+      { list: 'meetings', hide: 1, cond: { never: 1 } },
+      { list: 'appts', hide: 1, cond: { never: 1 } }
+    ] },
+
+    { id: 'info', title: 'Client info', roomy: 1, fit: 1, blocks: [
       { title: 'Client', layout: 'g12', fields: [
         { id: 'fname', l: 'First name', t: 'txt', s: 3 },
         { id: 'sname', l: 'Surname', t: 'txt', risky: 1, s: 3 },
@@ -308,37 +334,44 @@
     /* Client priorities identified: what is recommended to the client, area by area. Each area has a decision (priority, or not a priority), a box for the reason or instructions,
        a short summary of what the client has now (written from the rest of the form, see summary.js) and the quotes and referrals that belong to it. The earlier advisor pages are merged in here. */
     { id: 'prio', adv: 1, title: 'Client priorities and quotes needed', intro: 'What the client decides, area by area, and what we need to quote or refer. A priority turns the area green, not a priority red, and "not sure" or "check the budget" yellow.', blocks: [
-      { title: 'Priorities to be Focused on', focus: 1, fields: [{ id: 'focus', l: 'What is needed for each green priority', t: 'area', wide: 1, opt: 1, nonotes: 1, heads: 'focus', rows: 10 }] },
+      { prioStrip: 1 },          // 6.8 (D1): one strip of chips, an area each, in its colour (the Priorities to be Focused on box below is kept in the file, off screen)
+      { title: 'Priorities to be Focused on', focus: 1, hide: 1, cond: { never: 1 }, fields: [{ id: 'focus', l: 'What is needed for each green priority', t: 'area', wide: 1, opt: 1, nonotes: 1, heads: 'focus', rows: 10 }] },
       HEAD('life'),
       /* The two kinds of quote, side by side: BrightRock Fractured (built on the BrightRock Risk Calculation page, so BrightRock is the only insurer) and Standard (any insurer, BrightRock too). Each has the same three rows,
          FNA, Shortfall and Reduced. lane / row place a block in that grid; vl is the label voice and Claude use, so the two kinds of the same quote are told apart. */
       { pri: 'life', lane: 'br', row: 'fna', title: 'FNA quote', note: BR_BASIS.fna, layout: 'g12', fields: [
         { id: 'bf_fna_req', l: 'FNA quote', vl: 'BrightRock Fractured FNA quote', t: 'sel', o: FNA_REQ, s: 6 },
-        { id: 'bf_fna_type', l: 'Type of quote', vl: 'BrightRock Fractured FNA type of quote', t: 'sel', o: QTYPE, cond: BF_FNA_ON, s: 6 }
+        { id: 'bf_fna_type', l: 'Type of quote', vl: 'BrightRock Fractured FNA type of quote', t: 'sel', o: QTYPE, cond: BF_FNA_ON, s: 6 },
+        { id: 'bf_fna_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured FNA policy or CP number', t: 'txt', opt: 1, voice: 1, cond: BF_FNA_ON, s: 12 }
       ] },
       { pri: 'life', lane: 'std', row: 'fna', title: 'FNA quote', layout: 'g12', fields: [
         { id: 'fna_req', l: 'FNA quote', vl: 'Standard FNA quote', t: 'sel', o: FNA_REQ, s: 6 },
         { id: 'fna_type', l: 'Type of quote', vl: 'Standard FNA type of quote', t: 'sel', o: QTYPE, cond: FNA_ON, s: 6 },
-        { id: 'fna_ins', l: 'Insurer(s)', vl: 'Standard FNA insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: FNA_ON, s: 12 }
+        { id: 'fna_ins', l: 'Insurer(s)', vl: 'Standard FNA insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: FNA_ON, s: 12 },
+        { id: 'fna_pol', l: 'Policy or CP number', vl: 'Standard FNA policy or CP number', t: 'txt', opt: 1, voice: 1, cond: FNA_ON, s: 12 }
       ] },
       { pri: 'life', lane: 'br', row: 'sf', title: 'Shortfall quote', note: BR_BASIS.sf, cond: HAS_GROUP, condMsg: NO_GROUP, pdfMsg: 1, layout: 'g12', fields: [
         { id: 'bf_sf_req', l: 'Shortfall quote', vl: 'BrightRock Fractured shortfall quote', t: 'sel', o: REQ, s: 6 },
-        { id: 'bf_sf_type', l: 'Type of quote', vl: 'BrightRock Fractured shortfall type of quote', t: 'sel', o: QTYPE, cond: BF_SF_ON, s: 6 }
+        { id: 'bf_sf_type', l: 'Type of quote', vl: 'BrightRock Fractured shortfall type of quote', t: 'sel', o: QTYPE, cond: BF_SF_ON, s: 6 },
+        { id: 'bf_sf_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured shortfall policy or CP number', t: 'txt', opt: 1, voice: 1, cond: BF_SF_ON, s: 12 }
       ] },
       { pri: 'life', lane: 'std', row: 'sf', title: 'Shortfall quote', cond: HAS_GROUP, condMsg: NO_GROUP, layout: 'g12', fields: [
         { id: 'sf_req', l: 'Shortfall quote', vl: 'Standard shortfall quote', t: 'sel', o: REQ, s: 6 },
         { id: 'sf_type', l: 'Type of quote', vl: 'Standard shortfall type of quote', t: 'sel', o: QTYPE, cond: SF_ON, s: 6 },
-        { id: 'sf_ins', l: 'Insurer(s)', vl: 'Standard shortfall insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: SF_ON, s: 12 }
+        { id: 'sf_ins', l: 'Insurer(s)', vl: 'Standard shortfall insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: SF_ON, s: 12 },
+        { id: 'sf_pol', l: 'Policy or CP number', vl: 'Standard shortfall policy or CP number', t: 'txt', opt: 1, voice: 1, cond: SF_ON, s: 12 }
       ] },
       /* 5.9 (Paul, 13:22; option A chosen 13:52): a like-for-like quote matches the client's current policy schedule (the cover as it stands now). */
       { pri: 'life', lane: 'br', row: 'lfl', title: 'Like-for-like quote', note: 'BR Like-for-like Quote based on the current policy schedule', layout: 'g12', fields: [
         { id: 'bf_lfl_req', l: 'Like-for-like quote', vl: 'BrightRock Fractured like-for-like quote', t: 'sel', o: REQ, s: 6 },
-        { id: 'bf_lfl_type', l: 'Type of quote', vl: 'BrightRock Fractured like-for-like type of quote', t: 'sel', o: QTYPE, cond: { f: 'bf_lfl_req', eq: 'Request a quote' }, s: 6 }
+        { id: 'bf_lfl_type', l: 'Type of quote', vl: 'BrightRock Fractured like-for-like type of quote', t: 'sel', o: QTYPE, cond: { f: 'bf_lfl_req', eq: 'Request a quote' }, s: 6 },
+        { id: 'bf_lfl_pol', l: 'Policy or CP number', vl: 'BrightRock Fractured like-for-like policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'bf_lfl_req', eq: 'Request a quote' }, s: 12 }
       ] },
       { pri: 'life', lane: 'std', row: 'lfl', title: 'Like-for-like quote', layout: 'g12', fields: [
         { id: 'lfl_req', l: 'Like-for-like quote', vl: 'Standard like-for-like quote', t: 'sel', o: REQ, s: 6 },
         { id: 'lfl_type', l: 'Type of quote', vl: 'Standard like-for-like type of quote', t: 'sel', o: QTYPE, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 6 },
-        { id: 'lfl_ins', l: 'Insurer(s)', vl: 'Standard like-for-like insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 12 }
+        { id: 'lfl_ins', l: 'Insurer(s)', vl: 'Standard like-for-like insurers', t: 'multi', multi: 'ins', o: INS_STD, nona: 1, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 12 },
+        { id: 'lfl_pol', l: 'Policy or CP number', vl: 'Standard like-for-like policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'lfl_req', eq: 'Request a quote' }, s: 12 }
       ] },
       { pri: 'life', lane: 'br', row: 'red', title: 'Reduced quotes', note: BR_BASIS.red, list: 'bfred' },
       { pri: 'life', lane: 'std', row: 'red', title: 'Reduced quotes', list: 'redq' },
@@ -347,14 +380,16 @@
       { pri: 'life', lane: 'br', row: 'chg', title: 'Benefit change quote', note: 'BR quote that changes named benefits (no monthly amount): list what to change below', layout: 'g12', fields: [
         { id: 'bf_chg_req', l: 'Benefit change quote', vl: 'BrightRock benefit change quote', t: 'sel', o: REQ, s: 6 },
         { id: 'bf_chg_type', l: 'Type of quote', vl: 'BrightRock benefit change type of quote', t: 'sel', o: QTYPE, cond: CHG_BR_ON, s: 6 },
-        { id: 'bf_chg_pol', l: 'Policy number', vl: 'BrightRock benefit change policy number', t: 'txt', opt: 1, cond: CHG_BR_ON, s: 12 }
-      ], list: 'bfchg', listCond: CHG_BR_ON },
+        { id: 'bf_chg_pol', l: 'Policy or CP number', vl: 'BrightRock benefit change policy or CP number', t: 'txt', opt: 1, voice: 1, cond: CHG_BR_ON, s: 12 },
+        { id: 'bf_chg_what', l: 'What to change', vl: 'BrightRock benefit change: what to change', t: 'area', nonotes: 1, rows: 4, opt: 1, voice: 1, cond: CHG_BR_ON, s: 12 }
+      ], list: 'bfchg', listCond: { never: 1 } },          // 6.8 (D5): What to change is four lines of text; the earlier list is kept in the file, off screen (store.js turns its rows into text)
       { pri: 'life', lane: 'std', row: 'chg', title: 'Benefit change quote', layout: 'g12', fields: [
         { id: 'chg_req', l: 'Benefit change quote', vl: 'Standard benefit change quote', t: 'sel', o: REQ, s: 6 },
         { id: 'chg_type', l: 'Type of quote', vl: 'Standard benefit change type of quote', t: 'sel', o: QTYPE, cond: CHG_ON, s: 6 },
         { id: 'chg_ins', l: 'Insurer', vl: 'Standard benefit change insurer', t: 'sel', o: INS_STD, opt: 1, cond: CHG_ON, s: 6 },
-        { id: 'chg_pol', l: 'Policy number', vl: 'Standard benefit change policy number', t: 'txt', opt: 1, cond: CHG_ON, s: 6 }
-      ], list: 'chgq', listCond: CHG_ON },
+        { id: 'chg_pol', l: 'Policy or CP number', vl: 'Standard benefit change policy or CP number', t: 'txt', opt: 1, voice: 1, cond: CHG_ON, s: 6 },
+        { id: 'chg_what', l: 'What to change', vl: 'Standard benefit change: what to change', t: 'area', nonotes: 1, rows: 4, opt: 1, voice: 1, cond: CHG_ON, s: 12 }
+      ], list: 'chgq', listCond: { never: 1 } },
       /* What to ask for in a standard quote (it used to be the second half of the Risk Calculation page): shown as one table, a row for each cover (sqd groups the four blocks). */
       { pri: 'life', sqd: 'lc', sq: { name: 'Life cover', amt: 'lc_sa', term: ['lc_term', 'lc_termv'], aci: ['lc_aci', 'lc_aciv'], abi: 'lc_abiv', cmt: 'lc_cmt' }, title: 'Life cover: standard', fields: [
         { id: 'lc_sa', money: 1, l: 'Sum assured (R)', t: 'txt', opt: 1 },
@@ -389,19 +424,27 @@
       Object.assign(HEAD('biz'), { cond: BIZ_AREA, grey: 1, nomsg: 1 }),          // review of the finished build: the decision is there only for a business owner, like the area
       { pri: 'biz', cond: HAS_PARTNERS, grey: 1, nomsg: 1, title: 'Buy & Sell', help: 'Partner names, ID numbers, cell numbers and shareholding % come from the Partners and shareholders list on the Occupation page.', fields: [
         { id: 'bs_req', l: 'Buy & Sell quote', t: 'sel', o: REQ },
+        { id: 'bs_qkind', l: 'Buy & Sell: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, voice: 1, cond: { f: 'bs_req', eq: 'Request a quote' } },          // 6.8 (D6)
         { id: 'bs_ins', l: 'Insurer', t: 'sel', free: 1, o: INS },
+        { id: 'bs_pol', l: 'Buy & Sell: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'bs_req', eq: 'Request a quote' } },
         { id: 'bs_value', money: 1, l: 'Agreed cover value (R)', t: 'txt' },
         { id: 'bs_basis', l: 'Basis of value', t: 'sel', o: ['Formal valuation', 'Shareholders agreement', 'Agreed between parties'] },
         { id: 'bs_own', l: 'Partner completes own Fact Find', t: 'sel', o: YN }
       ] },
       { pri: 'biz', cond: BIZ_AREA, grey: 1, nomsg: 1, title: 'Contingent liability', fields: [
         { id: 'cl_req', l: 'Contingent liability quote', t: 'sel', o: REQ },
+        { id: 'cl_qkind', l: 'Contingent liability: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, voice: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
+        { id: 'cl_ins', l: 'Contingent liability: insurer', sl: 'Insurer', t: 'sel', free: 1, o: INS, opt: 1, voice: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
+        { id: 'cl_pol', l: 'Contingent liability: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'cl_req', eq: 'Request a quote' } },
         { id: 'cl_lender', l: 'Lender / credit provider', t: 'txt' },
         { id: 'cl_bal', money: 1, l: 'Loan account balance (R)', t: 'txt' },
         { id: 'cl_life', l: 'Life to be insured', t: 'txt' }
       ] },
       { pri: 'biz', cond: BIZ_AREA, grey: 1, nomsg: 1, title: 'Keyman', fields: [
         { id: 'km_req', l: 'Keyman quote', t: 'sel', o: REQ },
+        { id: 'km_qkind', l: 'Keyman: kind of quote', sl: 'Quote', t: 'sel', o: BIZ_QKIND, opt: 1, voice: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
+        { id: 'km_ins', l: 'Keyman: insurer', sl: 'Insurer', t: 'sel', free: 1, o: INS, opt: 1, voice: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
+        { id: 'km_pol', l: 'Keyman: policy or CP number', sl: 'Policy or CP number', t: 'txt', opt: 1, voice: 1, cond: { f: 'km_req', eq: 'Request a quote' } },
         { id: 'km_name', l: 'Keyman name', t: 'txt' },
         { id: 'km_role', l: 'Keyman role', t: 'txt' },
         { id: 'km_amt', money: 1, l: 'Cover amount (R)', t: 'txt' },
@@ -412,8 +455,8 @@
       HEAD('rgar'),
       { pri: 'rgar', title: 'Retirement goal analysis (RGAR)', help: 'To generate the RGAR report you need the client\'s current or paid-up retirement annuities, pension and/or provident fund(s), and proof of income where there is a pension and/or provident fund.', layout: 'g12', fields: [
         { id: 'rgar_req', l: 'RGAR', t: 'sel', o: ['Request an RGAR', 'Not required'], s: 4 },
-        { id: 'ret_age', l: 'Retirement age', t: 'sel', o: ['50', '55', '60', '65', '70'], s: 4 },
-        { id: 'ret_net', money: 1, l: 'Net amount (today\'s terms) (R p.m.)', t: 'txt', s: 4 }
+        { id: 'ret_age', l: 'When does the client want to retire? (age)', t: 'sel', o: ['50', '55', '60', '65', '70'], s: 4 },
+        { id: 'ret_net', money: 1, l: 'Income wanted at retirement, today\'s terms (R p.m., net)', t: 'txt', s: 4 }
       ] },
       HEAD('inv'),
       { pri: 'inv', title: 'Investment quotes', list: 'invq' },
@@ -477,21 +520,19 @@
       { fields: [N('n_calc', 'Notes', 2)] }
     ] },
 
-    /* Admin: the next appointment (moved here from Client priorities) on the left and, on the right, the action points for the personal assistant (what is still to be asked for, quotes to request, who must contact the client, the follow-up
-       appointment), written from the rest of the form (see actions.js). */
-    { id: 'admin', adv: 1, layout: 'admin', title: 'Admin', blocks: [
-      { title: 'Letter of Authority', left: 1, help: 'The Letter of Authority (LOA) lets us get the policy schedules through Astute: the retirement, investment and risk policy schedules all depend on it.', fields: [
-        { id: 'loa', l: 'Can we send you a LOA to sign?', t: 'sel', o: ['Yes', 'No', 'Not now'] }
-      ] },
-      { title: 'Next appointment', left: 1, layout: 'g12', apptprompt: 1, fields: [
-        { id: 'next_appt', l: 'Next appointment (date)', t: 'txt', date: 1, cal: 1, hint: 'e.g. 05/11/2026', s: 12 },
-        { id: 'next_day', l: 'Next appointment (day)', sl: 'Day', t: 'txt', calc: 'weekday', s: 5 },
-        { id: 'next_time', l: 'Next appointment (time)', sl: 'Time', t: 'txt', time: 1, hint: 'e.g. 14:30', s: 7 }
-      ] },
-      { list: 'appts', left: 1 },
-      { title: 'Action Points for Personal Assistant', actions: 1, fields: [{ id: 'pa_actions', l: 'Action points for Sitamah Nathoo (personal assistant)', t: 'area', wide: 1, opt: 1, nonotes: 1, heads: 'pa', rows: 16 }] },
+    /* 6.8 (E, Paul 19/12): Client history notes (it was Admin: the id stays 'admin'): the Current Client File Summary Notes only. The next appointment moved to Meeting info, the action points to
+       Meeting notes, the LOA question off screen (a 1. Paperwork action point). */
+    { id: 'admin', adv: 1, title: 'Client history notes', blocks: [
       /* Current Client: for a client whose Referral from is Current client only. A skill reads the client's file in AdviceTech (Basic Info) and writes the summary, in points, into this box in the saved file (id cc_notes). Typed by hand too; never filled by voice, and not read for the action points. heads: a line that is all capitals (4 or more characters, not starting with "- ") is shown and printed bold; the text stays plain. */
-      { title: 'Current Client', full: 1, cond: { f: 'ref', eq: 'Current client' }, grey: 1, condMsg: 'Only for a current client: this is active when Referral from (on Client info) is Current client.', fields: [{ id: 'cc_notes', l: 'Current Client File Summary Notes', t: 'area', wide: 1, opt: 1, nonotes: 1, heads: 1, rows: 12 }] }
+      { title: 'Current Client', full: 1, cond: { f: 'ref', eq: 'Current client' }, grey: 1, condMsg: 'Only for a current client: this is active when Referral from (on Meeting info) is Current client.', fields: [{ id: 'cc_notes', l: 'Current Client File Summary Notes', t: 'area', wide: 1, opt: 1, nonotes: 1, heads: 1, rows: 12 }] }
+    ] },
+
+    /* 6.8 (F, Paul 19/12): Meeting notes, the last page: the year in short (drafted by the last summary skill, ticked by Paul), the action points for Sitamah of the latest meeting (in the ten headings,
+       rule 15; an earlier meeting's points with Done / Open / Closed) and every meeting of the year, newest on top, with its notes in full. Never filled by voice. */
+    { id: 'mtgnotes', adv: 1, title: 'Meeting notes', blocks: [
+      { title: 'Concluding statement', fields: [{ id: 'year_short', l: 'Concluding statement', t: 'area', wide: 1, opt: 1, nonotes: 1, rows: 3, hint: 'Two or three lines on the client\u2019s year, drafted by the last summary and ticked by you.' }] },
+      { title: 'Action Points for Personal Assistant', actions: 1, fields: [{ id: 'pa_actions', l: 'Action points for Sitamah Nathoo (personal assistant)', t: 'area', wide: 1, opt: 1, nonotes: 1, heads: 'pa', rows: 16 }] },
+      { title: 'Meetings of the year', mtg: 1, list: 'mtg' }
     ] }
   ];
 
@@ -534,6 +575,10 @@
 
   /* Lists that grow. cards: show each row as a spread-out card (and in the PDF as its own block).
      sum: columns that get a total.  calc: a column worked out from other columns. */
+  var SIZED = ['A specific spend', 'The client\'s current spend'];
+  /* 6.8: the columns of a card's quote details, named as the earlier boxes they mirror (lc_* life cover, pd_* disability, ips_* income protection, dds_* dread disease) and with the same choices. */
+  var QDET_COLS = [];
+  ['lc', 'pd', 'ip', 'dd'].forEach(function (g) { sections.forEach(function (sec) { sec.blocks.forEach(function (b) { if (b.sqd !== g) return; b.fields.forEach(function (f) { var c = { k: f.id, l: f.l, g: g }; ['o', 'money', 'pct', 'preset'].forEach(function (x) { if (f[x]) c[x] = f[x]; }); if (f.t === 'area') c.t = 'area'; QDET_COLS.push(c); }); }); }); });
   var lists = {
     risk: { need: 1, title: 'Existing personal risk policies', add: 'Add policy', cols: [
       { k: 'prov', l: 'Provider', o: INS, free: 1 }, { k: 'spend', money: 1, l: 'Spend (R p.m.)', num: 1 }, { k: 'broker', l: 'Broker on record', o: BROKER, def: DEFAULT_BROKER }, { k: 'notes', l: 'Notes' }
@@ -582,20 +627,41 @@
       { k: 'stage', l: 'Education stage', o: STAGES }, { k: 'cost', money: 1, l: 'Childcare (R p.m.)', num: 1 }
     ], sum: { cost: 'Total childcare' } },
     bfred: { dense: 1, cards: 'Reduced quote', title: 'Reduced quotes (BrightRock Fractured)', add: 'Add reduced quote', cols: [
-      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'size', l: 'Sized at', o: ['A specific spend', 'The client\'s current spend'] }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }
+      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'size', l: 'Sized at', o: SIZED }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 },
+      { k: 'pol', l: 'Policy or CP number' }, { k: 'rid', l: 'Card', hide: 1 }          // 6.8: the card's own number (the quote card it mirrors) and its Policy / CP number
     ], sum: {} },
     redq: { dense: 1, cards: 'Reduced quote', title: 'Reduced quotes (Standard)', add: 'Add reduced quote', cols: [
-      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'ins', l: 'Insurer', o: INS_STD, free: 1 }, { k: 'size', l: 'Sized at', o: ['A specific spend', 'The client\'s current spend'] }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }
+      { k: 'req', l: 'Request', o: REQ }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'ins', l: 'Insurer', o: INS_STD, free: 1 }, { k: 'size', l: 'Sized at', o: SIZED }, { k: 'amt', money: 1, l: 'Monthly amount (R p.m.)', num: 1 },
+      { k: 'pol', l: 'Policy or CP number' }, { k: 'rid', l: 'Card', hide: 1 }
     ], sum: {} },
     bfchg: { dense: 1, cards: 'Change', title: 'What to change (BrightRock benefit change quote)', add: 'Add a change', cols: CHG_COLS, sum: {} },
     chgq: { dense: 1, cards: 'Change', title: 'What to change (Standard benefit change quote)', add: 'Add a change', cols: CHG_COLS, sum: {} },
     raq: { dense: 1, cards: 'RA quote', title: 'Retirement annuity quotes', add: 'Add RA quote', cols: [
-      { k: 'req', l: 'Request', o: REQ }, { k: 'ins', l: 'Insurer', o: INS_INV, free: 1 },
-      { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 }
+      { k: 'req', l: 'Request', o: REQ }, { k: 'purpose', l: 'Purpose', o: RA_PURPOSE, def: 'Retirement' }, { k: 'product', l: 'Product', o: RA_PRODUCT, def: 'Retirement annuity' }, { k: 'ins', l: 'Insurer', o: INS_INV },
+      { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'aci', l: 'ACI', o: ACI }, { k: 'aciv', l: 'ACI value', pct: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 },
+      { k: 'rid', l: 'Row', hide: 1 }          // 6.8 (D7): Purpose, Product, ACI and ACI value; rid: the row's own number for its status lines
     ], sum: {} },
     invq: { dense: 1, cards: 'Investment quote', title: 'Investment quotes', add: 'Add investment quote', cols: [
       { k: 'req', l: 'Request', o: REQ }, { k: 'purpose', l: 'Purpose', o: ['Children\'s education', 'General investing'] }, { k: 'product', l: 'Product', o: ['Tax-free savings', 'Endowment', 'Unit trust / voluntary funds', 'Living annuity', 'Offshore', 'Other'] },
-      { k: 'ins', l: 'Insurer', o: INS_INV, free: 1 }, { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 }
+      { k: 'ins', l: 'Insurer', o: INS_INV }, { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'aci', l: 'ACI', o: ACI }, { k: 'aciv', l: 'ACI value', pct: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 },
+      { k: 'rid', l: 'Row', hide: 1 }
+    ], sum: {} },
+    /* 6.8 (Q3, Paul 19/12, rule 46): the quote cards of Client priorities, one row each, any number of any kind, one insurer per card. key: the card's key for its details and status lines
+       (life.fna, life.redq.<rid>, biz.km ...), set when the card is made and never changed. kind: fna / sf / lfl / red / chg (Personal risk) or bs / cl / km (Business: the cover). lane: br
+       (BrightRock Fractured), std or biz. The first card of each kind and lane is written into the earlier boxes as well (bf_fna_req, fna_req, fna_ins ...; bfred / redq rows; bs_ / cl_ / km_) so
+       the skills and the Studio keep reading them (store.cardsMirror). */
+    rq: { novoice: 1, title: 'Quotes to ask for', add: 'Add a quote', cols: [
+      { k: 'key', l: 'Card' }, { k: 'rid', l: 'Card number' }, { k: 'kind', l: 'Quote' }, { k: 'lane', l: 'Lane' }, { k: 'ins', l: 'Insurer', o: CARD_INS, free: 1 },
+      { k: 'pol', l: 'Policy or CP number' }, { k: 'type', l: 'Type of quote', o: QTYPE }, { k: 'size', l: 'Sized at', o: SIZED }, { k: 'amt', money: 1, l: 'Amount (R p.m.)', num: 1 }, { k: 'what', l: 'What to change', t: 'area' }
+    ], sum: {} },
+    /* 6.8 (Q1 / Q2, Paul 19/12): the quote details per benefit of each quote card (every card but BrightRock Fractured, business cards too), one row per card, keyed by the card's key. The
+       first standard card's details are written into lc_* / pd_* / ips_* / dds_* too (store.cardsMirror); a business card's never are. */
+    qdet: { novoice: 1, title: 'Quote details per benefit', add: 'Add details', cols: [{ k: 'key', l: 'Card' }].concat(QDET_COLS), sum: {} },
+    /* 6.8 (F4, Paul 19/12): the meetings of the year, one entry each, written by the summary skills (or typed): date, time, type, length, kind, source (the transcript or summary it came from),
+       the gist, the notes in full, that meeting's action points and, once a later meeting has been held, what came of each point. Never filled by voice. */
+    mtg: { novoice: 1, cards: 'Meeting', title: 'Meetings of the year', add: 'Add a meeting\u2019s notes', empty: 'No meeting notes yet. The summary skills add an entry for each meeting held; you can add one by hand.', cols: [
+      { k: 'date', l: 'Date', date: 1, cal: 1 }, { k: 'time', l: 'Time' }, { k: 'type', l: 'Type of meeting', o: MEETING_TYPES }, { k: 'length', l: 'Length' }, { k: 'kind', l: 'Kind', o: MTG_KIND, free: 1 },
+      { k: 'source', l: 'Source' }, { k: 'gist', l: 'In short', wide: 1 }, { k: 'notes', l: 'Notes', t: 'area', wide: 1 }, { k: 'pa', l: 'Action points', t: 'area', wide: 1 }, { k: 'pa_state', l: 'What came of the action points', t: 'area', wide: 1 }
     ], sum: {} }
   };
 
@@ -614,5 +680,5 @@
   var byId = {};
   sections.forEach(function (s) { s.blocks.forEach(function (b) { (b.fields || []).forEach(function (f) { byId[f.id] = f; }); }); });
 
-  return { version: '6.7.2', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId };
+  return { version: '6.8', released: 'December 2026', sections: sections, lists: lists, panels: panels, panelsById: panelsById, advisor: ADVISOR, brBasis: BR_BASIS, areaTitle: areaTitle, psClient: PS_CLIENT, defaultBroker: DEFAULT_BROKER, psNoSend: PS_NOSEND, psSaved: PS_SAVED, psNone: PS_NONE, psClientOld: PS_CLIENT_OLD, PRIORITY: PRIORITY, NOT_PRIORITY: NOT_PRIORITY, NOT_PRIORITY_OLD: NOT_PRIORITY_OLD, UNSURE: UNSURE, BUDGET: BUDGET, fieldsById: byId, WHY: WHY, BIZ_QKIND: BIZ_QKIND, BR_FRACT: BR_FRACT, CARD_INS: CARD_INS, CARD_KINDS: CARD_KINDS, CARD_ORDER: CARD_ORDER, BIZ_COVERS: BIZ_COVERS, BIZ_ORDER: BIZ_ORDER, QDET_COLS: QDET_COLS, MTG_KIND: MTG_KIND, CAN_THINK: CAN_THINK, NO_GROUP_MSG: NO_GROUP };
 });

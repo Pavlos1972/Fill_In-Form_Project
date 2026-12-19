@@ -35,13 +35,14 @@ test('the day of the week follows the date', () => {
   set(s, 'next_appt', 'soon'); assert.strictEqual(calc.field('weekday', ctx(s)), '');
 });
 
-test('the Next appointment block has the date on a row of its own, then the day (calculated) and the time side by side', () => {
-  const admin = schema.sections.find(x => x.id === 'admin'), b = admin.blocks.find(x => x.title === 'Next appointment');
-  assert.deepStrictEqual(b.fields.map(f => f.id), ['next_appt', 'next_day', 'next_time']);
+test('the Follow-up meeting line (6.8, Meeting info): date, day (calculated), time and type of meeting on one line', () => {
+  const mi = schema.sections.find(x => x.id === 'mtginfo'), b = mi.blocks.find(x => x.title === 'Follow-up meeting');
+  assert.deepStrictEqual(b.fields.map(f => f.id), ['next_appt', 'next_day', 'next_time', 'fu_meet']);
   assert.strictEqual(b.layout, 'g12');
   assert.ok(schema.fieldsById.next_day.calc === 'weekday');
   assert.ok(schema.fieldsById.next_time.time && !schema.fieldsById.next_time.calc);
-  assert.deepStrictEqual(b.fields.map(f => f.s), [12, 5, 7]);
+  assert.deepStrictEqual(b.fields.map(f => f.s), [3, 3, 3, 3]);
+  assert.deepStrictEqual(schema.fieldsById.fu_meet.o, schema.fieldsById.meet.o, 'the follow-up meeting has the same kinds as the meeting');
   assert.deepStrictEqual([schema.fieldsById.next_day.sl, schema.fieldsById.next_time.sl], ['Day', 'Time'], 'short labels on the screen and the PDF; the full ones stay for voice and the checks');
 });
 
@@ -58,10 +59,10 @@ test('a time is kept as 24-hour wherever it comes from, and a file without one o
 test('Checks: a date with no time, a time that cannot be read, and a time with no date', () => {
   const s = fresh();
   assert.deepStrictEqual([at(s, 'next_appt').length, at(s, 'next_time').length], [0, 0], 'nothing set, nothing said');
-  set(s, 'next_appt', '05/11/2099'); assert.match(at(s, 'next_time')[0].msg, /Add the time of the next appointment/);
+  set(s, 'next_appt', '05/11/2099'); assert.match(at(s, 'next_time')[0].msg, /Add the time of the follow-up meeting/);
   set(s, 'next_time', '14:30'); assert.strictEqual(at(s, 'next_time').length, 0);
   set(s, 'next_time', 'after lunch'); assert.match(at(s, 'next_time')[0].msg, /Time not recognised\. Use, for example, 14:30 or 2:30 pm/);
-  set(s, 'next_appt', ''); set(s, 'next_time', '14:30'); assert.match(at(s, 'next_appt')[0].msg, /Add the date of the next appointment/);
+  set(s, 'next_appt', ''); set(s, 'next_time', '14:30'); assert.match(at(s, 'next_appt')[0].msg, /Add the date of the follow-up meeting/);
 });
 
 test('the action point names the day, the date and the time, and says what is still to be agreed', () => {

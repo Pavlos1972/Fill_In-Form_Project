@@ -82,7 +82,7 @@ test('(B) Paul 16/12: a product the client is cancelling is Not a priority, with
   assert.strictEqual(r.find(a => a.field === 'pr_med_cm').value, 'Medical aid is going to be cancelled.');
   assert.ok(!r.some(a => a.field === 'pr_egar_cm'), 'the cancelling sentence is the medical aid\'s, not the education one\'s');
   const t = guard([{ do: 'fill', field: 'pr_st', value: 'Not a priority' }], 'And short-term insurance will be canceled.');
-  assert.deepStrictEqual(t.map(a => [a.field, a.value]), [['pr_st', 'Not a priority'], ['pr_st_cm', 'Short-term insurance will be cancelled.']]);
+  assert.deepStrictEqual(t.map(a => [a.field, a.value]), [['pr_st', 'Not a priority'], ['pr_st_cm', 'Short-term insurance will be cancelled.'], ['pr_st_why', 'Cancelling the product']]);          // 6.8 (D3): the Reason too
   const kept = V.guardLine([{ do: 'fill', field: 'pr_st', value: 'Not a priority' }], { text: 'Short-term will be cancelled.', who: 'adviser', prev: [], value: id => (id === 'pr_st_cm' ? 'Moving to a new broker.' : '') });
   assert.ok(!kept.some(a => a.field === 'pr_st_cm'), 'a comment already there is kept');
   assert.match(require('fs').readFileSync(base + '/js/voice-ai.js', 'utf8'), /cancelling or stopping[^']*NOT a priority/);
@@ -107,8 +107,8 @@ test('(D) "this one has to be removed" on the Debts page names the open or the o
 });
 
 test('versions: Fact Find 6.7.2 on all four pages, tags 20261216a', () => {
-  assert.strictEqual(schema.version, '6.7.2'); assert.strictEqual(require(base + '/js/build.js').BUILD, '6.7.2');
+  assert.ok(['6.7.2', '6.8'].includes(schema.version)); assert.strictEqual(require(base + '/js/build.js').BUILD, schema.version);          // 6.8 followed
   const h = n => require('fs').readFileSync(base + '/' + n, 'utf8');
-  ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(h(n).includes('<meta name="wr-build" content="6.7.2">'), n); assert.ok(h(n).includes('js/build.js?v=20261216a'), n); });
-  ['schema', 'actions', 'voice', 'voice-ai', 'ui'].forEach(f => assert.ok(h('index.html').includes('js/' + f + '.js?v=20261216a'), f));
+  ['index.html', 'overview.html', 'short-risk.html', 'capture-sheet.html'].forEach(n => { assert.ok(h(n).includes('<meta name="wr-build" content="' + schema.version + '">'), n); assert.ok(/js\/build\.js\?v=(?:20261216a|20261219b)/.test(h(n)), n); });
+  ['schema', 'actions', 'voice', 'voice-ai', 'ui'].forEach(f => assert.ok(new RegExp('js/' + f + '\\.js\\?v=(?:20261216a|20261219b)').test(h('index.html')), f));
 });

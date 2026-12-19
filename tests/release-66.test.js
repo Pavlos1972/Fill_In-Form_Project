@@ -34,10 +34,10 @@ test('(D) voice sends a legacy plan to the Medical, will & short-term page; the 
   const ui = app('js/ui.js'), fn = ui.slice(ui.indexOf('function vmToLegacy('), ui.indexOf('function vmToLegacy(') + 1200);
   assert.match(fn, /sec: 'other'/, 'the screen is told the block is on Medical, will & short-term');
   const R = require(APP + '/js/review.js'), ids = [];
-  schema.sections.forEach(sc => (sc.blocks || []).forEach(b => (b.fields || []).forEach(f => { if ({ prio: 1, calc: 1, admin: 1 }[sc.id] || /^n_/.test(f.id)) ids.push(f.id); })));
+  schema.sections.forEach(sc => (sc.blocks || []).forEach(b => (b.fields || []).forEach(f => { if ({ prio: 1, calc: 1, admin: 1, mtgnotes: 1 }[sc.id] || /^n_/.test(f.id) || R.MEETING_INFO.includes(f.id)) ids.push(f.id); })));
   assert.deepStrictEqual(R.MEETING_IDS, ids); assert.ok(R.MEETING_IDS.indexOf('n_legacy') === R.MEETING_IDS.indexOf('n_will') + 1);
-  assert.ok(['6.6', '6.7', '6.7.1', '6.7.2'].includes(schema.version)); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);
-  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="6\.(?:6|7|7\.[12])">/, f));
-  assert.match(app('index.html'), /js\/schema\.js\?v=202612(?:09d|14b|15c|16a)/); assert.match(app('index.html'), /js\/review\.js\?v=202612(?:09d|14b)/);
+  assert.ok(['6.6', '6.7', '6.7.1', '6.7.2', '6.8'].includes(schema.version)); assert.strictEqual(require(APP + '/js/build.js').BUILD, schema.version);
+  ['index.html', 'short-risk.html', 'capture-sheet.html', 'overview.html'].forEach(f => assert.match(app(f), /<meta name="wr-build" content="6\.(?:6|7|7\.[12]|8)">/, f));
+  assert.match(app('index.html'), /js\/schema\.js\?v=202612(?:09d|14b|15c|16a|19b)/); assert.match(app('index.html'), /js\/review\.js\?v=202612(?:09d|14b|19b)/);
   void calc;
 });

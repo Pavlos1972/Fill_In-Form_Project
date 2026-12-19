@@ -76,7 +76,7 @@ test('C: the file names: "Fact Find (Audio to Text) - <first meeting> - (Name) -
 test('D: Start next review: the stable facts carried, each amber; the meeting answers empty; the meeting-only list matches the Fact Find', () => {
   assert.ok(R, 'review.js');
   const schema = require(APP + '/js/schema.js'), ids = [];
-  schema.sections.forEach(sec => (sec.blocks || []).forEach(b => (b.fields || []).forEach(f => { if ({ prio: 1, calc: 1, admin: 1 }[sec.id] || /^n_/.test(f.id)) ids.push(f.id); })));
+  schema.sections.forEach(sec => (sec.blocks || []).forEach(b => (b.fields || []).forEach(f => { if ({ prio: 1, calc: 1, admin: 1, mtgnotes: 1 }[sec.id] || /^n_/.test(f.id) || R.MEETING_INFO.includes(f.id)) ids.push(f.id); })));
   assert.deepStrictEqual(R.MEETING_IDS, ids, 'review.js keeps the same meeting-only boxes as the schema (the Studio does not load the schema)');
   const j = clone(DM.FF); j.f.pa_actions = { v: '1. Paperwork\n- x' }; j.f.n_cover = { v: 'a note' }; j.f.next_appt = { v: '10/12/2026' }; j.l.kids = [{ d: { name: 'Ava', dob: '01/02/2016' } }];
   const n = R.nextFactFind(j, schema, '01/11/2027');
@@ -106,7 +106,7 @@ test('the Fact Find saves its history and review; Retirement annuities, Pension 
   const s = fstore.blank(), j = JSON.parse(fstore.toJSON(s)); j.history = [{ when: 'w', what: 'x', old: '', new: 'y', from: 'Overview' }]; j.review = { year: 2027, from: 'f', started: '01/11/2027', note: 'n' };
   const o = fstore.fromJSON(JSON.stringify(j));
   assert.strictEqual(o.history.length, 1); assert.strictEqual(o.review.year, 2027);
-  assert.match(schema.version, /^6\.(2(?:\.[12])?|3|4|5|6|7|7\.[12])$/);
+  assert.match(schema.version, /^6\.(2(?:\.[12])?|3|4|5|6|7|7\.[12]|8)$/);
 });
 test('the pages: no Update Fact Find button; Save writes the Fact Find; Start next review on both pages; review.js loaded; Studio 3.6', () => {
   const ov = app('overview.html'), ix = app('index.html'), ui = app('js/ov-ui.js');
@@ -114,7 +114,7 @@ test('the pages: no Update Fact Find button; Save writes the Fact Find; Start ne
   assert.ok(/function writeBackFF/.test(ui) && /writeBackFF\(\)/.test(ui.slice(ui.indexOf('function saveJson'))), 'Save writes the Fact Find');
   assert.ok(/>Start next review</.test(ov) && /id="btnNextReview"[^>]*>Start next review</.test(ix), 'Start next review on both pages');
   assert.ok(/js\/review\.js\?v=/.test(ov) && /js\/review\.js\?v=/.test(ix));
-  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.[12])?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65))?)$/);
+  assert.match(OV.schema.pageVersion, /^3\.(6(?:\.[12])?|7|8(?:\.[12])?|9(?:\.[1234])?|10(?:\.(?:[1-9]|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66))?)$/);
 });
 test('An Astute R0 never becomes the shown figure: a saved investment and fund whose document says 0 on the same day as the Fact Find show the Fact Find\'s figure, on open and on Load', () => {
   const s = marsh(), inv = s.blocks.investments.items.filter(i => i.provider === 'Coronation')[0];

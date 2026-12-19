@@ -55,7 +55,7 @@ test('3.10.51 (2)(4): a Fact Find already holding two dated lines in pa_actions 
   assert.deepStrictEqual(decOf(b.text, 'pr_life_cm'), ['Client decisions (Overview 15/12/2026): ' + now]);
   assert.equal(lines(b.text, 'pr_life_cm')[0], 'Typed by Paul: keep the life cover.');
   assert.ok(lines(b.text, 'pa_actions').includes('- Request the BrightRock schedule.'));
-  const h = b.changes.filter(c => /^Client decisions line replaced: 15\/12\/2026 -> 15\/12\/2026/.test(c.what));
+  const h = b.changes.filter(c => /^Client decisions line replaced: 15\/12\/2026 -> 15\/12\/2026|^Client decisions lines cleaned to one, the 15\/12\/2026 line kept/.test(c.what));          // Studio 3.10.66 (cosmetic 6): the wording without the same date twice
   assert.equal(h.length, 2, 'one history line per box: ' + JSON.stringify(b.changes.map(c => c.what)));
 });
 

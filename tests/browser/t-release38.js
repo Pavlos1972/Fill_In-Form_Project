@@ -37,21 +37,21 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(await p.evaluate(() => FF.app.state.unplaced.length === 1 && !/five children/.test(FF.app.state.unplaced[0].text)), 'five children on the form: the note is closed by itself');
 
   /* 2. the Admin page: notes read, the sources, what was removed */
-  await p.click('.nav button[data-sec="admin"]'); await p.waitForTimeout(900);
-  ok(await p.evaluate(() => /^Notes read for these points \(\d+\)/.test(document.querySelector('#paRead summary').textContent)), 'the Admin page lists the notes read: ' + await p.evaluate(() => document.querySelector('#paRead summary').textContent));
-  await p.click('#paRefresh'); await p.waitForTimeout(1500);
-  const t = await p.evaluate(() => document.querySelector('[data-f="pa_actions"]').value);
+  await p.click('.nav button[data-sec="mtgnotes"]'); await p.waitForTimeout(900);
+  ok(await p.evaluate(() => /^Notes read for these points \(\d+\)/.test(FF.app.paRead().summary)), 'the Admin page lists the notes read: ' + await p.evaluate(() => FF.app.paRead().summary));
+  await p.evaluate(() => FF.app.paDraft(true)); await p.waitForTimeout(1500);
+  const t = await p.evaluate(() => (FF.app.paDraft(false), FF.app.state.f.pa_actions.v));
   ok(/will review/.test(t) && /letter of authority/.test(t), 'the points with a good source are in the box: ' + JSON.stringify(t));
   ok(!/two quotes|remaining children/.test(t), 'the point whose quoted words are not in the note, and the point with no source, are not in the box');
-  const sm = await p.evaluate(() => document.querySelector('#paRead summary').textContent);
+  const sm = await p.evaluate(() => FF.app.paRead().summary);
   ok(/2 points removed/.test(sm), 'the panel says two points were removed: ' + sm);
-  await p.evaluate(() => { document.getElementById('paRead').open = true; });
-  const body = await p.evaluate(() => document.querySelector('#paRead .paread-body').textContent);
+  await p.evaluate(() => { const d = document.createElement('div'); d.id = 'paRead'; d.innerHTML = FF.app.paRead().body; document.body.appendChild(d); });          // 6.8 retest 10: the panel is off screen; its text from the page
+  const body = await p.evaluate(() => document.getElementById('paRead').textContent);
   ok(/Removed: the words it quotes are not in that note/.test(body) && /Removed: it names no source/.test(body), 'each removed point says why');
   ok(/Offer a will review/.test(body) && /a point was written/.test(body), 'the note and what became of it are shown');
   ok(await p.evaluate(() => !!document.querySelector('#paRead [data-up$=":no"]')), 'the loose note from the voice has a button to close it');
   await p.click('#paRead [data-up$=":no"]'); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => FF.app.state.unplaced.length === 0 && !document.querySelector('#paRead [data-up$=":no"]')), 'closing it removes it from the list and from the panel');
+  ok(await p.evaluate(() => FF.app.state.unplaced.length === 0 && !/data-up=/.test(FF.app.paRead().body)), 'closing it removes it from the list and from the panel');
 
   /* 3. notes: small talk and a broken-off sentence are not noted; life cover said in the Will notes goes to Client priorities */
   await p.evaluate(() => {

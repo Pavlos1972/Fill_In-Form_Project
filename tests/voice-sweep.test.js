@@ -76,7 +76,7 @@ test('every section with a notes box can be told to take notes, and each box is 
 
 test('in every free-text box, lead-in words are never typed and a sentence that stops short fills nothing', () => {
   const misses = [];
-  const typed = ['dob', 'will_date', 'marr_date', 'next_appt', 'next_time', 'cell', 'work_cell', 'work', 'home', 'sp_tel', 'pemail', 'wemail', 'idno', 'tax', 'years', 'debts.term'];
+  const typed = ['dob', 'will_date', 'marr_date', 'next_appt', 'next_time', 'cell', 'work_cell', 'work', 'home', 'sp_tel', 'pemail', 'wemail', 'idno', 'tax', 'years', 'debts.term', 'bfred.pol', 'redq.pol'];          // 6.8: a reduced card's Policy or CP number takes a number (tests/factfind68.test.js)
   idx.fields.filter(f => f.t === 'txt' && !f.options && !f.money && !f.date && !typed.includes(vid(f)) && !/^d_|biz_pct/.test(vid(f))).forEach(f => {
     const lab = (f.list ? nounOf(f) : '') + labelOf(f);
     // 1. stops at "is": nothing goes into the box (while it waits, or with nothing waiting)

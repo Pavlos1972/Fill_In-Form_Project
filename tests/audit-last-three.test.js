@@ -39,7 +39,7 @@ test('an older file that held "Client has own broker" or "Has updated will" keep
 
 /* ---- #25 ---- */
 test('the pages are in the order the work goes: debts and children come straight after income', () => {
-  assert.deepStrictEqual(schema.sections.map(s => s.id), ['info', 'occ', 'income', 'debts', 'kids', 'cover', 'retire', 'inv', 'other', 'health', 'prio', 'calc', 'admin']);
+  assert.deepStrictEqual(schema.sections.map(s => s.id), ['mtginfo', 'info', 'occ', 'income', 'debts', 'kids', 'cover', 'retire', 'inv', 'other', 'health', 'prio', 'calc', 'admin', 'mtgnotes']);          // 6.8: Meeting info first, Meeting notes last
 });
 
 test('Smoker is back on Client info (Background, next to Highest education), not on Health', () => {
@@ -51,10 +51,10 @@ test('Smoker is back on Client info (Background, next to Highest education), not
   const old = reopen(j => { j.f.smoker = { v: 'Smoker', st: 'confirmed' }; }); assert.strictEqual(old.f.smoker.v, 'Smoker');        // same box, so older files keep the answer
 });
 
-test('the Letter of Authority is on the Admin page, in the narrow column with the next appointment', () => {
-  const admin = sec('admin');
-  assert.deepStrictEqual(admin.blocks.map(b => b.title), ['Letter of Authority', 'Next appointment', undefined, 'Action Points for Personal Assistant', 'Current Client'], 'the Previous appointments list (4.1) has no title of its own');
-  assert.deepStrictEqual(admin.blocks.map(b => !!b.left), [true, true, true, false, false]);
+test('the Letter of Authority is kept in the file, off screen (6.8: it is a 1. Paperwork action point), and the follow-up meeting is on Meeting info', () => {
+  const mi = sec('mtginfo');
+  assert.deepStrictEqual(mi.blocks.map(b => b.title), ['Meeting', 'Meetings held', 'Follow-up meeting', 'Kept from earlier forms', undefined, undefined], 'the Meetings held and Previous appointments lists (kept, off screen) have no title of their own');
+  const loa = mi.blocks.find(b => ids(b).includes('loa')); assert.ok(loa.hide && loa.cond.never);
   assert.ok(!sec('cover').blocks.some(b => ids(b).includes('loa')));
   const s = fresh(); set(s, 'loa', 'Yes'); set(s, 'fname', 'Thandi'); set(s, 'ps_inv', 'Draw from Astute (with signed LOA)');
   assert.ok(A.local(s).some(l => /Send the client Thandi the LOA to sign/.test(l)));                                           // the action points read the same box

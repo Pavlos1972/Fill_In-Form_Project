@@ -16,7 +16,7 @@ const PRI = schema.PRIORITY, NOT = schema.NOT_PRIORITY, UNSURE = schema.UNSURE, 
 const AREAS = ['life', 'biz', 'ra', 'rgar', 'inv', 'egar', 'med', 'will', 'st'];       // 5.9: Business Assurance is area 2, with a decision of its own
 
 test('the pages: risk cover, retirement funding, then one Client priorities page; the old advisor pages and the Advisor box are gone', () => {
-  assert.deepStrictEqual(schema.sections.map(s => s.id), ['info', 'occ', 'income', 'debts', 'kids', 'cover', 'retire', 'inv', 'other', 'health', 'prio', 'calc', 'admin']);
+  assert.deepStrictEqual(schema.sections.map(s => s.id), ['mtginfo', 'info', 'occ', 'income', 'debts', 'kids', 'cover', 'retire', 'inv', 'other', 'health', 'prio', 'calc', 'admin', 'mtgnotes']);          // 6.8
   assert.strictEqual(sec('cover').title, 'Personal & group risk cover');
   assert.strictEqual(sec('retire').title, 'Retirement funding');
   assert.ok(sec('prio').adv && sec('prio').title === 'Client priorities and quotes needed');
@@ -372,14 +372,16 @@ test('the tick-box lists are said any way, and more said later adds to what is t
   assert.match(AI.SYSTEM, /Policy schedules/);
 });
 
-test('The Letter of Authority, the next appointment and the action points are on the Admin page, which is the last page and has no notes box', () => {
-  const admin = sec('admin'), idx = V.buildIndex(schema);
-  assert.ok(admin.adv && admin.title === 'Admin' && schema.sections[schema.sections.length - 1] === admin);
-  assert.deepStrictEqual(admin.blocks.map(b => b.title), ['Letter of Authority', 'Next appointment', undefined, 'Action Points for Personal Assistant', 'Current Client']);
-  assert.strictEqual(admin.blocks[0].fields[0].id, 'loa'); assert.ok(admin.blocks[0].left && admin.blocks[1].left && admin.blocks[2].left && !admin.blocks[3].left && !admin.blocks[4].left && admin.blocks[4].full);        // the LOA and the appointment are stacked in the narrow column
-  assert.ok(!idx.notes.some(n => n.sec === 'admin') && !idx.byId.pa_actions);                                              // voice never writes in the action points
+test('6.8: the action points are on Meeting notes, the last page; Admin is Client history notes; neither has a notes box or voice', () => {
+  const admin = sec('admin'), mn = sec('mtgnotes'), idx = V.buildIndex(schema);
+  assert.ok(admin.adv && admin.title === 'Client history notes' && mn.adv && mn.title === 'Meeting notes' && schema.sections[schema.sections.length - 1] === mn);
+  assert.deepStrictEqual(admin.blocks.map(b => b.title), ['Current Client']);
+  assert.deepStrictEqual(mn.blocks.map(b => b.title), ['Concluding statement', 'Action Points for Personal Assistant', 'Meetings of the year']);
+  assert.ok(!idx.notes.some(n => n.sec === 'admin' || n.sec === 'mtgnotes') && !idx.byId.pa_actions && !idx.byId.year_short && !idx.byId.cc_notes);          // voice never writes in them
   assert.strictEqual(V.parseCommand('go to admin', idx).sec, 'admin');
-  assert.ok(!sec('prio').blocks.some(b => b.title === 'Next appointment'));
+  assert.strictEqual(V.parseCommand('go to client history notes', idx).sec, 'admin');
+  assert.strictEqual(V.parseCommand('go to meeting notes', idx).sec, 'mtgnotes');
+  assert.ok(!sec('prio').blocks.some(b => b.title === 'Next appointment' || b.title === 'Follow-up meeting'));
 });
 
 test('the Retirement Planning and Investment Planning areas have their new headings', () => {
