@@ -335,7 +335,7 @@
     if (key === 'debts' && (k === 'type' || k === 'desc' || k === 'notes')) debtDefaults(r);
     if ((key === 'redq' || key === 'bfred') && k === 'req' && v === 'Not required') { r.d.type = ''; r.d.amt = ''; if ('ins' in r.d) r.d.ins = ''; }        // a reduced quote that is not required keeps nothing
     if (key === 'risk') brFollow(state);
-    if ((key === 'bfred' || key === 'redq') && r.d.rid) { if (k === 'req' && v !== RQ) { var lane2 = key === 'bfred' ? 'br' : 'std', gone = r.d.rid; r.d.rid = ''; cards(state, 'red', lane2).forEach(function (c) { if (c.d.rid === gone) delCardRaw(state, c.d.key); }); cardsMirror(state); }          // the row stays, Not required, no longer a card else { cardsFromBoxes(state, false); cardsMirror(state); } }
+    if ((key === 'bfred' || key === 'redq') && r.d.rid) { if (k === 'req' && v !== RQ) { var lane2 = key === 'bfred' ? 'br' : 'std', gone = r.d.rid; r.d.rid = '';          /* the row stays, Not required, no longer a card */ cards(state, 'red', lane2).forEach(function (c) { if (c.d.rid === gone) delCardRaw(state, c.d.key); }); cardsMirror(state); } else { cardsFromBoxes(state, false); cardsMirror(state); } }
     else if ((key === 'bfred' || key === 'redq') && k === 'req' && v === RQ) { cardsFromBoxes(state, false); cardsMirror(state); }
     if (key === 'mtg' && k === 'date') followUpDone(state);
     if (key === 'meetings') { if (k === 'covered') { r.hand = String(v).trim() !== ''; if (!r.hand && i === state.l.meetings.length - 1) r.d.covered = coverText(state); } meetingsFollow(state); }
@@ -723,7 +723,12 @@
   function setCard(state, key, k, v, st) {
     var r = cardByKey(state, key); if (!r) return false;
     r.d[k] = v == null ? '' : String(v); r.st = st || 'confirmed';
+    var was = { lane: r.d.lane, kind: r.d.kind };
     if (k === 'ins' && r.d.lane !== 'biz') r.d.lane = laneOfIns(r.d.ins);
+    if ((r.d.lane !== was.lane || k === 'kind') && !(state.status && state.status[key] && state.status[key].length)) {          // a card with no status lines yet takes the key of its new lane or cover
+      var nk = makeKey(state, r.d.kind, r.d.lane, r.d.rid);
+      if (nk !== key) { (state.l.qdet || []).forEach(function (q) { if (q.d.key === key) q.d.key = nk; }); r.d.key = nk; }
+    }
     cardsMirror(state);
     return true;
   }

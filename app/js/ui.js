@@ -32,7 +32,7 @@
   function rememberHandle(h) { return idb(function (st, done) { var r = h ? st.put(h, 'current') : st.delete('current'); r.onsuccess = function () { done(true); }; r.onerror = function () { done(null); }; }); }
   function recallHandle() { return idb(function (st, done) { var r = st.get('current'); r.onsuccess = function () { done(r.result || null); }; r.onerror = function () { done(null); }; }); }
   function loadDraft() { try { var t = localStorage.getItem(DRAFT_KEY); return t ? store.fromJSON(t) : null; } catch (e) { return null; } }
-  function touch() { dirty = true; onDisk = false; saveDraft(); refreshChrome(); spouseSoon(); if (cur === 'admin' && typeof paSoon === 'function') paSoon(); if (cur === 'prio' && typeof focusSoon === 'function') focusSoon(); }
+  function touch() { dirty = true; onDisk = false; saveDraft(); refreshChrome(); spouseSoon(); if (cur === 'mtgnotes' && typeof paSoon === 'function') paSoon(); }
   /* A South African ID number holds the date of birth (YYMMDD), and the date of birth always follows it: when the ID number is entered or changed,
      the date goes into the date of birth box, replacing whatever was there (a date entered before the ID, or the date of the previous ID), and a note says so.
      A date typed or said after the ID is left as it is (the Checks panel warns when it does not match). The date takes the status of the ID number:
@@ -563,14 +563,17 @@
   });
   function blockHTML(b, sec, c, notitle) {
     if (b.strip) return stripHTML();
+    if (b.prioStrip) return prioStripHTML();                                                                     // 6.8 (D1)
+    if (b.stamps) return '<div class="block-title">' + esc(b.title) + '</div>' + stampsHTML();                   // 6.8 (B2)
+    if (b.mtg) return '<div class="block-title">' + esc(b.title) + '</div>' + mtgHTML();                          // 6.8 (F3)
     var ok = calc.showIf(b.cond, c), own = calc.showIf('own' in b ? b.own : b.cond, c), h = '';
     if (!ok && b.hide) return '';                                                                                  // a block that is simply not there until its rule is met (the current BrightRock policy)
     if (!ok && !b.grey && !('own' in b && own)) return '<div class="block-title">' + esc(b.title) + '</div><div class="note">' + esc(b.condMsg) + '</div>';      // a block whose rule is not met says so and goes away (unless it is only its area that is off)
-    if (b.title && !notitle) h += '<div class="block-title">' + esc(b.title) + '</div>';
+    if (b.title && !notitle) h += '<div class="block-title">' + esc(b.actions && sec.id === 'mtgnotes' ? paTitle() : b.title) + '</div>';
     if (!ok && !own && b.condMsg && !b.nomsg) h += '<div class="note">' + esc(b.condMsg) + '</div>';
     var inner = '';
     if (b.help) inner += '<p class="help">' + esc(b.help) + '</p>';
-    if (b.apptprompt && b.fields) inner += gridHTML(b, c) + apptPromptHTML(); else if (b.protector) inner += protectorHTML(b, c); else if (b.actions) inner += paHTML(b, c); else if (b.focus) inner += focusHTML(b, c); else if (b.endline) inner += endLineHTML(b); else if (b.fields) inner += gridHTML(b, c);
+    if (b.followup && b.fields) inner += gridHTML(b, c) + followUpLateHTML(); else if (b.apptprompt && b.fields) inner += gridHTML(b, c) + apptPromptHTML(); else if (b.protector) inner += protectorHTML(b, c); else if (b.actions) inner += paHTML(b, c); else if (b.focus) inner += focusHTML(b, c); else if (b.endline) inner += endLineHTML(b); else if (b.fields) inner += gridHTML(b, c);
     if (b.list && schema.lists[b.list].fold) inner += foldHTML(b.list);
     else if (b.list && b.listCond && !calc.showIf(b.listCond, c)) { /* 6.7 (F11): the What to change list shows once its quote is asked for */ }
     else if (b.list) { if (!b.title && !notitle && schema.lists[b.list].title !== sec.title) inner += '<div class="block-title">' + esc(schema.lists[b.list].title) + '</div>'; inner += listHTML(b.list); }
@@ -639,6 +642,160 @@
     }
     return h + '</div></section>';
   }
+  /* ---------- 6.8: the Fact Find life cycle (Paul 19/12): the priorities strip, the decision buttons, the quote cards, Meeting info and Meeting notes ---------- */
+  var DEC_BTNS = [['Priority', schema.PRIORITY, 'p1'], ['Not sure', schema.UNSURE, 'p3'], ['Check budget', schema.BUDGET, 'p3'], ['Not a priority', schema.NOT_PRIORITY, 'p2'], ['Not discussed', '', 'p0']];
+  function decCls(v) { return v === schema.PRIORITY ? 'p1' : v === schema.NOT_PRIORITY ? 'p2' : (v === schema.UNSURE || v === schema.BUDGET) ? 'p3' : 'p0'; }
+  function decWord(v) { return v === schema.PRIORITY ? 'Priority' : v === schema.NOT_PRIORITY ? 'Not a priority' : v === schema.UNSURE ? 'Not sure' : v === schema.BUDGET ? 'Check budget' : 'Not discussed'; }
+  /* D1: one strip, a chip per area in its colour; a chip takes the page to its area. */
+  function prioStripHTML() {
+    var c = ctx();
+    return '<div class="pstrip" role="navigation" aria-label="The priority areas">' + schema.panels.map(function (P) {
+      var on = calc.showIf(P.cond, c), v = P.dec ? state.f[P.dec].v : '', k = on ? decCls(v) : 'na';
+      return '<button type="button" class="pchip ' + k + '" data-chip="' + P.id + '" title="' + esc(schema.areaTitle(P) + ': ' + (on ? decWord(v) : 'Not applicable')) + '">' + esc(P.title) + '<small>' + esc(on ? decWord(v) : 'N/A') + '</small></button>';
+    }).join('') + '</div>';
+  }
+  /* D2: the decision as buttons (the box behind them is pr_<area>, as before). */
+  function decButtonsHTML(P) {
+    var v = state.f[P.dec].v, st = state.f[P.dec].st;
+    return '<div class="decbtns" role="group" aria-label="' + esc(P.title + ': client decision') + '">' + DEC_BTNS.filter(function (b) { return schema.CAN_THINK[P.id] || (b[1] !== schema.UNSURE && b[1] !== schema.BUDGET); }).map(function (b) {
+      var on = v === b[1];
+      return '<button type="button" class="decbtn ' + b[2] + (on ? ' on' : '') + '" data-dec="' + P.id + '|' + esc(b[1]) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(b[0]) + '</button>';
+    }).join('') + (st === 'heard' || st === 'verify' ? badge(st, 'f:' + P.dec) : '') + '</div>';
+  }
+  /* D10: the status lines of a card, a row or an area, from the meeting notes (written by the summary skills and the Studio's Save, never typed). */
+  function statusHTML(key) {
+    var a = store.statusLines(state, key); if (!a.length) return '';
+    return '<div class="stlines" data-status="' + esc(key) + '"><span class="sthead">From the meeting notes</span>' + a.map(function (e) {
+      return '<span class="stl"><b>' + esc(e.step) + '</b>' + (e.date ? ' ' + esc(e.date) : '') + (e.text ? ' \u00b7 ' + esc(e.text) : '') + '</span>';
+    }).join('') + '</div>';
+  }
+  function cardBox(key, k, def, v, label) {
+    var attrs = 'data-rqk="' + esc(key) + '" data-rqf="' + k + '" aria-label="' + esc(label) + '"';
+    return '<label class="f" data-cardbox="' + esc(key + ':' + k) + '"><span class="l"><span>' + esc(label) + '</span></span><span class="box">' + control(attrs, def, v, false) + '</span></label>';
+  }
+  /* Q1: the quote details per benefit of one card (every card but BrightRock Fractured): Life cover, Disability, Income protection, Dread disease, a row each. */
+  var QD_ROWS = [['lc', 'Life cover', 'lc_sa', ['lc_term', 'lc_termv'], ['lc_aci', 'lc_aciv'], 'lc_abiv', null, 'lc_cmt'], ['pd', 'Disability', 'pd_sa', ['pd_term', 'pd_termv'], ['pd_aci', 'pd_aciv'], 'pd_abiv', null, 'pd_cmt'],
+    ['ip', 'Income protection', 'ips_amt', ['ips_age'], ['ips_aci', 'ips_aciv'], 'ips_abiv', 'ips_wait', 'ips_cmt'], ['dd', 'Dread disease', 'dds_cover', ['dds_term', 'dds_termv'], ['dds_aci', 'dds_aciv'], 'dds_abiv', null, 'dds_cmt']];
+  var qdOpen = {};
+  function qdCell(key, row, k) {
+    var col = schema.QDET_COLS.filter(function (c) { return c.k === k; })[0], v = row ? row.d[k] : (col.preset || '');
+    return '<span class="f"><span class="box">' + control('data-qdk="' + esc(key) + '" data-qdf="' + k + '" aria-label="' + esc(col.l) + '"', col.t === 'area' ? { t: 'txt' } : col, v, false) + '</span></span>';
+  }
+  function qdetHTML(key) {
+    var row = store.qdetRow(state, key, false), open = qdOpen[key] === undefined ? true : qdOpen[key];
+    var body = QD_ROWS.map(function (m) {
+      return '<tr><th scope="row">' + esc(m[1]) + '</th><td>' + qdCell(key, row, m[2]) + '</td><td><div class="pair">' + m[3].map(function (k) { return qdCell(key, row, k); }).join('') + '</div></td><td><div class="pair">' + m[4].map(function (k) { return qdCell(key, row, k); }).join('') + '</div></td><td>' + qdCell(key, row, m[5]) + '</td><td>' + (m[6] ? qdCell(key, row, m[6]) : '<span class="dash">-</span>') + '</td><td>' + qdCell(key, row, m[7]) + '</td></tr>';
+    }).join('');
+    return '<details class="sqd qd" data-qd="' + esc(key) + '"' + (open ? ' open' : '') + '><summary>Quote details per benefit</summary><div class="tablewrap"><table class="sqt"><thead><tr><th>Benefit</th><th>Amount (R)</th><th>Term / age</th><th>ACI</th><th>ABI</th><th>Waiting</th><th>Comments</th></tr></thead><tbody>' + body + '</tbody></table></div></details>';
+  }
+  var KIND_NOTE = { fna: schema.brBasis.fna, sf: schema.brBasis.sf, lfl: 'BR Like-for-like Quote based on the current policy schedule', red: schema.brBasis.red };
+  function cardHTML(r, n) {
+    var d = r.d, key = d.key, br = d.lane === 'br', title = schema.CARD_KINDS[d.kind] + ' quote' + (n > 1 ? ' ' + n : '');
+    var h = '<div class="qcard ' + (br ? 'br' : 'std') + '" data-card="' + esc(key) + '"><div class="qhead"><b>' + esc(title) + '</b><span class="qlane">' + (br ? 'BrightRock Fractured' : d.ins ? esc(d.ins) : 'Standard') + '</span><span class="grow"></span><button type="button" class="x" data-rqdel="' + esc(key) + '" aria-label="Remove ' + esc(title) + '">\u2715</button></div><div class="grid g12 qgrid">';
+    h += cardBox(key, 'ins', { t: 'sel', o: schema.CARD_INS, free: 1 }, d.ins, 'Insurer');
+    h += cardBox(key, 'pol', { t: 'txt' }, d.pol, 'Policy or CP number');
+    h += cardBox(key, 'type', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'type'; })[0].o }, d.type, 'Type of quote');
+    if (d.kind === 'red') { h += cardBox(key, 'size', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'size'; })[0].o }, d.size, 'Sized at') + cardBox(key, 'amt', { t: 'txt', money: 1 }, d.amt, 'Monthly amount (R p.m.)'); }
+    h += '</div>';
+    if (d.kind === 'chg') h += '<label class="f wide what" data-cardbox="' + esc(key) + ':what"><span class="l"><span>What to change</span></span><span class="box">' + control('data-rqk="' + esc(key) + '" data-rqf="what" aria-label="What to change"', { t: 'area', rows: 4 }, d.what, false) + '</span></label>';
+    if (br) h += '<p class="blocknote">' + (KIND_NOTE[d.kind] ? esc(KIND_NOTE[d.kind]) + '. ' : '') + 'Built from the BrightRock Risk Calculation page. <button type="button" class="link-btn" data-sec="calc">Open it &rarr;</button></p>';
+    else h += qdetHTML(key);
+    return h + statusHTML(key) + '</div>';
+  }
+  /* D4: Personal risk: the short line of what is in place now, and the quotes to ask for (always in the order FNA, Shortfall, Like-for-like, Reduced, Benefit change; none by itself). */
+  function nowInPlace() {
+    var c = ctx(), out = [], risk = state.l.risk.filter(function (r) { return store.rowFilled('risk', r); }), spend = risk.reduce(function (a, r) { return a + util.num(r.d.spend); }, 0);
+    out.push(state.f.has_risk.v === 'No' ? 'No personal risk cover' : risk.length ? risk.length + ' personal risk ' + (risk.length === 1 ? 'policy' : 'policies') + (spend ? ' (' + util.money(spend) + ' p.m.)' : '') : 'Personal risk cover: not recorded');
+    out.push('Group risk: ' + (state.f.has_group.v || 'not asked'));
+    var bal = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.bal); }, 0); if (bal) out.push('Debts ' + util.money(bal));
+    var inst = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.inst); }, 0); if (inst) out.push('Repayments ' + util.money(inst) + ' p.m.');
+    var cc = state.l.kids.reduce(function (a, r) { return a + util.num(r.d.cost); }, 0); if (cc) out.push('Childcare ' + util.money(cc) + ' p.m.');
+    if (store.hasBrightRock(state)) out.push('BrightRock policy in force');
+    return out.slice(0, 6);
+  }
+  function lifeQuotesHTML(P, c) {
+    var hasGroup = calc.showIf({ f: 'has_group', nin: ['No', 'Not sure'] }, c), rq = state.l.rq, h = '<div class="nowline"><b>Now in place</b>' + nowInPlace().map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>';
+    h += '<div class="qtitle"><b>Quotes to ask for</b><span class="qadd">' + schema.CARD_ORDER.map(function (k) {
+      var off = k === 'sf' && !hasGroup;
+      return '<button type="button" class="btn small" data-rqadd="' + k + '"' + (off ? ' disabled title="No group risk through the employer: there is no shortfall to quote"' : '') + '>+ ' + esc(schema.CARD_KINDS[k]) + '</button>';
+    }).join('') + '</span></div>';
+    var list = [];
+    schema.CARD_ORDER.forEach(function (k) { var n = 0; rq.forEach(function (r) { if (r.d.kind === k) list.push(cardHTML(r, ++n)); }); });
+    return h + (list.length ? '<div class="qcards">' + list.join('') + '</div>' : '<p class="note">No quote asked for yet. Press a button above for each quote the client wants.</p>');
+  }
+  /* D6: Business: cards of the cover asked for (Buy & Sell, Contingent liability, Keyman), each with the kind of quote, the insurer, the Policy or CP number, the cover's own boxes and the details block. */
+  var BIZ_BOX = { bs: ['bs_value', 'bs_basis', 'bs_own'], cl: ['cl_lender', 'cl_bal', 'cl_life'], km: ['km_name', 'km_role', 'km_amt', 'km_basis'] };
+  function bizCardHTML(r, c) {
+    var d = r.d, key = d.key, first = store.cards(state, d.kind, 'biz')[0] === r, title = schema.BIZ_COVERS[d.kind] || 'Business quote';
+    var h = '<div class="qcard biz" data-card="' + esc(key) + '"><div class="qhead"><b>' + esc(title) + '</b><span class="qlane">' + esc(d.type || '') + '</span><span class="grow"></span><button type="button" class="x" data-rqdel="' + esc(key) + '" aria-label="Remove ' + esc(title) + ' quote">\u2715</button></div><div class="grid g12 qgrid">';
+    h += cardBox(key, 'kind', { t: 'sel', o: schema.BIZ_ORDER.map(function (k) { return schema.BIZ_COVERS[k]; }) }, schema.BIZ_COVERS[d.kind] || '', 'Cover');
+    h += cardBox(key, 'type', { t: 'sel', o: schema.BIZ_QKIND }, d.type, 'Quote');
+    h += cardBox(key, 'ins', { t: 'sel', o: schema.lists.bizpol.cols[1].o, free: 1 }, d.ins, 'Insurer');
+    h += cardBox(key, 'pol', { t: 'txt' }, d.pol, 'Policy or CP number') + '</div>';
+    if (first) h += '<div class="grid g12 qgrid">' + BIZ_BOX[d.kind].map(function (id) { var f = schema.fieldsById[id]; return fieldHTML(Object.assign({}, f, { s: 3 }), true); }).join('') + '</div>';
+    else h += '<p class="blocknote">The cover\u2019s own details are on the first ' + esc(title) + ' card.</p>';
+    return h + qdetHTML(key) + statusHTML(key) + '</div>';
+  }
+  function bizQuotesHTML(c) {
+    var h = '<div class="qtitle"><b>Quotes to ask for</b><span class="qadd">' + schema.BIZ_QKIND.map(function (k) { return '<button type="button" class="btn small" data-rqadd="biz" data-rqtype="' + esc(k) + '">+ ' + esc(k) + '</button>'; }).join('') + '</span></div>';
+    var list = []; schema.BIZ_ORDER.forEach(function (k) { state.l.rq.forEach(function (r) { if (r.d.kind === k) list.push(bizCardHTML(r, c)); }); });
+    return h + (list.length ? '<div class="qcards">' + list.join('') + '</div>' : '<p class="note">No business quote asked for yet.</p>');
+  }
+  /* D7: RA and investment quote rows: Purpose, Product, Insurer, Monthly, ACI, ACI value, Lump sum, each with its status lines. */
+  var QROW_COLS = ['purpose', 'product', 'ins', 'monthly', 'aci', 'aciv', 'lump'];
+  function quoteRowsHTML(key, area) {
+    var L = schema.lists[key], rows = state.l[key], cols = QROW_COLS.map(function (k) { return L.cols.filter(function (c) { return c.k === k; })[0]; });
+    var h = rows.map(function (r, i) {
+      return '<div class="rowcard drow rc-' + key + ' s-' + r.st + '"><div class="dcells">' + cols.map(function (c) { return cellHTML(key, i, c, r, true); }).join('') + '</div><div class="dtools">' + ((r.st === 'heard' || r.st === 'verify') ? badge(r.st, 'r:' + key + ':' + i) : '') + '<button type="button" class="x" data-del="' + key + ':' + i + '" aria-label="Remove ' + esc(L.cards.toLowerCase()) + ' ' + (i + 1) + '">\u2715</button></div>' + statusHTML(area + '.' + key + '.' + r.d.rid) + '</div>';
+    }).join('');
+    return (h || '<div class="dempty"><span>None asked for yet.</span></div>') + '<button type="button" class="addrow" data-add="' + key + '">+ ' + esc(L.add) + '</button>';
+  }
+  /* One area of Client priorities (6.8): the decision buttons; Not discussed is one line; Not a priority asks the reason and a comment; Not sure / Check budget a comment; Priority the comment, the boxes and the status lines. */
+  function prioAreaHTML(sec, id) {
+    if (schema.panelsById[id] && schema.panelsById[id].dec) FF.autoprio.apply(state);
+    var P = schema.panelsById[id], c = ctx(), v = state.f[P.dec].v, k = decCls(v), applies = calc.showIf(P.cond, c);
+    var cls = k === 'p0' ? '' : ' ' + k;
+    var h = '<section class="prio v68' + cls + (applies ? '' : ' na') + '" data-prio="' + id + '"><header><h3>' + esc(schema.areaTitle(P)) + '</h3><span class="sub">' + esc(applies ? P.sub : P.condMsg) + '</span>' +
+      (applies ? '' : '<button type="button" class="btn ghost" data-sec="occ">Go to Occupation</button>') + (id === 'life' && applies ? '<span class="spend">' + fieldHTML(schema.fieldsById.pref_spend, false) + '</span>' : '') + '<span class="chip">' + (applies ? decWord(v) : 'Not applicable') + '</span></header>';
+    if (!applies) return h + '</section>';
+    h += '<div class="pbody68">' + decButtonsHTML(P);
+    var blocks = sec.blocks.filter(function (b) { return b.pri === id && !b.head; });
+    if (k === 'p0') {
+      var sg = FF.autoprio.suggestion(state, id);
+      h += '<div class="note dline">Not discussed yet.' + (sg ? ' <b>Suggestion:</b> ' + esc(sg.text) + ' <button type="button" class="btn small" data-sug="' + id + '">' + esc(sg.label) + '</button>' : '') + '</div>';
+      return h + '</div></section>';
+    }
+    var cm = schema.fieldsById[P.cm], why = schema.fieldsById['pr_' + id + '_why'];
+    if (k === 'p2') h += '<div class="grid g12">' + fieldHTML(Object.assign({}, why, { s: 4 }), true) + fieldHTML(Object.assign({}, cm, { s: 8, sl: 'Comment' }), true) + '</div>';
+    else h += '<div class="grid g12">' + fieldHTML(Object.assign({}, cm, { s: 12, sl: 'Comment' }), true) + '</div>';
+    if (k !== 'p1') return h + '</div></section>';
+    if (id === 'life') h += lifeQuotesHTML(P, c);
+    else if (id === 'biz') h += bizQuotesHTML(c);
+    else if (id === 'ra' || id === 'inv') h += '<div class="qtitle"><b>' + (id === 'ra' ? 'Retirement annuity quotes' : 'Investment quotes') + '</b></div>' + quoteRowsHTML(id === 'ra' ? 'raq' : 'invq', id);
+    else blocks.forEach(function (b) { if (b.fields) h += gridHTML({ layout: 'g12', fields: b.fields.map(function (f) { return Object.assign({}, f, { s: f.s || 6 }); }) }, c); });
+    h += statusHTML('area.' + id);
+    return h + '</div></section>';
+  }
+  /* B2: the stamps of the meetings held, newest on top (worked out from Meeting notes, never typed). */
+  function stampsHTML() {
+    var a = store.stamps(state);
+    if (!a.length) return '<div class="stamps none">No meeting held yet. A stamp is added for each meeting whose notes are in Meeting notes.</div>';
+    return '<div class="stamps">' + a.map(function (r) { var d = r.d, p = util.parseDate(d.date); return '<span class="stamp"><b>' + esc(p ? util.weekdayName(p) + ' ' + util.formatDate(p) : d.date) + '</b>' + esc([d.time, d.type, d.kind].filter(Boolean).join(' \u00b7 ')) + '</span>'; }).join('') + '</div>';
+  }
+  function followUpLateHTML() { var t = store.followUpLate(state); return t ? '<div class="note warn fulate">' + esc(t) + '</div>' : ''; }
+  /* F3: the meetings of the year, newest on top; the chosen one's notes in full (its boxes, as typed or written by a summary skill). */
+  var mtgSel = null;
+  function mtgHTML() {
+    var L = schema.lists.mtg, rows = state.l.mtg, order = rows.map(function (r, i) { return i; }).sort(function (a, b) { var x = util.parseDate(rows[a].d.date), y = util.parseDate(rows[b].d.date); return (y ? y.y * 10000 + y.m * 100 + y.d : 0) - (x ? x.y * 10000 + x.m * 100 + x.d : 0) || b - a; });
+    if (mtgSel == null || !rows[mtgSel]) mtgSel = order.length ? order[0] : null;
+    var h = '<div class="mtgwrap"><div class="mtglist">' + (order.length ? order.map(function (i) { var d = rows[i].d; return '<button type="button" class="mtgpick' + (i === mtgSel ? ' on' : '') + '" data-mtgsel="' + i + '"><b>' + esc(d.date || 'No date') + '</b><span>' + esc([d.type, d.kind].filter(Boolean).join(' \u00b7 ')) + '</span>' + (d.gist ? '<small>' + esc(d.gist) + '</small>' : '') + '</button>'; }).join('') : '<div class="empty-list">' + esc(L.empty) + '</div>') +
+      '<button type="button" class="addrow" data-add="mtg">+ ' + esc(L.add) + '</button></div>';
+    if (mtgSel != null) {
+      var r = rows[mtgSel];
+      h += '<div class="mtgone rowcard"><div class="rowhead"><b>Meeting of ' + esc(r.d.date || '(no date)') + '</b><span class="grow"></span><button type="button" class="x" data-del="mtg:' + mtgSel + '">\u2715 Remove</button></div><div class="grid">' + L.cols.map(function (c) { return cellHTML('mtg', mtgSel, c, r, true); }).join('') + '</div></div>';
+    }
+    return h + '</div>';
+  }
   function sectionHTML(sec) {
     var c = ctx();
     var h = '<header><h2>' + esc(sec.title) + '</h2>' + (sec.adv ? '' : '<span class="tier">Client answers</span>') + '</header>';
@@ -649,7 +806,7 @@
     if (cols) h += '<div class="admin">';
     var leftAt = h.length, left = '';                                                                            // on the Admin page the blocks marked left are stacked in the narrow column
     sec.blocks.forEach(function (b) {
-      if (b.pri) { if (!seen[b.pri]) { seen[b.pri] = 1; h += panelHTML(sec, b.pri); } return; }
+      if (b.pri) { if (!seen[b.pri]) { seen[b.pri] = 1; h += prioAreaHTML(sec, b.pri); } return; }          // 6.8: the decision buttons and the quote cards (panelHTML was the layout before)
       if (b.half) { pair += '<div class="half">' + blockHTML(b, sec, c) + '</div>'; return; }
       flush();
       if (cols && b.left) { left += blockHTML(b, sec, c); return; }
@@ -703,6 +860,8 @@
     var sm = d.querySelector('summary'), bd = d.querySelector('.paread-body');
     if (sm) sm.textContent = paReadSummary(); if (bd) bd.innerHTML = paReadBody();
   }
+  /* F2: the action points are the latest meeting's: 'Action points for Sitamah · meeting held on <date>'. */
+  function paTitle() { var a = store.stamps(state)[0]; return 'Action points for Sitamah' + (a ? ' \u00b7 meeting held on ' + a.d.date : ''); }
   function paHTML(b, c) {
     var f = b.fields[0];
     return fieldHTML(f, false) + '<div class="apstatus"><span id="paStatus">' + esc(paStatus()) + '</span><button type="button" class="link-btn" id="paRefresh"' + (paBusy ? ' disabled' : '') + '>' + (state.pa.edited ? 'Refresh (replaces what I typed)' : 'Refresh') + '</button></div>' +
@@ -737,7 +896,7 @@
       if (r.points.length && (manual || (!state.pa.edited && state.pa.key === key))) paWrite(r.points, key, 'claude', r.groups); else paPaint();
     }, function (e) { paBusy = false; paPaint(); if (manual) toast('Claude could not write the points (' + ((e && e.message) || 'no answer') + '). Plain points were written from the form.'); });
   }
-  function paSoon() { clearTimeout(paTimer); paTimer = setTimeout(function () { if (cur === 'admin') paRefresh(false); }, 600); }
+  function paSoon() { clearTimeout(paTimer); paTimer = setTimeout(function () { if (cur === 'mtgnotes') paRefresh(false); }, 600); }
 
   /* ---------- Priorities to be Focused on (top of Client priorities and quotes needed) ----------
      Written from the green priorities only, the same way as the action points: plain points at once, then Claude's, for as long as the adviser has not typed in the box; with no green priority the box is empty
@@ -820,8 +979,7 @@
     main.className = 'main' + (sec.roomy ? ' roomy' : '') + (sec.fit ? ' fit' : '') + (sec.adv ? ' priorities' : '');
     main.innerHTML = sectionHTML(sec);
     if (cur === 'prio' && drawn !== 'prio') sumSoon();                                       // Claude writes the summaries when the page is opened
-    if (cur === 'admin') paSoon();                                                           // and the action points, while the box is not the adviser's own
-    if (cur === 'prio') focusSoon();                                                         // and the Priorities to be Focused on (also for a file opened with a green priority and no points yet)
+    if (cur === 'mtgnotes') paSoon();                                                        // and the action points, while the box is not the adviser's own (6.8: on Meeting notes; the Priorities to be Focused on box is off screen and no longer written)
     drawn = cur;
     refreshChrome(); refreshWarnings();
     if (vm.on) vmMarkWait();
@@ -863,7 +1021,7 @@
     refreshKey(); refreshCost();
     if ((state.unplaced && state.unplaced.length) || document.getElementById('convo')) convoSoon();
     if (ver) ver.textContent = 'Version ' + schema.version + ', ' + schema.released + ' · Tax tables ' + tax;
-    if (cur === 'admin') paReadPaint();
+    if (cur === 'mtgnotes') paReadPaint();
   }
   /* The top bar counts down to the day the Anthropic key stops working. */
   /* The top bar shows the days left of each key that is saved, each with its own label: the Anthropic key, then the OpenAI key. */
@@ -958,7 +1116,7 @@
     if (!ok && nm) toast('The browser had no room to pass ' + nm + '\u2019s Fact Find over in full: the page that opens finds ' + nm + '\u2019s files in the connected folders by name.', 9000);
     return ok;
   }
-  document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('sqd')) sqdOpen = e.target.open; if (e.target.classList && e.target.classList.contains('fold')) foldOpen[e.target.dataset.fold] = e.target.open; }, true);
+  document.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('qd')) { qdOpen[e.target.dataset.qd] = e.target.open; return; } if (e.target.classList && e.target.classList.contains('sqd')) sqdOpen = e.target.open; if (e.target.classList && e.target.classList.contains('fold')) foldOpen[e.target.dataset.fold] = e.target.open; }, true);
   document.addEventListener('input', function (e) {                                                       // the first key typed in the action points makes them the adviser's own
     var t = e.target; if (!t.dataset) return;
     if (t.dataset.f === 'focus') { state.focus.edited = t.value !== ''; focusLabels(); return; }       // and so does the first key typed in the Priorities to be Focused on
@@ -997,8 +1155,17 @@
   schema.sections.forEach(function (s) { calc.condFields(s.cond).concat([].concat.apply([], s.blocks.map(function (b) { return calc.condFields(b.cond).concat([].concat.apply([], (b.fields || []).map(function (f) { return calc.condFields(f.cond); }))); }))).forEach(function (id) { condIds[id] = 1; }); });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-sec],[data-sug],[data-accept],[data-add],[data-del],[data-goto],[data-usedob],[data-lookup],[data-cal],[data-sumrefresh],[data-ipt],[data-ipall],[data-endset],[data-endclear],[data-rv],[data-rvedit]');
+    var t = e.target.closest('[data-dec],[data-chip],[data-rqadd],[data-rqdel],[data-mtgsel],[data-sec],[data-sug],[data-accept],[data-add],[data-del],[data-goto],[data-usedob],[data-lookup],[data-cal],[data-sumrefresh],[data-ipt],[data-ipall],[data-endset],[data-endclear],[data-rv],[data-rvedit]');
     if (!t) return;
+    if (t.dataset.dec) { var dq = t.dataset.dec.split('|'); store.setField(state, 'pr_' + dq[0], dq.slice(1).join('|')); vm.noSweep['pr_' + dq[0]] = 1; touch(); redraw(); return; }          // 6.8 (D2): the decision buttons
+    if (t.dataset.chip) { var pa = document.querySelector('[data-prio="' + t.dataset.chip + '"]'); if (pa) pa.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (t.dataset.rqadd) {
+      if (t.dataset.rqadd === 'biz') store.addCard(state, calc.showIf({ all: [{ f: 'bizowner', eq: 'Yes' }, { f: 'biz_partners', eq: 'Yes' }] }, ctx()) ? 'bs' : 'km', { type: t.dataset.rqtype });
+      else store.addCard(state, t.dataset.rqadd, {});
+      touch(); redraw(); return;
+    }
+    if (t.dataset.rqdel) { store.delCard(state, t.dataset.rqdel); touch(); redraw(); return; }
+    if (t.dataset.mtgsel !== undefined) { mtgSel = +t.dataset.mtgsel; redraw(); return; }
     if (t.dataset.rv || t.dataset.rvedit) { rvOpen(t.dataset.rv || t.dataset.rvedit); return; }                  // the read view of a notes box with bold headings opens for typing
     if (t.dataset.sug) { if (FF.autoprio.take(state, t.dataset.sug)) { touch(); redraw(); } return; }                   // the button on a suggestion line (autoprio.js): the client has said yes
     if (t.dataset.endset) { endLineSet(true, 'hand'); return; }                                                  // "No more debts" under the last debt
@@ -1021,12 +1188,27 @@
       if (p[0] === 'f' && p[1] === 'idno') { autoDob(); autoGender(); }                  // the ID is agreed to, so is the date of birth that came from it, and the gender it gives
       touch(); redraw(); return;
     }
-    if (t.dataset.add) { store.addRow(state, t.dataset.add); touch(); redraw(); var last = document.querySelectorAll('[data-l="' + t.dataset.add + '"][data-i="' + (state.l[t.dataset.add].length - 1) + '"]')[0]; if (last) last.focus(); return; }
+    if (t.dataset.add) { store.addRow(state, t.dataset.add); if (t.dataset.add === 'mtg') mtgSel = state.l.mtg.length - 1; touch(); redraw(); var last = document.querySelectorAll('[data-l="' + t.dataset.add + '"][data-i="' + (state.l[t.dataset.add].length - 1) + '"]')[0]; if (last) last.focus(); return; }
     if (t.dataset.del) { var q = t.dataset.del.split(':'); store.delRow(state, q[0], +q[1]); touch(); redraw(); }
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset.calpick) { calendarPicked(t); return; }
+    if (t.dataset.rqk) {                                                                                          // 6.8: a box of a quote card
+      var cv = t.value.trim() === '' ? '' : t.value;
+      if (t.dataset.rqf === 'amt') { cv = util.formatMoney(cv); t.value = cv; }
+      if (t.dataset.rqf === 'kind') { var kk = Object.keys(schema.BIZ_COVERS).filter(function (x) { return schema.BIZ_COVERS[x] === cv; })[0]; if (!kk) return; cv = kk; }
+      store.setCard(state, t.dataset.rqk, t.dataset.rqf, cv); touch();
+      if (t.dataset.rqf === 'ins' || t.dataset.rqf === 'kind') redraw(); else refreshLive();
+      return;
+    }
+    if (t.dataset.qdk) {                                                                                          // 6.8 (Q1): a box of a card's quote details
+      var col = schema.QDET_COLS.filter(function (x) { return x.k === t.dataset.qdf; })[0], qv = t.value.trim() === '' ? '' : t.value;
+      if (col && col.money) { qv = util.formatMoney(qv); t.value = qv; }
+      if (col && col.pct) { qv = util.formatPct(qv); t.value = qv; }
+      store.setQdet(state, t.dataset.qdk, t.dataset.qdf, qv); touch(); refreshLive();
+      return;
+    }
     if (t.dataset.none) {
       store.setField(state, t.dataset.none, t.checked ? 'None' : '');
       var wrapN = t.closest('.f'); if (wrapN) wrapN.outerHTML = fieldHTML(schema.fieldsById[t.dataset.none], !!document.querySelector('.g12'));

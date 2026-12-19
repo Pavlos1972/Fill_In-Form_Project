@@ -552,3 +552,52 @@ dialog#logDlg { width: min(640px, 94vw); }
 .syncbar.unsaved { background: #fdecec; border-color: #c0392b; top: auto; bottom: 14px; }
 .syncbar.unsaved b { color: #a8231a; }
 ul.recover { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+
+/* 6.8 (the Fact Find life cycle): the priorities strip, the decision buttons, the quote cards, the status lines, Meeting info's stamps and Meeting notes */
+.pstrip { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; position: sticky; top: 0; z-index: 3; background: var(--bg, var(--surface)); padding: 6px 0; }
+.pchip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 4px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); font: 600 12.5px var(--font); color: var(--ink); cursor: pointer; line-height: 1.25; }
+.pchip small { font-weight: 500; font-size: 11px; color: var(--muted); }
+.pchip.p1 { background: var(--haze-ok); border-color: var(--go); }
+.pchip.p2 { background: var(--haze-bad); border-color: var(--stop); }
+.pchip.p3 { background: var(--haze-maybe); border-color: var(--maybe); }
+.pchip.na { opacity: .55; }
+.prio.v68 > header .spend { margin-left: auto; min-width: 210px; }
+.prio.v68 > header .spend .f { flex-direction: row; align-items: center; gap: 6px; }
+.prio.v68 > header .spend .f > span.l { white-space: nowrap; font-size: 12px; }
+.pbody68 { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+.decbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.decbtn { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 99px; padding: 5px 14px; font: 600 13px var(--font); cursor: pointer; }
+.decbtn.on.p1 { background: var(--go); border-color: var(--go); color: #fff; }
+.decbtn.on.p2 { background: var(--stop); border-color: var(--stop); color: #fff; }
+.decbtn.on.p3 { background: var(--maybe); border-color: var(--maybe); color: #1b1b1b; }
+.decbtn.on.p0 { background: var(--surface-2); border-color: var(--muted); }
+.note.dline { margin: 0; }
+.nowline { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; padding: 6px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+.nowline span + span::before { content: '\00b7'; margin-right: 10px; color: var(--muted); }
+.qtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; }
+.qtitle .qadd { display: flex; flex-wrap: wrap; gap: 6px; }
+.qcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 10px; }
+.qcard { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); padding: 6px 10px 8px; min-width: 0; }
+.qcard.br { border-left-color: #e8742a; }
+.qcard.biz { border-left-color: var(--calc); }
+.qhead { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.qhead .qlane { font-size: 12px; color: var(--muted); }
+.qhead .grow { flex: 1; }
+.qgrid { gap: 6px 10px !important; }
+.qgrid > .f { grid-column: span 3; }
+.qcard .f.what { margin-top: 6px; }
+.qcard .qd { margin-top: 6px; }
+.stlines { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding: 5px 8px; border-radius: 6px; background: var(--surface-2); font-size: 12.5px; }
+.stlines .sthead { font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.stamps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.stamps.none { color: var(--muted); font-size: 13px; }
+.stamp { display: inline-flex; flex-direction: column; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); font-size: 12px; color: var(--muted); }
+.stamp b { color: var(--ink); font-size: 13px; }
+.note.fulate { margin-top: 6px; }
+.mtgwrap { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.mtglist { display: flex; flex-direction: column; gap: 6px; }
+.mtgpick { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 1px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; font: 13px var(--font); color: var(--ink); }
+.mtgpick span, .mtgpick small { color: var(--muted); font-size: 12px; }
+.mtgpick.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.mtgone .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+@media (max-width: 760px) { .mtgwrap { grid-template-columns: minmax(0, 1fr); } .qgrid > .f { grid-column: span 6; } }
