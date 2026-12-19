@@ -78,7 +78,8 @@ test('F11: the action point names the policy and each change; no "monthly amount
 test('F11: the PDF prints the request and What to change; the area summary names the changes', () => {
   const s = chgClient(); set(s, 'bf_chg_req', REQ); set(s, 'bf_chg_type', 'Servicing'); store.addRow(s, 'bfchg', { ben: 'Household protector', chg: 'Increase by', amt: 'R 1 000.00' });
   const pdfSrc = require('fs').readFileSync(base + '/js/pdf.js', 'utf8');
-  assert.match(pdfSrc, /chg: 'Benefit change quote'/); assert.match(pdfSrc, /What to change:/);
+  assert.match(pdfSrc, /'chg'\) items\.push\(\{ label: 'What to change'/, '6.8: the card prints its What to change text');          // the change rows open as that text (store.chgText)
+  assert.match(store.chgText(s.l.bfchg), /Household protector/);
   const lines = SUM.local ? SUM.local(s, 'life') : null;
   const txt = JSON.stringify(lines || SUM.areaData(s, 'life'));
   assert.match(txt, /benefit change quote|bfchg/i);

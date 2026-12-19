@@ -93,21 +93,17 @@ test('the saved file keeps both boxes as plain text, exactly as written (nothing
   assert.strictEqual(back.f.focus.v, s.f.focus.v); assert.strictEqual(back.f.pa_actions.v, s.f.pa_actions.v);
 });
 
-test('the PDF prints the headings of both boxes larger and bold, with room under them, and the points in the plain style', () => {
+test('the PDF prints the headings of the action points larger and bold, with room under them, and the points in the plain style (6.8: the Priorities box is off screen and off the PDF; the colour strip takes its place)', () => {
   const s = sample(); build(s);
   const base = 8.5;
-  [['1. Personal Risk Covers'], ['4. RGAR'], ['9. Short Term'], ['Sitamah, please action these for the client Elmer Jonker:'], ['1. Paperwork'], ['10. Next meeting']].forEach(([h]) => {
+  [['Sitamah, please action these for the client Elmer Jonker:'], ['1. Paperwork'], ['10. Next meeting']].forEach(([h]) => {
     const c = cell(h);
     assert.ok(c, 'the PDF has the heading: ' + h);
     assert.strictEqual(c.styles.fontStyle, 'bold', h + ' is bold');
     assert.ok(c.styles.fontSize > base, h + ' is larger than the text (' + c.styles.fontSize + ')');
   });
-  const point = s.f.focus.v.split('\n').find(l => /^Recommend: /.test(l));
-  const p = cell(point); assert.ok(p, 'the Recommend line is in the PDF'); assert.strictEqual(p.styles.fontStyle, 'normal'); assert.strictEqual(p.styles.fontSize, undefined, 'a point has no size of its own');
-  const second = cell('4. RGAR'), first = cell('1. Personal Risk Covers');
-  assert.ok(second.styles.cellPadding.top > first.styles.cellPadding.top, 'more room above a heading that follows another area than above the first');
-  assert.ok(first.styles.cellPadding.bottom >= 1.6, 'and room under it');
-  assert.ok(cells.some(c => /Priorities to be Focused|What is needed for each green priority/.test(c.content)), 'the label of the box is still there');
+  const first = cell('1. Paperwork'); assert.ok(first.styles.cellPadding.bottom >= 1.6, 'room under a heading');
+  assert.ok(!cells.some(c => /Priorities to be Focused|What is needed for each green priority/.test(c.content)), 'the Priorities box is not printed (6.8)');
 });
 
 test('the PDF of the Current Client notes is as it was in 3.3 (bold headings at the size of the text)', () => {

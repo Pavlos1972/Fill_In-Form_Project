@@ -783,7 +783,7 @@
       var pre = CARD_PRE[lane];
       ['fna', 'sf', 'lfl', 'chg'].forEach(function (kind) {
         var req = fv(state, pre + kind + '_req'), have = cards(state, kind, lane);
-        if (req === 'Not required' || req === 'No FNA done') { have.forEach(function (c) { delCardRaw(state, c.d.key); }); return; }
+        if (req === 'Not required' || req === 'No FNA done' || (!fresh && !req)) { have.forEach(function (c) { delCardRaw(state, c.d.key); }); return; }          // a box cleared (a skill, an older page) takes the cards away too
         if (req !== RQ) return;
         var base = { type: fv(state, pre + kind + '_type'), pol: fv(state, pre + kind + '_pol'), what: kind === 'chg' ? fv(state, pre + 'chg_what') : '' };
         var ins = lane === 'br' ? [schema.BR_FRACT] : MULTI_INS[kind] ? splitIns(fv(state, MULTI_INS[kind])) : [fv(state, 'chg_ins')].filter(Boolean);
@@ -808,7 +808,7 @@
     });
     schema.BIZ_ORDER.forEach(function (kind) {
       var ids = BIZ_IDS[kind], req = fv(state, ids.req), have = cards(state, kind, 'biz');
-      if (req === 'Not required') { have.forEach(function (c) { delCardRaw(state, c.d.key); }); return; }
+      if (req === 'Not required' || (!fresh && !req)) { have.forEach(function (c) { delCardRaw(state, c.d.key); }); return; }
       if (req !== RQ) return;
       var base = { ins: fv(state, ids.ins), type: fv(state, ids.kind), pol: fv(state, ids.pol) };
       if (!have.length) { pushCard(state, kind, 'biz', base); return; }
@@ -839,6 +839,17 @@
   function mtgHeld(r) { return !!(r && r.d && util.parseDate(r.d.date) && !NOT_HELD.test(String(r.d.gist || '').trim())); }
   function ymdOf(s) { var p = util.parseDate(s); return p ? p.y * 10000 + p.m * 100 + p.d : 0; }
   /* The meetings held, newest first: the stamps of Meeting info. */
+  /* D4 (6.8): the short line of what is in place now for Personal risk (about six items), on the screen and in the PDF. */
+  function nowInPlace(state) {
+    var out = [], risk = state.l.risk.filter(function (r) { return rowFilled('risk', r); }), spend = risk.reduce(function (a, r) { return a + util.num(r.d.spend); }, 0);
+    out.push(state.f.has_risk.v === 'No' ? 'No personal risk cover' : risk.length ? risk.length + ' personal risk ' + (risk.length === 1 ? 'policy' : 'policies') + (spend ? ' (' + util.money(spend) + ' p.m.)' : '') : 'Personal risk cover: not recorded');
+    out.push('Group risk: ' + (state.f.has_group.v || 'not asked'));
+    var bal = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.bal); }, 0); if (bal) out.push('Debts ' + util.money(bal));
+    var inst = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.inst); }, 0); if (inst) out.push('Repayments ' + util.money(inst) + ' p.m.');
+    var cc = state.l.kids.reduce(function (a, r) { return a + util.num(r.d.cost); }, 0); if (cc) out.push('Childcare ' + util.money(cc) + ' p.m.');
+    if (hasBrightRock(state)) out.push('BrightRock policy in force');
+    return out.slice(0, 6);
+  }
   function stamps(state) { return (state.l.mtg || []).filter(mtgHeld).slice().sort(function (a, b) { return ymdOf(b.d.date) - ymdOf(a.d.date); }); }
   /* The follow-up meeting is over once its notes are in: a meeting entry on the follow-up date clears the line. */
   function followUpDone(state) {
@@ -1003,5 +1014,5 @@
     return { tot: tot, fill: fill, ver: ver };
   }
 
-  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, addCard: addCard, delCard: delCard, setCard: setCard, cards: cards, cardByKey: cardByKey, qdetRow: qdetRow, setQdet: setQdet, firstStd: firstStd, cardsMirror: cardsMirror, cardsFromBoxes: cardsFromBoxes, chgText: chgText, stamps: stamps, mtgHeld: mtgHeld, followUpDone: followUpDone, followUpLate: followUpLate, mtgFromOld: mtgFromOld, statusLines: statusLines, addStatus: addStatus, cleanStatus: cleanStatus, STEPS: STEPS, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
+  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, addCard: addCard, delCard: delCard, setCard: setCard, cards: cards, cardByKey: cardByKey, qdetRow: qdetRow, setQdet: setQdet, firstStd: firstStd, cardsMirror: cardsMirror, cardsFromBoxes: cardsFromBoxes, chgText: chgText, stamps: stamps, mtgHeld: mtgHeld, followUpDone: followUpDone, followUpLate: followUpLate, mtgFromOld: mtgFromOld, statusLines: statusLines, nowInPlace: nowInPlace, addStatus: addStatus, cleanStatus: cleanStatus, STEPS: STEPS, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
 });

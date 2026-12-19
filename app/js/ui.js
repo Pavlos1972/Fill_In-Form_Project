@@ -703,16 +703,7 @@
     return h + statusHTML(key) + '</div>';
   }
   /* D4: Personal risk: the short line of what is in place now, and the quotes to ask for (always in the order FNA, Shortfall, Like-for-like, Reduced, Benefit change; none by itself). */
-  function nowInPlace() {
-    var c = ctx(), out = [], risk = state.l.risk.filter(function (r) { return store.rowFilled('risk', r); }), spend = risk.reduce(function (a, r) { return a + util.num(r.d.spend); }, 0);
-    out.push(state.f.has_risk.v === 'No' ? 'No personal risk cover' : risk.length ? risk.length + ' personal risk ' + (risk.length === 1 ? 'policy' : 'policies') + (spend ? ' (' + util.money(spend) + ' p.m.)' : '') : 'Personal risk cover: not recorded');
-    out.push('Group risk: ' + (state.f.has_group.v || 'not asked'));
-    var bal = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.bal); }, 0); if (bal) out.push('Debts ' + util.money(bal));
-    var inst = state.l.debts.reduce(function (a, r) { return a + util.num(r.d.inst); }, 0); if (inst) out.push('Repayments ' + util.money(inst) + ' p.m.');
-    var cc = state.l.kids.reduce(function (a, r) { return a + util.num(r.d.cost); }, 0); if (cc) out.push('Childcare ' + util.money(cc) + ' p.m.');
-    if (store.hasBrightRock(state)) out.push('BrightRock policy in force');
-    return out.slice(0, 6);
-  }
+  function nowInPlace() { return store.nowInPlace(state); }
   function lifeQuotesHTML(P, c) {
     var hasGroup = calc.showIf({ f: 'has_group', nin: ['No', 'Not sure'] }, c), rq = state.l.rq, h = '<div class="nowline"><b>Now in place</b>' + nowInPlace().map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>';
     h += '<div class="qtitle"><b>Quotes to ask for</b><span class="qadd">' + schema.CARD_ORDER.map(function (k) {
@@ -720,7 +711,9 @@
       return '<button type="button" class="btn small" data-rqadd="' + k + '"' + (off ? ' disabled title="No group risk through the employer: there is no shortfall to quote"' : '') + '>+ ' + esc(schema.CARD_KINDS[k]) + '</button>';
     }).join('') + '</span></div>';
     var list = [];
-    schema.CARD_ORDER.forEach(function (k) { var n = 0; rq.forEach(function (r) { if (r.d.kind === k) list.push(cardHTML(r, ++n)); }); });
+    var sfOff = false;
+    schema.CARD_ORDER.forEach(function (k) { var n = 0; rq.forEach(function (r) { if (r.d.kind !== k) return; if (k === 'sf' && !hasGroup) { sfOff = true; return; } list.push(cardHTML(r, ++n)); }); });          // a shortfall card waits while there is no group
+    if (sfOff) list.push('<p class="note">' + esc(schema.NO_GROUP_MSG) + '</p>');
     return h + (list.length ? '<div class="qcards">' + list.join('') + '</div>' : '<p class="note">No quote asked for yet. Press a button above for each quote the client wants.</p>');
   }
   /* D6: Business: cards of the cover asked for (Buy & Sell, Contingent liability, Keyman), each with the kind of quote, the insurer, the Policy or CP number, the cover's own boxes and the details block. */
