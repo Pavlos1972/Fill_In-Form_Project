@@ -186,16 +186,29 @@
       if (spendKnown) q.monthly_amount = amt(util.formatMoney(String(spendNow))); else q.still_needed = ['the current premium from the schedule'];
       return q;
     };
-    if (shows('bf_lfl_req') && v('bf_lfl_req') === 'Request a quote') out.quotes.push(lfl(clean({ quote: 'Like-for-like quote', kind: BR, type: shows('bf_lfl_type') ? v('bf_lfl_type') : '' })));
+    if (shows('bf_lfl_req') && v('bf_lfl_req') === 'Request a quote') out.quotes.push(lfl(clean({ quote: 'Like-for-like quote', kind: BR, type: shows('bf_lfl_type') ? v('bf_lfl_type') : '', policy: v('bf_lfl_pol') })));
     if (listOn('bfred')) (state.l.bfred || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(sized(clean({ quote: 'Reduced quote', kind: BR, type: r.d.type, monthly_amount: amt(r.d.amt), basis: redBasis }), r)); });
-    if (shows('fna_req') && v('fna_req') === 'Request a quote') out.quotes.push(clean({ quote: 'FNA quote', kind: STD, type: shows('fna_type') ? v('fna_type') : '', insurers: shows('fna_ins') ? parts(v('fna_ins')) : [] }));
-    if (shows('sf_req') && v('sf_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Shortfall quote', kind: STD, type: shows('sf_type') ? v('sf_type') : '', insurers: shows('sf_ins') ? parts(v('sf_ins')) : [] }));
-    if (shows('lfl_req') && v('lfl_req') === 'Request a quote') out.quotes.push(lfl(clean({ quote: 'Like-for-like quote', kind: STD, type: shows('lfl_type') ? v('lfl_type') : '', insurers: shows('lfl_ins') ? parts(v('lfl_ins')) : [] })));
+    if (shows('fna_req') && v('fna_req') === 'Request a quote') out.quotes.push(clean({ quote: 'FNA quote', kind: STD, type: shows('fna_type') ? v('fna_type') : '', insurers: shows('fna_ins') ? parts(v('fna_ins')) : [], policy: v('fna_pol') }));
+    if (shows('sf_req') && v('sf_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Shortfall quote', kind: STD, type: shows('sf_type') ? v('sf_type') : '', insurers: shows('sf_ins') ? parts(v('sf_ins')) : [], policy: v('sf_pol') }));
+    if (shows('lfl_req') && v('lfl_req') === 'Request a quote') out.quotes.push(lfl(clean({ quote: 'Like-for-like quote', kind: STD, type: shows('lfl_type') ? v('lfl_type') : '', insurers: shows('lfl_ins') ? parts(v('lfl_ins')) : [], policy: v('lfl_pol') })));
     if (listOn('redq')) (state.l.redq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(sized(clean({ quote: 'Reduced quote', kind: STD, type: r.d.type, insurers: parts(r.d.ins), monthly_amount: amt(r.d.amt) }), r)); });
     /* 6.7 (F11, Paul 14/12): a benefit-led quote: no monthly amount, the named changes instead (each row of its What to change list). */
     var changes = function (key) { return (state.l[key] || []).filter(function (r) { return String(r.d.ben || '').trim() && String(r.d.chg || '').trim(); }).map(function (r) { return clean({ benefit: String(r.d.ben).trim(), change: r.d.chg, amount: amt(r.d.amt), note: String(r.d.note || '').trim() }); }); };
-    if (shows('bf_chg_req') && v('bf_chg_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Benefit change quote', kind: BR, type: shows('bf_chg_type') ? v('bf_chg_type') : '', policy: shows('bf_chg_pol') ? v('bf_chg_pol') : '', changes: changes('bfchg') }));
-    if (shows('chg_req') && v('chg_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Benefit change quote', kind: STD, type: shows('chg_type') ? v('chg_type') : '', insurers: shows('chg_ins') && v('chg_ins') ? [v('chg_ins')] : [], policy: shows('chg_pol') ? v('chg_pol') : '', changes: changes('chgq') }));
+    if (shows('bf_chg_req') && v('bf_chg_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Benefit change quote', kind: BR, type: shows('bf_chg_type') ? v('bf_chg_type') : '', policy: shows('bf_chg_pol') ? v('bf_chg_pol') : '', changes: changes('bfchg'), what_to_change: v('bf_chg_what') }));
+    if (shows('chg_req') && v('chg_req') === 'Request a quote') out.quotes.push(clean({ quote: 'Benefit change quote', kind: STD, type: shows('chg_type') ? v('chg_type') : '', insurers: shows('chg_ins') && v('chg_ins') ? [v('chg_ins')] : [], policy: shows('chg_pol') ? v('chg_pol') : '', changes: changes('chgq'), what_to_change: v('chg_what') }));
+    /* 6.8 (Q3): any number of quote cards per kind. The first card of each kind and lane is in the boxes above (a standard FNA, shortfall or like-for-like names every card's insurer); a later card that asks
+       something else (a BrightRock card, a benefit change, or a standard card of another type or policy) is its own quote. */
+    var KQ = { fna: 'FNA quote', sf: 'Shortfall quote', lfl: 'Like-for-like quote', chg: 'Benefit change quote' };
+    ['br', 'std'].forEach(function (lane) {
+      ['fna', 'sf', 'lfl', 'chg'].forEach(function (kind) {
+        var all = store.cards(state, kind, lane), first = all[0];
+        all.slice(1).forEach(function (c) {
+          if (lane === 'std' && kind !== 'chg' && (c.d.type || '') === (first.d.type || '') && !c.d.pol) return;
+          var q = clean({ quote: KQ[kind], kind: lane === 'br' ? BR : STD, type: c.d.type, insurers: lane === 'std' && c.d.ins ? [c.d.ins] : [], policy: c.d.pol, what_to_change: kind === 'chg' ? c.d.what : '' });
+          out.quotes.push(kind === 'lfl' ? lfl(q) : q);
+        });
+      });
+    });
     if (listOn('raq')) (state.l.raq || []).forEach(function (r) { if (r.d.req === 'Request a quote') out.quotes.push(clean({ quote: 'Retirement annuity quote', insurer: r.d.ins, monthly_amount: amt(r.d.monthly), lump_sum: amt(r.d.lump) })); });
     if (shows('rgar_req') && v('rgar_req') === 'Request an RGAR') out.quotes.push(clean({ quote: 'Retirement goal analysis (RGAR)', retire_at: v('ret_age'), net_income_wanted_per_month: amt(v('ret_net')) }));
     /* 5.9: an education quote names the child it is for. The quote list has no child column, so the children are taken in order when there is one education quote for each named child; otherwise each quote says
@@ -212,9 +225,12 @@
     /* 5.9: a business assurance quote says what is still missing to request it, and waits for the existing business assurance schedules when the business has policies now. */
     var still = function (pairs) { var m = pairs.filter(function (x) { return shows(x[0]) && !v(x[0]); }).map(function (x) { return x[1]; }); return m.length ? m : null; };
     var bizQ = function (q, miss) { if (miss) q.still_needed = miss; if (out.business_policies) q.after_existing_schedules = true; out.quotes.push(q); };
-    if (shows('bs_req') && v('bs_req') === 'Request a quote') bizQ(clean({ quote: 'Buy & sell quote', insurer: v('bs_ins'), cover_amount: amt(v('bs_value')) }), still([['bs_ins', 'the insurer'], ['bs_value', 'the agreed cover value'], ['bs_basis', 'the basis of the value']]));
-    if (shows('cl_req') && v('cl_req') === 'Request a quote') bizQ(clean({ quote: 'Contingent liability quote', lender: v('cl_lender'), loan_balance: amt(v('cl_bal')) }), still([['cl_lender', 'the lender'], ['cl_bal', 'the loan account balance'], ['cl_life', 'the life to be insured']]));
-    if (shows('km_req') && v('km_req') === 'Request a quote') bizQ(clean({ quote: 'Keyman quote', keyman: v('km_name'), cover_amount: amt(v('km_amt')) }), still([['km_name', 'the keyman\'s name'], ['km_role', 'the keyman\'s role'], ['km_amt', 'the cover amount'], ['km_basis', 'the basis of the cover amount']]));
+    if (shows('bs_req') && v('bs_req') === 'Request a quote') bizQ(clean({ quote: 'Buy & sell quote', insurer: v('bs_ins'), quote_kind: v('bs_qkind'), policy: v('bs_pol'), cover_amount: amt(v('bs_value')) }), still([['bs_ins', 'the insurer'], ['bs_value', 'the agreed cover value'], ['bs_basis', 'the basis of the value']]));
+    if (shows('cl_req') && v('cl_req') === 'Request a quote') bizQ(clean({ quote: 'Contingent liability quote', insurer: v('cl_ins'), quote_kind: v('cl_qkind'), policy: v('cl_pol'), lender: v('cl_lender'), loan_balance: amt(v('cl_bal')) }), still([['cl_lender', 'the lender'], ['cl_bal', 'the loan account balance'], ['cl_life', 'the life to be insured']]));
+    if (shows('km_req') && v('km_req') === 'Request a quote') bizQ(clean({ quote: 'Keyman quote', insurer: v('km_ins'), quote_kind: v('km_qkind'), policy: v('km_pol'), keyman: v('km_name'), cover_amount: amt(v('km_amt')) }), still([['km_name', 'the keyman\'s name'], ['km_role', 'the keyman\'s role'], ['km_amt', 'the cover amount'], ['km_basis', 'the basis of the cover amount']]));
+
+    var BQ = { bs: 'Buy & sell quote', cl: 'Contingent liability quote', km: 'Keyman quote' };
+    schema.BIZ_ORDER.forEach(function (kind) { store.cards(state, kind, 'biz').slice(1).forEach(function (c) { bizQ(clean({ quote: BQ[kind], insurer: c.d.ins, quote_kind: c.d.type, policy: c.d.pol })); }); });
 
     /* A referral for cover that is now with another broker is a take-over: the point for Sitamah says so, so the partner knows what the call is about (version 3.4). */
     var other = function (id) { return v(id) === 'Other broker' && !(state.f[id] && state.f[id].st === 'preset'); };       // the Broker on record boxes start as Other broker (preset): only an answered one means the cover is with another broker

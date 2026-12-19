@@ -34,10 +34,10 @@ test('what happened is recorded under Previous appointments and the date, day an
   assert.strictEqual(store.recordAppt(fresh(), 'Completed'), null, 'no date, nothing to record');
   const back = store.fromJSON(store.toJSON(s)); assert.deepStrictEqual(back.l.appts.map(r => r.d), s.l.appts.map(r => r.d));
 });
-test('the outcomes are Completed, Did not meet with the client, Cancelled by the client and Rescheduled; the list is on Admin, not read by voice', () => {
+test('the outcomes are Completed, Did not meet with the client, Cancelled by the client and Rescheduled; the list is kept off screen (6.8: its rows are meeting entries), not read by voice', () => {
   assert.deepStrictEqual(schema.lists.appts.cols[2].o, ['Completed', 'Did not meet with the client', 'Cancelled by the client', 'Rescheduled']);
-  const admin = schema.sections.find(x => x.id === 'admin'), i = admin.blocks.findIndex(b => b.list === 'appts');
-  assert.ok(i === 2 && admin.blocks[1].title === 'Next appointment' && admin.blocks[i].left, 'right under the Next appointment box');
+  const mi = schema.sections.find(x => x.id === 'mtginfo'), b = mi.blocks.find(x => x.list === 'appts');
+  assert.ok(b && b.hide && b.cond && b.cond.never, 'kept in the file, off screen (6.8, B4)');
   assert.ok(!V.buildIndex(schema).lists.appts, 'voice does not fill it');
 });
 test('the Checks say the appointment has passed; the action points ask for a new date once the date is open', () => {
@@ -69,7 +69,7 @@ test('a row that is empty is "not asked"; a list that needs a first row says so;
 test('Cell number is the Personal cell number (same id) and there is a new Work cell number; the landlines stay', () => {
   assert.strictEqual(schema.fieldsById.cell.l, 'Personal cell number'); assert.strictEqual(schema.fieldsById.work_cell.l, 'Work cell number');
   assert.strictEqual(schema.fieldsById.work.l, 'Work number'); assert.strictEqual(schema.fieldsById.home.l, 'Home number');
-  const ids = schema.sections[0].blocks.find(b => (b.fields || []).some(f => f.id === 'cell')).fields.map(f => f.id);
+  const ids = schema.sections.find(x => x.id === 'info').blocks.find(b => (b.fields || []).some(f => f.id === 'cell')).fields.map(f => f.id);
   assert.deepStrictEqual(ids.slice(ids.indexOf('cell'), ids.indexOf('cell') + 4), ['cell', 'work_cell', 'work', 'home']);
   assert.ok(schema.fieldsById.work_cell.risky && schema.fieldsById.work_cell.none === 'No work cell number');
   const s = fresh(); set(s, 'work_cell', '123'); assert.ok(validate.check(store.ctxFor(s)).some(w => w.id === 'work_cell'), 'checked like the other numbers');

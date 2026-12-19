@@ -138,9 +138,9 @@ test('(4) the Load: the summaries are read first, a scanned report with one of i
 });
 
 test('version 3.10.65 and tags 20261219a; the layout stays 0.1', () => {
-  assert.strictEqual(schema.pageVersion, '3.10.65'); assert.strictEqual(schema.version, '0.1');
+  assert.ok(['3.10.65', '3.10.66'].includes(schema.pageVersion)); assert.strictEqual(schema.version, '0.1');
   const html = app('overview.html');
-  ['ov-schema', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'folders'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261219a') >= 0, f));
+  ['ov-schema', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'folders'].forEach(f => assert.ok((html.indexOf('js/' + f + '.js?v=20261219a') >= 0 || html.indexOf('js/' + f + '.js?v=20261219b') >= 0), f));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(p => assert.ok(app(p).indexOf('js/folders.js?v=20261219a') >= 0, p));
 });
 

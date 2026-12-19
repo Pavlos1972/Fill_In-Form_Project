@@ -273,7 +273,9 @@
     health: ['health', 'health questions', 'medical history'],
     debts: ['debts', 'debt', 'loans', 'liabilities'],
     kids: ['children', 'kids', 'dependants', 'dependents'],
-    admin: ['admin', 'administration', 'action points', 'action points for personal assistant', 'personal assistant', 'actions for sitamah'],
+    mtginfo: ['meeting info', 'meeting information', 'meeting details', 'the meeting', 'follow up meeting', 'follow-up meeting'],          // 6.8: the first page
+    admin: ['client history notes', 'client history', 'history notes', 'admin', 'administration'],          // 6.8: Admin is Client history notes
+    mtgnotes: ['meeting notes', 'notes of the meeting', 'action points', 'action points for personal assistant', 'personal assistant', 'actions for sitamah'],          // 6.8: the last page, with the action points
     calc: ['brightrock risk calculation', 'brightrock calculation', 'risk calculation and quotes', 'risk calculation', 'calculation', 'needs calculation', 'fractured covers', 'fractured cover', 'brightrock fractured covers'],
     prio: ['client priorities and quotes needed', 'quotes needed', 'standard quotes', 'standard quote', 'client priorities identified', 'client priorities', 'priorities', 'what we recommend', 'recommendations', 'personal risk quotes', 'risk quotes', 'retirement and investment quotes', 'retirement quotes', 'investment quotes', 'referrals', 'business assurance', 'buy and sell', 'buy and sell agreement', 'key man', 'keyman', 'contingent liability']
   };
@@ -800,6 +802,8 @@
       if (qk) return { type: 'addrow', list: qk };
       if ((!lk && /^(?:(?:and|okay|ok|now|please)\s+)*(?:add\s+)?(?:another(?:\s+one)?|one more|a new one|add one|add another(?:\s+one)?|add a row|next one please)$/.test(t))) return { type: 'addrow', list: lk };
     }
+    var tn0 = norm(stripFiller(text)), m0 = NAV_RE.exec(tn0);          // 6.8: "go to meeting notes", "go to client history notes" name a page, not a notes box
+    if (m0 && !NAV_FUTURE.test(tn0)) { var s0 = sectionIn(tn0.slice(m0.index + m0[0].length), idx); if (s0 === 'mtgnotes' || s0 === 'admin') return { type: 'goto', sec: s0 }; }
     if (NOTES_ON.test(t) || NOTES_RETRO.test(t)) {
       var box = null;
       (idx && idx.notes || []).forEach(function (n) {           // "notes on the will", "medical aid notes"

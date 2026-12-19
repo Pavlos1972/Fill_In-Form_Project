@@ -37,7 +37,7 @@ srv.listen(0, async () => {
   ok(!(await checks()).some(t => /next appointment/i.test(t)), 'a date and a time: nothing to warn about');
   await type('next_appt', '06/11/2026');
   await type('next_time', '');
-  ok((await checks()).some(t => /Next appointment \(time\): Add the time of the next appointment/.test(t)), 'a date with no time is warned about: ' + JSON.stringify(await checks()));
+  ok((await checks()).some(t => /Next appointment \(time\): Add the time of the follow-up meeting/.test(t)), 'a date with no time is warned about: ' + JSON.stringify(await checks()));
   ok(await p.evaluate(() => { const w = document.querySelector('[data-warn="next_time"]'); return !w.hidden && /Add the time/.test(w.textContent); }), 'and the warning shows under the time box');
   await type('next_time', 'after lunch');
   ok((await checks()).some(t => /Time not recognised/.test(t)), 'a time that cannot be read is warned about');

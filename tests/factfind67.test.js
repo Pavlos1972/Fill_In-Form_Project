@@ -47,7 +47,8 @@ const chgClient = () => { const s = fresh(); set(s, 'fname', 'Nomsa'); set(s, 'p
 test('F11: a Benefit change quote in both lanes: request, type, policy number (insurer on the standard side), and a What to change list', () => {
   const life = schema.sections.find(x => x.id === 'prio').blocks.filter(b => b.pri === 'life' && b.row === 'chg');
   assert.deepStrictEqual(life.map(b => b.lane), ['br', 'std']);
-  assert.deepStrictEqual(life.map(b => b.fields.map(f => f.id).join() + '|' + b.list), ['bf_chg_req,bf_chg_type,bf_chg_pol|bfchg', 'chg_req,chg_type,chg_ins,chg_pol|chgq']);
+  assert.deepStrictEqual(life.map(b => b.fields.map(f => f.id).join() + '|' + b.list), ['bf_chg_req,bf_chg_type,bf_chg_pol,bf_chg_what|bfchg', 'chg_req,chg_type,chg_ins,chg_pol,chg_what|chgq']);          // 6.8: What to change as text; the lists stay in the file, off screen
+  assert.ok(life.every(b => b.listCond && b.listCond.never));
   ['bfchg', 'chgq'].forEach(k => {
     assert.deepStrictEqual(schema.lists[k].cols.map(c => c.k), ['ben', 'chg', 'amt', 'note']);
     assert.deepStrictEqual(schema.lists[k].cols[1].o.filter(o => !/^Decrease/.test(o)), ['Add', 'Increase to', 'Increase by', 'Remove', 'Keep as is']);      // 6.7.2 added Decrease to / Decrease by (tests/factfind672.test.js)

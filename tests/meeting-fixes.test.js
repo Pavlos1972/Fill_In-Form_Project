@@ -49,7 +49,8 @@ test('a quote that is not required loses its type and insurer: the boxes go and 
   store.setField(s, 'fna_type', 'Servicing'); store.setField(s, 'fna_req', 'No FNA done'); assert.strictEqual(s.f.fna_type.v, '');
   store.addRow(s, 'redq', { req: 'Request a quote', type: 'New Business', ins: 'Liberty', amt: 'R 1 000.00' });
   store.setCell(s, 'redq', 0, 'req', 'Not required');
-  assert.deepStrictEqual(s.l.redq[0].d, { req: 'Not required', type: '', ins: '', size: '', amt: '' });
+  assert.deepStrictEqual(s.l.redq[0].d, { req: 'Not required', type: '', ins: '', size: '', amt: '', pol: '', rid: '' });
+  assert.strictEqual(store.cards(s, 'red', 'std').length, 0, 'its quote card goes too (6.8)');
   // the voice does not ask about boxes that are gone
   assert.ok(idx.byId.sf_type.cond && idx.byId.fna_ins.cond);
 });
@@ -90,9 +91,9 @@ test('the catch-up check sees only the boxes and lists that are showing, and its
   assert.match(AI.SWEEP_SYSTEM, /when no name was said, leave the box empty/);
 });
 
-test('a Next appointment date sits on the Admin page (not Client priorities) and can be said', () => {
-  const blocks = schema.sections.find(x => x.id === 'admin').blocks;
-  const appt = blocks.find(b => b.title === 'Next appointment'); assert.strictEqual(appt.fields[0].id, 'next_appt');
+test('the follow-up meeting date sits on Meeting info (6.8; not Client priorities) and can be said', () => {
+  const blocks = schema.sections.find(x => x.id === 'mtginfo').blocks;
+  const appt = blocks.find(b => b.title === 'Follow-up meeting'); assert.strictEqual(appt.fields[0].id, 'next_appt');
   assert.ok(!schema.sections.find(x => x.id === 'prio').blocks.some(b => b.title === 'Next appointment'));
   const f = schema.fieldsById.next_appt;
   assert.ok(f.date && f.cal && idx.byId.next_appt);

@@ -27,12 +27,12 @@ const pdfCells = state => { rec = []; global.window.FF.pdf.build(state); return 
 const set = (s, id, v) => store.setField(s, id, v);
 const NOTES = '- Client since 2019\n- Has a risk policy with Old Mutual\n- Prefers contact by WhatsApp';
 
-test('the section is the last block of Admin, full width, with one large optional box', () => {
+test('the section is the only block of Client history notes (Admin until 6.8), full width, with one large optional box', () => {
   const admin = schema.sections.find(s => s.id === 'admin'), b = admin.blocks[admin.blocks.length - 1], f = b.fields[0];
   assert.strictEqual(b.title, 'Current Client'); assert.ok(b.full && b.grey && !b.left, 'full width, greyed when not active');
   assert.deepStrictEqual([f.id, f.l, f.t, !!f.opt, !!f.wide, f.rows], ['cc_notes', 'Current Client File Summary Notes', 'area', true, true, 12]);
-  assert.strictEqual(admin.blocks[admin.blocks.length - 2].title, 'Action Points for Personal Assistant', 'after Action Points, which keep their place');
-  assert.match(schema.version, /^(?:5\.[56789]|6\.[01234567](?:\.[12])?)$/);
+  assert.strictEqual(admin.title, 'Client history notes'); assert.strictEqual(admin.blocks.length, 1, 'the action points moved to Meeting notes (6.8)');
+  assert.match(schema.version, /^(?:5\.[56789]|6\.[012345678](?:\.[12])?)$/);
 });
 
 test('it is active only when Referral from is Current client', () => {

@@ -20,10 +20,10 @@ test('the Life area has the same three quote rows twice: BrightRock Fractured an
   const lanes = life().filter(b => b.lane);
   assert.deepStrictEqual(lanes.map(b => b.lane + ':' + b.row), ['br:fna', 'std:fna', 'br:sf', 'std:sf', 'br:lfl', 'std:lfl', 'br:red', 'std:red', 'br:chg', 'std:chg']);          // 6.7 (F11): the benefit change quote       // 5.9: the like-for-like quote (Paul, option A)             // in row order, so the two kinds sit side by side
   assert.deepStrictEqual(lanes.map(b => (b.fields || []).map(f => f.id).join() || b.list),
-    ['bf_fna_req,bf_fna_type', 'fna_req,fna_type,fna_ins', 'bf_sf_req,bf_sf_type', 'sf_req,sf_type,sf_ins', 'bf_lfl_req,bf_lfl_type', 'lfl_req,lfl_type,lfl_ins', 'bfred', 'redq', 'bf_chg_req,bf_chg_type,bf_chg_pol', 'chg_req,chg_type,chg_ins,chg_pol']);
+    ['bf_fna_req,bf_fna_type,bf_fna_pol', 'fna_req,fna_type,fna_ins,fna_pol', 'bf_sf_req,bf_sf_type,bf_sf_pol', 'sf_req,sf_type,sf_ins,sf_pol', 'bf_lfl_req,bf_lfl_type,bf_lfl_pol', 'lfl_req,lfl_type,lfl_ins,lfl_pol', 'bfred', 'redq', 'bf_chg_req,bf_chg_type,bf_chg_pol,bf_chg_what', 'chg_req,chg_type,chg_ins,chg_pol,chg_what']);          // 6.8: a Policy or CP number per card, What to change as text
   assert.ok(!schema.fieldsById.bf_fna_ins && !schema.lists.bfred.cols.some(c => c.k === 'ins'));                                                // BrightRock is the only insurer: no insurer box
-  assert.deepStrictEqual(schema.lists.bfred.cols.map(c => c.k), ['req', 'type', 'size', 'amt']);
-  assert.deepStrictEqual(schema.lists.redq.cols.map(c => c.k), ['req', 'type', 'ins', 'size', 'amt']);
+  assert.deepStrictEqual(schema.lists.bfred.cols.map(c => c.k), ['req', 'type', 'size', 'amt', 'pol', 'rid']);          // 6.8: each row is a quote card (rid), with its own Policy or CP number
+  assert.deepStrictEqual(schema.lists.redq.cols.map(c => c.k), ['req', 'type', 'ins', 'size', 'amt', 'pol', 'rid']);
   assert.ok(schema.fieldsById.fna_ins.t === 'multi' && schema.fieldsById.fna_ins.o.includes('BrightRock (standard)') && !schema.fieldsById.fna_ins.o.includes('BrightRock'));      // BrightRock standard is a standard quote
   assert.ok(schema.lists.bfred.dense && schema.lists.redq.dense);
 });
@@ -35,7 +35,7 @@ test('a quote that is not required keeps no type, and the standard one no insure
   set(s, 'fna_req', 'Request a quote'); set(s, 'fna_type', 'New Business'); set(s, 'fna_ins', 'Old Mutual; Discovery'); set(s, 'fna_req', 'Not required');
   assert.deepStrictEqual([s.f.fna_type.v, s.f.fna_ins.v], ['', '']);
   store.addRow(s, 'bfred', { req: 'Request a quote', type: 'New Business', amt: 'R 2 500.00' }); store.setCell(s, 'bfred', 0, 'req', 'Not required');
-  assert.deepStrictEqual(s.l.bfred[0].d, { req: 'Not required', type: '', size: '', amt: '' });
+  assert.deepStrictEqual(s.l.bfred[0].d, { req: 'Not required', type: '', size: '', amt: '', pol: '', rid: '' });
   const b = life().find(x => x.lane === 'br' && x.row === 'fna'), std = life().find(x => x.lane === 'std' && x.row === 'fna');
   assert.ok(!calc.showIf(b.fields[1].cond, store.ctxFor(s)) && !calc.showIf(std.fields[2].cond, store.ctxFor(s)));                              // the type and the insurers go away with the request
   set(s, 'bf_fna_req', 'Request a quote'); assert.ok(calc.showIf(b.fields[1].cond, store.ctxFor(s)));
@@ -66,11 +66,12 @@ test('files saved before the two kinds: what was asked of BrightRock moves to Br
   set(s, 'fna_req', 'Request a quote'); set(s, 'fna_type', 'New Business'); set(s, 'fna_ins', 'BrightRock');
   set(s, 'sf_req', 'Request a quote'); set(s, 'sf_type', 'Servicing'); set(s, 'sf_ins', 'Old Mutual');
   store.addRow(s, 'redq', { req: 'Request a quote', type: 'New Business', ins: 'BrightRock', amt: '2500' }); store.addRow(s, 'redq', { req: 'Request a quote', ins: 'Discovery', amt: '1800' });
-  const old = JSON.parse(store.toJSON(s)); ['bf_fna_req', 'bf_fna_type', 'bf_sf_req', 'bf_sf_type'].forEach(id => delete old.f[id]); delete old.l.bfred;           // as saved before
+  const old = JSON.parse(store.toJSON(s)); ['bf_fna_req', 'bf_fna_type', 'bf_sf_req', 'bf_sf_type'].forEach(id => delete old.f[id]); delete old.l.bfred; delete old.l.rq; delete old.l.qdet;           // as saved before
   const t = store.fromJSON(JSON.stringify(old));
   assert.deepStrictEqual([t.f.bf_fna_req.v, t.f.bf_fna_type.v, t.f.fna_req.v, t.f.fna_type.v, t.f.fna_ins.v], ['Request a quote', 'New Business', '', '', '']);
   assert.deepStrictEqual([t.f.sf_req.v, t.f.sf_type.v, t.f.sf_ins.v, t.f.bf_sf_req.v], ['Request a quote', 'Servicing', 'Old Mutual', '']);
-  assert.deepStrictEqual(t.l.bfred.map(r => r.d), [{ req: 'Request a quote', type: 'New Business', amt: 'R 2 500.00' }]);
+  assert.deepStrictEqual(t.l.bfred.map(r => [r.d.req, r.d.type, r.d.amt, !!r.d.rid]), [['Request a quote', 'New Business', 'R 2 500.00', true]], 'the row is a quote card now (6.8: rid)');
+  assert.deepStrictEqual(store.cards(t, 'red', 'br').map(c => c.d.amt), ['R 2 500.00']);
   assert.deepStrictEqual(t.l.redq.map(r => r.d.ins), ['Discovery']);
   const again = store.fromJSON(store.toJSON(t));                                                                                                // a file saved since is left as it is
   assert.deepStrictEqual([again.f.bf_fna_req.v, again.l.bfred.length, again.l.redq.length], ['Request a quote', 1, 1]);

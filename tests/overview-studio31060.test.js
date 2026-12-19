@@ -91,8 +91,8 @@ test('SWEEP: every quote kind carrying printed terms gets the block (no kind can
 
 test('the version and the tags: Studio 3.10.60; no contract key and no rule 49 name changes', () => {
   const fs = require('fs');
-  assert.ok(['3.10.60', '3.10.61', '3.10.62', '3.10.63', '3.10.64', '3.10.65'].indexOf(schema.pageVersion) >= 0);
+  assert.ok(['3.10.60', '3.10.61', '3.10.62', '3.10.63', '3.10.64', '3.10.65', '3.10.66'].indexOf(schema.pageVersion) >= 0);
   const h = fs.readFileSync(path.join(APP, 'overview.html'), 'utf8');
-  ['js/ov-schema.js', 'js/ov-calc.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217e') >= 0 || h.indexOf(f + '?v=20261217f') >= 0 || (h.indexOf(f + '?v=20261218a') >= 0 || h.indexOf(f + '?v=20261219a') >= 0) || (h.indexOf(f + '?v=20261218b') >= 0 || h.indexOf(f + '?v=20261219a') >= 0) || (h.indexOf(f + '?v=20261218c') >= 0 || h.indexOf(f + '?v=20261219a') >= 0), f));
+  ['js/ov-schema.js', 'js/ov-calc.js'].forEach(f => assert.ok(h.indexOf(f + '?v=20261217e') >= 0 || h.indexOf(f + '?v=20261217f') >= 0 || (h.indexOf(f + '?v=20261218a') >= 0 || (h.indexOf(f + '?v=20261219a') >= 0 || h.indexOf(f + '?v=20261219b') >= 0)) || (h.indexOf(f + '?v=20261218b') >= 0 || (h.indexOf(f + '?v=20261219a') >= 0 || h.indexOf(f + '?v=20261219b') >= 0)) || (h.indexOf(f + '?v=20261218c') >= 0 || (h.indexOf(f + '?v=20261219a') >= 0 || h.indexOf(f + '?v=20261219b') >= 0)), f));
   assert.strictEqual(typeof calc.quoteTerms, 'function');
 });

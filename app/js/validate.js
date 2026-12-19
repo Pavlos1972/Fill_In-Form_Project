@@ -98,8 +98,8 @@
       else if (ymd(na) < ymd(now)) warn('next_appt', 'This date is before the date of the form.');
     }
     if (v('next_time') && !util.parseTime(v('next_time'))) warn('next_time', 'Time not recognised. Use, for example, 14:30 or 2:30 pm.');
-    else if (v('next_appt') && !v('next_time')) warn('next_time', 'Add the time of the next appointment.');
-    if (v('next_time') && !v('next_appt')) warn('next_appt', 'Add the date of the next appointment (the time is ' + v('next_time') + ').');
+    else if (v('next_appt') && !v('next_time')) warn('next_time', 'Add the time of the follow-up meeting.');
+    if (v('next_time') && !v('next_appt')) warn('next_appt', 'Add the date of the follow-up meeting (the time is ' + v('next_time') + ').');
 
     ['pemail', 'wemail'].forEach(function (id) { if (v(id) && !EMAIL.test(v(id))) warn(id, 'This does not look like an email address.'); });
     ['cell', 'work_cell', 'work', 'home', 'sp_tel'].forEach(function (id) { if (v(id) && !phoneOk(v(id))) warn(id, 'Expected 10 digits, for example 082 555 0148.'); });
@@ -165,8 +165,9 @@
     quoteChecks(ctx, v, warn, rowWarn);
     priorityChecks(ctx, v, warnAnyway);
     affordabilityCheck(ctx, warn);
-    var wall = new Date(), passed = calc.apptPassed(ctx, { y: wall.getFullYear(), m: wall.getMonth() + 1, d: wall.getDate(), mins: wall.getHours() * 60 + wall.getMinutes() });
-    if (passed && !out.some(function (w) { return w.id === 'next_appt'; })) warn('next_appt', 'The appointment on ' + passed.text + ' has passed. On the Admin page, say what happened, then the date is open for the next appointment.');
+    /* 6.8 (B3): the follow-up date has passed and that meeting has no notes yet: one amber line (it replaces 'What happened?'). */
+    var wall = new Date(), fu = util.parseDate(v('next_appt')), two = function (n) { return (n < 10 ? '0' : '') + n; };
+    if (fu && ymd(fu) < ymd({ y: wall.getFullYear(), m: wall.getMonth() + 1, d: wall.getDate() }) && !ctx.rows('mtg').some(function (r) { var p = util.parseDate(r.d && r.d.date); return p && ymd(p) === ymd(fu); }) && !out.some(function (w) { return w.id === 'next_appt'; })) warn('next_appt', 'No notes yet for the ' + two(fu.d) + '/' + two(fu.m) + ' meeting');
     return out;
   }
 
