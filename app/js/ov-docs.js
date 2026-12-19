@@ -122,6 +122,8 @@
     /* Studio 3.10.36 (D9, the Fix Skills chat's sweep: an empty quote '12112013' from 'FNA 12112013.pdf'): an 8-digit run that is a real date (ddmmyyyy, 1990 to this year), the only number in a name with no other date, is that DATE, never a CP number */
     if (!date && /^\d{8}$/.test(number) && (n.match(/\d{6,12}/g) || []).length === 1) { var dd8 = +number.slice(0, 2), mm8 = +number.slice(2, 4), yy8 = +number.slice(4); if (dd8 >= 1 && dd8 <= 31 && mm8 >= 1 && mm8 <= 12 && yy8 >= 1990 && yy8 <= new Date().getFullYear()) { date = two(dd8) + '/' + two(mm8) + '/' + yy8; number = ''; } }
     var block = null, viaReview = false, welcome = false;
+    /* Studio 3.10.65 (Paul 19/12): an Astute Report Summary (its PDF or its data file) is NEVER a second Astute report, wherever it is saved: listed, never ticked; its data file gives the newest report's figures (summaryOf) */
+    if (isAstuteSummary(fileName)) { var sumHome = !dirPath || /(^|\\)\s*_?summar(y|ies)\s*$/i.test(String(dirPath).trim()); return { block: 'astsum', number: '', date: date, label: (/\.json$/i.test(String(fileName)) ? 'Astute Report Summary data file: gives the figures of the Astute report it belongs to' : 'Astute Report Summary: its data file is used') + (sumHome ? '' : '; never read as a second Astute report: save it in 5. Astute\\_summaries'), viaReview: false, bare: false, signed: false, listOnly: true, astsum: true }; }
     if (clPaperwork(fileName, dirPath)) return null;                                                          /* Studio 3.10.1 (Fix Skills chat, test of fef570a): a Capital Legacy e-mail is paperwork, never a BrightRock e-mail */
     /* Studio 3.10.26 (item 4, WR Skills Fixes 1): in a Capital Legacy folder ("CL Will - PN<n>", "CL - PN<n>", "Capital Legacy - PN<n>") or naming Capital Legacy, the Welcome Letter IS the plan schedule; a change form is never one */
     var clCtx = CL_FOLDER.test(String(dirPath || '')) || /capital[ _-]?legacy/.test(low);
@@ -1744,6 +1746,120 @@
     return out;
   }
   /* The newest Astute report's "no active policy" providers go into the header (header.astuteNone: { date, file, providers }); an older report changes nothing; the newest with none clears it. Returns the record set, or null. */
+  /* ---------- Studio 3.10.65 (Paul 19/12/2026): the Astute Report Summary ----------
+     Wealth Revolution runs an Astute Report Summary for every client's newest Astute report, saved in `5. Astute\_summaries` as 'Astute Report Summary - dd.mm.yy - (First Surname).pdf' and a data file of the
+     same name (.json, "kind": "wr-astute-summary", "source_report": { file, sha256, report_date, report_reference }, "header", "providers", "policies", "flags"). A summary is NEVER a second Astute report
+     (classify: block 'astsum', listed, never ticked). When a summary belongs to the newest Astute report (the same report date and reference; the same file fingerprint when it gives one), Load takes that
+     report's figures from the summary's data file (already checked against the report's text), source = Astute with the report's date; the Astute report stays the document on record; a figure the Studio's
+     own reading of the report gives differently is named in Checks (astute.sumdiff). No summary, or one of another report: the report is read as before and one amber line (astute.nosummary). */
+  function isAstuteSummary(fileName) { return /astute[\s_-]*report[\s_-]*summar(y|ies)/i.test(String(fileName == null ? '' : fileName)); }
+  /* a rand amount as the summary writes it ('R 1 000 000.00', 'R1,250.50', 'R 1 000,00', 1500) */
+  function sumRand(v) {
+    if (v === null || v === undefined || v === '') return null; if (typeof v === 'number') return isFinite(v) ? v : null;
+    var t = String(v).replace(/\u00a0/g, ' ').replace(/^\s*-?\s*R\s*/i, '').replace(/\s+/g, '');
+    if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else if (/,\d{1,2}$/.test(t) && !/\./.test(t)) t = t.replace(',', '.'); else t = t.replace(/,/g, '');
+    var x = parseFloat(t); return /^-?\d+(\.\d+)?$/.test(t) && isFinite(x) ? x : null;
+  }
+  function sumPct(text, re) { var m = re.exec(String(text || '')); return m ? parseFloat(m[1]) : null; }
+  /* a benefit's pillar by its own name: life, sev (severe illness), lsd (lump sum disability), ip (income protector, a month); null = another benefit (an extra) */
+  function sumPillar(name) {
+    var t = String(name || '').toLowerCase();
+    if (/income|salary|temporary|monthly disab|(^|[^a-z])ip([^a-z]|$)/.test(t)) return 'ip';
+    if (/severe|dread|critical|serious illness|trauma/.test(t)) return 'sev';
+    if (/disab|impairment/.test(t)) return 'lsd';
+    if (/life|death/.test(t) && !/funeral|premium (waiver|protector)|waiver/.test(t)) return 'life';
+    return null;
+  }
+  /* the summary's data file as the Astute reading's own shape ({ reportDate, noActive, investments, policies, group }), so the same code fills the Studio from it */
+  function astuteFromSummary(json) {
+    var j = json && typeof json === 'object' ? json : {}, sr = j.source_report || {}, hd = j.header || {};
+    var out = { reportDate: dmy(sr.report_date || hd.report_date), noActive: [], investments: [], policies: [], group: [], fromSummary: true };
+    (Array.isArray(j.providers) ? j.providers : []).forEach(function (p) { if (p && /unable|no[ _-]?active/i.test(String(p.result || '')) && s(p.name)) out.noActive.push(s(p.name)); });
+    (Array.isArray(j.policies) ? j.policies : []).forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      var kind = String(p.kind || '').toLowerCase(), freq = String(p.premium_frequency || 'monthly').toLowerCase(), prem = sumRand(p.premium), pt = s(p.pattern_text), pp = s(p.premium_pattern);
+      var monthly = /single|once/.test(freq) ? null : /annual|year/.test(freq) ? null : prem, single = /single|once/.test(freq) ? prem : null;
+      var vals = p.values && typeof p.values === 'object' ? p.values : {};
+      if (/risk|life|cover|credit/.test(kind) || (!kind && Array.isArray(p.benefits) && p.benefits.length && !vals.fund_value)) {
+        var pol = { insurer: s(p.provider), broker: s(p.broker), status: s(p.status), product: s(p.product_name || p.product), policyNo: s(p.policy_number || p.policyNo), doc: dmy(p.start_date), premium: monthly, life: null, sev: null, lsd: null, ip: null, waiting: null, term: null,
+          aci: sumPct(pt, /(?:premium|escalat)[a-z ]*?(\d+(?:\.\d+)?)\s*%/i), aciText: pt || pp, premiumStructure: pt, abi: sumPct(pt, /(?:benefit|cover)\s*increase[^0-9%]*(\d+(?:\.\d+)?)\s*%/i), extras: [], benefits: {}, owner: s(p.owner),
+          livesAssured: [].concat(p.life_assured || []).map(s).filter(Boolean), clientRole: null, premiumPayer: s(p.premium_payer), creditLife: /credit/.test(kind) || undefined, page: null };
+        if (pol.abi !== null && pol.abi > 100) pol.abi = null;
+        (Array.isArray(p.benefits) ? p.benefits : []).forEach(function (b) {
+          if (!b) return; var nm = s(b.name), amt = sumRand(b.cover_amount != null ? b.cover_amount : b.amount), k = sumPillar(nm);
+          if (k && pol[k] === null && amt !== null) { pol[k] = amt; pol.benefits[k] = nm; if (k === 'life' && /whole/i.test(String(b.term || b.cease || ''))) pol.term = 'Whole Life'; }
+          else if (nm) pol.extras.push({ name: nm, monthly: k === 'ip' ? amt : null, lump: k === 'ip' ? null : amt });
+        });
+        out.policies.push(pol); return;
+      }
+      if (/group|pension|provident|preserv/.test(kind) && !/annuity|ra\b/.test(kind)) {
+        out.group.push({ provider: s(p.provider), broker: s(p.broker), status: s(p.status), kind: /preserv/.test(kind) ? 'preservation' : /pension/.test(kind) ? 'pension' : /provident/.test(kind) ? 'provident' : 'risk', startDate: dmy(p.start_date),
+          value: sumRand(vals.fund_value), singlePremium: single, policyNo: s(p.policy_number), employer: null, employee: monthly, page: null });
+        return;
+      }
+      out.investments.push({ provider: s(p.provider), product: s(p.product_name || p.product), policyNo: s(p.policy_number || p.policyNo), startDate: dmy(p.start_date), gross: sumRand(vals.fund_value), valueKind: sumRand(vals.fund_value) !== null ? 'Fund value' : null,
+        singlePremium: single, premiumPayer: s(p.premium_payer), broker: s(p.broker), status: s(p.status), monthly: monthly, page: null });
+    });
+    return out;
+  }
+  /* the summary's data file read: { file, reportDate, reference, sha, reportFile, data } or null when it is not a summary's data file */
+  function summaryOf(json, fileName) {
+    if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
+    if (json.kind && json.kind !== 'wr-astute-summary') return null;
+    if (!json.kind && !(json.source_report && Array.isArray(json.policies))) return null;
+    var sr = json.source_report || {}, hd = json.header || {};
+    return { file: String(fileName || ''), reportDate: dmy(sr.report_date || hd.report_date), reference: s(sr.report_reference || hd.report_reference), sha: String(sr.sha256 || '').toLowerCase().replace(/[^0-9a-f]/g, '') || null, reportFile: s(sr.file), data: astuteFromSummary(json) };
+  }
+  function refKey(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  /* which summary belongs to this Astute report: { status: 'used' | 'none' | 'older' | 'other', sum, why }.
+     rep: { date: the report's date (its reading, else its file name), text: the report's own text (empty for a scan), sha: its file fingerprint (hex) }.
+     Belongs: the same report date, and the same reference when the report's text can show it, and the same fingerprint when the summary gives one; the same fingerprint alone is enough. */
+  function matchSummary(list, rep) {
+    var L = (list || []).filter(Boolean), r = rep || {}, txt = refKey(r.text), dk = dateKey(r.date), sha = String(r.sha || '').toLowerCase();
+    if (!L.length) return { status: 'none', sum: null, why: '' };
+    var tests = L.map(function (x) {
+      var shaEq = x.sha && sha ? x.sha === sha : null, dateEq = dk && dateKey(x.reportDate) ? dateKey(x.reportDate) === dk : null, rk = refKey(x.reference), refEq = rk.length >= 4 && txt.length >= 40 ? txt.indexOf(rk) >= 0 : null;
+      return { x: x, ok: shaEq === true || (dateEq === true && shaEq !== false && refEq !== false), shaEq: shaEq, dateEq: dateEq, refEq: refEq };
+    });
+    var hit = tests.filter(function (t) { return t.ok; }).sort(function (a, b) { return (b.shaEq === true) - (a.shaEq === true); })[0];
+    if (hit) return { status: 'used', sum: hit.x, why: '' };
+    var same = tests.filter(function (t) { return t.dateEq === true; })[0];
+    if (same) return { status: 'other', sum: same.x, why: same.shaEq === false ? 'its source report is another file' : 'its report reference ' + (same.x.reference || '') + ' is not this report\u2019s' };
+    var older = tests.filter(function (t) { return dk && dateKey(t.x.reportDate) && dateKey(t.x.reportDate) < dk; }).sort(function (a, b) { return dateKey(b.x.reportDate) - dateKey(a.x.reportDate); })[0];
+    return older ? { status: 'older', sum: older.x, why: 'the newest summary is of the ' + older.x.reportDate + ' report' } : { status: 'none', sum: null, why: '' };
+  }
+  /* the summary's figures, with the report's own reading kept only for what the summary does not hold (its group benefits when it lists none) */
+  function mergeSummary(sumData, own) {
+    var d = JSON.parse(JSON.stringify(sumData || {}));
+    if (own && Array.isArray(own.group) && own.group.length && !(d.group || []).length) d.group = own.group;
+    if (own && !(d.noActive || []).length && Array.isArray(own.noActive)) d.noActive = own.noActive;
+    return d;
+  }
+  /* the figures the Studio's own reading of the report gives differently from the summary: one line each (Checks: astute.sumdiff) */
+  function summaryDiffs(own, sum, date) {
+    var out = []; if (!own || !sum) return out;
+    var tag = 'Astute ' + (date || '') + ': ', money = calc.fmtR;
+    var cmp = function (who, label, a, b) { if (calc.isNum(a) && calc.isNum(b) && Math.abs(a - b) >= 0.01) out.push(tag + who + ': ' + label + ' ' + money(b) + ' in the summary, ' + money(a) + ' read from the report - check.'); };
+    var pair = function (ownList, sumList, ins, fields) {
+      (sumList || []).forEach(function (sp) {
+        var no = s(sp.policyNo), op = no ? (ownList || []).filter(function (o) { return o && calc.sameNo(s(o.policyNo), no); })[0] : null; if (!op) return;
+        var who = [s(sp[ins]), no].filter(Boolean).join(' ');
+        fields.forEach(function (f) { cmp(who, f[1], n(op[f[0]]), n(sp[f[0]])); });
+      });
+      (ownList || []).forEach(function (op) { var no = s(op && op.policyNo); if (no && !(sumList || []).some(function (sp) { return calc.sameNo(s(sp.policyNo), no); })) out.push(tag + [s(op[ins]), no].filter(Boolean).join(' ') + ': read from the report but not in the summary - check the summary.'); });
+    };
+    pair(own.policies, sum.policies, 'insurer', [['premium', 'premium'], ['life', 'life cover'], ['sev', 'severe illness'], ['lsd', 'lump sum disability'], ['ip', 'income protector']]);
+    pair(own.investments, sum.investments, 'provider', [['gross', 'value'], ['monthly', 'premium']]);
+    return out;
+  }
+  /* the newest Astute report's summary record (header.astuteSum: { date, report, status, summary, reference, diffs }); an older report changes nothing */
+  function setAstuteSum(state, rec) {
+    if (!state || !state.header || !rec) return null;
+    var cur = state.header.astuteSum;
+    if (cur && typeof cur === 'object' && cur.report !== rec.report && dateKey(cur.date) > dateKey(rec.date)) return null;
+    state.header.astuteSum = { date: rec.date || '', report: String(rec.report || ''), status: rec.status, summary: rec.summary || null, reference: rec.reference || null, why: rec.why || '', diffs: (rec.diffs || []).slice(0, 40) };
+    return state.header.astuteSum;
+  }
   function setAstuteNone(state, data, file, nameDate) {
     var d = dmy(data && data.reportDate) || nameDate || ((classify(file) || {}).date ? dmy(classify(file).date) : null), cur = state.header.astuteNone;
     if (state.header.astuteDate && d && dateKey(d) < dateKey(state.header.astuteDate)) return null;          // an older Astute than the one on file
@@ -3233,6 +3349,6 @@
     });
     return out;
   }
-  return { signedDateIn: signedDateIn, sigDateIn: sigDateIn, applySignedDate: applySignedDate, applyReasonDraft: applyReasonDraft, reasonField: reasonField, cleanReason: cleanReason, fillSigned: fillSigned, signedCopyOf: signedCopyOf, insurerMail: insurerMail, docConfirm: docConfirm, docOwned: docOwned, signedOnly: signedOnly, folderNotLive: folderNotLive, notLiveSources: notLiveSources, cancellingSources: cancellingSources, cancelBack: cancelBack, effectiveOf: effectiveOf, budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
+  return { dmy: dmy, isAstuteSummary: isAstuteSummary, astuteFromSummary: astuteFromSummary, summaryOf: summaryOf, matchSummary: matchSummary, mergeSummary: mergeSummary, summaryDiffs: summaryDiffs, setAstuteSum: setAstuteSum, sumRand: sumRand, signedDateIn: signedDateIn, sigDateIn: sigDateIn, applySignedDate: applySignedDate, applyReasonDraft: applyReasonDraft, reasonField: reasonField, cleanReason: cleanReason, fillSigned: fillSigned, signedCopyOf: signedCopyOf, insurerMail: insurerMail, docConfirm: docConfirm, docOwned: docOwned, signedOnly: signedOnly, folderNotLive: folderNotLive, notLiveSources: notLiveSources, cancellingSources: cancellingSources, cancelBack: cancelBack, effectiveOf: effectiveOf, budgetIn: budgetIn, applyBudget: applyBudget, ffSaysNone: ffSaysNone, claimPaperName: calc.claimPaper, policyDebtsFromFF: policyDebtsFromFF, astuteBrokers: astuteBrokers, deathMonthly: deathMonthly, policyDebtsFromFna: policyDebtsFromFna, recordFolderNums: recordFolderNums, recordNums: recordNums, numberFix: numberFix, astuteNoActive: astuteNoActive, setAstuteNone: setAstuteNone, goalFromText: goalFromText, signedCopies: signedCopies, proposalKinds: proposalKinds, settleAccepted: settleAccepted, puaDecode: puaDecode, clPlanFromText: clPlanFromText, goneQuotes: goneQuotes, folderNumbers: folderNumbers, oldReturns: oldReturns, policyGaps: policyGaps, classicReturns: classicReturns, fixHousehold: fixHousehold, houseFigsFromText: houseFigsFromText, counterPlan: counterPlan, isInvestLetter: isInvestLetter, clientFacts: clientFacts, cleanNote: cleanNote, cleanClientText: cleanClientText, clientTextOk: clientTextOk, needsClientDraft: needsClientDraft, draftClientText: draftClientText, setClientDraft: setClientDraft, applyLetter: applyLetter, unplacedSet: unplacedSet, letterYear: letterYear, splitExtraLines: splitExtraLines, abiWordsOf: abiWordsOf, childFigsFromText: childFigsFromText, fixChildren: fixChildren, keepMatchedChildren: keepMatchedChildren, benefitShort: benefitShort, discoveryFrom: discoveryFrom, applyPayback: applyPayback, keepPerson: keepPerson, keepItem: keepItem, libDigits: libDigits, libertyFromText: libertyFromText, isCessionName: isCessionName, cessionFromText: cessionFromText, applyCession: applyCession, jointFrom: jointFrom, isOtherLife: isOtherLife, personalOwner: personalOwner, unplaceGroup: unplaceGroup, SCHEME_RE: SCHEME_RE, termsFromGrid: termsFromGrid, policyTermsFrom: policyTermsFrom, zeroMissing: zeroMissing, issuedFrom: issuedFrom, findGuideOwner: findGuideOwner, pickOldSources: pickOldSources, classicBlocks: classicBlocks, deathMissing: deathMissing, oldReport: oldReport, ownerName: ownerName, studioOwn: studioOwn, cmpFromText: cmpFromText, applyOldFigures: applyOldFigures, settleOldv: settleOldv, oldRank: oldRank, xlsxText: xlsxText, zipEntries: zipEntries, comparableItems: comparableItems, glyphs: glyphs, applyUwEmail: applyUwEmail, uwReasonLocal: uwReasonLocal, reasonFileWanted: reasonFileWanted, reasonMailNumbers: reasonMailNumbers, reasonMatch: reasonMatch, applyReason: applyReason, classify: classify, withoutClient: withoutClient, servicingFolder: servicingFolder, reviewPaperwork: reviewPaperwork, clPaperwork: clPaperwork, promptFor: promptFor, parseReply: parseReply, readWithClaude: readWithClaude, applyQuote: applyQuote, counterRole: counterRole, applyCounterLetter: applyCounterLetter, enrich: enrich, factNote: factNote, applyPolicy: applyPolicy, applyOther: applyOther, legacyPlan: legacyPlan, applyFollowUp: applyFollowUp, dm: dm, factNotesText: factNotesText, applyNotesRead: applyNotesRead, emailText: emailText, msgText: msgText, applyBrEmail: applyBrEmail, brEmailLines: brEmailLines, applyBrEmailLines: applyBrEmailLines, emailDate: emailDate, setAstuteDate: setAstuteDate, brightQuotes: brightQuotes, applyGroup: applyGroup, fillWill: fillWill, placeGroupDoc: placeGroupDoc, currentEmployer: currentEmployer, sameEmployer: sameEmployer, fundKindOf: fundKindOf, isGroupAnalysis: isGroupAnalysis, applyInvestment: applyInvestment, applyAstute: applyAstute, applyAstutePolicies: applyAstutePolicies, applyAstuteGroup: applyAstuteGroup, astuteSrc: astuteSrc, applyProposed: applyProposed, applyGoal: applyGoal, isEmptyRead: isEmptyRead,
     applyCmp: applyCmp, childNames: childNames, sameVal: sameVal, isBooklet: isBooklet, findPolicyByNumber: findPolicyByNumber, matchItem: matchItem, logDoc: logDoc, READER: READER, READS: READS, smokerRates: smokerRates, readNow: readNow, stalePolicy: stalePolicy, staleQuote: staleQuote, staleFiles: staleFiles, findQuoteByNumber: findQuoteByNumber, quoteIn: quoteIn, quoteRead: quoteRead, SPEC_OF: SPEC_OF, BLOCK_LABEL: BLOCK_LABEL, QUOTE_OF: QUOTE_OF, ENDPOINT: ENDPOINT };
 });
