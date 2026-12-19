@@ -401,6 +401,9 @@
         await files(k.handle, [k.name]);
         var years = (await listDirs(k.handle)).filter(function (y) { return startsYear(y.name); }).sort(function (a, b) { return b.name < a.name ? -1 : 1; });
         if (years.length) await files(years[0].handle, [k.name, years[0].name]);
+        /* Studio 3.10.65 (Paul 19/12): the Astute Report Summaries (`5. Astute\_summaries`): the summary PDF and its data file (.json) of the same name are listed (the data file gives the newest report's figures) */
+        var sums = (await listDirs(k.handle)).filter(function (d) { return /^_?\s*summar(y|ies)$/.test(norm(d.name)); });
+        for (var si = 0; si < sums.length; si++) { try { for await (var se of sums[si].handle.entries()) if (se[1].kind === 'file' && (/\.pdf$/i.test(se[0]) || /\.json$/i.test(se[0]))) out.push({ name: se[0], rel: [k.name, sums[si].name], handle: se[1] }); } catch (er2) { skip([k.name, sums[si].name].join(' \\ '), er2); } }
       } else if (/^\d+\.\s*fact find/.test(nk)) {                                                      // the Follow-Up Appointment Summary Notes of the later meetings (never the Fact Find itself, nor the transcripts)
         var fu = async function (dir, rel) { try { for await (var e of dir.entries()) if (e[1].kind === 'file' && isDoc(e[0]) && (/follow[ _-]?up|summary[ _-]?notes/i.test(e[0]) || (/\.pdf$/i.test(e[0]) && /fact ?find/i.test(e[0])))) out.push({ name: e[0], rel: rel, handle: e[1] }); }          /* Studio 3.2 (item 2): an old Fact Find PDF too, read only for a missing figure */ catch (er) { skip(rel.join(' \\ '), er); } };
         await fu(k.handle, [k.name]);

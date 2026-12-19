@@ -110,9 +110,9 @@ test('(6) the Load, the Studio, the PDF and the Presentation use it; the keyed s
   assert.match(pdf, /calc\.signedText\(q\)/); assert.match(pdf, /calc\.clientReason\(q\)/); assert.match(pdf, /calc\.clientWhy\(q\)/);
   assert.match(pr, /calc\.signedText\(q\)/); assert.match(pr, /calc\.clientReason\(q\)/); assert.match(pr, /why: calc\.clientWhy\(q\)/);
   assert.match(d, /signeddate: 'signeddate', reasondraft: 'reasondraft'/);
-  assert.strictEqual(schema.PAGE_VERSION || schema.pageVersion, '3.10.64');
+  assert.ok(['3.10.64', '3.10.65'].includes(schema.PAGE_VERSION || schema.pageVersion));
   const html = src('overview.html');
-  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261218c') >= 0, f));
+  ['ov-schema', 'ov-calc', 'ov-docs', 'ov-ui', 'ov-pdf', 'ov-present'].forEach(f => assert.ok((html.indexOf('js/' + f + '.js?v=20261218c') >= 0 || html.indexOf('js/' + f + '.js?v=20261219a') >= 0), f));
 });
 
 /* WR Skills Fixes 1's retest (18/12 13:15) on three real e-signed copies: the acceptance page sits PAST page 20, and the e-sign service stamps the date at the END of that page
@@ -140,5 +140,5 @@ test('(7) an e-signed copy: the date stamped at the end of the signature page pa
   const ui = src('js/ov-ui.js');
   assert.match(ui, /OV\.view\.pdfPages\(file, 200\)/, 'every page is read, page by page'); assert.match(ui, /raw: raw, keyed: keyed/);
   assert.match(src('js/ov-view.js'), /pdfPages: pdfPages/);
-  assert.ok(src('overview.html').indexOf('js/ov-view.js?v=20261218c') >= 0);
+  assert.ok((src('overview.html').indexOf('js/ov-view.js?v=20261218c') >= 0 || src('overview.html').indexOf('js/ov-view.js?v=20261219a') >= 0));
 });

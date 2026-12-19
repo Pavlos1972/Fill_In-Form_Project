@@ -266,6 +266,11 @@
       if (!it.fromAstute || it.ffKey) return; ROW = it.id;
       add('astute.notff', x[0], calc.nameNo(it.insurer || it.provider, it.policyNo) || calc.tradeName(it.insurer || it.provider) || 'An Astute entry', 'Astute ' + (it.fromAstute.date || '') + ': not in the Fact Find - add it there too.');
     }); }); })();
+    /* Studio 3.10.65 (Paul 19/12): the newest Astute report with no summary of its own (none, one of an older report, or one of another report): ONE amber line, on the Studio only; with its summary, each figure the Studio's own reading of the report gives differently: one amber line each */
+    (function () { var a = state.header && state.header.astuteSum; if (!a || typeof a !== 'object') return; ROW = null;
+      if (a.status && a.status !== 'used') add('astute.nosummary', 'investments', 'Astute report', 'No Astute summary for the ' + (a.date ? a.date + ' ' : '') + 'report - run the summary' + (a.status === 'other' && a.summary ? ' (' + a.summary + ' is not this report\u2019s: ' + (a.why || 'another report') + ')' : a.status === 'older' && a.why ? ' (' + a.why + ')' : '') + '.');
+      (Array.isArray(a.diffs) ? a.diffs : []).forEach(function (d) { add('astute.sumdiff', 'investments', 'Astute report', String(d)); });
+    })();
     /* Studio 3.10.30 (item 1, Paul 13/12 08:32): a Fact Find investment or fund row of a provider the newest Astute has no active policy with is not shown: ONE amber line each, on the Studio only */
     calc.notActiveItems(state).forEach(function (i) { ROW = i.id; var na = calc.notActive(state, i); add('astute.none', i.kind && i.kind !== 'ra' && !calc.isRA(i) && calc.groupItems(state).indexOf(i) >= 0 ? 'group' : 'investments', calc.nameNo(i.provider, i.policyNo) || calc.tradeName(i.provider) || 'A Fact Find row', (na.inactive ? 'Astute ' + (na.date || '') + ': ' + (calc.nameNo(i.provider, i.policyNo) || calc.tradeName(na.provider)) + ' is listed as Inactive - not shown as a current investment.' : 'Astute ' + (na.date || '') + ': ' + calc.tradeName(na.provider) + ' has no active policy - the Fact Find row is not shown.')); });
     calc.investments(state).forEach(function (i) {
