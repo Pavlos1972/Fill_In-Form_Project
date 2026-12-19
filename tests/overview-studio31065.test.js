@@ -143,3 +143,22 @@ test('version 3.10.65 and tags 20261219a; the layout stays 0.1', () => {
   ['ov-schema', 'ov-store', 'ov-check', 'ov-docs', 'ov-ui', 'folders'].forEach(f => assert.ok(html.indexOf('js/' + f + '.js?v=20261219a') >= 0, f));
   ['index.html', 'short-risk.html', 'capture-sheet.html'].forEach(p => assert.ok(app(p).indexOf('js/folders.js?v=20261219a') >= 0, p));
 });
+
+test('(2e) the skill\'s own sample data file (WR Skills Fixes 1, 19/12 11:25; invented): the policy, the investment, the ACI from "ACI" + "Contribution Increase 6%", a paid-up policy with no premium, the reference with slashes', () => {
+  const J = { kind: 'wr-astute-summary', version: 1, made: '2026-12-19T11:25:00+02:00', source_report: { file: 'Astute - 10.11.26 - (S Testcase).pdf', sha256: '06f84146474d02d30290ffdf7f40de66af83f95409d1e7a29f0076a84d5bcbda', size: 2423, report_date: '10/11/2026', report_reference: 'CCP-2026/11/10-999' },
+    summary_pdf: 'Astute Report Summary - 10.11.26 - (Sam Testcase).pdf', header: { client_name: 'Sam Testcase', report_reference: 'CCP-2026/11/10-999', report_date: '10/11/2026', requested_by: 'Tester01' },
+    providers: [{ name: 'Example Life', result: 'data' }, { name: 'Example Invest', result: 'data' }, { name: 'Momentum', result: 'not_found' }, { name: 'STANLIB', result: 'unable_to_match' }],
+    policies: [{ provider: 'Example Life', policy_number: '11223344', product_name: 'Life Cover', status: 'Active', start_date: '01/03/2015', kind: 'risk', owner: 'S TESTCASE', life_assured: 'S TESTCASE', premium_payer: 'S TESTCASE', beneficiaries: [{ name: 'J TESTCASE', percent: '100' }], benefits: [{ name: 'Life Cover', cover_amount: 'R1500000.00', type: 'stand-alone' }], premium: 'R450.00', premium_frequency: 'monthly', premium_pattern: 'ACI', pattern_text: 'Contribution Increase 6% (Fixed Rate)' },
+      { provider: 'Example Invest', policy_number: '55667788', product_name: 'Unit Trust', status: 'Active', start_date: '01/06/2018', kind: 'investment', owner: 'S TESTCASE', life_assured: 'S TESTCASE', premium_payer: 'S TESTCASE', beneficiaries: [], values: { fund_value: 'R250000.00', two_pot: { savings: 'R1000.00', retirement: 'R2000.00' } }, premium: 'R1000.00', premium_frequency: 'monthly', premium_pattern: 'fixed', pattern_text: 'level', fund_allocation: [{ fund: 'Example Balanced Fund', percent: '100.00' }] },
+      { provider: 'Example Life', policy_number: '11223399', product_name: 'Life Cover', status: 'Paid-Up', start_date: '01/03/2010', kind: 'risk', benefits: [{ name: 'Life Cover', cover_amount: 'R200000.00', type: 'stand-alone' }], premium: '', premium_frequency: 'monthly', premium_pattern: 'fixed', pattern_text: '' }],
+    section2: { group_risk: { reflected: false }, retirement_fund: { reflected: false } }, report_totals: {}, totals_by_program: null, flags: [{ n: 1, title: 'Provider returned no data', text: 'Astute returned no data for 2 provider(s).' }] };
+  const sm = docs.summaryOf(J, 'Astute Report Summary - 10.11.26 - (Sam Testcase).json');
+  assert.strictEqual(sm.reference, 'CCP-2026/11/10-999'); assert.strictEqual(sm.sha, '06f84146474d02d30290ffdf7f40de66af83f95409d1e7a29f0076a84d5bcbda');
+  const [a, pu] = sm.data.policies, inv = sm.data.investments[0];
+  assert.deepStrictEqual([a.insurer, a.policyNo, a.premium, a.life, a.aci, a.abi, a.status], ['Example Life', '11223344', 450, 1500000, 6, null, 'Active']);
+  assert.deepStrictEqual([pu.status, pu.premium, pu.life], ['Paid-Up', null, 200000], 'paid-up: no premium, its cover kept');
+  assert.deepStrictEqual([inv.provider, inv.policyNo, inv.gross, inv.monthly], ['Example Invest', '55667788', 250000, 1000]);
+  assert.deepStrictEqual(sm.data.noActive, ['STANLIB'], 'only unable_to_match is "no active policy"; not_found is not');
+  assert.strictEqual(docs.matchSummary([sm], { date: '10/11/2026', text: 'Astute CCP report Reference CCP-2026/11/10-999 ' + 'Policy information. '.repeat(5), sha: '' }).status, 'used', 'the reference with slashes is found in the report\'s text');
+  assert.strictEqual(docs.matchSummary([sm], { date: '10/11/2026', text: '', sha: '06f84146474d02d30290ffdf7f40de66af83f95409d1e7a29f0076a84d5bcbda' }).status, 'used');
+});

@@ -1782,8 +1782,11 @@
       var vals = p.values && typeof p.values === 'object' ? p.values : {};
       if (/risk|life|cover|credit/.test(kind) || (!kind && Array.isArray(p.benefits) && p.benefits.length && !vals.fund_value)) {
         var pol = { insurer: s(p.provider), broker: s(p.broker), status: s(p.status), product: s(p.product_name || p.product), policyNo: s(p.policy_number || p.policyNo), doc: dmy(p.start_date), premium: monthly, life: null, sev: null, lsd: null, ip: null, waiting: null, term: null,
-          aci: sumPct(pt, /(?:premium|escalat)[a-z ]*?(\d+(?:\.\d+)?)\s*%/i), aciText: pt || pp, premiumStructure: pt, abi: sumPct(pt, /(?:benefit|cover)\s*increase[^0-9%]*(\d+(?:\.\d+)?)\s*%/i), extras: [], benefits: {}, owner: s(p.owner),
+          aci: sumPct(pt, /(?:premium|escalat|contribution)[a-z ]*?(\d+(?:\.\d+)?)\s*%/i), aciText: pt || (pp && /age/i.test(pp) ? 'Age rated' : pp), premiumStructure: pt, abi: sumPct(pt, /(?:benefit|cover)\s*increase[^0-9%]*(\d+(?:\.\d+)?)\s*%/i), extras: [], benefits: {}, owner: s(p.owner),
           livesAssured: [].concat(p.life_assured || []).map(s).filter(Boolean), clientRole: null, premiumPayer: s(p.premium_payer), creditLife: /credit/.test(kind) || undefined, page: null };
+        { var only = sumPct(pt, /(\d+(?:\.\d+)?)\s*%/), many = String(pt || '').match(/\d+(?:\.\d+)?\s*%/g) || [];          /* the pattern names which increase ONE printed percentage is (WR Skills Fixes 1's sample 19/12: "ACI", "Contribution Increase 6% (Fixed Rate)") */
+          if (many.length === 1 && /^aci$/i.test(String(pp || '')) && pol.aci === null && pol.abi === null) pol.aci = only;
+          if (many.length === 1 && /^abi$/i.test(String(pp || '')) && pol.abi === null) { pol.abi = only; if (pol.aci === only && !/premium|escalat|contribution/i.test(String(pt))) pol.aci = null; } }
         if (pol.abi !== null && pol.abi > 100) pol.abi = null;
         (Array.isArray(p.benefits) ? p.benefits : []).forEach(function (b) {
           if (!b) return; var nm = s(b.name), amt = sumRand(b.cover_amount != null ? b.cover_amount : b.amount), k = sumPillar(nm);
