@@ -19,7 +19,7 @@ srv.listen(0, async () => {
 
   await nav('cover'); ok(!(await has('[data-f="loa"]')), 'the LOA is not on the cover page');
   for (const sec of ['mtginfo', 'admin', 'mtgnotes']) { await nav(sec); ok(!(await has('[data-f="loa"]')), '6.8: the LOA is kept in the file but on no page (' + sec + ')'); }
-  await nav('mtgnotes'); ok(await has('[data-f="pa_actions"]'), 'the action points are on Meeting notes');
+  await nav('mtgnotes'); ok(await has('.mtgpa'), 'the action points are on Meeting notes (6.8 retest: the chosen meeting\u2019s, read only)');
 
   await nav('retire');
   const heads = await p.evaluate(() => [...document.querySelectorAll('.block-title')].filter(e => /Request Current Policy Schedule/.test(e.textContent)).length);

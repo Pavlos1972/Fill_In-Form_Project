@@ -18,14 +18,15 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
     FF.app.redraw();
   });
   const go = async id => { await p.click('.nav button[data-sec="' + id + '"]'); await p.waitForTimeout(300); };
+  /* 6.8 retest 10: the action points are a read view of the chosen meeting's (.mtgpa), no box to type in */
   const look = id => p.evaluate(id => {
-    const w = document.querySelector('[data-field="' + id + '"]'), rv = w && w.querySelector('.rv'), hd = rv ? [...rv.querySelectorAll('.ln.hd')] : [], pt = rv ? [...rv.querySelectorAll('.ln:not(.hd)')].find(e => e.textContent.trim()) : null;
+    const w = id === 'pa_actions' ? document.querySelector('.mtgpa') : document.querySelector('[data-field="' + id + '"]'), rv = w && (w.classList.contains('rv') ? w : w.querySelector('.rv')), hd = rv ? [...rv.querySelectorAll('.ln.hd')] : [], pt = rv ? [...rv.querySelectorAll('.ln:not(.hd)')].find(e => e.textContent.trim()) : null;
     const cs = e => e && getComputedStyle(e);
     return {
-      on: !!w && w.classList.contains('rv-on'), rvShown: !!rv && getComputedStyle(rv).display !== 'none', taShown: !!w && getComputedStyle(w.querySelector('textarea')).display !== 'none',
+      on: !!w && (w.classList.contains('rv-on') || w.classList.contains('mtgpa')), rvShown: !!rv && getComputedStyle(rv).display !== 'none', taShown: !!w && !!w.querySelector('textarea') && getComputedStyle(w.querySelector('textarea')).display !== 'none',
       heads: hd.map(e => e.textContent), big: hd.map(e => e.classList.contains('big')),
       hSize: hd[0] && parseFloat(cs(hd[0]).fontSize), hWeight: hd[0] && +cs(hd[0]).fontWeight, hMarginBottom: hd[0] && parseFloat(cs(hd[0]).marginBottom), hMarginTop: hd[1] && parseFloat(cs(hd[1]).marginTop),
-      pSize: pt && parseFloat(cs(pt).fontSize), pWeight: pt && +cs(pt).fontWeight, edit: !!(w && w.querySelector('.rvedit')), text: w && w.querySelector('textarea').value
+      pSize: pt && parseFloat(cs(pt).fontSize), pWeight: pt && +cs(pt).fontWeight, edit: !!(w && w.querySelector('.rvedit')), text: w && (w.querySelector('textarea') ? w.querySelector('textarea').value : w.textContent)
     };
   }, id);
 
@@ -41,11 +42,10 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.screenshot({ path: out + '/release48-actions.png' });
 
   /* the form rewrites the box (Refresh): the read view follows */
-  await p.click('[data-field="pa_actions"] .rv'); await p.waitForTimeout(150);
-  await p.fill('[data-f="pa_actions"]', 'typed by hand'); await p.click('h2'); await p.waitForTimeout(250);
+  await p.evaluate(() => { FF.store.setField(FF.app.state, 'pa_actions', 'typed by hand'); FF.app.state.pa.edited = true; FF.app.redraw(); }); await p.waitForTimeout(250);          // 6.8 retest 10: no box to type in on screen
   a = await look('pa_actions');
   ok(a.on && a.heads.length === 0, 'text typed by hand has no heading');
-  await p.click('#paRefresh'); await p.waitForTimeout(1500);
+  await p.evaluate(() => FF.app.paDraft(true)); await p.waitForTimeout(1500); await p.evaluate(() => FF.app.redraw()); await p.waitForTimeout(200);
   a = await look('pa_actions');
   ok(a.heads.length > 1 && /^Sitamah, please action these for the client Elmer Jonker:$/.test(a.heads[0]) && a.on, 'after Refresh the read view shows the opening line and the group headings again');
 

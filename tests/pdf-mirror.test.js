@@ -84,8 +84,8 @@ test('6.8: the Life quotes are drawn as the screen draws them: Now in place, the
   const s = filled(); store.setCard(s, store.cards(s, 'fna', 'std')[0].d.key, 'pol', 'CP 7001234');
   store.addStatus(s, store.cards(s, 'fna', 'br')[0].d.key, 'Requested', '20/11/2026', 'asked of BrightRock', 'test');
   pdf(s); const all = rec.join(' | ');
-  ['Preferred monthly spend (R)', 'Now in place', 'Quotes to ask for', 'FNA quote \u00b7 BrightRock Fractured', 'FNA quote 3 \u00b7 Discovery', 'Shortfall quote', 'Reduced quote', 'Policy or CP number', 'CP 7001234', 'Built from the BrightRock Risk Calculation page.',
-    'Quote details per benefit', 'Amount (R)', 'Term / age', 'ACI', 'ABI', 'Waiting', 'Comments', 'Life cover', 'Disability', 'Income protection', 'Dread disease', 'From the meeting notes', 'Requested 20/11/2026 \u00b7 asked of BrightRock'].forEach(x => assert.ok(all.includes(JSON.parse('"' + x + '"')), x));
+  ['Preferred monthly spend (R)', 'Now in place', 'Quotes to ask for', 'FNA quote', 'FNA quote 3', 'Discovery', 'BrightRock Fractured', 'Shortfall quote', 'Reduced quote', 'Policy / CP number', 'Quote', 'Type', 'CP 7001234', 'Built from the BrightRock Risk Calculation page.',
+    'Quote details per benefit', 'Amount (R)', 'Term', 'ACI', 'ACI value', 'ABI', 'Waiting period', 'Life cover', 'Disability', 'Income protection', 'Dread disease', 'From the meeting notes', 'Requested 20/11/2026 \u00b7 asked of BrightRock'].forEach(x => assert.ok(all.includes(JSON.parse('"' + x + '"')), x));
   assert.ok(!all.includes('Standard quote details: what to quote') && !all.includes('BrightRock: Fractured'), 'the side-by-side lanes are gone, as on the screen');
   assert.ok(all.indexOf('Comment') < all.indexOf('Now in place') && all.indexOf('Now in place') < all.indexOf('Quotes to ask for'));
 });

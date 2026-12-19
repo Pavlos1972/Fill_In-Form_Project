@@ -26,9 +26,9 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   ok(/Medical aid is paid through the client's company/.test(await val(p, 'pr_med_cm')), 'the comment is written: ' + (await val(p, 'pr_med_cm')).slice(0, 70));
   ok(await val(p, 'ref_med') === 'Not required', 'the referral to Valerie is Not required');
   ok((await p.evaluate(() => ['pr_med', 'pr_med_cm', 'ref_med'].every(id => FF.app.state.f[id].st === 'preset') && document.querySelector('[data-field="pr_med_cm"]').className.indexOf('s-preset') >= 0)), 'all three are preset (6.8: the comment shows the grey tag; the referral is hidden behind Not a priority)');
-  ok(/^Set from the earlier pages\. Change the decision if the client wants it\./.test(await area(p, 'med', 'warn')), 'the red line says the form set it, not the client: ' + await area(p, 'med', 'warn'));
+  ok(await area(p, 'med', 'warn') === '' && await p.evaluate(() => !!document.querySelector('[data-prio="med"] .pline68 [data-f="pr_med_why"]') && !!document.querySelector('[data-prio="med"] .pline68 [data-f="pr_med_cm"]')), '6.8 retest item 8: no banner; Reason and Comment on one line');
   ok(await area(p, 'med', 'sug') === '', 'no suggestion line when the form has decided');
-  ok(await p.evaluate(() => document.querySelector('[data-f="pr_med_cm"]').rows >= 3), 'the comment box has room for a written reason');
+  ok(await p.evaluate(() => { const r = document.querySelector('[data-f="pr_med_why"]'), c = document.querySelector('[data-f="pr_med_cm"]'); return r && c && Math.abs(r.getBoundingClientRect().top - c.getBoundingClientRect().top) < 6; }), 'the Reason and the Comment sit side by side');
   const opts = await p.evaluate(() => [...document.querySelectorAll('[data-prio="med"] .decbtn')].map(o => o.textContent.trim()).join(' | '));
   ok(opts === 'Priority | Not a priority | Not discussed', 'the decision has two choices and Not discussed (6.8 buttons), no new ones: ' + opts);
 
@@ -44,7 +44,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 
   // 3. a typed "not a priority" says the old thing; Life is never decided by the form
   await p.click('[data-dec="will|Not a priority"]'); await p.waitForTimeout(250);
-  ok(/The client said this is not a priority/.test(await area(p, 'will', 'warn')), 'a "no" chosen by the adviser keeps the old red line');
+  ok(await area(p, 'will', 'warn') === '' && await p.evaluate(() => FF.app.state.f.pr_will.st === 'confirmed' && !!document.querySelector('[data-prio="will"] .pline68')), 'a "no" chosen by the adviser: his, one Reason + Comment line, no banner');
   ok((await val(p, 'pr_life')) === '', 'Life is not decided by the form');
 
   // 4. suggestion lines

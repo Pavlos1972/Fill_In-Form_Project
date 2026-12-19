@@ -41,7 +41,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
   await p.click('.decbtn[data-dec^="life|"]:nth-child(1)'); await p.waitForTimeout(150);
   await p.click('[data-rqadd="red"]'); await p.waitForTimeout(100);
   await p.click('[data-rqadd="fna"]'); await p.waitForTimeout(100);
-  const cards = await p.evaluate(() => [].map.call(document.querySelectorAll('.qcards .qcard'), c => ({ t: (c.querySelector('b,h4,.qh') || c).textContent.trim().slice(0, 40), y: c.getBoundingClientRect().top, pol: !!c.querySelector('[data-rqk="pol"], input[placeholder*="CP"], [data-k="pol"]') || /Policy or CP number/.test(c.textContent) })));
+  const cards = await p.evaluate(() => [].map.call(document.querySelectorAll('.qcards .qcard'), c => ({ t: (c.querySelector('b,h4,.qh') || c).textContent.trim().slice(0, 40), y: c.getBoundingClientRect().top, pol: !!c.querySelector('[data-rqk="pol"], input[placeholder*="CP"], [data-k="pol"]') || /Policy \/ CP number/.test(c.textContent) })));
   ok(cards.length === 2 && cards[0].y < cards[1].y && /FNA/.test(cards[0].t) && /Reduced/.test(cards[1].t), 'D4: the cards always in the order FNA, Shortfall, Like-for-like, Reduced, Benefit change: ' + JSON.stringify(cards.map(c => c.t)));
   ok(cards.every(c => c.pol), 'D5: every card has its Policy or CP number');
   ok(await p.evaluate(() => /Now in place/.test(document.body.textContent)), 'D4: the Now in place line');

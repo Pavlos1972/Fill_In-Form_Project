@@ -143,7 +143,7 @@ test('every date is shown day/month/year, and older files are brought into line'
   assert.strictEqual(util.formatDate(util.parseDate('2026-10-17')), '17/10/2026');
   assert.strictEqual(util.formatDate(util.parseDate('5 March 2020')), '05/03/2020');
   const s = store.blank();
-  assert.match(s.f.date.v, /^\d{2}\/\d{2}\/\d{4}$/);                      // today's date, as day/month/year
+  assert.strictEqual(s.f.date.v, '');                                         // 6.8 retest 11a: First meeting completed is empty on a new file
   s.f.dob = { v: '1986-03-14', st: 'confirmed' }; s.f.will_date = { v: '5 March 2020', st: 'confirmed' }; s.f.date = { v: '2026-10-17', st: 'confirmed' };
   store.addRow(s, 'kids', { dob: '2019-08-22' });
   const back = store.fromJSON(store.toJSON(s));

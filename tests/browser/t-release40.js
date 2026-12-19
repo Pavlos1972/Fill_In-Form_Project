@@ -17,9 +17,9 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 
   await p.click('.nav button[data-sec="mtginfo"]'); await p.waitForTimeout(300);
   let t = await main();
-  ok(/Meetings held/.test(t) && /No meeting held yet/.test(t), 'one Meeting line; no meeting notes yet: the stamps say so');
+  ok(!/Meetings held/.test(t) && /No meeting held yet/.test(t), 'one Meeting line; no meeting notes yet: the stamps say so (retest 11c: no heading)');
   ok(await p.evaluate(() => !document.querySelector('[data-add="meetings"]') && !document.querySelector('.rc-meetings')), 'the old meetings list (4.0) is off the screen');
-  ok(await p.evaluate(() => { const l = [...document.querySelectorAll('#main .block-title')].map(e => e.textContent); return l.indexOf('Meeting') >= 0 && l.indexOf('Meetings held') === l.indexOf('Meeting') + 1; }), 'Meetings held sits right under the Meeting box');
+  ok(await p.evaluate(() => { const st = document.querySelector('#main .stamps'); const prev = st && st.previousElementSibling; const titles = [...document.querySelectorAll('#main .block-title')].map(e => e.textContent); return st && titles.indexOf('Meetings held') < 0 && (!prev || !prev.classList.contains('block-title')); }), 'the stamps sit directly under the Meeting line, no heading of their own');
 
   /* two meetings in Meeting notes: two stamps, newest on top; First meeting completed stays */
   await p.evaluate(() => { FF.store.addRow(FF.app.state, 'mtg', { date: '12/11/2026', type: 'Teams Meeting', gist: 'Client info' }); FF.store.addRow(FF.app.state, 'mtg', { date: '26/11/2026', type: 'Telephonic Meeting', gist: 'Cover, retirement and the will', notes: 'Others on the call: Mariette (spouse)' }); FF.app.redraw(); });

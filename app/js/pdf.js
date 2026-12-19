@@ -65,8 +65,8 @@
       y += 5;
     }
     /* A box of notes whose headings are bold (Current Client File Summary Notes): the label, then one line per row, a heading line (all capitals, see util.isHeadingLine) in bold, inside one frame. */
-    function headsBox(f) {
-      var lines = String(fieldValue(f, state, ctx) || '').split(/\r?\n/);
+    function headsBox(f, text) {
+      var lines = String((text != null ? text : fieldValue(f, state, ctx)) || '').split(/\r?\n/);
       ensure(Math.min(lines.length * 5 + 12, 60));
       var body = lines.map(function (ln, i) {
         var h = util.headingKind(f.heads, ln), big = h && util.headingBig(f.heads), st = { fontStyle: h ? 'bold' : 'normal', lineWidth: { top: 0, bottom: i === lines.length - 1 ? 0.2 : 0, left: 0.2, right: 0.2 } };
@@ -79,7 +79,7 @@
       var heads = fields.filter(function (f) { return f.heads && !f.nopdf && calc.showIf(f.cond, ctx); });
       if (heads.length) { fields = fields.filter(function (f) { return !f.heads; }); }
       if (fields.length) fieldsTableOf(fields, head, sideBySide);
-      heads.forEach(headsBox);
+      heads.forEach(function (f) { headsBox(f); });
     }
     function fieldsTableOf(fields, head, sideBySide) {
       var items = fields.filter(function (f) { return !f.nopdf && calc.showIf(f.cond, ctx); }).map(function (f) { return { label: t(f.sl || f.l), value: t(fieldValue(f, state, ctx)), wide: (f.t === 'area' || f.wide) && !(sideBySide && f.t === 'area') }; });
@@ -136,7 +136,7 @@
       var lines = doc.splitTextToSize(t(text), CW); ensure(lines.length * 3.5 + 6);
       doc.text(lines, M, y + 3); y += lines.length * 3.5 + 3;
     }
-    function paTitle() { var a = store.stamps(state)[0]; return 'Action points for Sitamah' + (a ? ' \u00b7 meeting held on ' + a.d.date : ''); }
+    function paTitle() { var m = store.mtgPa(state); return 'Action points for Sitamah' + (m && m.date ? ' \u00b7 meeting held on ' + m.date : ''); }
     function lanePrefix(b) { return b.lane ? (b.lane === 'br' ? 'BrightRock Fractured: ' : 'Standard: ') : ''; }
     /* ----- 6.8 (Fact Find Life Cycle): what the new screens show, as they show it ----- */
     function decWord(v) { return v === schema.PRIORITY ? 'Priority' : v === schema.NOT_PRIORITY ? 'Not a priority' : v === schema.UNSURE ? 'Not sure' : v === schema.BUDGET ? 'Check budget' : 'Not discussed'; }
@@ -169,15 +169,16 @@
     var QD = [['Life cover', 'lc_sa', ['lc_term', 'lc_termv'], ['lc_aci', 'lc_aciv'], 'lc_abiv', null, 'lc_cmt'], ['Disability', 'pd_sa', ['pd_term', 'pd_termv'], ['pd_aci', 'pd_aciv'], 'pd_abiv', null, 'pd_cmt'],
       ['Income protection', 'ips_amt', ['ips_age'], ['ips_aci', 'ips_aciv'], 'ips_abiv', 'ips_wait', 'ips_cmt'], ['Dread disease', 'dds_cover', ['dds_term', 'dds_termv'], ['dds_aci', 'dds_aciv'], 'dds_abiv', null, 'dds_cmt']];
     function qdetPdf(key) {          /* Q1: the quote details per benefit of one card */
-      var row = store.qdetRow(state, key, false), d = row ? row.d : {}, val = function (k) { var c = schema.QDET_COLS.filter(function (x) { return x.k === k; })[0]; var v = k in d ? d[k] : (c && c.preset) || ''; return c && c.money ? util.formatMoney(v) : v; };
-      var body = QD.map(function (m) { return [{ content: m[0], styles: { fontStyle: 'bold' } }, t(val(m[1])), t(m[2].map(val).filter(Boolean).join(' / ')), t(m[3].map(val).filter(Boolean).join(' / ')), t(val(m[4])), t(m[5] ? val(m[5]) : ''), t(val(m[6]))]; });
-      table({ head: [['Quote details per benefit', 'Amount (R)', 'Term / age', 'ACI', 'ABI', 'Waiting', 'Comments']], body: body, columnStyles: { 0: { cellWidth: 34, textColor: MUTED, fillColor: PALE, fontSize: 8 } } });
+      var row = store.qdetRow(state, key, false), d = row ? row.d : {}, val = function (k) { var c = schema.QDET_COLS.filter(function (x) { return x.k === k; })[0]; var v = k in d ? d[k] : ''; return c && c.money ? (util.num(v) ? util.formatMoney(v) : '') : v; };          // retest 3: empty, R0 = empty
+      var body = [];          /* retest 2: Amount | Term | ACI | ACI value | ABI | Waiting period, a benefit's comment on the line under it, as on the screen */
+      QD.forEach(function (m) { body.push([{ content: m[0], styles: { fontStyle: 'bold' } }, t(val(m[1])), t(m[2].map(val).filter(Boolean).join(' / ')), t(val(m[3][0])), t(val(m[3][1])), t(val(m[4])), t(m[5] ? val(m[5]) : '-')]); if (val(m[6])) body.push(['', { content: t('Comment: ' + val(m[6])), colSpan: 6 }]); });
+      table({ head: [['Quote details per benefit', 'Amount (R)', 'Term', 'ACI', 'ACI value', 'ABI', 'Waiting period']], body: body, columnStyles: { 0: { cellWidth: 34, textColor: MUTED, fillColor: PALE, fontSize: 8 } } });
     }
     var KIND_NOTE = { fna: schema.brBasis.fna, sf: schema.brBasis.sf, lfl: 'BR Like-for-like Quote based on the current policy schedule', red: schema.brBasis.red };
     function cardPdf(r, n) {          /* D5: one quote card */
-      var d = r.d, br = d.lane === 'br', title = schema.CARD_KINDS[d.kind] + ' quote' + (n > 1 ? ' ' + n : '') + ' \u00b7 ' + (br ? 'BrightRock Fractured' : d.ins || 'Standard');
-      var items = [{ label: 'Insurer', value: t(d.ins) }, { label: 'Policy or CP number', value: t(d.pol) }, { label: 'Type of quote', value: t(d.type) }];
-      if (d.kind === 'red') items.push({ label: 'Sized at', value: t(d.size) }, { label: 'Monthly amount (R p.m.)', value: t(util.formatMoney(d.amt)) });
+      var d = r.d, br = d.lane === 'br', title = schema.CARD_KINDS[d.kind] + ' quote' + (n > 1 ? ' ' + n : '');
+      var items = [{ label: 'Insurer', value: t(d.ins) }, { label: 'Policy / CP number', value: t(d.pol) }, { label: 'Quote', value: t(schema.CARD_KINDS[d.kind] || '') }, { label: 'Type', value: t(d.type) }];          // retest 4: the card's first line
+      if (d.kind === 'red') items.push({ label: 'Sized at', value: t(d.size) }, { label: 'Amount (R p.m.)', value: t(util.formatMoney(d.amt)) });
       if (d.kind === 'chg') items.push({ label: 'What to change', value: t(d.what), wide: true });
       ensure(40);
       table({ head: [[{ content: t(title), colSpan: 4 }]], body: fieldRows(items), columnStyles: PAIR_COLS });
@@ -193,7 +194,7 @@
       var hasGroup = calc.showIf({ f: 'has_group', nin: ['No', 'Not sure'] }, ctx), sfOff = false;
       schema.CARD_ORDER.forEach(function (k) { var n = 0; state.l.rq.forEach(function (r) { if (r.d.kind !== k) return; if (k === 'sf' && !hasGroup) { sfOff = true; return; } any = true; cardPdf(r, ++n); }); });
       if (sfOff) noteText(schema.NO_GROUP_MSG);          /* a shortfall card waits while there is no group, as on the screen */
-      if (!any && !sfOff) noteText('No quote asked for yet.');
+      if (!any && !sfOff) noteText('No quotes asked for yet.');
     }
     var BIZ_BOX = { bs: ['bs_value', 'bs_basis', 'bs_own'], cl: ['cl_lender', 'cl_bal', 'cl_life'], km: ['km_name', 'km_role', 'km_amt', 'km_basis'] };
     function bizQuotesPdf() {          /* D6: the business cards */
@@ -236,6 +237,11 @@
       }
       if (b.fields && b.fields.length && b.fields.every(function (f) { return f.nopdf; })) return;     // a block of boxes that are left off the PDF has no heading either
       if (b.title && !notitle) blockTitle(sec.id === 'mtgnotes' && b.fields && b.fields[0] && b.fields[0].id === 'pa_actions' ? paTitle() : lanePrefix(b) + b.title);                                // a life quote says which kind it is
+      if (sec.id === 'mtgnotes' && b.actions) {          /* retest 10: the latest meeting's points from Meeting notes, as on the screen; never a draft from the form */
+        var mp = store.mtgPa(state);
+        headsBox(b.fields[0], mp && mp.text ? mp.text : mp ? 'No action points for this meeting yet. They come with its summary.' : 'No action points yet. They come with the meeting\u2019s summary.');
+        return;
+      }
       if (b.help) noteText(b.help);
       if (b.protector) protectorPdf(b); else if (b.fields) fieldsTable(b.fields);
       if (b.followup) { var late = store.followUpLate(state); if (late) noteText(late); }
@@ -272,7 +278,7 @@
       y += 10;
       if (!applies) { noteText(P.condMsg); return; }
       /* 6.8 (D2-D10): as on the screen: Not discussed one line; Not a priority the reason and a comment; Not sure / Check budget a comment; Priority the comment, the boxes and the status lines. */
-      if (!v) { noteText('Not discussed yet.'); y += 2; return; }
+      if (!v) { y += 2; return; }          // retest 8: Not discussed is one line, nothing to fill
       var cm = schema.fieldsById[P.cm], why = schema.fieldsById['pr_' + id + '_why'];
       fieldsTableOf(off ? [Object.assign({}, why, { cond: null }), Object.assign({}, cm, { sl: 'Comment' })] : [Object.assign({}, cm, { sl: 'Comment' })], null, true);
       if (!on) { y += 2; return; }

@@ -16,7 +16,7 @@ srv.listen(0, async () => {
   for (const k of ['fna', 'sf', 'red']) { await p.click('[data-rqadd="' + k + '"]'); await p.waitForTimeout(200); }
   await p.click('#btnVoice'); await p.waitForTimeout(300);
   const labels = await p.evaluate(() => [...document.querySelectorAll('.qcard [data-field], .qcard [data-cell]')].map(e => (e.dataset.field || e.dataset.cell) + ':' + e.querySelector('.l').textContent.trim()));
-  ok(['fna_ins:Insurer', 'fna_type:Type of quote', 'sf_type:Type of quote', 'redq:0:type:Type of quote'].every(x => labels.includes(x)), 'the cards\' boxes stand for the earlier boxes: ' + labels.join(', '));
+  ok(['fna_ins:Insurer', 'fna_type:Type', 'sf_type:Type', 'redq:0:type:Type'].every(x => labels.includes(x)), 'the cards\' boxes stand for the earlier boxes: ' + labels.join(', '));
   ok((await pick()) === null, 'nothing is open before a question');
   // the FNA type dropdown
   await say('What type of quote is the FNA quote?');

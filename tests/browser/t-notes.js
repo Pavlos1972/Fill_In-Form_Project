@@ -29,7 +29,7 @@ srv.listen(0, async () => {
   // 5. the action points
   await p.evaluate(() => { FF.app.state.l.rq.slice().forEach(r => FF.store.delCard(FF.app.state, r.d.key)); });
   await set('has_group', 'Yes'); await set('fname', 'Thandi'); await set('bf_fna_req', 'Request a quote'); await p.evaluate(() => FF.app.redraw()); await nav('mtgnotes'); await p.waitForTimeout(900);
-  const pa = await p.evaluate(() => document.querySelector('[data-f="pa_actions"]').value);
+  const pa = await p.evaluate(() => (FF.app.paDraft(false), FF.app.state.f.pa_actions.v));
   ok(/BrightRock Fractured FNA quote.*BR FNA Quote based on Fact Find/.test(pa) && !/Shortfall Quote based|Reduced Quote based/.test(pa), 'the action points state the FNA basis and only that one: ' + pa.replace(/\n/g, ' | ').slice(0, 160));
 
   // 6. waiting period

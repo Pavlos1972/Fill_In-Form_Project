@@ -376,7 +376,7 @@ test('6.8: the action points are on Meeting notes, the last page; Admin is Clien
   const admin = sec('admin'), mn = sec('mtgnotes'), idx = V.buildIndex(schema);
   assert.ok(admin.adv && admin.title === 'Client history notes' && mn.adv && mn.title === 'Meeting notes' && schema.sections[schema.sections.length - 1] === mn);
   assert.deepStrictEqual(admin.blocks.map(b => b.title), ['Current Client']);
-  assert.deepStrictEqual(mn.blocks.map(b => b.title), ['The year in short', 'Action Points for Personal Assistant', 'Meetings of the year']);
+  assert.deepStrictEqual(mn.blocks.map(b => b.title), ['Concluding statement', 'Action Points for Personal Assistant', 'Meetings of the year']);
   assert.ok(!idx.notes.some(n => n.sec === 'admin' || n.sec === 'mtgnotes') && !idx.byId.pa_actions && !idx.byId.year_short && !idx.byId.cc_notes);          // voice never writes in them
   assert.strictEqual(V.parseCommand('go to admin', idx).sec, 'admin');
   assert.strictEqual(V.parseCommand('go to client history notes', idx).sec, 'admin');

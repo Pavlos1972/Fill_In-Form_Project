@@ -564,7 +564,7 @@
   function blockHTML(b, sec, c, notitle) {
     if (b.strip) return stripHTML();
     if (b.prioStrip) return prioStripHTML();                                                                     // 6.8 (D1)
-    if (b.stamps) return '<div class="block-title">' + esc(b.title) + '</div>' + stampsHTML();                   // 6.8 (B2)
+    if (b.stamps) return (b.notitle ? '' : '<div class="block-title">' + esc(b.title) + '</div>') + stampsHTML();                   // 6.8 (B2)
     if (b.mtg) return '<div class="block-title">' + esc(b.title) + '</div>' + mtgHTML();                          // 6.8 (F3)
     var ok = calc.showIf(b.cond, c), own = calc.showIf('own' in b ? b.own : b.cond, c), h = '';
     if (!ok && b.hide) return '';                                                                                  // a block that is simply not there until its rule is met (the current BrightRock policy)
@@ -573,7 +573,7 @@
     if (!ok && !own && b.condMsg && !b.nomsg) h += '<div class="note">' + esc(b.condMsg) + '</div>';
     var inner = '';
     if (b.help) inner += '<p class="help">' + esc(b.help) + '</p>';
-    if (b.followup && b.fields) inner += gridHTML(b, c) + followUpLateHTML(); else if (b.apptprompt && b.fields) inner += gridHTML(b, c) + apptPromptHTML(); else if (b.protector) inner += protectorHTML(b, c); else if (b.actions) inner += paHTML(b, c); else if (b.focus) inner += focusHTML(b, c); else if (b.endline) inner += endLineHTML(b); else if (b.fields) inner += gridHTML(b, c);
+    if (b.followup && b.fields) inner += gridHTML(b, c) + followUpLateHTML(); else if (b.apptprompt && b.fields) inner += gridHTML(b, c) + apptPromptHTML(); else if (b.protector) inner += protectorHTML(b, c); else if (b.actions) inner += sec.id === 'mtgnotes' ? mtgPaHTML() : paHTML(b, c); else if (b.focus) inner += focusHTML(b, c); else if (b.endline) inner += endLineHTML(b); else if (b.fields) inner += gridHTML(b, c);
     if (b.list && schema.lists[b.list].fold) inner += foldHTML(b.list);
     else if (b.list && b.listCond && !calc.showIf(b.listCond, c)) { /* 6.7 (F11): the What to change list shows once its quote is asked for */ }
     else if (b.list) { if (!b.title && !notitle && schema.lists[b.list].title !== sec.title) inner += '<div class="block-title">' + esc(schema.lists[b.list].title) + '</div>'; inner += listHTML(b.list); }
@@ -679,24 +679,30 @@
     ['ip', 'Income protection', 'ips_amt', ['ips_age'], ['ips_aci', 'ips_aciv'], 'ips_abiv', 'ips_wait', 'ips_cmt'], ['dd', 'Dread disease', 'dds_cover', ['dds_term', 'dds_termv'], ['dds_aci', 'dds_aciv'], 'dds_abiv', null, 'dds_cmt']];
   var qdOpen = {};
   function qdCell(key, row, k) {
-    var col = schema.QDET_COLS.filter(function (c) { return c.k === k; })[0], v = row ? row.d[k] : (col.preset || '');
+    var col = schema.QDET_COLS.filter(function (c) { return c.k === k; })[0], v = row ? row.d[k] : '';          // retest 3: a new card starts empty
+    if (col.money && !util.num(v)) v = '';                                                                // R 0.00 is never shown: R0 = empty
     return '<span class="f"><span class="box">' + control('data-qdk="' + esc(key) + '" data-qdf="' + k + '" aria-label="' + esc(col.l) + '"', col.t === 'area' ? { t: 'txt' } : col, v, false) + '</span></span>';
   }
+  /* Retest 2: the details under the card's first line, a full-width table, never folded: Amount | Term | ACI | ACI value | ABI | Waiting period (income protection only); a benefit's comment on the line under it. */
   function qdetHTML(key) {
-    var row = store.qdetRow(state, key, false), open = qdOpen[key] === undefined ? true : qdOpen[key];
+    var row = store.qdetRow(state, key, false);
     var body = QD_ROWS.map(function (m) {
-      return '<tr><th scope="row">' + esc(m[1]) + '</th><td>' + qdCell(key, row, m[2]) + '</td><td><div class="pair">' + m[3].map(function (k) { return qdCell(key, row, k); }).join('') + '</div></td><td><div class="pair">' + m[4].map(function (k) { return qdCell(key, row, k); }).join('') + '</div></td><td>' + qdCell(key, row, m[5]) + '</td><td>' + (m[6] ? qdCell(key, row, m[6]) : '<span class="dash">-</span>') + '</td><td>' + qdCell(key, row, m[7]) + '</td></tr>';
+      return '<tr><th scope="row">' + esc(m[1]) + '</th><td>' + qdCell(key, row, m[2]) + '</td><td><div class="pair">' + m[3].map(function (k) { return qdCell(key, row, k); }).join('') + '</div></td><td>' + qdCell(key, row, m[4][0]) + '</td><td>' + qdCell(key, row, m[4][1]) + '</td><td>' + qdCell(key, row, m[5]) + '</td><td>' + (m[6] ? qdCell(key, row, m[6]) : '<span class="dash">-</span>') + '</td></tr>' +
+        '<tr class="qdc"><td></td><td colspan="6">' + qdCell(key, row, m[7]).replace('aria-label="', 'placeholder="Comment" aria-label="') + '</td></tr>';
     }).join('');
-    return '<details class="sqd qd" data-qd="' + esc(key) + '"' + (open ? ' open' : '') + '><summary>Quote details per benefit</summary><div class="tablewrap"><table class="sqt"><thead><tr><th>Benefit</th><th>Amount (R)</th><th>Term / age</th><th>ACI</th><th>ABI</th><th>Waiting</th><th>Comments</th></tr></thead><tbody>' + body + '</tbody></table></div></details>';
+    return '<div class="qdt sqd" data-qd="' + esc(key) + '"><div class="qdh">Quote details per benefit</div><table class="sqt"><colgroup><col style="width:15%"><col style="width:15%"><col style="width:20%"><col style="width:13%"><col style="width:11%"><col style="width:11%"><col style="width:15%"></colgroup><thead><tr><th>Benefit</th><th>Amount (R)</th><th>Term</th><th>ACI</th><th>ACI value</th><th>ABI</th><th>Waiting period</th></tr></thead><tbody>' + body + '</tbody></table></div>';
   }
   var KIND_NOTE = { fna: schema.brBasis.fna, sf: schema.brBasis.sf, lfl: 'BR Like-for-like Quote based on the current policy schedule', red: schema.brBasis.red, chg: 'BR quote that changes named benefits (no monthly amount): write what to change below' };
   function cardHTML(r, n) {
     var d = r.d, key = d.key, br = d.lane === 'br', title = schema.CARD_KINDS[d.kind] + ' quote' + (n > 1 ? ' ' + n : '');
-    var h = '<div class="qcard ' + (br ? 'br' : 'std') + '" data-card="' + esc(key) + '"><div class="qhead"><b>' + esc(title) + '</b><span class="qlane">' + (br ? 'BrightRock Fractured' : d.ins ? esc(d.ins) : 'Standard') + '</span><span class="grow"></span><button type="button" class="x" data-rqdel="' + esc(key) + '" aria-label="Remove ' + esc(title) + '">\u2715</button></div><div class="grid g12 qgrid">';
-    h += cardBox(key, 'ins', { t: 'sel', o: schema.CARD_INS, free: 1 }, d.ins, 'Insurer');
-    h += cardBox(key, 'pol', { t: 'txt' }, d.pol, 'Policy or CP number');
-    h += cardBox(key, 'type', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'type'; })[0].o }, d.type, 'Type of quote');
-    if (d.kind === 'red') { h += cardBox(key, 'size', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'size'; })[0].o }, d.size, 'Sized at') + cardBox(key, 'amt', { t: 'txt', money: 1 }, d.amt, 'Monthly amount (R p.m.)'); }
+    var h = '<div class="qcard ' + (br ? 'br' : 'std') + '" data-card="' + esc(key) + '"><div class="qhead"><b>' + esc(title) + '</b><span class="grow"></span><button type="button" class="x" data-rqdel="' + esc(key) + '" aria-label="Remove ' + esc(title) + '">\u2715</button></div>';
+    var red = d.kind === 'red';          /* retest 4: the first line: Insurer | Policy / CP number | Quote | Type | (Reduced) Sized at + Amount */
+    h += '<div class="qline" style="--n:' + (red ? 6 : 4) + '">';
+    h += cardBox(key, 'ins', { t: 'sel', o: schema.CARD_INS }, d.ins, 'Insurer');
+    h += cardBox(key, 'pol', { t: 'txt' }, d.pol, 'Policy / CP number');
+    h += cardBox(key, 'kind', { t: 'sel', o: schema.CARD_ORDER.map(function (k) { return schema.CARD_KINDS[k]; }) }, schema.CARD_KINDS[d.kind] || '', 'Quote');
+    h += cardBox(key, 'type', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'type'; })[0].o }, d.type, 'Type');
+    if (red) { h += cardBox(key, 'size', { t: 'sel', o: schema.lists.rq.cols.filter(function (c) { return c.k === 'size'; })[0].o }, d.size, 'Sized at') + cardBox(key, 'amt', { t: 'txt', money: 1 }, d.amt, 'Amount (R p.m.)'); }
     h += '</div>';
     if (d.kind === 'chg') h += '<label class="f wide what" data-cardbox="' + esc(key) + ':what"' + (store.mirrorId(state, key, 'what') ? ' data-field="' + store.mirrorId(state, key, 'what') + '"' : '') + '><span class="l"><span>What to change</span></span><span class="box">' + control('data-rqk="' + esc(key) + '" data-rqf="what" aria-label="What to change"', { t: 'area', rows: 4 }, d.what, false) + '</span></label>';
     if (br) h += '<p class="blocknote">' + (KIND_NOTE[d.kind] ? esc(KIND_NOTE[d.kind]) + '. ' : '') + 'Built from the BrightRock Risk Calculation page. <button type="button" class="link-btn" data-sec="calc">Open it &rarr;</button></p>';
@@ -707,15 +713,15 @@
   function nowInPlace() { return store.nowInPlace(state); }
   function lifeQuotesHTML(P, c) {
     var hasGroup = calc.showIf({ f: 'has_group', nin: ['No', 'Not sure'] }, c), rq = state.l.rq, h = '<div class="nowline"><b>Now in place</b>' + nowInPlace().map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>';
-    h += '<div class="qtitle"><b>Quotes to ask for</b><span class="qadd">' + schema.CARD_ORDER.map(function (k) {
-      var off = k === 'sf' && !hasGroup;
-      return '<button type="button" class="btn small" data-rqadd="' + k + '"' + (off ? ' disabled title="No group risk through the employer: there is no shortfall to quote"' : '') + '>+ ' + esc(schema.CARD_KINDS[k]) + '</button>';
-    }).join('') + '</span></div>';
+    h += '<div class="qtitle"><b>Quotes to ask for</b></div>';
+    var adds = '<div class="qaddline"><span class="lead">Add a quote:</span>' + schema.CARD_ORDER.filter(function (k) { return k !== 'sf' || hasGroup; }).map(function (k) {          // retest 5: under the cards; Shortfall only with group risk in place
+      return '<button type="button" class="btn small" data-rqadd="' + k + '">+ ' + esc(schema.CARD_KINDS[k]) + '</button>';
+    }).join(' \u00b7 ') + '</div>';
     var list = [];
     var sfOff = false;
     schema.CARD_ORDER.forEach(function (k) { var n = 0; rq.forEach(function (r) { if (r.d.kind !== k) return; if (k === 'sf' && !hasGroup) { sfOff = true; return; } list.push(cardHTML(r, ++n)); }); });          // a shortfall card waits while there is no group
     if (sfOff) list.push('<p class="note">' + esc(schema.NO_GROUP_MSG) + '</p>');
-    return h + (list.length ? '<div class="qcards">' + list.join('') + '</div>' : '<p class="note">No quote asked for yet. Press a button above for each quote the client wants.</p>');
+    return h + (list.length ? '<div class="qcards">' + list.join('') + '</div>' : '<p class="note qnone">No quotes asked for yet. Add one with the buttons below.</p>') + adds;
   }
   /* D6: Business: cards of the cover asked for (Buy & Sell, Contingent liability, Keyman), each with the kind of quote, the insurer, the Policy or CP number, the cover's own boxes and the details block. */
   var BIZ_BOX = { bs: ['bs_value', 'bs_basis', 'bs_own'], cl: ['cl_lender', 'cl_bal', 'cl_life'], km: ['km_name', 'km_role', 'km_amt', 'km_basis'] };
@@ -733,9 +739,9 @@
     return h + qdetHTML(key) + statusHTML(key) + '</div>';
   }
   function bizQuotesHTML(c) {
-    var h = '<div class="qtitle"><b>Quotes to ask for</b><span class="qadd">' + schema.BIZ_QKIND.map(function (k) { return '<button type="button" class="btn small" data-rqadd="biz" data-rqtype="' + esc(k) + '">+ ' + esc(k) + '</button>'; }).join('') + '</span></div>';
+    var h = '<div class="qtitle"><b>Quotes to ask for</b></div>', adds = '<div class="qaddline"><span class="lead">Add a quote:</span>' + schema.BIZ_QKIND.map(function (k) { return '<button type="button" class="btn small" data-rqadd="biz" data-rqtype="' + esc(k) + '">+ ' + esc(k) + '</button>'; }).join(' \u00b7 ') + '</div>';
     var list = []; schema.BIZ_ORDER.forEach(function (k) { state.l.rq.forEach(function (r) { if (r.d.kind === k) list.push(bizCardHTML(r, c)); }); });
-    return h + (list.length ? '<div class="qcards">' + list.join('') + '</div>' : '<p class="note">No business quote asked for yet.</p>');
+    return h + (list.length ? '<div class="qcards">' + list.join('') + '</div>' : '<p class="note qnone">No business quote asked for yet. Add one with the buttons below.</p>') + adds;
   }
   /* D7: RA and investment quote rows: Purpose, Product, Insurer, Monthly, ACI, ACI value, Lump sum, each with its status lines. */
   var QROW_COLS = ['purpose', 'product', 'ins', 'monthly', 'aci', 'aciv', 'lump'];
@@ -758,12 +764,11 @@
     var blocks = sec.blocks.filter(function (b) { return b.pri === id && !b.head; });
     if (k === 'p0') {
       var sg = FF.autoprio.suggestion(state, id);
-      h += '<div class="note dline"' + (sg ? ' data-sug-line="' + id + '"' : '') + '>Not discussed yet.' + (sg ? ' <b>Suggestion:</b> ' + esc(sg.text) + ' <button type="button" class="btn small" data-sug="' + id + '">' + esc(sg.label) + '</button>' : '') + '</div>';
+      if (sg) h += '<span class="sugline dline" data-sug-line="' + id + '"><b>Suggestion:</b> ' + esc(sg.text) + ' <button type="button" class="btn small" data-sug="' + id + '">' + esc(sg.label) + '</button></span>';          // retest 8: Not discussed is one line, nothing to fill
       return h + '</div></section>';
     }
     var cm = schema.fieldsById[P.cm], why = schema.fieldsById['pr_' + id + '_why'];
-    if (k === 'p2') h += '<div class="note warn">' + (state.f[P.dec].st === 'preset' ? 'Set from the earlier pages. Change the decision if the client wants it.' : 'The client said this is not a priority. Give the reason and a comment.') + '</div>';   // who decided (3.4), kept in 6.8
-    if (k === 'p2') h += '<div class="grid g12">' + fieldHTML(Object.assign({}, why, { s: 4 }), true) + fieldHTML(Object.assign({}, cm, { s: 8, sl: 'Comment' }), true) + '</div>';
+    if (k === 'p2') { h += '<div class="pline68">' + fieldHTML(Object.assign({}, why, { s: 0 }), false) + fieldHTML(Object.assign({}, cm, { s: 0, sl: 'Comment', rows: 1 }), false) + '</div>'; return h + '</div></section>'; }          // retest 8: one line, Reason + Comment
     else h += '<div class="grid g12">' + fieldHTML(Object.assign({}, cm, { s: 12, sl: 'Comment' }), true) + '</div>';
     if (k !== 'p1') return h + '</div></section>';
     if (id === 'life') h += lifeQuotesHTML(P, c);
@@ -782,9 +787,9 @@
   function followUpLateHTML() { var t = store.followUpLate(state); return t ? '<div class="note warn fulate">' + esc(t) + '</div>' : ''; }
   /* F3: the meetings of the year, newest on top; the chosen one's notes in full (its boxes, as typed or written by a summary skill). */
   var mtgSel = null;
+  function mtgPick() { var order = store.mtgOrder(state); if (mtgSel == null || !state.l.mtg[mtgSel]) mtgSel = order.length ? order[0] : null; return order; }
   function mtgHTML() {
-    var L = schema.lists.mtg, rows = state.l.mtg, order = rows.map(function (r, i) { return i; }).sort(function (a, b) { var x = util.parseDate(rows[a].d.date), y = util.parseDate(rows[b].d.date); return (y ? y.y * 10000 + y.m * 100 + y.d : 0) - (x ? x.y * 10000 + x.m * 100 + x.d : 0) || b - a; });
-    if (mtgSel == null || !rows[mtgSel]) mtgSel = order.length ? order[0] : null;
+    var L = schema.lists.mtg, rows = state.l.mtg, order = mtgPick();
     var h = '<div class="mtgwrap"><div class="mtglist">' + (order.length ? order.map(function (i) { var d = rows[i].d; return '<button type="button" class="mtgpick' + (i === mtgSel ? ' on' : '') + '" data-mtgsel="' + i + '"><b>' + esc(d.date || 'No date') + '</b><span>' + esc([d.type, d.kind].filter(Boolean).join(' \u00b7 ')) + '</span>' + (d.gist ? '<small>' + esc(d.gist) + '</small>' : '') + '</button>'; }).join('') : '<div class="empty-list">' + esc(L.empty) + '</div>') +
       '<button type="button" class="addrow" data-add="mtg">+ ' + esc(L.add) + '</button></div>';
     if (mtgSel != null) {
@@ -858,7 +863,15 @@
     if (sm) sm.textContent = paReadSummary(); if (bd) bd.innerHTML = paReadBody();
   }
   /* F2: the action points are the latest meeting's: 'Action points for Sitamah · meeting held on <date>'. */
-  function paTitle() { var a = store.stamps(state)[0]; return 'Action points for Sitamah' + (a ? ' \u00b7 meeting held on ' + a.d.date : ''); }
+  function paTitle() { mtgPick(); var m = store.mtgPa(state, mtgSel); return 'Action points for Sitamah' + (m && m.date ? ' \u00b7 meeting held on ' + m.date : ''); }
+  /* Retest 10 (Paul 19/12 14:41: the action points wait for the summary): the CHOSEN meeting's points from Meeting notes (its pa), read only, with what came of them (Done / Open / Closed) for an earlier meeting; never a draft from the form. */
+  function mtgPaHTML() {
+    mtgPick(); var m = store.mtgPa(state, mtgSel);
+    if (!m) return '<div class="note mtgpa none">No action points yet. They come with the meeting\u2019s summary.</div>';
+    var h = m.text ? '<div class="mtgpa rv">' + headsHTML(m.text, 'pa') + '</div>' : '<div class="note mtgpa none">No action points for this meeting yet. They come with its summary.</div>';
+    if (!m.latest) h += '<div class="mtgpa-state"><div class="sthead">Done / Open / Closed</div>' + (m.state ? '<div class="rv">' + headsHTML(m.state, 'pa') + '</div>' : '<div class="note">Not marked yet.</div>') + '</div>';
+    return h;
+  }
   function paHTML(b, c) {
     var f = b.fields[0];
     return fieldHTML(f, false) + '<div class="apstatus"><span id="paStatus">' + esc(paStatus()) + '</span><button type="button" class="link-btn" id="paRefresh"' + (paBusy ? ' disabled' : '') + '>' + (state.pa.edited ? 'Refresh (replaces what I typed)' : 'Refresh') + '</button></div>' +
@@ -893,7 +906,7 @@
       if (r.points.length && (manual || (!state.pa.edited && state.pa.key === key))) paWrite(r.points, key, 'claude', r.groups); else paPaint();
     }, function (e) { paBusy = false; paPaint(); if (manual) toast('Claude could not write the points (' + ((e && e.message) || 'no answer') + '). Plain points were written from the form.'); });
   }
-  function paSoon() { clearTimeout(paTimer); paTimer = setTimeout(function () { if (cur === 'mtgnotes') paRefresh(false); }, 600); }
+  function paSoon() { }          // retest 10 (Paul 19/12 14:41): the action points wait for the summary; the form no longer drafts them
 
   /* ---------- Priorities to be Focused on (top of Client priorities and quotes needed) ----------
      Written from the green priorities only, the same way as the action points: plain points at once, then Claude's, for as long as the adviser has not typed in the box; with no green priority the box is empty
@@ -1194,7 +1207,7 @@
     if (t.dataset.rqk) {                                                                                          // 6.8: a box of a quote card
       var cv = t.value.trim() === '' ? '' : t.value;
       if (t.dataset.rqf === 'amt') { cv = util.formatMoney(cv); t.value = cv; }
-      if (t.dataset.rqf === 'kind') { var kk = Object.keys(schema.BIZ_COVERS).filter(function (x) { return schema.BIZ_COVERS[x] === cv; })[0]; if (!kk) return; cv = kk; }
+      if (t.dataset.rqf === 'kind') { var KM = Object.assign({}, schema.BIZ_COVERS, schema.CARD_KINDS), kk = Object.keys(KM).filter(function (x) { return KM[x] === cv; })[0]; if (!kk) return; cv = kk; }
       store.setCard(state, t.dataset.rqk, t.dataset.rqf, cv); touch();
       if (t.dataset.rqf === 'ins' || t.dataset.rqf === 'kind') redraw(); else refreshLive();
       return;
@@ -3741,7 +3754,8 @@
   if (restored) draftHold = true; else rememberHandle(null);
   layoutSetup(); convoRender();
   if (keeper) keeper.purge().then(function () { return logBarShow(); });                              // a log kept from an earlier page that was never saved: say so at once
-  window.FF.app = { get state() { return state; }, redraw: redraw, setState: function (s) { state = s; redraw(); }, makePdf: makePdf, openFile: openFile, voiceHear: vmHear, voice: vm, voiceLog: convoLog, engineLog: vmEngineLog, spendSpeech: spendSpeech };
+  /* retest 10: the screen no longer drafts the action points; the drafting (actions.js, Claude) stays reachable through paDraft / paStatus / paRead for the tests. */
+  window.FF.app = { get state() { return state; }, redraw: redraw, setState: function (s) { state = s; redraw(); }, makePdf: makePdf, openFile: openFile, voiceHear: vmHear, voice: vm, paDraft: function (manual) { paRefresh(!!manual); }, paStatus: function () { return paStatus(); }, paRead: function () { return { summary: paReadSummary(), body: paReadBody() }; },  voiceLog: convoLog, engineLog: vmEngineLog, spendSpeech: spendSpeech };
   redraw();
   /* Fact Find 6.1 (Client Overview Studio 3.0, spec 13.1): opened from the Studio's Other forms, the page opens THAT client's Fact Find. When it has another client open (unsaved changes kept from the last visit), it asks first;
      the open one is saved first. The same client's unsaved changes are offered back as before. */

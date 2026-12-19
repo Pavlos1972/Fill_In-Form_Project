@@ -111,7 +111,7 @@
   var WHY = ['Can\u2019t afford', 'Not interested', 'Already in place', 'Cancelling the product', 'Other'];
   var BIZ_QKIND = ['New business', 'Servicing', 'Like-for-like'];
   var BR_FRACT = 'BrightRock Fractured', CARD_INS = [BR_FRACT].concat(INS_STD);
-  var RA_PURPOSE = ['Retirement savings', 'Tax saving', 'Transfer / preservation', 'Other'], RA_PRODUCT = ['Retirement annuity', 'Preservation fund', 'Other'];
+  var RA_PURPOSE = ['Retirement', 'Tax saving', 'Transfer / preservation', 'Other'], RA_PRODUCT = ['Retirement annuity', 'Preservation fund', 'Other'];
   var MTG_KIND = ['Fact Find meeting', 'Follow-up meeting', 'Review meeting', 'Telephone call', 'E-mail', 'Other'];
   var CARD_KINDS = { fna: 'FNA', sf: 'Shortfall', lfl: 'Like-for-like', red: 'Reduced', chg: 'Benefit change' }, CARD_ORDER = ['fna', 'sf', 'lfl', 'red', 'chg'];
   var BIZ_COVERS = { bs: 'Buy & Sell', cl: 'Contingent liability', km: 'Keyman' }, BIZ_ORDER = ['bs', 'cl', 'km'];
@@ -122,18 +122,18 @@
        Previous appointments lists (they became Meeting notes entries) and the LOA question (now a 1. Paperwork action point). */
     { id: 'mtginfo', title: 'Meeting info', roomy: 1, fit: 1, blocks: [
       { title: 'Meeting', layout: 'g12', fields: [
-        { id: 'consent', l: 'Consent to record and transcribe', t: 'sel', o: YN, s: 2 },
-        { id: 'date', l: 'First meeting completed', t: 'txt', date: 1, cal: 1, preset: '@today', s: 3 },
+        { id: 'consent', l: 'Consent to record', vl: 'Consent to record and transcribe', t: 'sel', o: YN, s: 2 },
+        { id: 'date', l: 'First meeting completed', t: 'txt', date: 1, cal: 1, opt: 1, s: 3 }          /* retest 11a: empty on a new file (the first appointment booked, or the first meeting, fills it) */,
         { id: 'meet', l: 'Type of meeting', t: 'sel', o: MEETING_TYPES, preset: 'Teams Meeting', s: 3 },
         { id: 'ref', l: 'Referral from', t: 'sel', o: ['D&R Marketing', 'Current client', 'Referral prospect', 'Spouse', 'Other'], s: 2 },
-        { id: 'on_call', l: 'Others on the call', t: 'txt', opt: 1, voice: 1, hint: 'e.g. Mariette (the client\u2019s spouse)', s: 2 }
+        { id: 'on_call', l: 'Others on the call', t: 'txt', opt: 1, voice: 1, hint: 'e.g. spouse', s: 2 }
       ] },
-      { title: 'Meetings held', stamps: 1 },
+      { title: 'Meetings held', stamps: 1, notitle: 1 },
       { title: 'Follow-up meeting', layout: 'g12', followup: 1, fields: [
         { id: 'next_appt', l: 'Follow-up meeting (date)', sl: 'Date', t: 'txt', date: 1, cal: 1, hint: 'e.g. 05/11/2026', s: 3 },
         { id: 'next_day', l: 'Follow-up meeting (day)', sl: 'Day', t: 'txt', calc: 'weekday', s: 3 },
         { id: 'next_time', l: 'Follow-up meeting (time)', sl: 'Time', t: 'txt', time: 1, hint: 'e.g. 14:30', s: 3 },
-        { id: 'fu_meet', l: 'Follow-up meeting (type)', sl: 'Type of meeting', t: 'sel', o: MEETING_TYPES, opt: 1, voice: 1, s: 3 }
+        { id: 'fu_meet', l: 'Follow-up meeting (type)', sl: 'Type', t: 'sel', o: MEETING_TYPES, opt: 1, voice: 1, s: 3 }
       ] },
       { title: 'Kept from earlier forms', hide: 1, cond: { never: 1 }, fields: [
         { id: 'loa', l: 'Can we send you a LOA to sign?', t: 'sel', o: ['Yes', 'No', 'Not now'] }
@@ -455,8 +455,8 @@
       HEAD('rgar'),
       { pri: 'rgar', title: 'Retirement goal analysis (RGAR)', help: 'To generate the RGAR report you need the client\'s current or paid-up retirement annuities, pension and/or provident fund(s), and proof of income where there is a pension and/or provident fund.', layout: 'g12', fields: [
         { id: 'rgar_req', l: 'RGAR', t: 'sel', o: ['Request an RGAR', 'Not required'], s: 4 },
-        { id: 'ret_age', l: 'Retirement age', t: 'sel', o: ['50', '55', '60', '65', '70'], s: 4 },
-        { id: 'ret_net', money: 1, l: 'Net amount (today\'s terms) (R p.m.)', t: 'txt', s: 4 }
+        { id: 'ret_age', l: 'When does the client want to retire? (age)', t: 'sel', o: ['50', '55', '60', '65', '70'], s: 4 },
+        { id: 'ret_net', money: 1, l: 'Income wanted at retirement, today\'s terms (R p.m., net)', t: 'txt', s: 4 }
       ] },
       HEAD('inv'),
       { pri: 'inv', title: 'Investment quotes', list: 'invq' },
@@ -530,7 +530,7 @@
     /* 6.8 (F, Paul 19/12): Meeting notes, the last page: the year in short (drafted by the last summary skill, ticked by Paul), the action points for Sitamah of the latest meeting (in the ten headings,
        rule 15; an earlier meeting's points with Done / Open / Closed) and every meeting of the year, newest on top, with its notes in full. Never filled by voice. */
     { id: 'mtgnotes', adv: 1, title: 'Meeting notes', blocks: [
-      { title: 'The year in short', fields: [{ id: 'year_short', l: 'The year in short', t: 'area', wide: 1, opt: 1, nonotes: 1, rows: 3, hint: 'Two or three lines on the client\u2019s year, drafted by the last summary and ticked by you.' }] },
+      { title: 'Concluding statement', fields: [{ id: 'year_short', l: 'Concluding statement', t: 'area', wide: 1, opt: 1, nonotes: 1, rows: 3, hint: 'Two or three lines on the client\u2019s year, drafted by the last summary and ticked by you.' }] },
       { title: 'Action Points for Personal Assistant', actions: 1, fields: [{ id: 'pa_actions', l: 'Action points for Sitamah Nathoo (personal assistant)', t: 'area', wide: 1, opt: 1, nonotes: 1, heads: 'pa', rows: 16 }] },
       { title: 'Meetings of the year', mtg: 1, list: 'mtg' }
     ] }
@@ -637,13 +637,13 @@
     bfchg: { dense: 1, cards: 'Change', title: 'What to change (BrightRock benefit change quote)', add: 'Add a change', cols: CHG_COLS, sum: {} },
     chgq: { dense: 1, cards: 'Change', title: 'What to change (Standard benefit change quote)', add: 'Add a change', cols: CHG_COLS, sum: {} },
     raq: { dense: 1, cards: 'RA quote', title: 'Retirement annuity quotes', add: 'Add RA quote', cols: [
-      { k: 'req', l: 'Request', o: REQ }, { k: 'purpose', l: 'Purpose', o: RA_PURPOSE, free: 1 }, { k: 'product', l: 'Product', o: RA_PRODUCT, free: 1 }, { k: 'ins', l: 'Insurer', o: INS_INV, free: 1 },
+      { k: 'req', l: 'Request', o: REQ }, { k: 'purpose', l: 'Purpose', o: RA_PURPOSE, def: 'Retirement' }, { k: 'product', l: 'Product', o: RA_PRODUCT, def: 'Retirement annuity' }, { k: 'ins', l: 'Insurer', o: INS_INV },
       { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'aci', l: 'ACI', o: ACI }, { k: 'aciv', l: 'ACI value', pct: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 },
       { k: 'rid', l: 'Row', hide: 1 }          // 6.8 (D7): Purpose, Product, ACI and ACI value; rid: the row's own number for its status lines
     ], sum: {} },
     invq: { dense: 1, cards: 'Investment quote', title: 'Investment quotes', add: 'Add investment quote', cols: [
       { k: 'req', l: 'Request', o: REQ }, { k: 'purpose', l: 'Purpose', o: ['Children\'s education', 'General investing'] }, { k: 'product', l: 'Product', o: ['Tax-free savings', 'Endowment', 'Unit trust / voluntary funds', 'Living annuity', 'Offshore', 'Other'] },
-      { k: 'ins', l: 'Insurer', o: INS_INV, free: 1 }, { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'aci', l: 'ACI', o: ACI }, { k: 'aciv', l: 'ACI value', pct: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 },
+      { k: 'ins', l: 'Insurer', o: INS_INV }, { k: 'monthly', money: 1, l: 'Monthly amount (R p.m.)', num: 1 }, { k: 'aci', l: 'ACI', o: ACI }, { k: 'aciv', l: 'ACI value', pct: 1 }, { k: 'lump', money: 1, l: 'Lump sum (R)', num: 1 },
       { k: 'rid', l: 'Row', hide: 1 }
     ], sum: {} },
     /* 6.8 (Q3, Paul 19/12, rule 46): the quote cards of Client priorities, one row each, any number of any kind, one insurer per card. key: the card's key for its details and status lines

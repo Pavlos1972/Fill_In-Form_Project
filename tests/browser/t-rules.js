@@ -19,7 +19,7 @@ srv.listen(0, async () => {
   ok(await sfCard(), 'no answer yet: a Shortfall card can be added');
   await nav('Existing cover'); await p.selectOption('[data-f="has_group"]', 'No'); await nav('Personal risk quotes');
   let note = await p.evaluate(() => [...document.querySelectorAll('.main .note')].map(e => e.textContent).join(' | '));
-  ok(/No Group exists for a Shortfall Quote to be compiled/.test(note) && !(await sfCard()) && await p.evaluate(() => document.querySelector('[data-rqadd="sf"]').disabled), 'Group risk = No: the area says so, the card waits and its button is off: ' + note.slice(0, 80));
+  ok(/No Group exists for a Shortfall Quote to be compiled/.test(note) && !(await sfCard()) && await p.evaluate(() => !document.querySelector('[data-rqadd="sf"]')), 'Group risk = No: the area says so, the card waits and its button is not shown: ' + note.slice(0, 80));
   await p.screenshot({ path: shots + '/shortfall-no.png', clip: { x: 240, y: 150, width: 1100, height: 330 } });
   ok(/No Group exists for a Shortfall Quote to be compiled/.test(await pdfText(p)), 'and the PDF says it too');
   await nav('Existing cover'); await p.selectOption('[data-f="has_group"]', 'Not sure'); await nav('Personal risk quotes');

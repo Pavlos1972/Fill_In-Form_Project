@@ -734,7 +734,7 @@
   }
   function qdetRow(state, key, make) {
     var r = (state.l.qdet || []).filter(function (x) { return x.d.key === key; })[0];
-    if (!r && make) { var d = { key: key }; schema.QDET_COLS.forEach(function (c) { d[c.k] = c.preset || ''; }); r = { d: d, st: 'confirmed' }; state.l.qdet.push(r); }
+    if (!r && make) { var d = { key: key }; schema.QDET_COLS.forEach(function (c) { d[c.k] = ''; }); r = { d: d, st: 'confirmed' }; state.l.qdet.push(r); }          // retest 3: a new card's details start empty
     return r || null;
   }
   function setQdet(state, key, k, v, st) { var r = qdetRow(state, key, true); r.d[k] = v == null ? '' : String(v); r.st = st || 'confirmed'; cardsMirror(state); return r; }
@@ -836,7 +836,7 @@
     if (s1) {
       var q = qdetRow(state, s1.d.key, false), boxes = schema.QDET_COLS.some(function (col) { var c = state.f[col.k]; return c && c.st !== 'preset' && c.st !== 'empty'; });
       if (!q && (fresh || boxes)) q = qdetRow(state, s1.d.key, true);
-      if (q) schema.QDET_COLS.forEach(function (col) { var c = state.f[col.k]; if (c && (fresh ? c.v !== '' : c.st !== 'preset' && c.v !== '') && c.v !== q.d[col.k]) q.d[col.k] = c.v; });
+      if (q) schema.QDET_COLS.forEach(function (col) { var c = state.f[col.k]; if (c && c.st !== 'preset' && c.v !== '' && !(col.money && !util.num(c.v)) && c.v !== q.d[col.k]) q.d[col.k] = c.v; });          // a default (preset) or R0 is never carried into a card
     }
   }
   function pushCard(state, kind, lane, data) {
@@ -867,6 +867,16 @@
     var cc = state.l.kids.reduce(function (a, r) { return a + util.num(r.d.cost); }, 0); if (cc) out.push('Childcare ' + util.money(cc) + ' p.m.');
     if (hasBrightRock(state)) out.push('BrightRock policy in force');
     return out.slice(0, 6);
+  }
+  /* The meetings of the year, newest first (the order of Meeting notes); mtgPa: a meeting's action points (the latest meeting's fall back on pa_actions, the box a skill or an older file wrote). */
+  function mtgOrder(state) { var rows = state.l.mtg || []; return rows.map(function (r, i) { return i; }).sort(function (a, b) { return ymdOf(rows[b].d.date) - ymdOf(rows[a].d.date) || b - a; }); }
+  function mtgPa(state, i) {
+    var order = mtgOrder(state), rows = state.l.mtg || [];
+    if (i == null || !rows[i]) i = order.length ? order[0] : null;
+    if (i == null) return fv(state, 'pa_actions') ? { i: null, date: '', text: fv(state, 'pa_actions'), state: '', latest: true } : null;
+    var d = rows[i].d, latest = i === order[0], text = String(d.pa || '').trim();
+    if (!text && latest) text = fv(state, 'pa_actions');
+    return { i: i, date: d.date || '', text: text, state: String(d.pa_state || '').trim(), latest: latest };
   }
   function stamps(state) { return (state.l.mtg || []).filter(mtgHeld).slice().sort(function (a, b) { return ymdOf(b.d.date) - ymdOf(a.d.date); }); }
   /* The follow-up meeting is over once its notes are in: a meeting entry on the follow-up date clears the line. */
@@ -1032,5 +1042,5 @@
     return { tot: tot, fill: fill, ver: ver };
   }
 
-  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, addCard: addCard, delCard: delCard, setCard: setCard, mirrorId: mirrorId, mirrorCell: mirrorCell, cards: cards, cardByKey: cardByKey, qdetRow: qdetRow, setQdet: setQdet, firstStd: firstStd, cardsMirror: cardsMirror, cardsFromBoxes: cardsFromBoxes, chgText: chgText, stamps: stamps, mtgHeld: mtgHeld, followUpDone: followUpDone, followUpLate: followUpLate, mtgFromOld: mtgFromOld, statusLines: statusLines, nowInPlace: nowInPlace, addStatus: addStatus, cleanStatus: cleanStatus, STEPS: STEPS, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
+  return { spouseWho: spouseWho, spouseFill: spouseFill, legacyFromRisk: legacyFromRisk, isLegacyRow: isLegacyRow, genderFromId: genderFromId, pending: pending, verifyBySection: verifyBySection, recordAppt: recordAppt, meetingsFollow: meetingsFollow, brFollow: brFollow, hasBrightRock: hasBrightRock, NO_CONTACT_NOTE: NO_CONTACT_NOTE, termValue: termValue, useWorked: useWorked, isPropertyDebt: isPropertyDebt, debtDefaults: debtDefaults, rowBlank: rowBlank, rowFilled: rowFilled, debtSplit: debtSplit, setProtect: setProtect, setProtectAll: setProtectAll, setPa: setPa, setFocus: setFocus, blankPa: blankPa, cleanPa: cleanPa, setSum: setSum, cleanSum: cleanSum, addUnplaced: addUnplaced, closeUnplaced: closeUnplaced, unplacedCovered: unplacedCovered, closeCovered: closeCovered, unplacedKey: unplacedKey, addCard: addCard, delCard: delCard, setCard: setCard, mirrorId: mirrorId, mirrorCell: mirrorCell, cards: cards, cardByKey: cardByKey, qdetRow: qdetRow, setQdet: setQdet, firstStd: firstStd, cardsMirror: cardsMirror, cardsFromBoxes: cardsFromBoxes, chgText: chgText, stamps: stamps, mtgOrder: mtgOrder, mtgPa: mtgPa, mtgHeld: mtgHeld, followUpDone: followUpDone, followUpLate: followUpLate, mtgFromOld: mtgFromOld, statusLines: statusLines, nowInPlace: nowInPlace, addStatus: addStatus, cleanStatus: cleanStatus, STEPS: STEPS, blank: blank, blankTally: blankTally, blankSpeech: blankSpeech, ctxFor: ctxFor, setField: setField, addRow: addRow, delRow: delRow, setCell: setCell, accept: accept, clientName: clientName, idClash: idClash, idKey: idKey, fatherSurname: fatherSurname, baseFileName: baseFileName, pdfFileName: pdfFileName, fromJSON: fromJSON, toJSON: toJSON, counts: counts };
 });
